@@ -46,11 +46,11 @@ export interface ProductDetailProps {
 }
 
 const DEFAULT_BENEFITS = [
-  { icon: Feather, label: "Lightweight" },
-  { icon: Wind, label: "Breathable" },
-  { icon: Droplets, label: "Quick Dry" },
-  { icon: Trophy, label: "Elite Comfort" },
-  { icon: Snowflake, label: "Anti Sweat" },
+  { icon: Feather, labelKey: "store.pdp.benefit.lightweight" },
+  { icon: Wind, labelKey: "store.pdp.benefit.breathable" },
+  { icon: Droplets, labelKey: "store.pdp.benefit.quickDry" },
+  { icon: Trophy, labelKey: "store.pdp.benefit.eliteComfort" },
+  { icon: Snowflake, labelKey: "store.pdp.benefit.antiSweat" },
 ] as const;
 
 const BENEFIT_ICONS: Record<string, typeof Feather> = {
@@ -100,39 +100,39 @@ function iconFor(label: string) {
   return BadgeCheck;
 }
 
-const DEFAULT_FAQS: ReadonlyArray<{ q: string; a: string }> = [
+const DEFAULT_FAQS: ReadonlyArray<{ qKey: string; aKey: string }> = [
   {
-    q: "How does the ILWIR kit fit?",
-    a: "Cut for athletes — true to size with a tailored athletic fit. Size up if you prefer a relaxed drape.",
+    qKey: "store.pdp.faq.fit.question",
+    aKey: "store.pdp.faq.fit.answer",
   },
   {
-    q: "What's the fabric made of?",
-    a: "Performance polyester engineered for moisture-wicking, four-way stretch, and rapid dry-down between sets.",
+    qKey: "store.pdp.faq.fabric.question",
+    aKey: "store.pdp.faq.fabric.answer",
   },
   {
-    q: "Care instructions?",
-    a: "Cold machine wash inside-out, low tumble dry. Skip fabric softener to preserve the technical finish.",
+    qKey: "store.pdp.faq.care.question",
+    aKey: "store.pdp.faq.care.answer",
   },
 ];
 
 // The canonical 5 ILWIR pillars — Brotherhood/Excellence are OFF-BRAND and must not appear.
 const DEFAULT_PILLARS: ReadonlyArray<{
   key: "iman" | "leadership" | "workrate" | "ikhlas" | "respect";
-  label: string;
-  description: string;
+  labelKey: string;
+  descriptionKey: string;
 }> = [
-  { key: "iman", label: "Iman", description: "Worn with intention. Sport is worship in motion." },
+  { key: "iman", labelKey: "store.pdp.pillar.iman", descriptionKey: "store.pdp.pillar.imanDescription" },
   {
     key: "leadership",
-    label: "Leadership",
-    description: "Engineered for the player others follow.",
+    labelKey: "store.pdp.pillar.leadership",
+    descriptionKey: "store.pdp.pillar.leadershipDescription",
   },
-  { key: "workrate", label: "Workrate", description: "Built for the effort that never quits." },
-  { key: "ikhlas", label: "Ikhlas", description: "Sincerity in every rep — no ego, just work." },
+  { key: "workrate", labelKey: "store.pdp.pillar.workrate", descriptionKey: "store.pdp.pillar.workrateDescription" },
+  { key: "ikhlas", labelKey: "store.pdp.pillar.ikhlas", descriptionKey: "store.pdp.pillar.ikhlasDescription" },
   {
     key: "respect",
-    label: "Respect",
-    description: "Respect the game, the team, the venue, the opponent.",
+    labelKey: "store.pdp.pillar.respect",
+    descriptionKey: "store.pdp.pillar.respectDescription",
   },
 ];
 
@@ -140,24 +140,24 @@ const DEFAULT_PILLARS: ReadonlyArray<{
 // behavioural principle (kept honest — no invented scarcity; the only scarcity
 // used elsewhere is the genuine 30-spot Founding cap). Rendered next to the buy
 // bar for whichever package the shopper has selected.
-const PACKAGE_PSYCH: Record<string, { effect: string; line: string }> = {
+const PACKAGE_PSYCH: Record<string, { effect: string; lineKey: string }> = {
   "signal-jersey": {
     // Foot-in-the-door — the low-commitment first "yes" that starts belonging.
     effect: "foot-in-the-door",
-    line: "Start here — the first step most players take to represent.",
+    lineKey: "store.pdp.psych.signalJersey",
   },
   "match-kit": {
     // Compromise (centre-stage) effect — the balanced middle most people choose.
     effect: "compromise-effect",
-    line: "The balanced pick — jersey + shorts, match-ready out of the bag.",
+    lineKey: "store.pdp.psych.matchKit",
   },
   "complete-player-system": {
     // Goal-gradient + completeness (Zeigarnik) — nothing left unfinished.
     effect: "completeness",
-    line: "Everything in one — nothing left to buy, nothing left behind.",
+    lineKey: "store.pdp.psych.completeSystem",
   },
 };
-const DEFAULT_PSYCH = { effect: "belonging", line: "Wear the code. Carry the crest." };
+const DEFAULT_PSYCH = { effect: "belonging", lineKey: "store.pdp.psych.default" };
 
 // Store images ship as heavy PNGs (~2.5MB each) AND pre-made WebPs (~300KB) that
 // sit right beside them, but the DB URLs point at the PNG — so the storefront
@@ -176,7 +176,7 @@ type TierStyle = {
   base: string;
   activeRing: string;
   activeGlow: string;
-  tag: string | null;
+  tagKey: string | null;
   tagCls: string;
   sheen: boolean;
 };
@@ -185,7 +185,7 @@ const TIER_STYLE: Record<string, TierStyle> = {
     base: "bg-card",
     activeRing: "border-amber-400",
     activeGlow: "shadow-[0_10px_30px_-18px_rgba(212,175,55,.9)]",
-    tag: null,
+    tagKey: null,
     tagCls: "",
     sheen: false,
   },
@@ -193,7 +193,7 @@ const TIER_STYLE: Record<string, TierStyle> = {
     base: "bg-gradient-to-b from-emerald-400/[0.06] to-transparent",
     activeRing: "border-emerald-400",
     activeGlow: "shadow-[0_14px_36px_-16px_rgba(16,185,129,.85)]",
-    tag: "Most picked",
+    tagKey: "store.pdp.tier.mostPicked",
     tagCls: "border-emerald-400/40 bg-emerald-400/15 text-emerald-200",
     sheen: true,
   },
@@ -201,7 +201,7 @@ const TIER_STYLE: Record<string, TierStyle> = {
     base: "bg-gradient-to-b from-amber-400/[0.10] via-amber-400/[0.03] to-transparent",
     activeRing: "border-amber-300",
     activeGlow: "shadow-[0_18px_44px_-14px_rgba(212,175,55,1)]",
-    tag: "Best value",
+    tagKey: "store.pdp.tier.bestValue",
     tagCls: "border-amber-400/50 bg-amber-400/20 text-amber-100",
     sheen: true,
   },
@@ -209,7 +209,7 @@ const TIER_STYLE: Record<string, TierStyle> = {
     base: "bg-card",
     activeRing: "border-amber-400",
     activeGlow: "shadow-[0_10px_30px_-18px_rgba(212,175,55,.9)]",
-    tag: null,
+    tagKey: null,
     tagCls: "",
     sheen: false,
   },
@@ -436,7 +436,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   if (isError || !product) {
     return (
       <div className="min-h-[60vh] bg-onyx px-6 py-16 text-center text-rose-300">
-        {(error as Error)?.message ?? "Not found"}
+        {(error as Error)?.message ?? t("store.pdp.notFound")}
       </div>
     );
   }
@@ -593,7 +593,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     : [];
   const effectiveBenefits =
     meta.benefits === undefined
-      ? DEFAULT_BENEFITS.map((b) => ({ icon: b.icon, label: b.label }))
+      ? DEFAULT_BENEFITS.map((b) => ({ icon: b.icon, label: t(b.labelKey) }))
       : authoredBenefits.map((label) => ({ icon: iconFor(label), label }));
   // (Legacy `isLimited` removed — the storefront now uses honest, server-
   // computed badges from `product.badges` (see @/lib/store-badges).)
@@ -766,7 +766,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.28em] ${BADGE_CLASS[b]}${
                         badgeDebug && b === won ? " ring-2 ring-emerald-400" : ""
                       }`}
-                      title={badgeDebug ? `rule: ${b}${b === won ? " (winner)" : ""}` : undefined}
+                      title={badgeDebug ? t("store.pdp.badgeRule", { rule: b }) : undefined}
                     >
                       {BADGE_LABEL[b]}
                     </span>
@@ -814,7 +814,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               <MemberPrice priceCents={price} currency={product.currency} />
             ) : (
               <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-amber-200">
-                Price pending
+                {t("store.pdp.pricePending")}
               </span>
             )}
             {typeof (product as any).compare_at_price_cents === "number" &&
@@ -840,10 +840,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                     <div className="mt-2" aria-live="polite">
                       <div className="flex items-center justify-between gap-3 text-[11px] font-semibold uppercase tracking-[0.14em]">
                         <span className="text-amber-200">
-                          {foundingCampaign.data.remaining} spots remaining
+                          {t("store.pdp.foundingSpotsRemaining", { count: foundingCampaign.data.remaining })}
                         </span>
                         <span className="text-mist">
-                          {foundingCampaign.data.filled}/{foundingCampaign.data.limit} filled
+                          {t("store.pdp.foundingSpotsFilled", {
+                            filled: foundingCampaign.data.filled,
+                            limit: foundingCampaign.data.limit,
+                          })}
                         </span>
                       </div>
                       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
@@ -857,10 +860,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                     </div>
                   )}
                   <p className="mt-1 text-xs leading-relaxed text-mist">
-                    Paid Match Kit or Complete Player System buyers receive community access,
-                    friendly-match updates, and eligibility for available playing opportunities.
-                    Closes 31 August 2026 or when 30 eligible paid spots fill. Selection is not
-                    guaranteed.
+                    {t("store.pdp.foundingBody")}
                   </p>
                 </div>
               </div>
@@ -875,7 +875,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               {packages.length > 1 && (
                 <div className="mb-5">
                   <p className="text-[11px] uppercase tracking-[0.25em] text-mist">
-                    Choose your kit
+                    {t("store.pdp.chooseKit")}
                   </p>
                   <div className="mt-2 grid gap-2 sm:grid-cols-3">
                     {packages.map((pkg) => {
@@ -884,13 +884,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       );
                       const example = packageVariants[0];
                       const active = selected?.product_packages?.code === pkg.code;
-                      const badge =
+                      const badgeKey =
                         pkg.code === "signal-jersey"
-                          ? "Jersey only"
+                          ? "store.pdp.jerseyOnly"
                           : pkg.code === "match-kit"
-                            ? "Jersey + shorts"
+                            ? "store.pdp.jerseyShorts"
                             : pkg.code === "complete-player-system"
-                              ? "Full player setup"
+                              ? "store.pdp.fullPlayerSetup"
                               : null;
                       // Price-tiered luxury: the treatment gets richer as the kit
                       // gets more complete, so the eye is pulled UP the ladder.
@@ -920,16 +920,16 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                             />
                           )}
                           <div className="flex items-center gap-1">
-                            {badge && (
+                            {badgeKey && (
                               <span className="text-[9px] font-bold uppercase tracking-[0.16em] text-amber-300">
-                                {badge}
+                                {t(badgeKey)}
                               </span>
                             )}
-                            {tier.tag && (
+                            {tier.tagKey && (
                               <span
                                 className={`ml-auto rounded-full border px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.14em] ${tier.tagCls}`}
                               >
-                                {tier.tag}
+                                {t(tier.tagKey)}
                               </span>
                             )}
                           </div>
@@ -983,7 +983,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       v.product_packages?.code === selected?.product_packages?.code,
                   )
                   .map((v) => {
-                    const label = v.size || v.sku || "One";
+                    const label = v.size || v.sku || t("store.pdp.oneSize");
                     const out = !isPreorder && (v.stock ?? 0) <= 0;
                     // Only highlight a size the shopper has actually chosen — the
                     // CTA's `selected` falls back to variants[0], but showing that
@@ -1008,7 +1008,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               </div>
               {autoApplied && extras.data?.jersey_size && (
                 <p className="mt-2 text-[11px] text-amber-300/80">
-                  Your size — saved from your profile ({extras.data.jersey_size}).
+                  {t("store.pdp.savedSize", { size: extras.data.jersey_size })}
                 </p>
               )}
               {extras.data && !extras.data.jersey_size && (
@@ -1052,8 +1052,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   const known = lastKnownStockRef.current.get(selected.id);
                   const displayStock = liveStock ?? known;
                   const isRefetching = liveStock === undefined && known !== undefined;
-                  const sizeLabel =
-                    [selected.size, selected.color].filter(Boolean).join(" / ") || "this size";
+                    const sizeLabel =
+                      [selected.size, selected.color].filter(Boolean).join(" / ") || t("store.pdp.thisSize");
 
                   if (displayStock === undefined) {
                     // First-ever read for this variant — show a static skeleton
@@ -1073,7 +1073,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       aria-live="polite"
                       className={`mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200 ${isRefetching ? "opacity-70" : ""}`}
                     >
-                      <Flame className="h-3 w-3" /> Only {displayStock} left in {sizeLabel}
+                      <Flame className="h-3 w-3" />
+                      {t("store.pdp.lowStock", { count: displayStock, size: sizeLabel })}
                     </p>
                   );
                 })()}
@@ -1088,20 +1089,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 {extras.data.xp_points > 0 && (
                   <div className="flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100">
                     <Sparkle className="h-4 w-4 text-amber-300" />
-                    Earn <b className="font-display text-amber-200">
-                      {extras.data.xp_points} XP
-                    </b>{" "}
-                    with this purchase
+                    {t("store.pdp.earnXp", { n: extras.data.xp_points })}
                   </div>
                 )}
                 {extras.data.reward && (
                   <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-2 text-sm text-emerald-100">
                     <BadgeCheck className="h-4 w-4 text-emerald-300" />
-                    Level {extras.data.reward.level}: your {extras.data.reward.percent}% code{" "}
-                    <code className="rounded bg-onyx/60 px-1.5 py-0.5 font-mono text-xs text-emerald-200">
-                      {extras.data.reward.code}
-                    </code>{" "}
-                    works at checkout.
+                    {t("store.pdp.rewardCode", {
+                      level: extras.data.reward.level,
+                      percent: extras.data.reward.percent,
+                      code: extras.data.reward.code,
+                    })}
                   </div>
                 )}
               </div>
@@ -1111,7 +1109,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           <div ref={inlineCtaRef} className="mt-8 hidden md:block">
             <EarlyAccessGate earlyAccessUntil={(product as any).early_access_until ?? null}>
               {!added && (
-                <p className="mb-2 text-[12px] leading-snug text-amber-200/80">{psych.line}</p>
+                <p className="mb-2 text-[12px] leading-snug text-amber-200/80">{t(psych.lineKey)}</p>
               )}
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
@@ -1125,21 +1123,21 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
                   <span className="truncate">
                     {added
-                      ? "Added"
+                      ? t("store.pdp.added")
                       : !priceReady
-                        ? "Set price before checkout"
+                        ? t("store.pdp.setPriceBeforeCheckout")
                         : mode === "sandbox"
-                          ? "Add to sandbox cart"
+                          ? t("store.pdp.addSandboxCart")
                           : isPreorder
-                            ? "Buy now"
-                            : "Add to cart"}
+                            ? t("store.pdp.buyNow")
+                            : t("store.pdp.addToCart")}
                   </span>
                 </button>
                 <button
                   onClick={() => navigate({ to: cartHref as any })}
                   className="shrink-0 rounded-full border border-border px-5 py-3 text-sm text-pearl hover:bg-amber-400/10"
                 >
-                  View cart
+                  {t("store.pdp.viewCart")}
                 </button>
                 <div className="shrink-0">
                   <WishlistButton
@@ -1156,7 +1154,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   disabled={addFlow.isPending}
                   className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
                 >
-                  Buy now — no password, we set up your account
+                  {t("store.pdp.buyNowNoPassword")}
                 </button>
               )}
             </EarlyAccessGate>
@@ -1204,10 +1202,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             </span>
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300/80">
-                Product intelligence
+                {t("store.pdp.productIntelligence")}
               </p>
               <h2 className="mt-1 font-display text-xl font-bold text-pearl md:text-2xl">
-                Details that matter
+                {t("store.pdp.detailsThatMatter")}
               </h2>
             </div>
           </div>
@@ -1234,7 +1232,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           {productCopy.features.length > 0 && (
             <div className="mt-6 border-t border-white/10 pt-5">
               <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-300">
-                <ListChecks className="h-4 w-4" /> Built for movement
+                <ListChecks className="h-4 w-4" /> {t("store.pdp.builtForMovement")}
               </div>
               <ul className="mt-4 grid gap-3 md:grid-cols-2">
                 {productCopy.features.map((feature) => (
@@ -1260,14 +1258,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         >
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-bold text-pearl md:text-2xl">
-              Complete the Kit
+              {t("store.pdp.completeTheKit")}
             </h2>
             <span className="inline-block rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.25em] text-emerald-200 ring-1 ring-emerald-400/30">
-              −{bundle.data.discount_pct}% bundle
+              {t("store.pdp.bundleDiscountTag", { discount: bundle.data.discount_pct })}
             </span>
           </div>
           <p className="mt-2 max-w-prose text-sm text-pearl/65">
-            {bundle.data.name} — save {bundle.data.discount_pct}% when the whole kit ships together.
+            {t("store.pdp.bundleDescription", {
+              name: bundle.data.name,
+              discount: bundle.data.discount_pct,
+            })}
           </p>
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
             {bundle.data.products.map((p) => (
@@ -1305,13 +1306,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               className="mt-5 inline-flex items-center gap-2 rounded-full bg-emerald-400 px-5 py-2.5 text-sm font-semibold text-onyx shadow-[0_0_24px_rgba(52,211,153,0.35)] transition hover:bg-emerald-300 disabled:opacity-50"
             >
               <ShoppingBag className="h-4 w-4" />
-              {addBundleMut.isPending ? "Adding kit…" : "Add whole kit to cart"}
+              {addBundleMut.isPending ? t("store.pdp.addingKit") : t("store.pdp.addWholeKit")}
             </button>
           )}
           {addBundleMut.data && (
             <p className="mt-2 text-xs text-emerald-300">
-              Added {addBundleMut.data.added} item{addBundleMut.data.added === 1 ? "" : "s"} —
-              discount applies at checkout.
+              {t(
+                addBundleMut.data.added === 1
+                  ? "store.pdp.bundleAdded.one"
+                  : "store.pdp.bundleAdded.many",
+                { count: addBundleMut.data.added },
+              )}
             </p>
           )}
         </motion.section>
@@ -1320,20 +1325,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       {/* === Story / pillars === */}
       <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
         <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
-          Built on the ILWIR pillars
+          {t("store.pdp.builtOnPillars")}
         </h2>
         {/* Mobile: horizontal snap carousel with readable widths; desktop: 5-col grid */}
         <div className="mt-5 -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-5 md:overflow-visible md:px-0 md:pb-0">
           {DEFAULT_PILLARS.map((p) => {
             const custom = (product as any)?.pillars?.[p.key] as string | undefined;
-            const description = (custom && custom.trim()) || p.description;
+            const description = (custom && custom.trim()) || t(p.descriptionKey);
             return (
               <div
                 key={p.key}
                 className="min-w-0 shrink-0 basis-[80%] snap-start rounded-2xl border border-border bg-card/60 p-5 sm:basis-[60%] md:basis-auto md:shrink"
               >
                 <p className="break-words font-display text-xs font-bold uppercase tracking-[0.16em] text-amber-300 md:text-sm md:tracking-[0.2em]">
-                  {p.label}
+                  {t(p.labelKey)}
                 </p>
                 <p className="mt-2 break-words text-sm leading-relaxed text-pearl/75">
                   {description}
@@ -1365,10 +1370,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 <li key={r.id} className="rounded-2xl border border-border bg-card/50 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
                     <span className="flex min-w-0 flex-wrap items-center gap-2 font-display text-sm font-semibold text-pearl">
-                      <span className="truncate">{r.profiles?.display_name ?? "ILWIR player"}</span>
+                      <span className="truncate">
+                        {r.profiles?.display_name ?? t("store.pdp.ilwirPlayer")}
+                      </span>
                       {verified && (
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.15em] text-emerald-200 ring-1 ring-emerald-400/30">
-                          <BadgeCheck className="h-3 w-3" /> Verified
+                          <BadgeCheck className="h-3 w-3" /> {t("store.pdp.verified")}
                         </span>
                       )}
                     </span>
@@ -1409,7 +1416,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             const productFaq = Array.isArray((product as any)?.faq)
               ? ((product as any).faq as Array<{ q: string; a: string }>)
               : [];
-            const faqs = productFaq.length > 0 ? productFaq : DEFAULT_FAQS;
+            const faqs =
+              productFaq.length > 0
+                ? productFaq
+                : DEFAULT_FAQS.map(({ qKey, aKey }) => ({ q: t(qKey), a: t(aKey) }));
             return faqs.map((f, i) => {
               const open = openFaq === i;
               return (
@@ -1443,30 +1453,30 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         {[
           {
             icon: ListChecks,
-            t: "Choose one package",
-            d: "Your selected size applies across the kit.",
+            titleKey: "store.pdp.purchase.package.title",
+            descriptionKey: "store.pdp.purchase.package.description",
           },
           {
             icon: PackageCheck,
-            t: "Review before payment",
-            d: "Package, size and order total are shown at checkout.",
+            titleKey: "store.pdp.purchase.review.title",
+            descriptionKey: "store.pdp.purchase.review.description",
           },
           {
             icon: Shield,
-            t: "Order record",
-            d: "Track status from your account or guest order link.",
+            titleKey: "store.pdp.purchase.order.title",
+            descriptionKey: "store.pdp.purchase.order.description",
           },
-        ].map(({ icon: Icon, t, d }) => (
+          ].map(({ icon: Icon, titleKey, descriptionKey }) => (
           <div
-            key={t}
+            key={titleKey}
             className="flex items-start gap-3 rounded-2xl border border-border bg-card/50 p-4"
           >
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400/10 text-amber-300 ring-1 ring-amber-400/30">
               <Icon className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-pearl">{t}</p>
-              <p className="mt-0.5 text-xs text-pearl/65">{d}</p>
+              <p className="text-sm font-semibold text-pearl">{t(titleKey)}</p>
+              <p className="mt-0.5 text-xs text-pearl/65">{t(descriptionKey)}</p>
             </div>
           </div>
         ))}
@@ -1476,7 +1486,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       {related.length > 0 && (
         <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
           <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
-            You may also like
+            {t("store.pdp.youMayAlsoLike")}
           </h2>
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
             {related.map((r: any) => {
@@ -1530,7 +1540,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         {priceReady && <MobileTrustRail />}
         {!added && (
           <p className="mt-1 px-1 text-center text-[11px] leading-snug text-amber-200/80">
-            {psych.line}
+            {t(psych.lineKey)}
           </p>
         )}
         <button
@@ -1543,10 +1553,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         >
           {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
           {!priceReady
-            ? "Set price before checkout"
+            ? t("store.pdp.setPriceBeforeCheckout")
             : added
-              ? "Added"
-              : `${mode === "sandbox" ? "Add to sandbox" : isPreorder ? "Buy now" : "Add to cart"} · ${product.currency?.toUpperCase()} ${(
+              ? t("store.pdp.added")
+              : `${mode === "sandbox" ? t("store.pdp.addSandbox") : isPreorder ? t("store.pdp.buyNow") : t("store.pdp.addToCart")} · ${product.currency?.toUpperCase()} ${(
                   price / 100
                 ).toFixed(2)}`}
         </button>
@@ -1565,10 +1575,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.28em] text-emerald-300">
-                  One-time offer
+                  {t("store.pdp.oneTimeOffer")}
                 </p>
                 <h3 className="mt-1 font-display text-lg font-bold text-pearl">
-                  Complete your kit
+                  {t("store.pdp.completeYourKit")}
                 </h3>
               </div>
               <button onClick={() => setUpsell(null)} className="text-mist">
@@ -1603,13 +1613,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 }}
                 className="flex-1 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-semibold text-onyx hover:bg-amber-300"
               >
-                View it
+                {t("store.pdp.viewIt")}
               </button>
               <button
                 onClick={() => setUpsell(null)}
                 className="rounded-full border border-border px-4 py-2.5 text-sm text-pearl hover:bg-amber-400/10"
               >
-                No thanks
+                {t("store.pdp.noThanks")}
               </button>
             </div>
           </div>
@@ -1733,7 +1743,7 @@ function SizeCalculator({
                 fit === f ? "bg-amber-400/20 text-amber-200" : "text-mist hover:text-pearl"
               }`}
             >
-              {f}
+              {t(`store.pdp.fit.${f}`)}
             </button>
           ))}
         </div>
@@ -1949,6 +1959,7 @@ function ReviewComposer({
  * Silently no-op when there are no photo reviews (never fabricate).
  */
 function TopPhotoReview({ reviews }: { reviews: StorefrontReview[] }) {
+  const { t } = useI18n();
   const withPhoto = (reviews ?? []).filter((r) => !!r.photo_url).slice(0, 1);
   if (withPhoto.length === 0) return null;
   const r = withPhoto[0];
@@ -1964,10 +1975,10 @@ function TopPhotoReview({ reviews }: { reviews: StorefrontReview[] }) {
         <div className="flex items-center gap-2">
           <span className="text-xs text-amber-300">{"★".repeat(r.rating)}</span>
           <span className="truncate font-display text-xs font-semibold text-pearl">
-            {r.profiles?.display_name ?? "ILWIR player"}
+            {r.profiles?.display_name ?? t("store.pdp.ilwirPlayer")}
           </span>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-400/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-emerald-200">
-            <BadgeCheck className="h-2.5 w-2.5" /> Verified
+            <BadgeCheck className="h-2.5 w-2.5" /> {t("store.pdp.verified")}
           </span>
         </div>
         {r.body && <p className="mt-1 line-clamp-2 text-xs text-pearl/75">{r.body}</p>}
@@ -2079,6 +2090,7 @@ function EarlyAccessCountdown({ untilIso }: { untilIso: string | null }) {
 // CH2 — Volume tier ladder (PDP)
 // ============================================================
 function VolumeTierLadder({ productId, currency }: { productId: string; currency: string }) {
+  const { t } = useI18n();
   const fetchTiers = useServerFn(getVolumeTiersForProduct);
   const { data } = useQuery({
     queryKey: ["volume-tiers", productId],
@@ -2093,21 +2105,23 @@ function VolumeTierLadder({ productId, currency }: { productId: string; currency
   return (
     <div className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-3">
       <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-300">
-        Squad savings — automatic at checkout
+        {t("store.pdp.squadSavings")}
       </p>
       <ul className="mt-2 flex flex-wrap gap-2">
-        {tiers.map((t: any) => (
+        {tiers.map((tier: any) => (
           <li
-            key={t.id}
+            key={tier.id}
             className="rounded-full border border-emerald-400/30 bg-black/30 px-3 py-1 text-[11px] text-emerald-100"
           >
-            Buy {t.min_qty}
-            {t.product_id ? "" : "+ items"} · save {t.discount_pct}%
+            {t(
+              tier.product_id ? "store.pdp.buyQuantity" : "store.pdp.buyQuantityPlus",
+              { count: tier.min_qty },
+            )} · {t("store.pdp.savePercent", { discount: tier.discount_pct })}
           </li>
         ))}
       </ul>
       <p className="mt-2 text-[10px] text-mist">
-        Discount is computed and applied server-side — no code needed.
+        {t("store.pdp.discountNote")}
       </p>
     </div>
   );

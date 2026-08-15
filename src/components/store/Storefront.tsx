@@ -472,10 +472,11 @@ function HeroBanner({
   source: StorefrontSource;
   reduced: boolean;
 }) {
+  const { t } = useI18n();
   const image = section?.image_url || (fallback ? pickImage(fallback) : "");
-  const headline = section?.headline || fallback?.title || "The New Drop";
-  const sub = section?.sub || "Crafted for the ones who lead, lift and ship.";
-  const ctaLabel = section?.cta_label || "Shop the Drop";
+  const headline = section?.headline || fallback?.title || t("store.hero.newDrop");
+  const sub = section?.sub || t("store.hero.subheading");
+  const ctaLabel = section?.cta_label || t("store.hero.shopDrop");
   const ctaSlug = fallback?.slug;
 
   if (!image && !fallback) return null;
@@ -525,10 +526,10 @@ function HeroBanner({
 
         <div className="absolute left-5 top-5 flex items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-gradient-gold px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-onyx glow-gold-sm">
-            <DiamondIcon className="h-3 w-3" /> Featured Drop
+            <DiamondIcon className="h-3 w-3" /> {t("store.hero.featuredDrop")}
           </span>
           <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-            {fallback?.preorder ? "Pre-order" : "ILWIR SPORTS"}
+            {fallback?.preorder ? t("store.hero.preorder") : "ILWIR SPORTS"}
           </span>
         </div>
 
@@ -604,6 +605,7 @@ function normalizeIsoTz(iso: string): string {
   return /[zZ]|[+-]\d{2}:?\d{2}$/.test(iso) ? iso : `${iso}Z`;
 }
 function CountdownSection({ s }: { s: StorefrontSection }) {
+  const { t } = useI18n();
   const rawSection = s as unknown as {
     payload?: { ends_at?: string | null };
     ends_at?: string | null;
@@ -629,15 +631,15 @@ function CountdownSection({ s }: { s: StorefrontSection }) {
   };
   if (!endsAt || diff <= 0) return null;
   const { days, hours, mins, secs } = parts;
-  const ariaLabel = `Closes in ${days} days, ${hours} hours, ${mins} minutes`;
-  const headline = s.headline || "Limited drop closes soon";
-  const sub = s.sub || "Numbered pieces — once the timer hits zero, they're gone.";
+  const ariaLabel = t("store.hero.countdownAria", { days, hours, minutes: mins });
+  const headline = s.headline || t("store.hero.limitedDropClosesSoon");
+  const sub = s.sub || t("store.hero.numberedPieces");
   return (
     <section className="mx-5 mt-6 overflow-hidden rounded-2xl border border-amber-400/30 bg-gradient-to-r from-onyx via-card to-onyx p-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300">
-            <Clock className="h-3 w-3" /> Closes in
+            <Clock className="h-3 w-3" /> {t("store.hero.closesIn")}
           </p>
           <p className="mt-1 font-display text-base font-bold text-pearl">{headline}</p>
           <p className="mt-0.5 text-xs text-mist">{sub}</p>
