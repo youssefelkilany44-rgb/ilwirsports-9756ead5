@@ -3,6 +3,8 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { hasPerk } from "@/lib/membership-perks";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
 function resolveAppOrigin(): string {
@@ -193,8 +195,12 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
 
     // Early-access gate — server-side enforcement of `store.earlyAccess48h`.
     // Non-members (free tier) cannot purchase products still in their member-only window.
-    const { data: tierRow } = await supabase.rpc("user_membership_tier", { _uid: userId });
-    const tier = (tierRow as string | null) ?? "free";
+    const tier = await resolveActiveMembershipTier(supabase, userId);
+    const memberDiscountPct = hasPerk(tier, "store.discount10")
+      ? 10
+      : hasPerk(tier, "store.discount5")
+        ? 5
+        : 0;
     const isMember = tier === "plus" || tier === "pro" || tier === "elite";
     if (!isMember) {
       for (const it of items as any[]) {
@@ -287,6 +293,8 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         bundle_discount_cents: bundleDiscount,
         signup_discount_cents: signupDiscount,
         signup_discount_pct: signupPct,
+        member_tier_snapshot: tier,
+        member_discount_pct: memberDiscountPct,
       } as any)
       .select("id")
       .single();

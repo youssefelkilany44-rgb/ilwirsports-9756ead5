@@ -32,6 +32,23 @@ function normalizeTier(tier: unknown): MembershipTier {
     : "free";
 }
 
+/** Resolve the caller's effective tier from the database, failing closed. */
+export async function resolveActiveMembershipTier(
+  supabase: {
+    rpc: (name: string, args: Record<string, string>) => Promise<{ data: unknown; error: unknown }>;
+  },
+  userId: string,
+): Promise<MembershipTier> {
+  try {
+    const { data, error } = await supabase.rpc("get_active_membership_tier", {
+      _user_id: userId,
+    });
+    return error ? "free" : normalizeTier(data);
+  } catch {
+    return "free";
+  }
+}
+
 export const getMyMembership = createServerFn({ method: "GET" }).handler(async () => {
   try {
     const SUPABASE_URL = process.env.SUPABASE_URL;

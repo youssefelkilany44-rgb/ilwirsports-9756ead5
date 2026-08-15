@@ -3947,6 +3947,10 @@ export type Database = {
           guest_token: string | null
           gwp_offer_id: string | null
           id: string
+          member_discount_cents: number
+          member_discount_pct: number
+          member_shipping_discount_cents: number
+          member_tier_snapshot: string | null
           net_to_organizer_cents: number | null
           notes: string | null
           organizer_user_id: string | null
@@ -3983,6 +3987,10 @@ export type Database = {
           guest_token?: string | null
           gwp_offer_id?: string | null
           id?: string
+          member_discount_cents?: number
+          member_discount_pct?: number
+          member_shipping_discount_cents?: number
+          member_tier_snapshot?: string | null
           net_to_organizer_cents?: number | null
           notes?: string | null
           organizer_user_id?: string | null
@@ -4019,6 +4027,10 @@ export type Database = {
           guest_token?: string | null
           gwp_offer_id?: string | null
           id?: string
+          member_discount_cents?: number
+          member_discount_pct?: number
+          member_shipping_discount_cents?: number
+          member_tier_snapshot?: string | null
           net_to_organizer_cents?: number | null
           notes?: string | null
           organizer_user_id?: string | null

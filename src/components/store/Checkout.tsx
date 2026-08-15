@@ -190,7 +190,8 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     }
   };
 
-  const discount = cart && appliedReward ? Math.round((cart.subtotal * appliedReward.percent) / 100) : 0;
+  const discount =
+    cart && appliedReward ? Math.round((cart.subtotal * appliedReward.percent) / 100) : 0;
   const total = cart ? Math.max(0, cart.subtotal - discount) + cart.shipping : 0;
 
   useEffect(() => {
@@ -605,6 +606,22 @@ function RealPaymentStep({
       <div className="rounded-2xl border border-border bg-card p-4">
         <p className="text-xs uppercase tracking-[0.2em] text-mist">{t("checkout.order")}</p>
         <p className="font-mono text-sm text-pearl">{order.id.slice(0, 8)}</p>
+        {(order.member_discount_cents ?? 0) > 0 ||
+        (order.member_shipping_discount_cents ?? 0) > 0 ? (
+          <div className="mt-3 space-y-1 border-t border-border pt-3">
+            {(order.member_discount_cents ?? 0) > 0 && (
+              <Row
+                label={t("checkout.memberDiscount", {
+                  percent: order.member_discount_pct ?? 0,
+                })}
+                value={`- ${fmt(order.member_discount_cents, order.currency)}`}
+              />
+            )}
+            {(order.member_shipping_discount_cents ?? 0) > 0 && (
+              <Row label={t("checkout.freeShipping")} value={t("cart.free")} />
+            )}
+          </div>
+        ) : null}
         <p className="mt-1 text-2xl font-bold text-pearl">
           {fmt(order.total_cents, order.currency)}
         </p>
