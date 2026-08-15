@@ -14,6 +14,7 @@ import { getFoundingPlayerCampaignStatus } from "@/lib/store.functions";
 import { submitProductReview } from "@/lib/store-reviews.functions";
 import { useStorefrontProduct } from "./useStorefrontData";
 import { track } from "@/lib/analytics";
+import { trackViewItem } from "@/lib/commerce-events";
 import { trackShareEvent } from "@/lib/share-analytics";
 import { ProductSpinViewer } from "./ProductSpinViewer";
 import { ProductVideo } from "./ProductVideo";
@@ -425,6 +426,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       product_id: product.id,
       slug: product.slug,
     });
+    trackViewItem({
+      item_id: product.id,
+      item_name: product.title,
+      price: product.price_cents / 100,
+      quantity: 1,
+      currency: product.currency,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product?.id]);
 
@@ -568,6 +576,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         imageUrl: primaryImageUrl || null,
         placement: "pdp",
         productId: product.id,
+        itemName: product.title,
+        price: (selected.price_cents ?? product.price_cents) / 100,
+        currency: product.currency,
+        quantity: 1,
       })
       .then((result) => {
         if (result?.status === "added") handleConfirmedAdd();

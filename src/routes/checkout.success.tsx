@@ -9,6 +9,8 @@ import { CompletionScene, PremiumButton } from "@/components/ui/ilwir";
 import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { getOrderByToken, resendGuestSignInLink } from "@/lib/guest-checkout.functions";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { getOrderReceiptStatus } from "@/lib/payment-debug.functions";
+import { trackPurchase } from "@/lib/commerce-events";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
@@ -21,9 +23,26 @@ export const Route = createFileRoute("/checkout/success")({
   component: SuccessPage,
 });
 
+type PurchaseItem = {
+  id?: string;
+  variant_id?: string;
+  product_title?: string;
+  unit_price_cents?: number;
+  quantity?: number;
+};
+
+type PurchaseOrder = {
+  payment_status?: string | null;
+  status?: string | null;
+  total_cents?: number | null;
+  currency?: string | null;
+  order_items?: PurchaseItem[] | null;
+};
+
 function SuccessPage() {
   const { order_id, token } = Route.useSearch();
   const nav = useNavigate();
+  const getReceiptStatus = useServerFn(getOrderReceiptStatus);
 
   // Guest receipt: signed-token read, no auth required.
   const fetchByToken = useServerFn(getOrderByToken);
@@ -33,8 +52,37 @@ function SuccessPage() {
     enabled: isGuestView,
     queryFn: () => fetchByToken({ data: { order_id: order_id!, token: token! } }),
     staleTime: 60_000,
+    refetchInterval: isGuestView ? 6_000 : false,
     retry: 1,
   });
+  const signedInReceipt = useQuery({
+    queryKey: ["purchase-receipt", order_id],
+    enabled: !isGuestView && !!order_id,
+    queryFn: () => getReceiptStatus({ data: { order_id: order_id! } }),
+    refetchInterval: 6_000,
+    retry: 1,
+  });
+
+  const purchaseOrder = (isGuestView ? guestOrder.data : signedInReceipt.data) as
+    | PurchaseOrder
+    | undefined;
+  useEffect(() => {
+    if (!order_id || !purchaseOrder) return;
+    const status = String(purchaseOrder.payment_status ?? purchaseOrder.status ?? "").toLowerCase();
+    if (status !== "paid" && status !== "succeeded") return;
+    trackPurchase({
+      transaction_id: order_id,
+      value: Number(purchaseOrder.total_cents ?? 0) / 100,
+      currency: purchaseOrder.currency ?? "MYR",
+      items: (purchaseOrder.order_items ?? []).map((item) => ({
+        item_id: item.id ?? item.variant_id ?? order_id,
+        item_name: item.product_title ?? "Item",
+        price: Number(item.unit_price_cents ?? 0) / 100,
+        quantity: Number(item.quantity ?? 1),
+        currency: purchaseOrder.currency ?? "MYR",
+      })),
+    });
+  }, [order_id, purchaseOrder]);
 
   const ref = order_id ? order_id.slice(0, 8) : null;
 

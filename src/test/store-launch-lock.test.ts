@@ -64,7 +64,13 @@ describe("ILWIR Home Kit launch lock", () => {
       expect(detail).not.toContain(unsupported);
     }
     expect(storefront).not.toContain("Limited</span>");
-    expect(storefront).toContain("Pre-order");
+    // i18n: the honest "Pre-order" label moved from the component into the
+    // locale table. The invariant still holds — Storefront renders it for
+    // preorder products via the locale key, and the English value is preserved.
+    expect(storefront).toContain('t("store.hero.preorder")');
+    const i18n = read("src/lib/i18n.tsx");
+    expect(i18n).toContain('"store.hero.preorder"');
+    expect(i18n).toContain('"Pre-order"');
   });
 
   it("retires old published homepage content without deleting it", () => {

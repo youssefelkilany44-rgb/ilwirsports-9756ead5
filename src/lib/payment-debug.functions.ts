@@ -58,7 +58,9 @@ export const getOrderReceiptStatus = createServerFn({ method: "GET" })
     const { supabase, userId } = context as any;
     const { data: order } = await supabase
       .from("orders")
-      .select("id, user_id, status")
+      .select(
+        "id, user_id, status, total_cents, currency, order_items(id, quantity, product_title, variant_label, unit_price_cents)",
+      )
       .eq("id", data.order_id)
       .maybeSingle();
     if (!order || order.user_id !== userId) throw new Error("Order not found");
@@ -77,5 +79,8 @@ export const getOrderReceiptStatus = createServerFn({ method: "GET" })
       payment_provider: payment?.provider ?? null,
       provider_ref: payment?.provider_ref ?? null,
       receipt_reference: order.id, // unified reference used by both rails
+      total_cents: (order as any).total_cents ?? 0,
+      currency: (order as any).currency ?? "MYR",
+      order_items: (order as any).order_items ?? [],
     };
   });

@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,7 @@ import {
 import { openWhatsAppShare } from "@/lib/external-open";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { useI18n } from "@/lib/i18n";
+import { trackBeginCheckout } from "@/lib/commerce-events";
 
 export type CheckoutSource = "live" | "preview";
 export type CheckoutMode = "real" | "sandbox";
@@ -69,7 +70,7 @@ type NormalizedCart = {
 function normalizeLive(raw: any): NormalizedCart {
   return {
     items: (raw?.items ?? []).map((it: any) => ({
-      id: it.id,
+      id: it.variant_id ?? it.id,
       title: it.product?.title ?? it.title ?? "Item",
       quantity: it.quantity,
       line_cents: it.line_cents ?? it.line_total ?? 0,
@@ -85,7 +86,7 @@ function normalizePreview(raw: any): NormalizedCart {
   const shipping = subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1500;
   return {
     items: (raw?.items ?? []).map((it: any) => ({
-      id: it.id,
+      id: it.variant_id ?? it.id,
       title: it.product?.title ?? "Item",
       quantity: it.quantity,
       line_cents: it.line_cents,
@@ -138,6 +139,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   } | null>(null);
   const [rewardError, setRewardError] = useState<string | null>(null);
   const [method, setMethod] = useState<"hitpay" | "duitnow">("hitpay");
+  const beginCheckoutTracked = useRef(false);
 
   const applyRewardMut = useMutation({
     mutationFn: (code: string) => validateReward({ data: { code } }),
@@ -188,6 +190,25 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     }
   };
 
+  const discount = cart && appliedReward ? Math.round((cart.subtotal * appliedReward.percent) / 100) : 0;
+  const total = cart ? Math.max(0, cart.subtotal - discount) + cart.shipping : 0;
+
+  useEffect(() => {
+    if (beginCheckoutTracked.current || !cart || cart.items.length === 0) return;
+    beginCheckoutTracked.current = true;
+    trackBeginCheckout({
+      items: cart.items.map((item) => ({
+        item_id: item.id,
+        item_name: item.title,
+        price: item.quantity > 0 ? item.line_cents / item.quantity / 100 : 0,
+        quantity: item.quantity,
+        currency: cart.currency,
+      })),
+      value: total / 100,
+      currency: cart.currency,
+    });
+  }, [cart, total]);
+
   if (cartQuery.isLoading) {
     return <div className="p-8 text-center text-mist">{t("checkout.loading")}</div>;
   }
@@ -204,9 +225,6 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
       </div>
     );
   }
-
-  const discount = appliedReward ? Math.round((cart.subtotal * appliedReward.percent) / 100) : 0;
-  const total = Math.max(0, cart.subtotal - discount) + cart.shipping;
 
   return (
     <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">

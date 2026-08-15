@@ -61,7 +61,68 @@ import { LeagueSeasonCelebrationsHost } from "@/components/leagues/LeagueSeasonC
 import { TournamentCelebrationsHost } from "@/components/tournaments/TournamentCelebrationsHost";
 import { VerificationCelebrationHost } from "@/components/identity/VerificationCelebrationHost";
 import { StaffLensBanner } from "@/components/staff/StaffLensBanner";
-import { AdSenseLoader } from "@/components/ads/AdSenseLoader";
+import { AdSenseLoader, getAdsConsent } from "@/components/ads/AdSenseLoader";
+
+type MetaPixelFunction = ((...args: unknown[]) => void) & {
+  callMethod?: (...args: unknown[]) => void;
+  queue?: unknown[][];
+  loaded?: boolean;
+  version?: string;
+  push?: (...args: unknown[]) => void;
+};
+
+function MetaPixelLoader() {
+  useEffect(() => {
+    const pixelId = String(import.meta.env.VITE_META_PIXEL_ID ?? "").trim();
+    if (!pixelId || typeof window === "undefined" || typeof document === "undefined") return;
+
+    const w = window as Window & { fbq?: MetaPixelFunction };
+    let installed: MetaPixelFunction | null = null;
+
+    const remove = () => {
+      document.querySelector('script[data-ilwir-meta-pixel="1"]')?.remove();
+      if (installed && w.fbq === installed) delete w.fbq;
+      installed = null;
+    };
+
+    const inject = () => {
+      if (getAdsConsent() !== "granted") return;
+      if (typeof w.fbq === "function") return;
+      const fbq = ((...args: unknown[]) => {
+        if (fbq.callMethod) fbq.callMethod(...args);
+        else fbq.queue?.push(args);
+      }) as MetaPixelFunction;
+      fbq.queue = [];
+      fbq.loaded = true;
+      fbq.version = "2.0";
+      fbq.push = fbq;
+      installed = fbq;
+      w.fbq = fbq;
+      fbq("init", pixelId);
+      fbq("track", "PageView");
+
+      const script = document.createElement("script");
+      script.async = true;
+      script.src = "https://connect.facebook.net/en_US/fbevents.js";
+      script.dataset.ilwirMetaPixel = "1";
+      document.head.appendChild(script);
+    };
+
+    if (getAdsConsent() === "granted") inject();
+    const onConsent = (event: Event) => {
+      const next = (event as CustomEvent<"granted" | "denied">).detail;
+      if (next === "granted") inject();
+      else remove();
+    };
+    window.addEventListener("ilwir:ads-consent", onConsent);
+    return () => {
+      window.removeEventListener("ilwir:ads-consent", onConsent);
+      remove();
+    };
+  }, []);
+
+  return null;
+}
 
 function RealtimeNotifications() {
   useRealtimeNotifications();
@@ -568,6 +629,7 @@ function RootComponent() {
             <MembershipHydrator />
             <StaffLensBanner />
             <AdSenseLoader />
+            <MetaPixelLoader />
 
             <MembershipBanner />
             <ReportingErrorBoundary

@@ -4,6 +4,7 @@ import type { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { addToCart } from "@/lib/cart.functions";
 import { track } from "@/lib/analytics";
+import { trackAddToCart } from "@/lib/commerce-events";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
 import type { StorefrontMode, StorefrontSource } from "./types";
 
@@ -25,6 +26,9 @@ export type AddVariantInput = {
   imageUrl?: string | null;
   placement: "grid" | "pdp";
   productId?: string | null;
+  itemName?: string;
+  price?: number;
+  currency?: string;
 };
 
 type AddVariantResult =
@@ -107,6 +111,9 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
     imageUrl,
     placement,
     productId = null,
+    itemName,
+    price,
+    currency,
   }: AddVariantInput): Promise<AddVariantResult | null> => {
     if (pendingRef.current) return null;
 
@@ -131,6 +138,13 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
         product_id: productId,
         variant_id: variantId,
         placement,
+      });
+      trackAddToCart({
+        item_id: variantId,
+        item_name: itemName ?? productId ?? variantId,
+        price: price ?? 0,
+        quantity,
+        currency: currency ?? "MYR",
       });
       return { status: "added", variantId };
     } finally {
