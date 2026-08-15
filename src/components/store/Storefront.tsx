@@ -26,6 +26,7 @@ import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
+import { StoreTeaser } from "./StoreTeaser";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -102,6 +103,16 @@ export function Storefront({ source, mode }: StorefrontProps) {
   }, [products, activeCat, query]);
   const collections = useMemo(() => data?.collections ?? [], [data?.collections]);
   const sections = useMemo(() => data?.sections ?? [], [data?.sections]);
+  // How many products the visitor can actually buy right now (same preorder/
+  // stock rule the cards use). Drives the "locker fills as drops publish"
+  // teaser so a near-empty live store never reads as broken.
+  const purchasableCount = useMemo(
+    () =>
+      products.filter((p) =>
+        (p.product_variants ?? []).some((v) => p.preorder === true || (v.stock ?? 0) > 0),
+      ).length,
+    [products],
+  );
 
   const { reduced } = useMotionPreference();
 
@@ -348,6 +359,10 @@ export function Storefront({ source, mode }: StorefrontProps) {
             </Reveal>
           ))}
         </div>
+      )}
+
+      {!filtering && !isError && !isLoading && products.length > 0 && purchasableCount <= 1 && (
+        <StoreTeaser />
       )}
 
       {/* COLLECTIONS GRID */}
@@ -911,44 +926,51 @@ export function StorefrontProductCard({
               {(p.currency ?? "MYR").toUpperCase()} {(compareAt! / 100).toFixed(2)}
             </p>
           )}
+          {purchasableVariants.length === 0 && (
+            <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-mist/70">
+              {t("store.quickAdd.soldOut")}
+            </p>
+          )}
         </div>
         </div>
       </ProductLink>
       <div className="absolute end-2 top-2 z-10">
         <WishlistButton productId={p.id} variant="overlay" />
       </div>
-      <button
-        ref={triggerRef}
-        type="button"
-        disabled={purchasableVariants.length === 0 || isPending}
-        aria-label={
-          purchasableVariants.length === 0
-            ? t("store.quickAdd.soldOut")
-            : purchasableVariants.length === 1
+      {purchasableVariants.length === 0 ? (
+        <div className="absolute bottom-3 end-3 z-10">
+          <WishlistButton productId={p.id} variant="inline" notify />
+        </div>
+      ) : (
+        <button
+          ref={triggerRef}
+          type="button"
+          disabled={isPending}
+          aria-label={
+            purchasableVariants.length === 1
               ? t("store.quickAdd.add")
               : t("store.quickAdd.choose")
-        }
-        aria-busy={isPending}
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          const rect = event.currentTarget.getBoundingClientRect();
-          if (purchasableVariants.length === 1) {
-            void selectVariant(purchasableVariants[0], rect);
-          } else if (purchasableVariants.length > 1) {
-            setSheetOpen(true);
           }
-        }}
-        className="absolute bottom-3 end-3 z-10 inline-flex min-h-9 items-center justify-center rounded-full bg-gradient-gold px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-onyx shadow-[0_0_18px_rgba(212,175,55,0.3)] transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-45"
-      >
-        {purchasableVariants.length === 0
-          ? t("store.quickAdd.soldOut")
-          : isPending
+          aria-busy={isPending}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const rect = event.currentTarget.getBoundingClientRect();
+            if (purchasableVariants.length === 1) {
+              void selectVariant(purchasableVariants[0], rect);
+            } else if (purchasableVariants.length > 1) {
+              setSheetOpen(true);
+            }
+          }}
+          className="absolute bottom-3 end-3 z-10 inline-flex min-h-9 items-center justify-center rounded-full bg-gradient-gold px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-onyx shadow-[0_0_18px_rgba(212,175,55,0.3)] transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          {isPending
             ? t("store.quickAdd.adding")
             : purchasableVariants.length === 1
               ? t("store.quickAdd.add")
               : t("store.quickAdd.choose")}
-      </button>
+        </button>
+      )}
       <QuickAddSheet
         open={sheetOpen}
         variants={variants}

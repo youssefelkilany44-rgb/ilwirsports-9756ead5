@@ -36,11 +36,14 @@ export function WishlistButton({
   productId,
   variant = "overlay",
   stopBubble = true,
+  notify = false,
 }: {
   productId: string;
   /** overlay = round icon over image; inline = full pill button */
   variant?: "overlay" | "inline";
   stopBubble?: boolean;
+  /** inline variant only: relabels the pill as a back-in-stock "Notify me" action */
+  notify?: boolean;
 }) {
   const { t } = useI18n();
   const toggle = useServerFn(toggleWishlist);
@@ -141,7 +144,13 @@ export function WishlistButton({
     <div ref={rootRef} className="relative inline-block">
       <button
         type="button"
-        aria-label={saved ? t("store.wishlist.savedAria") : t("store.wishlist.saveAria")}
+        aria-label={
+          notify && !saved
+            ? t("store.notify.aria")
+            : saved
+              ? t("store.wishlist.savedAria")
+              : t("store.wishlist.saveAria")
+        }
         aria-pressed={saved}
         onClick={handleClick}
         disabled={busy}
@@ -152,7 +161,13 @@ export function WishlistButton({
           strokeWidth={2}
         />
         {variant === "inline" && (
-          <span className="text-xs font-medium">{saved ? t("store.wishlist.saved") : t("store.wishlist.save")}</span>
+          <span className="text-xs font-medium">
+            {notify && !saved
+              ? t("store.notify")
+              : saved
+                ? t("store.wishlist.saved")
+                : t("store.wishlist.save")}
+          </span>
         )}
       </button>
 

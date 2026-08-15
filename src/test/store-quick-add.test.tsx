@@ -107,10 +107,14 @@ describe("store quick add", () => {
     expect(screen.queryByTestId("quick-add-sheet")).toBeNull();
   });
 
-  it("renders sold-out cards disabled", () => {
+  it("swaps add-to-cart for a notify affordance on sold-out cards", () => {
     renderCard([{ id: "variant-1", size: "M", stock: 0 }]);
-    const button = screen.getByRole("button", { name: "store.quickAdd.soldOut" });
-    expect(button).toBeDisabled();
+    // No quick-add / choose button renders when nothing is purchasable.
+    expect(screen.queryByRole("button", { name: "store.quickAdd.add" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "store.quickAdd.choose" })).toBeNull();
+    // The sold-out status label is surfaced (chip reuses the soldOut key); the
+    // notify action is the wishlist pill (mocked out here). No cart mutation.
+    expect(screen.getAllByText("store.quickAdd.soldOut").length).toBeGreaterThan(0);
     expect(mocks.addLive).not.toHaveBeenCalled();
   });
 
