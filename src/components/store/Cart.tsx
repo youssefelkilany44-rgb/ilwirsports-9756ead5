@@ -1,5 +1,6 @@
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork.
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -173,21 +174,31 @@ export function Cart({ source, mode }: CartProps) {
   const storeHref = source === "live" ? "/store" : "/admin/store/preview";
   const goCheckout = useOnceAction(() => nav({ to: checkoutHref as any }), 900);
 
-  const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
+  // Store the RAW server response and normalize at READ time (below). This is
+  // the same pattern Checkout uses, and it is the fix for the "/cart crash":
+  // prefetch.ts (and any other writer) can populate this SAME ["cart"] key with
+  // raw getCart output, whose items expose `product_variants` — not the
+  // normalized `product`. Reading raw as if normalized threw "Cannot read
+  // properties of undefined (reading 'id')". Normalizing on read makes Cart
+  // robust to whatever shape sits in the cache.
+  const { data: raw, isLoading, isError, error, refetch, isFetching } = useQuery<any>({
     queryKey,
-    queryFn: async (): Promise<NormalizedCart> => {
+    queryFn: async (): Promise<any> => {
       try {
-        if (source === "preview") return normalizePreview(await previewGet());
-        return normalizeLive((await liveGet()) ?? {});
+        return ((source === "preview" ? await previewGet() : await liveGet()) ?? {}) as any;
       } catch (err) {
         if (source === "live") {
           const { logQueryError } = await import("@/lib/query-logger");
           logQueryError(queryKey, err, { source: "cart.query" });
         }
-        return EMPTY;
+        return {};
       }
     },
   });
+  const data: NormalizedCart = useMemo(() => {
+    if (!raw) return EMPTY;
+    return source === "preview" ? normalizePreview(raw) : normalizeLive(raw);
+  }, [raw, source]);
 
   // Rewards only live + real cart
   const rewards = useQuery({

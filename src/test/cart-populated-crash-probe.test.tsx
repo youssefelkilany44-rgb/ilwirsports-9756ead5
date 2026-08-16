@@ -46,37 +46,59 @@ vi.mock("@/lib/i18n", () => ({
 
 import { Cart } from "@/components/store/Cart";
 
-function realItem(i: number) {
+// RAW getCart item shape (as written to ["cart"] by prefetch.ts) — exposes
+// product_variants, NOT the normalized `product`. Reading it.product.id on this
+// shape was the crash ("Cannot read properties of undefined (reading 'id')").
+function rawItem(i: number) {
   return {
     id: `ci-${i}`,
     quantity: 1,
-    unit_price_cents: 7900,
-    line_cents: 7900,
-    product: { title: "Signal Jersey", image_url: "https://x/y.jpg", currency: "MYR", id: "prod-1", kind: "physical" as const },
-    variant: { size: "XS", color: null, package_title: "The Signal Jersey" },
+    variant_id: `var-${i}`,
+    created_at: "2026-08-16T00:00:00Z",
+    product_variants: {
+      id: `var-${i}`,
+      size: "XS",
+      color: null,
+      price_cents: 7900,
+      stock: 5,
+      product_packages: { code: "signal", title: "The Signal Jersey", included_items: [], campaign_eligible: true },
+      products: {
+        id: "prod-1",
+        slug: "ilwir-home-kit",
+        title: "ILWIR Home Kit",
+        price_cents: 7900,
+        currency: "MYR",
+        product_kind: "physical",
+        product_images: [{ url: "https://x/y.jpg", position: 0 }],
+      },
+    },
   };
 }
 
 afterEach(() => cleanup());
 
 describe("Cart populated crash probe", () => {
-  it("renders a 12-item live cart without throwing", () => {
+  it("renders a 12-item live cart from RAW cache data without throwing (prefetch-poison regression)", () => {
     mocks.cartData = {
+      // Raw getCart shape — exactly what prefetch.ts stores under ["cart"].
       data: {
-        items: Array.from({ length: 12 }, (_, i) => realItem(i)),
-        subtotal_cents: 94800,
-        shipping_cents: 0,
-        total_cents: 94800,
-        currency: "MYR",
+        cartId: "cart-1",
+        items: Array.from({ length: 12 }, (_, i) => rawItem(i)),
+        subtotal: 94800,
+        shipping: 0,
+        total: 94800,
         free_above_cents: 25000,
         bundle_discount: 0,
         signup_discount: 0,
         signup_pct: 0,
+        all_digital: false,
       },
       isLoading: false, isError: false, error: null, refetch: vi.fn(), isFetching: false,
     };
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><Cart source="live" mode="real" /></QueryClientProvider>);
+    // Renders the normalized cart, not the empty state, and does not throw.
     expect(screen.queryByTestId("cart-empty")).toBeNull();
+    expect(screen.getAllByText("ILWIR Home Kit").length).toBeGreaterThan(0);
   });
 });
