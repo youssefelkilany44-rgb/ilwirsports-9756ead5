@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2 } from "lucide-react";
+import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { getProductExtras } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
@@ -239,6 +239,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // 'video' → show video in hero frame; else fall through to spin/image logic.
   const [mediaFocus, setMediaFocus] = useState<"video" | null>(null);
   const [added, setAdded] = useState(false);
+  const [qty, setQty] = useState(1);
   const [shareState, setShareState] = useState<"idle" | "copied" | "manual" | "error">("idle");
   // Guests never touch the size picker, so `selected` silently fell back to
   // variants[0] — a shopper could check out with the wrong size. Track whether
@@ -531,6 +532,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const productCopy = parseProductCopy(product.description);
   const heroUrl = activeImage ?? images[0]?.url;
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
+  const checkoutHref = source === "live" ? "/checkout" : "/admin/store/preview/checkout";
   const primaryImageUrl = images[0]?.url ?? "";
   const canonicalUrl = `https://ilwirsports.app/product/${product.slug}`;
   const shareCaption = t("store.share.caption", {
@@ -657,8 +659,14 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       /* silent */
     }
   };
-  const addSelected = (button: HTMLElement) => {
+  // `express` = "Buy it now": add the chosen quantity, then go STRAIGHT to
+  // checkout (fewest taps for a decided buyer). Otherwise "Add to bag": add the
+  // chosen quantity and stay, with the fly animation + upsell — quantity stays
+  // editable in the cart. Preorder always routes to checkout (nothing to keep
+  // browsing for once reserved).
+  const addSelected = (button: HTMLElement, opts?: { express?: boolean }) => {
     if (!selected || !ensureSizeChosen()) return;
+    const express = opts?.express || isPreorder;
     void addFlow
       .addVariant({
         variantId: selected.id,
@@ -670,12 +678,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         itemName: product.title,
         price: (selected.price_cents ?? product.price_cents) / 100,
         currency: product.currency,
-        quantity: 1,
+        quantity: qty,
       })
       .then((result) => {
         if (result?.status === "added") {
-          if (isPreorder) {
-            navigate({ to: "/checkout" as any });
+          if (express) {
+            navigate({ to: checkoutHref as any });
           } else {
             handleConfirmedAdd();
           }
@@ -1227,6 +1235,34 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               {!added && (
                 <p className="mb-2 text-[12px] leading-snug text-amber-200/80">{t(psych.lineKey)}</p>
               )}
+              {isPurchasable && (
+                <div className="mb-3 flex items-center gap-3">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist">
+                    {t("store.pdp.quantity")}
+                  </span>
+                  <div className="inline-flex items-center gap-1 rounded-full border border-border px-1">
+                    <button
+                      type="button"
+                      aria-label={t("store.cart.decreaseQuantity", { item: product.title })}
+                      onClick={() => setQty((q) => Math.max(1, q - 1))}
+                      disabled={qty <= 1}
+                      className="grid h-9 w-9 place-items-center text-mist transition hover:text-gold disabled:opacity-40"
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="min-w-7 text-center text-sm font-bold tabular-nums text-pearl">{qty}</span>
+                    <button
+                      type="button"
+                      aria-label={t("store.cart.increaseQuantity", { item: product.title })}
+                      onClick={() => setQty((q) => Math.min(20, q + 1))}
+                      disabled={qty >= 20}
+                      className="grid h-9 w-9 place-items-center text-mist transition hover:text-gold disabled:opacity-40"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
                   data-psych={psych.effect}
@@ -1265,13 +1301,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 </div>
               </div>
 
-              {mode !== "sandbox" && isPurchasable && (
+              {mode !== "sandbox" && isPurchasable && !isPreorder && (
                 <button
-                  onClick={(e) => addSelected(e.currentTarget)}
+                  onClick={(e) => addSelected(e.currentTarget, { express: true })}
                   disabled={addFlow.isPending}
                   className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2.5 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
                 >
-                  {t("store.pdp.buyNowNoPassword")}
+                  <Lock className="h-3.5 w-3.5" /> {t("store.pdp.buyNowExpress")}
                 </button>
               )}
             </EarlyAccessGate>
@@ -1663,23 +1699,59 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             {t(psych.lineKey)}
           </p>
         )}
-        <button
-          data-psych={psych.effect}
-          onClick={(e) => addSelected(e.currentTarget)}
-          disabled={!priceReady || !isPurchasable || addFlow.isPending}
-          className={`shimmer-bar mt-1.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 ${
-            added ? "ilwir-buy-pop" : ""
-          }`}
-        >
-          {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-          {!priceReady
-            ? t("store.pdp.setPriceBeforeCheckout")
-            : added
-              ? t("store.pdp.added")
-              : `${mode === "sandbox" ? t("store.pdp.addSandbox") : isPreorder ? t("store.pdp.buyNow") : t("store.pdp.addToCart")} · ${product.currency?.toUpperCase()} ${(
-                  price / 100
-                ).toFixed(2)}`}
-        </button>
+        <div className="mt-1.5 flex items-center gap-2">
+          {isPurchasable && (
+            <div className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border px-0.5">
+              <button
+                type="button"
+                aria-label={t("store.cart.decreaseQuantity", { item: product.title })}
+                onClick={() => setQty((q) => Math.max(1, q - 1))}
+                disabled={qty <= 1}
+                className="grid h-10 w-9 place-items-center text-mist disabled:opacity-40"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className="min-w-6 text-center text-sm font-bold tabular-nums text-pearl">{qty}</span>
+              <button
+                type="button"
+                aria-label={t("store.cart.increaseQuantity", { item: product.title })}
+                onClick={() => setQty((q) => Math.min(20, q + 1))}
+                disabled={qty >= 20}
+                className="grid h-10 w-9 place-items-center text-mist disabled:opacity-40"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+          <button
+            data-psych={psych.effect}
+            onClick={(e) => addSelected(e.currentTarget)}
+            disabled={!priceReady || !isPurchasable || addFlow.isPending}
+            className={`shimmer-bar inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 ${
+              added ? "ilwir-buy-pop" : ""
+            }`}
+          >
+            {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+            <span className="truncate">
+              {!priceReady
+                ? t("store.pdp.setPriceBeforeCheckout")
+                : added
+                  ? t("store.pdp.added")
+                  : `${mode === "sandbox" ? t("store.pdp.addSandbox") : isPreorder ? t("store.pdp.buyNow") : t("store.pdp.addToCart")} · ${product.currency?.toUpperCase()} ${(
+                      price / 100
+                    ).toFixed(2)}`}
+            </span>
+          </button>
+        </div>
+        {mode !== "sandbox" && isPurchasable && !isPreorder && (
+          <button
+            onClick={(e) => addSelected(e.currentTarget, { express: true })}
+            disabled={addFlow.isPending}
+            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
+          >
+            <Lock className="h-3.5 w-3.5" /> {t("store.pdp.buyNowExpress")}
+          </button>
+        )}
       </div>
 
       {/* === Post-add upsell (one per browsing session) === */}

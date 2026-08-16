@@ -7,6 +7,7 @@ import { transitions, tap } from "@/lib/motion";
 import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
 import { navLog } from "@/lib/nav-log";
 import { useChatsUnreadTotal } from "@/hooks/use-chats-unread-total";
+import { useCartCount } from "@/hooks/use-cart-count";
 import { MAIN_NAV_ITEMS, type MainNavAccent, type MainNavItem } from "@/lib/main-nav";
 import { useI18n } from "@/lib/i18n";
 
@@ -30,8 +31,10 @@ export function BottomNav() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const flags = useFeatureFlags();
   const chatsUnreadRaw = useChatsUnreadTotal();
+  const cartCountRaw = useCartCount();
   const hydrated = useHydrated();
   const chatsUnread = hydrated ? chatsUnreadRaw : 0;
+  const cartCount = hydrated ? cartCountRaw : 0;
   const { t } = useI18n();
 
   return (
@@ -110,6 +113,14 @@ export function BottomNav() {
                         className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-background"
                       >
                         {chatsUnread > 99 ? "99+" : chatsUnread}
+                      </span>
+                    )}
+                    {accent === "store" && status === "live" && cartCount > 0 && (
+                      <span
+                        aria-label={t("store.cartCount", { count: cartCount })}
+                        className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-gradient-gold px-1 font-mono text-[10px] font-bold tabular-nums text-onyx ring-2 ring-background"
+                      >
+                        {cartCount > 99 ? "99+" : cartCount}
                       </span>
                     )}
                   </motion.span>
