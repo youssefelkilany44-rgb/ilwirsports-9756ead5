@@ -6,13 +6,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const mocks = vi.hoisted(() => ({
   addLive: vi.fn(),
   addPreview: vi.fn(),
+  getCart: vi.fn(),
+  getPreviewCart: vi.fn(),
   navigate: vi.fn(),
   track: vi.fn(),
   user: { id: "user-1" } as { id: string } | null,
 }));
 
-vi.mock("@/lib/cart.functions", () => ({ addToCart: mocks.addLive }));
-vi.mock("@/lib/store-preview.functions", () => ({ addPreviewCartItem: mocks.addPreview }));
+vi.mock("@/lib/cart.functions", () => ({
+  addToCart: mocks.addLive,
+  getCart: mocks.getCart,
+}));
+vi.mock("@/lib/store-preview.functions", () => ({
+  addPreviewCartItem: mocks.addPreview,
+  getPreviewCart: mocks.getPreviewCart,
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...props }: any) => React.createElement("a", props, children),
@@ -24,7 +32,7 @@ vi.mock("@/hooks/use-motion-preference", () => ({ useMotionPreference: () => ({ 
 vi.mock("@/lib/i18n", () => ({
   useI18n: () => ({
     t: (key: string, values?: Record<string, unknown>) =>
-      values ? `${key}:${String(values.option ?? "")}` : key,
+      values ? `${key}:${String(values.count ?? values.option ?? "")}` : key,
   }),
 }));
 vi.mock("@/components/SmartImage", () => ({ SmartImage: (props: any) => React.createElement("img", props) }));
@@ -43,9 +51,20 @@ vi.mock("@/lib/store-badge-settings", () => ({
   useBadgeDebug: () => false,
   useBadgeSettings: () => ({ limited: true }),
 }));
-vi.mock("@/components/store/useStorefrontData", () => ({ useStorefrontHome: () => ({}) }));
+vi.mock("@/components/store/useStorefrontData", () => ({
+  useStorefrontHome: () => ({
+    data: {
+      products: [],
+      collections: [],
+      sections: [],
+    },
+    isLoading: false,
+    isError: false,
+    isFetching: false,
+  }),
+}));
 
-import { StorefrontProductCard } from "@/components/store/Storefront";
+import { Storefront, StorefrontProductCard } from "@/components/store/Storefront";
 
 const product = (variants: Array<Record<string, unknown>>, extra: Record<string, unknown> = {}) => ({
   id: "product-1",
@@ -77,6 +96,8 @@ function renderCard(
 beforeEach(() => {
   mocks.addLive.mockReset().mockResolvedValue({ ok: true });
   mocks.addPreview.mockReset().mockResolvedValue({ ok: true });
+  mocks.getCart.mockReset().mockResolvedValue({ items: [] });
+  mocks.getPreviewCart.mockReset().mockResolvedValue({ items: [] });
   mocks.navigate.mockReset();
   mocks.track.mockReset();
   mocks.user = { id: "user-1" };
@@ -259,7 +280,31 @@ describe("store quick add", () => {
     expect(screen.queryByTestId("quick-add-sheet")).toBeNull();
   });
 
-  it("contains all 7 language tuples for store.quickAdd keys in i18n STORE_ROWS", async () => {
+  it("renders a round gold button with + icon and aria-label instead of text label", () => {
+    renderCard([{ id: "variant-1", size: "M", stock: 2 }]);
+    const button = screen.getByRole("button", { name: "store.quickAdd.add" });
+    expect(button).toBeTruthy();
+    expect(button.querySelector("svg")).toBeTruthy();
+    expect(button.textContent).toBe("");
+  });
+
+  it("renders header cart link with data-cart-fly-target and cart count badge", async () => {
+    mocks.getCart.mockResolvedValue({ items: [{ id: "ci-1", quantity: 2 }, { id: "ci-2", quantity: 1 }] });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <Storefront source="live" mode="real" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      const cartLink = document.querySelector("[data-cart-fly-target]");
+      expect(cartLink).toBeTruthy();
+      expect(screen.getByText("3")).toBeTruthy();
+    });
+  });
+
+  it("contains all 7 language tuples for store.quickAdd keys and store.cartCount in i18n STORE_ROWS", async () => {
     const { readFileSync } = await import("fs");
     const { resolve } = await import("path");
     const i18nSrc = readFileSync(resolve(__dirname, "../lib/i18n.tsx"), "utf-8");
@@ -267,5 +312,6 @@ describe("store quick add", () => {
     expect(i18nSrc).toContain('"store.quickAdd.chooseKit"');
     expect(i18nSrc).toContain('"store.quickAdd.chooseSize"');
     expect(i18nSrc).toContain('"store.quickAdd.back"');
+    expect(i18nSrc).toContain('"store.cartCount"');
   });
 });
