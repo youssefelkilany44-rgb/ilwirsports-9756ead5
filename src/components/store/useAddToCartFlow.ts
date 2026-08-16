@@ -24,7 +24,7 @@ export type AddVariantInput = {
   quantity?: number;
   fromRect?: DOMRect | null;
   imageUrl?: string | null;
-  placement: "grid" | "pdp";
+  placement: "grid" | "pdp" | "power_up_rail";
   productId?: string | null;
   itemName?: string;
   price?: number;

@@ -22,6 +22,9 @@ vi.mock("@/lib/store-preview.functions", () => ({
   getPreviewCart: mocks.getPreviewCart,
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/store-boosts.functions", () => ({
+  getMyActiveBoost: () => Promise.resolve(null),
+}));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...props }: any) => React.createElement("a", props, children),
   useNavigate: () => mocks.navigate,

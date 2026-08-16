@@ -25,6 +25,7 @@ function normalizeProduct(p: any): StorefrontProduct {
     price_cents: p.price_cents,
     currency: p.currency ?? "MYR",
     status: p.status ?? null,
+    product_kind: p.product_kind === "power_up" ? "power_up" : "physical",
     preorder: p.preorder === true,
     product_images: (p.product_images ?? []).map((i: any) => ({
       url: i.url,

@@ -8,7 +8,10 @@ const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
 describe("ILWIR Home Kit launch lock", () => {
   it("limits public catalog and PDP access to the launch product", () => {
     const source = read("src/lib/store.functions.ts");
-    expect(source).toContain('.eq("slug", "ilwir-home-kit")');
+    // Physical catalog stays launch-locked to the Home Kit; only digital XP
+    // Power-Ups (product_kind='power_up') are additionally allowed through so
+    // no other physical/reward product can leak into the public catalog.
+    expect(source).toContain('.or("slug.eq.ilwir-home-kit,product_kind.eq.power_up")');
     expect(source).toContain('if (data.slug !== "ilwir-home-kit")');
     expect(source).toContain("related: []");
   });

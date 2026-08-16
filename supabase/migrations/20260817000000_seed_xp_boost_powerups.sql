@@ -55,7 +55,7 @@ BEGIN
       r.price_cents,
       'MYR',
       true,
-      'active',
+      'published',
       'power_up',
       jsonb_build_object(
         'power_up', jsonb_build_object('multiplier', r.multiplier, 'duration_hours', r.duration_hours),

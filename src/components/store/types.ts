@@ -29,6 +29,7 @@ export type StorefrontProduct = {
   compare_at_price_cents?: number | null;
   currency: string;
   status?: string | null;
+  product_kind?: "physical" | "power_up" | null;
   preorder?: boolean;
   created_at?: string | null;
   product_images: StorefrontImage[];

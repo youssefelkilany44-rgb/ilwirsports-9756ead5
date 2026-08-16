@@ -28,6 +28,7 @@ import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { StoreTeaser } from "./StoreTeaser";
+import { PowerUpRail } from "./PowerUpRail";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -102,6 +103,12 @@ export function Storefront({ source, mode }: StorefrontProps) {
   }, []);
 
   const products = useMemo(() => data?.products ?? [], [data?.products]);
+  // Digital XP Power-Ups get their own premium rail — split them out of the
+  // physical grids so they never mix into the drop / catalog / search results.
+  const isPowerUp = (p: StorefrontProduct) =>
+    p.product_kind === "power_up" || !!(p.metadata as Record<string, unknown> | null)?.power_up;
+  const powerUps = useMemo(() => products.filter(isPowerUp), [products]);
+  const physical = useMemo(() => products.filter((p) => !isPowerUp(p)), [products]);
   // Category chips + search were cosmetic (no handlers). Wire them: category
   // matches metadata.category (foundation for new products); search matches
   // title/description. When either is active we show one Results grid.
@@ -110,7 +117,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
   const filtering = activeCat !== "all" || query.trim().length > 0;
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return products.filter((p) => {
+    return physical.filter((p) => {
       const cat = String((p.metadata as Record<string, unknown> | null)?.category ?? "").toLowerCase();
       const catOk = activeCat === "all" || cat === activeCat;
       const qOk =
@@ -127,10 +134,10 @@ export function Storefront({ source, mode }: StorefrontProps) {
   // teaser so a near-empty live store never reads as broken.
   const purchasableCount = useMemo(
     () =>
-      products.filter((p) =>
+      physical.filter((p) =>
         (p.product_variants ?? []).some((v) => p.preorder === true || (v.stock ?? 0) > 0),
       ).length,
-    [products],
+    [physical],
   );
 
   const { reduced } = useMotionPreference();
@@ -202,8 +209,8 @@ export function Storefront({ source, mode }: StorefrontProps) {
     return sections.find((s) => (s.kind ?? "").toLowerCase() === "countdown") ?? null;
   }, [sections]);
 
-  const heroProduct = products[0];
-  const dropProducts = products.slice(0, 6);
+  const heroProduct = physical[0];
+  const dropProducts = physical.slice(0, 6);
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
 
   return (
@@ -394,7 +401,14 @@ export function Storefront({ source, mode }: StorefrontProps) {
         </div>
       )}
 
-      {!filtering && !isError && !isLoading && products.length > 0 && purchasableCount <= 1 && (
+      {/* POWER-UPS — premium digital XP boost rail */}
+      {!filtering && powerUps.length > 0 && (
+        <Reveal reduced={reduced}>
+          <PowerUpRail products={powerUps} source={source} mode={mode} />
+        </Reveal>
+      )}
+
+      {!filtering && !isError && !isLoading && physical.length > 0 && purchasableCount <= 1 && (
         <StoreTeaser />
       )}
 
@@ -429,11 +443,11 @@ export function Storefront({ source, mode }: StorefrontProps) {
 
       {/* REWARD-UNLOCK LADDER — real products flagged with unlock_level */}
       {/* REMAINING GRID — full catalog after the drop */}
-      {!filtering && products.length > 6 && (
+      {!filtering && physical.length > 6 && (
         <>
           <SectionHeader eyebrow={t("store.atelier")} title={t("store.allPieces")} />
           <div className="mt-3 grid grid-cols-2 gap-3 px-5">
-            {products.slice(6).map((p, i) => (
+            {physical.slice(6).map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
                 <StorefrontProductCard p={p} source={source} mode={mode} />
               </Reveal>
