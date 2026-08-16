@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { ProductDetail } from "@/components/store/ProductDetail";
+import { ProductUnavailable } from "@/components/store/ProductUnavailable";
 import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
 
 // FAQPage JSON-LD is only emitted when the admin has authored real
@@ -254,10 +255,15 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
 });
 
 function ProductRoute() {
+  const loaderData = Route.useLoaderData();
   const { slug } = Route.useParams();
   return (
     <FeatureGate feature="store">
-      <ProductDetail slug={slug} source="live" mode="real" />
+      {!loaderData ? (
+        <ProductUnavailable />
+      ) : (
+        <ProductDetail slug={slug} source="live" mode="real" />
+      )}
     </FeatureGate>
   );
 }
