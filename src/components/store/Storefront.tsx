@@ -89,7 +89,12 @@ export function Storefront({ source, mode }: StorefrontProps) {
   const getPreviewCartFn = useServerFn(getPreviewCart);
   const isPreviewOrSandbox = source === "preview" || mode === "sandbox";
   const { data: cartItems } = useQuery({
-    queryKey: isPreviewOrSandbox ? ["preview-cart"] : ["cart"],
+    // Dedicated count key — MUST differ from the full-cart key ["cart"] /
+    // ["preview-cart"] used by /cart and /checkout, which cache a normalized
+    // {items,...} OBJECT. Sharing the key made this array clobber that object
+    // (badge showed a count while /cart rendered empty). Prefix invalidation of
+    // ["cart"] still refreshes ["cart","count"], so it stays in sync on add.
+    queryKey: isPreviewOrSandbox ? ["preview-cart", "count"] : ["cart", "count"],
     queryFn: async (): Promise<Array<{ quantity?: number }>> => {
       if (isPreviewOrSandbox) {
         const res = await getPreviewCartFn();
@@ -105,6 +110,18 @@ export function Storefront({ source, mode }: StorefrontProps) {
     (acc: number, item: any) => acc + (item.quantity ?? 1),
     0,
   );
+
+  // Floating cart — the top-bar cart scrolls away, so shoppers lost sight of
+  // where their items land. Reveal a fixed cart button once the header is out
+  // of view so the bag (and its count) is always one tap away while browsing.
+  const [showFloatingCart, setShowFloatingCart] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onScroll = () => setShowFloatingCart(window.scrollY > 260);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const products = useMemo(() => data?.products ?? [], [data?.products]);
   // Category chips + search were cosmetic (no handlers). Wire them: category
@@ -258,7 +275,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
             </button>
             <Link
               to={cartHref}
-              data-cart-fly-target=""
+              {...(showFloatingCart ? {} : { "data-cart-fly-target": "" })}
               aria-label={cartCount > 0 ? t("store.cartCount", { count: cartCount }) : t("store.openCart")}
               className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
             >
@@ -445,6 +462,26 @@ export function Storefront({ source, mode }: StorefrontProps) {
       <div className="mt-8">
         <SponsorDock />
       </div>
+
+      {/* Floating cart — appears on scroll so the bag is always reachable while
+          browsing. Also a fly-to-cart landing target when the header is off-screen. */}
+      {showFloatingCart && cartCount > 0 && (
+        <Link
+          to={cartHref}
+          data-cart-fly-target=""
+          aria-label={t("store.cartCount", { count: cartCount })}
+          className="fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full border border-gold/40 bg-gradient-gold text-onyx shadow-[0_10px_30px_rgba(212,175,55,0.4)] transition hover:scale-105 active:scale-95 motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in"
+          style={{ bottom: "calc(var(--bottom-nav-h, 4rem) + 1rem)" }}
+        >
+          <ShoppingBag className="h-6 w-6" />
+          <span
+            className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-onyx px-1 font-mono text-[10px] font-bold tabular-nums text-gold ring-2 ring-gold/60"
+            aria-hidden="true"
+          >
+            {cartCount}
+          </span>
+        </Link>
+      )}
     </div>
   );
 }
