@@ -33,7 +33,6 @@ import { StoreTeaser } from "./StoreTeaser";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
-import { QuickAddSheet } from "./QuickAddSheet";
 import { useAddToCartFlow } from "./useAddToCartFlow";
 
 export interface StorefrontProps {
@@ -871,7 +870,6 @@ export function StorefrontProductCard({
   const navigate = useNavigate();
   const qc = useQueryClient();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
   const { addVariant, isPending } = useAddToCartFlow({ source, mode, user, navigate, qc });
   const variants = p.product_variants ?? [];
   const purchasableVariants = variants.filter(
@@ -890,18 +888,14 @@ export function StorefrontProductCard({
       ? { src: p.video_url, poster: p.video_poster_url ?? img ?? null }
       : null;
   const selectVariant = async (variant: (typeof variants)[number], fromRect?: DOMRect | null) => {
-    try {
-      await addVariant({
-        variantId: variant.id,
-        slug: p.slug,
-        fromRect,
-        imageUrl: img || null,
-        placement: "grid",
-        productId: p.id,
-      });
-    } finally {
-      setSheetOpen(false);
-    }
+    await addVariant({
+      variantId: variant.id,
+      slug: p.slug,
+      fromRect,
+      imageUrl: img || null,
+      placement: "grid",
+      productId: p.id,
+    });
   };
 
   return (
@@ -985,20 +979,17 @@ export function StorefrontProductCard({
           ref={triggerRef}
           type="button"
           disabled={isPending}
-          aria-label={
-            purchasableVariants.length === 1
-              ? t("store.quickAdd.add")
-              : t("store.quickAdd.choose")
-          }
+          aria-label={t("store.quickAdd.add")}
           aria-busy={isPending}
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();
             const rect = event.currentTarget.getBoundingClientRect();
-            if (purchasableVariants.length === 1) {
+            // Quick-add always drops the default (first available) variant
+            // straight into the cart — no chooser on the grid. Shoppers who
+            // want a specific kit/size tap the card through to the product page.
+            if (purchasableVariants.length > 0) {
               void selectVariant(purchasableVariants[0], rect);
-            } else if (purchasableVariants.length > 1) {
-              setSheetOpen(true);
             }
           }}
           className="absolute bottom-3 end-3 z-10 grid h-9 w-9 place-items-center rounded-full bg-gradient-gold text-onyx shadow-[0_0_18px_rgba(212,175,55,0.3)] transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-45"
@@ -1010,16 +1001,6 @@ export function StorefrontProductCard({
           )}
         </button>
       )}
-      <QuickAddSheet
-        open={sheetOpen}
-        variants={variants}
-        preorder={p.preorder}
-        triggerRef={triggerRef}
-        onSelect={(variant) =>
-          selectVariant(variant, triggerRef.current?.getBoundingClientRect() ?? null)
-        }
-        onClose={() => setSheetOpen(false)}
-      />
     </div>
   );
 }
