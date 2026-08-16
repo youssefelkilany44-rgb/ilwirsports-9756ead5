@@ -4066,6 +4066,7 @@ const STORE_ROWS: Record<string, readonly [string, string, string, string, strin
   "store.search": ["Search the store…", "Cari di kedai…", "ابحث في المتجر…", "Cari di toko…", "Mağazada ara…", "اسٹور میں تلاش کریں…", "Rechercher dans la boutique…"],
   "store.openWishlist": ["Open wishlist", "Buka senarai hajat", "افتح قائمة الرغبات", "Buka wishlist", "İstek listesini aç", "خواہشات کھولیں", "Ouvrir la liste de souhaits"],
   "store.openCart": ["Open cart", "Buka troli", "افتح السلة", "Buka keranjang", "Sepeti aç", "کارٹ کھولیں", "Ouvrir le panier"],
+  "store.cartCount": ["{count} in cart", "{count} dalam troli", "{count} في السلة", "{count} di keranjang", "Sepette {count}", "کارٹ میں {count}", "{count} dans le panier"],
   "store.wishlist": ["Wishlist", "Senarai hajat", "قائمة الرغبات", "Wishlist", "İstek listesi", "خواہشات", "Liste de souhaits"],
   "store.cart": ["Cart", "Troli", "السلة", "Keranjang", "Sepet", "کارٹ", "Panier"],
   "store.category.all": ["All", "Semua", "الكل", "Semua", "Tümü", "سب", "Tout"],

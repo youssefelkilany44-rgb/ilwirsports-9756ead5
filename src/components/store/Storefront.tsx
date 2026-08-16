@@ -7,9 +7,12 @@
 // drop so both surfaces always render a hero.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
-import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock } from "lucide-react";
+import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock, Plus, Loader2 } from "lucide-react";
+import { getCart } from "@/lib/cart.functions";
+import { getPreviewCart } from "@/lib/store-preview.functions";
 import { SmartImage } from "@/components/SmartImage";
 import { WishlistButton } from "@/components/store/WishlistButton";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
@@ -80,7 +83,29 @@ const PILLARS = [
 
 export function Storefront({ source, mode }: StorefrontProps) {
   const { t } = useI18n();
+  const { user } = useAuth();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source);
+
+  const getCartFn = useServerFn(getCart);
+  const getPreviewCartFn = useServerFn(getPreviewCart);
+  const isPreviewOrSandbox = source === "preview" || mode === "sandbox";
+  const { data: cartItems } = useQuery({
+    queryKey: isPreviewOrSandbox ? ["preview-cart"] : ["cart"],
+    queryFn: async (): Promise<Array<{ quantity?: number }>> => {
+      if (isPreviewOrSandbox) {
+        const res = await getPreviewCartFn();
+        return (res as any)?.items ?? [];
+      }
+      const res = await getCartFn();
+      return (res as any)?.items ?? [];
+    },
+    enabled: !!user,
+    staleTime: 10_000,
+  });
+  const cartCount = (cartItems ?? []).reduce(
+    (acc: number, item: any) => acc + (item.quantity ?? 1),
+    0,
+  );
 
   const products = useMemo(() => data?.products ?? [], [data?.products]);
   // Category chips + search were cosmetic (no handlers). Wire them: category
@@ -234,11 +259,20 @@ export function Storefront({ source, mode }: StorefrontProps) {
             </button>
             <Link
               to={cartHref}
-              aria-label={t("store.openCart")}
+              data-cart-fly-target=""
+              aria-label={cartCount > 0 ? t("store.cartCount", { count: cartCount }) : t("store.openCart")}
               className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
             >
               <ShoppingBag className="h-4 w-4" />
               <span className="sr-only">{t("store.cart")}</span>
+              {cartCount > 0 && (
+                <span
+                  className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gradient-gold px-1 font-mono text-[9px] font-bold tabular-nums text-onyx shadow-sm"
+                  aria-label={t("store.cartCount", { count: cartCount })}
+                >
+                  {cartCount}
+                </span>
+              )}
             </Link>
           </div>
         </div>
@@ -967,13 +1001,13 @@ export function StorefrontProductCard({
               setSheetOpen(true);
             }
           }}
-          className="absolute bottom-3 end-3 z-10 inline-flex min-h-9 items-center justify-center rounded-full bg-gradient-gold px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-onyx shadow-[0_0_18px_rgba(212,175,55,0.3)] transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-45"
+          className="absolute bottom-3 end-3 z-10 grid h-9 w-9 place-items-center rounded-full bg-gradient-gold text-onyx shadow-[0_0_18px_rgba(212,175,55,0.3)] transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-45"
         >
-          {isPending
-            ? t("store.quickAdd.adding")
-            : purchasableVariants.length === 1
-              ? t("store.quickAdd.add")
-              : t("store.quickAdd.choose")}
+          {isPending ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Plus className="h-4 w-4 stroke-[2.5]" />
+          )}
         </button>
       )}
       <QuickAddSheet
