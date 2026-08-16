@@ -673,7 +673,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         quantity: 1,
       })
       .then((result) => {
-        if (result?.status === "added") handleConfirmedAdd();
+        if (result?.status === "added") {
+          if (isPreorder) {
+            navigate({ to: "/checkout" as any });
+          } else {
+            handleConfirmedAdd();
+          }
+        }
       })
       .catch(() => undefined);
   };
