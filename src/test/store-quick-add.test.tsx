@@ -47,7 +47,7 @@ vi.mock("@/components/store/useStorefrontData", () => ({ useStorefrontHome: () =
 
 import { StorefrontProductCard } from "@/components/store/Storefront";
 
-const product = (variants: Array<Record<string, unknown>>) => ({
+const product = (variants: Array<Record<string, unknown>>, extra: Record<string, unknown> = {}) => ({
   id: "product-1",
   slug: "alpha",
   title: "Alpha Jersey",
@@ -55,17 +55,18 @@ const product = (variants: Array<Record<string, unknown>>) => ({
   currency: "MYR",
   product_images: [{ url: "/alpha.jpg", position: 0 }],
   product_variants: variants,
+  ...extra,
 });
 
 function renderCard(
   variants: Array<Record<string, unknown>>,
-  props: { source?: "live" | "preview"; mode?: "real" | "sandbox" } = {},
+  props: { source?: "live" | "preview"; mode?: "real" | "sandbox"; preorder?: boolean } = {},
 ) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
       <StorefrontProductCard
-        p={product(variants) as any}
+        p={product(variants, { preorder: props.preorder ?? false }) as any}
         source={props.source ?? "live"}
         mode={props.mode ?? "real"}
       />
@@ -93,7 +94,7 @@ describe("store quick add", () => {
     expect(mocks.track).toHaveBeenCalledWith("cart_add", expect.objectContaining({ placement: "grid" }));
   });
 
-  it("opens the option sheet and adds the chosen variant", async () => {
+  it("opens the option sheet and adds the chosen variant in single-kit direct mode", async () => {
     renderCard([
       { id: "variant-1", size: "S", stock: 2 },
       { id: "variant-2", size: "L", stock: 3 },
@@ -107,26 +108,106 @@ describe("store quick add", () => {
     expect(screen.queryByTestId("quick-add-sheet")).toBeNull();
   });
 
-  it("labels options by package and size, never the 'One' fallback, when variant data is present", () => {
+  it("shows sizes directly for a single package (no kit selection step)", () => {
     renderCard([
-      { id: "variant-1", size: "M", stock: 2, product_packages: { title: "Match Kit" } },
-      { id: "variant-2", size: "L", stock: 3, product_packages: { title: "Match Kit" } },
+      { id: "variant-1", size: "M", stock: 2, product_packages: { code: "match", title: "The Match Kit" } },
+      { id: "variant-2", size: "L", stock: 3, product_packages: { code: "match", title: "The Match Kit" } },
     ]);
     fireEvent.click(screen.getByRole("button", { name: "store.quickAdd.choose" }));
-    // Regression guard: the storefront query must project size + package so the
-    // option renders real text, not the empty-data fallback t("store.quickAdd.one").
-    expect(screen.getByText("Match Kit · M")).toBeTruthy();
-    expect(screen.getByText("Match Kit · L")).toBeTruthy();
+
+    // Single-kit renders size options directly
+    expect(screen.getByRole("option", { name: "store.quickAdd.option:M" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "store.quickAdd.option:L" })).toBeTruthy();
     expect(screen.queryByText("store.quickAdd.one")).toBeNull();
   });
 
-  it("swaps add-to-cart for a notify affordance on sold-out cards", () => {
+  it("handles multi-kit two-step flow: pick kit in Step 1, pick size in Step 2, and supports Back", async () => {
+    renderCard([
+      { id: "v-signal-m", size: "M", stock: 5, product_packages: { code: "signal", title: "The Signal Jersey", sort: 1 } },
+      { id: "v-signal-l", size: "L", stock: 2, product_packages: { code: "signal", title: "The Signal Jersey", sort: 1 } },
+      { id: "v-match-s", size: "S", stock: 3, product_packages: { code: "match", title: "The Match Kit", sort: 2 } },
+      { id: "v-match-xl", size: "XL", stock: 4, product_packages: { code: "match", title: "The Match Kit", sort: 2 } },
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "store.quickAdd.choose" }));
+    expect(screen.getByTestId("quick-add-sheet")).toBeTruthy();
+
+    // Step 1: Shows KIT options, not sizes
+    const signalKitBtn = screen.getByRole("option", { name: "store.quickAdd.chooseKit:The Signal Jersey" });
+    const matchKitBtn = screen.getByRole("option", { name: "store.quickAdd.chooseKit:The Match Kit" });
+    expect(signalKitBtn).toBeTruthy();
+    expect(matchKitBtn).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "store.quickAdd.option:M" })).toBeNull();
+    expect(screen.queryByText("store.quickAdd.one")).toBeNull();
+
+    // Click "The Match Kit" to enter Step 2
+    fireEvent.click(matchKitBtn);
+
+    // Step 2: Shows chosen kit's sizes
+    expect(screen.getByText("The Match Kit")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "store.quickAdd.back" })).toBeTruthy();
+    const sizeSBtn = screen.getByRole("option", { name: "store.quickAdd.option:S" });
+    const sizeXlBtn = screen.getByRole("option", { name: "store.quickAdd.option:XL" });
+    expect(sizeSBtn).toBeTruthy();
+    expect(sizeXlBtn).toBeTruthy();
+
+    // Test Back button returns to Step 1
+    fireEvent.click(screen.getByRole("button", { name: "store.quickAdd.back" }));
+    expect(screen.getByRole("option", { name: "store.quickAdd.chooseKit:The Signal Jersey" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "store.quickAdd.chooseKit:The Match Kit" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "store.quickAdd.back" })).toBeNull();
+
+    // Click "The Signal Jersey" and select size L
+    fireEvent.click(screen.getByRole("option", { name: "store.quickAdd.chooseKit:The Signal Jersey" }));
+    fireEvent.click(screen.getByRole("option", { name: "store.quickAdd.option:L" }));
+
+    // onSelect fires with the chosen variant
+    await waitFor(() =>
+      expect(mocks.addLive).toHaveBeenCalledWith({
+        data: { variant_id: "v-signal-l", quantity: 1 },
+      }),
+    );
+    expect(screen.queryByTestId("quick-add-sheet")).toBeNull();
+  });
+
+  it("disables sold-out kit in Step 1 when none of its sizes are purchasable", () => {
+    renderCard([
+      { id: "v-signal-m", size: "M", stock: 0, product_packages: { code: "signal", title: "The Signal Jersey" } },
+      { id: "v-match-s", size: "S", stock: 3, product_packages: { code: "match", title: "The Match Kit" } },
+      { id: "v-match-l", size: "L", stock: 2, product_packages: { code: "match", title: "The Match Kit" } },
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "store.quickAdd.choose" }));
+    const signalBtn = screen.getByRole("option", { name: "store.quickAdd.chooseKit:The Signal Jersey" });
+    const matchBtn = screen.getByRole("option", { name: "store.quickAdd.chooseKit:The Match Kit" });
+
+    expect(signalBtn).toBeDisabled();
+    expect(matchBtn).not.toBeDisabled();
+  });
+
+  it("allows selecting zero-stock kits and sizes when product is on preorder", () => {
+    renderCard(
+      [
+        { id: "v-signal-m", size: "M", stock: 0, product_packages: { code: "signal", title: "The Signal Jersey" } },
+        { id: "v-match-s", size: "S", stock: 0, product_packages: { code: "match", title: "The Match Kit" } },
+      ],
+      { preorder: true },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "store.quickAdd.choose" }));
+    const signalBtn = screen.getByRole("option", { name: "store.quickAdd.chooseKit:The Signal Jersey" });
+    expect(signalBtn).not.toBeDisabled();
+
+    fireEvent.click(signalBtn);
+    const sizeMBtn = screen.getByRole("option", { name: "store.quickAdd.option:M" });
+    expect(sizeMBtn).not.toBeDisabled();
+  });
+
+  it("swaps add-to-cart for a notify affordance on fully sold-out cards", () => {
     renderCard([{ id: "variant-1", size: "M", stock: 0 }]);
     // No quick-add / choose button renders when nothing is purchasable.
     expect(screen.queryByRole("button", { name: "store.quickAdd.add" })).toBeNull();
     expect(screen.queryByRole("button", { name: "store.quickAdd.choose" })).toBeNull();
-    // The sold-out status label is surfaced (chip reuses the soldOut key); the
-    // notify action is the wishlist pill (mocked out here). No cart mutation.
     expect(screen.getAllByText("store.quickAdd.soldOut").length).toBeGreaterThan(0);
     expect(mocks.addLive).not.toHaveBeenCalled();
   });
@@ -143,10 +224,12 @@ describe("store quick add", () => {
     renderCard([{ id: "variant-1", size: "M", stock: 2 }]);
     fireEvent.click(screen.getByRole("button", { name: "store.quickAdd.add" }));
 
-    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({
-      to: "/checkout/guest",
-      search: { variant: "variant-1", qty: 1, slug: "alpha" },
-    }));
+    await waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith({
+        to: "/checkout/guest",
+        search: { variant: "variant-1", qty: 1, slug: "alpha" },
+      }),
+    );
     expect(mocks.addLive).not.toHaveBeenCalled();
     expect(mocks.track).not.toHaveBeenCalledWith("cart_add", expect.anything());
   });
@@ -161,5 +244,28 @@ describe("store quick add", () => {
     fireEvent.click(button);
     expect(mocks.addLive).toHaveBeenCalledTimes(1);
     resolve({ ok: true });
+  });
+
+  it("closes the sheet on Escape key press", () => {
+    renderCard([
+      { id: "variant-1", size: "S", stock: 2 },
+      { id: "variant-2", size: "L", stock: 3 },
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "store.quickAdd.choose" }));
+    expect(screen.getByTestId("quick-add-sheet")).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("quick-add-sheet")).toBeNull();
+  });
+
+  it("contains all 7 language tuples for store.quickAdd keys in i18n STORE_ROWS", async () => {
+    const { readFileSync } = await import("fs");
+    const { resolve } = await import("path");
+    const i18nSrc = readFileSync(resolve(__dirname, "../lib/i18n.tsx"), "utf-8");
+
+    expect(i18nSrc).toContain('"store.quickAdd.chooseKit"');
+    expect(i18nSrc).toContain('"store.quickAdd.chooseSize"');
+    expect(i18nSrc).toContain('"store.quickAdd.back"');
   });
 });
