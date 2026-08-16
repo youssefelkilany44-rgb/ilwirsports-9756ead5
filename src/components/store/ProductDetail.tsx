@@ -241,6 +241,16 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const [added, setAdded] = useState(false);
   const [qty, setQty] = useState(1);
   const [shareState, setShareState] = useState<"idle" | "copied" | "manual" | "error">("idle");
+  // Auto-reset the share confirmation. This hook MUST sit above the early
+  // returns (loading / error / empty) below — when it lived after them, the
+  // loading render ran fewer hooks than the loaded render, throwing "Rendered
+  // more hooks than during the previous render" and crashing the PDP on
+  // client-side navigation.
+  useEffect(() => {
+    if (shareState === "idle") return;
+    const timeout = window.setTimeout(() => setShareState("idle"), 2200);
+    return () => window.clearTimeout(timeout);
+  }, [shareState]);
   // Guests never touch the size picker, so `selected` silently fell back to
   // variants[0] — a shopper could check out with the wrong size. Track whether
   // a size still needs choosing and flash the picker instead of proceeding.
@@ -612,11 +622,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       slug: product.slug,
     });
   };
-  useEffect(() => {
-    if (shareState === "idle") return;
-    const timeout = window.setTimeout(() => setShareState("idle"), 2200);
-    return () => window.clearTimeout(timeout);
-  }, [shareState]);
   const hasSpin = Array.isArray(product.spin_frames) && product.spin_frames.length > 1;
   const handleConfirmedAdd = () => {
     setAdded(true);

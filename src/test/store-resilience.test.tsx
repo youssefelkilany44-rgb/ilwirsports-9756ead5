@@ -420,6 +420,47 @@ describe("Store resilience states (loading → error → empty → content)", ()
       expect(screen.queryByTestId("pdp-empty")).not.toBeInTheDocument();
     });
 
+    it("survives a loading → loaded transition without a hooks-order crash", () => {
+      // Regression: a useEffect declared AFTER the loading early-return meant the
+      // loaded render ran more hooks than the loading render, throwing "Rendered
+      // more hooks than during the previous render" on client-side navigation.
+      // Same-mount transition (rerender) is what reproduces it; separate mounts
+      // (the tests above) do not.
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      mocks.productData = {
+        data: null,
+        isLoading: true,
+        isError: false,
+        error: null,
+        refetch: vi.fn(),
+        isFetching: false,
+      };
+      const { rerender } = render(
+        <QueryClientProvider client={client}>
+          <ProductDetail slug="signal-jersey" source="live" mode="real" />
+        </QueryClientProvider>,
+      );
+      expect(screen.getByTestId("pdp-loading")).toBeInTheDocument();
+
+      // Data arrives on the SAME mount — this is where the misplaced hook threw.
+      mocks.productData = {
+        data: { product: mockProduct, reviews: [], related: [] },
+        isLoading: false,
+        isError: false,
+        error: null,
+        refetch: vi.fn(),
+        isFetching: false,
+      };
+      expect(() =>
+        rerender(
+          <QueryClientProvider client={client}>
+            <ProductDetail slug="signal-jersey" source="live" mode="real" />
+          </QueryClientProvider>,
+        ),
+      ).not.toThrow();
+      expect(screen.getByText("Signal Jersey")).toBeInTheDocument();
+    });
+
     it("enforces precedence: loading wins over error", () => {
       mocks.productData = {
         data: null,
