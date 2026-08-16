@@ -127,8 +127,17 @@ function PowerUpCard({
     return () => window.clearTimeout(to);
   }, [added]);
 
+  // XP boosts are account-bound (XP is granted to a user) and the guest
+  // checkout can't resolve a non-Home-Kit slug (launch lock) — so a guest must
+  // sign in first rather than being sent to guest checkout.
+  const isGuest = source === "live" && mode === "real" && !user;
+
   const buy = async (rect?: DOMRect | null) => {
     if (soldOut) return;
+    if (isGuest) {
+      navigate({ to: "/login", search: { redirect: "/store" } as never });
+      return;
+    }
     await addVariant({
       variantId: buyable[0].id,
       slug: p.slug,
@@ -203,7 +212,7 @@ function PowerUpCard({
             ) : (
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
             )}
-            {added ? "Added" : "Boost"}
+            {added ? "Added" : isGuest ? "Sign in" : "Boost"}
           </button>
         )}
       </div>
