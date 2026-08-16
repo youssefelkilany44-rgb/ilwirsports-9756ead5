@@ -4,6 +4,26 @@ import { ProductDetail } from "@/components/store/ProductDetail";
 import { ProductUnavailable } from "@/components/store/ProductUnavailable";
 import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
 
+export function buildProductMeta(seo: Pick<NonNullable<ProductSeo>, "title" | "seo_title" | "seo_description">): {
+  title: string;
+  description: string;
+} {
+  const seoTitleTrimmed = seo.seo_title?.trim();
+  const seoDescTrimmed = seo.seo_description?.trim();
+
+  const title =
+    seoTitleTrimmed && seoTitleTrimmed.length > 0
+      ? seoTitleTrimmed
+      : `${seo.title} — Muslim Football & Futsal Kit · Sizes XS–6XL | ILWIR Sports`;
+
+  const description =
+    seoDescTrimmed && seoDescTrimmed.length > 0
+      ? seoDescTrimmed
+      : `${seo.title} — Muslim sportswear for football and futsal in Malaysia, with sizes XS-6XL.`;
+
+  return { title, description };
+}
+
 // FAQPage JSON-LD is only emitted when the admin has authored real
 // product-specific FAQ (Google rich-result guidelines forbid generic
 // fallback copy being advertised as product FAQ).
@@ -87,8 +107,7 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       };
     }
 
-    const title = `${seo.title} | ILWIR Sports`;
-    const description = `${seo.title} — Muslim sportswear for football and futsal in Malaysia, with sizes XS-6XL.`;
+    const { title, description } = buildProductMeta(seo);
     const keywords = [
       "Muslim sportswear",
       "football kit Malaysia",
