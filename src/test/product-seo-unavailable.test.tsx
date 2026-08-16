@@ -74,8 +74,10 @@ describe("buildProductMeta helper", () => {
     };
 
     const meta = buildProductMeta(seo);
-    expect(meta.title).toBe("ILWIR Home Kit — Muslim Football & Futsal Kit · Sizes XS–6XL | ILWIR Sports");
-    expect(meta.description).toBe("ILWIR Home Kit — Muslim sportswear for football and futsal in Malaysia, with sizes XS-6XL.");
+    expect(meta.title).toBe("Muslim Football & Futsal Kit — ILWIR Home Kit · Sizes XS–6XL");
+    expect(meta.description).toBe(
+      "Shop the ILWIR Home Kit — modest, full-length Muslim football & futsal kit for men. Sizes XS–6XL, shipped across Malaysia by ILWIR Sports.",
+    );
   });
 
   it("returns fallback template when seo_title/seo_description are empty or whitespace strings", () => {
@@ -86,8 +88,10 @@ describe("buildProductMeta helper", () => {
     };
 
     const meta = buildProductMeta(seo);
-    expect(meta.title).toBe("Obsidian Match Kit — Muslim Football & Futsal Kit · Sizes XS–6XL | ILWIR Sports");
-    expect(meta.description).toBe("Obsidian Match Kit — Muslim sportswear for football and futsal in Malaysia, with sizes XS-6XL.");
+    expect(meta.title).toBe("Muslim Football & Futsal Kit — Obsidian Match Kit · Sizes XS–6XL");
+    expect(meta.description).toBe(
+      "Shop the Obsidian Match Kit — modest, full-length Muslim football & futsal kit for men. Sizes XS–6XL, shipped across Malaysia by ILWIR Sports.",
+    );
   });
 });
 

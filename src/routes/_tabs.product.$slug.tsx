@@ -13,15 +13,19 @@ export function buildProductMeta(seo: Pick<NonNullable<ProductSeo>, "title" | "s
   const seoTitleTrimmed = seo.seo_title?.trim();
   const seoDescTrimmed = seo.seo_description?.trim();
 
+  // SEO/CTR: lead with the high-intent keyword shoppers actually search, not
+  // the low-volume brand product name. Product name kept for per-page
+  // uniqueness; brand-in-name products (e.g. "ILWIR Home Kit") carry the brand
+  // themselves. Admin `seo_title` still overrides per product.
   const title =
     seoTitleTrimmed && seoTitleTrimmed.length > 0
       ? seoTitleTrimmed
-      : `${seo.title} — Muslim Football & Futsal Kit · Sizes XS–6XL | ILWIR Sports`;
+      : `Muslim Football & Futsal Kit — ${seo.title} · Sizes XS–6XL`;
 
   const description =
     seoDescTrimmed && seoDescTrimmed.length > 0
       ? seoDescTrimmed
-      : `${seo.title} — Muslim sportswear for football and futsal in Malaysia, with sizes XS-6XL.`;
+      : `Shop the ${seo.title} — modest, full-length Muslim football & futsal kit for men. Sizes XS–6XL, shipped across Malaysia by ILWIR Sports.`;
 
   return { title, description };
 }
