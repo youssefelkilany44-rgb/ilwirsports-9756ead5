@@ -1,27 +1,36 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getCart } from "@/lib/cart.functions";
+import { getPreviewCart } from "@/lib/store-preview.functions";
 import { useAuth } from "@/lib/auth";
 
 /**
- * Total number of items in the live cart, for the always-visible store-tab
- * badge. Shares the ["cart","count"] key + shape with the Storefront/PDP header
- * badges, so React Query dedupes into one request and prefix-invalidation of
- * ["cart"] (on every add) keeps them all in sync. Guests (no user) get 0 — no
- * cart, no badge. NOTE: reuses getCart for now; a dedicated count-only server fn
- * would be cheaper if this ever shows up in profiling.
+ * Single source of truth for the cart item count, used by every badge
+ * (bottom-nav Store tab, Storefront header, PDP header). It reads the SAME
+ * ["cart"] / ["preview-cart"] key + RAW getCart shape that the Cart and
+ * Checkout pages use, so React Query dedupes into ONE request and the badge can
+ * NEVER disagree with the cart contents (the old bug used a separate
+ * ["cart","count"] key that drifted out of sync). Count is summed from
+ * it.quantity, which exists on the raw cart rows. Guests (live, no user) get 0.
  */
-export function useCartCount(): number {
+export function useCartCount(source: "live" | "preview" = "live"): number {
   const { user } = useAuth();
-  const getCartFn = useServerFn(getCart);
-  const { data } = useQuery({
-    queryKey: ["cart", "count"],
-    queryFn: async (): Promise<Array<{ quantity?: number }>> => {
-      const res = await getCartFn();
-      return (res as any)?.items ?? [];
+  const getLive = useServerFn(getCart);
+  const getPreview = useServerFn(getPreviewCart);
+  const isPreview = source === "preview";
+  const { data } = useQuery<any>({
+    queryKey: isPreview ? ["preview-cart"] : ["cart"],
+    queryFn: async (): Promise<any> => {
+      try {
+        return ((isPreview ? await getPreview() : await getLive()) ?? {}) as any;
+      } catch {
+        return {};
+      }
     },
-    enabled: !!user,
+    // Live cart requires auth; preview cart is available in the admin sandbox.
+    enabled: isPreview || !!user,
     staleTime: 15_000,
   });
-  return (data ?? []).reduce((acc: number, it: any) => acc + (it?.quantity ?? 1), 0);
+  const items: any[] = (data?.items ?? []) as any[];
+  return items.reduce((acc: number, it: any) => acc + (it?.quantity ?? 1), 0);
 }

@@ -122,16 +122,40 @@ export const addToCart = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const cartId = await getOrCreateCartId(supabase, userId);
+
+    // Authoritative stock gate: never let the cart exceed available stock for a
+    // non-preorder variant. The grid/PDP gate on `purchasable` client-side, but
+    // this is the real guard (concurrent tabs, stale UI, direct calls).
+    const { data: variant, error: vErr } = await supabase
+      .from("product_variants")
+      .select("stock, products:product_id(preorder)")
+      .eq("id", data.variant_id)
+      .maybeSingle();
+    if (vErr) throw new Error(vErr.message);
+    if (!variant) throw new Error("This item is no longer available.");
+    const isPreorder = (variant as any).products?.preorder === true;
+    const stock = (variant as any).stock ?? 0;
+
     const { data: existing } = await supabase
       .from("cart_items")
       .select("id, quantity")
       .eq("cart_id", cartId)
       .eq("variant_id", data.variant_id)
       .maybeSingle();
+
+    const desired = (existing?.quantity ?? 0) + data.quantity;
+    if (!isPreorder && desired > stock) {
+      throw new Error(
+        stock <= 0
+          ? "This item is out of stock."
+          : `Only ${stock} left in stock — you already have ${existing?.quantity ?? 0} in your bag.`,
+      );
+    }
+
     if (existing) {
       const { error } = await supabase
         .from("cart_items")
-        .update({ quantity: existing.quantity + data.quantity })
+        .update({ quantity: desired })
         .eq("id", existing.id);
       if (error) throw new Error(error.message);
       return { ok: true };
@@ -154,6 +178,20 @@ export const updateCartItem = createServerFn({ method: "POST" })
       const { error } = await supabase.from("cart_items").delete().eq("id", data.id);
       if (error) throw new Error(error.message);
     } else {
+      // Stock gate on quantity bumps too (the +/- steppers in the cart).
+      const { data: row } = await supabase
+        .from("cart_items")
+        .select("product_variants:variant_id(stock, products:product_id(preorder))")
+        .eq("id", data.id)
+        .maybeSingle();
+      const variant = (row as any)?.product_variants;
+      const isPreorder = variant?.products?.preorder === true;
+      const stock = variant?.stock ?? 0;
+      if (variant && !isPreorder && data.quantity > stock) {
+        throw new Error(
+          stock <= 0 ? "This item is out of stock." : `Only ${stock} left in stock.`,
+        );
+      }
       const { error } = await supabase
         .from("cart_items")
         .update({ quantity: data.quantity })

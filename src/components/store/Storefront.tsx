@@ -7,12 +7,10 @@
 // drop so both surfaces always render a hero.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock, Plus, Loader2 } from "lucide-react";
-import { getCart } from "@/lib/cart.functions";
-import { getPreviewCart } from "@/lib/store-preview.functions";
+import { useCartCount } from "@/hooks/use-cart-count";
 import { SmartImage } from "@/components/SmartImage";
 import { WishlistButton } from "@/components/store/WishlistButton";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
@@ -85,31 +83,11 @@ export function Storefront({ source, mode }: StorefrontProps) {
   const { user } = useAuth();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontHome(source);
 
-  const getCartFn = useServerFn(getCart);
-  const getPreviewCartFn = useServerFn(getPreviewCart);
   const isPreviewOrSandbox = source === "preview" || mode === "sandbox";
-  const { data: cartItems } = useQuery({
-    // Dedicated count key — MUST differ from the full-cart key ["cart"] /
-    // ["preview-cart"] used by /cart and /checkout, which cache a normalized
-    // {items,...} OBJECT. Sharing the key made this array clobber that object
-    // (badge showed a count while /cart rendered empty). Prefix invalidation of
-    // ["cart"] still refreshes ["cart","count"], so it stays in sync on add.
-    queryKey: isPreviewOrSandbox ? ["preview-cart", "count"] : ["cart", "count"],
-    queryFn: async (): Promise<Array<{ quantity?: number }>> => {
-      if (isPreviewOrSandbox) {
-        const res = await getPreviewCartFn();
-        return (res as any)?.items ?? [];
-      }
-      const res = await getCartFn();
-      return (res as any)?.items ?? [];
-    },
-    enabled: !!user,
-    staleTime: 10_000,
-  });
-  const cartCount = (cartItems ?? []).reduce(
-    (acc: number, item: any) => acc + (item.quantity ?? 1),
-    0,
-  );
+  // Shared count hook — reads the SAME ["cart"]/["preview-cart"] cache the Cart
+  // and Checkout use, so the header badge, the floating cart, the bottom-nav
+  // Store tab, and the cart page can never disagree.
+  const cartCount = useCartCount(isPreviewOrSandbox ? "preview" : "live");
 
   // Floating cart — the top-bar cart scrolls away, so shoppers lost sight of
   // where their items land. Reveal a fixed cart button once the header is out
