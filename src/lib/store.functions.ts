@@ -24,7 +24,7 @@ export const listProducts = createServerFn({ method: "GET" })
     let q = supabaseAdmin
       .from("products")
       .select(
-        "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, preorder, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, club_id, created_at, early_access_until, product_images(url, position), product_variants(id, size, sku, stock, price_cents, package_id, product_packages:package_id(code, title, included_items, price_cents, campaign_eligible, sort))",
+        "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, preorder, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, club_id, created_at, early_access_until, product_images(url, position), product_variants(id, size, color, sku, stock, price_cents, package_id, product_packages:package_id(code, title, included_items, price_cents, campaign_eligible, sort))",
       )
       .eq("is_active", true)
       .eq("slug", "ilwir-home-kit")
