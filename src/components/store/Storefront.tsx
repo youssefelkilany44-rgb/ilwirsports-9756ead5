@@ -211,7 +211,12 @@ export function Storefront({ source, mode }: StorefrontProps) {
       ref={containerRef}
       className="relative pb-24 bg-onyx text-pearl"
       style={{
-        transform: `translateY(${pullPx * 0.5}px)`,
+        // Only apply the transform WHILE pulling. A persistent transform (even
+        // translateY(0)) makes this div a containing block for position:fixed,
+        // which sank the floating cart down into the page (next to the sponsor
+        // dock) instead of floating above the bottom nav. No transform when idle
+        // → the fixed FAB anchors to the viewport as intended.
+        transform: pullPx ? `translateY(${pullPx * 0.5}px)` : undefined,
         transition: pullPx === 0 ? "transform 200ms" : undefined,
       }}
     >
