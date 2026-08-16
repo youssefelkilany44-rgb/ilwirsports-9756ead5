@@ -297,11 +297,22 @@ export function Cart({ source, mode }: CartProps) {
           </p>
           <h1 className="font-display text-3xl font-bold text-pearl">{t("cart.bag")}</h1>
         </div>
-        {mode === "sandbox" && (
-          <span className="rounded-full bg-amber-400/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-100 ring-1 ring-amber-300/40">
-             {t("store.cart.sandbox")}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {mode === "sandbox" && (
+            <span className="rounded-full bg-amber-400/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-100 ring-1 ring-amber-300/40">
+               {t("store.cart.sandbox")}
+            </span>
+          )}
+          {items.length > 0 && (
+            <button
+              onClick={() => clearMut.mutate()}
+              disabled={clearMut.isPending}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-mist transition hover:border-rose-400/40 hover:text-rose-400 disabled:opacity-50"
+            >
+              <Trash2 className="h-3 w-3" /> {t("store.cart.clearBag")}
+            </button>
+          )}
+        </div>
       </div>
 
       {items.length === 0 ? (
