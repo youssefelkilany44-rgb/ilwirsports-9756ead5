@@ -98,6 +98,7 @@ export const getPreviewStorefront = createServerFn({ method: "GET" })
           package_id: v.package_id ?? null,
           size: v.size,
           color: v.color,
+          sku: v.sku ?? null,
           stock: v.stock,
           price_cents: v.price_cents,
           product_packages: v.product_packages ?? null,
@@ -110,9 +111,14 @@ export const getPreviewStorefront = createServerFn({ method: "GET" })
         title: p.title,
         description: p.description,
         price_cents: p.price_cents,
+        compare_at_price_cents: p.compare_at_price_cents ?? null,
         currency: p.currency,
         status: p.status,
         is_active: p.is_active,
+        preorder: p.preorder ?? false,
+        created_at: p.created_at ?? null,
+        early_access_until: p.early_access_until ?? null,
+        club_id: p.club_id ?? null,
         metadata: p.metadata ?? null,
         spin_frames: p.spin_frames ?? null,
         video_url: p.video_url ?? null,
@@ -134,7 +140,7 @@ export const getPreviewStorefront = createServerFn({ method: "GET" })
       supabaseAdmin
         .from("products")
         .select(
-          "id, slug, title, description, price_cents, currency, status, is_active, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, product_images(url, position), product_variants(id, package_id, size, color, stock, price_cents, product_packages:package_id(code, title, included_items, price_cents, campaign_eligible, sort))",
+          "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, is_active, preorder, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, club_id, created_at, early_access_until, product_images(url, position), product_variants(id, package_id, size, color, sku, stock, price_cents, product_packages:package_id(code, title, included_items, price_cents, campaign_eligible, sort))",
         )
         .neq("status", "archived")
         .order("created_at", { ascending: false }),
@@ -220,7 +226,7 @@ export const getPreviewCart = createServerFn({ method: "GET" })
     const { data, error } = await supabaseAdmin
       .from("preview_cart_items")
       .select(
-        "id, quantity, variant_id, product_variants:variant_id(id, size, color, price_cents, stock, product_packages:package_id(code, title), products:product_id(id, slug, title, price_cents, currency, product_images(url, position)))",
+        "id, quantity, variant_id, product_variants:variant_id(id, size, color, price_cents, stock, product_packages:package_id(code, title), products:product_id(id, slug, title, price_cents, currency, product_kind, product_images(url, position)))",
       )
       .eq("cart_id", cartId);
     if (error) throw new Error(error.message);
