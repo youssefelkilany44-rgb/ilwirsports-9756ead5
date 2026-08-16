@@ -159,15 +159,16 @@ async function handler({ request }: { request: Request }) {
 
     const productLabel = await pickFeatureProduct(cart.id);
     const send = await sendTransactionalEmailServer({
-      templateName: "event-notification",
+      templateName: "cart-recovery",
       recipientEmail: email,
       idempotencyKey: `cart-recovery-email:${cart.id}`,
       templateData: {
-        title: "Your kit's still waiting",
-        body:
-          `${productLabel} is one tap away. Use code ${code} for ${CODE_PCT}% off — ` +
-          `valid for the next 48 hours. Only one code per shopper.`,
-        url: "/cart",
+        productTitle: productLabel,
+        cartUrl: "https://ilwirsports.app/cart",
+        discountCode: code,
+        discountPct: CODE_PCT,
+        expiryHours: CODE_VALID_HOURS,
+        unsubscribeUrl: "https://ilwirsports.app/account/notifications",
       },
     });
     await supabaseAdmin
