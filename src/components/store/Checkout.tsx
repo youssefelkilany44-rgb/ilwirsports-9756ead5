@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Lock,
   Truck,
+  ShoppingBag,
 } from "lucide-react";
 
 import { getCart } from "@/lib/cart.functions";
@@ -60,21 +61,58 @@ function fmt(cents: number, c = "MYR") {
   return new Intl.NumberFormat("en-MY", { style: "currency", currency: c }).format(cents / 100);
 }
 
+type NormalizedCartItem = {
+  id: string;
+  title: string;
+  quantity: number;
+  unit_cents: number;
+  line_cents: number;
+  image_url: string | null;
+  variant_label: string | null;
+};
+
 type NormalizedCart = {
-  items: Array<{ id: string; title: string; quantity: number; line_cents: number }>;
+  items: NormalizedCartItem[];
   subtotal: number;
   shipping: number;
   currency: string;
 };
 
+// Read-time normalizer robust to the RAW getCart shape (items expose
+// `product_variants` with nested product/images/package) AND any already-
+// normalized shape. Previously it read `it.product?.title` on raw items and
+// produced "Item" @ RM0 for every line — the "no logic" order summary.
 function normalizeLive(raw: any): NormalizedCart {
   return {
-    items: (raw?.items ?? []).map((it: any) => ({
-      id: it.variant_id ?? it.id,
-      title: it.product?.title ?? it.title ?? "Item",
-      quantity: it.quantity,
-      line_cents: it.line_cents ?? it.line_total ?? 0,
-    })),
+    items: (raw?.items ?? []).map((it: any): NormalizedCartItem => {
+      const v = it.product_variants ?? it.variant;
+      const p = v?.products ?? it.product;
+      const unit = v?.price_cents ?? p?.price_cents ?? it.unit_price_cents ?? 0;
+      const qty = it.quantity ?? 1;
+      const image =
+        ((p?.product_images ?? []) as any[])
+          .slice()
+          .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ??
+        it.product?.image_url ??
+        null;
+      const variantLabel =
+        [
+          v?.product_packages?.title ?? it.variant?.package_title,
+          v?.size ?? it.variant?.size,
+          v?.color ?? it.variant?.color,
+        ]
+          .filter(Boolean)
+          .join(" · ") || null;
+      return {
+        id: it.variant_id ?? it.id,
+        title: p?.title ?? it.product?.title ?? it.title ?? "Item",
+        quantity: qty,
+        unit_cents: unit,
+        line_cents: it.line_cents ?? unit * qty,
+        image_url: image,
+        variant_label: variantLabel,
+      };
+    }),
     subtotal: raw?.subtotal ?? 0,
     shipping: raw?.shipping ?? 0,
     currency: raw?.currency ?? "MYR",
@@ -85,12 +123,22 @@ function normalizePreview(raw: any): NormalizedCart {
   const subtotal = raw?.subtotal_cents ?? 0;
   const shipping = subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1500;
   return {
-    items: (raw?.items ?? []).map((it: any) => ({
-      id: it.variant_id ?? it.id,
-      title: it.product?.title ?? "Item",
-      quantity: it.quantity,
-      line_cents: it.line_cents,
-    })),
+    items: (raw?.items ?? []).map((it: any): NormalizedCartItem => {
+      const qty = it.quantity ?? 1;
+      const unit = it.unit_price_cents ?? (qty > 0 ? Math.round((it.line_cents ?? 0) / qty) : 0);
+      return {
+        id: it.variant_id ?? it.id,
+        title: it.product?.title ?? "Item",
+        quantity: qty,
+        unit_cents: unit,
+        line_cents: it.line_cents ?? unit * qty,
+        image_url: it.product?.image_url ?? null,
+        variant_label:
+          [it.variant?.package_title, it.variant?.size, it.variant?.color]
+            .filter(Boolean)
+            .join(" · ") || null,
+      };
+    }),
     subtotal,
     shipping,
     currency: "MYR",
@@ -428,24 +476,65 @@ function Summary({
   total: number;
 }) {
   const { t } = useI18n();
+  const itemCount = cart.items.reduce((n, it) => n + it.quantity, 0);
   return (
-    <div className="space-y-1">
-      <Row label={t("cart.subtotal")} value={fmt(cart.subtotal, cart.currency)} />
-      {appliedReward && (
-        <Row
-          label={t("checkout.rewardLine", {
-            code: appliedReward.code,
-            percent: appliedReward.percent,
-          })}
-          value={`- ${fmt(discount, cart.currency)}`}
-        />
+    <div className="space-y-3">
+      {cart.items.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
+            {t("checkout.orderSummary", { count: itemCount })}
+          </p>
+          {cart.items.map((it) => (
+            <div key={it.id} className="flex items-center gap-3">
+              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-onyx/40 ring-1 ring-border">
+                {it.image_url ? (
+                  <img src={it.image_url} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="grid h-full w-full place-items-center text-mist">
+                    <ShoppingBag className="h-5 w-5" />
+                  </div>
+                )}
+                <span className="absolute -right-1 -top-1 grid h-5 min-w-5 items-center justify-center rounded-full bg-gradient-gold px-1 text-center font-mono text-[10px] font-bold tabular-nums text-onyx ring-2 ring-card">
+                  {it.quantity}
+                </span>
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-pearl">{it.title}</p>
+                {it.variant_label && (
+                  <p className="truncate text-[11px] text-mist">{it.variant_label}</p>
+                )}
+                {it.quantity > 1 && (
+                  <p className="text-[10px] text-mist/70">
+                    {fmt(it.unit_cents, cart.currency)} × {it.quantity}
+                  </p>
+                )}
+              </div>
+              <p className="shrink-0 text-sm font-bold tabular-nums text-pearl">
+                {fmt(it.line_cents, cart.currency)}
+              </p>
+            </div>
+          ))}
+          <div className="h-px bg-border" />
+        </div>
       )}
-      <Row
-        label={t("cart.shipping")}
-        value={cart.shipping ? fmt(cart.shipping, cart.currency) : t("cart.free")}
-      />
-      <div className="my-2 h-px bg-border" />
-      <Row label={t("cart.total")} value={fmt(total, cart.currency)} bold />
+      <div className="space-y-1">
+        <Row label={t("cart.subtotal")} value={fmt(cart.subtotal, cart.currency)} />
+        {appliedReward && (
+          <Row
+            label={t("checkout.rewardLine", {
+              code: appliedReward.code,
+              percent: appliedReward.percent,
+            })}
+            value={`- ${fmt(discount, cart.currency)}`}
+          />
+        )}
+        <Row
+          label={t("cart.shipping")}
+          value={cart.shipping ? fmt(cart.shipping, cart.currency) : t("cart.free")}
+        />
+        <div className="my-2 h-px bg-border" />
+        <Row label={t("cart.total")} value={fmt(total, cart.currency)} bold />
+      </div>
     </div>
   );
 }

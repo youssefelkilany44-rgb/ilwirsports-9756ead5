@@ -1,7 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { RefreshCw, ArrowRight, ShoppingBag } from "lucide-react";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { ProductDetail } from "@/components/store/ProductDetail";
 import { ProductUnavailable } from "@/components/store/ProductUnavailable";
+import { QueryErrorBoundary } from "@/components/QueryErrorBoundary";
 import { getProductSeo, type ProductSeo } from "@/lib/store-public.functions";
 
 export function buildProductMeta(seo: Pick<NonNullable<ProductSeo>, "title" | "seo_title" | "seo_description">): {
@@ -281,8 +283,44 @@ function ProductRoute() {
       {!loaderData ? (
         <ProductUnavailable />
       ) : (
-        <ProductDetail slug={slug} source="live" mode="real" />
+        // A PDP render crash must degrade to a recoverable in-page card (never
+        // the blank root error screen). The fallback surfaces error.message so
+        // the exact throw is diagnosable, and the boundary reports the stack.
+        <QueryErrorBoundary fallback={(reset, error) => <ProductErrorCard reset={reset} error={error} />}>
+          <ProductDetail slug={slug} source="live" mode="real" />
+        </QueryErrorBoundary>
       )}
     </FeatureGate>
+  );
+}
+
+function ProductErrorCard({ reset, error }: { reset: () => void; error: Error }) {
+  return (
+    <div className="mx-auto max-w-md p-6 pt-16 text-center">
+      <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-gold/10 ring-1 ring-gold/30">
+        <ShoppingBag className="h-6 w-6 text-gold" />
+      </div>
+      <h1 className="mt-4 font-display text-2xl font-bold text-pearl">This piece hit a snag</h1>
+      <p className="mt-2 text-sm text-mist">Try again, or head back to the store.</p>
+      <div className="mt-6 flex flex-col gap-2">
+        <button
+          onClick={reset}
+          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-gold to-amber-400 px-6 text-sm font-semibold text-emerald-950 transition hover:from-amber-300 hover:to-gold"
+        >
+          <RefreshCw className="h-4 w-4" /> Try again
+        </button>
+        <Link
+          to="/store"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-border text-sm text-mist transition hover:text-gold"
+        >
+          Browse the store <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+      {error?.message && (
+        <pre className="mt-6 max-h-24 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/40 p-3 text-left text-[10px] leading-snug text-mist/50">
+          {error.message}
+        </pre>
+      )}
+    </div>
   );
 }
