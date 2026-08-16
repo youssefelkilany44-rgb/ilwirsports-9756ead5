@@ -1014,6 +1014,7 @@ const productSchema = z.object({
   price_cents: z.number().int().min(0),
   currency: z.string().length(3).default("MYR"),
   is_active: z.boolean().optional(),
+  product_kind: z.enum(["physical", "power_up"]).optional(),
   validation_intent: z.enum(["edit", "publish"]).optional(),
   club_id: z.string().uuid().nullable().optional(),
   collection_id: z.string().uuid().nullable().optional(),

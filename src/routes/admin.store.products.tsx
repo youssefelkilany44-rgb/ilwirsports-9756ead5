@@ -509,6 +509,10 @@ function ProductDialog({
     price_cents: editing.price_cents ?? 0,
     currency: editing.currency || "MYR",
     is_active: editing.is_active ?? true,
+    product_kind: (editing.product_kind as string) || "physical",
+    pu_multiplier: meta.power_up?.multiplier != null ? String(meta.power_up.multiplier) : "2",
+    pu_duration_hours:
+      meta.power_up?.duration_hours != null ? String(meta.power_up.duration_hours) : "24",
     collection_id: editing.collection_id ?? "",
     product_type: meta.product_type || meta.category || "",
     google_product_category: meta.google_product_category || "",
@@ -1071,6 +1075,101 @@ function ProductDialog({
             />
           </label>
 
+          {/* ── Power-Up (digital XP boost) ─────────────────────────────── */}
+          <div className="sm:col-span-2 rounded-xl border border-amber-500/30 bg-amber-500/[0.04] p-3">
+            <div className="mb-2 flex items-center gap-2">
+              <span className="text-[11px] uppercase tracking-widest text-amber-300/80">
+                Product kind
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(["physical", "power_up"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setV({ ...v, product_kind: k })}
+                  className={`rounded-lg border px-3 py-2 text-sm transition ${
+                    v.product_kind === k
+                      ? "border-amber-400/70 bg-amber-500/15 text-amber-100"
+                      : "border-emerald-900/40 bg-black/30 text-emerald-100/60 hover:text-emerald-100"
+                  }`}
+                >
+                  {k === "physical" ? "Physical — ships" : "⚡ XP Power-Up — digital"}
+                </button>
+              ))}
+            </div>
+            {v.product_kind === "power_up" && (
+              <div className="mt-3 space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] uppercase tracking-widest text-amber-300/70">
+                      XP multiplier (1–10)
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={10}
+                      step="0.5"
+                      value={v.pu_multiplier}
+                      onChange={(e) => setV({ ...v, pu_multiplier: e.target.value })}
+                      className={inputCls}
+                    />
+                    <div className="mt-1.5 flex gap-1.5">
+                      {["2", "3", "5"].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setV({ ...v, pu_multiplier: m })}
+                          className="rounded-md border border-amber-500/30 px-2 py-0.5 text-xs text-amber-200/80 hover:bg-amber-500/10"
+                        >
+                          {m}×
+                        </button>
+                      ))}
+                    </div>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] uppercase tracking-widest text-amber-300/70">
+                      Duration (hours)
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={v.pu_duration_hours}
+                      onChange={(e) => setV({ ...v, pu_duration_hours: e.target.value })}
+                      className={inputCls}
+                    />
+                    <div className="mt-1.5 flex gap-1.5">
+                      {[
+                        { h: "24", label: "1d" },
+                        { h: "168", label: "7d" },
+                        { h: "720", label: "30d" },
+                      ].map((d) => (
+                        <button
+                          key={d.h}
+                          type="button"
+                          onClick={() => setV({ ...v, pu_duration_hours: d.h })}
+                          className="rounded-md border border-amber-500/30 px-2 py-0.5 text-xs text-amber-200/80 hover:bg-amber-500/10"
+                        >
+                          {d.label}
+                        </button>
+                      ))}
+                    </div>
+                  </label>
+                </div>
+                <p className="text-xs text-amber-200/70">
+                  Grants <b className="text-amber-100">{v.pu_multiplier || "?"}×</b> XP for{" "}
+                  <b className="text-amber-100">
+                    {v.pu_duration_hours
+                      ? `${Math.round((Number(v.pu_duration_hours) / 24) * 10) / 10} days`
+                      : "?"}
+                  </b>{" "}
+                  on paid order. Additive only — never rewrites earned XP. Digital: no shipping,
+                  excluded from stock gating. Buying more extends the timer.
+                </p>
+              </div>
+            )}
+          </div>
+
           <label className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2">
             <span className="text-sm text-emerald-100">Limited edition badge</span>
             <input
@@ -1485,6 +1584,8 @@ function ProductDialog({
                   identifier_exists,
                   source_url,
                   source_brand,
+                  pu_multiplier,
+                  pu_duration_hours,
                   ...rest
                 } = v;
                 const keywords = seo_keywords_text
@@ -1520,6 +1621,13 @@ function ProductDialog({
                     identifier_exists === "unknown" ? null : identifier_exists === "true",
                   source_url: source_url || null,
                   source_brand: source_brand || null,
+                  power_up:
+                    rest.product_kind === "power_up"
+                      ? {
+                          multiplier: Number(pu_multiplier) || null,
+                          duration_hours: Number(pu_duration_hours) || null,
+                        }
+                      : null,
                 };
                 // Base product payload never includes drafts. Publish mode
                 // additionally writes into the live `faq` / `pillars` cols;
