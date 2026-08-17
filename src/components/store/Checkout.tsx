@@ -51,6 +51,16 @@ import { trackBeginCheckout } from "@/lib/commerce-events";
 export type CheckoutSource = "live" | "preview";
 export type CheckoutMode = "real" | "sandbox";
 
+// Maps a schema field to the DOM id of its input, so we can focus the first error.
+const FIELD_EL_ID: Record<string, string> = {
+  shipping_name: "shipping_name",
+  shipping_phone: "shipping_phone",
+  shipping_address: "addr",
+  shipping_city: "city",
+  shipping_postcode: "post",
+  shipping_country: "country",
+};
+
 const ShippingSchema = z.object({
   shipping_name: z.string().trim().min(2).max(120),
   shipping_phone: z.string().trim().min(6).max(40),
@@ -199,6 +209,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     shipping_country: source === "preview" ? "MY" : "Malaysia",
     notes: "",
   });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [rewardInput, setRewardInput] = useState("");
   const [appliedReward, setAppliedReward] = useState<{
     code: string;
@@ -248,6 +259,14 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
 
   const digital = cart?.digital ?? false;
 
+  const clearFieldErr = (key: string) =>
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+
   const submitShipping = (e: React.FormEvent) => {
     e.preventDefault();
     // Digital-only carts skip the postal address entirely.
@@ -255,9 +274,29 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
       ? DigitalContactSchema.safeParse(form)
       : ShippingSchema.safeParse(form);
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? t("checkout.error.completeForm"));
+      // Friendly, per-field guidance instead of Zod's raw "String must contain…".
+      const fe = parsed.error.flatten().fieldErrors as Record<string, string[]>;
+      const msgMap: Record<string, string> = {
+        shipping_name: t("checkout.fix.name"),
+        shipping_phone: t("checkout.fix.phone"),
+        shipping_address: t("checkout.fix.address"),
+        shipping_city: t("checkout.fix.city"),
+        shipping_postcode: t("checkout.fix.postcode"),
+        shipping_country: t("checkout.fix.country"),
+      };
+      const next: Record<string, string> = {};
+      for (const k of Object.keys(fe)) if (msgMap[k]) next[k] = msgMap[k];
+      setFieldErrors(next);
+      toast.error(t("checkout.fixSummary"));
+      const firstKey = Object.keys(next)[0];
+      if (firstKey) {
+        const el = document.getElementById(FIELD_EL_ID[firstKey] ?? firstKey);
+        el?.focus();
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
       return;
     }
+    setFieldErrors({});
     if (source === "live") {
       liveOrderMut.mutate({
         ...parsed.data,
@@ -347,13 +386,24 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
             id="shipping_name"
             label={t("checkout.fullName")}
             value={form.shipping_name}
-            onChange={(v) => setForm({ ...form, shipping_name: v })}
+            autoComplete="name"
+            error={fieldErrors.shipping_name}
+            onChange={(v) => {
+              setForm({ ...form, shipping_name: v });
+              clearFieldErr("shipping_name");
+            }}
           />
           <Field
             id="shipping_phone"
             label={t("checkout.phone")}
             value={form.shipping_phone}
-            onChange={(v) => setForm({ ...form, shipping_phone: v })}
+            autoComplete="tel"
+            inputMode="tel"
+            error={fieldErrors.shipping_phone}
+            onChange={(v) => {
+              setForm({ ...form, shipping_phone: v });
+              clearFieldErr("shipping_phone");
+            }}
           />
 
           {digital ? (
@@ -381,28 +431,53 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
                 <Textarea
                   id="addr"
                   value={form.shipping_address}
-                  onChange={(e) => setForm({ ...form, shipping_address: e.target.value })}
+                  autoComplete="street-address"
+                  aria-invalid={fieldErrors.shipping_address ? true : undefined}
+                  className={fieldErrors.shipping_address ? "border-red-500/70" : undefined}
+                  onChange={(e) => {
+                    setForm({ ...form, shipping_address: e.target.value });
+                    clearFieldErr("shipping_address");
+                  }}
                 />
+                {fieldErrors.shipping_address && (
+                  <p className="mt-1 text-[11px] text-red-400">{fieldErrors.shipping_address}</p>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Field
                   id="city"
                   label={t("checkout.city")}
                   value={form.shipping_city}
-                  onChange={(v) => setForm({ ...form, shipping_city: v })}
+                  autoComplete="address-level2"
+                  error={fieldErrors.shipping_city}
+                  onChange={(v) => {
+                    setForm({ ...form, shipping_city: v });
+                    clearFieldErr("shipping_city");
+                  }}
                 />
                 <Field
                   id="post"
                   label={t("checkout.postcode")}
                   value={form.shipping_postcode}
-                  onChange={(v) => setForm({ ...form, shipping_postcode: v })}
+                  autoComplete="postal-code"
+                  inputMode="numeric"
+                  error={fieldErrors.shipping_postcode}
+                  onChange={(v) => {
+                    setForm({ ...form, shipping_postcode: v });
+                    clearFieldErr("shipping_postcode");
+                  }}
                 />
               </div>
               <Field
                 id="country"
                 label={t("checkout.country")}
                 value={form.shipping_country}
-                onChange={(v) => setForm({ ...form, shipping_country: v })}
+                autoComplete="country-name"
+                error={fieldErrors.shipping_country}
+                onChange={(v) => {
+                  setForm({ ...form, shipping_country: v });
+                  clearFieldErr("shipping_country");
+                }}
               />
               <div>
                 <Label htmlFor="notes">{t("checkout.notes")}</Label>
@@ -1165,16 +1240,34 @@ function Field({
   label,
   value,
   onChange,
+  error,
+  autoComplete,
+  inputMode,
+  placeholder,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (v: string) => void;
+  error?: string;
+  autoComplete?: string;
+  inputMode?: React.ComponentProps<typeof Input>["inputMode"];
+  placeholder?: string;
 }) {
   return (
     <div>
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} />
+      <Input
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        autoComplete={autoComplete}
+        inputMode={inputMode}
+        placeholder={placeholder}
+        aria-invalid={error ? true : undefined}
+        className={error ? "border-red-500/70 focus-visible:ring-red-500/40" : undefined}
+      />
+      {error && <p className="mt-1 text-[11px] text-red-400">{error}</p>}
     </div>
   );
 }
