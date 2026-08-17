@@ -48,7 +48,8 @@ export function PowerUpRail({
   const boostFn = useServerFn(getMyActiveBoost);
   const { data: activeBoost } = useQuery({
     queryKey: ["store", "active-boost", source],
-    queryFn: () => boostFn(),
+    queryFn: () => boostFn().catch(() => null),
+    retry: false,
     enabled: source === "live" && !!user,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
