@@ -20,6 +20,8 @@ import {
   Lock,
   Truck,
   ShoppingBag,
+  Zap,
+  Mail,
 } from "lucide-react";
 
 import { getCart } from "@/lib/cart.functions";
@@ -42,6 +44,8 @@ import {
 import { openWhatsAppShare } from "@/lib/external-open";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { useI18n } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth";
+import { usePaymentSettings } from "@/lib/store-payment-settings";
 import { trackBeginCheckout } from "@/lib/commerce-events";
 
 export type CheckoutSource = "live" | "preview";
@@ -54,6 +58,14 @@ const ShippingSchema = z.object({
   shipping_city: z.string().trim().min(2).max(120),
   shipping_postcode: z.string().trim().min(2).max(20),
   shipping_country: z.string().trim().min(2).max(80),
+  notes: z.string().max(500).optional(),
+});
+
+// Digital-only carts (XP Boost Power-Ups) collect only the payer contact —
+// name + phone. No shipping address is shown or required.
+const DigitalContactSchema = z.object({
+  shipping_name: z.string().trim().min(2).max(120),
+  shipping_phone: z.string().trim().min(6).max(40),
   notes: z.string().max(500).optional(),
 });
 
@@ -76,6 +88,7 @@ type NormalizedCart = {
   subtotal: number;
   shipping: number;
   currency: string;
+  digital: boolean;
 };
 
 // Read-time normalizer robust to the RAW getCart shape (items expose
@@ -116,12 +129,17 @@ function normalizeLive(raw: any): NormalizedCart {
     subtotal: raw?.subtotal ?? 0,
     shipping: raw?.shipping ?? 0,
     currency: raw?.currency ?? "MYR",
+    // getCart computes this server-side (every line is a power_up).
+    digital: raw?.all_digital === true,
   };
 }
 
 function normalizePreview(raw: any): NormalizedCart {
+  const items = (raw?.items ?? []) as any[];
+  const digital =
+    items.length > 0 && items.every((it) => it.product?.product_kind === "power_up");
   const subtotal = raw?.subtotal_cents ?? 0;
-  const shipping = subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1500;
+  const shipping = digital ? 0 : subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1500;
   return {
     items: (raw?.items ?? []).map((it: any): NormalizedCartItem => {
       const qty = it.quantity ?? 1;
@@ -142,6 +160,7 @@ function normalizePreview(raw: any): NormalizedCart {
     subtotal,
     shipping,
     currency: "MYR",
+    digital,
   };
 }
 
@@ -149,6 +168,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   const { t } = useI18n();
   const nav = useNavigate();
   const qc = useQueryClient();
+  const { user } = useAuth();
 
   const fetchLive = useServerFn(getCart);
   const fetchPreview = useServerFn(getPreviewCart);
@@ -226,9 +246,14 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     onError: (e: any) => toast.error(e.message ?? t("checkout.error.createOrder")),
   });
 
+  const digital = cart?.digital ?? false;
+
   const submitShipping = (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = ShippingSchema.safeParse(form);
+    // Digital-only carts skip the postal address entirely.
+    const parsed = digital
+      ? DigitalContactSchema.safeParse(form)
+      : ShippingSchema.safeParse(form);
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? t("checkout.error.completeForm"));
       return;
@@ -304,7 +329,15 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
           <ShieldCheck className="h-3 w-3" /> {t("checkout.buyerProtection")}
         </span>
         <span className="inline-flex items-center justify-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 uppercase tracking-[0.16em] text-emerald-200/80">
-          <Truck className="h-3 w-3" /> {t("checkout.trackedShipping")}
+          {digital ? (
+            <>
+              <Zap className="h-3 w-3" /> {t("checkout.instantDelivery")}
+            </>
+          ) : (
+            <>
+              <Truck className="h-3 w-3" /> {t("checkout.trackedShipping")}
+            </>
+          )}
         </span>
       </div>
 
@@ -322,42 +355,65 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
             value={form.shipping_phone}
             onChange={(v) => setForm({ ...form, shipping_phone: v })}
           />
-          <div>
-            <Label htmlFor="addr">{t("checkout.address")}</Label>
-            <Textarea
-              id="addr"
-              value={form.shipping_address}
-              onChange={(e) => setForm({ ...form, shipping_address: e.target.value })}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field
-              id="city"
-              label={t("checkout.city")}
-              value={form.shipping_city}
-              onChange={(v) => setForm({ ...form, shipping_city: v })}
-            />
-            <Field
-              id="post"
-              label={t("checkout.postcode")}
-              value={form.shipping_postcode}
-              onChange={(v) => setForm({ ...form, shipping_postcode: v })}
-            />
-          </div>
-          <Field
-            id="country"
-            label={t("checkout.country")}
-            value={form.shipping_country}
-            onChange={(v) => setForm({ ...form, shipping_country: v })}
-          />
-          <div>
-            <Label htmlFor="notes">{t("checkout.notes")}</Label>
-            <Textarea
-              id="notes"
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-            />
-          </div>
+
+          {digital ? (
+            <div className="flex items-start gap-3 rounded-2xl border border-amber-400/25 bg-amber-500/5 p-4">
+              <Zap className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-pearl">
+                  {t("checkout.instantDelivery")}
+                </p>
+                <p className="text-[11px] leading-relaxed text-mist">
+                  {t("checkout.digitalNote")}
+                </p>
+                {user?.email && (
+                  <p className="inline-flex items-center gap-1.5 text-[11px] text-amber-200/80">
+                    <Mail className="h-3 w-3" />
+                    {t("checkout.emailNote", { email: user.email })}
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div>
+                <Label htmlFor="addr">{t("checkout.address")}</Label>
+                <Textarea
+                  id="addr"
+                  value={form.shipping_address}
+                  onChange={(e) => setForm({ ...form, shipping_address: e.target.value })}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field
+                  id="city"
+                  label={t("checkout.city")}
+                  value={form.shipping_city}
+                  onChange={(v) => setForm({ ...form, shipping_city: v })}
+                />
+                <Field
+                  id="post"
+                  label={t("checkout.postcode")}
+                  value={form.shipping_postcode}
+                  onChange={(v) => setForm({ ...form, shipping_postcode: v })}
+                />
+              </div>
+              <Field
+                id="country"
+                label={t("checkout.country")}
+                value={form.shipping_country}
+                onChange={(v) => setForm({ ...form, shipping_country: v })}
+              />
+              <div>
+                <Label htmlFor="notes">{t("checkout.notes")}</Label>
+                <Textarea
+                  id="notes"
+                  value={form.notes}
+                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                />
+              </div>
+            </>
+          )}
 
           <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
             <div>
@@ -433,6 +489,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
           source={source}
           form={form}
           cart={cart}
+          digital={digital}
           total={total}
           appliedReward={appliedReward}
           liveOrder={order}
@@ -528,10 +585,12 @@ function Summary({
             value={`- ${fmt(discount, cart.currency)}`}
           />
         )}
-        <Row
-          label={t("cart.shipping")}
-          value={cart.shipping ? fmt(cart.shipping, cart.currency) : t("cart.free")}
-        />
+        {!cart.digital && (
+          <Row
+            label={t("cart.shipping")}
+            value={cart.shipping ? fmt(cart.shipping, cart.currency) : t("cart.free")}
+          />
+        )}
         <div className="my-2 h-px bg-border" />
         <Row label={t("cart.total")} value={fmt(total, cart.currency)} bold />
       </div>
@@ -544,6 +603,7 @@ function PaymentStep({
   source,
   form,
   cart,
+  digital,
   total,
   appliedReward,
   liveOrder,
@@ -557,6 +617,7 @@ function PaymentStep({
   source: CheckoutSource;
   form: any;
   cart: NormalizedCart;
+  digital: boolean;
   total: number;
   appliedReward: { code: string; percent: number } | null;
   liveOrder: any;
@@ -570,6 +631,7 @@ function PaymentStep({
     return (
       <RealPaymentStep
         order={liveOrder}
+        digital={digital}
         method={method}
         setMethod={setMethod}
         onDuitNowComplete={onLiveDuitNowComplete}
@@ -590,18 +652,28 @@ function PaymentStep({
 
 function RealPaymentStep({
   order,
+  digital,
   method,
   setMethod,
   onDuitNowComplete,
   onHitpayComplete,
 }: {
   order: any;
+  digital: boolean;
   method: "hitpay" | "duitnow";
   setMethod: (m: "hitpay" | "duitnow") => void;
   onDuitNowComplete: (orderId: string) => void;
   onHitpayComplete: (orderId: string) => void;
 }) {
   const { t } = useI18n();
+  const { duitnowEnabled } = usePaymentSettings();
+  // DuitNow (manual QR) is admin-gated AND never offered for digital orders
+  // (manual review would defeat instant XP-boost delivery). When it's off,
+  // HitPay is the only rail — force the method so nothing strands on duitnow.
+  const showDuitNow = duitnowEnabled && !digital;
+  useEffect(() => {
+    if (!showDuitNow && method !== "hitpay") setMethod("hitpay");
+  }, [showDuitNow, method, setMethod]);
   const startHitpay = useServerFn(startHitpayCheckout);
   const submitProof = useServerFn(submitDuitNowProof);
   const getQr = useServerFn(getDuitnowQrPublicUrl);
@@ -725,19 +797,21 @@ function RealPaymentStep({
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className={showDuitNow ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
         <PayOpt
           active={method === "hitpay"}
           title={t("checkout.cardFpxWallet")}
           sub={t("checkout.poweredByHitPay")}
           onClick={() => setMethod("hitpay")}
         />
-        <PayOpt
-          active={method === "duitnow"}
-          title={t("store.checkout.duitNowQr")}
-          sub={t("checkout.manualTransfer")}
-          onClick={() => setMethod("duitnow")}
-        />
+        {showDuitNow && (
+          <PayOpt
+            active={method === "duitnow"}
+            title={t("store.checkout.duitNowQr")}
+            sub={t("checkout.manualTransfer")}
+            onClick={() => setMethod("duitnow")}
+          />
+        )}
       </div>
 
       {method === "hitpay" && !embed && (
@@ -790,7 +864,7 @@ function RealPaymentStep({
         </div>
       )}
 
-      {method === "duitnow" && (
+      {showDuitNow && method === "duitnow" && (
         <div className="space-y-4">
           <div className="rounded-2xl border border-emerald-500/30 bg-card p-5 text-center">
             <div className="mx-auto flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
@@ -896,9 +970,11 @@ function SandboxPaymentStep({
         data: {
           shipping_name: form.shipping_name,
           shipping_phone: form.shipping_phone,
-          shipping_address: form.shipping_address,
-          shipping_city: form.shipping_city,
-          shipping_postcode: form.shipping_postcode,
+          // Digital carts hide the postal fields; the preview schema still
+          // requires them, so send harmless sandbox sentinels when empty.
+          shipping_address: form.shipping_address || "Digital — no shipping",
+          shipping_city: form.shipping_city || "—",
+          shipping_postcode: form.shipping_postcode || "00000",
           shipping_country: form.shipping_country || "MY",
           notes: form.notes,
           payment_method: payMethod,

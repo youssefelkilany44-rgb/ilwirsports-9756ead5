@@ -138,13 +138,17 @@ export const validateRewardCode = createServerFn({ method: "POST" })
     };
   });
 
+// Name + phone are always required (HitPay payer + order contact). The postal
+// fields are OPTIONAL at the schema level so digital-only carts (XP Boost
+// Power-Ups) can check out with no address — physical orders re-require them in
+// the handler once the cart is known to contain a shippable item.
 const ShippingSchema = z.object({
   shipping_name: z.string().trim().min(2).max(120),
   shipping_phone: z.string().trim().min(6).max(30),
-  shipping_address: z.string().trim().min(5).max(500),
-  shipping_city: z.string().trim().min(2).max(120),
-  shipping_postcode: z.string().trim().min(3).max(20),
-  shipping_country: z.string().trim().min(2).max(80).default("Malaysia"),
+  shipping_address: z.string().trim().max(500).optional().nullable(),
+  shipping_city: z.string().trim().max(120).optional().nullable(),
+  shipping_postcode: z.string().trim().max(20).optional().nullable(),
+  shipping_country: z.string().trim().max(80).optional().nullable(),
   notes: z.string().max(500).optional().nullable(),
   reward_code: z.string().trim().min(2).max(40).optional().nullable(),
 });
@@ -166,7 +170,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     const { data: items, error: itemsErr } = await supabase
       .from("cart_items")
       .select(
-        "id, quantity, variant_id, product_variants:variant_id(stock, price_cents, size, color, products:product_id(id, slug, title, price_cents, currency, preorder, early_access_until), product_packages:package_id(code, title, included_items, campaign_eligible))",
+        "id, quantity, variant_id, product_variants:variant_id(stock, price_cents, size, color, products:product_id(id, slug, title, price_cents, currency, preorder, early_access_until, product_kind), product_packages:package_id(code, title, included_items, campaign_eligible))",
       )
       .eq("cart_id", cart.id);
     if (itemsErr) throw new Error(itemsErr.message);
@@ -214,7 +218,29 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       }
     }
 
-    const country = data.shipping_country.toLowerCase().includes("malays") ? "MY" : "INTL";
+    // Digital-only carts (every line is an XP Boost Power-Up) ship nothing, so
+    // no postal address is collected. Physical / mixed carts re-require it here
+    // — the schema left the postal fields optional for the digital path.
+    const allDigital =
+      (items as any[]).length > 0 &&
+      (items as any[]).every(
+        (it) => it.product_variants?.products?.product_kind === "power_up",
+      );
+    if (!allDigital) {
+      const missing =
+        !data.shipping_address?.trim() ||
+        !data.shipping_city?.trim() ||
+        !data.shipping_postcode?.trim();
+      if (missing) {
+        throw new Error("Shipping address, city and postcode are required for physical items.");
+      }
+    }
+
+    const country = (data.shipping_country ?? "").toLowerCase().includes("malays")
+      ? "MY"
+      : allDigital
+        ? "MY"
+        : "INTL";
 
     // Validate reward code (one per order, not combinable)
     let rewardCode: string | null = null;
@@ -282,9 +308,9 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         status: "pending",
         shipping_name: data.shipping_name,
         shipping_phone: data.shipping_phone,
-        shipping_address: data.shipping_address,
-        shipping_city: data.shipping_city,
-        shipping_postcode: data.shipping_postcode,
+        shipping_address: data.shipping_address ?? null,
+        shipping_city: data.shipping_city ?? null,
+        shipping_postcode: data.shipping_postcode ?? null,
         shipping_country: country,
         notes: data.notes ?? null,
         currency: items[0].product_variants?.products?.currency ?? "MYR",
