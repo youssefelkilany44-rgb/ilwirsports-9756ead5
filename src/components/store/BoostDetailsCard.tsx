@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Zap, Clock, Store, Crown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getMyActiveBoost } from "@/lib/store-boosts.functions";
+import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 
 function fmt(ms: number) {
@@ -26,10 +27,13 @@ function fmt(ms: number) {
 export function BoostDetailsCard({ className = "" }: { className?: string }) {
   const { t } = useI18n();
   const fn = useServerFn(getMyActiveBoost);
+  const { user } = useAuth();
   const qc = useQueryClient();
   const { data } = useQuery({
     queryKey: ["my-active-boost"],
-    queryFn: () => fn(),
+    queryFn: () => fn().catch(() => null),
+    enabled: !!user,
+    retry: false,
     refetchInterval: 60_000,
     staleTime: 30_000,
   });

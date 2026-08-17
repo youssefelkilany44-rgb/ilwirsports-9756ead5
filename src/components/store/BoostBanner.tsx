@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getMyActiveBoost } from "@/lib/store-boosts.functions";
+import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 
 function formatRemaining(ms: number, t: (key: string, values?: Record<string, string | number>) => string) {
@@ -22,10 +23,13 @@ function formatRemaining(ms: number, t: (key: string, values?: Record<string, st
 export function BoostBanner({ className = "" }: { className?: string }) {
   const { t } = useI18n();
   const fn = useServerFn(getMyActiveBoost);
+  const { user } = useAuth();
   const qc = useQueryClient();
   const { data, refetch } = useQuery({
     queryKey: ["my-active-boost"],
-    queryFn: () => fn(),
+    queryFn: () => fn().catch(() => null),
+    enabled: !!user,
+    retry: false,
     refetchInterval: 60_000,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
