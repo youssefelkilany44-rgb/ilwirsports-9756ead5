@@ -4,6 +4,8 @@ import { Storefront } from "@/components/store/Storefront";
 import { PromoBanner } from "@/components/store/PromoBanner";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { EarlyAccessGreeting } from "@/components/membership/EarlyAccessGreeting";
+import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
+import { TabErrorFallback } from "@/components/TabErrorFallback";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_tabs/store")({
@@ -66,16 +68,35 @@ export const Route = createFileRoute("/_tabs/store")({
     const { t } = useI18n();
     return (
       <FeatureGate feature="store">
-        <PromoBanner />
-        <EarlyAccessGreeting />
-        <div className="px-5 pt-4">
-          <MembershipInlineBanner
-            eyebrow={t("store.membershipBanner.eyebrow")}
-            title={t("store.membershipBanner.title")}
-            subtitle={t("store.membershipBanner.subtitle")}
-          />
-        </div>
-        <Storefront source="live" mode="real" />
+        {/*
+          Store tab is now resilient like every other tab: a tab-level boundary
+          keeps a Storefront failure from escalating to the global "Something went
+          wrong" overlay, and each decorative membership banner is isolated so an
+          intermittent (authed-only) banner fetch can never hide the products.
+        */}
+        <ReportingErrorBoundary
+          source="store-tab"
+          fallback={({ error, reset }) => (
+            <TabErrorFallback error={error} reset={reset} label="Store" />
+          )}
+        >
+          <ReportingErrorBoundary source="store-promo-banner" fallback={() => null}>
+            <PromoBanner />
+          </ReportingErrorBoundary>
+          <ReportingErrorBoundary source="store-early-access" fallback={() => null}>
+            <EarlyAccessGreeting />
+          </ReportingErrorBoundary>
+          <div className="px-5 pt-4">
+            <ReportingErrorBoundary source="store-membership-banner" fallback={() => null}>
+              <MembershipInlineBanner
+                eyebrow={t("store.membershipBanner.eyebrow")}
+                title={t("store.membershipBanner.title")}
+                subtitle={t("store.membershipBanner.subtitle")}
+              />
+            </ReportingErrorBoundary>
+          </div>
+          <Storefront source="live" mode="real" />
+        </ReportingErrorBoundary>
       </FeatureGate>
     );
   },
