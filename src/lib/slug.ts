@@ -23,7 +23,8 @@ export function slugify(input: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .replace(/-{2,}/g, "-")
-    .slice(0, SLUG_MAX);
+    .slice(0, SLUG_MAX)
+    .replace(/-+$/g, ""); // re-trim: the length cap can land on a dash, which SLUG_REGEX rejects
 }
 
 /** Fast client-side format check (matches DB constraint). */
