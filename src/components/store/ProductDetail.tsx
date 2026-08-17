@@ -737,7 +737,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       />
 
       {/* === Hero: viewer + gallery + buy box === */}
-      <section className="relative grid gap-10 px-4 pb-12 pt-8 md:grid-cols-[1.1fr_1fr] md:px-10 md:pt-12">
+      <section className="relative grid gap-10 px-4 pb-12 pt-8 lg:grid-cols-[1.1fr_1fr] lg:px-10 lg:pt-12">
         <div>
           {showVideoHero ? (
             <ProductVideo
@@ -1234,8 +1234,8 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               </div>
             )}
 
-          {/* CTA — desktop inline */}
-          <div ref={inlineCtaRef} className="mt-8 hidden md:block">
+          {/* CTA — desktop inline (only once the PDP goes 2-col at lg) */}
+          <div ref={inlineCtaRef} className="mt-8 hidden lg:block">
             <EarlyAccessGate earlyAccessUntil={(product as any).early_access_until ?? null}>
               {!added && (
                 <p className="mb-2 text-[12px] leading-snug text-amber-200/80">{t(psych.lineKey)}</p>
@@ -1694,7 +1694,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           in the overlap band (a tap on "Pre-order" landed on the Clubs tab). */}
       <div
         className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border border-border bg-onyx/95 px-4 pt-2 pb-3 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
-          inlineCtaOut ? "" : "md:hidden"
+          inlineCtaOut ? "" : "lg:hidden"
         }`}
         style={{ bottom: "var(--action-bar-offset)" }}
       >
