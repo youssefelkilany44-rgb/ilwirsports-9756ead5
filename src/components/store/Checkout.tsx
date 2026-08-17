@@ -503,6 +503,8 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
                     setRewardError(null);
                   }}
                   disabled={!!appliedReward}
+                  aria-invalid={rewardError ? true : undefined}
+                  aria-describedby={rewardError ? "reward-error" : undefined}
                   className="font-mono uppercase"
                 />
                 {appliedReward ? (
@@ -522,9 +524,10 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
                     type="button"
                     variant="outline"
                     disabled={!rewardInput.trim() || applyRewardMut.isPending}
+                    aria-busy={applyRewardMut.isPending}
                     onClick={() => applyRewardMut.mutate(rewardInput.trim())}
                   >
-                    {applyRewardMut.isPending ? "…" : t("checkout.apply")}
+                    {applyRewardMut.isPending ? `${t("checkout.apply")}…` : t("checkout.apply")}
                   </Button>
                 )}
               </div>
@@ -537,7 +540,11 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
                   {mode === "sandbox" && ` · ${t("checkout.simulatedNotConsumed")}`}
                 </p>
               )}
-              {rewardError && <p className="mt-2 text-[11px] text-rose-400">{rewardError}</p>}
+              {rewardError && (
+                <p id="reward-error" role="alert" className="mt-2 text-[11px] text-red-400">
+                  {rewardError}
+                </p>
+              )}
               <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">
                 {t("checkout.oneReward")}
               </p>
@@ -1265,9 +1272,14 @@ function Field({
         inputMode={inputMode}
         placeholder={placeholder}
         aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
         className={error ? "border-red-500/70 focus-visible:ring-red-500/40" : undefined}
       />
-      {error && <p className="mt-1 text-[11px] text-red-400">{error}</p>}
+      {error && (
+        <p id={`${id}-error`} role="alert" className="mt-1 text-[11px] text-red-400">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
