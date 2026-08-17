@@ -1062,9 +1062,6 @@ function StorefrontVideoCover({
   // show a black box — fall back to the product image so the card stays alive.
   const [failed, setFailed] = useState(false);
   const stillImg = fallbackImg || poster;
-  if (failed && stillImg) {
-    return <img src={stillImg} alt={alt} className="h-full w-full object-cover" />;
-  }
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -1097,6 +1094,12 @@ function StorefrontVideoCover({
     io.observe(el);
     return () => io.disconnect();
   }, [reduced, src]);
+  // NOTE: every hook above runs unconditionally. Branch only below this line —
+  // an early return placed above a hook changes the hook count between renders
+  // and throws React #300 ("rendered fewer hooks than expected").
+  if (failed && stillImg) {
+    return <img src={stillImg} alt={alt} className="h-full w-full object-cover" />;
+  }
   if (reduced || !src) {
     return poster ? (
       <img src={poster} alt={alt} className="h-full w-full object-cover" />
