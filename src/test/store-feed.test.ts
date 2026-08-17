@@ -370,7 +370,7 @@ describe("Merchant feed hardening", () => {
     expect(res200).toBeNull();
   });
 
-  it("(g) preorder WITH valid metadata.availability_date -> emitted with g:availability_date; preorder WITHOUT it -> skipped", async () => {
+  it("(g) preorder WITH valid metadata.availability_date -> emitted with that date; WITHOUT/malformed -> emitted with a derived ~14-day availability_date (ships within 14 days)", async () => {
     const products = [
       {
         id: "prod-preorder-valid",
@@ -477,23 +477,35 @@ describe("Merchant feed hardening", () => {
     const { items, skipped, error } = await loadFeedItems();
     expect(error).toBe(false);
 
-    // Only valid preorder should be emitted
-    expect(items).toHaveLength(1);
-    expect(items[0].id).toBe("prod-preorder-valid:v-pre-1");
-    expect(items[0].availability).toBe("preorder");
-    expect(items[0].availabilityDate).toBe("2026-10-01T00:00:00Z");
+    // New behavior: preorder always exports. Explicit date wins; missing/malformed
+    // date falls back to a derived ~14-day availability date ("ships within 14 days").
+    expect(items).toHaveLength(3);
+    expect(skipped).toHaveLength(0);
 
-    // The other two should be skipped
-    expect(skipped).toHaveLength(2);
-    expect(skipped.map((s) => s.id)).toEqual([
-      "prod-preorder-invalid",
-      "prod-preorder-malformed-date",
-    ]);
+    const byId = Object.fromEntries(items.map((it) => [it.id, it]));
+    const valid = byId["prod-preorder-valid:v-pre-1"];
+    const noDate = byId["prod-preorder-invalid:v-pre-2"];
+    const malformed = byId["prod-preorder-malformed-date:v-pre-3"];
+
+    for (const it of [valid, noDate, malformed]) {
+      expect(it.availability).toBe("preorder");
+    }
+    // Explicit date is preserved verbatim
+    expect(valid.availabilityDate).toBe("2026-10-01T00:00:00Z");
+    // Missing/malformed dates derive a valid ISO (YYYY-MM-DD) ~14 days out
+    const derivedExpected = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    for (const it of [noDate, malformed]) {
+      expect(it.availabilityDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(it.availabilityDate).toBe(derivedExpected);
+    }
 
     // Google XML verification
     const xml = toGoogleXml(items);
     expect(xml).toContain("<g:availability>preorder</g:availability>");
     expect(xml).toContain("<g:availability_date>2026-10-01T00:00:00Z</g:availability_date>");
+    expect(xml).toContain(`<g:availability_date>${derivedExpected}</g:availability_date>`);
 
     // Meta CSV verification
     const metaCsv = toMetaCsv(items);

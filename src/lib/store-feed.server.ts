@@ -126,16 +126,15 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
         typeof rawDate === "string" && rawDate.trim() && Number.isFinite(Date.parse(rawDate.trim()))
           ? rawDate.trim()
           : null;
-      if (!validDate) {
-        skipped.push({
-          id: p.id,
-          slug: p.slug,
-          title: p.title,
-          reason: "preorder requires a verified availability date before channel export",
-        });
-        continue;
-      }
-      preorderAvailabilityDate = validDate;
+      // "Ships within 14 days of order": when no explicit availability_date is set,
+      // derive a rolling date from the default lead time so the preorder still
+      // exports to Google/Meta/TikTok. Recomputed every generation → never stale.
+      const PREORDER_DEFAULT_LEAD_DAYS = 14;
+      preorderAvailabilityDate =
+        validDate ??
+        new Date(now + PREORDER_DEFAULT_LEAD_DAYS * 24 * 60 * 60 * 1000)
+          .toISOString()
+          .slice(0, 10);
     }
     const images = ((p.product_images ?? []) as Array<{ url: string; position: number }>)
       .slice()
