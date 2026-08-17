@@ -1693,7 +1693,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           which let the z-50 tab bar paint over the buy button and steal taps
           in the overlap band (a tap on "Pre-order" landed on the Clubs tab). */}
       <div
-        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm rounded-t-2xl border border-border bg-onyx/95 px-4 pt-2 pb-3 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
+        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border border-border bg-onyx/95 px-4 pt-2 pb-3 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
           inlineCtaOut ? "" : "md:hidden"
         }`}
         style={{ bottom: "var(--action-bar-offset)" }}

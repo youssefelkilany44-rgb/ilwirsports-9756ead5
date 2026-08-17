@@ -64,7 +64,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="relative z-10 flex flex-1 flex-col">
         <TopBar />
         <main
-          className="mx-auto w-full max-w-screen-sm flex-1"
+          // Responsive width ramp. The app is mobile-first (max-w-screen-sm),
+          // but components throughout already carry md:/lg: multi-column
+          // layouts. Tailwind breakpoints are VIEWPORT-based, so on desktop
+          // those layouts fire even though the shell used to stay 640px —
+          // crushing content (e.g. the PDP kit chooser wrapping letter-by-
+          // letter). Widening the shell on larger viewports gives those
+          // existing responsive layouts the room they were designed for.
+          // Nav + sticky bars share this exact ramp (see BottomNav /
+          // StickyBottomLayout / SafeBottomContainer) so they stay aligned.
+          className="mx-auto w-full max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl flex-1"
           style={{ paddingBottom: "calc(var(--bottom-nav-h) + var(--kb-inset, 0px) + 1.5rem)" }}
         >
           {children}

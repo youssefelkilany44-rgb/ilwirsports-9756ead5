@@ -96,7 +96,14 @@ export const StickyBottomLayout = React.forwardRef<HTMLDivElement, StickyBottomL
             }}
           />
         )}
-        <div className={cn("mx-auto w-full max-w-screen-sm", innerClassName)}>{children}</div>
+        <div
+          className={cn(
+            "mx-auto w-full max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl",
+            innerClassName,
+          )}
+        >
+          {children}
+        </div>
       </div>
     );
   },

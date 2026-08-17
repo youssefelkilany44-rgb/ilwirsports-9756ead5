@@ -81,7 +81,9 @@ export const SafeBottomContainer = React.forwardRef<
     }}
     {...rest}
   >
-    <div className="mx-auto w-full max-w-screen-sm">{children}</div>
+    <div className="mx-auto w-full max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl">
+      {children}
+    </div>
   </div>
 ));
 SafeBottomContainer.displayName = "SafeBottomContainer";

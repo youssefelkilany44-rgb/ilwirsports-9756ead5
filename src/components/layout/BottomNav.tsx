@@ -46,7 +46,7 @@ export function BottomNav() {
       style={{ contain: "layout paint style" }}
     >
       <LayoutGroup id="bottom-nav">
-        <ul className="mx-auto flex max-w-screen-sm items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
+        <ul className="mx-auto flex max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
           {tabs.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
             const localizedLabel = t(`nav.${accent}`);
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);

@@ -446,7 +446,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
       {!filtering && physical.length > 6 && (
         <>
           <SectionHeader eyebrow={t("store.atelier")} title={t("store.allPieces")} />
-          <div className="mt-3 grid grid-cols-2 gap-3 px-5">
+          <div className="mt-3 grid grid-cols-2 gap-3 px-5 lg:grid-cols-3">
             {physical.slice(6).map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
                 <StorefrontProductCard p={p} source={source} mode={mode} />
