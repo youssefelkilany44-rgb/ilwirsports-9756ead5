@@ -4,13 +4,18 @@ import { useServerFn } from "@tanstack/react-start";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Gift, Lock, Check, Copy, Trophy, History, Clock, AlertTriangle, ArrowUpDown, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { getRewards, checkRewardExpiryAlerts } from "@/lib/profile.functions";
 import { cn } from "@/lib/utils";
 import { formatCountdown, computeCountdown } from "@/lib/countdown";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
-import { EtaAccuracyChart } from "@/components/rewards/EtaAccuracyChart";
+// Recharts (~400 KB) lives only inside this below-the-fold chart. Lazy-load it
+// so the rewards route's initial chunk stays lean — the chart streams in after
+// the reward tiles paint, behind a matched skeleton (never a layout jump).
+const EtaAccuracyChart = lazy(() =>
+  import("@/components/rewards/EtaAccuracyChart").then((m) => ({ default: m.EtaAccuracyChart })),
+);
 import { EtaToastSettings } from "@/components/rewards/EtaToastSettings";
 import { MotionPreferenceSettings } from "@/components/settings/MotionPreferenceSettings";
 import { RewardsIntelligencePanel } from "@/components/rewards/RewardsIntelligencePanel";
@@ -250,7 +255,21 @@ function RewardsPage() {
 
       <RewardsIntelligencePanel />
 
-      <EtaAccuracyChart />
+      <Suspense
+        fallback={
+          <div className="relative mt-8 h-72 overflow-hidden rounded-3xl border border-border bg-card/70">
+            <div
+              className="absolute inset-0 animate-pulse"
+              style={{
+                background:
+                  "linear-gradient(110deg, transparent 30%, color-mix(in oklab, var(--emerald-glow) 8%, transparent) 50%, transparent 70%)",
+              }}
+            />
+          </div>
+        }
+      >
+        <EtaAccuracyChart />
+      </Suspense>
       <EtaToastSettings />
       <MotionPreferenceSettings />
 
