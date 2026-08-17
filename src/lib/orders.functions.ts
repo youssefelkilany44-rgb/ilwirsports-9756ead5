@@ -74,18 +74,108 @@ const REWARDS = [
   { level: 30, code: "LGND25", percent: 25, label: "Legend Status" },
 ] as const;
 type RewardDef = (typeof REWARDS)[number];
+// Structural shape returned to callers — an XP-unlocked reward and an
+// admin-issued discount code both resolve to the same percent-off contract,
+// so the existing `reward_percent` order column + totals trigger apply either
+// with zero extra plumbing.
+type ResolvedReward = { code: string; percent: number; label: string; level: number };
+
+/** Sum of the current user's cart lines in cents (for min-subtotal gating). */
+async function cartSubtotalCents(supabase: any, userId: string): Promise<number> {
+  const { data: cart } = await supabase
+    .from("carts")
+    .select("id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!cart?.id) return 0;
+  const { data: items } = await supabase
+    .from("cart_items")
+    .select("quantity, product_variants:variant_id(price_cents, products:product_id(price_cents))")
+    .eq("cart_id", cart.id);
+  return ((items ?? []) as any[]).reduce(
+    (a, it) =>
+      a +
+      (it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0) *
+        (it.quantity ?? 0),
+    0,
+  );
+}
+
+/**
+ * Fallback resolver for admin-issued discount codes (the `discount_codes`
+ * table populated by VIP grants + level rewards). Only percent codes are
+ * honoured at checkout today — they ride the `reward_percent` path. Fixed
+ * `amount` / `free_shipping` codes need a totals-trigger change (migration)
+ * and are reported honestly as not-yet-redeemable rather than failing as
+ * "unknown". RLS already limits non-admins to published, in-window rows; we
+ * re-check window + status here so an admin's own draft codes never apply.
+ */
+async function resolveDiscountCode(
+  supabase: any,
+  rawCode: string,
+  subtotalCents?: number,
+): Promise<
+  | { ok: true; reward: ResolvedReward; discountCodeId: string }
+  | { ok: false; reason: "unknown" | "expired" | "locked"; message: string }
+> {
+  const code = rawCode.trim().toUpperCase();
+  const { data: dc } = await supabase
+    .from("discount_codes")
+    .select("id, code, kind, value, starts_at, ends_at, max_uses, used_count, min_subtotal_cents, status")
+    .ilike("code", code)
+    .eq("status", "published")
+    .maybeSingle();
+  if (!dc) return { ok: false, reason: "unknown", message: `Code ${code} is not recognised.` };
+
+  const now = Date.now();
+  if (dc.starts_at && new Date(dc.starts_at).getTime() > now)
+    return { ok: false, reason: "locked", message: "This code isn't active yet." };
+  if (dc.ends_at && new Date(dc.ends_at).getTime() <= now)
+    return { ok: false, reason: "expired", message: "This code has expired." };
+  if (dc.max_uses != null && (dc.used_count ?? 0) >= dc.max_uses)
+    return { ok: false, reason: "expired", message: "This code has reached its usage limit." };
+  if (
+    typeof subtotalCents === "number" &&
+    (dc.min_subtotal_cents ?? 0) > 0 &&
+    subtotalCents < dc.min_subtotal_cents
+  ) {
+    return {
+      ok: false,
+      reason: "locked",
+      message: `Add ${(dc.min_subtotal_cents / 100).toFixed(2)} min subtotal to use ${dc.code}.`,
+    };
+  }
+  if (dc.kind !== "percent") {
+    return {
+      ok: false,
+      reason: "locked",
+      message: "This promo type isn't redeemable at checkout yet.",
+    };
+  }
+  const percent = Math.max(0, Math.min(100, Number(dc.value) || 0));
+  if (percent <= 0)
+    return { ok: false, reason: "unknown", message: `Code ${dc.code} has no value.` };
+
+  return {
+    ok: true,
+    discountCodeId: dc.id,
+    reward: { code: dc.code, percent, label: "Promo code", level: 0 },
+  };
+}
 
 async function resolveRewardCode(
   supabase: any,
   userId: string,
   rawCode: string,
+  subtotalCents?: number,
 ): Promise<
-  | { ok: true; reward: RewardDef }
-  | { ok: false; reason: "unknown" | "expired" | "locked"; message: string; reward?: RewardDef }
+  | { ok: true; reward: ResolvedReward; discountCodeId?: string }
+  | { ok: false; reason: "unknown" | "expired" | "locked"; message: string; reward?: ResolvedReward }
 > {
   const code = rawCode.trim().toUpperCase();
   const def = REWARDS.find((r) => r.code === code);
-  if (!def) return { ok: false, reason: "unknown", message: `Code ${code} is not recognised.` };
+  // Not an XP-level reward → try the admin-issued discount_codes table.
+  if (!def) return resolveDiscountCode(supabase, rawCode, subtotalCents);
 
   const { data: unlock } = await supabase
     .from("reward_unlocks")
@@ -120,7 +210,8 @@ export const validateRewardCode = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const res = await resolveRewardCode(supabase, userId, data.code);
+    const subtotal = await cartSubtotalCents(supabase, userId);
+    const res = await resolveRewardCode(supabase, userId, data.code, subtotal);
     if (res.ok) {
       return {
         valid: true as const,
@@ -242,14 +333,24 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         ? "MY"
         : "INTL";
 
-    // Validate reward code (one per order, not combinable)
+    // Validate reward code (one per order, not combinable). Covers both
+    // XP-level rewards and admin-issued discount_codes (percent).
     let rewardCode: string | null = null;
     let rewardPercent: number | null = null;
+    let discountCodeId: string | null = null;
     if (data.reward_code) {
-      const res = await resolveRewardCode(supabase, userId, data.reward_code);
+      const cartSubtotal = (items as any[]).reduce(
+        (a, it) =>
+          a +
+          (it.product_variants?.price_cents ?? it.product_variants?.products?.price_cents ?? 0) *
+            it.quantity,
+        0,
+      );
+      const res = await resolveRewardCode(supabase, userId, data.reward_code, cartSubtotal);
       if (!res.ok) throw new Error(res.message);
       rewardCode = res.reward.code;
       rewardPercent = res.reward.percent;
+      discountCodeId = res.discountCodeId ?? null;
     }
 
     // --- Bundle discount (server-computed, additive to reward code) ---
@@ -349,6 +450,27 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     }));
     const { error: oiErr } = await supabase.from("order_items").insert(rows);
     if (oiErr) throw new Error(oiErr.message);
+
+    // Count an admin discount-code redemption once the order truly exists.
+    // Guarded + best-effort so it can never block checkout; the max-uses
+    // re-check closes the gap between validation and order creation.
+    if (discountCodeId) {
+      try {
+        const { data: fresh } = await supabaseAdmin
+          .from("discount_codes")
+          .select("used_count, max_uses")
+          .eq("id", discountCodeId)
+          .maybeSingle();
+        if (fresh && (fresh.max_uses == null || (fresh.used_count ?? 0) < fresh.max_uses)) {
+          await supabaseAdmin
+            .from("discount_codes")
+            .update({ used_count: (fresh.used_count ?? 0) + 1 })
+            .eq("id", discountCodeId);
+        }
+      } catch {
+        /* redemption accounting never blocks an order */
+      }
+    }
 
     // ============================================================
     // STORE PASS H — apply automated AOV boosters server-side

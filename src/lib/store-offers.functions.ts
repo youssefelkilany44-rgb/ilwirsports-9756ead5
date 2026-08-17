@@ -657,3 +657,95 @@ export const listOfferEvaluations = createServerFn({ method: "POST" })
 
     return { items, next_cursor: nextCursor, sort_key: sortKey, sort_dir: sortDir, limit };
   });
+
+// ============================================================================
+// PROMO CODES (public.discount_codes) — admin CRUD.
+// Percent codes are redeemable at checkout today (they ride the order
+// `reward_percent` column + `orders_recompute_totals` trigger — see
+// resolveDiscountCode in orders.functions.ts). Fixed-amount / free-shipping
+// kinds need a totals-trigger change, so this UI only issues `percent` codes.
+// All writes are admin-gated; the money math stays server-side at redemption.
+// ============================================================================
+export const listDiscountCodes = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data } = await supabaseAdmin
+      .from("discount_codes")
+      .select(
+        "id, code, kind, value, status, starts_at, ends_at, max_uses, used_count, min_subtotal_cents, notes, created_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(200);
+    return { codes: data ?? [] };
+  });
+
+export const upsertDiscountCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    (d: {
+      id?: string;
+      code: string;
+      value: number;
+      status?: "draft" | "published";
+      starts_at?: string | null;
+      ends_at?: string | null;
+      max_uses?: number | null;
+      min_subtotal_cents?: number;
+      notes?: string | null;
+    }) =>
+      z
+        .object({
+          id: z.string().uuid().optional(),
+          code: z
+            .string()
+            .trim()
+            .min(3)
+            .max(40)
+            .regex(/^[A-Za-z0-9_-]+$/, "Letters, numbers, - and _ only"),
+          value: z.number().int().min(1).max(100),
+          status: z.enum(["draft", "published"]).default("draft"),
+          starts_at: z.string().nullable().optional(),
+          ends_at: z.string().nullable().optional(),
+          max_uses: z.number().int().min(1).max(1_000_000).nullable().optional(),
+          min_subtotal_cents: z.number().int().min(0).max(100_000_000).default(0),
+          notes: z.string().max(200).nullable().optional(),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const row = {
+      ...(data.id ? { id: data.id } : {}),
+      code: data.code.trim().toUpperCase(),
+      kind: "percent" as any,
+      value: data.value,
+      status: data.status as any,
+      starts_at: data.starts_at || null,
+      ends_at: data.ends_at || null,
+      max_uses: data.max_uses ?? null,
+      min_subtotal_cents: data.min_subtotal_cents ?? 0,
+      notes: data.notes ?? null,
+      created_by: (context as any).userId,
+    };
+    const { data: saved, error } = await supabaseAdmin
+      .from("discount_codes")
+      .upsert(row as any, { onConflict: "id" })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return { code: saved };
+  });
+
+export const deleteDiscountCode = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("discount_codes").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
