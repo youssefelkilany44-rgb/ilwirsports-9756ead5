@@ -294,7 +294,6 @@ export function Cart({ source, mode }: CartProps) {
       <div data-testid="cart-empty" className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
         <div className="mb-1">
           <BackButton fallbackTo="/store" />
-
         </div>
         <h1 className="font-display text-3xl font-bold text-pearl">{t("store.cart")}</h1>
         <AuthLapseEmpty title={t("cart.signIn")} />
