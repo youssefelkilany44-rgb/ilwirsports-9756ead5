@@ -13,6 +13,7 @@ import { z } from "zod";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Lock, ShieldCheck } from "lucide-react";
+import { BackButton } from "@/components/navigation/BackButton";
 import { getProduct } from "@/lib/store.functions";
 import { createGuestOrder, startHitpayGuestCheckout } from "@/lib/guest-checkout.functions";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
@@ -156,6 +157,9 @@ function GuestCheckoutPage() {
 
   return (
     <div className="mx-auto max-w-lg px-5 py-8">
+      <div className="mb-1">
+        <BackButton fallbackTo="/store" />
+      </div>
       <p className="text-xs uppercase tracking-widest text-amber-300/80">
         Welcome — you're joining ILWIR
       </p>

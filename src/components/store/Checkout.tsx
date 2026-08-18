@@ -35,6 +35,7 @@ import {
 } from "@/lib/orders.functions";
 import { markFlexOrderState } from "@/lib/flex-order-state.functions";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
+import { BackButton } from "@/components/navigation/BackButton";
 import {
   getPreviewCart,
   createPreviewCheckout,
@@ -357,6 +358,9 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
 
   return (
     <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+      <div className="mb-1">
+        <BackButton fallbackTo={source === "preview" ? "/admin/store/preview" : "/cart"} />
+      </div>
       <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">
         {t("checkout.atelier")}
       </p>

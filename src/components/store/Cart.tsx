@@ -9,6 +9,7 @@ import { ShoppingBag, Trash2, Minus, Plus, ArrowRight, RefreshCw, Gift, ShieldCh
 import { Button } from "@/components/ui/button";
 import { FullPageLoader } from "@/components/ui/loading";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
+import { BackButton } from "@/components/navigation/BackButton";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { useAuth } from "@/lib/auth";
 import { useOnceAction } from "@/hooks/use-once-action";
@@ -291,6 +292,9 @@ export function Cart({ source, mode }: CartProps) {
   if (source === "live" && lapsed && items.length === 0) {
     return (
       <div data-testid="cart-empty" className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+        <div className="mb-1">
+          <BackButton fallbackTo={source === "preview" ? "/admin/store/preview" : "/store"} />
+        </div>
         <h1 className="font-display text-3xl font-bold text-pearl">{t("store.cart")}</h1>
         <AuthLapseEmpty title={t("cart.signIn")} />
       </div>
@@ -301,6 +305,9 @@ export function Cart({ source, mode }: CartProps) {
 
   return (
     <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+      <div className="mb-1">
+        <BackButton fallbackTo={source === "preview" ? "/admin/store/preview" : "/store"} />
+      </div>
       <div className="flex items-center justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold/80">

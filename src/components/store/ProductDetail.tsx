@@ -5,7 +5,8 @@ import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus } from "lucide-react";
+import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft } from "lucide-react";
+import { goBackOr } from "@/lib/safe-back";
 import { useAuth } from "@/lib/auth";
 import { getProductExtras } from "@/lib/store-extras.functions";
 import { getBundleForProduct, addBundleToCart } from "@/lib/store-bundles.functions";
@@ -735,6 +736,24 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(212,175,55,0.18),transparent_70%)]"
       />
+
+      {/* Floating back — a PDP is often deep-linked (share / ad / push), so it
+          must never dead-end. goBackOr steps back only when real in-app history
+          exists, else routes to the store. */}
+      <div className="absolute left-4 top-4 z-20 lg:left-8 lg:top-6">
+        <button
+          type="button"
+          aria-label="Back"
+          onClick={() =>
+            goBackOr(() =>
+              navigate({ to: source === "preview" ? "/admin/store/preview" : "/store" }),
+            )
+          }
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-pearl ring-1 ring-white/10 backdrop-blur transition hover:bg-black/60 hover:ring-gold/40"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+      </div>
 
       {/* === Hero: viewer + gallery + buy box === */}
       <section className="relative grid gap-10 px-4 pb-12 pt-8 lg:grid-cols-[1.1fr_1fr] lg:px-10 lg:pt-12">
