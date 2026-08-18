@@ -278,6 +278,16 @@ async function main() {
   writeFileSync(".qa/store-personas.json", JSON.stringify(manifest, null, 2));
   console.log("\n  ✓ wrote .qa/store-personas.json (git-ignored)");
 
+  // Sourceable env file so the Phase-2 runner picks up creds without any manual
+  // copy-paste. Lives in .qa/ (git-ignored) — the ONLY place passwords are
+  // persisted. `set -a; . ./.qa/store-personas.env; set +a` before the runner.
+  const envLines = personas.flatMap((p) => [
+    `export ${p.label}_EMAIL='${p.email}'`,
+    `export ${p.label}_PASSWORD='${p.password}'`,
+  ]);
+  writeFileSync(".qa/store-personas.env", envLines.join("\n") + "\n");
+  console.log("  ✓ wrote .qa/store-personas.env (git-ignored, source before the runner)");
+
   console.log("\n────────────────────────────────────────────────");
   console.log(" Credentials (export to drive programmatic sign-in):");
   console.log("────────────────────────────────────────────────");

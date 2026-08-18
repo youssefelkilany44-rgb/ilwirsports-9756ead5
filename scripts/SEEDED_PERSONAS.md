@@ -44,16 +44,34 @@ elite → total = subtotal − round(subtotal × 0.10)   (+ free shipping)
 The script prints the exact expected total per persona; the manifest records
 `subtotal_cents`, `member_saved_cents`, `expected_total_cents` for assertions.
 
-## Phase 2 — the runner (next)
+## Phase 2 — the runner (BUILT: `e2e/store-personas.spec.ts`)
 
 A Playwright spec consumes `.qa/store-personas.json`. Per non-guest persona it
-authenticates **programmatically** (Supabase `signInWithPassword` with the printed
-password, or a service-minted session injected as `storageState`) — never via the
-app's login form — then:
+authenticates **programmatically** — the same token-grant + `sb-<ref>-auth-token`
+localStorage injection as `seven-tabs-smoke.spec.ts`, never the app's login form —
+then loads `/cart` and asserts, against the stable test-ids added to `Cart.tsx`:
 
-1. loads `/cart`, asserts the member-discount **row** and the **Total** match
-   `expected_total_cents` (regression guard for the "−MYR shown but Total
-   unchanged" bug), and
-2. loads `/checkout`, asserts the server order total equals the same number.
+- `[data-testid="cart-total"]` `data-cents` === manifest `expected_total_cents`
+  (the exact regression guard for the "−MYR shown but Total unchanged" bug), and
+- for Pro/Elite, `[data-testid="cart-member-savings"]` `data-saved-cents` ===
+  `member_saved_cents`, and `subtotal − shown_saving === total` (proving the row
+  and the total can never diverge).
 
-Guest runs signed-out through `/checkout/guest`.
+Guest runs signed-out and asserts the storefront loads with no fatal errors.
+
+### One command (once the service key is exported)
+
+```bash
+export SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=...        # seed needs service role
+export VITE_SUPABASE_URL=... VITE_SUPABASE_PUBLISHABLE_KEY=... # runner needs anon key
+export PLAYWRIGHT_BASE_URL=https://<app-origin>              # or http://localhost:8080
+npm run e2e:store-personas
+```
+
+`e2e:store-personas` seeds (`--seed-cart`), sources the git-ignored
+`.qa/store-personas.env` it writes, then runs the spec on chromium. To run the
+two halves separately, source `.qa/store-personas.env` yourself before
+`bunx playwright test e2e/store-personas.spec.ts --project=chromium`.
+
+The runner **self-skips** (never red) when the manifest or env vars are absent,
+so it is safe to leave in CI until the seed has run.

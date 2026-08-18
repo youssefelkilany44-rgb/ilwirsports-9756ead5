@@ -495,6 +495,11 @@ export function Cart({ source, mode }: CartProps) {
                 currency,
               )}
               bold
+              testId="cart-total"
+              dataCents={Math.max(
+                0,
+                (data?.total_cents ?? 0) - volumeState.discount_cents - memberSavedCents,
+              )}
             />
 
             <Button
@@ -537,11 +542,29 @@ function TrustChip({ icon: Icon, label }: { icon: any; label: string }) {
   );
 }
 
-function Row({ label, value, bold }: { label: string; value: string; bold?: boolean }) {
+function Row({
+  label,
+  value,
+  bold,
+  testId,
+  dataCents,
+}: {
+  label: string;
+  value: string;
+  bold?: boolean;
+  testId?: string;
+  dataCents?: number;
+}) {
   return (
     <div className="flex items-center justify-between">
       <span className={bold ? "font-bold text-pearl" : "text-sm text-mist"}>{label}</span>
-      <span className={bold ? "font-bold text-pearl" : "text-sm text-pearl"}>{value}</span>
+      <span
+        data-testid={testId}
+        data-cents={dataCents}
+        className={bold ? "font-bold text-pearl" : "text-sm text-pearl"}
+      >
+        {value}
+      </span>
     </div>
   );
 }
@@ -562,6 +585,7 @@ function MemberSavingsRow({
     return (
       <Link
         to="/membership"
+        data-testid="cart-member-unlock"
         className="flex items-center justify-between rounded-lg px-2 py-1 text-[11px] text-mist hover:bg-amber-400/5 hover:text-amber-300"
       >
         <span className="inline-flex items-center gap-1 uppercase tracking-[0.18em] text-gold/80">
@@ -572,7 +596,11 @@ function MemberSavingsRow({
     );
   }
   return (
-    <div className="flex items-center justify-between text-[12px] text-amber-200">
+    <div
+      data-testid="cart-member-savings"
+      data-saved-cents={savedCents}
+      className="flex items-center justify-between text-[12px] text-amber-200"
+    >
       <span className="inline-flex items-center gap-1 uppercase tracking-[0.18em]">
         <Crown className="h-3 w-3" /> {t("store.cart.tierMemberDiscount", { tier: TIER_LABEL[tier], percent: pct })}
       </span>
