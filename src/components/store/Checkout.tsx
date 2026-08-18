@@ -183,11 +183,21 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   const fetchLive = useServerFn(getCart);
   const fetchPreview = useServerFn(getPreviewCart);
   const cartKey = source === "live" ? ["cart"] : ["preview-cart"];
+  // The live cart server fn is auth-gated: calling it while signed out throws a
+  // raw 401 Response, which surfaced as "Error: [object Response]" + blank
+  // screen on /checkout for guests. Gate on the user and swallow rejections.
   const cartQuery = useQuery<any>({
     queryKey: cartKey,
-    queryFn: () =>
-      source === "live" ? (fetchLive() as Promise<any>) : (fetchPreview() as Promise<any>),
+    enabled: source === "preview" || !!user,
+    queryFn: async (): Promise<any> => {
+      try {
+        return ((source === "live" ? await fetchLive() : await fetchPreview()) ?? {}) as any;
+      } catch {
+        return {};
+      }
+    },
   });
+
   const cart: NormalizedCart | null = cartQuery.data
     ? source === "live"
       ? normalizeLive(cartQuery.data)
