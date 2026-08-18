@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { useMutation, type QueryClient } from "@tanstack/react-query";
 import type { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import { addToCart } from "@/lib/cart.functions";
 import { track } from "@/lib/analytics";
 import { trackAddToCart } from "@/lib/commerce-events";
@@ -132,6 +133,20 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
         queryKey: [source === "preview" || mode === "sandbox" ? "preview-cart" : "cart"],
       });
       if (fromRect && imageUrl) animateFlyToCart(fromRect, imageUrl);
+      // Universal, accessible confirmation. The fly animation is skipped under
+      // reduced motion (and never runs for grid taps without a rect), so a
+      // toast + a light haptic guarantee EVERY placement and every user gets
+      // feedback that the item landed in the bag.
+      try {
+        navigator.vibrate?.(8);
+      } catch {
+        /* vibrate unsupported or blocked — non-fatal */
+      }
+      const cartHref =
+        source === "preview" || mode === "sandbox" ? "/admin/store/preview/cart" : "/cart";
+      toast.success(itemName ? `${itemName} added to bag` : "Added to bag", {
+        action: { label: "View bag", onClick: () => navigate({ to: cartHref as any }) },
+      });
       track("cart_add", {
         source,
         mode: mode === "sandbox" ? "preview" : "live",
