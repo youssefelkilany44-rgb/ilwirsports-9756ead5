@@ -342,14 +342,18 @@ export const rejectClubMembership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ membershipId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
+    const { data: updated, error } = await context.supabase
       .from("club_memberships")
       .update({
         status: "cancelled",
         approved_by: context.userId,
         approved_at: new Date().toISOString(),
       })
-      .eq("id", data.membershipId);
+      .eq("id", data.membershipId)
+      .select("id")
+      .maybeSingle();
     if (error) throw new Error(error.message);
+    if (!updated) throw new Error("Not authorised to reject this membership");
     return { ok: true };
   });
+
