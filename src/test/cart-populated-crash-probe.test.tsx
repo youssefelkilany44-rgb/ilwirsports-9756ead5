@@ -32,6 +32,7 @@ vi.mock("@tanstack/react-start", async (importOriginal) => {
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...props }: any) => React.createElement("a", props, children),
   useNavigate: () => mocks.navigate,
+  useLocation: () => ({ pathname: "/cart", state: {} }),
 }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: mocks.user }) }));
 vi.mock("@/lib/auth-lapse", () => ({ useIsAuthLapsed: () => false }));

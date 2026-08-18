@@ -78,6 +78,7 @@ vi.mock("@/components/PersonalMotivation", () => ({
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...props }: any) => React.createElement("a", props, children),
   useNavigate: () => mocks.navigate,
+  useLocation: () => ({ pathname: "/cart", state: {} }),
 }));
 
 vi.mock("@/lib/auth", () => ({
