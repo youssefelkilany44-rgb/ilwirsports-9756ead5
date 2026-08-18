@@ -296,7 +296,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     // PDP load — gate on user so the funnel stays clean for guests.
     enabled: !!product?.id && source === "live" && !!user,
     staleTime: 60_000,
-    queryFn: () => extrasFn({ data: { product_id: product!.id, reviewer_ids: reviewerIds } }),
+    retry: false,
+    // Never let a 401/edge failure escape as an unhandled Response error —
+    // extras are purely additive, so degrade to "no extras".
+    queryFn: () =>
+      extrasFn({ data: { product_id: product!.id, reviewer_ids: reviewerIds } }).catch(
+        () => ({}) as any,
+      ),
   });
 
   // Bundles that include this product (Complete-the-Kit slot).
