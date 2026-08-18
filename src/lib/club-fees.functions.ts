@@ -284,7 +284,7 @@ export const approveClubMembership = createServerFn({ method: "POST" })
     const startedAt = new Date();
     const expiresAt = nextExpiry(period, startedAt);
 
-    const { error: upErr } = await context.supabase
+    const { data: updated, error: upErr } = await context.supabase
       .from("club_memberships")
       .update({
         status: "active",
@@ -293,8 +293,14 @@ export const approveClubMembership = createServerFn({ method: "POST" })
         approved_by: context.userId,
         approved_at: startedAt.toISOString(),
       })
-      .eq("id", row.id);
+      .eq("id", row.id)
+      .select("id")
+      .maybeSingle();
     if (upErr) throw new Error(upErr.message);
+    // RLS restricts this UPDATE to club admins/owners. A zero-row result means
+    // the caller is not authorised — never continue to privileged side effects.
+    if (!updated) throw new Error("Not authorised to approve this membership");
+
 
     // Add to club_members roster if missing (RLS-safe: admin can insert via has_role on club).
     // Use admin client because club_members policies likely require the joining user themselves.
