@@ -24,6 +24,7 @@
     "test:serverfn-smoke": "bunx playwright test e2e/serverfn-smoke.spec.ts e2e/profile-serverfn-smoke.spec.ts --project=chromium",
     "verify:published-tanstack": "node scripts/verify-published-tanstack-runtime.mjs",
     "provision:e2e-accounts": "node scripts/provision-e2e-accounts.mjs",
+    "provision:store-personas": "node scripts/provision-store-personas.mjs",
     "e2e:seven-tabs": "RESET_E2E_DATA=1 node scripts/provision-e2e-accounts.mjs && SEVEN_TABS_ARTIFACT_DIR=test-results/seven-tabs bunx playwright test e2e/seven-tabs-smoke.spec.ts --retries=1 --trace=on --video=on --screenshot=on --reporter=line,html",
     "e2e:auth-boot:update-baselines": "node scripts/update-visual-baselines.mjs",
     "e2e:seven-tabs:ci-check": "node scripts/seven-tabs-local-ci-check.mjs",

@@ -37,3 +37,6 @@ src/generated/
 
 *storybook.log
 storybook-static
+
+# QA / seeded-persona harness output — contains user ids + emails, never commit
+.qa/
