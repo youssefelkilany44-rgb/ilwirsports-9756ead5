@@ -56,6 +56,7 @@ Updated: 2026-08-12
   evidence attributes: `pdp-low-stock`, `data-variant-id`, and `data-stock`.
 - Added unit/component coverage plus `e2e/store-conversion-signals.spec.ts`. The Playwright proof is
   intentionally opt-in via `STORE_SIGNAL_EXPECTATIONS=popular,low-stock`; prepare real DB state first.
+  A low-stock proof also requires the seeded `STORE_EXPECTED_VARIANT_ID` and `STORE_EXPECTED_STOCK`.
 - Verified locally: 22 focused Vitest tests pass, TypeScript passes, Playwright lists all 4 projects.
 - Blockers: DB access audit could not run (`DATABASE_URL`/PG env absent); local PDP rendered
   Unavailable for the same missing backend config; no production/deployment claim. The complete
