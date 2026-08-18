@@ -3955,8 +3955,11 @@ export type Database = {
           notes: string | null
           organizer_user_id: string | null
           refund_of_order_id: string | null
+          reward_amount_cents: number
           reward_code: string | null
+          reward_free_shipping: boolean
           reward_percent: number | null
+          reward_shipping_discount_cents: number
           shipping_address: string | null
           shipping_cents: number
           shipping_city: string | null
@@ -3995,8 +3998,11 @@ export type Database = {
           notes?: string | null
           organizer_user_id?: string | null
           refund_of_order_id?: string | null
+          reward_amount_cents?: number
           reward_code?: string | null
+          reward_free_shipping?: boolean
           reward_percent?: number | null
+          reward_shipping_discount_cents?: number
           shipping_address?: string | null
           shipping_cents?: number
           shipping_city?: string | null
@@ -4035,8 +4041,11 @@ export type Database = {
           notes?: string | null
           organizer_user_id?: string | null
           refund_of_order_id?: string | null
+          reward_amount_cents?: number
           reward_code?: string | null
+          reward_free_shipping?: boolean
           reward_percent?: number | null
+          reward_shipping_discount_cents?: number
           shipping_address?: string | null
           shipping_cents?: number
           shipping_city?: string | null
