@@ -8,7 +8,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const UserIdInput = z.object({ userId: z.string().uuid() });
 
@@ -123,6 +122,7 @@ export const requestFriend = createServerFn({ method: "POST" })
       const requesterName = (me as any)?.display_name || (me as any)?.username || "Someone";
       const title = "New friend request";
       const body = `${requesterName} wants to connect on ILWIR`;
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       await supabaseAdmin.from("notifications").insert({
         user_id: data.userId,
         type: "friend_request",
@@ -221,14 +221,11 @@ export const toggleFollow = createServerFn({ method: "POST" })
 export const heartbeatPresence = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { userId: viewerId } = context as any;
+    const { supabase, userId: viewerId } = context as any;
     const now = new Date().toISOString();
-    // Use admin client: requireSupabaseAuth already validated the bearer
-    // token, so viewerId is trusted. The user_presence table lacks an
-    // INSERT/UPDATE RLS policy for the authenticated role, so the
-    // user-scoped client cannot upsert. Service-role bypasses RLS safely
-    // here because the only field written is the verified viewer's own row.
-    const { error } = await supabaseAdmin
+    // user_presence has own-row INSERT/UPDATE policies scoped to auth.uid(),
+    // so the RLS-scoped user client is sufficient (no service role needed).
+    const { error } = await supabase
       .from("user_presence")
       .upsert(
         { user_id: viewerId, last_seen_at: now, status: "online", updated_at: now },
