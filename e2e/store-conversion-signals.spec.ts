@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const SUPPORTED_EXPECTATIONS = new Set(["popular", "low-stock"]);
 const configuredExpectations = (process.env.STORE_SIGNAL_EXPECTATIONS ?? "")
   .split(",")
-  .map((value) => value.trim())
+  .map((value) => value.trim().toLowerCase())
   .filter(Boolean);
 const unknownExpectations = configuredExpectations.filter(
   (value) => !SUPPORTED_EXPECTATIONS.has(value),
