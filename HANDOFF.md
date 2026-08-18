@@ -62,3 +62,34 @@ Updated: 2026-08-12
   Unavailable for the same missing backend config; no production/deployment claim. The complete
   unit workspace is not green independently of this slice (2,315 passed, 61 failed, 124 skipped,
   plus 28 snapshot failures); the focused store suite above is green.
+
+## 2026-08-18 Resume — code loop verified & closed (owner is now the bottleneck)
+
+**DID:** Verified Hermes's #23 (real conversion signals) — fail-closed, no fabrication, 21/21 focused
+vitest pass, HEAD==origin/main clean. Verified #24 commerce plumbing is COMPLETE in code:
+order_paid/order_shipped push + email-fallback + dedupe + store-event tracking are wired in
+`api.public.webhooks.hitpay.ts` + `notify.server.ts` (events registry status "wired").
+
+**EVIDENCE:** `git log` dc47e84 == origin/main; `vitest run` store-conversion-signals + pdp-buy-now +
+cart-member-savings = 21 passed; hitpay webhook lines ~422-438 (order_paid notify), notify.server.ts
+notifyUsers (idempotent history + FCM + email fallback, never throws).
+
+**NOT DONE (owner-gated — cannot be done from git/code alone), in priority order (Sol-ranked):**
+1. **#24 close-out:** apply the `profiles.timezone` migration (unblocks the `enqueue_notification`
+   engagement-ladder RPC) + register the cart-abandonment cron. Verify: one real enqueue + one
+   recovery email fires. Migrations do NOT auto-reach prod.
+2. **#13** publish 4–6 real products + archive (never hard-delete) junk imports. Verify: product
+   route + cart + sandbox checkout render on ilwirsports.app.
+3. **#14** fix + submit channel feeds. Verify: feed inclusion/skip counts.
+4. **#15** run article batch + connect Google Search Console. Verify: indexed URLs in GSC.
+5. **#26 / #30** user email drip + CRM email exposure — HARD GATE (mass email needs explicit go).
+6. **#29** HitPay live-key swap — HARD GATE (live payment keys).
+7. **#21** photo rebrand — needs owner product assets + brand-guardian/modesty/rights review; not
+   safe to automate blind.
+
+**Deferred by Sol (need foundations first, not started):** #25 (consent/audience/campaign rules),
+#27 (event taxonomy/attribution/recipients), #33 (i18n per-locale split — risky, no acceptance
+criteria yet).
+
+**NEXT:** No safe autonomous code work remains in the store backlog. The code loop is closed;
+progress now depends on the owner actions above. Marketing/Canva scoring continues (recommend-only).
