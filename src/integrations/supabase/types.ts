@@ -11103,6 +11103,22 @@ export type Database = {
         Args: { _session_id: string }
         Returns: Database["public"]["Enums"]["participant_status"]
       }
+      list_public_league_teams: {
+        Args: { _season_id?: string; _team_ids?: string[] }
+        Returns: {
+          captain_avatar_url: string
+          captain_display_name: string
+          captain_display_tier: string
+          captain_user_id: string
+          club_id: string
+          created_at: string
+          featured: boolean
+          id: string
+          name: string
+          season_id: string
+          status: string
+        }[]
+      }
       log_mvp_suggestion_view: {
         Args: { _candidate_ids: string[]; _session_id: string }
         Returns: undefined
