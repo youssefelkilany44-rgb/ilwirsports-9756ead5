@@ -660,11 +660,14 @@ export const listOfferEvaluations = createServerFn({ method: "POST" })
 
 // ============================================================================
 // PROMO CODES (public.discount_codes) — admin CRUD.
-// Percent codes are redeemable at checkout today (they ride the order
-// `reward_percent` column + `orders_recompute_totals` trigger — see
-// resolveDiscountCode in orders.functions.ts). Fixed-amount / free-shipping
-// kinds need a totals-trigger change, so this UI only issues `percent` codes.
-// All writes are admin-gated; the money math stays server-side at redemption.
+// Three redeemable kinds, all resolved server-side at checkout by
+// resolveDiscountCode (orders.functions.ts) and priced by the orders totals
+// trigger (migration 20260818160000):
+//   * percent       → `value` = 1..100, rides reward_percent (GREATEST vs member)
+//   * amount        → `value` = flat cents off, capped so product ≥ 0
+//   * free_shipping → `value` ignored (stored 0); zeroes shipping
+// Amount / free-shipping codes suppress the member percentage for that order
+// (one benefit source, margin-safe). All writes are admin-gated.
 // ============================================================================
 export const listDiscountCodes = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -687,6 +690,7 @@ export const upsertDiscountCode = createServerFn({ method: "POST" })
     (d: {
       id?: string;
       code: string;
+      kind?: "percent" | "amount" | "free_shipping";
       value: number;
       status?: "draft" | "published";
       starts_at?: string | null;
@@ -704,7 +708,8 @@ export const upsertDiscountCode = createServerFn({ method: "POST" })
             .min(3)
             .max(40)
             .regex(/^[A-Za-z0-9_-]+$/, "Letters, numbers, - and _ only"),
-          value: z.number().int().min(1).max(100),
+          kind: z.enum(["percent", "amount", "free_shipping"]).default("percent"),
+          value: z.number().int().min(0).max(100_000_000),
           status: z.enum(["draft", "published"]).default("draft"),
           starts_at: z.string().nullable().optional(),
           ends_at: z.string().nullable().optional(),
@@ -712,16 +717,28 @@ export const upsertDiscountCode = createServerFn({ method: "POST" })
           min_subtotal_cents: z.number().int().min(0).max(100_000_000).default(0),
           notes: z.string().max(200).nullable().optional(),
         })
+        .refine(
+          (v) => {
+            if (v.kind === "percent") return v.value >= 1 && v.value <= 100;
+            if (v.kind === "amount") return v.value >= 1; // cents off
+            return true; // free_shipping ignores value
+          },
+          { message: "Percent codes need 1–100; amount codes need a positive cents value." },
+        )
         .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const kind = data.kind ?? "percent";
+    // free_shipping carries no numeric value; store 0 so it can never be
+    // misread as a percent/amount at redemption.
+    const value = kind === "free_shipping" ? 0 : data.value;
     const row = {
       ...(data.id ? { id: data.id } : {}),
       code: data.code.trim().toUpperCase(),
-      kind: "percent" as any,
-      value: data.value,
+      kind: kind as any,
+      value,
       status: data.status as any,
       starts_at: data.starts_at || null,
       ends_at: data.ends_at || null,

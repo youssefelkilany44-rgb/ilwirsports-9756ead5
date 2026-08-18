@@ -82,6 +82,7 @@ function PromoCodesSection() {
 
   const [form, setForm] = useState({
     code: "",
+    kind: "percent" as "percent" | "amount" | "free_shipping",
     value: 10,
     status: "draft" as "draft" | "published",
     max_uses: "" as string,
@@ -96,7 +97,9 @@ function PromoCodesSection() {
       saveFn({
         data: {
           code: form.code,
-          value: Number(form.value),
+          kind: form.kind,
+          // free_shipping carries no value; the server stores 0 regardless.
+          value: form.kind === "free_shipping" ? 0 : Number(form.value),
           status: form.status,
           max_uses: form.max_uses.trim() ? Number(form.max_uses) : null,
           min_subtotal_cents: Number(form.min_subtotal_cents) || 0,
@@ -125,6 +128,7 @@ function PromoCodesSection() {
         data: {
           id: row.id,
           code: row.code,
+          kind: (row.kind ?? "percent") as "percent" | "amount" | "free_shipping",
           value: row.value,
           status: row.status === "published" ? "draft" : "published",
           max_uses: row.max_uses ?? null,
@@ -145,13 +149,14 @@ function PromoCodesSection() {
       <div className="flex items-center justify-between">
         <h2 className="font-display text-lg font-bold">Promo codes</h2>
         <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
-          Percent-off · redeemable at checkout
+          Percent · amount · free-ship · redeemable at checkout
         </span>
       </div>
       <p className="mt-1 text-xs text-mist">
         Only <b>published</b> codes work at checkout, and only within their date window / usage
-        limit. A code gives the customer the greater of their member discount or this promo — never
-        both, and never off shipping.
+        limit. Percent codes give the greater of the member discount or this promo. Amount /
+        free-shipping codes replace the member perk for that order (one benefit, margin-safe) — an
+        amount is capped so the total never goes below the shipping fee.
       </p>
 
       <div className="mt-4 space-y-2">
@@ -167,7 +172,12 @@ function PromoCodesSection() {
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2 text-sm"
             >
               <span className="font-mono">
-                {c.code} · {c.value}% off
+                {c.code} ·{" "}
+                {c.kind === "amount"
+                  ? `${formatMoney(c.value)} off`
+                  : c.kind === "free_shipping"
+                    ? "free shipping"
+                    : `${c.value}% off`}
                 {c.min_subtotal_cents ? ` · min ${formatMoney(c.min_subtotal_cents)}` : ""}
                 {c.max_uses != null ? ` · ${c.used_count ?? 0}/${c.max_uses} used` : ` · ${c.used_count ?? 0} used`}
               </span>
@@ -200,15 +210,40 @@ function PromoCodesSection() {
             placeholder="RAYA25"
           />
         </Field>
-        <Field label="Percent off (1–100)">
-          <Input
-            type="number"
-            min={1}
-            max={100}
-            value={form.value}
-            onChange={(e) => setForm({ ...form, value: Number(e.target.value) })}
-          />
+        <Field label="Type">
+          <select
+            value={form.kind}
+            onChange={(e) =>
+              setForm({
+                ...form,
+                kind: e.target.value as "percent" | "amount" | "free_shipping",
+              })
+            }
+            className="h-10 w-full rounded-md border border-emerald-900/30 bg-black/40 px-3 text-sm text-pearl"
+          >
+            <option value="percent">Percent off</option>
+            <option value="amount">Fixed amount off</option>
+            <option value="free_shipping">Free shipping</option>
+          </select>
         </Field>
+        {form.kind === "free_shipping" ? (
+          <Field label="Value">
+            <div className="flex h-10 items-center rounded-md border border-emerald-900/30 bg-black/20 px-3 text-sm text-mist">
+              Waives shipping — no value needed
+            </div>
+          </Field>
+        ) : (
+          <Field label={form.kind === "amount" ? "Amount off (cents)" : "Percent off (1–100)"}>
+            <Input
+              type="number"
+              min={1}
+              max={form.kind === "amount" ? undefined : 100}
+              value={form.value}
+              onChange={(e) => setForm({ ...form, value: Number(e.target.value) })}
+              placeholder={form.kind === "amount" ? "e.g. 1000 = RM10" : "e.g. 25"}
+            />
+          </Field>
+        )}
         <Field label="Max uses (blank = unlimited)">
           <Input
             type="number"

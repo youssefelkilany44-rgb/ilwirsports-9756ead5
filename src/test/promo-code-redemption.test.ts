@@ -263,4 +263,15 @@ describe("source stays wired to the tested gating", () => {
     expect(migration).toContain("_member_pct := 0;");
     expect(migration).toContain("LEAST(_reward_amount, _product_total)");
   });
+
+  it("the admin create-UI issues all three kinds (no longer forced to percent)", () => {
+    const offers = readFileSync(join(process.cwd(), "src/lib/store-offers.functions.ts"), "utf8");
+    // kind comes from the validated input, not a hardcoded literal
+    expect(offers).toContain('kind: z.enum(["percent", "amount", "free_shipping"])');
+    expect(offers).toContain("const kind = data.kind ?? \"percent\";");
+    expect(offers).toContain('kind: kind as any');
+    expect(offers).not.toContain('kind: "percent" as any');
+    // free_shipping stores no numeric value
+    expect(offers).toContain('kind === "free_shipping" ? 0 : data.value');
+  });
 });
