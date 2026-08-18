@@ -119,7 +119,7 @@ vi.mock("@/components/ui/ilwir/DiamondIcon", () => ({
 
 vi.mock("@/lib/store-badges", () => ({
   BADGE_CLASS: {},
-  BADGE_LABEL: {},
+  BADGE_LABEL: { best_seller: "Popular this month" },
   topBadge: () => null,
 }));
 
@@ -142,9 +142,11 @@ import { ProductDetail } from "@/components/store/ProductDetail";
 function createProductFixture({
   preorder = false,
   variants = [{ id: "var-1", size: "M", stock: 5 }],
+  badges = [] as string[],
 }: {
   preorder?: boolean;
   variants?: Array<Record<string, unknown>>;
+  badges?: string[];
 } = {}) {
   return {
     product: {
@@ -156,6 +158,7 @@ function createProductFixture({
       preorder,
       product_images: [{ url: "/alpha.jpg", position: 0 }],
       product_variants: variants,
+      badges,
       description: "Elite performance jersey.",
     },
     reviews: [],
@@ -184,6 +187,22 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("ProductDetail buy-now vs add-to-cart routing", () => {
+  it("exposes the paid-order popularity signal for browser verification", () => {
+    renderPDP(createProductFixture({ badges: ["best_seller"] }));
+
+    expect(screen.getByTestId("pdp-popular-this-month").textContent).toContain(
+      "Popular this month",
+    );
+  });
+
+  it("exposes the selected variant's real low-stock value for browser verification", () => {
+    renderPDP(createProductFixture({ variants: [{ id: "var-low", size: "M", stock: 4 }] }));
+
+    const signal = screen.getByTestId("pdp-low-stock");
+    expect(signal.getAttribute("data-variant-id")).toBe("var-low");
+    expect(signal.getAttribute("data-stock")).toBe("4");
+  });
+
   it("preorder Buy now CTA navigates straight to /checkout after successful add", async () => {
     renderPDP(createProductFixture({ preorder: true }));
 

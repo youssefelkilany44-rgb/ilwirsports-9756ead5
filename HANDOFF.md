@@ -46,3 +46,18 @@ Updated: 2026-08-12
 - A Lovable security scan is not available through Git alone; use exact finding IDs or the authenticated Lovable scanner.
 - The local migration regression, targeted lint, and TypeScript pass do not prove the migration has reached the production database.
 - The separate Lovable preview `[object Response]` blank-screen incident remains unverified and is not claimed fixed by this database repair.
+
+## 2026-08-18 Resume — truthful PDP conversion signals
+
+- Renamed the existing `best_seller` badge to **Popular this month**. Its source remains the real
+  rolling-30-day paid/shipped/delivered/packed order aggregation; stale scheduled-cache rows older
+  than two hours are now rejected and recomputed from orders.
+- Kept the existing selected-variant low-stock signal inventory-backed and added stable browser
+  evidence attributes: `pdp-low-stock`, `data-variant-id`, and `data-stock`.
+- Added unit/component coverage plus `e2e/store-conversion-signals.spec.ts`. The Playwright proof is
+  intentionally opt-in via `STORE_SIGNAL_EXPECTATIONS=popular,low-stock`; prepare real DB state first.
+- Verified locally: 22 focused Vitest tests pass, TypeScript passes, Playwright lists all 4 projects.
+- Blockers: DB access audit could not run (`DATABASE_URL`/PG env absent); local PDP rendered
+  Unavailable for the same missing backend config; no production/deployment claim. The complete
+  unit workspace is not green independently of this slice (2,315 passed, 61 failed, 124 skipped,
+  plus 28 snapshot failures); the focused store suite above is green.

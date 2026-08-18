@@ -910,6 +910,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   {visible.map((b) => (
                     <span
                       key={b}
+                      data-testid={b === "best_seller" ? "pdp-popular-this-month" : undefined}
                       className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.28em] ${BADGE_CLASS[b]}${
                         badgeDebug && b === won ? " ring-2 ring-emerald-400" : ""
                       }`}
@@ -1205,6 +1206,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   return (
                     <p
                       key={selected.id}
+                      data-testid="pdp-low-stock"
+                      data-variant-id={selected.id}
+                      data-stock={displayStock}
                       aria-live="polite"
                       className={`mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200 ${isRefetching ? "opacity-70" : ""}`}
                     >

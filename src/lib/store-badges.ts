@@ -85,7 +85,7 @@ export function topBadge(badges: ProductBadge[] | undefined | null): ProductBadg
 }
 
 export const BADGE_LABEL: Record<ProductBadge, string> = {
-  best_seller: "Best Seller",
+  best_seller: "Popular this month",
   sale: "Sale",
   new: "New",
   low_stock: "Low Stock",

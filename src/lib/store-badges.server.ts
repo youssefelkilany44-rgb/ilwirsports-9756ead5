@@ -4,8 +4,92 @@
  * short TTL to keep the storefront fast; the cache is per Worker
  * instance and self-heals on cold start.
  */
-let cache: { at: number; ids: Set<string> } | null = null;
+type BestSellerCache = { key: string; expiresAt: number; ids: Set<string> };
+type BestSellerCacheRow = {
+  product_id?: string | null;
+  updated_at?: string | null;
+  window_days?: number | null;
+};
+type PaidOrderRow = { id?: string | null };
+type BestSellerOrderItem = {
+  order_id?: string | null;
+  quantity?: number | null;
+  product_variants?: { product_id?: string | null } | null;
+};
+
+let cache: BestSellerCache | null = null;
 const TTL_MS = 5 * 60 * 1000; // 5 min
+const DB_CACHE_MAX_AGE_MS = 2 * 60 * 60 * 1000; // scheduled hourly; reject stale truth
+
+export function freshInProcessBestSellerIds(
+  entry: BestSellerCache | null,
+  now: number = Date.now(),
+  expectedKey: string = entry?.key ?? "",
+): Set<string> | null {
+  if (
+    !entry ||
+    entry.key !== expectedKey ||
+    now >= entry.expiresAt ||
+    entry.expiresAt - now > TTL_MS
+  ) {
+    return null;
+  }
+  return entry.ids;
+}
+
+function bestSellerCacheFromRows(
+  rows: BestSellerCacheRow[],
+  now: number = Date.now(),
+  expectedWindowDays: number = 30,
+  key: string = `${expectedWindowDays}:10:3`,
+): BestSellerCache | null {
+  if (rows.length === 0) return null;
+  if (rows.some((row) => row.window_days !== expectedWindowDays)) return null;
+  const timestamps = rows.map((row) => Date.parse(row.updated_at ?? ""));
+  if (
+    timestamps.some(
+      (timestamp) =>
+        !Number.isFinite(timestamp) || timestamp > now || now - timestamp >= DB_CACHE_MAX_AGE_MS,
+    )
+  ) {
+    return null;
+  }
+  const databaseExpiry = Math.min(...timestamps) + DB_CACHE_MAX_AGE_MS;
+  return {
+    key,
+    expiresAt: Math.min(now + TTL_MS, databaseExpiry),
+    ids: new Set(rows.map((row) => row.product_id).filter((id): id is string => Boolean(id))),
+  };
+}
+
+export function freshBestSellerIds(
+  rows: BestSellerCacheRow[],
+  now: number = Date.now(),
+  expectedWindowDays: number = 30,
+): Set<string> | null {
+  return bestSellerCacheFromRows(rows, now, expectedWindowDays)?.ids ?? null;
+}
+
+export function completeQueryRows(rows: readonly unknown[], totalCount: number | null): boolean {
+  return totalCount !== null && totalCount === rows.length;
+}
+
+export function scheduledBestSellerCacheMatchesPolicy(
+  topPercent: number,
+  minProducts: number,
+): boolean {
+  return topPercent === 10 && minProducts === 3;
+}
+
+export function sumPaidProductUnits(
+  items: Array<{ order_id?: string | null; quantity?: number | null }>,
+  paidOrderIds: ReadonlySet<string>,
+): number {
+  return items.reduce((total, item) => {
+    if (!item.order_id || !paidOrderIds.has(item.order_id)) return total;
+    return total + Math.max(0, Number(item.quantity) || 0);
+  }, 0);
+}
 
 export async function computeBestSellerIds(
   supabaseAdmin: any,
@@ -14,19 +98,33 @@ export async function computeBestSellerIds(
   const sinceDays = opts.sinceDays ?? 30;
   const topPercent = opts.topPercent ?? 10;
   const minProducts = opts.minProducts ?? 3;
+  const cacheKey = `${sinceDays}:${topPercent}:${minProducts}`;
 
-  if (cache && Date.now() - cache.at < TTL_MS) return cache.ids;
+  const inProcessIds = freshInProcessBestSellerIds(cache, Date.now(), cacheKey);
+  if (inProcessIds) return inProcessIds;
 
   // Prefer the scheduled cache table (refreshed hourly by pg_cron).
   try {
-    const { data: cached } = await supabaseAdmin
+    const {
+      data: cached,
+      count: cachedCount,
+      error: cachedError,
+    } = await supabaseAdmin
       .from("store_best_sellers")
-      .select("product_id, updated_at")
+      .select("product_id, updated_at, window_days, rank", { count: "exact" })
+      .eq("window_days", sinceDays)
+      .order("rank", { ascending: true })
       .limit(500);
-    if (cached && cached.length > 0) {
-      const ids = new Set<string>((cached as any[]).map((r) => r.product_id));
-      cache = { at: Date.now(), ids };
-      return ids;
+    if (cachedError) throw cachedError;
+    const cachedRows = (cached ?? []) as BestSellerCacheRow[];
+    const freshCache =
+      scheduledBestSellerCacheMatchesPolicy(topPercent, minProducts) &&
+      completeQueryRows(cachedRows, cachedCount)
+        ? bestSellerCacheFromRows(cachedRows, Date.now(), sinceDays, cacheKey)
+        : null;
+    if (freshCache) {
+      cache = freshCache;
+      return freshCache.ids;
     }
   } catch (e) {
     console.warn("[store-badges] cache table read failed:", (e as Error).message);
@@ -35,40 +133,68 @@ export async function computeBestSellerIds(
   try {
     const since = new Date(Date.now() - sinceDays * 24 * 3600 * 1000).toISOString();
     // Real paid orders in window.
-    const { data: orders } = await supabaseAdmin
+    const {
+      data: orders,
+      count: orderCount,
+      error: ordersError,
+    } = await supabaseAdmin
       .from("orders")
-      .select("id, status, created_at")
+      .select("id, status, created_at", { count: "exact" })
       .gte("created_at", since)
       .in("status", ["paid", "shipped", "delivered", "packed"]);
-    const orderIds = (orders ?? []).map((o: any) => o.id);
+    if (ordersError) throw ordersError;
+    if (!completeQueryRows(orders ?? [], orderCount)) {
+      throw new Error("Paid-order query was truncated; refusing a partial popularity claim");
+    }
+    const orderIds = ((orders ?? []) as PaidOrderRow[])
+      .map((order) => order.id)
+      .filter((id): id is string => Boolean(id));
     if (orderIds.length === 0) {
       const empty = new Set<string>();
-      cache = { at: Date.now(), ids: empty };
+      cache = { key: cacheKey, expiresAt: Date.now() + TTL_MS, ids: empty };
       return empty;
     }
 
-    const { data: items } = await supabaseAdmin
+    const {
+      data: items,
+      count: itemCount,
+      error: itemsError,
+    } = await supabaseAdmin
       .from("order_items")
-      .select("order_id, quantity, variant_id, product_variants:variant_id(product_id)")
+      .select("order_id, quantity, variant_id, product_variants:variant_id(product_id)", {
+        count: "exact",
+      })
       .in("order_id", orderIds);
+    if (itemsError) throw itemsError;
+    if (!completeQueryRows(items ?? [], itemCount)) {
+      throw new Error("Order-item query was truncated; refusing a partial popularity claim");
+    }
 
-    const totals = new Map<string, number>();
-    for (const it of (items ?? []) as any[]) {
+    const paidOrderIds = new Set<string>(orderIds);
+    const itemsByProduct = new Map<string, BestSellerOrderItem[]>();
+    for (const it of (items ?? []) as BestSellerOrderItem[]) {
       const pid = it.product_variants?.product_id;
       if (!pid) continue;
-      const q = Number(it.quantity) || 0;
-      totals.set(pid, (totals.get(pid) ?? 0) + q);
+      const productItems = itemsByProduct.get(pid) ?? [];
+      productItems.push(it);
+      itemsByProduct.set(pid, productItems);
     }
+    const totals = new Map(
+      [...itemsByProduct.entries()].map(([pid, productItems]) => [
+        pid,
+        sumPaidProductUnits(productItems, paidOrderIds),
+      ]),
+    );
 
     const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
     const cutoff = Math.max(minProducts, Math.ceil(ranked.length * (topPercent / 100)));
     const ids = new Set(ranked.slice(0, cutoff).map(([id]) => id));
 
-    cache = { at: Date.now(), ids };
+    cache = { key: cacheKey, expiresAt: Date.now() + TTL_MS, ids };
     return ids;
   } catch (e) {
     console.warn("[store-badges] computeBestSellerIds failed:", (e as Error).message);
-    return cache?.ids ?? new Set<string>();
+    return new Set<string>();
   }
 }
 
