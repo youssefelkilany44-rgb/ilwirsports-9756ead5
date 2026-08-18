@@ -23,10 +23,10 @@ import {
 import type { StorefrontSource, StorefrontMode } from "./types";
 import { useMembership } from "@/hooks/use-membership";
 import {
-  applyMemberPrice,
   memberDiscountPct,
   formatPriceCents,
   eliteGetsFreeShipping,
+  memberSavingsForCart,
 } from "@/lib/store-pricing";
 import { TIER_LABEL } from "@/lib/membership-perks";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
@@ -233,6 +233,19 @@ export function Cart({ source, mode }: CartProps) {
   }));
   const gwpState = computeGwpState(data?.subtotal_cents ?? 0, offers.data?.gwp ?? null);
   const volumeState = computeVolumeDiscount(cartLinesForOffers, offers.data?.tiers ?? []);
+
+  // Member (Pro/Elite) savings — computed ONCE via the shared, unit-tested
+  // helper that faithfully mirrors the `orders_recompute_totals` trigger. The
+  // same `memberSavedCents` feeds BOTH the savings row and the Total below, so
+  // they can never diverge again (the old bug: the −MYR row showed but the
+  // Total ignored it).
+  const { memberSavedCents } = memberSavingsForCart(
+    data?.subtotal_cents ?? 0,
+    data?.bundle_discount ?? 0,
+    data?.signup_discount ?? 0,
+    volumeState.discount_cents,
+    tier,
+  );
 
   const updateMut = useMutation({
     mutationFn: async (v: { id: string; quantity: number }) => {
@@ -450,7 +463,7 @@ export function Cart({ source, mode }: CartProps) {
                     : t("cart.free")
               }
             />
-            <MemberSavingsRow subtotalCents={data?.subtotal_cents ?? 0} currency={currency} />
+            <MemberSavingsRow savedCents={memberSavedCents} currency={currency} />
             {(data?.bundle_discount ?? 0) > 0 && (
               <Row
                 label={t("store.cart.bundleDiscount")}
@@ -475,7 +488,10 @@ export function Cart({ source, mode }: CartProps) {
             <Row
               label={t("cart.total")}
               value={fmt(
-                Math.max(0, (data?.total_cents ?? 0) - volumeState.discount_cents),
+                Math.max(
+                  0,
+                  (data?.total_cents ?? 0) - volumeState.discount_cents - memberSavedCents,
+                ),
                 currency,
               )}
               bold
@@ -531,16 +547,18 @@ function Row({ label, value, bold }: { label: string; value: string; bold?: bool
 }
 
 function MemberSavingsRow({
-  subtotalCents,
+  savedCents,
   currency,
 }: {
-  subtotalCents: number;
+  savedCents: number;
   currency: string;
 }) {
   const { t } = useI18n();
   const { tier } = useMembership();
   const pct = memberDiscountPct(tier);
-  if (pct <= 0 || subtotalCents <= 0) {
+  // Show the unlock teaser whenever there is nothing actually being saved —
+  // either the tier gives no discount, or the discountable subtotal is zero.
+  if (pct <= 0 || savedCents <= 0) {
     return (
       <Link
         to="/membership"
@@ -553,13 +571,12 @@ function MemberSavingsRow({
       </Link>
     );
   }
-  const saved = subtotalCents - applyMemberPrice(subtotalCents, tier);
   return (
     <div className="flex items-center justify-between text-[12px] text-amber-200">
       <span className="inline-flex items-center gap-1 uppercase tracking-[0.18em]">
         <Crown className="h-3 w-3" /> {t("store.cart.tierMemberDiscount", { tier: TIER_LABEL[tier], percent: pct })}
       </span>
-      <span className="font-mono">−{formatPriceCents(saved, currency)}</span>
+      <span className="font-mono">−{formatPriceCents(savedCents, currency)}</span>
     </div>
   );
 }

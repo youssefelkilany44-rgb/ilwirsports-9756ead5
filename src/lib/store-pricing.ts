@@ -36,3 +36,27 @@ export function formatPriceCents(cents: number, currency = "MYR"): string {
 export function eliteGetsFreeShipping(tier: MembershipTier): boolean {
   return tier === "elite";
 }
+
+/**
+ * Member (Pro/Elite) savings for a cart, mirroring the `orders_recompute_totals`
+ * trigger EXACTLY: member_pct applies to the *fixed subtotal*
+ * (subtotal − bundle − signup − volume), never to shipping and never additive.
+ *
+ * Returns the fixed subtotal and the cents saved so the cart can show the saving
+ * AND subtract the SAME number from the grand total — they can never diverge.
+ * (Regression guard for the "−MYR shown but Total unchanged" bug.)
+ */
+export function memberSavingsForCart(
+  subtotalCents: number,
+  bundleCents: number,
+  signupCents: number,
+  volumeCents: number,
+  tier: MembershipTier,
+): { fixedSubtotalCents: number; memberSavedCents: number } {
+  const fixedSubtotalCents = Math.max(
+    0,
+    subtotalCents - (bundleCents || 0) - (signupCents || 0) - (volumeCents || 0),
+  );
+  const memberSavedCents = fixedSubtotalCents - applyMemberPrice(fixedSubtotalCents, tier);
+  return { fixedSubtotalCents, memberSavedCents };
+}
