@@ -78,7 +78,17 @@ type RewardDef = (typeof REWARDS)[number];
 // admin-issued discount code both resolve to the same percent-off contract,
 // so the existing `reward_percent` order column + totals trigger apply either
 // with zero extra plumbing.
-type ResolvedReward = { code: string; percent: number; label: string; level: number };
+type ResolvedReward = {
+  code: string;
+  percent: number;
+  label: string;
+  level: number;
+  // Fixed-amount (cents off the post-percentage product subtotal) and
+  // free-shipping promo codes. `percent` stays 0 for these so the two discount
+  // axes never double-count. Absent on XP-level rewards (percent-only).
+  amountCents?: number;
+  freeShipping?: boolean;
+};
 
 /** Sum of the current user's cart lines in cents (for min-subtotal gating). */
 async function cartSubtotalCents(supabase: any, userId: string): Promise<number> {
@@ -103,12 +113,14 @@ async function cartSubtotalCents(supabase: any, userId: string): Promise<number>
 
 /**
  * Fallback resolver for admin-issued discount codes (the `discount_codes`
- * table populated by VIP grants + level rewards). Only percent codes are
- * honoured at checkout today — they ride the `reward_percent` path. Fixed
- * `amount` / `free_shipping` codes need a totals-trigger change (migration)
- * and are reported honestly as not-yet-redeemable rather than failing as
- * "unknown". RLS already limits non-admins to published, in-window rows; we
- * re-check window + status here so an admin's own draft codes never apply.
+ * table populated by VIP grants + level rewards). Percent codes ride the
+ * `reward_percent` path; fixed `amount` codes ride `reward_amount_cents` and
+ * `free_shipping` codes ride `reward_free_shipping` — all applied by the
+ * orders totals trigger (see migration 20260818_amount_freeship_promo).
+ * `xp_redeem` and any future kind are reported honestly as not-yet-redeemable
+ * rather than failing as "unknown". RLS already limits non-admins to published,
+ * in-window rows; we re-check window + status here so an admin's own draft
+ * codes never apply.
  */
 async function resolveDiscountCode(
   supabase: any,
@@ -145,21 +157,36 @@ async function resolveDiscountCode(
       message: `Add ${(dc.min_subtotal_cents / 100).toFixed(2)} min subtotal to use ${dc.code}.`,
     };
   }
-  if (dc.kind !== "percent") {
+  const label = "Promo code";
+  if (dc.kind === "percent") {
+    const percent = Math.max(0, Math.min(100, Number(dc.value) || 0));
+    if (percent <= 0)
+      return { ok: false, reason: "unknown", message: `Code ${dc.code} has no value.` };
+    return { ok: true, discountCodeId: dc.id, reward: { code: dc.code, percent, label, level: 0 } };
+  }
+  if (dc.kind === "amount") {
+    // `value` holds the fixed discount in CENTS for amount codes.
+    const amountCents = Math.max(0, Math.round(Number(dc.value) || 0));
+    if (amountCents <= 0)
+      return { ok: false, reason: "unknown", message: `Code ${dc.code} has no value.` };
     return {
-      ok: false,
-      reason: "locked",
-      message: "This promo type isn't redeemable at checkout yet.",
+      ok: true,
+      discountCodeId: dc.id,
+      reward: { code: dc.code, percent: 0, label, level: 0, amountCents },
     };
   }
-  const percent = Math.max(0, Math.min(100, Number(dc.value) || 0));
-  if (percent <= 0)
-    return { ok: false, reason: "unknown", message: `Code ${dc.code} has no value.` };
-
+  if (dc.kind === "free_shipping") {
+    return {
+      ok: true,
+      discountCodeId: dc.id,
+      reward: { code: dc.code, percent: 0, label, level: 0, freeShipping: true },
+    };
+  }
+  // xp_redeem (or any future kind) is not a checkout money discount.
   return {
-    ok: true,
-    discountCodeId: dc.id,
-    reward: { code: dc.code, percent, label: "Promo code", level: 0 },
+    ok: false,
+    reason: "locked",
+    message: "This promo type isn't redeemable at checkout yet.",
   };
 }
 
@@ -217,6 +244,8 @@ export const validateRewardCode = createServerFn({ method: "POST" })
         valid: true as const,
         code: res.reward.code,
         percent: res.reward.percent,
+        amountCents: res.reward.amountCents ?? 0,
+        freeShipping: res.reward.freeShipping ?? false,
         label: res.reward.label,
         level: res.reward.level,
       };
@@ -337,6 +366,8 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     // XP-level rewards and admin-issued discount_codes (percent).
     let rewardCode: string | null = null;
     let rewardPercent: number | null = null;
+    let rewardAmountCents = 0;
+    let rewardFreeShipping = false;
     let discountCodeId: string | null = null;
     if (data.reward_code) {
       const cartSubtotal = (items as any[]).reduce(
@@ -350,6 +381,8 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       if (!res.ok) throw new Error(res.message);
       rewardCode = res.reward.code;
       rewardPercent = res.reward.percent;
+      rewardAmountCents = res.reward.amountCents ?? 0;
+      rewardFreeShipping = res.reward.freeShipping ?? false;
       discountCodeId = res.discountCodeId ?? null;
     }
 
@@ -417,6 +450,12 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         currency: items[0].product_variants?.products?.currency ?? "MYR",
         reward_code: rewardCode,
         reward_percent: rewardPercent,
+        // Deploy-order safety: only reference the amount/free-shipping columns
+        // when such a code is actually applied. A code of those kinds can't
+        // exist until migration 20260818160000 is applied, so normal checkouts
+        // never touch the new columns even if the code deploys ahead of it.
+        ...(rewardAmountCents > 0 ? { reward_amount_cents: rewardAmountCents } : {}),
+        ...(rewardFreeShipping ? { reward_free_shipping: true } : {}),
         bundle_discount_cents: bundleDiscount,
         signup_discount_cents: signupDiscount,
         signup_discount_pct: signupPct,
