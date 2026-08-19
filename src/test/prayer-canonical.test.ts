@@ -70,12 +70,15 @@ describe("resolvePrayerAuthorityPlan", () => {
     }
   });
 
-  it("Bentong (Pahang, outside metro tile) → no JAKIM attempt, calculated fallback only", () => {
-    // Post-correction: state/country JAKIM fallback boxes were removed
-    // because they don't prove a specific gazetted zone. Coords outside a
-    // mapped metro tile now skip the JAKIM authority attempt entirely.
+  it("Bentong resolves to its real gazetted zone PHG04 (JAKIM e-Solat: Bentong, Lipis, Raub)", () => {
+    // Verified against the official JAKIM portal (e-solat.gov.my kod=PHG04 =
+    // "Bentong, Lipis, Raub") + 4 corroborating zone sites: Bentong IS in the
+    // gazetted PHG04 zone, so the official JAKIM attempt is CORRECT here — the
+    // old "outside metro tile → null" premise was factually wrong. Showing the
+    // real PHG04 times is more precise than a calculated fallback.
     const p = resolvePrayerAuthorityPlan(3.5232, 101.9058);
-    expect(p.attempts.find((a) => a.kind === "jakim")).toBeUndefined();
+    const jakim = p.attempts.find((a) => a.kind === "jakim");
+    expect(jakim && jakim.kind === "jakim" && jakim.zone.code).toBe("PHG04");
   });
 
   it("Kota Kinabalu resolves to SBH07 metro (not the state fallback)", () => {
