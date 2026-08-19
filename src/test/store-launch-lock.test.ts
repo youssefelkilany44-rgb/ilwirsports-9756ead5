@@ -29,7 +29,10 @@ describe("ILWIR Home Kit launch lock", () => {
     expect(source).toContain('.eq("campaign_eligible", true)');
     expect(source).toContain('.in("status", ["paid", "shipped", "delivered"])');
     expect(source).toContain("FOUNDING_LIMIT = 30");
-    expect(source).toContain('FOUNDING_CLOSES_AT = "2026-08-31T23:59:59+08:00"');
+    // Cap-only scarcity (owner decision 2026-08-19): the founding campaign
+    // closes when 30 places are claimed — never on a calendar date.
+    expect(source).not.toContain("FOUNDING_CLOSES_AT");
+    expect(source).toContain("is_closed: filled >= FOUNDING_LIMIT");
   });
 
   it("keeps preorder checkout package-aware for guests and signed-in players", () => {

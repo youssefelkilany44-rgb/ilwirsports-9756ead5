@@ -138,7 +138,8 @@ export const getProduct = createServerFn({ method: "GET" })
 
 const FOUNDING_LIMIT = 30;
 const FOUNDING_STARTS_AT = "2026-07-20T00:00:00+08:00";
-const FOUNDING_CLOSES_AT = "2026-08-31T23:59:59+08:00";
+// No closing date (owner decision 2026-08-19): the campaign closes ONLY when
+// all 30 founding places are claimed. Cap-only scarcity — no deadline.
 
 // PUBLIC: aggregate campaign progress only. No buyer identity or order detail leaves the server.
 export const getFoundingPlayerCampaignStatus = createServerFn({ method: "GET" }).handler(
@@ -148,8 +149,8 @@ export const getFoundingPlayerCampaignStatus = createServerFn({ method: "GET" })
       filled: 0,
       remaining: FOUNDING_LIMIT,
       limit: FOUNDING_LIMIT,
-      closes_at: FOUNDING_CLOSES_AT,
-      is_closed: Date.now() > Date.parse(FOUNDING_CLOSES_AT),
+      closes_at: null as string | null,
+      is_closed: false,
     };
 
     try {
@@ -192,8 +193,7 @@ export const getFoundingPlayerCampaignStatus = createServerFn({ method: "GET" })
         .select("id,user_id")
         .in("id", orderIds)
         .in("status", ["paid", "shipped", "delivered"])
-        .gte("created_at", FOUNDING_STARTS_AT)
-        .lte("created_at", FOUNDING_CLOSES_AT);
+        .gte("created_at", FOUNDING_STARTS_AT);
       if (orderError) return fallback;
 
       const buyers = new Set(
@@ -207,8 +207,8 @@ export const getFoundingPlayerCampaignStatus = createServerFn({ method: "GET" })
         filled,
         remaining: Math.max(0, FOUNDING_LIMIT - filled),
         limit: FOUNDING_LIMIT,
-        closes_at: FOUNDING_CLOSES_AT,
-        is_closed: filled >= FOUNDING_LIMIT || Date.now() > Date.parse(FOUNDING_CLOSES_AT),
+        closes_at: null as string | null,
+        is_closed: filled >= FOUNDING_LIMIT,
       };
     } catch {
       return fallback;
