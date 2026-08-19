@@ -118,12 +118,17 @@ async function cartSubtotalCents(supabase: any, userId: string): Promise<number>
  * `free_shipping` codes ride `reward_free_shipping` — all applied by the
  * orders totals trigger (see migration 20260818_amount_freeship_promo).
  * `xp_redeem` and any future kind are reported honestly as not-yet-redeemable
- * rather than failing as "unknown". RLS already limits non-admins to published,
- * in-window rows; we re-check window + status here so an admin's own draft
- * codes never apply.
+ * rather than failing as "unknown".
+ *
+ * READ VIA service_role (`supabaseAdmin`): migration 20260629152448 deliberately
+ * DROPPED the authenticated SELECT policy on `discount_codes` (anti-enumeration —
+ * users must not be able to list active codes). So a user-scoped client can no
+ * longer read the row, which made EVERY promo return "not recognised". We instead
+ * look up ONLY the exact code the user typed, server-side, and re-check
+ * status='published' + window + usage + min-subtotal here — so the security
+ * intent (no client-side enumeration) holds while redemption works again.
  */
 async function resolveDiscountCode(
-  supabase: any,
   rawCode: string,
   subtotalCents?: number,
 ): Promise<
@@ -131,7 +136,7 @@ async function resolveDiscountCode(
   | { ok: false; reason: "unknown" | "expired" | "locked"; message: string }
 > {
   const code = rawCode.trim().toUpperCase();
-  const { data: dc } = await supabase
+  const { data: dc } = await supabaseAdmin
     .from("discount_codes")
     .select("id, code, kind, value, starts_at, ends_at, max_uses, used_count, min_subtotal_cents, status")
     .ilike("code", code)
@@ -202,7 +207,7 @@ async function resolveRewardCode(
   const code = rawCode.trim().toUpperCase();
   const def = REWARDS.find((r) => r.code === code);
   // Not an XP-level reward → try the admin-issued discount_codes table.
-  if (!def) return resolveDiscountCode(supabase, rawCode, subtotalCents);
+  if (!def) return resolveDiscountCode(rawCode, subtotalCents);
 
   const { data: unlock } = await supabase
     .from("reward_unlocks")
