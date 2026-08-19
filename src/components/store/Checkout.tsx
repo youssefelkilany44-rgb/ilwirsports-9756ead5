@@ -44,6 +44,9 @@ import {
 
 import { openWhatsAppShare } from "@/lib/external-open";
 import { useOnceAction } from "@/hooks/use-once-action";
+import { useMembership } from "@/hooks/use-membership";
+import { computeStoreOrderTotals } from "@/lib/store-pricing";
+import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { usePaymentSettings } from "@/lib/store-payment-settings";
@@ -180,6 +183,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   const nav = useNavigate();
   const qc = useQueryClient();
   const { user } = useAuth();
+  const { tier } = useMembership();
 
   const fetchLive = useServerFn(getCart);
   const fetchPreview = useServerFn(getPreviewCart);
@@ -319,9 +323,20 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     }
   };
 
-  const discount =
-    cart && appliedReward ? Math.round((cart.subtotal * appliedReward.percent) / 100) : 0;
-  const total = cart ? Math.max(0, cart.subtotal - discount) + cart.shipping : 0;
+  // Single source of truth — mirrors the orders_recompute_totals trigger so the
+  // checkout summary shows the SAME number the cart shows and the server charges.
+  // Previously this applied only the reward code and ignored the member tier, so
+  // a Pro member saw RM168 here but RM160.10 in the cart. See computeStoreOrderTotals.
+  const totals = cart
+    ? computeStoreOrderTotals({
+        subtotalCents: cart.subtotal,
+        baseShippingCents: cart.shipping,
+        tier,
+        rewardPercent: appliedReward?.percent ?? 0,
+      })
+    : null;
+  const discount = totals?.percentDiscountCents ?? 0;
+  const total = totals?.totalCents ?? 0;
 
   useEffect(() => {
     if (beginCheckoutTracked.current || !cart || cart.items.length === 0) return;
@@ -564,7 +579,14 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
               </p>
             </div>
 
-            <Summary cart={cart} appliedReward={appliedReward} discount={discount} total={total} />
+            <Summary
+              cart={cart}
+              appliedReward={appliedReward}
+              discount={discount}
+              total={total}
+              totals={totals}
+              tier={tier}
+            />
           </div>
 
           <Button
@@ -622,14 +644,23 @@ function Summary({
   appliedReward,
   discount,
   total,
+  totals,
+  tier,
 }: {
   cart: NormalizedCart;
   appliedReward: { code: string; percent: number } | null;
   discount: number;
   total: number;
+  totals: ReturnType<typeof computeStoreOrderTotals> | null;
+  tier: MembershipTier;
 }) {
   const { t } = useI18n();
   const itemCount = cart.items.reduce((n, it) => n + it.quantity, 0);
+  // Show the member discount row when the tier perk is what actually applied
+  // (a reward code that ties or beats it is shown via its own row instead).
+  const showMemberRow =
+    !!totals && totals.effectiveSource === "member" && totals.percentDiscountCents > 0;
+  const shippingWaived = !!totals && totals.shippingWaived;
   return (
     <div className="space-y-3">
       {cart.items.length > 0 && (
@@ -681,10 +712,23 @@ function Summary({
             value={`- ${fmt(discount, cart.currency)}`}
           />
         )}
+        {showMemberRow && (
+          <Row
+            label={t("store.cart.tierMemberDiscount", {
+              tier: TIER_LABEL[tier],
+              percent: totals!.memberPct,
+            })}
+            value={`- ${fmt(totals!.percentDiscountCents, cart.currency)}`}
+          />
+        )}
         {!cart.digital && (
           <Row
             label={t("cart.shipping")}
-            value={cart.shipping ? fmt(cart.shipping, cart.currency) : t("cart.free")}
+            value={
+              shippingWaived || !totals?.shippingCents
+                ? t("cart.free")
+                : fmt(totals.shippingCents, cart.currency)
+            }
           />
         )}
         <div className="my-2 h-px bg-border" />

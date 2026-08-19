@@ -1,0 +1,123 @@
+/**
+ * Pins computeStoreOrderTotals to orders_recompute_totals()
+ * (migration 20260818160000_amount_freeship_promo.sql). The cart and checkout
+ * summaries both consume this helper, so these cases are the regression guard
+ * for the "cart shows RM160.10 but checkout shows RM168" divergence.
+ */
+import { describe, it, expect } from "vitest";
+import { computeStoreOrderTotals } from "@/lib/store-pricing";
+
+describe("computeStoreOrderTotals — mirrors the server trigger", () => {
+  it("the reported bug: RM158 subtotal + RM10 shipping, Pro → RM160.10", () => {
+    const t = computeStoreOrderTotals({
+      subtotalCents: 15800,
+      baseShippingCents: 1000,
+      tier: "pro",
+    });
+    expect(t.percentDiscountCents).toBe(790); // 5% of 15800
+    expect(t.shippingCents).toBe(1000);
+    expect(t.totalCents).toBe(16010); // 15800 − 790 + 1000
+    expect(t.effectiveSource).toBe("member");
+  });
+
+  it("free/plus tier: no discount, total = subtotal + shipping", () => {
+    const t = computeStoreOrderTotals({ subtotalCents: 15800, baseShippingCents: 1000, tier: "free" });
+    expect(t.percentDiscountCents).toBe(0);
+    expect(t.totalCents).toBe(16800);
+  });
+
+  it("elite: 10% AND free shipping waived", () => {
+    const t = computeStoreOrderTotals({ subtotalCents: 15800, baseShippingCents: 1000, tier: "elite" });
+    expect(t.percentDiscountCents).toBe(1580);
+    expect(t.shippingWaived).toBe(true);
+    expect(t.shippingCents).toBe(0);
+    expect(t.totalCents).toBe(14220); // 15800 − 1580 + 0
+  });
+
+  it("GREATEST(member, reward): a 15% reward beats Pro 5%", () => {
+    const t = computeStoreOrderTotals({
+      subtotalCents: 10000,
+      baseShippingCents: 1000,
+      tier: "pro",
+      rewardPercent: 15,
+    });
+    expect(t.effectivePct).toBe(15);
+    expect(t.effectiveSource).toBe("reward");
+    expect(t.percentDiscountCents).toBe(1500);
+    expect(t.totalCents).toBe(9500); // 10000 − 1500 + 1000
+  });
+
+  it("GREATEST(member, reward): Pro 5% beats a 3% reward", () => {
+    const t = computeStoreOrderTotals({
+      subtotalCents: 10000,
+      baseShippingCents: 1000,
+      tier: "pro",
+      rewardPercent: 3,
+    });
+    expect(t.effectivePct).toBe(5);
+    expect(t.effectiveSource).toBe("member");
+    expect(t.percentDiscountCents).toBe(500);
+  });
+
+  it("percent applies to the FIXED subtotal (after bundle/signup/volume)", () => {
+    const t = computeStoreOrderTotals({
+      subtotalCents: 10000,
+      bundleCents: 1000,
+      signupCents: 500,
+      volumeCents: 500,
+      baseShippingCents: 1000,
+      tier: "elite",
+    });
+    expect(t.fixedSubtotalCents).toBe(8000);
+    expect(t.percentDiscountCents).toBe(800); // 10% of 8000
+    expect(t.shippingCents).toBe(0); // elite waives shipping
+    expect(t.totalCents).toBe(7200);
+  });
+
+  it("fixed-amount promo code EXCLUDES the member percent (non-stacking)", () => {
+    const t = computeStoreOrderTotals({
+      subtotalCents: 10000,
+      baseShippingCents: 1000,
+      tier: "pro",
+      rewardAmountCents: 2000,
+    });
+    expect(t.memberPct).toBe(0); // member perk suppressed by the amount code
+    expect(t.percentDiscountCents).toBe(0);
+    expect(t.rewardAmountAppliedCents).toBe(2000);
+    expect(t.totalCents).toBe(9000); // 10000 − 2000 + 1000
+  });
+
+  it("fixed-amount reward is capped at the product total (never negative)", () => {
+    const t = computeStoreOrderTotals({
+      subtotalCents: 3000,
+      baseShippingCents: 1000,
+      tier: "free",
+      rewardAmountCents: 999999,
+    });
+    expect(t.rewardAmountAppliedCents).toBe(3000);
+    expect(t.totalCents).toBe(1000); // product 0 + shipping 1000
+  });
+
+  it("free-shipping promo excludes member percent and zeroes shipping", () => {
+    const t = computeStoreOrderTotals({
+      subtotalCents: 10000,
+      baseShippingCents: 1500,
+      tier: "pro",
+      rewardFreeShipping: true,
+    });
+    expect(t.memberPct).toBe(0);
+    expect(t.shippingCents).toBe(0);
+    expect(t.totalCents).toBe(10000);
+  });
+
+  it("free shipping by threshold zeroes shipping without a perk", () => {
+    const t = computeStoreOrderTotals({
+      subtotalCents: 30000,
+      baseShippingCents: 1500,
+      freeShippingByThreshold: true,
+      tier: "free",
+    });
+    expect(t.shippingCents).toBe(0);
+    expect(t.totalCents).toBe(30000);
+  });
+});

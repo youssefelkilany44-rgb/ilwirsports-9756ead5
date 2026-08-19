@@ -549,7 +549,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const productCopy = parseProductCopy(product.description);
   const heroUrl = activeImage ?? images[0]?.url;
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
-  const checkoutHref = source === "live" ? "/checkout" : "/admin/store/preview/checkout";
   const primaryImageUrl = images[0]?.url ?? "";
   const canonicalUrl = `https://ilwirsports.app/product/${product.slug}`;
   const shareCaption = t("store.share.caption", {
@@ -671,11 +670,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       /* silent */
     }
   };
-  // `express` = "Buy it now": add the chosen quantity, then go STRAIGHT to
-  // checkout (fewest taps for a decided buyer). Otherwise "Add to bag": add the
-  // chosen quantity and stay, with the fly animation + upsell — quantity stays
-  // editable in the cart. Preorder always routes to checkout (nothing to keep
-  // browsing for once reserved).
+  // `express` = "Buy it now": add the chosen quantity, then go to the BAG (cart)
+  // — not straight to checkout. The buyer reviews there, can edit/remove or add a
+  // promo, then taps checkout. (Shopify/Shopee both land Buy-Now in the bag for
+  // the same reason.) Otherwise "Add to bag": add and stay, with the fly
+  // animation + upsell. Preorder also routes to the bag for the same review step.
   const addSelected = (button: HTMLElement, opts?: { express?: boolean }) => {
     if (!selected || !ensureSizeChosen()) return;
     const express = opts?.express || isPreorder;
@@ -695,7 +694,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       .then((result) => {
         if (result?.status === "added") {
           if (express) {
-            navigate({ to: checkoutHref as any });
+            navigate({ to: cartHref as any });
           } else {
             handleConfirmedAdd();
           }

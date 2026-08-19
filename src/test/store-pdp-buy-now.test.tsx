@@ -203,7 +203,7 @@ describe("ProductDetail buy-now vs add-to-cart routing", () => {
     expect(signal.getAttribute("data-stock")).toBe("4");
   });
 
-  it("preorder Buy now CTA navigates straight to /checkout after successful add", async () => {
+  it("Buy now CTA routes to the /cart bag (review before checkout), not straight to checkout", async () => {
     renderPDP(createProductFixture({ preorder: true }));
 
     // Preorder shows "store.pdp.buyNow"
@@ -214,9 +214,10 @@ describe("ProductDetail buy-now vs add-to-cart routing", () => {
     fireEvent.click(buyButtons[0]);
 
     await waitFor(() => expect(mocks.addVariant).toHaveBeenCalled());
-    await waitFor(() =>
-      expect(mocks.navigate).toHaveBeenCalledWith({ to: "/checkout" }),
-    );
+    // Buy Now now lands in the bag so the buyer can edit/remove or add a promo
+    // before paying — it must NOT jump straight to checkout.
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: "/cart" }));
+    expect(mocks.navigate).not.toHaveBeenCalledWith({ to: "/checkout" });
   });
 
   it("non-preorder Add to cart CTA adds and stays on page without navigating", async () => {
