@@ -92,7 +92,7 @@ exports[`Profile visual regression — DOM snapshots per viewport > desktop-1280
   style="width: 96px; height: 96px;"
 >
   <span
-    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 ring-2 ring-gold shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_18px_-2px_rgba(212,175,55,0.55)]"
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-2 ring-gold shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_18px_-2px_rgba(212,175,55,0.55)]"
     style="width: 96px; height: 96px;"
   >
     <span
@@ -135,7 +135,7 @@ exports[`Profile visual regression — DOM snapshots per viewport > desktop-1280
 
 exports[`Profile visual regression — DOM snapshots per viewport > desktop-1280 > view breakdown CTA 1`] = `
 <button
-  aria-label="View breakdown — Tap to see how your reputation is scored"
+  aria-label="View breakdown — See your reputation, missions, and share bonuses"
   class="group relative flex w-full items-center justify-between overflow-hidden rounded-2xl border border-emerald-glow/30 bg-gradient-to-b from-card/85 via-card/60 to-card/30 px-5 py-4 text-left shadow-[0_14px_36px_-18px_rgba(52,211,153,0.55),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
   tabindex="0"
   type="button"
@@ -153,7 +153,7 @@ exports[`Profile visual regression — DOM snapshots per viewport > desktop-1280
     >
       <svg
         aria-hidden="true"
-        class="lucide lucide-sparkles h-4 w-4"
+        class="lucide lucide-radar h-4 w-4"
         fill="none"
         height="24"
         stroke="currentColor"
@@ -165,18 +165,30 @@ exports[`Profile visual regression — DOM snapshots per viewport > desktop-1280
         xmlns="http://www.w3.org/2000/svg"
       >
         <path
-          d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+          d="M19.07 4.93A10 10 0 0 0 6.99 3.34"
         />
         <path
-          d="M20 2v4"
+          d="M4 6h.01"
         />
         <path
-          d="M22 4h-4"
+          d="M2.29 9.62A10 10 0 1 0 21.31 8.35"
+        />
+        <path
+          d="M16.24 7.76A6 6 0 1 0 8.23 16.67"
+        />
+        <path
+          d="M12 18h.01"
+        />
+        <path
+          d="M17.99 11.66A6 6 0 0 1 15.77 16.67"
         />
         <circle
-          cx="4"
-          cy="20"
+          cx="12"
+          cy="12"
           r="2"
+        />
+        <path
+          d="m13.41 10.59 5.66-5.66"
         />
       </svg>
     </span>
@@ -191,7 +203,7 @@ exports[`Profile visual regression — DOM snapshots per viewport > desktop-1280
       <span
         class="mt-0.5 block text-[11px] text-mist"
       >
-        Tap to see how your reputation is scored
+        See your reputation, missions, and share bonuses
       </span>
     </span>
   </span>
@@ -307,7 +319,7 @@ exports[`Profile visual regression — DOM snapshots per viewport > mobile-320 >
   style="width: 72px; height: 72px;"
 >
   <span
-    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 ring-2 ring-gold shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_18px_-2px_rgba(212,175,55,0.55)]"
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-2 ring-gold shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_18px_-2px_rgba(212,175,55,0.55)]"
     style="width: 72px; height: 72px;"
   >
     <span
@@ -350,7 +362,7 @@ exports[`Profile visual regression — DOM snapshots per viewport > mobile-320 >
 
 exports[`Profile visual regression — DOM snapshots per viewport > mobile-320 > view breakdown CTA 1`] = `
 <button
-  aria-label="View breakdown — Tap to see how your reputation is scored"
+  aria-label="View breakdown — See your reputation, missions, and share bonuses"
   class="group relative flex w-full items-center justify-between overflow-hidden rounded-2xl border border-emerald-glow/30 bg-gradient-to-b from-card/85 via-card/60 to-card/30 px-5 py-4 text-left shadow-[0_14px_36px_-18px_rgba(52,211,153,0.55),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
   tabindex="0"
   type="button"
@@ -368,7 +380,7 @@ exports[`Profile visual regression — DOM snapshots per viewport > mobile-320 >
     >
       <svg
         aria-hidden="true"
-        class="lucide lucide-sparkles h-4 w-4"
+        class="lucide lucide-radar h-4 w-4"
         fill="none"
         height="24"
         stroke="currentColor"
@@ -380,18 +392,30 @@ exports[`Profile visual regression — DOM snapshots per viewport > mobile-320 >
         xmlns="http://www.w3.org/2000/svg"
       >
         <path
-          d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+          d="M19.07 4.93A10 10 0 0 0 6.99 3.34"
         />
         <path
-          d="M20 2v4"
+          d="M4 6h.01"
         />
         <path
-          d="M22 4h-4"
+          d="M2.29 9.62A10 10 0 1 0 21.31 8.35"
+        />
+        <path
+          d="M16.24 7.76A6 6 0 1 0 8.23 16.67"
+        />
+        <path
+          d="M12 18h.01"
+        />
+        <path
+          d="M17.99 11.66A6 6 0 0 1 15.77 16.67"
         />
         <circle
-          cx="4"
-          cy="20"
+          cx="12"
+          cy="12"
           r="2"
+        />
+        <path
+          d="m13.41 10.59 5.66-5.66"
         />
       </svg>
     </span>
@@ -406,7 +430,7 @@ exports[`Profile visual regression — DOM snapshots per viewport > mobile-320 >
       <span
         class="mt-0.5 block text-[11px] text-mist"
       >
-        Tap to see how your reputation is scored
+        See your reputation, missions, and share bonuses
       </span>
     </span>
   </span>
@@ -522,7 +546,7 @@ exports[`Profile visual regression — DOM snapshots per viewport > mobile-390 >
   style="width: 72px; height: 72px;"
 >
   <span
-    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 ring-2 ring-gold shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_18px_-2px_rgba(212,175,55,0.55)]"
+    class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-2 ring-gold shadow-[0_0_0_2px_rgba(0,0,0,0.85),0_0_18px_-2px_rgba(212,175,55,0.55)]"
     style="width: 72px; height: 72px;"
   >
     <span
@@ -565,7 +589,7 @@ exports[`Profile visual regression — DOM snapshots per viewport > mobile-390 >
 
 exports[`Profile visual regression — DOM snapshots per viewport > mobile-390 > view breakdown CTA 1`] = `
 <button
-  aria-label="View breakdown — Tap to see how your reputation is scored"
+  aria-label="View breakdown — See your reputation, missions, and share bonuses"
   class="group relative flex w-full items-center justify-between overflow-hidden rounded-2xl border border-emerald-glow/30 bg-gradient-to-b from-card/85 via-card/60 to-card/30 px-5 py-4 text-left shadow-[0_14px_36px_-18px_rgba(52,211,153,0.55),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow/60"
   tabindex="0"
   type="button"
@@ -583,7 +607,7 @@ exports[`Profile visual regression — DOM snapshots per viewport > mobile-390 >
     >
       <svg
         aria-hidden="true"
-        class="lucide lucide-sparkles h-4 w-4"
+        class="lucide lucide-radar h-4 w-4"
         fill="none"
         height="24"
         stroke="currentColor"
@@ -595,18 +619,30 @@ exports[`Profile visual regression — DOM snapshots per viewport > mobile-390 >
         xmlns="http://www.w3.org/2000/svg"
       >
         <path
-          d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+          d="M19.07 4.93A10 10 0 0 0 6.99 3.34"
         />
         <path
-          d="M20 2v4"
+          d="M4 6h.01"
         />
         <path
-          d="M22 4h-4"
+          d="M2.29 9.62A10 10 0 1 0 21.31 8.35"
+        />
+        <path
+          d="M16.24 7.76A6 6 0 1 0 8.23 16.67"
+        />
+        <path
+          d="M12 18h.01"
+        />
+        <path
+          d="M17.99 11.66A6 6 0 0 1 15.77 16.67"
         />
         <circle
-          cx="4"
-          cy="20"
+          cx="12"
+          cy="12"
           r="2"
+        />
+        <path
+          d="m13.41 10.59 5.66-5.66"
         />
       </svg>
     </span>
@@ -621,7 +657,7 @@ exports[`Profile visual regression — DOM snapshots per viewport > mobile-390 >
       <span
         class="mt-0.5 block text-[11px] text-mist"
       >
-        Tap to see how your reputation is scored
+        See your reputation, missions, and share bonuses
       </span>
     </span>
   </span>

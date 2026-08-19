@@ -18,7 +18,7 @@ exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > Avatar
       style="width: 96px; height: 96px;"
     >
       <span
-        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-0"
         style="width: 96px; height: 96px;"
       >
         <span
@@ -74,7 +74,7 @@ exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > Avatar
       style="width: 96px; height: 96px;"
     >
       <span
-        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-0"
         style="width: 96px; height: 96px;"
       >
         <span
@@ -116,7 +116,7 @@ exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > Avatar
       style="width: 96px; height: 96px;"
     >
       <span
-        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-0"
         style="width: 96px; height: 96px;"
       >
         <span
@@ -169,7 +169,7 @@ exports[`Phone / Avatar / Rings — breakpoint snapshots > desktop-1280 > Avatar
       style="width: 96px; height: 96px;"
     >
       <span
-        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-0"
         style="width: 96px; height: 96px;"
       >
         <span
@@ -424,7 +424,7 @@ exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > AvatarTi
       style="width: 56px; height: 56px;"
     >
       <span
-        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-0"
         style="width: 56px; height: 56px;"
       >
         <span
@@ -480,7 +480,7 @@ exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > AvatarTi
       style="width: 56px; height: 56px;"
     >
       <span
-        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-0"
         style="width: 56px; height: 56px;"
       >
         <span
@@ -522,7 +522,7 @@ exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > AvatarTi
       style="width: 56px; height: 56px;"
     >
       <span
-        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-0"
         style="width: 56px; height: 56px;"
       >
         <span
@@ -575,7 +575,7 @@ exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-320 > AvatarTi
       style="width: 56px; height: 56px;"
     >
       <span
-        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-0"
         style="width: 56px; height: 56px;"
       >
         <span
@@ -830,7 +830,7 @@ exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > AvatarTi
       style="width: 72px; height: 72px;"
     >
       <span
-        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-0"
         style="width: 72px; height: 72px;"
       >
         <span
@@ -886,7 +886,7 @@ exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > AvatarTi
       style="width: 72px; height: 72px;"
     >
       <span
-        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-0"
         style="width: 72px; height: 72px;"
       >
         <span
@@ -928,7 +928,7 @@ exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > AvatarTi
       style="width: 72px; height: 72px;"
     >
       <span
-        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-0"
         style="width: 72px; height: 72px;"
       >
         <span
@@ -981,7 +981,7 @@ exports[`Phone / Avatar / Rings — breakpoint snapshots > mobile-390 > AvatarTi
       style="width: 72px; height: 72px;"
     >
       <span
-        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-1 ring-white/10"
+        class="relative grid aspect-square shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-core/15 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-onyx ring-0"
         style="width: 72px; height: 72px;"
       >
         <span
