@@ -35,6 +35,11 @@ vi.mock("@tanstack/react-router", () => ({
     </a>
   ),
 }));
+// useStaffLens gates its status query on `useAuth().user?.id` — without a user
+// the query never runs and the lens can never enable. Supply a stable staff user.
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({ user: { id: "staff-lens-user" } }),
+}));
 
 import { useStaffLens } from "@/hooks/use-staff-lens";
 import { StaffOnly } from "@/components/staff/StaffOnly";

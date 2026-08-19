@@ -57,16 +57,22 @@ describe("parsePlayPageConfig", () => {
     expect(parsePlayPageConfig(undefined)).toEqual({
       adEnabled: false,
       adScriptId: null,
+      adsterraScriptUrl: null,
+      adsterraContainerId: null,
       adPosition: 1,
     });
     expect(parsePlayPageConfig(null)).toEqual({
       adEnabled: false,
       adScriptId: null,
+      adsterraScriptUrl: null,
+      adsterraContainerId: null,
       adPosition: 1,
     });
     expect(parsePlayPageConfig({})).toEqual({
       adEnabled: false,
       adScriptId: null,
+      adsterraScriptUrl: null,
+      adsterraContainerId: null,
       adPosition: 1,
     });
   });
