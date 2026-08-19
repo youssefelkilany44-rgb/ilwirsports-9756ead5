@@ -320,6 +320,30 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             console.warn("[hitpay] store_events(paid) failed", (e as Error).message);
           }
 
+          // ---- Notify the owner/admins that a sale happened (best-effort) ----
+          // A solo store owner wants a ping on every real sale. Fires for both
+          // guest and member orders; deduped by order id so webhook retries
+          // never double-notify. Never breaks the paid order.
+          try {
+            const { notifyAdmins } = await import("@/lib/notify-admins.server");
+            const cents = Number((order as any)?.total_cents ?? 0);
+            const currency = String((order as any)?.currency ?? "MYR");
+            const amount = `${currency} ${(cents / 100).toFixed(2)}`;
+            const who =
+              (order as any)?.shipping_name ||
+              ((order as any)?.guest_email ? "a guest" : "a member");
+            await notifyAdmins({
+              title: "New sale 🛒",
+              body: `${amount} order paid by ${who}.`,
+              url: `/admin/store/preview/order/${orderId}`,
+              event: "admin_store_sale",
+              source: "webhooks.hitpay",
+              dedupeKey: `admin_store_sale:${orderId}`,
+            });
+          } catch (e) {
+            console.warn("[hitpay] admin sale notify failed", (e as Error).message);
+          }
+
           // ---- Guest → stealth account creation + magic link + emails ----
           // Safe path: never auto-login, never reveal account existence,
           // never merge insecurely. Failure NEVER breaks the paid order.
