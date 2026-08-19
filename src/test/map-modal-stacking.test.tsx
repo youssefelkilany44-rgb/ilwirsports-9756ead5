@@ -28,8 +28,14 @@ describe("Map ↔ modal stacking & pointer-event guard", () => {
   });
 
   it("disables map pointer/touch events globally while a modal is open", () => {
-    expect(css).toMatch(/body\.modal-open\s+\.leaflet-container\s*{[^}]*pointer-events:\s*none/);
-    expect(css).toMatch(/body\.modal-open\s+\.leaflet-container\s*{[^}]*touch-action:\s*none/);
+    // Foreground maps opt out via `.leaflet-active`, so the freeze rule targets
+    // `.leaflet-container:not(.leaflet-active)` — only BACKGROUND maps freeze.
+    expect(css).toMatch(
+      /body\.modal-open\s+\.leaflet-container(:not\(\.leaflet-active\))?\s*{[^}]*pointer-events:\s*none/,
+    );
+    expect(css).toMatch(
+      /body\.modal-open\s+\.leaflet-container(:not\(\.leaflet-active\))?\s*{[^}]*touch-action:\s*none/,
+    );
   });
 
   it("PremiumSheet renders above Leaflet's max pane z-index (700)", () => {

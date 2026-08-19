@@ -20,8 +20,10 @@ describe("Sessions search debounce", () => {
 
   it("uses debouncedQuery in the nearby-sessions query key", () => {
     // The useInfiniteQuery queryKey must reference debouncedQuery, not raw query
+    // The key object carries query: debouncedQuery among other filters; don't
+    // over-anchor the array close (a trailing comma / extra keys are fine).
     expect(route).toMatch(
-      /queryKey:\s*\[\s*"nearby-sessions",\s*{[^}]*query:\s*debouncedQuery[^}]*}\s*\]/,
+      /queryKey:\s*\[\s*"nearby-sessions",\s*\{[^}]*query:\s*debouncedQuery[^}]*}/,
     );
   });
 

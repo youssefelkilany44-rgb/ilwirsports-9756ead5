@@ -22,6 +22,9 @@ const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const STYLES = read("src/styles.css");
 const PILL = read("src/components/ask-ilwir/FloatingAskPill.tsx");
 const SAVE = read("src/routes/settings.account.edit.tsx");
+// The sticky save bar was extracted into a shared component (DRY); the
+// fixed/z-30/blur invariant now lives there and the route just consumes it.
+const STICKY_BAR = read("src/components/layout/StickyActionBar.tsx");
 
 describe("RM OFF overlay collision audit (320–390px)", () => {
   it("styles.css declares the shared z-index bands and floating-safe vars", () => {
@@ -43,9 +46,12 @@ describe("RM OFF overlay collision audit (320–390px)", () => {
   });
 
   it("sticky save bar uses z-30 (below floating helpers, above content)", () => {
-    expect(SAVE).toMatch(/fixed[^"]*z-30/);
+    // Invariant lives in the shared StickyActionBar; the account-edit route
+    // must consume it (not hand-roll its own bar).
+    expect(STICKY_BAR).toMatch(/fixed[^"]*z-30/);
     // save bar must respect safe-area / keyboard so it never covers CTAs
-    expect(SAVE.toLowerCase()).toMatch(/backdrop-blur|bg-background/);
+    expect(STICKY_BAR.toLowerCase()).toMatch(/backdrop-blur|bg-background/);
+    expect(SAVE).toContain("StickyActionBar");
   });
 
   it("z-band ordering invariant: content(<30) < save(30) < floating(45) < nav(40 fixed) < modal(120)", () => {

@@ -51,7 +51,8 @@ describe("home feed — inline banner + retry when degraded", () => {
 
   it("fires a one-shot toast with a Retry action when the feed falls back", () => {
     expect(route).toMatch(/toast\.error\(/);
-    expect(route).toMatch(/label:\s*"Retry"/);
+    // Retry label is i18n now (t("home.retry")), not a hardcoded string.
+    expect(route).toMatch(/label:\s*t\(["']home\.retry["']\)/);
     expect(route).toMatch(/onClick:\s*\(\)\s*=>\s*refetch\(\)/);
   });
 });
