@@ -453,7 +453,15 @@ export async function getDeviceToken(): Promise<string | null> {
     return null;
   }
   if (Notification.permission !== "granted") return null;
-  if (cachedToken) return cachedToken;
+  if (cachedToken) {
+    // Self-heal: a token cached client-side is NOT proof the DB row landed
+    // (the first persist can silently miss if auth wasn't hydrated yet, which
+    // left devices stuck "registered here, absent server-side" — Send-test
+    // then reported "No device registered"). Re-upsert best-effort on every
+    // cache hit so the fcm_tokens row is guaranteed before a test/send.
+    void persistToken(cachedToken).catch(() => {});
+    return cachedToken;
+  }
   if (registeringPromise) return registeringPromise;
 
   registeringPromise = (async () => {
@@ -547,7 +555,17 @@ async function persistToken(token: string): Promise<void> {
   try {
     const sess = await currentSession();
     uid = sess?.user?.id;
-    if (!uid) return;
+    if (!uid) {
+      // Do NOT silently succeed — a token that never reached the DB must not
+      // present as "registered". Surface it so the UI shows the real state and
+      // a retry (once auth hydrates) actually re-persists.
+      cachedToken = null;
+      lastRegistrationFailureKind = "registration";
+      lastRegistrationRetryable = true;
+      lastRegistrationError = "Sign-in not ready — device will register once you're signed in.";
+      emitPushStateChange();
+      return;
+    }
     const platform = detectFcmPlatform();
     const ua = typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 500) : null;
     const { error } = await supabase.from("fcm_tokens").upsert(
@@ -609,6 +627,21 @@ export async function requestPushPermission(): Promise<NotificationPermission> {
   emitPushStateChange();
   if (result === "granted") void getDeviceToken();
   return result;
+}
+
+/**
+ * Force a fully fresh registration + DB persist. Unlike getDeviceToken (which
+ * returns the cached token), this clears the client cache so the token is
+ * re-issued AND re-written to fcm_tokens. This is what the Settings
+ * "Re-register" button must call — otherwise it just returns a stale cached
+ * token and never repairs a missing server-side row.
+ */
+export async function reRegisterDevice(): Promise<string | null> {
+  cachedToken = null;
+  registeringPromise = null;
+  fcmRegistrationAttempts = 0;
+  lastRegistrationError = null;
+  return getDeviceToken();
 }
 
 /**

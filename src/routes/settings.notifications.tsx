@@ -9,7 +9,7 @@ import { useUserId } from "@/hooks/use-user-id";
 import { Switch } from "@/components/ui/switch";
 import { SettingsGroup } from "@/components/settings/SettingsPrimitives";
 import { useI18n } from "@/lib/i18n";
-import { requestPushPermission, getDeviceToken, unregisterDevice } from "@/lib/fcm";
+import { requestPushPermission, getDeviceToken, reRegisterDevice, unregisterDevice } from "@/lib/fcm";
 import { useServerFn } from "@tanstack/react-start";
 import { sendTestPushToSelf } from "@/lib/push-test.functions";
 import { track } from "@/lib/analytics";
@@ -914,7 +914,7 @@ function TestPushRow() {
     try {
       // Force a fresh token even if cached, then persist.
       await unregisterDevice();
-      const tok = await getDeviceToken();
+      const tok = await reRegisterDevice();
       if (tok) toast.success("Device re-registered");
       else toast.error("Re-register failed. Check browser permission.");
     } catch (e) {
