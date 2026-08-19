@@ -112,3 +112,20 @@ NO-GO for video/Canva (invisible backend work).
 
 **NEXT:** next store #16 surface or tier-perk enforcement triage (~18 advertised perks enforced
 nowhere; 3 fixed).
+
+## 2026-08-19 Resume — store batch: founding cap-only + country-aware delivery
+
+**DID:** (a) Founding-30 deadline removed — closes only at 30 claimed (cap-only, honest, premium),
+7-locale copy rewrite, guard test locks the invariant. (b) Country-aware delivery: new
+`src/lib/store-shipping.ts`, cart shows "calculated at checkout" pre-address, checkout country
+`<select>`, per-country rates, "Shipping"→"Delivery", preview RM15→RM10; migration
+`20260819120000_shipping_regions_my10.sql` seeds MY=RM10 + SG/BN/TH/ID/INTL estimates. (c)
+`specs/one-link-product-importer/spec.md` (spec-kit) for the Shopee/AliExpress one-link importer.
+
+**EVIDENCE:** full unit `2430 passed / 0 failed`; tsc 0; commits `d3b8883`,`83bb6ab` pushed.
+
+**NOT DONE (owner-gated):** apply migration + Publish; TestSprite (placeholder key — no live run /
+no order creation without owner); **admin sale EMAIL leg missing** (admins get in-app+push only, no
+email); admin store panel design pass (needs vision); authed live checkout verify.
+
+**NEXT:** owner applies migration + Publish → TestSprite guest+tier sandbox → build importer per spec.
