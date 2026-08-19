@@ -14,8 +14,9 @@ vi.mock("@/lib/feature-flags", () => ({
   }),
 }));
 
-vi.mock("@/components/feature/LockedExperience", () => ({
-  LockedExperience: ({ flag }: any) => (
+// FeatureGate renders FeatureUnavailableExperience (renamed from LockedExperience).
+vi.mock("@/components/feature/FeatureUnavailableExperience", () => ({
+  FeatureUnavailableExperience: ({ flag }: any) => (
     <section aria-label="locked clubs">
       <h1>{flag.title}</h1>
       <p>{flag.status === "coming_soon" ? "Coming soon" : "Maintenance"}</p>

@@ -56,7 +56,9 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: () => ({
       select: () => ({
         eq: () => ({
-          eq: async () => ({ count: nextCount, error: null }),
+          // Component's capacity refetch is .eq("session_id").in("status", [...])
+          // (was .eq().eq()); model the current chain so the count resolves.
+          in: async () => ({ count: nextCount, error: null }),
         }),
       }),
     }),
