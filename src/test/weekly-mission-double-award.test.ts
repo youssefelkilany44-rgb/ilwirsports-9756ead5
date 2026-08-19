@@ -138,9 +138,14 @@ describe("Milestone toast + banner — no spam on refresh / back nav", () => {
     // server only returns true on the actual unlock (idempotency via UNIQUE
     // on weekly_milestone_unlocks + maybeSingle()). A subsequent refresh
     // that re-fetches getPlanCompletions does NOT route through this branch.
-    const mutIdx = routeSrc.indexOf("const mutate = useMutation");
-    const block = routeSrc.slice(mutIdx, mutIdx + 2400);
-    expect(block).toMatch(/if\s*\(res\?\.milestoneUnlocked\)[\s\S]{0,800}toast\.success\(/);
+    // Anchor on the invariant itself (not the mutation start + a magic window,
+    // which drifts whenever the optimistic-update block grows): the milestone
+    // toast must live INSIDE the `if (res?.milestoneUnlocked)` guard.
+    const guardIdx = routeSrc.indexOf("if (res?.milestoneUnlocked)");
+    expect(guardIdx).toBeGreaterThan(-1);
+    expect(routeSrc.slice(guardIdx, guardIdx + 800)).toMatch(
+      /toast\.success\(\s*["']Weekly Milestone unlocked["']/,
+    );
   });
 
   it("uses a per-week localStorage 'seen' flag to suppress the entry animation on revisit", () => {
@@ -191,11 +196,14 @@ describe("prefers-reduced-motion audit — all Weekly Momentum FX", () => {
     expect(src).toMatch(/exit=\{reduced\s*\?\s*\{\s*opacity:\s*0\s*\}\s*:/);
   });
 
-  it("MilestoneCard gates the sheen sweep AND the entry tween on `reduced`", () => {
-    // Sheen sweep wrapped in `{!reduced && ...}`.
-    expect(routeSrc).toMatch(/Metallic sheen sweep[\s\S]{0,80}\{!reduced\s*&&/);
-    // Entry tween only when reduced is false (via shouldEnter).
+  it("MilestoneCard honours reduced motion: static sheen + gated entry/celebration", () => {
+    // Motion-policy update: the sheen no longer animates a sweep — it is static,
+    // so there is nothing to gate there. Reduced motion is honoured by (a) the
+    // entry tween via shouldEnter and (b) the celebration effect receiving the
+    // `reduced` prop (which short-circuits its own animation).
+    expect(routeSrc).toMatch(/Metallic sheen — static per motion policy/);
     expect(routeSrc).toMatch(/shouldEnter\s*=\s*animateEntry\s*&&\s*!reduced/);
+    expect(routeSrc).toMatch(/<MilestoneCelebration\s+active=\{animateEntry\}\s+reduced=\{reduced\}/);
   });
 
   it("AiPlanCard mount + progress-bar width tween both gate on `reduced`", () => {

@@ -56,9 +56,11 @@ describe("weekly mission completion → milestone unlock (e2e source guard)", ()
   });
 
   it("milestone success toast fires only when server confirms milestoneUnlocked", () => {
-    const mutIdx = routeSrc.indexOf("const mutate = useMutation");
-    expect(mutIdx).toBeGreaterThan(-1);
-    const block = routeSrc.slice(mutIdx, mutIdx + 2400);
-    expect(block).toMatch(/if\s*\(res\?\.milestoneUnlocked\)[\s\S]{0,800}toast\.success\(/);
+    // Anchor on the guard itself so this doesn't drift as the mutation grows.
+    const guardIdx = routeSrc.indexOf("if (res?.milestoneUnlocked)");
+    expect(guardIdx).toBeGreaterThan(-1);
+    expect(routeSrc.slice(guardIdx, guardIdx + 800)).toMatch(
+      /toast\.success\(\s*["']Weekly Milestone unlocked["']/,
+    );
   });
 });
