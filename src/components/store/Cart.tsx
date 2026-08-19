@@ -99,7 +99,13 @@ function normalizeLive(raw: any): NormalizedCart {
       line_cents: unit * it.quantity,
       product: {
         title: p?.title ?? "Item",
-        image_url: p?.product_images?.[0]?.url ?? null,
+        // Sort by position before picking the primary — same rule as the feed,
+        // SEO, bundles, offers, and preview-cart readers. Taking [0] raw showed
+        // a non-primary image in the cart whenever admin reorders images.
+        image_url:
+          (p?.product_images ?? [])
+            .slice()
+            .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null,
         currency: p?.currency ?? "MYR",
         id: p?.id ?? null,
         kind: (p?.product_kind as "physical" | "power_up" | undefined) ?? "physical",

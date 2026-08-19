@@ -102,4 +102,36 @@ describe("Cart populated crash probe", () => {
     expect(screen.queryByTestId("cart-empty")).toBeNull();
     expect(screen.getAllByText("ILWIR Home Kit").length).toBeGreaterThan(0);
   });
+
+  it("cart row image = lowest-position product image, not raw [0] (primary-image parity with feed/SEO/bundles/offers)", () => {
+    // Admin reorders images → insertion order ≠ position order. Every other
+    // store surface sorts by position; the cart must not be the outlier.
+    const item = rawItem(0);
+    (item.product_variants.products as any).product_images = [
+      { url: "https://x/lifestyle-shot.jpg", position: 2 },
+      { url: "https://x/primary.jpg", position: 0 },
+      { url: "https://x/detail.jpg", position: 1 },
+    ];
+    mocks.cartData = {
+      data: {
+        cartId: "cart-1",
+        items: [item],
+        subtotal: 7900,
+        shipping: 0,
+        total: 7900,
+        free_above_cents: 25000,
+        bundle_discount: 0,
+        signup_discount: 0,
+        signup_pct: 0,
+        all_digital: false,
+      },
+      isLoading: false, isError: false, error: null, refetch: vi.fn(), isFetching: false,
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={client}><Cart source="live" mode="real" /></QueryClientProvider>,
+    );
+    const img = container.querySelector("img");
+    expect(img?.getAttribute("src")).toBe("https://x/primary.jpg");
+  });
 });

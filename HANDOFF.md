@@ -93,3 +93,22 @@ criteria yet).
 
 **NEXT:** No safe autonomous code work remains in the store backlog. The code loop is closed;
 progress now depends on the owner actions above. Marketing/Canva scoring continues (recommend-only).
+
+## 2026-08-19 Resume — store #16 cart tick: primary-image parity
+
+**DID:** Cart read-path projection audit (`getCart` select vs `normalizeLive` consumer): all fields
+projected — no under-projection. Fixed the one divergence found: `Cart.tsx normalizeLive` took
+`product_images[0]` raw while every sibling consumer (feed, SEO/PDP, bundles, offers, preview-cart)
+sorts by `position` first, so an admin image reorder made the live cart row show a non-primary
+image. Fix = sort by position in `normalizeLive` + regression test with unordered images.
+
+**EVIDENCE:** `cart-populated-crash-probe` 2/2 (new parity case), `cart-member-savings` 7/7,
+TypeScript 0 errors (`node node_modules\typescript\lib\tsc.js --noEmit -p tsconfig.json` — note:
+`npx tsc` currently resolves a fake `tsc@2.0.4` package on this machine).
+
+**NOT DONE:** authed live-render probe of `/cart` (account creation is a hard no); live effect
+waits on the next owner Publish (Git ≠ Live). Marketing scout: this fix and the FCM fix are both
+NO-GO for video/Canva (invisible backend work).
+
+**NEXT:** next store #16 surface or tier-perk enforcement triage (~18 advertised perks enforced
+nowhere; 3 fixed).
