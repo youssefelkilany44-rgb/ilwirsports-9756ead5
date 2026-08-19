@@ -233,7 +233,12 @@ describe("source stays wired to the tested gating", () => {
 
   it("resolveRewardCode falls back to discount_codes for non-XP codes", () => {
     expect(orders).toContain("async function resolveDiscountCode");
-    expect(orders).toContain("return resolveDiscountCode(supabase, rawCode, subtotalCents)");
+    // Signature dropped the user-scoped `supabase` param (685397c): migration
+    // 20260629152448 removed the authenticated SELECT policy on discount_codes,
+    // so the resolver MUST read via service_role. The fallback passes only the
+    // typed code + subtotal; the client is service_role inside the resolver.
+    expect(orders).toContain("return resolveDiscountCode(rawCode, subtotalCents)");
+    expect(orders).toMatch(/async function resolveDiscountCode\([\s\S]{0,600}supabaseAdmin\s*\n?\s*\.from\(\s*["']discount_codes["']\s*\)/);
   });
 
   it("honours all three redeemable kinds and enforces the limits", () => {

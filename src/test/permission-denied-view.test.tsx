@@ -8,6 +8,9 @@ vi.mock("@tanstack/react-router", () => ({
       {children}
     </a>
   ),
+  // Component calls useNavigate() (added with the goBackOr back-button fix,
+  // 131889c). Without this the hook is undefined and every render throws.
+  useNavigate: () => vi.fn(),
 }));
 
 const track = vi.fn();
