@@ -14,18 +14,35 @@
  *
  * Exit codes: 0 OK, 1 violations found, 2 nothing scanned.
  */
-import { spawnSync } from "node:child_process";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 
 const ROOT = process.env.E2E_SNAPSHOT_ROOT ?? "e2e";
-const find = spawnSync(
-  "bash",
-  ["-c", `find ${ROOT} -type f -path '*-snapshots/*.png' 2>/dev/null | sort`],
-  { encoding: "utf8" },
-);
-const files = (find.stdout ?? "")
-  .split("\n")
-  .map((s) => s.trim())
-  .filter(Boolean);
+
+// Portable recursive walk — replaces a `bash`/`find` shell-out that only ran on
+// Unix (Windows has no compatible `find`, so the check silently found nothing).
+function walk(dir) {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const e of entries) {
+    const full = join(dir, e.name);
+    if (e.isDirectory()) out.push(...walk(full));
+    else out.push(full);
+  }
+  return out;
+}
+
+// Normalize to forward slashes so the *-snapshots/*.png match and the rest of
+// the script behave identically on every OS.
+const files = walk(ROOT)
+  .map((f) => f.split(/[\\/]/).join("/"))
+  .filter((f) => /-snapshots\/[^/]*\.png$/.test(f))
+  .sort();
 
 if (!files.length) {
   console.error("✗ no snapshot files found under e2e/**/-snapshots/ — nothing to validate.");

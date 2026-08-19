@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 
 const SCRIPT = "scripts/validate-snapshot-names.mjs";
@@ -10,7 +10,9 @@ let ROOT: string;
 function seed(files: string[]) {
   for (const f of files) {
     const full = join(ROOT, f);
-    mkdirSync(full.substring(0, full.lastIndexOf("/")), { recursive: true });
+    // Use path.dirname (cross-platform) — lastIndexOf("/") returns -1 on
+    // Windows where join() emits "\\", yielding mkdir('') → ENOENT.
+    mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, "png");
   }
 }
