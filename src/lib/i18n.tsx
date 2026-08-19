@@ -4180,7 +4180,7 @@ const STORE_ROWS: Record<string, readonly [string, string, string, string, strin
   "store.cart.powerUpAfterPayment": ["Power-Up · activates after payment", "Power-Up · aktif selepas bayaran", "تعزيز · يتفعل بعد الدفع", "Power-Up · aktif setelah pembayaran", "Güçlendirici · ödeme sonrası etkin", "پاور اپ · ادائیگی کے بعد فعال", "Bonus · activé après paiement"],
   "store.cart.defaultVariant": ["Default", "Lalai", "افتراضي", "Default", "Varsayılan", "ڈیفالٹ", "Par défaut"],
   "store.cart.securePay": ["Secure pay", "Bayaran selamat", "دفع آمن", "Pembayaran aman", "Güvenli ödeme", "محفوظ ادائیگی", "Paiement sécurisé"],
-  "store.cart.trackedShip": ["Tracked ship", "Penghantaran dijejak", "شحن متتبع", "Pengiriman terlacak", "Takipli kargo", "ٹریک شدہ شپنگ", "Livraison suivie"],
+  "store.cart.trackedShip": ["Tracked delivery", "Penghantaran dijejak", "توصيل متتبع", "Pengiriman terlacak", "Takipli kargo", "ٹریک شدہ شپنگ", "Livraison suivie"],
   "store.cart.whatsappCare": ["WhatsApp care", "Sokongan WhatsApp", "دعم واتساب", "Bantuan WhatsApp", "WhatsApp desteği", "واٹس ایپ مدد", "Assistance WhatsApp"],
   "store.cart.clearSandbox": ["Clear sandbox cart", "Kosongkan troli kotak pasir", "إفراغ السلة التجريبية", "Kosongkan keranjang sandbox", "Kum havuzunu temizle", "سینڈ باکس کارٹ صاف کریں", "Vider le panier de test"],
   "store.cart.sandboxNoCharges": ["Sandbox · no real charges", "Kotak pasir · tiada caj sebenar", "بيئة تجريبية · لا رسوم حقيقية", "Sandbox · tanpa tagihan nyata", "Kum havuzu · gerçek ücret yok", "سینڈ باکس · کوئی حقیقی چارج نہیں", "Test · aucun frais réel"],

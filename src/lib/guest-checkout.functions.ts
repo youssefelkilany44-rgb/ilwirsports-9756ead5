@@ -16,6 +16,7 @@
  * A guest NEVER gets an authenticated session just by typing an email.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { resolveShippingRegion } from "@/lib/store-shipping";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
@@ -114,7 +115,8 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     }
 
     // Shipping
-    const country = data.shipping_country.toLowerCase().includes("malays") ? "MY" : "INTL";
+    // Shipping: country-aware rate lookup (MY, SG, BN, TH, ID, INTL fallback).
+    const country = resolveShippingRegion(data.shipping_country);
     const { data: rates } = await supabaseAdmin.from("shipping_rates").select("*");
     const rate =
       (rates ?? []).find((r: any) => r.region === country) ??

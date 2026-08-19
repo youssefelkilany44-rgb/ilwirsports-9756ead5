@@ -3,6 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { resolveShippingRegion } from "@/lib/store-shipping";
 import { hasPerk } from "@/lib/membership-perks";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
@@ -361,11 +362,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       }
     }
 
-    const country = (data.shipping_country ?? "").toLowerCase().includes("malays")
-      ? "MY"
-      : allDigital
-        ? "MY"
-        : "INTL";
+    const country = allDigital ? "MY" : resolveShippingRegion(data.shipping_country);
 
     // Validate reward code (one per order, not combinable). Covers both
     // XP-level rewards and admin-issued discount_codes (percent).

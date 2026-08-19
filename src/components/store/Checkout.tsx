@@ -46,6 +46,12 @@ import { openWhatsAppShare } from "@/lib/external-open";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { useMembership } from "@/hooks/use-membership";
 import { computeStoreOrderTotals } from "@/lib/store-pricing";
+import {
+  resolveShippingRegion,
+  computeShippingFromRate,
+  SUPPORTED_SHIPPING_COUNTRIES,
+  type ShippingRate,
+} from "@/lib/store-shipping";
 import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
@@ -103,6 +109,8 @@ type NormalizedCart = {
   shipping: number;
   currency: string;
   digital: boolean;
+  shipping_rates: ShippingRate[];
+  free_above_cents: number | null;
 };
 
 // Read-time normalizer robust to the RAW getCart shape (items expose
@@ -145,6 +153,8 @@ function normalizeLive(raw: any): NormalizedCart {
     currency: raw?.currency ?? "MYR",
     // getCart computes this server-side (every line is a power_up).
     digital: raw?.all_digital === true,
+    shipping_rates: (raw?.shipping_rates ?? []) as ShippingRate[],
+    free_above_cents: raw?.free_above_cents ?? null,
   };
 }
 
@@ -153,7 +163,7 @@ function normalizePreview(raw: any): NormalizedCart {
   const digital =
     items.length > 0 && items.every((it) => it.product?.product_kind === "power_up");
   const subtotal = raw?.subtotal_cents ?? 0;
-  const shipping = digital ? 0 : subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1500;
+  const shipping = digital ? 0 : subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1000;
   return {
     items: (raw?.items ?? []).map((it: any): NormalizedCartItem => {
       const qty = it.quantity ?? 1;
@@ -175,6 +185,8 @@ function normalizePreview(raw: any): NormalizedCart {
     shipping,
     currency: "MYR",
     digital,
+    shipping_rates: [],
+    free_above_cents: 25000,
   };
 }
 
@@ -221,7 +233,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     shipping_address: "",
     shipping_city: "",
     shipping_postcode: "",
-    shipping_country: source === "preview" ? "MY" : "Malaysia",
+    shipping_country: "Malaysia",
     notes: "",
   });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -327,10 +339,21 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   // checkout summary shows the SAME number the cart shows and the server charges.
   // Previously this applied only the reward code and ignored the member tier, so
   // a Pro member saw RM168 here but RM160.10 in the cart. See computeStoreOrderTotals.
+  // Shipping is country-aware: resolve the selected country to a region and pull
+  // its public rate (falls back to the cart's MY rate when rates are absent).
+  const shippingRegion = resolveShippingRegion(form.shipping_country);
+  const countryRate = (cart?.shipping_rates ?? []).find((r) => r.region === shippingRegion);
+  const baseShippingCents = cart
+    ? cart.digital
+      ? 0
+      : countryRate
+        ? computeShippingFromRate(countryRate, cart.subtotal)
+        : cart.shipping
+    : 0;
   const totals = cart
     ? computeStoreOrderTotals({
         subtotalCents: cart.subtotal,
-        baseShippingCents: cart.shipping,
+        baseShippingCents,
         tier,
         rewardPercent: appliedReward?.percent ?? 0,
       })
@@ -497,11 +520,10 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
                   }}
                 />
               </div>
-              <Field
+              <CountrySelect
                 id="country"
                 label={t("checkout.country")}
                 value={form.shipping_country}
-                autoComplete="country-name"
                 error={fieldErrors.shipping_country}
                 onChange={(v) => {
                   setForm({ ...form, shipping_country: v });
@@ -1333,6 +1355,49 @@ function Field({
         aria-describedby={error ? `${id}-error` : undefined}
         className={error ? "border-red-500/70 focus-visible:ring-red-500/40" : undefined}
       />
+      {error && (
+        <p id={`${id}-error`} role="alert" className="mt-1 text-[11px] text-red-400">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CountrySelect({
+  id,
+  label,
+  value,
+  onChange,
+  error,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  error?: string;
+}) {
+  return (
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        autoComplete="country-name"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={
+          "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm " +
+          (error ? "border-red-500/70 focus-visible:ring-red-500/40" : "")
+        }
+      >
+        {SUPPORTED_SHIPPING_COUNTRIES.map((c) => (
+          <option key={c.region} value={c.label} className="bg-background text-foreground">
+            {c.label}
+          </option>
+        ))}
+      </select>
       {error && (
         <p id={`${id}-error`} role="alert" className="mt-1 text-[11px] text-red-400">
           {error}

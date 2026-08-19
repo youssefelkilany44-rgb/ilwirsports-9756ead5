@@ -106,6 +106,7 @@ export const getCart = createServerFn({ method: "GET" })
       signup_discount,
       signup_pct,
       all_digital: allDigital,
+      shipping_rates: rates ?? [],
     };
   });
 

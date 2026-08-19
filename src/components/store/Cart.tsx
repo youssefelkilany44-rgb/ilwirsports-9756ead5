@@ -69,6 +69,7 @@ type NormalizedCart = {
   bundle_discount?: number;
   signup_discount?: number;
   signup_pct?: number;
+  all_digital?: boolean;
 };
 
 const EMPTY: NormalizedCart = {
@@ -129,6 +130,7 @@ function normalizeLive(raw: any): NormalizedCart {
     bundle_discount: raw?.bundle_discount ?? 0,
     signup_discount: raw?.signup_discount ?? 0,
     signup_pct: raw?.signup_pct ?? 0,
+    all_digital: raw?.all_digital ?? false,
   };
 }
 
@@ -151,7 +153,7 @@ function normalizePreview(raw: any): NormalizedCart {
     },
   }));
   const subtotal = raw?.subtotal_cents ?? 0;
-  const shipping = subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1500;
+  const shipping = subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1000;
   return {
     items,
     subtotal_cents: subtotal,
@@ -465,9 +467,9 @@ export function Cart({ source, mode }: CartProps) {
               value={
                 eliteGetsFreeShipping(tier)
                   ? t("store.cart.freeElite")
-                  : data?.shipping_cents
-                    ? fmt(data.shipping_cents, currency)
-                    : t("cart.free")
+                  : data?.all_digital
+                    ? t("cart.free")
+                    : t("cart.shippingAtAddress")
               }
             />
             <MemberSavingsRow savedCents={memberSavedCents} currency={currency} />
@@ -497,7 +499,10 @@ export function Cart({ source, mode }: CartProps) {
               value={fmt(
                 Math.max(
                   0,
-                  (data?.total_cents ?? 0) - volumeState.discount_cents - memberSavedCents,
+                  (data?.total_cents ?? 0) -
+                    (data?.shipping_cents ?? 0) -
+                    volumeState.discount_cents -
+                    memberSavedCents,
                 ),
                 currency,
               )}
@@ -505,7 +510,10 @@ export function Cart({ source, mode }: CartProps) {
               testId="cart-total"
               dataCents={Math.max(
                 0,
-                (data?.total_cents ?? 0) - volumeState.discount_cents - memberSavedCents,
+                (data?.total_cents ?? 0) -
+                  (data?.shipping_cents ?? 0) -
+                  volumeState.discount_cents -
+                  memberSavedCents,
               )}
             />
 
