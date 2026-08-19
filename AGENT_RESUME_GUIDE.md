@@ -1,0 +1,527 @@
+# 🧭 ILWIR — AGENT RESUME & HANDOFF (read this FIRST, every session)
+
+**Owner:** Youssef. **App:** ILWIR Sports (ilwirsports.app). **Updated:** 2026-08-19.
+**When Youssef says "resume":** read this file top-to-bottom, then continue from "WHAT'S LEFT".
+Any agent (Claude / Codex / ChatGPT / Gemini / cloud) can drive from here. **Some agents have
+no vision — a "How to verify without screenshots" section is below. Use it.**
+
+---
+
+## 🤝 MULTI-AGENT PROTOCOL — THIS FILE IS THE SHARED LEDGER (mandatory for EVERY agent)
+
+**If you touch anything under `D:\app\ilwirsports2\`, you MUST update THIS file so the next agent
+(and Youssef) sees what changed without asking.** This is how we stay one team on one page. Youssef
+should never have to re-explain a decision or re-discover what an agent did.
+
+**On every session in this repo:**
+1. **Check in** — read this CURRENT STATE block first (it supersedes older sections).
+2. **Work** — follow the standing gates (Git≠Live, owner-gated actions, no blind green-ing, verify live).
+3. **Check out (before you stop)** — update the CURRENT STATE block and the ledger line below with:
+   `DID:` what shipped · `EVIDENCE:` proof (test counts / probe / commit sha, not "should work") ·
+   `NOT DONE:` what you deliberately left · `NEXT:` the next safe step · `STATE:` in-main vs live.
+   Mark owner-gated items clearly. Keep it terse; move stale detail into the dated sections below.
+
+**Append-only ledger (newest first — one line per meaningful change):**
+- `2026-08-19 Claude` VERIFIED: `fcm_tokens` RLS permits the self-heal upsert — INSERT `WITH CHECK
+  (auth.uid()=user_id)`, UPDATE `USING (auth.uid()=user_id)` (migration `20260530215354`). So the FCM fix
+  (5d7a55c) is sound end-to-end: client persists → RLS allows → notifyUser reads it → Send-test passes.
+  Confirms "no device" was the cache-short-circuit, NOT RLS. RESIDUAL EDGE (rare): if the SAME device token
+  row already exists under a DIFFERENT user_id, the ON CONFLICT(token) DO UPDATE is blocked by the UPDATE
+  USING clause (multi-account-same-device) → would need a service-role reclaim or delete-then-insert; not the
+  owner's single-account flap. STATE: docs-only (verification).
+- `2026-08-19 Claude` DID: **store batch (owner's store push)** — (a) **Founding-30 deadline REMOVED**:
+  campaign now closes ONLY at 30 claimed (cap-only, honest, premium), no "31 Aug" date, 7-locale copy
+  rewrite + guard test locks `is_closed: filled >= FOUNDING_LIMIT` & `not.toContain(FOUNDING_CLOSES_AT)`.
+  (b) **Country-aware delivery**: new `store-shipping.ts` (`resolveShippingRegion` MY/SG/BN/TH/ID/INTL),
+  cart shows "calculated at checkout" pre-address, checkout gets a country `<select>`, per-country rate
+  read from `shipping_rates`, "Shipping"→"**Delivery**" term (EN/AR/TR), preview RM15→RM10. Migration
+  `20260819120000_shipping_regions_my10.sql` seeds MY=RM10 (free>RM250) + SG22/BN28/TH35/ID38/INTL50
+  (owner-tunable estimates). (c) `specs/one-link-product-importer/spec.md` (spec-kit specify) for the
+  Shopee/AliExpress one-link importer (draft-only, needs_review, never auto-publish).
+  EVIDENCE: full unit **2430 passed / 0 failed** (one earlier flaky server-fn-smoke green on rerun); tsc 0;
+  commits `d3b8883`,`83bb6ab` pushed. NOT DONE (owner-gated): migration NOT applied; Publish; TestSprite
+  (placeholder key — won't run live/create orders without owner); **admin sale EMAIL leg missing** (admins
+  get in-app+push only); admin store design pass (needs vision); live checkout verify (needs publish+auth).
+  NEXT: owner apply migration + Publish → TestSprite guest+tier sandbox → build importer per spec. STATE: in-main.
+- `2026-08-19 Claude` DID: store #16 cart-surface tick — cart read-path projection audit COMPLETE.
+  `getCart` select (cart.functions.ts:29) vs `normalizeLive` consumer (Cart.tsx): every field read is
+  projected (no "One×30" under-projection). Found+fixed the one real divergence: Cart took
+  `product_images[0]` RAW while feed/SEO/bundles/offers/preview-cart ALL sort by `position` first →
+  admin image reorder made the cart row show a non-primary image. Fix in `normalizeLive` (sort by
+  position, mirrors the 5 sibling consumers) + regression test (unordered images → primary renders).
+  EVIDENCE: cart-populated-crash-probe 2/2 (new parity case) + cart-member-savings 7/7; tsc 0 errors.
+  MARKETING TICK: FCM fix + this cart fix both NO-GO for video/Canva (invisible/sub-visible backend,
+  doctrine §2) — next video stays = next VISIBLE hero moment (Arena / tier unlock / prestige).
+  NOT DONE: authed live-render probe of /cart (no account creation — hard rule); TestSprite (standing
+  placeholder-key block). TOOLING NOTE: `npx tsc` is BROKEN on this box (resolves fake `tsc@2.0.4`) —
+  use `node node_modules\typescript\lib\tsc.js --noEmit -p tsconfig.json`. NEXT: next #16 surface or
+  tier-perk enforcement triage (~18 perks, enforced nowhere). STATE: in-main (live on next Publish).
+- `2026-08-19 Claude` TESTSPRITE STATUS (for ALL agents — do NOT claim a run you didn't do): the
+  **TestSprite MCP is configured with a PLACEHOLDER key** (`REPLACE_WITH_...`) → `check_account_info` returns
+  "Invalid API Key". Real key is in `.secrets_vault/testsprite.md` but the MCP only reads config at startup
+  (needs the key set in MCP config + restart — interactive action), OR use the **TestSprite CLI** which can
+  hit the deployed URL: `export TESTSPRITE_API_KEY=$(grep -oE 'sk-user-[A-Za-z0-9_-]+' /c/Users/joo/.secrets_vault/testsprite.md|head -1)`;
+  project `889b0e3a-12c8-45c0-8df1-c92072318442`; FE tests `--target-url https://ilwirsports.app`. LIMITS: the
+  MCP tunnels a LOCAL app; the paid "purchase→admin-notify" leg can't be E2E'd without HitPay live/sandbox keys
+  (owner-gated) + Publish — that leg is covered by `notify-admins-on-sale.test.ts` (5/5) instead. Last real run
+  2026-08-19: 3 pass / 3 fail (pre-publish).
+- `2026-08-19 Claude` TRUTH UPDATE: kit title is **"ILWIR Obsidian Energy"** (NOT "Obsidian Black" — superseded;
+  "Energy" = benefit/identity noun, higher-conversion than a color word). Rename "ILWIR Home Kit" in
+  Admin→Store→Products→Edit. Saved to brain (authority tier 3).
+- `2026-08-19 Claude` DID: **FCM device-registration flap FIXED** `5d7a55c` (owner reported the live bug:
+  "device registered" then "No device registered yet", looping). ROOT CAUSE: `getDeviceToken()` short-
+  circuited on the cached token and NEVER re-wrote `fcm_tokens`, so a first-persist miss (auth not hydrated)
+  left the device stuck registered-client/absent-server forever; Re-register just returned the stale cache.
+  FIX: self-heal re-upsert on every cache hit + new `reRegisterDevice()` (clears cache → fresh token+persist)
+  wired to the Settings Re-register button + `persistToken` no longer silently succeeds on null uid. NOT a
+  send-config issue (that returns `fcm_not_configured`, not "no device"). EVIDENCE: 32/32 fcm tests green.
+  STATE: in-main — reaches customers on next Publish (owner). Owner should then re-test: Send test → `ok:true`.
+- `2026-08-19 Youssef+Claude` OWNER-DONE: promo migration `20260818160000` APPLIED (SQL "success, no rows");
+  products PUBLISHED (Google feed `/api/public/store-feed/google.xml` live with XP boosts + Home Kit);
+  SEO articles page live (1 draft). REMAINING SEO/CLUSTERS: see guidance note below.
+- `2026-08-19 Claude` NOTE: **Article Clusters / Entity Backfill explained.** Pipeline = sport→city→club→
+  session graph → grounded draft articles. Generator BLOCKS synthetic/empty-city by DESIGN (needs a sport+city
+  pair with ≥1 real session AND ≥1 real club). It outputs 0 right now because **every session's City = "—"
+  (unset)** in Entity Backfill. To make it output: (1) Admin→Entity Backfill: SELECT sessions → type city
+  (e.g. Kuala Lumpur) → Apply (currently "Apply to 0" = none selected); (2) seed clubs (step 2); (3) Article
+  Clusters → Generate (Dry run first). All owner admin ops, not a code task. Optional follow-up: add in-UI
+  helptext on /admin/article-clusters. Draft Sport City Hub article has Sport/City "—" for the same reason.
+- `2026-08-19 Claude` TRUTH: product title — the kit line is **"ILWIR Obsidian Black"** (Signal Jersey RM79 /
+  Match Kit RM119 / Complete Player System RM149; Black/Emerald/Gold). Rename "ILWIR Home Kit" title in
+  Admin→Store→Products→Edit (owner-gated admin data). Saved to brain (authority tier 3). Do NOT keep calling it
+  "Home Kit".
+- `2026-08-19 Claude` DID: store #16 — CLOSED the customer-read projection audit. `store.functions.ts`
+  listing query (L26) projects `product_variants(id,size,color,sku,stock,price_cents,...)` = full;
+  PDP query (L64) uses `product_variants(*)` = every column. Both CLEAN — "One×30" fix intact, no
+  under-projection possible on the storefront. Combined with getProductSeo (prior tick), all 3 customer
+  read paths verified. EVIDENCE: grep+read of both selects vs consumers. NOT DONE: n/a — audit complete.
+  NEXT: next store #16 surface (cart/checkout edge or a backlog item). STATE: docs-only.
+- `2026-08-19 Claude` DID: store #16 loop tick — `.select()` projection audit of the customer read path.
+  Verified `store-public.functions.ts::getProductSeo` (line 50) projects exactly what it consumes
+  (variant price_cents/stock → min/max price + totalStock for JSON-LD Offer; no id/size needed) = CLEAN,
+  not the "One×30" class. Admin store queries use `select("*")`/explicit lists = safe. EVIDENCE: read fn
+  body 30–104, consumers matched. NOT DONE: interactive variant-picker path (store.functions.ts) not
+  re-audited (quick-add already fixed per memory). NEXT: spot-check store.functions PDP variant query next
+  tick. STATE: docs-only (no code change).
+- `2026-08-19 Claude` DID: handoff-hardening pass under limit pressure (weekly quota ~96%) — no new code;
+  (a) refreshed the WHOLE-APP "WHAT'S LEFT" snapshot below; (b) created portable `AUTOMATION_DOCTRINE.md`
+  (the 24/7 build+marketing operating model, reusable on other projects); (c) logged the prayer founder-note
+  as now-valid because the **Deen tab is live to all users** (Youssef confirmed) — content trigger = when
+  Youssef next posts, no video (scout NO-GO stands: invisible backend, performative-faith risk).
+  EVIDENCE: files written on disk (this file + AUTOMATION_DOCTRINE.md + marketing brain append). NOT DONE:
+  no TestSprite live run (owner/valid-key gated); no new store feature this tick. NEXT: on next wake, resume
+  store #16 polish from the WHAT'S LEFT list. STATE: docs-only (nothing to Publish).
+- `2026-08-19 Claude` DID: (a) admin sale-ping — HitPay webhook now notifies the OWNER (in-app+push,
+  deduped) on every paid order via new `src/lib/notify-admins.server.ts`; (b) tier×product checkout
+  matrix test (5 tiers × 3 real products) against the REAL `computeStoreOrderTotals`. `faecac0`.
+  EVIDENCE: 55 blast-radius tests green (17 matrix + 5 notify + existing). NOT DONE: nothing red.
+  NEXT: more store #16 polish + TestSprite checkout flow. STATE: in-main (webhook admin-ping reaches
+  admins on next Publish).
+- `2026-08-19 Claude` DID: prayer path-A (state-guarded JAKIM zone resolution) `4c97311`; #36 test-debt
+  fully closed 57→0 (2399 pass). EVIDENCE: full `vitest --project unit` green + 32-coord geo probe.
+  NOT DONE: nothing red left. NEXT: store backlog #16 + tier/checkout TestSprite. STATE: in-main (prayer
+  reaches customers on next Publish).
+
+---
+
+## ⚡ CURRENT STATE — 2026-08-19 (READ THIS BLOCK FIRST, it supersedes older sections)
+
+**Worktree:** `D:\app\ilwirsports2\_codex_work\join-hotfix` · branch `main` · push via `./team-push.sh "<msg>"`.
+Tree = 0 tsc errors. **PUBLISHED to prod + live-verified 2026-08-19 (pm):** owner clicked Publish;
+`GET /api/public/schema-smoke` → `ok:true` (profiles "permission denied" class GONE live), promo build
+live, `GET /api/public/firebase-config` → 200 with all 6 keys SET. Store fixes now reach customers.
+Fix commits (b00e40e→685397c: checkout=cart member discount + server-exact rounding, PRICING_CONSTITUTION,
+constitution v1.0.0, profiles `country` drop `643cb6e`, promo `supabaseAdmin` `685397c`) — all LIVE now.
+
+**#36 TEST-DEBT — FULLY CLOSED 2026-08-19 (57 failing → 0).** Full unit suite now **2399 passed / 0
+failed** (180 skipped = DB-gated + by-design). 9 commits (`79281af` → `4c97311`),
+each a REAL fix or a verified-intentional update (never blind green-ing):
+- stale guards: promo signature, PermissionDeniedView `useNavigate` mock, staff-lens `useAuth` gate,
+  play-page adsterra defaults, clubs `FeatureUnavailableExperience` rename, capacity `.eq().in()` chain.
+- source-guards → current source: i18n retry label, SWR skeleton cond, StickyActionBar (DRY extract),
+  `.leaflet-active` opt-out, debounce key, static-sheen motion policy, milestone toast anchored on invariant.
+- 28 snapshots regenerated (AvatarTier `ring-0` base + Arabic walkthrough i18n) — diff verified as
+  styling/translation ONLY, no structural regression.
+- **portability:** `scripts/validate-snapshot-names.mjs` → Node walk (was bash/find, Windows-broken); 3
+  DB-backed suites (qr-waitlist / session-unlock-matrix / unlock-predicate-e2e) now SKIP cleanly without
+  local Postgres (guarded the `describe.skip` collection-time `psql` calls).
+- ✅ **Pushed** `685397c..4c97311` (Claude, networked). Test/script-only + prayer-lib → safe, no Publish
+  needed for tests; the prayer-lib change reaches customers only on next Publish (owner gate).
+- **Prayer red tests — RESOLVED (see below). Zero red remain.**
+
+**🔴 #1 RULE FOR EVERY AGENT — GIT ≠ LIVE.** Pushing main does NOT reach customers. `ilwirsports.app`
+runs the last **Publish**ed Lovable build. Migrations are applied by hand by the owner. Every status MUST
+say "in main" vs "live for customers". If Lovable shows **"Try to fix" on profiles — DO NOT click it**.
+
+**STORE STATUS = ~90% built, LIVE.** Remaining 10% is OPERATIONAL, not build:
+1. **HitPay live keys** (#29, owner) — admin Payments HitPay control absent until keys set.
+2. **Publish 4-6 products + submit feeds + GSC/SEO run** (#13/#14/#15, owner ops).
+3. **#4 digital checkout**: correct + live; if XP Boost still asks shipping, set `product_kind='power_up'`
+   (admin data, not code).
+4. **amount/free-ship promo migration `20260818160000`** — owner applies in Lovable Cloud→SQL.
+
+**OPEN TASKS (tracked, cross-agent):**
+- **prayer JAKIM zone precision — ✅ DONE 2026-08-19 (path A: district/state-guard), commit `4c97311`.**
+  Root cause was naive nearest-centroid leaking across state borders (an inland Pahang point → Terengganu's
+  TRG03 at ~70km). Fixed exactly how the mainstream MY apps (waktusolat.my / official e-Solat) do it:
+  **detect the STATE by point-in-polygon over gazetted state boundaries, then take the nearest gazetted-zone
+  centroid WITHIN that state**, with a global-nearest fallback when the state can't be resolved (offshore /
+  simplified islands) so a MY venue never loses its zone. New data `src/lib/prayer-jakim-states.data.ts` = 16
+  state polygons simplified (~500m, ~22KB gz, holes preserved so KL/Putrajaya resolve over Selangor) from the
+  authoritative `mptwaktusolat/jakim.geojson`. ⚠ We deliberately do NOT reuse that source's per-district
+  `jakim_code` — it mis-maps Ipoh's Kinta district to PRK01 vs official e-Solat PRK02; we trust only its state
+  geometry and keep zone codes from the app's official-verified centroid list. **Verified against 32 coords**
+  (every state + FT split + contested inland point): Ipoh→PRK02, Bentong→PHG04, 4.5,102.5→PHG03,
+  Labuan→WLY02, Bangkok/Singapore→null — all correct. Global (non-MY) accuracy already handled by the
+  existing authority-plan (MUIS/Diyanet) + MWL/ISNA calc fallbacks. **Reaches live prayer times only on next
+  Publish (owner gate).** Tests: `prayer-reference` + `prayer-canonical` GREEN.
+
+**TestSprite (last live run 2026-08-19): 3 pass / 3 fail** (pre-publish). Re-run post-publish to confirm
+promo/digital now green. CLI: `export TESTSPRITE_API_KEY=$(grep -oE 'sk-user-[A-Za-z0-9_-]+' /c/Users/joo/.secrets_vault/testsprite.md|head -1)`;
+project `889b0e3a-12c8-45c0-8df1-c92072318442`; FE tests individually with `--target-url https://ilwirsports.app`.
+
+**GUARD TESTS (keep green):** `store-order-totals`, `profiles-column-grants`, `promo-code-service-role`.
+**Full suite:** `npx vitest run --project unit` — the plain `vitest run` is hijacked by the storybook
+browser workspace, ALWAYS pass `--project unit`.
+
+**DEPLOY-SCRIPT DECISION (Youssef asked):** an auto-publish-on-push headless bot is NOT recommended —
+it removes the safety gate (bad commit → instant to customers), needs stored creds + a fragile 24/7
+browser, and violates Git≠Live. KEEP publish as a deliberate owner gate; agents batch + verify, then
+flag "PUBLISH NOW". A publish-on-demand script the owner triggers is the only safe automation, worth it
+only later. Do not build the auto-on-push bot.
+
+**FCM:** path fully wired + fail-closed (`/api/public/firebase-config` → SW → `sendTestPushToSelf`).
+Green-light needs owner: prod FIREBASE_* env + service account, Publish, then Settings→Notifications
+enable + "Send test push to self" → `{ok:true,pushed>=1}`.
+
+---
+
+## 🗺️ WHOLE-APP — WHAT'S LEFT (consolidated snapshot, 2026-08-19) — the one list to resume from
+
+Compressed from the master ledger (`D:\yusuf\mh islam\ilwir\progress.txt`) + the last ~2 months of sessions.
+**Code is ~90% done across the app; the true remaining work is OPERATIONAL (owner-gated) + a short polish tail.**
+
+**A. OWNER-GATED (only Youssef can do — agents cannot; flag "DO NOW" when ready):**
+1. **Publish the app** — makes prayer path-A + admin sale-ping + any batched fix LIVE. (Everything in `main` waits on this.)
+2. **HitPay LIVE keys** (#29) — swap test→live in admin Payments; until then no real money moves.
+3. **Apply promo migration `20260818160000`** (amount/free-ship codes) in Lovable Cloud→SQL.
+4. **Publish 4–6 store products + submit catalog feeds + run GSC/SEO** (#13/#14/#15) — ops, not build.
+5. **FCM green-light** — set prod FIREBASE_* env + service account, Publish, then Send-test-push (`ok:true`).
+6. **Mass-email real users / cart-recovery send** — HARD GATE, explicit per-send approval only.
+
+**B. POLISH TAIL (agent-safe, verify-live, batch then flag Publish):**
+- Store #16 finish: sweep remaining PDP/cart edge cases; confirm every Supabase `.select()` projects the
+  fields the component reads (the "One×30" class of bug — mocked tests miss it, check live render).
+- TestSprite re-run of checkout→paid→admin-notify **after** next Publish (needs valid key from vault; owner-gated).
+- Tier-perk enforcement gap: ~18 perks advertised, enforced nowhere (3 fixed). Triage build-vs-delist per perk.
+- Deen tab: **LIVE to all users** — prayer times now e-Solat-exact. Marketing trigger only (no code left here).
+
+**C. MARKETING (always-on, runs while coding — see `AUTOMATION_DOCTRINE.md`):**
+- Scout every shipped feature (`ilwir-marketing-scout`) → go/no-go vs `memeory/memory/ILWIR_MARKETING_BRAIN.md`.
+- Prayer feature = NO-GO for video/Canva (backend, performative-faith risk); founder text post only, when posted.
+- Next video effort → next VISIBLE hero moment (Arena, tier unlock, prestige), not backend fixes.
+
+**D. KNOWN NON-TASKS (do NOT "fix" — already correct by design):**
+- RBAC fully built (6-role enum); `admin.security-findings.tsx` is intentionally localStorage/demo.
+- Standalone apparel intentionally archived (un-archiving = dupes). Auto-publish-on-push bot = rejected (Git≠Live).
+
+---
+
+## ⭐ NEXT SAFE SEQUENCE (any agent — incl. Codex/weaker models — start HERE)
+Do these in order. Each is self-contained; verify + commit + push after each.
+1. **Confirm sync:** `git -C D:\app\ilwirsports2\_codex_work\join-hotfix fetch origin && git log origin/main --oneline -5`.
+   The newest commit is the truth. `origin/main` HEAD as of 2026-08-14 pm ≈ `8ed41da`
+   (tree = **0 tsc errors**, verified). Recent: **full app-wide Sparkles→DiamondIcon purge DONE**
+   (126 files, `8ed41da`), team-push helper (`35898a5`), admin-store TABS crash fix, referral
+   pending-schema type shim. Human-only blocker: run the **3-criticals SQL**
+   (profiles PII revoke + chat-media policy drop + realtime_topic_authorized) from migration
+   `20260628035557` + the `20260814020000_referral_growth_loop` migration in Supabase SQL editor.
+2. **PENDING SQL — hand Youssef these to run in Lovable Cloud→SQL editor (he runs them, not you):**
+   - ✅ done: referral_events + grant_membership_days; video primary; celebration grant; jersey category.
+   - ⏳ **league_teams payment leak** (from migration 20260720170000 lines 194-287) — CRITICAL.
+   - ⏳ **profiles payout+phone REVOKE** (see §SECURITY) — CRITICAL PII.
+   - ⏳ **realtime_topic_authorized** + chat-media (rest of migration 20260628035557) — CRITICAL.
+3. **Push CONFIG** (Youssef): the 7 FIREBASE_* secrets incl. FIREBASE_SERVICE_ACCOUNT_JSON — unblocks ALL push + the referral notify.
+4. **Referral UI polish** (optional): a Profile "Invite & earn" card showing `ilwirsports.app/join?ref=<user_id>` + WhatsApp share whose message states the reward. Backend already built (redeemReferral/startTrial live).
+5. ✅ **DONE — sparkle→DiamondIcon purge** (126 files, `8ed41da`). DiamondIcon is now a `forwardRef`
+   lucide drop-in (accepts LucideProps, matches `LucideIcon` type in `icon={}` positions). Only leftover:
+   a `DiamondIcon as SparklesIcon` alias in `sessions.$sessionId.tsx` + `_tabs.sessions.tsx` (renders a
+   diamond correctly; rename the alias if you want zero "Sparkles" strings — cosmetic).
+6. **DESIGN pass** (needs the Browser pane displayed for screenshots) — VoiceOS-grade dark+light.
+7. **Per-event push audit** (only AFTER push config is live): host/session/player notifications actually fire.
+Full backlog + priorities: `D:\yusuf\mh islam\ilwir\progress.txt`.
+
+## 🤝 TEAM OF ONE — roster, capabilities, and the PUSH-RELAY PROTOCOL
+There is NO live model-to-model handoff. The team acts as one through **files**: git `origin/main`
+(code) + THIS guide (plan/method/ledger) + Claude memory + `00_Brain/AGENT_BUS.md` (async check-in/out).
+Open any agent pointed at `D:\app\ilwirsports2`, say "read AGENT_RESUME_GUIDE.md and continue" → it
+resumes from §NEXT SAFE SEQUENCE. No prior chat memory needed — everything durable is here + in git.
+
+### Roster (who's who + what each CAN do)
+| Agent | Seat / model | Edits files | Commits (local git) | **Pushes to GitHub** | Notes |
+|---|---|---|---|---|---|
+| **Claude Code** | Opus 4.8 / Sonnet 5 | ✅ | ✅ | ✅ **has network** | judgment-heavy: security, design, SQL. The default **pusher**. |
+| **Codex (root)** | GPT-5.6 Luna xhigh | ✅ | ✅ | ❌ **sandbox blocks :443** | fast mechanical work (purges, wiring). Commits locally, canNOT push. |
+| Codex Planner | Claude Fable-5 (was 4.8) | plan only | — | — | needs Claude CLI `/login` (Pro/Max) or it errors "not authenticated". |
+| Codex Advisor | GPT-5.6 Sol high | review only | — | — | approves/revises the plan. |
+| Youssef (human) | — | ✅ | ✅ | ✅ | runs SQL/secrets (agents can't), final call. |
+
+### ⚡ PUSH-RELAY PROTOCOL — how Codex's work reaches prod (PROVEN, use every time)
+Codex's sandbox blocks outbound `:443` (config `[windows] sandbox="elevated"`, no `network_access`),
+so `git push`/`git fetch` **fail inside Codex**. Do NOT wait on Codex to push. Instead:
+1. **Codex** (or any network-blocked agent): edit + `git commit` locally in `_codex_work/join-hotfix`
+   (commit works offline). If it can't even commit, just leave the working-tree edits — that's fine.
+2. **A networked agent** (Claude, or Youssef in a real terminal): `cd _codex_work/join-hotfix`,
+   `git fetch origin main`, verify the diff (typecheck + read-back), `git add`+`commit` any loose edits,
+   `git push origin main`. Lovable auto-deploys from `main`.
+3. Stamp the new HEAD in §NEXT SAFE SEQUENCE line + append a CHECK-OUT to `AGENT_BUS.md`.
+Evidence this works: 2026-08-14 Claude relayed Codex's commits `7375ca5`,`58c9906` and its uncommitted
+7-file gallery/sessions sparkle purge → pushed as `6db160f`. Codex never touched the network.
+
+**One-command push (any networked agent OR Youssef):** from `_codex_work/join-hotfix` run
+`./team-push.sh "msg"` (bash) or `.\team-push.ps1 "msg"` (PowerShell) — fetches, commits loose edits,
+pushes, never force-pushes. This is the easy button for the relay.
+
+**To let CODEX push DIRECTLY (Youssef applies — the harness blocks agents from editing ~/.codex):**
+add to `C:\Users\joo\.codex\config.toml`:
+```toml
+[sandbox_workspace_write]
+network_access = true
+```
+Verified against OpenAI docs. TWO caveats: (1) the Codex **App** sometimes ignores this (works in CLI) —
+GitHub issue #13373; (2) with network on, `git push` updates the remote then may error on the local
+tracking-ref — issue #21869 (push still reaches GitHub). Because of (1)+(2) and that it grants the sandbox
+outbound network, **the relay stays the guaranteed path**; direct-push is a convenience, not a dependency.
+
+**Collision rules:** one writer per file at a time; `git fetch` before starting; commit small + push
+often; never force-push; later agent rebases/merges, never clobbers. Weaker models: follow §0 (SQL rule),
+§2 (method), verify-live, no fake done. Youssef catches skipped work.
+
+### 📒 LIVE LEDGER — what each agent did / what's left / what's next (keep current)
+- **2026-08-14 (Claude, this session):** pushed `875eab2`(home-rail purge), `6db160f`(gallery/sessions
+  purge relay), fixed admin-store `TABS` crash (`09a1057`), cleared all 14 tsc errors→0 (`2ebbd3c`),
+  relayed Codex `7375ca5`+`58c9906`, wrote the 3-criticals SQL + referral migration for Youssef,
+  diagnosed + confirmed Claude-CLI auth (subscriptionType empty→`pro` after `/login`).
+- **2026-08-14 (Codex):** built Profile invite card + session-share privacy fix + gallery/sessions
+  sparkle purge (all relayed to prod by Claude). Planner seat was auth-blocked until `/login`.
+- **2026-08-14 (Claude, later):** built one-command push helper `team-push.sh/.ps1` (`35898a5`);
+  completed full app-wide Sparkles→DiamondIcon purge (126 files, `8ed41da`) via codemod + made
+  DiamondIcon a forwardRef lucide drop-in; 0 tsc errors throughout.
+- **LEFT:** VoiceOS design pass (dark+light, needs Browser pane); per-event push audit (after
+  FIREBASE_* secrets); the 3 human-only SQLs + secrets; optional `SparklesIcon` alias rename.
+- **NEXT:** §NEXT SAFE SEQUENCE step 6 (VoiceOS design pass).
+
+## 0) THE ONE RULE YOU MUST NOT FORGET — SQL / migrations
+
+**Lovable does NOT reliably apply repo migrations to the production database.** This single fact
+has caused ~90% of "built but dead in prod" bugs this whole project (store, notifications, venue
+badges, celebrations, grants). So for ANY DB change:
+
+1. **Commit the migration** to the repo (so it's codified) **AND**
+2. **Hand Youssef the exact SQL** to paste into **Lovable → Cloud → SQL editor** (he runs it; it
+   takes effect instantly on prod). He is fast at this — just give him a clean ```sql block.
+3. **Never assume a migration applied.** Verify: anon/authed probe, or ask him to run a `select`.
+4. After grants/policies: end with `NOTIFY pgrst, 'reload schema';`.
+
+**Symptom decoder:** `permission denied for table X` (42501) = missing GRANT (migration didn't
+reach prod → give the grant SQL). Empty rows but no error = missing/!wrong RLS policy.
+`service_role has BYPASSRLS but STILL needs a table GRANT` — dashboard-created tables often lack it.
+
+---
+
+## 1) WHERE THE CODE IS + HOW TO SHIP
+
+- **Git worktree (where commits happen):** `D:\app\ilwirsports2\_codex_work\join-hotfix`
+- **Branch:** `main`. **Remote:** GitHub `youssefelkilany44-rgb/ilwirsports-d9235bc6`.
+- **Workflow:** edit → `npx tsc --noEmit -p tsconfig.json` (typecheck, grep your files) →
+  `git add -A && git commit` → `git push origin main`. **Lovable auto-deploys `main`.**
+- **push ≠ deploy.** There's a rebuild lag (minutes). The live site serves the OLD bundle until
+  it rebuilds. **To beat the edge cache when verifying:** open a FRESH tab / add a `?fresh=<rand>`
+  query. The in-app preview pane caches hard — a brand-new preview_start tab gets the newest build.
+- Stack: TanStack Start + React 19 + Supabase (Lovable Cloud) + Cloudflare + Capacitor. Server
+  fns via `createServerFn({method}).middleware([requireSupabaseAuth]).handler(...)`; react-query.
+- Tailwind v4 oklch tokens in `src/styles.css` (dark default + `.light` day mode).
+
+---
+
+## 2) HOW I WORK (copy this method — it's why it's been reliable)
+
+**The loop, every task:**
+1. **Pick + REPORT skills** from BrainOS (Youssef wants skills named each turn). Coding=`ponytail`;
+   UI=`no-ai-slop`,`design-ui-designer`,`high-end-visual-design`,`taste`,`impeccable`; testing=
+   `webapp-testing`,`testing-reality-checker`; research=`study-first`; marketing=`marketing-conversion-ops`.
+2. **Study-first: measure/read before changing.** Trace the symptom to the failing STAGE, don't
+   patch blind. (`study-first` skill is deployed to all agent dirs — its "BUILDING USER-FACING
+   WORK" section has the role/membership test matrix + "study the winners" rule.)
+3. **Honest batches.** Big asks = multi-session programs; SAY so. No fake "done", no silent scope cut.
+4. **Verify LIVE with evidence** (fresh tab). Prove it. Then commit SMALL, push, report.
+5. **Save to memory** (see §6) so the next agent resumes cold.
+6. **Standing rules:** obsidian/gold/emerald premium (Nike/Apple), reduced-motion safe, no clutter,
+   **awrah rule** (full compression tights covering knees in every generative sports visual),
+   HitPay stays SANDBOX until Youssef says, never message the Lovable agent without per-turn auth,
+   never enter passwords / create accounts (hard limit — so authed-role live testing needs Youssef).
+
+**How to verify WITHOUT screenshots (no-vision agents):**
+- `get_page_text` / `read_page` (DOM) → check text/structure rendered.
+- `javascript_tool`: `document.body.innerText` regex; `performance.getEntriesByType('navigation'/'resource')`
+  for speed; `fetch(url,{method:'HEAD'})` for asset 200/404; `read_console_messages onlyErrors`
+  + `read_network_requests` for 401/500. This is how I found the shadow bug + the 9.5MB images +
+  the guest 401s — all without a single screenshot.
+
+---
+
+## 3) STATE — SHIPPED THIS PROGRAM (do NOT rebuild; all on `main`, typecheck-clean)
+
+Guest checkout un-shadowed (checkout.tsx needed `<Outlet/>`) · welcoming checkout copy ("joining
+ILWIR", not "guest/no account") · membership guest→login guard (was raw 401 dump) · back-arrow
+dead-end fix (`src/lib/safe-back.ts` `goBackOr`) · guest-401 gating (getProductExtras is auth-only)
+· compete empty states guide · **leagues animated explainer** (`components/compete/LeagueSeasonExplainer.tsx`)
+· **verified-buyer reviews** (`lib/store-reviews.functions.ts` + PDP composer; gated on fulfilled
+order, NO fake reviews) · **WebP images on PDP** (`<picture>` webp+png fallback; 9.5MB→~1.2MB) ·
+sticky buy bar visible on desktop (IntersectionObserver) · trust-row de-slop (Sparkle→meaningful
+icons) · **1.37MB looping home-kit film** (ffmpeg 21.7MB→1.37MB) · celebration poller backoff ·
+store video cover falls back to product image (no black). **Verified LIVE:** guest checkout renders
+form+HitPay; leagues explainer; store recovered.
+
+**DONE via SQL (Youssef ran):** video wired (`primary_media='video'`); celebration grant+policy.
+
+---
+
+## 4) WHAT'S LEFT — priority order (pick up here)
+
+1. **🎨 DESIGN PASS (Youssef's #1)** — VoiceOS-grade (voiceos.com: near-black minimalist, huge type,
+   whitespace, depth used ONCE tastefully, high-contrast pill CTAs). Apply to DARK **and** LIGHT.
+   Kill remaining slop. **BLOCKED for no-vision agents / when the preview pane isn't displayed** —
+   needs screenshots to iterate safely. If you can't see, DON'T blind-edit design (that makes slop).
+   Skills: `no-ai-slop`,`design-ui-designer`,`high-end-visual-design`,`impeccable`,`taste`.
+2. **App-wide Sparkle purge** — decorative `Sparkle`/`Sparkles` in **139 .tsx files** = AI-slop.
+   Replace with MEANINGFUL icons (not a new decorative icon everywhere). Did PDP trust row. Top
+   offenders: sessions_.$sessionId.payments, sessions.new, VenuePickerSheet, onboarding, gallery.
+3. **⚡ "a" TTFB** — live PDP TTFB ~2.6s (warm) + cold-start; images WERE 9.5MB (fixed on PDP, NOT
+   on store cards — `SmartImage` still serves PNG; wrapping it in `<picture>` is risky, it's app-wide
+   + ref-forwarding + gallery signed-URLs → measure first). Profile `getProduct`'s heavy embeds.
+4. **🔴 SECURITY criticals (from Lovable scan 2026-08-13) — fix CAREFULLY (don't break standings):**
+   - **CRITICAL: `league_teams` payment leak — FIX READY, awaiting Youssef to run the SQL (2026-08-13).**
+     The correct fix already exists in committed migration `20260720170000_flex_matches_and_league_team_privacy.sql`
+     (drops `USING(true)`, adds `captain reads own` SELECT, `list_public_league_teams()` SECURITY-DEFINER
+     RPC returning ONLY safe cols, guard-update trigger) — it just never reached prod. VERIFIED by code
+     trace it won't break standings: public reads already use the RPC (`lib/public-league-teams.ts`),
+     organizer/admin management uses the surviving `organizer manages` FOR-ALL policy, captains read own.
+     The exact SQL block to run is in the chat / re-extract from that migration (lines 194-287) + `NOTIFY
+     pgrst,'reload schema';`. After running: open a standings page, confirm teams still list. Spot-check
+     `staff-surfaces.functions.ts:122` league_teams read (staff-not-admin) — route via RPC if it goes empty.
+   - **WARNING: session share-card endpoints** (`/api/public/og/session/$id`, `/join/$slug`) return
+     title/venue/time/headcount for private/unlisted/club-only sessions to anyone with the ID/slug —
+     add a visibility check.
+   - Ignored-but-real (Youssef ignored, revisit): payment receipt files accessible by user-ID;
+     any authed user can subscribe to any Realtime topic; private gallery files downloadable by URL.
+5. **Guest checkout full chain** — form renders live; a real sandbox submit (createGuestOrder→HitPay)
+   not yet exercised (creates a real order row; do only with Youssef's OK).
+6. **Admin "Shopify/Shopee" pass + one-link importer** (Kopy/PagePilot-style) — NOT built. Admin store
+   11-tab maze already grouped (`admin.store.tsx` Catalog/Storefront/Publish/Insights/Config). Deeper
+   admin needs Youssef's login (I can't auth) → code-audit only from me.
+7. **Membership growth (ledger I2) — RECHECKED 2026-08-13:** ✅ ALREADY BUILT: 3D tilt tier cards
+   (`<TiltCard>` in membership.tsx), Barakah Fund block, price-reframe, inheritance lines, perk deltas,
+   guest→login guard. ❌ NOT built (all need DB migration + HitPay + auth to verify — do as a focused
+   build, give Youssef the migration SQL): **7-day ILWIR+ trial** (no trial columns on membership
+   table — only unrelated arena_pro_trial), **founding-100 locked price** (needs a real member count —
+   no fake scarcity), **gift memberships**, usage-driven upgrade nudges. `get_active_membership_tier`
+   RPC is the membership seam — do NOT casually change it; trial must slot in via that seam.
+8. **Flying-cart 3D animation** — Youssef calls current one "rubbish thrown anywhere". Fires only on
+   authed add-to-cart (guest Buy-now navigates to checkout). Needs a logged-in session + visual
+   iteration to refine (tie to cart open/close, tone down). Don't blind-tweak.
+9. **Reviews UGC** — submission built; fills as real buyers purchase. Product copy rewrite (Youssef
+   sent rich "Muhammad FC 2026 Home Kit — Obsidian Elite Edition" copy) → structure into PDP sections
+   + short display title; apply via admin/SQL.
+10. **Marketing + Canva (STANDING, run alongside coding):** canonical Marketing Brain at
+    `D:\app\ilwirsports2\memeory\memory\ILWIR_MARKETING_BRAIN.md`. Expand video packs V09–V17 to full
+    template, produce Canva assets (connector LIVE), build-in-public devlogs. Awrah rule on ALL visuals.
+11. **AdSense:** approved, Auto ads ON (Youssef toggled) → ads warming up. ads.txt correct. No code
+    blocker. TTFB/page-speed helps AdSense + SEO (#1 in Malaysia goal).
+
+### 🔔 PUSH NOTIFICATIONS — SCAN VERDICT (2026-08-14): code complete, likely CONFIG
+notifyUsers (`lib/notify.server.ts`) → sendFcmMessage (`fcm.server.ts`) → reads `fcm_tokens` → FCM.
+Client `fcm.ts` has full SW(`/firebase-messaging-sw.js`, exists)+getToken+VAPID. Dispatch route
+`api.public.push-dispatch.ts` old 401 ALREADY FIXED (cron-secret Bearer). So "push broken" ≈ prod
+CONFIG, not code. CHECK (founder): Lovable Cloud→Secrets has all 7 — FIREBASE_API_KEY, _AUTH_DOMAIN,
+_PROJECT_ID, _MESSAGING_SENDER_ID, _APP_ID, _VAPID_PUBLIC_KEY, and **FIREBASE_SERVICE_ACCOUNT_JSON**
+(the server sender — missing = nothing delivers). Then /admin/push diagnostics (token counts+config),
+pg_cron dispatch job + CRON_SECRET, and on-device permission→fcm_tokens row→push-test. Fix config FIRST
+(unblocks ALL push incl. referral notify), THEN audit per-event wiring (host/session/player) with push live.
+
+### 🚀 GROWTH REFERRAL LOOP — BACKEND BUILT 2026-08-14 (commit 0aa5583); UI wiring left
+BUILT: migration `20260814020000_referral_growth_loop.sql` (referral_events UNIQUE(referee_id) → never
+double-counts; grant_membership_days RPC atomic extend) + `lib/referral.functions.ts` (startTrial one-
+time 7d guarded; redeemReferral idempotent — grants referee 7d trial + referrer milestone ladder 1→+7d,
+3→+30d, 5→+14d, 10→+30d pro — then notifyUsers 'referrals'=push+email+in-app, wrapped so notify failure
+can't undo the referral). Trial = a memberships row (tier=plus,+7d); seam unchanged. **Founder must run
+the migration SQL (in chat).** LEFT (UI, needs auth-flow verify): capture `?ref=<referrer_uuid>` on
+`/join` → localStorage → call `redeemReferral` after signup; "Start free trial" button → `startTrial`;
+onboarding invite step (WhatsApp share, reward stated in message). Link = `?ref=<user_id>` (ILW-XXXXX is
+one-way display-only, not reversible → use uuid in link).
+
+### 🚀 GROWTH REFERRAL LOOP — SPEC (2026-08-14, research-backed)
+Goal: first 1,000 users fast via a double-sided trial referral. Ties into the (unbuilt) 7-day trial.
+- **Reuse the ILW-XXXXX branded ID as the referral code** (already unique per user; see [[ilwir-branded-ids]]).
+  The EXISTING invite system (`invite-tokens.*`) is SESSION-scoped — do NOT overload it; this is a
+  separate signup loop.
+- **Double-sided:** friend signs up via `?ref=ILW-XXXXX` → friend gets 7-day ILWIR+ trial. Referrer
+  earns via a **milestone ladder** (goal-gradient beats flat): 1 join→+7d, 3→+1mo, 5→Founding badge/
+  locked price, 10→Pro month. Cap the LADDER, never the link (unlimited share = viral).
+- **Placement:** one new onboarding step ("Invite 3, unlock a free month") + WhatsApp share (MY is
+  WhatsApp-first) whose message STATES THE REWARD (AMA research: disclosing referrer reward lifts
+  referring+acceptance+conversion). Plus a permanent Profile "Invite & earn" card.
+- **Psychology:** community-framed ("bring your brothers, grow the game" — identity/self-signaling for
+  a no-ego Muslim movement), reciprocity, social proof (SmartSessionCard already shows friends playing),
+  founding-100 scarcity as urgency. NOT transactional/cash.
+- **Build = DB (referral_events + trial columns) + signup capture + reward grant via get_active_membership_tier
+  seam + onboarding UI.** Give Youssef the migration SQL; test trial+grant in sandbox. Sources:
+  viralwait, viral-loops, ama.org (disclose reward), applaunchpartners (onboarding), growsurf (psychology).
+- **Canva carousel:** add a referral slide ("Invite 3, get a free month") with reward stated on-slide +
+  milestone visual + "bring your squad" line; keep awrah + brand locks.
+
+**Full master ledger (A–N, owner-level):** `D:\yusuf\mh islam\ilwir\progress.txt` (==`plan progress
+claudes.txt`). Priority order + locked decisions (do-not-rebuild) are in there. Read it, don't re-derive.
+
+---
+
+## 5) NEW PRODUCTS (Youssef is adding more) — reusable recipe
+
+For each product, the storefront card + PDP auto-play a looping video when you set **3 fields**:
+`primary_media='video'`, `video_url`, `video_poster_url`. **Compress every film first** (ffmpeg is
+installed): `ffmpeg -y -i IN.mp4 -an -vf "scale='min(1080,iw)':-2" -c:v libx264 -crf 30 -preset
+veryfast -movflags +faststart public/store/<slug>/film.mp4` + a poster webp. Put assets in
+`public/store/<slug>/`. Ship PNG **and** WebP for images (WebP served via `<picture>`).
+
+---
+
+## 6) MEMORY + DOCS (the brain — read before acting)
+
+- **Claude auto-memory:** `C:\Users\joo\.claude\projects\C--Users-joo-Downloads-New-folder\memory\`
+  — key files: `ilwir-store-finish-program.md` (full store/session state), `feedback-skills-batch-workflow.md`
+  (the working method), `ilwir-open-threads-2026-08-12.md`, `ilwir-master-ledger.md`, `MEMORY.md` (index).
+- **Master ledger:** `D:\yusuf\mh islam\ilwir\progress.txt`.
+- **Marketing Brain:** `D:\app\ilwirsports2\memeory\memory\ILWIR_MARKETING_BRAIN.md`.
+- **BrainOS query (0-token, cheap):** `& "$env:USERPROFILE\.claude\hooks\brain.ps1" "<query>" -Files`
+  or MCP `brain_search`. Search before asking Youssef to repeat himself.
+- **Locked decisions (NEVER rebuild):** ILWIR meaning + 5 pillars; obsidian/gold/emerald; tier system
+  (Free graphite / ILWIR+ emerald / Pro 3-stop / Elite gold+crown); XP engine as-is (boosts additive);
+  HitPay-only platform payments; membership ≠ entry fee; never show "Kotam" (use "Honours"); QR trust
+  (no QR no points); don't disable RLS / no broad USING(true); every admin mutation needs server-side auth.
+
+---
+
+## 7) OPEN SQL (give Youssef these blocks when relevant; he runs them in Cloud→SQL editor)
+
+- ✅ Video primary + celebration grant — DONE (2026-08-13).
+- ⏳ **league_teams payment leak (CRITICAL)** — draft carefully (see §4.4); test standings after.
+- Pattern for any future grant fix:
+  `GRANT SELECT ON public.<table> TO authenticated; ALTER TABLE ... ENABLE ROW LEVEL SECURITY;
+  CREATE POLICY "<name>" ON public.<table> FOR SELECT TO authenticated USING (<owner check>);
+  NOTIFY pgrst, 'reload schema';`
+
+---
+
+**Bottom line for the next agent:** verify live (fresh tab, DOM/JS probes if no vision), fix the
+STAGE not the symptom, commit small + push, give Youssef SQL for any DB change, name your skills,
+never fake done. Youssef catches skipped work. Start at §4.
