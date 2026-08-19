@@ -97,7 +97,9 @@ ROLLBACK;
 }
 
 d("QR free-waitlist timing overlap (DB-backed)", () => {
-  const snaps = runTimingMatrix();
+  // describe.skip still RUNS this callback at collection; guard the psql call so
+  // it doesn't ENOENT on machines without a local Postgres (the `it`s are skipped).
+  const snaps = HAS_DB ? runTimingMatrix() : [];
 
   it("captured every transition tick", () => {
     expect(snaps.map((s) => s.tick)).toEqual([

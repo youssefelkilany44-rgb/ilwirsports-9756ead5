@@ -141,7 +141,7 @@ BEGIN
 type Sample = { label: string; qr: boolean; chat: boolean };
 
 function runConcurrencySweep(iterations: number): Sample[] {
-  const [host, participant] = pickIds(2);
+  const [host, participant] = HAS_DB ? pickIds(2) : ["", ""];
   const scenarios = buildExtendedMatrix();
   const samples: Sample[] = [];
   for (let i = 0; i < iterations; i++) {
@@ -170,7 +170,9 @@ ROLLBACK;
 
 d("[1] concurrent approval + polling — QR/chat parity invariant", () => {
   const ITERATIONS = 8;
-  const samples = runConcurrencySweep(ITERATIONS);
+  // describe.skip still runs this callback at collection — guard psql calls so
+  // they don't ENOENT without a local Postgres (the `it`s are skipped anyway).
+  const samples = HAS_DB ? runConcurrencySweep(ITERATIONS) : [];
 
   it(`collected samples across ${ITERATIONS} shuffled iterations`, () => {
     expect(samples.length).toBeGreaterThanOrEqual(ITERATIONS * 14);
@@ -210,7 +212,7 @@ d("[1] concurrent approval + polling — QR/chat parity invariant", () => {
 type ChatProbe = { label: string; qr: boolean; chat_insert_ok: boolean; expected: boolean };
 
 function runChatInsertMatrix(): ChatProbe[] {
-  const [host, participant] = pickIds(2);
+  const [host, participant] = HAS_DB ? pickIds(2) : ["", ""];
   const scenarios = buildExtendedMatrix();
   // The session_chat_messages INSERT policy WITH CHECK is exactly:
   //   user_id = auth.uid()
@@ -250,7 +252,7 @@ ROLLBACK;
 }
 
 d("[2] chat INSERT under participant identity matches QR unlock", () => {
-  const probes = runChatInsertMatrix();
+  const probes = HAS_DB ? runChatInsertMatrix() : [];
 
   it("probed every matrix scenario", () => {
     expect(probes.map((p) => p.label).sort()).toEqual(
@@ -284,7 +286,7 @@ type ScanProbe = {
 };
 
 function runScanMatrix(): ScanProbe[] {
-  const [host, participant] = pickIds(2);
+  const [host, participant] = HAS_DB ? pickIds(2) : ["", ""];
   const scenarios = buildExtendedMatrix();
   const raises = scenarios
     .map((s) => {
@@ -321,7 +323,7 @@ ROLLBACK;
 }
 
 d("[3] scanAttendance unlock vs chat unlock parity", () => {
-  const probes = runScanMatrix();
+  const probes = HAS_DB ? runScanMatrix() : [];
 
   it("probed every matrix scenario", () => {
     expect(probes.map((p) => p.label).sort()).toEqual(
@@ -361,7 +363,7 @@ d("[3] scanAttendance unlock vs chat unlock parity", () => {
 //    transaction; result must be deterministic (no flapping).
 // ---------------------------------------------------------------------------
 d("[4] extended matrix — repeated unlock attempts stay consistent", () => {
-  const [host, participant] = pickIds(2);
+  const [host, participant] = HAS_DB ? pickIds(2) : ["", ""];
   const scenarios = buildExtendedMatrix();
   const RESAMPLES = 5;
   const raises = scenarios
@@ -380,7 +382,7 @@ d("[4] extended matrix — repeated unlock attempts stay consistent", () => {
 END $$;
 ROLLBACK;
 `;
-  const merged = psql(sql);
+  const merged = HAS_DB ? psql(sql) : "";
   const rows: { label: string; rep: number; qr: boolean; chat: boolean }[] = [];
   for (const line of merged.split("\n")) {
     const m = line.match(/REP=([a-z_]+)\|(\d+)\|([tf])\|([tf])/);

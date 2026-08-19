@@ -157,7 +157,9 @@ ROLLBACK;
 }
 
 d("session unlock matrix (DB-backed)", () => {
-  const rows = runMatrix();
+  // describe.skip still runs this callback at collection; guard the psql call so
+  // it doesn't ENOENT without a local Postgres (the `it`s are skipped anyway).
+  const rows = HAS_DB ? runMatrix() : [];
 
   it("seeded all matrix scenarios", () => {
     expect(rows.map((r) => r.scenario).sort()).toEqual([...SCENARIOS].sort());
