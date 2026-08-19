@@ -62,7 +62,12 @@ export const getAiRecommendations = createServerFn({ method: "POST" })
 
     // Pull recent user signals (last 20 joined + viewed) for personalization.
     const [profileRes, joinedRes, viewedRes, prefsRes] = await Promise.all([
-      supabase.from("profiles").select("display_name,city,country").eq("id", userId).maybeSingle(),
+      // `country` is REVOKED from the authenticated role on profiles (migration
+      // 20260815072840). Selecting it made Postgres reject the WHOLE query
+      // ("permission denied for table profiles"), which also dropped display_name
+      // + city and logged an error on every signed-in recs call. City is the
+      // location signal the model actually uses; country stays server-only.
+      supabase.from("profiles").select("display_name,city").eq("id", userId).maybeSingle(),
       supabase
         .from("session_participants")
         .select("sessions(title,start_at,sports(name))")
@@ -107,7 +112,7 @@ The "reason" must be one short, human-toned sentence (max 90 chars), no emojis. 
 
     const userPayload = {
       now_iso: new Date().toISOString(),
-      profile: { city: profile.city, country: profile.country },
+      profile: { city: profile.city },
       preferences: prefs,
       recently_joined: recentJoined,
       recently_viewed: recentViewed,
