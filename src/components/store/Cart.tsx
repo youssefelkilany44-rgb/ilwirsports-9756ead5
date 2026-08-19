@@ -26,7 +26,7 @@ import {
   memberDiscountPct,
   formatPriceCents,
   eliteGetsFreeShipping,
-  memberSavingsForCart,
+  computeStoreOrderTotals,
 } from "@/lib/store-pricing";
 import { TIER_LABEL } from "@/lib/membership-perks";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
@@ -234,18 +234,19 @@ export function Cart({ source, mode }: CartProps) {
   const gwpState = computeGwpState(data?.subtotal_cents ?? 0, offers.data?.gwp ?? null);
   const volumeState = computeVolumeDiscount(cartLinesForOffers, offers.data?.tiers ?? []);
 
-  // Member (Pro/Elite) savings — computed ONCE via the shared, unit-tested
-  // helper that faithfully mirrors the `orders_recompute_totals` trigger. The
-  // same `memberSavedCents` feeds BOTH the savings row and the Total below, so
-  // they can never diverge again (the old bug: the −MYR row showed but the
-  // Total ignored it).
-  const { memberSavedCents } = memberSavingsForCart(
-    data?.subtotal_cents ?? 0,
-    data?.bundle_discount ?? 0,
-    data?.signup_discount ?? 0,
-    volumeState.discount_cents,
+  // Member (Pro/Elite) savings — computed via `computeStoreOrderTotals`, the
+  // SAME function the Checkout summary uses, which mirrors the
+  // `orders_recompute_totals` trigger EXACTLY (round(fixed × pct), not the
+  // off-by-one `fixed − round(fixed × (1−pct))` path). Cart == Checkout == server
+  // by construction now — one function, one rounding rule. The same value feeds
+  // BOTH the savings row and the Total below, so they can never diverge.
+  const memberSavedCents = computeStoreOrderTotals({
+    subtotalCents: data?.subtotal_cents ?? 0,
+    bundleCents: data?.bundle_discount ?? 0,
+    signupCents: data?.signup_discount ?? 0,
+    volumeCents: volumeState.discount_cents,
     tier,
-  );
+  }).percentDiscountCents;
 
   const updateMut = useMutation({
     mutationFn: async (v: { id: string; quantity: number }) => {

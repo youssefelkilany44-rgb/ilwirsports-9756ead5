@@ -120,4 +120,27 @@ describe("computeStoreOrderTotals — mirrors the server trigger", () => {
     expect(t.shippingCents).toBe(0);
     expect(t.totalCents).toBe(30000);
   });
+
+  // The exact screenshot Youssef reported: Home Kit RM79 + RM10 shipping, Pro.
+  // Cart AND Checkout now derive this from THIS function, so both read RM85.05.
+  it("screenshot case: Home Kit RM79 + RM10 ship, Pro → RM85.05", () => {
+    const t = computeStoreOrderTotals({
+      subtotalCents: 7900,
+      baseShippingCents: 1000,
+      tier: "pro",
+    });
+    expect(t.percentDiscountCents).toBe(395); // 5% of 7900
+    expect(t.shippingCents).toBe(1000); // Pro is not elite — shipping stays
+    expect(t.totalCents).toBe(8505); // 79.00 − 3.95 + 10.00 = RM85.05
+    expect(t.effectiveSource).toBe("member");
+  });
+
+  // Server-exactness of rounding. The cart previously used
+  // memberSavingsForCart = fixed − round(fixed × (1 − pct/100)), which is
+  // off-by-one from the trigger's round(fixed × pct/100) on half-cent edges.
+  // This pins the cart onto the server's rule (RM19.90 Pro → 100¢, not 99¢).
+  it("member discount is server-exact round(fixed × pct), no off-by-one", () => {
+    const t = computeStoreOrderTotals({ subtotalCents: 1990, tier: "pro" });
+    expect(t.percentDiscountCents).toBe(100); // round(1990 × 0.05) = round(99.5) = 100
+  });
 });
