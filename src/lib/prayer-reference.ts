@@ -19,6 +19,8 @@
  * IANA timezone must come from the upstream authority response.
  */
 
+import { JAKIM_STATE_POLYGONS } from "./prayer-jakim-states.data";
+
 export type PrayerReferenceState =
   | "official_zone_reference"
   | "authority_calculated_reference"
@@ -192,9 +194,20 @@ export function localDateInTz(d: Date, tz: string): string {
 // Zone codes are the official JAKIM e-Solat codes documented at
 // https://www.e-solat.gov.my/ (used as the `zone` query parameter of the
 // public takwimsolat endpoint). Each zone has a representative CENTROID
-// (lat/lng) of its main gazetted area; resolveJakimZone picks the NEAREST
-// centroid so every Malaysian coordinate maps to a real gazetted zone
-// (no more null → silently calculated).
+// (lat/lng) of its main gazetted area.
+//
+// resolveJakimZone maps a coordinate → zone in two steps, mirroring how the
+// mainstream Malaysian prayer apps (waktusolat.my, the official e-Solat map)
+// resolve GPS: first find which STATE the point is in (point-in-polygon over
+// gazetted state boundaries — see prayer-jakim-states.data.ts), then pick the
+// nearest zone centroid WITHIN that state. That state guard is what stops a
+// naive nearest-centroid from leaking across a state border (e.g. an inland
+// Pahang point being handed a Terengganu zone). If the state can't be resolved
+// (offshore rounding, a tiny federal-territory island simplified away), we
+// fall back to a global nearest-centroid so a Malaysian venue never silently
+// loses its official zone. Outside Malaysia (or inside the Singapore geofence)
+// we return null and the caller uses a calculated reference — we never guess a
+// JAKIM zone for a non-Malaysian coordinate.
 
 export type JakimZone = { code: string; name: string };
 
@@ -363,24 +376,110 @@ function haversineKm(aLat: number, aLng: number, bLat: number, bLng: number): nu
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
 }
 
+// ── State-guarded zone resolution ──────────────────────────────────────
+//
+// Maps a detected state code (from JAKIM_STATE_POLYGONS) to the JAKIM zone
+// code prefix that belongs to it. Federal territories split: Kuala Lumpur
+// (KUL) and Putrajaya (PJY) share WLY01; Labuan (LBN) is WLY02. Negeri
+// Sembilan's state code is NSN but its zone codes are prefixed NGS. Every
+// other state shares its prefix with its zone codes (JHR → JHR0x, etc).
+const STATE_TO_ZONE_PREFIX: Record<string, string> = {
+  JHR: "JHR",
+  KDH: "KDH",
+  KTN: "KTN",
+  MLK: "MLK",
+  NSN: "NGS",
+  PHG: "PHG",
+  PRK: "PRK",
+  PLS: "PLS",
+  PNG: "PNG",
+  SBH: "SBH",
+  SWK: "SWK",
+  SGR: "SGR",
+  TRG: "TRG",
+  KUL: "WLY01",
+  PJY: "WLY01",
+  LBN: "WLY02",
+};
+
+/** Ray-casting point-in-ring. `ring` is [[lng, lat], …]. */
+function pointInRing(lng: number, lat: number, ring: number[][]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0];
+    const yi = ring[i][1];
+    const xj = ring[j][0];
+    const yj = ring[j][1];
+    const hit = yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi;
+    if (hit) inside = !inside;
+  }
+  return inside;
+}
+
+/** Inside the outer ring AND not inside any hole ring (rings[1..]). */
+function pointInPolygonWithHoles(lng: number, lat: number, rings: number[][][]): boolean {
+  if (!rings.length || !pointInRing(lng, lat, rings[0])) return false;
+  for (let k = 1; k < rings.length; k++) {
+    if (pointInRing(lng, lat, rings[k])) return false;
+  }
+  return true;
+}
+
 /**
- * Returns the JAKIM zone whose CENTROID is nearest to the coordinate,
- * or null when the coordinate is outside Malaysia's national bbox (or
- * inside the Singapore exclusion). Every Malaysian venue now maps to a
- * real gazetted zone — no more silent nulls.
+ * Detect which Malaysian state (DOSM/e-Solat code, e.g. "PHG", "KUL") a
+ * coordinate falls in, using the simplified gazetted state boundaries.
+ * Returns null when the point is in no state polygon (outside Malaysia, or an
+ * offshore/border point lost to boundary simplification). Enclave federal
+ * territories (KL/Putrajaya) win over the surrounding state because the state
+ * polygons carry them as holes in Selangor.
  */
-export function resolveJakimZone(lat: number, lng: number): JakimZone | null {
-  if (!isInMalaysia(lat, lng)) return null;
+export function resolveMalaysianState(lat: number, lng: number): string | null {
+  for (const st of JAKIM_STATE_POLYGONS) {
+    for (const poly of st.g) {
+      if (pointInPolygonWithHoles(lng, lat, poly)) return st.s;
+    }
+  }
+  return null;
+}
+
+/** Nearest zone centroid within a candidate pool. */
+function nearestZone(lat: number, lng: number, pool: ZoneEntry[]): { zone: ZoneEntry; distanceKm: number } | null {
   let best: ZoneEntry | null = null;
   let bestDist = Infinity;
-  for (const z of JAKIM_ZONES) {
+  for (const z of pool) {
     const d = haversineKm(lat, lng, z.lat, z.lng);
     if (d < bestDist) {
       bestDist = d;
       best = z;
     }
   }
-  return best ? { code: best.code, name: best.name } : null;
+  return best ? { zone: best, distanceKm: bestDist } : null;
+}
+
+/** Zones filtered to the point's state, or the full list when the state is
+ * unknown (the global-nearest fallback). */
+function candidateZonesFor(state: string | null): ZoneEntry[] {
+  const prefix = state ? STATE_TO_ZONE_PREFIX[state] : undefined;
+  if (!prefix) return JAKIM_ZONES;
+  const pool = JAKIM_ZONES.filter((z) => z.code.startsWith(prefix));
+  return pool.length ? pool : JAKIM_ZONES;
+}
+
+/**
+ * Returns the JAKIM zone for a coordinate, or null when the coordinate is
+ * outside Malaysia's national bbox (or inside the Singapore exclusion).
+ *
+ * Precision comes from the state guard: we resolve the state by polygon, then
+ * take the nearest gazetted-zone centroid within that state — so an inland
+ * Pahang venue can never be handed a Terengganu zone. When the state can't be
+ * resolved we fall back to a global nearest-centroid, so a Malaysian venue
+ * always maps to a real gazetted zone (no silent nulls inside Malaysia).
+ */
+export function resolveJakimZone(lat: number, lng: number): JakimZone | null {
+  if (!isInMalaysia(lat, lng)) return null;
+  const state = resolveMalaysianState(lat, lng);
+  const hit = nearestZone(lat, lng, candidateZonesFor(state));
+  return hit ? { code: hit.zone.code, name: hit.zone.name } : null;
 }
 
 /** Detailed zone resolution used by the debug panel + dev verifier. */
@@ -392,24 +491,32 @@ export function resolveJakimZoneDetailed(
   distanceKm: number | null;
   inMalaysia: boolean;
   inSingapore: boolean;
+  state: string | null;
+  stateGuarded: boolean;
 } {
   const inSg = isLikelySingapore(lat, lng);
   const inMy = isInMalaysia(lat, lng);
-  if (!inMy) return { zone: null, distanceKm: null, inMalaysia: false, inSingapore: inSg };
-  let best: ZoneEntry | null = null;
-  let bestDist = Infinity;
-  for (const z of JAKIM_ZONES) {
-    const d = haversineKm(lat, lng, z.lat, z.lng);
-    if (d < bestDist) {
-      bestDist = d;
-      best = z;
-    }
+  if (!inMy) {
+    return {
+      zone: null,
+      distanceKm: null,
+      inMalaysia: false,
+      inSingapore: inSg,
+      state: null,
+      stateGuarded: false,
+    };
   }
+  const state = resolveMalaysianState(lat, lng);
+  const hit = nearestZone(lat, lng, candidateZonesFor(state));
   return {
-    zone: best ? { code: best.code, name: best.name } : null,
-    distanceKm: best ? bestDist : null,
+    zone: hit ? { code: hit.zone.code, name: hit.zone.name } : null,
+    distanceKm: hit ? hit.distanceKm : null,
     inMalaysia: true,
     inSingapore: inSg,
+    state,
+    // true when the state guard narrowed the candidate pool; false when we
+    // fell back to a global nearest-centroid (state undetected).
+    stateGuarded: state != null && STATE_TO_ZONE_PREFIX[state] != null,
   };
 }
 

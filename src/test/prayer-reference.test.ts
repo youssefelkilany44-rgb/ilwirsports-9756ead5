@@ -8,6 +8,7 @@ import {
   parseJakimRowDate,
   resolveDiyanetDistrict,
   resolveJakimZone,
+  resolveMalaysianState,
   resolvePrayerMethod,
   selectJakimRowForDate,
 } from "@/lib/prayer-reference";
@@ -56,13 +57,35 @@ describe("resolveJakimZone — coordinate boxes", () => {
   it("resolves Kota Kinabalu to SBH07", () => {
     expect(resolveJakimZone(5.9804, 116.0735)?.code).toBe("SBH07");
   });
-  it("in-state Pahang coord OUTSIDE metro tiles → null (state fallback removed)", () => {
-    // Post-correction: broad state/country fallback boxes were removed
-    // because a state-level box does NOT prove a specific JAKIM gazetted
-    // zone. Unmapped coordinates now return null and the composer falls
-    // back to a calculated reference — never a fabricated official zone.
-    const z = resolveJakimZone(4.5, 102.5);
-    expect(z).toBeNull();
+  it("inland Pahang coord resolves to its true state zone, NOT a cross-state leak", () => {
+    // 4.5,102.5 is inland Pahang (Jerantut district — verified by
+    // point-in-polygon against the authoritative JAKIM district geojson). A
+    // naive nearest-centroid handed this point Terengganu's TRG03 (~70km) — a
+    // wrong-STATE zone. The state guard resolves the state (Pahang) first, then
+    // the nearest zone within it → PHG03. Showing the real in-state gazetted
+    // zone is more precise than both the old null and the cross-state leak.
+    expect(resolveJakimZone(4.5, 102.5)?.code).toBe("PHG03");
+  });
+
+  it("state guard fixes cross-state / cross-zone leaks for real cities", () => {
+    // Ipoh sits close to the PRK01/PRK02 centroid boundary; the state guard +
+    // official-verified centroid list keeps it in PRK02 (Ipoh, Batu Gajah,
+    // Kampar) — the correct gazetted zone. (Notably, the third-party district
+    // geojson mis-maps Ipoh's Kinta district to PRK01, which is exactly why we
+    // do not adopt its per-district codes — see prayer-jakim-states.data.ts.)
+    expect(resolveJakimZone(4.5975, 101.0901)?.code).toBe("PRK02"); // Ipoh
+    expect(resolveJakimZone(3.5232, 101.9058)?.code).toBe("PHG04"); // Bentong
+    expect(resolveJakimZone(2.9264, 101.6964)?.code).toBe("WLY01"); // Putrajaya (enclave in Selangor)
+    expect(resolveJakimZone(5.28, 115.24)?.code).toBe("WLY02"); // Labuan (fallback path)
+  });
+
+  it("resolveMalaysianState detects the enclave FT over the surrounding state", () => {
+    // KL/Putrajaya are holes cut out of Selangor, so a KL point must resolve to
+    // the federal territory, never Selangor.
+    expect(resolveMalaysianState(3.139, 101.6869)).toBe("KUL");
+    expect(resolveMalaysianState(2.9264, 101.6964)).toBe("PJY");
+    expect(resolveMalaysianState(4.5, 102.5)).toBe("PHG");
+    expect(resolveMalaysianState(13.7563, 100.5018)).toBeNull(); // Bangkok — no state
   });
 
   it("returns null for a truly out-of-Malaysia coord (Bangkok)", () => {
