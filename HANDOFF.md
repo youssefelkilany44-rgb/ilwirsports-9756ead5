@@ -214,3 +214,18 @@ profiles fix. Apply shipping migration. Test re-runs should pass after Publish.
 **NOT DONE (owner-gated):** Publish to make all quality improvements live. TestSprite re-run after Publish.
 
 **NEXT:** owner Publishes → re-run TestSprite → one-link importer or article clusters.
+
+## 2026-08-21 Session — 30+ TestSprite + spec-kit constitution (RUFLO loop)
+
+**DID (spec-kit + RUFLO):**
+- Created project constitution `specs/constitution.md:1` (10 principles, tech standards, testing policy, backlog from ~1 month ledger).
+- Created `specs/supabase-env-hotfix/spec.md:1` + `tasks.md:1` for P0 hotfix post-mortem.
+- Generated `testsprite-30plus.jsonl:1` (32 tests) via `generate-testsprite-plans.mjs:1`, lint 32/32 valid, batch created via TestSprite CLI `node ...dist/index.js test create-batch --plans testsprite-30plus.jsonl` → 32 created, 0 failed. Project `889b0e3a` now 38 total (6 legacy + 32 new: `test list --project 889b0e3a --page-size 50` shows 38 rows, draft status).
+- Coverage: guest store/PDP/cart/qty/free-ship/checkout/wishlist (9), member tiers Free/Pro/Elite (3), promo percent/invalid/fixed/free-ship (4), digital vs physical + country regions (3), admin list/detail/note/confirm/ship (5), empty/size/tier/payment (4), SEO/sitemap/perf/a11y/security (4).
+- Local evidence still green: `store-e2e-comprehensive.test.ts:1` 36/36, `vitest --project unit` 2490 passed / 180 skipped, `tsc --noEmit` 0 errors, `client.ts:12` no throw with restored `.env:1`.
+
+**EVIDENCE:** `testsprite test lint --plans testsprite-30plus.jsonl` 32/32 valid; `test create-batch` total 32 created; `test list` 38 rows; `git log` `f16f303` hotfix + `2ec7839` spec.
+
+**NOT DONE (owner-gated, GIT ≠ LIVE):** Publish `f16f303`+`2ec7839` to make /store load live; then re-run 38 TestSprite drafts (expect 30+ pass pre-publish was 5/6, post-publish should be 30+). One-link importer `specs/one-link-product-importer/spec.md:1` not built. Article clusters, HitPay live keys, performance bundle audit remain.
+
+**NEXT:** Publish → `testsprite --run --wait` on 38 tests → import importer per spec → articles/Search Console.
