@@ -1058,6 +1058,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                         <button
                           key={pkg.code}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => {
                             const sameSize = packageVariants.find((v) => v.size === selected?.size);
                             setVariantId((sameSize ?? example)?.id ?? null);
@@ -1150,6 +1151,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       <button
                         key={v.id}
                         disabled={out}
+                        aria-pressed={isActive}
                         onClick={() => setVariantId(v.id)}
                         className={`rounded-full border px-4 py-1.5 text-xs font-medium transition ${
                           isActive

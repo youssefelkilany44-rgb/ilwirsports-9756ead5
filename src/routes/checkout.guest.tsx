@@ -187,6 +187,7 @@ function GuestCheckoutPage() {
                 <button
                   type="button"
                   onClick={() => updateQty(l.variant_id, -1)}
+                  aria-label={`Decrease ${l.title ?? "item"} quantity`}
                   className="h-7 w-7 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
                 >
                   −
@@ -195,6 +196,7 @@ function GuestCheckoutPage() {
                 <button
                   type="button"
                   onClick={() => updateQty(l.variant_id, +1)}
+                  aria-label={`Increase ${l.title ?? "item"} quantity`}
                   className="h-7 w-7 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
                 >
                   +

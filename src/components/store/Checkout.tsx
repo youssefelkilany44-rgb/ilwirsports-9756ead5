@@ -700,7 +700,7 @@ function Summary({
             <div key={it.id} className="flex items-center gap-3">
               <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-onyx/40 ring-1 ring-border">
                 {it.image_url ? (
-                  <img src={it.image_url} alt="" className="h-full w-full object-cover" />
+                  <img src={it.image_url} alt={it.title} className="h-full w-full object-cover" />
                 ) : (
                   <div className="grid h-full w-full place-items-center text-mist">
                     <ShoppingBag className="h-5 w-5" />
@@ -1441,6 +1441,7 @@ function PayOpt({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={`rounded-2xl border p-3 text-left transition ${
         active ? "border-emerald-500/60 bg-emerald-500/10" : "border-border bg-card"

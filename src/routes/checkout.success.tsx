@@ -20,6 +20,29 @@ export const Route = createFileRoute("/checkout/success")({
         token: z.string().uuid().optional(),
       })
       .parse(s),
+  head: () => ({
+    meta: [
+      { title: "Order Confirmed | ILWIR SPORTS" },
+      { name: "description", content: "Your order has been confirmed. Thank you for shopping with ILWIR SPORTS." },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "OrderConfirmation",
+          name: "ILWIR SPORTS Order Confirmation",
+          url: "https://ilwirsports.app/checkout/success",
+          merchant: {
+            "@type": "Organization",
+            name: "ILWIR SPORTS",
+            url: "https://ilwirsports.app",
+          },
+        }),
+      },
+    ],
+  }),
   component: SuccessPage,
 });
 

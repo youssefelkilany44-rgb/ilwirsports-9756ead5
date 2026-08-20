@@ -40,3 +40,8 @@ storybook-static
 
 # QA / seeded-persona harness output — contains user ids + emails, never commit
 .qa/
+
+# Environment files
+.env
+.env.*
+!.env.example
