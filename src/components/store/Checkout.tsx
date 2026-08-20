@@ -242,6 +242,8 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     code: string;
     percent: number;
     label: string;
+    amountCents?: number;
+    freeShipping?: boolean;
   } | null>(null);
   const [rewardError, setRewardError] = useState<string | null>(null);
   const [method, setMethod] = useState<"hitpay" | "duitnow">("hitpay");
@@ -251,7 +253,13 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     mutationFn: (code: string) => validateReward({ data: { code } }),
     onSuccess: (res: any) => {
       if (res.valid) {
-        setAppliedReward({ code: res.code, percent: res.percent, label: res.label });
+        setAppliedReward({
+          code: res.code,
+          percent: res.percent,
+          label: res.label,
+          amountCents: res.amountCents ?? 0,
+          freeShipping: res.freeShipping ?? false,
+        });
         setRewardError(null);
         toast.success(
           mode === "sandbox"
@@ -356,9 +364,10 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
         baseShippingCents,
         tier,
         rewardPercent: appliedReward?.percent ?? 0,
+        rewardAmountCents: appliedReward?.amountCents ?? 0,
+        rewardFreeShipping: appliedReward?.freeShipping ?? false,
       })
     : null;
-  const discount = totals?.percentDiscountCents ?? 0;
   const total = totals?.totalCents ?? 0;
 
   useEffect(() => {
@@ -604,7 +613,6 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
             <Summary
               cart={cart}
               appliedReward={appliedReward}
-              discount={discount}
               total={total}
               totals={totals}
               tier={tier}
@@ -664,14 +672,12 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
 function Summary({
   cart,
   appliedReward,
-  discount,
   total,
   totals,
   tier,
 }: {
   cart: NormalizedCart;
   appliedReward: { code: string; percent: number } | null;
-  discount: number;
   total: number;
   totals: ReturnType<typeof computeStoreOrderTotals> | null;
   tier: MembershipTier;
@@ -725,15 +731,6 @@ function Summary({
       )}
       <div className="space-y-1">
         <Row label={t("cart.subtotal")} value={fmt(cart.subtotal, cart.currency)} />
-        {appliedReward && (
-          <Row
-            label={t("checkout.rewardLine", {
-              code: appliedReward.code,
-              percent: appliedReward.percent,
-            })}
-            value={`- ${fmt(discount, cart.currency)}`}
-          />
-        )}
         {showMemberRow && (
           <Row
             label={t("store.cart.tierMemberDiscount", {
@@ -743,6 +740,29 @@ function Summary({
             value={`- ${fmt(totals!.percentDiscountCents, cart.currency)}`}
           />
         )}
+        {appliedReward &&
+          totals &&
+          totals.effectiveSource === "reward" &&
+          totals.percentDiscountCents > 0 && (
+            <Row
+              label={t("checkout.rewardLine", {
+                code: appliedReward.code,
+                percent: appliedReward.percent,
+              })}
+              value={`- ${fmt(totals.percentDiscountCents, cart.currency)}`}
+            />
+          )}
+        {totals &&
+          totals.rewardAmountAppliedCents > 0 &&
+          appliedReward && (
+            <Row
+              label={t("checkout.rewardLine", {
+                code: appliedReward.code,
+                percent: appliedReward.percent,
+              })}
+              value={`- ${fmt(totals.rewardAmountAppliedCents, cart.currency)}`}
+            />
+          )}
         {!cart.digital && (
           <Row
             label={t("cart.shipping")}

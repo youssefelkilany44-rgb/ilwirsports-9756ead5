@@ -129,3 +129,37 @@ no order creation without owner); **admin sale EMAIL leg missing** (admins get i
 email); admin store panel design pass (needs vision); authed live checkout verify.
 
 **NEXT:** owner applies migration + Publish → TestSprite guest+tier sandbox → build importer per spec.
+
+## 2026-08-20 Resume — checkout discount bugs fixed
+
+**DID:** Fixed two checkout math bugs. (1) **Member/reward double-count** — when a Pro member
+applied a reward code, both a member row and a reward row rendered `percentDiscountCents` twice,
+showing two identical discount lines while total only subtracted once. Fix: Summary now renders
+ONE percent row gated by `effectiveSource` (member OR reward), plus a separate row only when
+`rewardAmountAppliedCents > 0`. (2) **Fixed-amount / free-shipping codes ignored** — `Checkout`
+was passing only `rewardPercent` to `computeStoreOrderTotals`, omitting `rewardAmountCents` and
+`rewardFreeShipping`, so fixed-amount and free-shipping promo codes never reduced the preview
+total. Fix: `appliedReward` state now stores `amountCents` + `freeShipping` from
+`validateRewardCode` and both are forwarded to the pricing function.
+
+**Profiles "permission denied" diagnosis:** The authenticated GRANT on `profiles` only allows
+`id,username,display_name,avatar_url,bio,bio_public,city,created_at,updated_at,display_tier,
+is_public,is_verified,onboarded,onboarded_at,can_organize,organizer_approved_at,verified_at,
+verified_by,verified_trigger,verification_celebrated_at,journey_dismissed_at,fit_pref,
+jersey_size,payout_bank_verified_at`. `country` is NOT in the allowlist. In-main code reads
+**only** allowed columns (`ai-recommendations.functions.ts:70` reads `display_name,city`).
+The guard test `profiles-column-grants.test.ts` enforces this. The live 37x/3h "permission
+denied" errors are from a **stale PUBLISHED build** that predates the country-revoke fix.
+Resolves on next owner Publish.
+
+**EVIDENCE:** full unit 2428 passed / 2 failed (pre-existing `staff-lens-killswitch` flake);
+0 new failures. `Checkout.tsx` computed totals now include `rewardAmountCents` +
+`rewardFreeShipping`. Summary rows: member row only when `effectiveSource === "member"`;
+reward percent row only when `effectiveSource === "reward"` AND `percentDiscountCents > 0`;
+reward amount row only when `rewardAmountAppliedCents > 0`.
+
+**NOT DONE (owner-gated):** next Publish makes profiles permission-denied errors stop;
+apply shipping migration + Publish.
+
+**NEXT:** verify checkout with a real fixed-amount promo code after Publish; or move to
+next backlog item (articles / Search Console / importer build).
