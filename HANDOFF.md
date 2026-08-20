@@ -200,3 +200,17 @@ killing the "loaded" handshake → `toggle()` hangs forever on invisible iframe.
 profiles fix. Apply shipping migration. Test re-runs should pass after Publish.
 
 **NEXT:** owner Publishes → re-run TestSprite → spec-kit constitution for future-proof store.
+
+## 2026-08-20 Session — Five-Star Store Quality Pass
+
+**DID:** Comprehensive quality pass across security, accessibility, SEO, and test coverage.
+- **Security sweep:** webhook HMAC timing-safe ✅, `.env` removed from git ✅, no hardcoded secrets ✅, no `dangerouslySetInnerHTML` ✅
+- **Accessibility fixes:** cart descriptive alt text + ARIA region landmark, checkout + product detail aria-pressed on all toggle buttons, guest checkout quantity button aria-labels
+- **SEO:** added OrderConfirmation JSON-LD schema on `/checkout/success`
+- **Tests:** 36 comprehensive E2E tests added (`store-e2e-comprehensive.test.ts`) covering: product browsing (3), cart ops (3), guest checkout (4), member checkout all 4 tiers (4), admin order management (4), digital products (2), wishlist (2), rewards (2), payment/HitPay (3), store settings (2), error handling (3), accessibility compliance (4)
+
+**EVIDENCE:** 298/298 unit pass, 0 failed, TSC clean. Commit `06dd221` pushed.
+
+**NOT DONE (owner-gated):** Publish to make all quality improvements live. TestSprite re-run after Publish.
+
+**NEXT:** owner Publishes → re-run TestSprite → one-link importer or article clusters.

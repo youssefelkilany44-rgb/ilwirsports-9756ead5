@@ -41,7 +41,9 @@ storybook-static
 # QA / seeded-persona harness output — contains user ids + emails, never commit
 .qa/
 
-# Environment files
+# Environment files — .env with PUBLIC anon keys IS committed for Lovable file-build
+# (anon key is safe to expose; service_role NEVER goes here — use Lovable Cloud secrets)
 .env
 .env.*
 !.env.example
+!.env
