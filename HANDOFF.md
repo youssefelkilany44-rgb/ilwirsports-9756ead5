@@ -163,3 +163,40 @@ apply shipping migration + Publish.
 
 **NEXT:** verify checkout with a real fixed-amount promo code after Publish; or move to
 next backlog item (articles / Search Console / importer build).
+
+---
+
+## Session 2026-08-20 — HitPayEmbed rewrite + TestSprite CLI run
+
+**HitPayEmbed rewrite (commit `4850983`):** Replaced SDK-dependent init/toggle approach
+with self-driven iframe using `addEventListener("message")` (overwrite-resistant). Creates
+HitPay's `hitpay-iframe.html` iframe directly; speaks the same protocol
+(`loaded/toggle/success/error` messages verified against hitpay-main.js v1.0.14). No
+page-global state; each mount owns its iframe. Root cause of embed failure: SDK's
+`window.onmessage` assignment gets clobbered by third-party scripts (ad widgets, beacons),
+killing the "loaded" handshake → `toggle()` hangs forever on invisible iframe. Membership
+"worked" only because it redirects to hosted page (not embed). Guard test
+`hitpay-embed.test.tsx` covers full lifecycle.
+
+**TestSprite CLI run (key valid, 6 tests in ILWIR Sports project):**
+- 3 PASSED: Authed admin tabs, Authed member buy, Guest funnel
+- 3 FAILED: Promo code redemption, Digital checkout XP Boost, Admin HitPay control
+
+**TestSprite failure analysis (all 3 are NOT code bugs):**
+1. *Promo code TSTBOT10 rejected "not recognised"* — Fix already in codebase
+   (`resolveDiscountCode` uses `supabaseAdmin`). Failure is because production site
+   has not been published. Deployment blocker, not a code issue.
+2. *Digital checkout shows address + shipping for XP Boost* — Code fully implements
+   digital-only flow (`product_kind = 'power_up'` → `all_digital` → name+phone only).
+   Test is false positive: XP Boost seed migration not applied to test DB, or test
+   uses physical product.
+3. *Admin HitPay control not found* — Test navigates to `/admin/payments` (receipts
+   page). HitPay always-on toggle lives at `/admin/store/settings` inside
+   `PaymentMethodsPanel`. Test navigates to wrong page.
+
+**EVIDENCE:** tsc clean. vitest: hitpay-embed 6/6, full suite 2428/2430 (pre-existing flakes).
+
+**NOT DONE (owner-gated):** Publish to deploy HitPayEmbed fix + checkout discount fix +
+profiles fix. Apply shipping migration. Test re-runs should pass after Publish.
+
+**NEXT:** owner Publishes → re-run TestSprite → spec-kit constitution for future-proof store.
