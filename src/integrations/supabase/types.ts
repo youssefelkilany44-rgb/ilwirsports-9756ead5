@@ -3934,6 +3934,44 @@ export type Database = {
           },
         ]
       }
+      order_notes: {
+        Row: {
+          author_id: string
+          author_name: string
+          body: string
+          created_at: string
+          id: string
+          is_internal: boolean
+          order_id: string
+        }
+        Insert: {
+          author_id: string
+          author_name?: string
+          body: string
+          created_at?: string
+          id?: string
+          is_internal?: boolean
+          order_id: string
+        }
+        Update: {
+          author_id?: string
+          author_name?: string
+          body?: string
+          created_at?: string
+          id?: string
+          is_internal?: boolean
+          order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_notes_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orders: {
         Row: {
           barakah_contribution_cents: number
@@ -11445,6 +11483,7 @@ export type Database = {
         | "pending_review"
         | "failed"
         | "abandoned"
+        | "refund_requested"
       organizer_application_status:
         | "pending"
         | "needs_info"
@@ -11736,6 +11775,7 @@ export const Constants = {
         "pending_review",
         "failed",
         "abandoned",
+        "refund_requested",
       ],
       organizer_application_status: [
         "pending",
