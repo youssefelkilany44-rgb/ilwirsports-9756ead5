@@ -1868,6 +1868,164 @@ export const getMyOrderTimeline = createServerFn({ method: "GET" })
     };
   });
 
+// ============ ORDER DETAIL (ADMIN) ============
+
+export const getOrderDetailAdmin = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { order_id: string }) =>
+    z.object({ order_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+
+    const { data: order, error: oErr } = await supabaseAdmin
+      .from("orders")
+      .select("*, order_items(*)")
+      .eq("id", data.order_id)
+      .maybeSingle();
+    if (oErr) throw new Error(oErr.message);
+    if (!order) throw new Error("Order not found");
+
+    const [paymentsRes, notesRes, timelineRes] = await Promise.all([
+      supabaseAdmin
+        .from("payments")
+        .select("*")
+        .eq("order_id", data.order_id)
+        .order("created_at", { ascending: false }),
+      supabaseAdmin
+        .from("order_notes" as any)
+        .select("*")
+        .eq("order_id", data.order_id)
+        .order("created_at", { ascending: false }) as any,
+      supabaseAdmin
+        .from("store_audit_log")
+        .select("action, before, after, created_at")
+        .eq("entity", "order")
+        .eq("entity_id", data.order_id)
+        .eq("action", "order_status_change")
+        .order("created_at", { ascending: true }),
+    ]);
+
+    return {
+      order,
+      payments: paymentsRes.data ?? [],
+      notes: (notesRes as any)?.data ?? [],
+      timeline: (timelineRes.data ?? []).map((r: any) => ({
+        status: r.after?.status ?? "updated",
+        tracking_number: r.after?.tracking_number ?? null,
+        at: r.created_at as string,
+      })),
+    } as any;
+  });
+
+export const addOrderNote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { order_id: string; body: string; is_internal?: boolean }) =>
+    z
+      .object({
+        order_id: z.string().uuid(),
+        body: z.string().min(1).max(2000),
+        is_internal: z.boolean().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+
+    const { data: user } = await supabaseAdmin.auth.admin.getUserById(userId);
+    const authorName =
+      user?.user?.user_metadata?.display_name ??
+      user?.user?.user_metadata?.full_name ??
+      user?.user?.email ??
+      "Admin";
+
+    const { error } = await supabaseAdmin.from("order_notes" as any).insert({
+      order_id: data.order_id,
+      author_id: userId,
+      author_name: authorName,
+      body: data.body,
+      is_internal: data.is_internal ?? true,
+    } as any);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const cancelOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { order_id: string; reason?: string }) =>
+    z
+      .object({
+        order_id: z.string().uuid(),
+        reason: z.string().max(500).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+
+    const { data: order, error: oErr } = await supabaseAdmin
+      .from("orders")
+      .select("id, status, user_id")
+      .eq("id", data.order_id)
+      .maybeSingle();
+    if (oErr) throw new Error(oErr.message);
+    if (!order) throw new Error("Order not found");
+    if (order.status === "shipped" || order.status === "delivered") {
+      throw new Error("Cannot cancel an order that has already been shipped or delivered");
+    }
+    if (order.status === "cancelled") {
+      throw new Error("Order is already cancelled");
+    }
+
+    const prevStatus = order.status;
+    const { error: uErr } = await supabaseAdmin
+      .from("orders")
+      .update({ status: "cancelled" })
+      .eq("id", data.order_id);
+    if (uErr) throw new Error(uErr.message);
+
+    await supabaseAdmin.from("store_audit_log").insert({
+      actor: userId,
+      action: "order_status_change",
+      entity: "order",
+      entity_id: data.order_id,
+      before: { status: prevStatus },
+      after: { status: "cancelled", at: new Date().toISOString() },
+    } as any);
+
+    if (order.user_id) {
+      const cancelBody = data.reason
+        ? `Your order has been cancelled. Reason: ${data.reason}`
+        : "Your order has been cancelled.";
+      await supabaseAdmin.rpc("create_notification", {
+        _user_id: order.user_id,
+        _type: "order_cancelled",
+        _title: "Order cancelled",
+        _body: cancelBody,
+        _link: "/orders",
+      });
+      try {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: [order.user_id as string],
+          category: "general",
+          title: "Order cancelled",
+          body: cancelBody,
+          url: "/orders",
+          source: "admin.cancelOrder",
+          dedupeKey: `order_cancelled:${data.order_id}`,
+        });
+      } catch (e) {
+        console.warn("[cancelOrder] notify failed", (e as Error).message);
+      }
+    }
+
+    return { ok: true };
+  });
+
 // ============ FEATURED ============
 
 export const setFeatured = createServerFn({ method: "POST" })

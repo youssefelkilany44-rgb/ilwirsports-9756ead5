@@ -1,0 +1,624 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  getOrderDetailAdmin,
+  updateOrderStatus,
+  addOrderNote,
+  cancelOrder,
+  listShippingRates,
+  assignOrderShipping,
+  updatePaymentStatus,
+} from "@/lib/admin.functions";
+import {
+  ArrowLeft,
+  Package,
+  User,
+  CreditCard,
+  Truck,
+  MessageCircle,
+  Clock,
+  StickyNote,
+  XCircle,
+  CheckCircle2,
+  Send,
+} from "lucide-react";
+
+// @ts-expect-error route not yet in generated routeTree (will auto-regenerate on dev server)
+export const Route = createFileRoute("/admin/orders/$id")({ component: OrderDetailPage });
+
+const STATUS_COLORS: Record<string, string> = {
+  pending: "bg-yellow-500/20 text-yellow-300 ring-yellow-400/30",
+  pending_review: "bg-amber-500/20 text-amber-300 ring-amber-400/30",
+  paid: "bg-green-500/20 text-green-300 ring-green-400/30",
+  packed: "bg-blue-500/20 text-blue-300 ring-blue-400/30",
+  shipped: "bg-purple-500/20 text-purple-300 ring-purple-400/30",
+  delivered: "bg-emerald-500/20 text-emerald-300 ring-emerald-400/30",
+  cancelled: "bg-red-500/20 text-red-300 ring-red-400/30",
+  refunded: "bg-orange-500/20 text-orange-300 ring-orange-400/30",
+  failed: "bg-red-500/20 text-red-300 ring-red-400/30",
+  abandoned: "bg-gray-500/20 text-gray-300 ring-gray-400/30",
+};
+
+const PAYMENT_STATUSES = ["pending", "succeeded", "failed", "refunded", "pending_review"] as const;
+
+function money(c: number, cur = "MYR") {
+  return new Intl.NumberFormat("en-MY", { style: "currency", currency: cur }).format(
+    (c ?? 0) / 100,
+  );
+}
+
+function waLink(phone?: string | null, orderId?: string) {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return null;
+  const text = encodeURIComponent(
+    `Hi! Update on your ILWIR order #${(orderId ?? "").slice(0, 8).toUpperCase()}: `,
+  );
+  return `https://wa.me/${digits}?text=${text}`;
+}
+
+function OrderDetailPage() {
+  const { id } = Route.useParams() as { id: string };
+  const fetchDetail = useServerFn(getOrderDetailAdmin);
+  const updOrder = useServerFn(updateOrderStatus);
+  const addNote = useServerFn(addOrderNote);
+  const cancelMut = useServerFn(cancelOrder);
+  const listRates = useServerFn(listShippingRates);
+  const assignShip = useServerFn(assignOrderShipping);
+  const updPayment = useServerFn(updatePaymentStatus);
+  const qc = useQueryClient();
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["admin-order-detail", id],
+    queryFn: () => fetchDetail({ data: { order_id: id } }),
+  });
+
+  const { data: rates } = useQuery({
+    queryKey: ["admin-shipping-rates"],
+    queryFn: () => listRates(),
+  });
+
+  const statusMut = useMutation({
+    mutationFn: (v: { id: string; status: string; tracking_number?: string }) =>
+      updOrder({ data: v }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+    },
+  });
+
+  const noteMut = useMutation({
+    mutationFn: (v: { order_id: string; body: string; is_internal: boolean }) =>
+      addNote({ data: v }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-order-detail", id] }),
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: (v: { order_id: string; reason?: string }) => cancelMut({ data: v }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+    },
+  });
+
+  const shipMut = useMutation({
+    mutationFn: (v: { order_id: string; shipping_rate_id: string | null }) =>
+      assignShip({ data: v }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-order-detail", id] }),
+  });
+
+  const paymentMut = useMutation({
+    mutationFn: (v: { id: string; status: string }) => updPayment({ data: v }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-order-detail", id] }),
+  });
+
+  if (isLoading) return <p className="p-10 text-emerald-200/50">Loading…</p>;
+  const d = data as any;
+  if (!d?.order) return <p className="p-10 text-rose-300">Order not found</p>;
+
+  const { order: o, payments, notes, timeline } = d;
+  const status = o.status as string;
+
+  return (
+    <div className="px-4 pb-16 pt-6 md:px-10">
+      <div className="mx-auto max-w-2xl">
+        {/* Header */}
+        <div className="mb-6 flex items-center gap-3">
+          <Link
+            to="/admin/orders"
+            className="inline-flex items-center gap-1 text-emerald-200/60 hover:text-emerald-100"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span className="text-xs">Orders</span>
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <Package className="h-6 w-6 text-emerald-300" />
+          <h1 className="font-display text-2xl font-bold text-emerald-50">
+            Order #{o.id.slice(0, 8).toUpperCase()}
+          </h1>
+          <span
+            className={`rounded-full px-3 py-1 text-[11px] uppercase tracking-wider ring-1 ${STATUS_COLORS[status] ?? "bg-gray-500/20 text-gray-300 ring-gray-400/30"}`}
+          >
+            {status}
+          </span>
+        </div>
+        <p className="mt-1 text-xs text-emerald-200/40">
+          {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
+        </p>
+
+        {/* Status Timeline */}
+        <Section icon={<Clock className="h-4 w-4" />} title="Timeline">
+          <div className="space-y-2">
+            <TimelineEntry status="created" at={o.created_at} />
+            {timeline.map((t: any, i: number) => (
+              <TimelineEntry key={i} status={t.status} at={t.at} tracking={t.tracking_number} />
+            ))}
+          </div>
+        </Section>
+
+        {/* Actions */}
+        <Section icon={<CheckCircle2 className="h-4 w-4" />} title="Actions">
+          <OrderActions
+            status={status}
+            order={o}
+            rates={rates ?? []}
+            onAction={(action, payload) => {
+              if (action === "status") statusMut.mutate(payload as any);
+              else if (action === "ship") shipMut.mutate(payload as any);
+              else if (action === "cancel") cancelMutation.mutate(payload as any);
+            }}
+            pending={statusMut.isPending || shipMut.isPending || cancelMutation.isPending}
+          />
+        </Section>
+
+        {/* Customer */}
+        <Section icon={<User className="h-4 w-4" />} title="Customer">
+          <div className="space-y-1 text-sm text-emerald-100/80">
+            <p>{o.shipping_name}</p>
+            <p className="text-emerald-200/50">{o.shipping_phone}</p>
+            {o.guest_email && (
+              <p className="text-emerald-200/50">{o.guest_email} (guest)</p>
+            )}
+            <p className="text-xs text-emerald-200/40">
+              {[o.shipping_address, o.shipping_city, o.shipping_postcode, o.shipping_country]
+                .filter(Boolean)
+                .join(", ")}
+            </p>
+            {waLink(o.shipping_phone, o.id) && (
+              <a
+                href={waLink(o.shipping_phone, o.id) as string}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                WhatsApp
+              </a>
+            )}
+          </div>
+        </Section>
+
+        {/* Items */}
+        <Section icon={<Package className="h-4 w-4" />} title="Items">
+          <ul className="space-y-2">
+            {(o.order_items ?? []).map((it: any) => (
+              <li
+                key={it.id}
+                className="flex items-center justify-between rounded-lg bg-emerald-500/5 p-3 text-sm text-emerald-100/80"
+              >
+                <span>
+                  {it.quantity}× {it.product_title}
+                  {it.variant_label ? ` (${it.variant_label})` : ""}
+                </span>
+                <span>{money(it.unit_price_cents * it.quantity, o.currency)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 space-y-1 text-xs text-emerald-200/50">
+            <div className="flex justify-between">
+              <span>Subtotal</span>
+              <span>{money(o.subtotal_cents, o.currency)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Shipping</span>
+              <span>{money(o.shipping_cents, o.currency)}</span>
+            </div>
+            {(o.member_discount_cents ?? 0) > 0 && (
+              <div className="flex justify-between text-green-400">
+                <span>Member discount ({o.member_discount_pct}%)</span>
+                <span>-{money(o.member_discount_cents, o.currency)}</span>
+              </div>
+            )}
+            {(o.reward_amount_cents ?? 0) > 0 && (
+              <div className="flex justify-between text-green-400">
+                <span>Reward</span>
+                <span>-{money(o.reward_amount_cents, o.currency)}</span>
+              </div>
+            )}
+            <div className="flex justify-between border-t border-emerald-900/30 pt-1 text-sm text-emerald-100">
+              <span className="font-display">Total</span>
+              <span className="font-display">{money(o.total_cents, o.currency)}</span>
+            </div>
+          </div>
+        </Section>
+
+        {/* Payment */}
+        <Section icon={<CreditCard className="h-4 w-4" />} title="Payment">
+          {payments.length === 0 ? (
+            <p className="text-xs text-emerald-200/50">No payments recorded.</p>
+          ) : (
+            <ul className="space-y-2">
+              {payments.map((p: any) => (
+                <li
+                  key={p.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-emerald-500/5 p-3 text-xs text-emerald-100/80"
+                >
+                  <div>
+                    <p className="font-display tracking-widest text-emerald-200">
+                      {p.provider} · {money(p.amount_cents, p.currency)}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-emerald-200/40">
+                      {p.provider_ref ?? "no ref"} · {new Date(p.created_at).toLocaleString()}
+                    </p>
+                  </div>
+                  <select
+                    value={p.status}
+                    onChange={(e) => paymentMut.mutate({ id: p.id, status: e.target.value })}
+                    disabled={paymentMut.isPending}
+                    className="rounded-lg border border-emerald-900/40 bg-black/60 px-2 py-1 text-xs text-emerald-50"
+                  >
+                    {PAYMENT_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        {/* Notes */}
+        <Section icon={<StickyNote className="h-4 w-4" />} title="Notes">
+          <OrderNotes
+            notes={notes}
+            onAdd={(body, isInternal) =>
+              noteMut.mutate({ order_id: id, body, is_internal: isInternal })
+            }
+            pending={noteMut.isPending}
+          />
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+function Section({
+  icon,
+  title,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mt-6 rounded-2xl border border-emerald-900/40 bg-black/40 p-5">
+      <div className="mb-3 flex items-center gap-2 text-emerald-200/70">
+        {icon}
+        <h2 className="font-display text-xs uppercase tracking-widest">{title}</h2>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function TimelineEntry({
+  status,
+  at,
+  tracking,
+}: {
+  status: string;
+  at: string;
+  tracking?: string | null;
+}) {
+  return (
+    <div className="flex items-start gap-3 text-xs">
+      <div className="mt-1 h-2 w-2 flex-shrink-0 rounded-full bg-emerald-500/60" />
+      <div>
+        <p className="text-emerald-100/80">
+          {status}
+          {tracking ? ` — Tracking: ${tracking}` : ""}
+        </p>
+        <p className="text-[11px] text-emerald-200/40">{new Date(at).toLocaleString()}</p>
+      </div>
+    </div>
+  );
+}
+
+function OrderActions({
+  status,
+  order,
+  rates,
+  onAction,
+  pending,
+}: {
+  status: string;
+  order: any;
+  rates: any[];
+  onAction: (action: string, payload: any) => void;
+  pending: boolean;
+}) {
+  const [trackingNumber, setTrackingNumber] = useState(order.tracking_number ?? "");
+  const [cancelReason, setCancelReason] = useState("");
+  const [showCancel, setShowCancel] = useState(false);
+  const [shippingRate, setShippingRate] = useState(order.shipping_rate_id ?? "");
+
+  const isTerminal = status === "delivered" || status === "cancelled" || status === "refunded";
+
+  return (
+    <div className="space-y-3">
+      {/* Shipping method */}
+      {(status === "paid" || status === "pending" || status === "packed") && (
+        <div className="flex items-center gap-2">
+          <Truck className="h-3.5 w-3.5 text-emerald-300" />
+          <select
+            value={shippingRate}
+            onChange={(e) => {
+              setShippingRate(e.target.value);
+              onAction("ship", {
+                order_id: order.id,
+                shipping_rate_id: e.target.value || null,
+              });
+            }}
+            disabled={pending}
+            className="flex-1 rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50"
+          >
+            <option value="">— no shipping method —</option>
+            {rates.map((r: any) => (
+              <option key={r.id} value={r.id}>
+                {r.label ?? r.region} — {money(r.rate_cents, r.currency)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {/* Tracking number */}
+      {(status === "packed" || status === "paid" || status === "shipped") && (
+        <div className="flex items-center gap-2">
+          <Truck className="h-3.5 w-3.5 text-emerald-300" />
+          <input
+            value={trackingNumber}
+            onChange={(e) => setTrackingNumber(e.target.value)}
+            placeholder="Tracking number"
+            className="flex-1 rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50 outline-none focus:border-emerald-500/50"
+          />
+          {trackingNumber.trim() !== (order.tracking_number ?? "") && (
+            <button
+              onClick={() =>
+                onAction("status", {
+                  id: order.id,
+                  status,
+                  tracking_number: trackingNumber.trim(),
+                })
+              }
+              disabled={pending}
+              className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-100 ring-1 ring-emerald-400/30 disabled:opacity-40"
+            >
+              Save
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Action buttons */}
+      {!isTerminal && (
+        <div className="flex flex-wrap gap-2">
+          {status === "pending" && (
+            <ActionBtn
+              color="green"
+              onClick={() => onAction("status", { id: order.id, status: "paid" })}
+              pending={pending}
+            >
+              Confirm Payment
+            </ActionBtn>
+          )}
+          {status === "paid" && (
+            <ActionBtn
+              color="blue"
+              onClick={() => onAction("status", { id: order.id, status: "packed" })}
+              pending={pending}
+            >
+              Mark Processing
+            </ActionBtn>
+          )}
+          {status === "packed" && (
+            <ActionBtn
+              color="purple"
+              onClick={() =>
+                onAction("status", {
+                  id: order.id,
+                  status: "shipped",
+                  tracking_number: trackingNumber.trim() || undefined,
+                })
+              }
+              pending={pending}
+            >
+              Mark Shipped
+            </ActionBtn>
+          )}
+          {status === "shipped" && (
+            <ActionBtn
+              color="emerald"
+              onClick={() => onAction("status", { id: order.id, status: "delivered" })}
+              pending={pending}
+            >
+              Mark Delivered
+            </ActionBtn>
+          )}
+
+          {!showCancel ? (
+            <ActionBtn
+              color="red"
+              onClick={() => setShowCancel(true)}
+              pending={pending}
+            >
+              Cancel Order
+            </ActionBtn>
+          ) : (
+            <div className="w-full space-y-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3">
+              <p className="text-xs text-red-300">Cancel this order?</p>
+              <input
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Reason (optional)"
+                className="w-full rounded-lg border border-red-500/30 bg-black/60 px-3 py-1.5 text-xs text-emerald-50 outline-none"
+              />
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    onAction("cancel", {
+                      order_id: order.id,
+                      reason: cancelReason.trim() || undefined,
+                    });
+                    setShowCancel(false);
+                    setCancelReason("");
+                  }}
+                  disabled={pending}
+                  className="rounded-lg bg-red-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-red-200 ring-1 ring-red-400/30 disabled:opacity-40"
+                >
+                  Confirm Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    setShowCancel(false);
+                    setCancelReason("");
+                  }}
+                  className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-200 ring-1 ring-emerald-400/30"
+                >
+                  Keep Order
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {isTerminal && (
+        <p className="text-xs text-emerald-200/40">
+          This order is {status}. No further actions available.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ActionBtn({
+  color,
+  onClick,
+  disabled,
+  pending,
+  children,
+}: {
+  color: string;
+  onClick: () => void;
+  disabled?: boolean;
+  pending: boolean;
+  children: React.ReactNode;
+}) {
+  const colors: Record<string, string> = {
+    green: "bg-green-500/20 text-green-200 ring-green-400/30 hover:bg-green-500/30",
+    blue: "bg-blue-500/20 text-blue-200 ring-blue-400/30 hover:bg-blue-500/30",
+    purple: "bg-purple-500/20 text-purple-200 ring-purple-400/30 hover:bg-purple-500/30",
+    emerald: "bg-emerald-500/20 text-emerald-200 ring-emerald-400/30 hover:bg-emerald-500/30",
+    red: "bg-red-500/20 text-red-200 ring-red-400/30 hover:bg-red-500/30",
+  };
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled || pending}
+      className={`rounded-lg px-3 py-1.5 text-[10px] uppercase tracking-widest ring-1 disabled:opacity-40 ${colors[color] ?? colors.green}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function OrderNotes({
+  notes,
+  onAdd,
+  pending,
+}: {
+  notes: any[];
+  onAdd: (body: string, isInternal: boolean) => void;
+  pending: boolean;
+}) {
+  const [body, setBody] = useState("");
+  const [isInternal, setIsInternal] = useState(true);
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-2">
+        <textarea
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="Add a note…"
+          rows={3}
+          className="w-full rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-2 text-xs text-emerald-50 outline-none focus:border-emerald-500/50"
+        />
+        <div className="flex items-center justify-between">
+          <label className="flex items-center gap-2 text-[11px] text-emerald-200/50">
+            <input
+              type="checkbox"
+              checked={isInternal}
+              onChange={(e) => setIsInternal(e.target.checked)}
+              className="rounded border-emerald-900/40 bg-black/60"
+            />
+            Internal only
+          </label>
+          <button
+            onClick={() => {
+              if (body.trim()) {
+                onAdd(body.trim(), isInternal);
+                setBody("");
+              }
+            }}
+            disabled={!body.trim() || pending}
+            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-100 ring-1 ring-emerald-400/30 disabled:opacity-40"
+          >
+            <Send className="h-3 w-3" />
+            Add Note
+          </button>
+        </div>
+      </div>
+
+      {notes.length === 0 ? (
+        <p className="text-xs text-emerald-200/50">No notes yet.</p>
+      ) : (
+        <ul className="space-y-2">
+          {notes.map((n: any) => (
+            <li
+              key={n.id}
+              className="rounded-lg bg-emerald-500/5 p-3 text-xs text-emerald-100/80"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-display text-emerald-200">{n.author_name}</span>
+                <span className="text-[10px] text-emerald-200/40">
+                  {new Date(n.created_at).toLocaleString()}
+                  {n.is_internal && " · internal"}
+                </span>
+              </div>
+              <p className="mt-1 whitespace-pre-wrap">{n.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

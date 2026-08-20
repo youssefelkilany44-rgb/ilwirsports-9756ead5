@@ -1,17 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { TabGuide } from "@/components/admin/TabGuide";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  listOrders,
-  updateOrderStatus,
-  listOrderPayments,
-  updatePaymentStatus,
-  listShippingRates,
-  assignOrderShipping,
-} from "@/lib/admin.functions";
-import { Receipt, CreditCard, ChevronDown, ChevronUp, MessageCircle, Truck } from "lucide-react";
+import { listOrders } from "@/lib/admin.functions";
+import { Receipt, MessageCircle, ExternalLink } from "lucide-react";
 
 export const Route = createFileRoute("/admin/orders")({ component: OrdersPage });
 
@@ -29,7 +22,18 @@ const ORDER_STATUSES = [
 
 const FILTERS = ["all", ...ORDER_STATUSES] as const;
 
-const PAYMENT_STATUSES = ["pending", "succeeded", "failed", "refunded", "pending_review"] as const;
+const STATUS_COLORS: Record<string, string> = {
+  pending: "bg-yellow-500/20 text-yellow-300 ring-yellow-400/30",
+  pending_review: "bg-amber-500/20 text-amber-300 ring-amber-400/30",
+  paid: "bg-green-500/20 text-green-300 ring-green-400/30",
+  packed: "bg-blue-500/20 text-blue-300 ring-blue-400/30",
+  shipped: "bg-purple-500/20 text-purple-300 ring-purple-400/30",
+  delivered: "bg-emerald-500/20 text-emerald-300 ring-emerald-400/30",
+  cancelled: "bg-red-500/20 text-red-300 ring-red-400/30",
+  refunded: "bg-orange-500/20 text-orange-300 ring-orange-400/30",
+  failed: "bg-red-500/20 text-red-300 ring-red-400/30",
+  abandoned: "bg-gray-500/20 text-gray-300 ring-gray-400/30",
+};
 
 function waLink(phone?: string | null, orderId?: string) {
   if (!phone) return null;
@@ -49,34 +53,20 @@ function money(c: number, cur = "MYR") {
 
 function OrdersPage() {
   const [status, setStatus] = useState<string>("all");
-  const [open, setOpen] = useState<string | null>(null);
   const list = useServerFn(listOrders);
-  const updOrder = useServerFn(updateOrderStatus);
-  const listRates = useServerFn(listShippingRates);
-  const assignShip = useServerFn(assignOrderShipping);
-  const qc = useQueryClient();
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-orders", status],
     queryFn: () => list({ data: status === "all" ? {} : { status } }),
   });
 
-  const { data: rates } = useQuery({
-    queryKey: ["admin-shipping-rates"],
-    queryFn: () => listRates(),
-  });
-
-  const orderMut = useMutation({
-    mutationFn: (v: { id: string; status: string; tracking_number?: string }) =>
-      updOrder({ data: v }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
-  });
-
-  const shipMut = useMutation({
-    mutationFn: (v: { order_id: string; shipping_rate_id: string | null }) =>
-      assignShip({ data: v }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
-  });
+  const statusCounts = (data ?? []).reduce(
+    (acc: Record<string, number>, o: any) => {
+      acc[o.status] = (acc[o.status] ?? 0) + 1;
+      return acc;
+    },
+    {} as Record<string, number>,
+  );
 
   return (
     <div className="p-6 md:p-10">
@@ -98,6 +88,7 @@ function OrdersPage() {
             }`}
           >
             {s}
+            {s !== "all" && statusCounts[s] ? ` (${statusCounts[s]})` : ""}
           </button>
         ))}
       </div>
@@ -105,12 +96,23 @@ function OrdersPage() {
       <div className="mt-6 space-y-3">
         {isLoading && <p className="text-emerald-200/50">Loading…</p>}
         {(data ?? []).map((o: any) => (
-          <div key={o.id} className="rounded-2xl border border-emerald-900/40 bg-black/40 p-5">
+          <a
+            key={o.id}
+            href={`/admin/orders/${o.id}`}
+            className="block rounded-2xl border border-emerald-900/40 bg-black/40 p-5 transition-colors hover:border-emerald-500/30 hover:bg-emerald-950/20"
+          >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-display text-sm uppercase tracking-widest text-emerald-200/80">
-                  Order #{o.id.slice(0, 8)} · {o.status}
-                </p>
+                <div className="flex items-center gap-2">
+                  <p className="font-display text-sm uppercase tracking-widest text-emerald-200/80">
+                    #{o.id.slice(0, 8)}
+                  </p>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${STATUS_COLORS[o.status] ?? "bg-gray-500/20 text-gray-300 ring-gray-400/30"}`}
+                  >
+                    {o.status}
+                  </span>
+                </div>
                 <p className="mt-1 text-xs text-emerald-200/40">
                   {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
                 </p>
@@ -131,179 +133,26 @@ function OrdersPage() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-[11px] text-emerald-200/40">
-                  Subtotal {money(o.subtotal_cents, o.currency)} · Shipping{" "}
-                  {money(o.shipping_cents, o.currency)}
-                </p>
               </div>
               <div className="flex flex-col items-end gap-2">
-                <label className="text-[10px] uppercase tracking-widest text-emerald-200/50">
-                  Fulfillment / status
-                </label>
-                <select
-                  value={o.status}
-                  onChange={(e) => orderMut.mutate({ id: o.id, status: e.target.value })}
-                  disabled={orderMut.isPending}
-                  className="rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50"
-                >
-                  {ORDER_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-                <label className="mt-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
-                  Shipping method
-                </label>
-                <select
-                  value={o.shipping_rate_id ?? ""}
-                  onChange={(e) =>
-                    shipMut.mutate({
-                      order_id: o.id,
-                      shipping_rate_id: e.target.value || null,
-                    })
-                  }
-                  disabled={shipMut.isPending}
-                  className="rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50"
-                >
-                  <option value="">— none —</option>
-                  {(rates ?? []).map((r: any) => (
-                    <option key={r.id} value={r.id}>
-                      {(r.label ?? r.region) + " — " + money(r.rate_cents, r.currency)}
-                      {r.free_above_cents != null
-                        ? ` (free > ${money(r.free_above_cents, r.currency)})`
-                        : ""}
-                    </option>
-                  ))}
-                </select>
-
-                <TrackingField
-                  order={o}
-                  onSave={(tn) =>
-                    orderMut.mutate({ id: o.id, status: o.status, tracking_number: tn })
-                  }
-                  pending={orderMut.isPending}
-                />
-
-                <div className="mt-1 flex items-center gap-2">
-                  {waLink(o.shipping_phone, o.id) && (
-                    <a
-                      href={waLink(o.shipping_phone, o.id) as string}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      WhatsApp
-                    </a>
-                  )}
-                  <button
-                    onClick={() => setOpen(open === o.id ? null : o.id)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30"
+                <ExternalLink className="h-4 w-4 text-emerald-200/30" />
+                {waLink(o.shipping_phone, o.id) && (
+                  <a
+                    href={waLink(o.shipping_phone, o.id) as string}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
                   >
-                    <CreditCard className="h-3.5 w-3.5" />
-                    Payments
-                    {open === o.id ? (
-                      <ChevronUp className="h-3.5 w-3.5" />
-                    ) : (
-                      <ChevronDown className="h-3.5 w-3.5" />
-                    )}
-                  </button>
-                </div>
+                    <MessageCircle className="h-3.5 w-3.5" />
+                  </a>
+                )}
               </div>
             </div>
-
-            {open === o.id && <PaymentsPanel orderId={o.id} />}
-          </div>
+          </a>
         ))}
         {data?.length === 0 && <p className="text-emerald-200/50">No orders.</p>}
       </div>
-    </div>
-  );
-}
-
-function PaymentsPanel({ orderId }: { orderId: string }) {
-  const list = useServerFn(listOrderPayments);
-  const upd = useServerFn(updatePaymentStatus);
-  const qc = useQueryClient();
-  const { data, isLoading } = useQuery({
-    queryKey: ["admin-order-payments", orderId],
-    queryFn: () => list({ data: { order_id: orderId } }),
-  });
-  const mut = useMutation({
-    mutationFn: (v: { id: string; status: string }) => upd({ data: v }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-order-payments", orderId] });
-      qc.invalidateQueries({ queryKey: ["admin-orders"] });
-    },
-  });
-
-  return (
-    <div className="mt-4 rounded-xl border border-emerald-900/30 bg-black/40 p-4">
-      {isLoading && <p className="text-xs text-emerald-200/50">Loading payments…</p>}
-      {data?.length === 0 && (
-        <p className="text-xs text-emerald-200/50">No payments recorded for this order.</p>
-      )}
-      <ul className="space-y-2">
-        {(data ?? []).map((p: any) => (
-          <li
-            key={p.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-emerald-500/5 p-3 text-xs text-emerald-100/80"
-          >
-            <div>
-              <p className="font-display tracking-widest text-emerald-200">
-                {p.provider} · {money(p.amount_cents, p.currency)}
-              </p>
-              <p className="mt-0.5 text-[11px] text-emerald-200/40">
-                {p.provider_ref ?? "no ref"} · {new Date(p.created_at).toLocaleString()}
-              </p>
-            </div>
-            <select
-              value={p.status}
-              onChange={(e) => mut.mutate({ id: p.id, status: e.target.value })}
-              disabled={mut.isPending}
-              className="rounded-lg border border-emerald-900/40 bg-black/60 px-2 py-1 text-xs text-emerald-50"
-            >
-              {PAYMENT_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function TrackingField({
-  order,
-  onSave,
-  pending,
-}: {
-  order: any;
-  onSave: (tn: string) => void;
-  pending: boolean;
-}) {
-  const [value, setValue] = useState<string>(order.tracking_number ?? "");
-  const dirty = value.trim() !== (order.tracking_number ?? "");
-  return (
-    <div className="mt-1 flex w-full max-w-[260px] items-center gap-2">
-      <Truck className="h-3.5 w-3.5 text-emerald-300" />
-      <input
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        placeholder="Tracking #"
-        className="flex-1 rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50 outline-none focus:border-emerald-500/50"
-      />
-      <button
-        onClick={() => onSave(value.trim())}
-        disabled={!dirty || pending}
-        className="rounded-lg bg-emerald-500/20 px-2 py-1 text-[10px] uppercase tracking-widest text-emerald-100 ring-1 ring-emerald-400/30 disabled:opacity-40"
-      >
-        Save
-      </button>
     </div>
   );
 }
