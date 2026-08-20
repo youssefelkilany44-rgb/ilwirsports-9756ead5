@@ -1,52 +1,35 @@
 /**
  * HitPayEmbed — drop-in (iframe) HitPay checkout rendered INSIDE ILWIR.
- * Loads hitpay.js once, calls HitPay.init(url, options) with the per-request
- * URL we already created server-side, then HitPay.toggle({ paymentRequest })
- * to open the embedded modal. No navigation away from the app.
  *
- * Failure UX (Batch 4 hardening):
- *  - SDK load failure → inline "Retry" button (no silent dead state).
- *  - iframe `onError` → onError callback fires so caller can mark the
- *    order `failed` and rewind the sheet to step 2.
- *  - User closes the embed without paying → onClose fires; caller marks
- *    the order `abandoned` so pending rows don't accumulate.
+ * Drives HitPay's own checkout iframe DIRECTLY instead of the hitpay.js SDK:
+ * the SDK relies on a `window.onmessage` *assignment* plus a page-global
+ * `inited` flag, so any third-party script (ad widgets, beacons) that assigns
+ * `window.onmessage` afterwards silently kills the "loaded" handshake and
+ * `toggle()` then hangs forever on an invisible iframe — the exact dead panel
+ * seen at store checkout. Membership "worked" only because it redirects to the
+ * hosted page and never embeds.
+ *
+ * Here we create the same iframe the SDK would (`hitpay-iframe.html`), listen
+ * with `addEventListener("message")` (which cannot be clobbered), and speak the
+ * SDK's own protocol verbatim (verified against hitpay-main.js v1.0.14):
+ *   parent ← iframe: {type:"loaded"} | {type:"toggle"} | {type:"success"} | {type:"error",error}
+ *   parent → iframe: {type:"toggle",props:{defaultUrl,scheme,domain,apiDomain,
+ *                     checkoutOptions:{paymentRequest}}}
+ * No page-global state: every mount owns its iframe and removes it on unmount.
+ *
+ * Failure UX (kept from Batch 4 hardening):
+ *  - iframe load failure → inline "Retry" button (no silent dead state).
+ *  - iframe `error` message → onError so caller can mark the order `failed`.
+ *  - User closes the panel → `toggle` from the iframe → onClose so the caller
+ *    can mark the order `abandoned`.
  */
 import { useEffect, useRef, useState, useCallback } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 
-declare global {
-  interface Window {
-    HitPay?: {
-      inited?: boolean;
-      init: (url: string, opts: Record<string, unknown>, cbs: Record<string, unknown>) => void;
-      toggle: (params: Record<string, unknown>) => void;
-    };
-  }
-}
-
-const SDK_URLS = {
-  sandbox: "https://sandbox.hit-pay.com/hitpay.js",
-  live: "https://hit-pay.com/hitpay.js",
+const IFRAME_HOSTS = {
+  sandbox: "sandbox.hit-pay.com",
+  live: "hit-pay.com",
 } as const;
-
-let sdkLoader: Promise<void> | null = null;
-function loadSdk(mode: "sandbox" | "live"): Promise<void> {
-  if (typeof window === "undefined") return Promise.resolve();
-  if (window.HitPay) return Promise.resolve();
-  if (sdkLoader) return sdkLoader;
-  sdkLoader = new Promise<void>((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = SDK_URLS[mode];
-    s.async = true;
-    s.onload = () => resolve();
-    s.onerror = () => {
-      sdkLoader = null;
-      reject(new Error("Failed to load HitPay SDK"));
-    };
-    document.head.appendChild(s);
-  });
-  return sdkLoader;
-}
 
 export function HitPayEmbed({
   url,
@@ -65,55 +48,91 @@ export function HitPayEmbed({
 }) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [retryNonce, setRetryNonce] = useState(0);
-  const opened = useRef(false);
+  const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const visibleRef = useRef(false);
+  const cbRef = useRef({ onSuccess, onClose, onError });
+  cbRef.current = { onSuccess, onClose, onError };
 
-  const retry = useCallback(() => {
-    sdkLoader = null;
-    opened.current = false;
-    setStatus("loading");
-    setRetryNonce((n) => n + 1);
+  const hide = useCallback(() => {
+    if (frameRef.current) frameRef.current.style.display = "none";
+    document.body.style.overflow = "";
+    visibleRef.current = false;
+  }, []);
+
+  const show = useCallback(() => {
+    if (frameRef.current) frameRef.current.style.display = "block";
+    document.body.style.overflow = "hidden";
+    visibleRef.current = true;
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    loadSdk(mode)
-      .then(() => {
-        if (cancelled || !window.HitPay) return;
-        if (!window.HitPay.inited) {
-          window.HitPay.init(
-            url,
+    const host = IFRAME_HOSTS[mode];
+    const frame = document.createElement("iframe");
+    frame.src = `https://${host}/hitpay-iframe.html?post-parent=true`;
+    frame.allow = "payment";
+    frame.style.cssText =
+      "position:fixed;border:0;width:100vw;height:100vh;margin:0;padding:0;z-index:99999999;top:0;left:0;display:none;";
+    document.body.appendChild(frame);
+    frameRef.current = frame;
+    visibleRef.current = false;
+
+    const onFrameError = () => {
+      setStatus("error");
+      cbRef.current.onError?.(new Error("Failed to load HitPay checkout"));
+    };
+    frame.addEventListener("error", onFrameError);
+
+    const onMsg = (ev: MessageEvent) => {
+      if (ev.source !== frame.contentWindow) return;
+      const data = ev.data as { type?: string; error?: unknown } | null;
+      if (!data || typeof data.type !== "string") return;
+      if (data.type === "loaded") {
+        setStatus("ready");
+        if (!visibleRef.current) {
+          show();
+          frame.contentWindow?.postMessage(
             {
-              domain: mode === "sandbox" ? "sandbox.hit-pay.com" : "hit-pay.com",
-              apiDomain: mode === "sandbox" ? "sandbox.hit-pay.com" : "hit-pay.com",
-              closeOnError: false,
-            },
-            {
-              onSuccess: (d: unknown) => onSuccess?.(d),
-              onClose: (d: unknown) => onClose?.(d),
-              onError: (e: unknown) => {
-                setStatus("error");
-                onError?.(e);
+              type: "toggle",
+              props: {
+                defaultUrl: url,
+                scheme: "https",
+                domain: host,
+                apiDomain: host,
+                checkoutOptions: { paymentRequest: paymentRequestId },
               },
             },
+            "*",
           );
-          window.HitPay.inited = true;
         }
-        setStatus("ready");
-        if (!opened.current) {
-          opened.current = true;
-          window.HitPay.toggle({ paymentRequest: paymentRequestId });
+      } else if (data.type === "toggle") {
+        if (visibleRef.current) {
+          hide();
+          cbRef.current.onClose?.(data);
+        } else {
+          show();
         }
-      })
-      .catch((e) => {
-        if (cancelled) return;
+      } else if (data.type === "success") {
+        cbRef.current.onSuccess?.(data);
+      } else if (data.type === "error") {
         setStatus("error");
-        onError?.(e);
-      });
-    return () => {
-      cancelled = true;
+        cbRef.current.onError?.(data.error);
+      }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, paymentRequestId, mode, retryNonce]);
+    window.addEventListener("message", onMsg);
+
+    return () => {
+      window.removeEventListener("message", onMsg);
+      frame.removeEventListener("error", onFrameError);
+      if (visibleRef.current) document.body.style.overflow = "";
+      frame.remove();
+      frameRef.current = null;
+    };
+  }, [url, paymentRequestId, mode, retryNonce, hide, show]);
+
+  const retry = useCallback(() => {
+    setStatus("loading");
+    setRetryNonce((n) => n + 1);
+  }, []);
 
   return (
     <div className="rounded-xl border border-border bg-background/60 p-4 text-center">
