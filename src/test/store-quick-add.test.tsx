@@ -41,6 +41,7 @@ vi.mock("@/lib/i18n", () => ({
 vi.mock("@/components/SmartImage", () => ({ SmartImage: (props: any) => React.createElement("img", props) }));
 vi.mock("@/components/store/WishlistButton", () => ({ WishlistButton: () => null }));
 vi.mock("@/components/PersonalMotivation", () => ({ PersonalMotivation: () => null }));
+vi.mock("@/components/store/ActiveOrderNudge", () => ({ ActiveOrderNudge: () => null }));
 vi.mock("@/components/sponsors/SponsorDock", () => ({ SponsorDock: () => null }));
 vi.mock("@/components/membership/MemberPrice", () => ({ MemberPrice: () => null }));
 vi.mock("@/components/ui/ilwir/DiamondIcon", () => ({ DiamondIcon: () => null }));

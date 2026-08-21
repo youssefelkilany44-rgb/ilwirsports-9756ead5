@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { LifeBuoy } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
@@ -68,6 +69,13 @@ function OrdersPage() {
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/profile" />
         <h1 className="font-display text-sm font-bold text-pearl">My orders</h1>
+        <Link
+          to="/settings/support/contact"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-card/60 px-3 py-1.5 text-[11px] font-semibold text-mist transition hover:text-gold"
+        >
+          <LifeBuoy className="h-3.5 w-3.5" />
+          Message support
+        </Link>
       </div>
       <div className="p-5">
         {orders.length === 0 ? (

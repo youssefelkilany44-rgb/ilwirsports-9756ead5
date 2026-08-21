@@ -5,7 +5,7 @@ import { showServerFnErrorToast } from "@/lib/serverfn-error-toast";
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut, Flame, Trophy, Users, Crown, Zap, Calendar, Target, Gift, Activity, Brain, Loader2, RefreshCw, Moon, Dumbbell, ArrowUpDown, Bell, Info, ShieldCheck, FileText, Lock } from "lucide-react";
+import { Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut, Flame, Trophy, Users, Crown, Zap, Calendar, Target, Gift, Activity, Brain, Loader2, RefreshCw, Moon, Dumbbell, ArrowUpDown, Bell, Info, ShieldCheck, FileText, Lock, Package } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
@@ -771,6 +771,12 @@ function ProfilePage() {
         className="mx-5 mt-6 divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-elegant scroll-mt-24"
       >
         {[
+          {
+            icon: Package,
+            label: "My orders",
+            value: "Track your ILWIR kit orders",
+            to: "/orders" as const,
+          },
           {
             icon: Gift,
             label: t("profile.links.rewards"),

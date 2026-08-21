@@ -143,6 +143,13 @@ function SuccessPage() {
         <PremiumButton variant="ghost" onClick={() => nav({ to: "/store" })} className="w-full">
           Continue shopping
         </PremiumButton>
+        <button
+          type="button"
+          onClick={() => nav({ to: "/settings/support/contact" })}
+          className="mt-1 text-center text-xs text-mist underline decoration-mist/40 underline-offset-4 transition hover:text-pearl"
+        >
+          Need help with this order? Message support
+        </button>
       </div>
     </CompletionScene>
   );

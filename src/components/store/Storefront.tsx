@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock, Plus, Loader2 } from "lucide-react";
+import { Search, ShoppingBag, Heart, ArrowRight, BookHeart, Crown, Zap, HandHeart, Users, Clock, Plus, Loader2, Package } from "lucide-react";
 import { useCartCount } from "@/hooks/use-cart-count";
 import { SmartImage } from "@/components/SmartImage";
 import { WishlistButton } from "@/components/store/WishlistButton";
@@ -33,6 +33,7 @@ import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useAddToCartFlow } from "./useAddToCartFlow";
+import { ActiveOrderNudge } from "./ActiveOrderNudge";
 
 export interface StorefrontProps {
   source: StorefrontSource;
@@ -256,6 +257,14 @@ export function Storefront({ source, mode }: StorefrontProps) {
             <p className="mt-1 text-sm text-mist">{t("store.tagline")}</p>
           </div>
           <div className="flex gap-2">
+            <Link
+              to="/orders"
+              aria-label="My orders"
+              className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
+            >
+              <Package className="h-4 w-4" />
+              <span className="sr-only">My orders</span>
+            </Link>
             <button
               aria-label={t("store.openWishlist")}
               className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
@@ -284,6 +293,8 @@ export function Storefront({ source, mode }: StorefrontProps) {
         </div>
 
         <PersonalMotivation surface="store" className="mt-4" />
+
+        <ActiveOrderNudge />
 
         <div className="mt-3 flex items-center gap-2 rounded-full border border-border bg-card/70 px-4 py-2.5 backdrop-blur-md">
           <Search className="h-4 w-4 text-mist" />
