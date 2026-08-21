@@ -72,7 +72,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     const { data: variants, error: vErr } = await supabaseAdmin
       .from("product_variants")
       .select(
-        "id, stock, price_cents, size, color, products:product_id(id, slug, title, price_cents, currency, preorder, early_access_until, is_active), product_packages:package_id(code, title, included_items, campaign_eligible)",
+        "id, stock, reserved, price_cents, size, color, products:product_id(id, slug, title, price_cents, currency, preorder, early_access_until, is_active), product_packages:package_id(code, title, included_items, campaign_eligible)",
       )
       .in("id", variantIds);
     if (vErr) throw new Error(vErr.message);
@@ -99,7 +99,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     let subtotal = 0;
     for (const line of data.items) {
       const v = vById.get(line.variant_id);
-      const avail = v.stock ?? 0;
+      const avail = (v.stock ?? 0) - (v.reserved ?? 0);
       const preorder = v.products?.preorder === true;
       if (v.products?.slug === "ilwir-home-kit" && !v.product_packages) {
         throw new Error("This kit option is no longer available. Choose a current package.");
@@ -176,6 +176,24 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     // package_snapshot exists in the launch migration; generated DB types lag that column.
     const { error: iErr } = await supabaseAdmin.from("order_items").insert(rows as never);
     if (iErr) throw new Error(iErr.message);
+
+    // Atomic stock reservation (specs/store-inventory-reservation). Same race-safe
+    // hold as the member path; runs as service_role here (trusted). On failure the
+    // pending guest order is compensated away (order_items cascade).
+    {
+      const { error: reserveErr } = await supabaseAdmin.rpc("reserve_order_stock", {
+        _order_id: order.id,
+      });
+      if (reserveErr) {
+        await supabaseAdmin.from("orders").delete().eq("id", order.id);
+        const soldOut = /INSUFFICIENT_STOCK/i.test(reserveErr.message);
+        throw new Error(
+          soldOut
+            ? "Sorry — an item just sold out while you were checking out. Please review your cart and try again."
+            : reserveErr.message,
+        );
+      }
+    }
 
     // Money-path funnel (best-effort)
     try {

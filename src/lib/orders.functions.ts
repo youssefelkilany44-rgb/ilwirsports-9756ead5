@@ -296,15 +296,18 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     const { data: items, error: itemsErr } = await supabase
       .from("cart_items")
       .select(
-        "id, quantity, variant_id, product_variants:variant_id(stock, price_cents, size, color, products:product_id(id, slug, title, price_cents, currency, preorder, early_access_until, product_kind), product_packages:package_id(code, title, included_items, campaign_eligible))",
+        "id, quantity, variant_id, product_variants:variant_id(stock, reserved, price_cents, size, color, products:product_id(id, slug, title, price_cents, currency, preorder, early_access_until, product_kind), product_packages:package_id(code, title, included_items, campaign_eligible))",
       )
       .eq("cart_id", cart.id);
     if (itemsErr) throw new Error(itemsErr.message);
     if (!items || items.length === 0) throw new Error("Your cart is empty");
 
-    // Stock guard — refuse checkout if any item is out of stock
+    // Stock guard — refuse checkout if any item is out of stock.
+    // available = stock - reserved (held by other in-flight checkouts). This is
+    // a friendly pre-check; the authoritative, race-safe hold is the atomic
+    // reserve_order_stock RPC called after the order rows exist (below).
     for (const it of items as any[]) {
-      const available = it.product_variants?.stock ?? 0;
+      const available = (it.product_variants?.stock ?? 0) - (it.product_variants?.reserved ?? 0);
       const title = it.product_variants?.products?.title ?? "Item";
       const preorder = it.product_variants?.products?.preorder === true;
       if (
@@ -491,6 +494,26 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
     }));
     const { error: oiErr } = await supabase.from("order_items").insert(rows);
     if (oiErr) throw new Error(oiErr.message);
+
+    // Atomic stock reservation — closes the concurrent-checkout oversell race
+    // (specs/store-inventory-reservation). Per-line guarded UPDATE under a row
+    // lock; if any line can't be held, the RPC RAISEs and no stock is reserved.
+    // The pending order has no payment or side-effects yet, so on failure we
+    // compensate by deleting it (order_items cascade) and surface a clear error.
+    {
+      const { error: reserveErr } = await supabase.rpc("reserve_order_stock", {
+        _order_id: order.id,
+      });
+      if (reserveErr) {
+        await supabaseAdmin.from("orders").delete().eq("id", order.id);
+        const soldOut = /INSUFFICIENT_STOCK/i.test(reserveErr.message);
+        throw new Error(
+          soldOut
+            ? "Sorry — an item just sold out while you were checking out. Please review your cart and try again."
+            : reserveErr.message,
+        );
+      }
+    }
 
     // Count an admin discount-code redemption once the order truly exists.
     // Guarded + best-effort so it can never block checkout; the max-uses

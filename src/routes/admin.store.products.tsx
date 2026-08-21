@@ -2435,6 +2435,14 @@ function ProductDetails({ product }: { product: any }) {
                 placeholder="stock"
                 className={`${inputCls} max-w-[80px]`}
               />
+              {(v.reserved ?? 0) > 0 && (
+                <span
+                  className="self-center whitespace-nowrap text-[10px] text-amber-200/80"
+                  title="Units held by in-flight checkouts. available = stock − reserved; a hold is released on payment failure, cancellation, or after the reservation TTL."
+                >
+                  {Math.max((v.stock ?? 0) - (v.reserved ?? 0), 0)} avail · {v.reserved} held
+                </span>
+              )}
               <input
                 type="number"
                 defaultValue={v.price_cents ?? ""}

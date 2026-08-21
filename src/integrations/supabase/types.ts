@@ -3993,6 +3993,8 @@ export type Database = {
           notes: string | null
           organizer_user_id: string | null
           refund_of_order_id: string | null
+          reservation_expires_at: string | null
+          reservation_released: boolean
           reward_amount_cents: number
           reward_code: string | null
           reward_free_shipping: boolean
@@ -4036,6 +4038,8 @@ export type Database = {
           notes?: string | null
           organizer_user_id?: string | null
           refund_of_order_id?: string | null
+          reservation_expires_at?: string | null
+          reservation_released?: boolean
           reward_amount_cents?: number
           reward_code?: string | null
           reward_free_shipping?: boolean
@@ -4079,6 +4083,8 @@ export type Database = {
           notes?: string | null
           organizer_user_id?: string | null
           refund_of_order_id?: string | null
+          reservation_expires_at?: string | null
+          reservation_released?: boolean
           reward_amount_cents?: number
           reward_code?: string | null
           reward_free_shipping?: boolean
@@ -5191,6 +5197,7 @@ export type Database = {
           package_id: string | null
           price_cents: number | null
           product_id: string
+          reserved: number
           size: string | null
           sku: string | null
           sort: number
@@ -5204,6 +5211,7 @@ export type Database = {
           package_id?: string | null
           price_cents?: number | null
           product_id: string
+          reserved?: number
           size?: string | null
           sku?: string | null
           sort?: number
@@ -5217,6 +5225,7 @@ export type Database = {
           package_id?: string | null
           price_cents?: number | null
           product_id?: string
+          reserved?: number
           size?: string | null
           sku?: string | null
           sort?: number
@@ -10675,6 +10684,8 @@ export type Database = {
         }
         Returns: Json
       }
+      reserve_order_stock: { Args: { _order_id: string }; Returns: undefined }
+      release_expired_reservations: { Args: never; Returns: undefined }
       arena_finalize_atomic: { Args: { _session_id: string }; Returns: Json }
       audit_zero_policy_tables: {
         Args: never
