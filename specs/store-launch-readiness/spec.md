@@ -27,7 +27,7 @@ Legend: **P0** = blocks launch · **P1** = launch-desirable · Status = PASS / G
 | # | Surface | Acceptance criterion | Guard | Priority | Status |
 |---|---------|----------------------|-------|----------|--------|
 | 1 | Catalog / grid | Products list renders; quick-add adds default variant straight to cart | live guest TestSprite; `listProducts` projection | P0 | PASS (in-main) — guest live test passed 2026-08-21 |
-| 2 | PDP | Kit/size chooser only on PDP; JSON-LD Product present | JSON-LD TestSprite (pending-collect) | P0 | PASS (in-main), live JSON-LD result pending |
+| 2 | PDP | Kit/size chooser only on PDP; JSON-LD Product present | live probe `/product/<slug>` | P0 | PASS (live) — 2026-08-21 prod probe: Product+Brand+AggregateOffer+BreadcrumbList+FAQPage JSON-LD, canonical + og:*, keyword-rich title |
 | 3 | Cart | Badge count ≠ line-items key collision fixed; member savings display = total | `cart` query-key tests; `memberSavingsForCart` (7 tests) | P0 | PASS (in-main) |
 | 4 | Pricing | Single formula: `orders_recompute_totals()` == `computeStoreOrderTotals()` | `store-order-totals.test.ts` | P0 | PASS (in-main) |
 | 5 | Promo codes | percent redeem live; amount/free-ship engine + admin CRUD | `amount_freeship_promo` (22 tests) | P0 | PASS in-main; migration `20260818160000` OWNER-GATED |
@@ -39,7 +39,7 @@ Legend: **P0** = blocks launch · **P1** = launch-desirable · Status = PASS / G
 | 11 | FCM registration | Register self-heals; no "registered→no device" flap; reason codes | fcm tests (32) | P0 | PASS (in-main) — fix `5d7a55c` |
 | 12 | Email fallback | Users with 0 fcm_tokens get email for events w/ template | notify.server tests | P0 | PASS (in-main) |
 | 13 | Tier perks | Advertised perks are enforced or delisted (no phantom perks) | tier-enforcement audit; `store-order-totals.test.ts` (elite/pro shipping) | P1 | PASS (in-main) — re-audited live 2026-08-21: 0 phantoms; 23 built+gated, 15 unbuilt "Coming soon"-chipped, 2 cosmetic; free-ship coupling test-locked. 15 unbuilt = roadmap builds, not an integrity gap |
-| 14 | SEO | Sitemaps, JSON-LD, article engine; GSC submitted | seo suite | P1 | GAP — engine built, needs RUN + GSC (web tools) |
+| 14 | SEO | Sitemaps, JSON-LD, article engine; GSC submitted | live prod probe | P1 | PASS (live) infra — 2026-08-21: robots walls admin/checkout, 7 fresh sitemaps (application/xml on GET, lastmod today), rich SSR JSON-LD+canonical+OG. GAP = operational only: GSC submit + article-engine runs (owner/web tools) |
 | 15 | Importer | One-link product import (AliExpress/Shopee) | `product-import.functions.ts` | P1 | PASS in-main (shipped); rebrand `#21` partial |
 | 16 | Perf | LCP < 2.5s, CLS < 0.1 on store routes | lighthouse; `img-webp-sibling.test.ts` | P1 | PROGRESS (in-main) — live-measured /store 6.36MB (5.09MB images!); shipped webp-sibling for static /store PNGs + dropped 2.5MB splash icon (`ec989bb`) → est. ~2.0MB. TTFB 4.2s was cold-start. Remaining: main.js 875KB (i18n split lever). Re-measure after Publish |
 
