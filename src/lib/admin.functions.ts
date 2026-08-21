@@ -1099,6 +1099,16 @@ export const upsertProduct = createServerFn({ method: "POST" })
       before,
       after: row,
     });
+    // Best-effort "store markets itself": auto-draft an SEO article on publish.
+    // OFF unless ILWIR_AUTO_PRODUCT_ARTICLE=1; never throws, never blocks publish.
+    if (isPublishing && row?.id) {
+      try {
+        const { maybeAutoDraftProductArticle } = await import("@/lib/product-article.functions");
+        await maybeAutoDraftProductArticle(row.id);
+      } catch (e) {
+        console.warn("[store.auto_article] failed", e);
+      }
+    }
     return row;
   });
 
