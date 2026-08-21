@@ -39,6 +39,20 @@ export function transformSupabaseImage(
   return u.toString();
 }
 
+/**
+ * Local static store images ship a pre-built `.webp` beside every `.png`
+ * (verified 100% coverage under `/store/`), but the seeded product URLs point at
+ * the heavy `.png` (~2.5MB vs ~300KB). Prefer the sibling `.webp` for those.
+ * Scoped tightly to `/store/` so any other local PNG without a WebP is untouched.
+ * Supabase URLs are optimized by the render endpoint instead and are left alone.
+ */
+export function preferStaticWebp(url: string): string {
+  if (!url || isSupabaseStorageUrl(url)) return url;
+  return /\/store\/[^?#]*\.png(\?|#|$)/i.test(url)
+    ? url.replace(/\.png(\?|#|$)/i, ".webp$1")
+    : url;
+}
+
 const DPR_STEPS = [1, 2];
 
 /** Build a srcset string at 1x/2x for a given base width. */
@@ -75,8 +89,9 @@ export function imgProps(
   if (!url) return { src: "" };
   const width = opts.width;
   const quality = opts.quality ?? 70;
-  const base = width ? transformSupabaseImage(url, { width, quality }) : url;
-  const srcSet = width ? buildSrcSet(url, width, quality) : undefined;
+  const effective = preferStaticWebp(url);
+  const base = width ? transformSupabaseImage(effective, { width, quality }) : effective;
+  const srcSet = width ? buildSrcSet(effective, width, quality) : undefined;
   return {
     src: base,
     srcSet,

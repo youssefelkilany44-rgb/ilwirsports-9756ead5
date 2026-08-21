@@ -20,7 +20,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { authBoot } from "@/lib/auth-boot";
-import appIcon from "@/assets/ilwir-app-icon-source.png";
+// The splash renders from the root layout on EVERY route, so its asset ships on
+// first paint app-wide. Use the official optimized PWA icon (~420KB) instead of
+// the 2.5MB source PNG that previously imported into the initial chunk. Same
+// crest — this IS the canonical app icon (public/icon-512.png).
+const appIcon = "/icon-512.png";
 
 const SESSION_KEY = "ilwir:intro-shown";
 // Total scripted duration — never exit before the cinematic completes.
