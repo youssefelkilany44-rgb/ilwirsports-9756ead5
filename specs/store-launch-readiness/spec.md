@@ -41,7 +41,7 @@ Legend: **P0** = blocks launch · **P1** = launch-desirable · Status = PASS / G
 | 13 | Tier perks | Advertised perks are enforced or delisted (no phantom perks) | tier-enforcement audit; `store-order-totals.test.ts` (elite/pro shipping) | P1 | PASS (in-main) — re-audited live 2026-08-21: 0 phantoms; 23 built+gated, 15 unbuilt "Coming soon"-chipped, 2 cosmetic; free-ship coupling test-locked. 15 unbuilt = roadmap builds, not an integrity gap |
 | 14 | SEO | Sitemaps, JSON-LD, article engine; GSC submitted | seo suite | P1 | GAP — engine built, needs RUN + GSC (web tools) |
 | 15 | Importer | One-link product import (AliExpress/Shopee) | `product-import.functions.ts` | P1 | PASS in-main (shipped); rebrand `#21` partial |
-| 16 | Perf | LCP < 2.5s, CLS < 0.1 on store routes | lighthouse | P1 | GAP — recharts lazy shipped; i18n split lever open |
+| 16 | Perf | LCP < 2.5s, CLS < 0.1 on store routes | lighthouse; `img-webp-sibling.test.ts` | P1 | PROGRESS (in-main) — live-measured /store 6.36MB (5.09MB images!); shipped webp-sibling for static /store PNGs + dropped 2.5MB splash icon (`ec989bb`) → est. ~2.0MB. TTFB 4.2s was cold-start. Remaining: main.js 875KB (i18n split lever). Re-measure after Publish |
 
 ## P0 verdict (this iteration)
 
