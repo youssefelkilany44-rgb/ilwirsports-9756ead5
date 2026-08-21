@@ -27,10 +27,13 @@ export const listProducts = createServerFn({ method: "GET" })
         "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, product_kind, preorder, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, club_id, created_at, early_access_until, product_images(url, position), product_variants(id, size, color, sku, stock, price_cents, package_id, product_packages:package_id(code, title, included_items, price_cents, campaign_eligible, sort))",
       )
       .eq("is_active", true)
-      // Physical store is launch-locked to the Home Kit for now, but digital
-      // XP Power-Ups (product_kind='power_up') are always allowed through so the
-      // storefront Power-Up rail can surface them.
-      .or("slug.eq.ilwir-home-kit,product_kind.eq.power_up")
+      // Dynamic catalog: any product the owner marks catalog_visible = true is
+      // surfaced. Digital XP Power-Ups (product_kind='power_up') are always
+      // allowed through so the storefront Power-Up rail can surface them. This
+      // replaces the old hardcoded slug launch-lock — the single-hub invariant
+      // is now enforced by the catalog_visible column (see migration
+      // 20260822010000), so archived/reward/dupe rows stay out unless revealed.
+      .or("catalog_visible.eq.true,product_kind.eq.power_up")
       .eq("status", "published")
       .is("archived_at", null)
       .is("draft_of", null)
@@ -57,8 +60,10 @@ export const listProducts = createServerFn({ method: "GET" })
 export const getProduct = createServerFn({ method: "GET" })
   .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
   .handler(async ({ data }) => {
-    if (data.slug !== "ilwir-home-kit") throw new Error("Product not found");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Dynamic PDP: any catalog-visible, published, non-archived product loads by
+    // slug. catalog_visible is the anti-leak gate (replaces the old hardcoded
+    // slug check) — a hidden product's PDP 404s exactly as before.
     const { data: product, error } = await supabaseAdmin
       .from("products")
       .select(
@@ -66,6 +71,7 @@ export const getProduct = createServerFn({ method: "GET" })
       )
       .eq("slug", data.slug)
       .eq("is_active", true)
+      .eq("catalog_visible" as any, true)
       .eq("status", "published")
       .is("archived_at", null)
       .is("draft_of", null)
@@ -73,8 +79,14 @@ export const getProduct = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     if (!product) throw new Error("Product not found");
 
-    const sellableVariants = ((product as any).product_variants ?? []).filter(
-      (variant: any) => data.slug !== "ilwir-home-kit" || Boolean(variant.product_packages),
+    // Package-based products (kit sold as Signal Jersey / Match Kit / Complete
+    // System) only sell variants that belong to a package. Products without any
+    // package sell all their variants. Generalized from the old home-kit-only
+    // rule so it holds for any future package-based product.
+    const variants = ((product as any).product_variants ?? []) as any[];
+    const hasPackages = variants.some((variant) => Boolean(variant.product_packages));
+    const sellableVariants = variants.filter(
+      (variant: any) => !hasPackages || Boolean(variant.product_packages),
     );
     (product as any).product_variants = sellableVariants;
 
@@ -158,7 +170,7 @@ export const getFoundingPlayerCampaignStatus = createServerFn({ method: "GET" })
       const { data: product, error: productError } = await supabaseAdmin
         .from("products")
         .select("id")
-        .eq("slug", "ilwir-home-kit")
+        .eq("slug", "ilwir-obsidian-energy")
         .maybeSingle();
       if (productError || !product) return fallback;
 

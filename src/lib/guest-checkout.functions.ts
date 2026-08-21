@@ -101,7 +101,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
       const v = vById.get(line.variant_id);
       const avail = (v.stock ?? 0) - (v.reserved ?? 0);
       const preorder = v.products?.preorder === true;
-      if (v.products?.slug === "ilwir-home-kit" && !v.product_packages) {
+      if (v.products?.slug === "ilwir-obsidian-energy" && !v.product_packages) {
         throw new Error("This kit option is no longer available. Choose a current package.");
       }
       if (!preorder && avail <= 0) {

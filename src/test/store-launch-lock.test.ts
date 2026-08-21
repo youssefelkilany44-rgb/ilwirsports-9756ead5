@@ -5,14 +5,18 @@ import { describe, expect, it } from "vitest";
 const root = process.cwd();
 const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
 
-describe("ILWIR Home Kit launch lock", () => {
-  it("limits public catalog and PDP access to the launch product", () => {
+describe("ILWIR catalog visibility lock", () => {
+  it("limits public catalog and PDP access to catalog_visible products", () => {
     const source = read("src/lib/store.functions.ts");
-    // Physical catalog stays launch-locked to the Home Kit; only digital XP
-    // Power-Ups (product_kind='power_up') are additionally allowed through so
-    // no other physical/reward product can leak into the public catalog.
-    expect(source).toContain('.or("slug.eq.ilwir-home-kit,product_kind.eq.power_up")');
-    expect(source).toContain('if (data.slug !== "ilwir-home-kit")');
+    // The single-hub invariant now lives in the catalog_visible column
+    // (migration 20260822010000), not a hardcoded slug. Only catalog_visible
+    // products (plus digital XP Power-Ups) surface, so no archived/reward/dupe
+    // product can leak into the public catalog. The PDP applies the same gate.
+    expect(source).toContain('.or("catalog_visible.eq.true,product_kind.eq.power_up")');
+    expect(source).toContain('.eq("catalog_visible" as any, true)');
+    // The old hardcoded slug launch-lock must be gone.
+    expect(source).not.toContain('.or("slug.eq.ilwir-home-kit');
+    expect(source).not.toContain('if (data.slug !== "ilwir-home-kit")');
     expect(source).toContain("related: []");
   });
 
@@ -39,7 +43,7 @@ describe("ILWIR Home Kit launch lock", () => {
     const guest = read("src/lib/guest-checkout.functions.ts");
     const signedIn = read("src/lib/orders.functions.ts");
     for (const source of [guest, signedIn]) {
-      expect(source).toContain('=== "ilwir-home-kit"');
+      expect(source).toContain('=== "ilwir-obsidian-energy"');
       expect(source).toContain("!preorder &&");
       expect(source).toContain("product_packages");
     }

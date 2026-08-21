@@ -311,7 +311,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       const title = it.product_variants?.products?.title ?? "Item";
       const preorder = it.product_variants?.products?.preorder === true;
       if (
-        it.product_variants?.products?.slug === "ilwir-home-kit" &&
+        it.product_variants?.products?.slug === "ilwir-obsidian-energy" &&
         !it.product_variants?.product_packages
       ) {
         throw new Error("This kit option is no longer available. Remove it and choose a package.");

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { RefreshCw, ArrowRight, ShoppingBag } from "lucide-react";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { ProductDetail } from "@/components/store/ProductDetail";
@@ -93,6 +93,18 @@ type LdGraph = {
 };
 
 export const Route = createFileRoute("/_tabs/product/$slug")({
+  // 301: the flagship jersey's slug was renamed ilwir-home-kit ->
+  // ilwir-obsidian-energy (migration 20260822010000). Permanently redirect the
+  // old URL so indexed links, ads, and shared receipts keep their SEO equity.
+  beforeLoad: ({ params }) => {
+    if (params.slug === "ilwir-home-kit") {
+      throw redirect({
+        to: "/product/$slug",
+        params: { slug: "ilwir-obsidian-energy" },
+        statusCode: 301,
+      });
+    }
+  },
   loader: ({ params }) => getProductSeo({ data: { slug: params.slug } }),
   head: ({ params, loaderData }) => {
     const url = `https://ilwirsports.app/product/${params.slug}`;

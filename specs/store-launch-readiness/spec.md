@@ -46,7 +46,7 @@ Legend: **P0** = blocks launch · **P1** = launch-desirable · Status = PASS / G
 ## Live guest verification (2026-08-21, prod, no login)
 
 Guest buyer-path routes all render with **no auth-guard bounce to /login** (disproves the historical
-AdSense-rejection risk on store routes): `/store` ✓, `/product/ilwir-home-kit` ✓ (rich PDP: 3
+AdSense-rejection risk on store routes): `/store` ✓, `/product/ilwir-obsidian-energy` ✓ (rich PDP: 3
 packages, XS–6XL, MYR 79/119/149, Founding-30, JSON-LD), `/cart` ✓ (empty-bag state), `/checkout` ✓
 (empty-cart state). Add-to-cart→populated-checkout intentionally not exercised on prod to avoid
 creating draft-order data; covered by the passing guest TestSprite (store loads + products render).

@@ -11,19 +11,19 @@ import { useI18n } from "@/lib/i18n";
 export const Route = createFileRoute("/_tabs/store")({
   head: () => ({
     meta: [
-      { title: "ILWIR Home Kit | ILWIR SPORTS" },
+      { title: "ILWIR Obsidian Energy | ILWIR SPORTS" },
       {
         name: "description",
         content:
-          "Choose the official ILWIR Home Kit: Signal Jersey, Match Kit, or Complete Player System in sizes XS to 6XL.",
+          "Choose the official ILWIR Obsidian Energy kit: Signal Jersey, Match Kit, or Complete Player System in sizes XS to 6XL.",
       },
       {
         name: "keywords",
         content:
-          "ILWIR Home Kit, ILWIR Signal Jersey, football match kit Malaysia, Muslim sportswear, futsal kit",
+          "ILWIR Obsidian Energy, ILWIR Signal Jersey, football match kit Malaysia, Muslim sportswear, futsal kit",
       },
       { name: "robots", content: "index,follow" },
-      { property: "og:title", content: "ILWIR Home Kit | ILWIR SPORTS" },
+      { property: "og:title", content: "ILWIR Obsidian Energy | ILWIR SPORTS" },
       {
         property: "og:description",
         content:
@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_tabs/store")({
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "ILWIR SPORTS" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "ILWIR Home Kit | ILWIR SPORTS" },
+      { name: "twitter:title", content: "ILWIR Obsidian Energy | ILWIR SPORTS" },
       {
         name: "twitter:description",
         content: "Signal Jersey, Match Kit, or Complete Player System. Sizes XS to 6XL.",
@@ -46,9 +46,9 @@ export const Route = createFileRoute("/_tabs/store")({
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "CollectionPage",
-          name: "ILWIR Home Kit",
+          name: "ILWIR Obsidian Energy",
           url: "https://ilwirsports.app/store",
-          description: "Official ILWIR SPORTS Home Kit packages in sizes XS to 6XL.",
+          description: "Official ILWIR Obsidian Energy kit packages in sizes XS to 6XL.",
           inLanguage: "en",
           isPartOf: {
             "@type": "WebSite",
@@ -57,8 +57,8 @@ export const Route = createFileRoute("/_tabs/store")({
           },
           mainEntity: {
             "@type": "ItemList",
-            name: "ILWIR Home Kit packages",
-            url: "https://ilwirsports.app/product/ilwir-home-kit",
+            name: "ILWIR Obsidian Energy packages",
+            url: "https://ilwirsports.app/product/ilwir-obsidian-energy",
           },
         }),
       },

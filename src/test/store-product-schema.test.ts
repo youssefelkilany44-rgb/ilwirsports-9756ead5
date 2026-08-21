@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { productSchema } from "@/lib/store-product-schema";
 
-const base = { title: "ILWIR Home Kit", slug: "ilwir-home-kit", price_cents: 7900 };
+const base = { title: "ILWIR Obsidian Energy", slug: "ilwir-obsidian-energy", price_cents: 7900 };
 
 describe("productSchema", () => {
   it("accepts a minimal valid product and defaults currency to MYR", () => {

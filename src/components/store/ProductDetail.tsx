@@ -315,7 +315,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
   const foundingCampaign = useQuery({
     queryKey: ["founding-player-campaign", product?.slug],
-    enabled: source === "live" && product?.slug === "ilwir-home-kit",
+    enabled: source === "live" && product?.slug === "ilwir-obsidian-energy",
     staleTime: 60_000,
     queryFn: () => campaignStatusFn(),
   });
@@ -988,7 +988,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           {/* === CH2: real early-access countdown === */}
           <EarlyAccessCountdown untilIso={(product as any).early_access_until ?? null} />
 
-          {product.slug === "ilwir-home-kit" && (
+          {product.slug === "ilwir-obsidian-energy" && (
             <div className="mt-5 rounded-lg border border-amber-400/30 bg-amber-400/5 p-4">
               <div className="flex items-start gap-3">
                 <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" aria-hidden="true" />
