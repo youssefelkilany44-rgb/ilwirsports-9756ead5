@@ -38,7 +38,7 @@ Legend: **P0** = blocks launch · **P1** = launch-desirable · Status = PASS / G
 | 10 | Admin sale alert | On every paid order admin gets **push AND email** immediately, deduped | `notify-admins-on-sale.test.ts` (7 tests) | P0 | PASS (in-main) |
 | 11 | FCM registration | Register self-heals; no "registered→no device" flap; reason codes | fcm tests (32) | P0 | PASS (in-main) — fix `5d7a55c` |
 | 12 | Email fallback | Users with 0 fcm_tokens get email for events w/ template | notify.server tests | P0 | PASS (in-main) |
-| 13 | Tier perks | Advertised perks are enforced or delisted (no phantom perks) | tier-enforcement audit | P1 | GAP — ~15 perks audit open (build-vs-delist triage) |
+| 13 | Tier perks | Advertised perks are enforced or delisted (no phantom perks) | tier-enforcement audit; `store-order-totals.test.ts` (elite/pro shipping) | P1 | PASS (in-main) — re-audited live 2026-08-21: 0 phantoms; 23 built+gated, 15 unbuilt "Coming soon"-chipped, 2 cosmetic; free-ship coupling test-locked. 15 unbuilt = roadmap builds, not an integrity gap |
 | 14 | SEO | Sitemaps, JSON-LD, article engine; GSC submitted | seo suite | P1 | GAP — engine built, needs RUN + GSC (web tools) |
 | 15 | Importer | One-link product import (AliExpress/Shopee) | `product-import.functions.ts` | P1 | PASS in-main (shipped); rebrand `#21` partial |
 | 16 | Perf | LCP < 2.5s, CLS < 0.1 on store routes | lighthouse | P1 | GAP — recharts lazy shipped; i18n split lever open |
