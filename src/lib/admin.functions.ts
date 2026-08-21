@@ -1917,9 +1917,28 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
         .order("created_at", { ascending: true }),
     ]);
 
+    // DuitNow manual payments store the receipt in the private `manual-payments`
+    // bucket, with its object path kept in `provider_ref`. Mint a short-lived
+    // signed URL so the store manager can eyeball the proof before confirming
+    // payment. Fail-closed: any error just leaves receipt_url null (never throws).
+    const payments = await Promise.all(
+      (paymentsRes.data ?? []).map(async (p: any) => {
+        if (p?.provider !== "duitnow" || !p?.provider_ref) return p;
+        if (/^https?:\/\//i.test(p.provider_ref)) return { ...p, receipt_url: p.provider_ref };
+        try {
+          const { data: signed } = await supabaseAdmin.storage
+            .from("manual-payments")
+            .createSignedUrl(p.provider_ref, 60 * 60);
+          return { ...p, receipt_url: signed?.signedUrl ?? null };
+        } catch {
+          return { ...p, receipt_url: null };
+        }
+      }),
+    );
+
     return {
       order,
-      payments: paymentsRes.data ?? [],
+      payments,
       notes: (notesRes as any)?.data ?? [],
       timeline: (timelineRes.data ?? []).map((r: any) => ({
         status: r.after?.status ?? "updated",

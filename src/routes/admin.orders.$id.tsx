@@ -23,6 +23,7 @@ import {
   XCircle,
   CheckCircle2,
   Send,
+  ExternalLink,
 } from "lucide-react";
 
 // @ts-expect-error route not yet in generated routeTree (will auto-regenerate on dev server)
@@ -262,8 +263,30 @@ function OrderDetailPage() {
                       {p.provider} · {money(p.amount_cents, p.currency)}
                     </p>
                     <p className="mt-0.5 text-[11px] text-emerald-200/40">
-                      {p.provider_ref ?? "no ref"} · {new Date(p.created_at).toLocaleString()}
+                      {(p.provider === "duitnow" && p.receipt_url ? "receipt attached" : p.provider_ref) ??
+                        "no ref"}{" "}
+                      · {new Date(p.created_at).toLocaleString()}
                     </p>
+                    {p.receipt_url && (
+                      <a
+                        href={p.receipt_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label="Open full DuitNow receipt"
+                        className="group mt-2 inline-flex items-center gap-2 rounded-lg border border-emerald-900/40 bg-black/40 p-1.5 ring-1 ring-emerald-900/40 hover:ring-emerald-400/40"
+                      >
+                        <img
+                          src={p.receipt_url}
+                          alt="DuitNow payment receipt"
+                          loading="lazy"
+                          className="h-16 w-16 rounded-md object-cover"
+                        />
+                        <span className="inline-flex items-center gap-1 pr-2 text-[10px] uppercase tracking-widest text-emerald-200/70 group-hover:text-emerald-100">
+                          <ExternalLink className="h-3 w-3" />
+                          View proof
+                        </span>
+                      </a>
+                    )}
                   </div>
                   <select
                     value={p.status}
