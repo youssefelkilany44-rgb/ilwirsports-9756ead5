@@ -90,6 +90,9 @@ type SessionLite = {
   start_at: string;
   end_at?: string | null;
   capacity?: number | null;
+  /** Flat per-head entry fee in cents; 0 / null = free to play. */
+  fee_cents?: number | null;
+  currency?: string | null;
   /** Visibility drives canonical URL shape (public → join, else invite). */
   visibility?: "public" | "private" | "club" | "unlisted" | null;
   /** Short signed invite code for non-public sessions. */
@@ -158,10 +161,45 @@ function ctaForState(state: SessionState): string {
   return "Join the session:";
 }
 
-function buildWhatsAppCaption(
+/* Honest, data-backed decision facts for share briefs: spots remaining
+ * (the strongest fill driver) + entry fee. Never fabricates — a line is
+ * emitted only when the underlying value is actually known. `spotsLeft`
+ * comes from capacity − joinedCount (both live, host-authoritative). */
+function matchFactLines(
+  session: SessionLite,
+  spotsLeft: number | undefined,
+  glyphs: boolean,
+): string[] {
+  const lines: string[] = [];
+  const cap = typeof session.capacity === "number" ? session.capacity : null;
+  if (cap && cap > 0 && typeof spotsLeft === "number") {
+    if (spotsLeft <= 0) {
+      lines.push(`${glyphs ? "⚡ " : ""}Full — join the waitlist`);
+    } else if (spotsLeft <= 3) {
+      lines.push(`${glyphs ? "🔥 " : ""}Only ${spotsLeft} ${spotsLeft === 1 ? "spot" : "spots"} left`);
+    } else {
+      lines.push(`${glyphs ? "👥 " : ""}${spotsLeft} of ${cap} spots open`);
+    }
+  }
+  const fee = session.fee_cents ?? 0;
+  if (fee > 0) {
+    lines.push(`${glyphs ? "💵 " : ""}Entry ${(fee / 100).toFixed(2)} ${session.currency ?? "MYR"}`);
+  } else {
+    lines.push(`${glyphs ? "🆓 " : ""}Free to play`);
+  }
+  return lines;
+}
+
+/* Exported for regression tests (session-share-facts.test.ts). Pure. */
+export function buildWhatsAppCaption(
   session: SessionLite,
   url: string,
-  opts: { isHost?: boolean; posterAttached?: boolean; state?: SessionState } = {},
+  opts: {
+    isHost?: boolean;
+    posterAttached?: boolean;
+    state?: SessionState;
+    spotsLeft?: number;
+  } = {},
 ) {
   const when = fmtWhen(session.start_at);
   const sport = session.sports?.name ?? "Session";
@@ -183,12 +221,19 @@ function buildWhatsAppCaption(
   const posterLine = opts.posterAttached
     ? `🎨 Poster attached\n`
     : `📝 Text-only invite (no poster)\n`;
+  const factLine =
+    opts.state === "completed"
+      ? ""
+      : matchFactLines(session, opts.spotsLeft, true)
+          .map((l) => `${l}\n`)
+          .join("");
   return (
     `${stateBadge}${lead}\n` +
     `${session.title} • ${sport}\n` +
     `${hostLine}` +
     `📍 ${venue}\n` +
     `🕒 ${when.day} • ${when.time}\n` +
+    `${factLine}` +
     `${posterLine}` +
     `\nBuilt on:\nWorkrate • Brotherhood • Respect\n\n` +
     `${tagline}\n\n` +
@@ -196,10 +241,11 @@ function buildWhatsAppCaption(
   );
 }
 
-function buildCopyMessage(
+/* Exported for regression tests (session-share-facts.test.ts). Pure. */
+export function buildCopyMessage(
   session: SessionLite,
   url: string,
-  opts: { isHost?: boolean; state?: SessionState } = {},
+  opts: { isHost?: boolean; state?: SessionState; spotsLeft?: number } = {},
 ) {
   const when = fmtWhen(session.start_at);
   const sport = session.sports?.name ?? "Session";
@@ -212,12 +258,14 @@ function buildCopyMessage(
     ? `I'm hosting an ILWIR session.`
     : `You're invited to an ILWIR session.`;
   const hostBlock = host ? (opts.isHost ? `Hosted by ${host} (me).` : `Hosted by ${host}.`) : null;
+  const facts = state === "completed" ? [] : matchFactLines(session, opts.spotsLeft, false);
   const lines = [
     `${stateBadge}${intro}`,
     "",
     `${session.title}${sport ? ` · ${sport}` : ""}`,
     `${when.day} · ${when.time}`,
     venue,
+    ...facts,
     hostBlock,
     "",
     "No ego. Just ILWIR.",
@@ -309,6 +357,10 @@ export function ShareSheet({
   const url = useMemo(() => buildSessionUrl(sessionForUrl), [sessionForUrl]);
 
   const state = useMemo(() => deriveState(session), [session]);
+  const spotsLeft =
+    typeof session.capacity === "number"
+      ? Math.max(0, session.capacity - joinedCount)
+      : undefined;
   const [previewOpen, setPreviewOpen] = useState(false);
   const posterPromiseRef = useRef<Promise<Blob> | null>(null);
   const posterBlobRef = useRef<Blob | null>(null);
@@ -318,8 +370,9 @@ export function ShareSheet({
         state,
         isHost,
         posterAttached: !!posterBlobRef.current,
+        spotsLeft,
       }),
-    [session, url, state, isHost],
+    [session, url, state, isHost, spotsLeft],
   );
 
   useEffect(() => {
@@ -384,7 +437,9 @@ export function ShareSheet({
   /* Host and player both get Copy / WhatsApp / Calendar. */
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(buildCopyMessage(session, url, { isHost, state }));
+      await navigator.clipboard.writeText(
+        buildCopyMessage(session, url, { isHost, state, spotsLeft }),
+      );
       toast.success(isHost ? "Host invite copied" : "Invitation copied", {
         description: isHost
           ? "Your hosted-session invite is ready to paste anywhere."
@@ -579,8 +634,8 @@ function SharePreviewDialog({
   }, [session.id]);
 
   const copyText = useMemo(
-    () => buildCopyMessage(session, url, { isHost, state: previewState }),
-    [session, url, isHost, previewState],
+    () => buildCopyMessage(session, url, { isHost, state: previewState, spotsLeft: slotsLeft ?? undefined }),
+    [session, url, isHost, previewState, slotsLeft],
   );
   const waCaption = useMemo(
     () =>
@@ -588,8 +643,9 @@ function SharePreviewDialog({
         isHost,
         posterAttached: !!posterUrl,
         state: previewState,
+        spotsLeft: slotsLeft ?? undefined,
       }),
-    [session, url, isHost, posterUrl, previewState],
+    [session, url, isHost, posterUrl, previewState, slotsLeft],
   );
 
   const brandedLink = brandedLinkLabel(url, session.title);
