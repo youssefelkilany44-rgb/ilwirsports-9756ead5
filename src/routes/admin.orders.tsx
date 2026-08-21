@@ -30,10 +30,16 @@ const STATUS_COLORS: Record<string, string> = {
   shipped: "bg-purple-500/20 text-purple-300 ring-purple-400/30",
   delivered: "bg-emerald-500/20 text-emerald-300 ring-emerald-400/30",
   cancelled: "bg-red-500/20 text-red-300 ring-red-400/30",
+  refund_requested: "bg-orange-500/20 text-orange-300 ring-orange-400/30",
   refunded: "bg-orange-500/20 text-orange-300 ring-orange-400/30",
   failed: "bg-red-500/20 text-red-300 ring-red-400/30",
   abandoned: "bg-gray-500/20 text-gray-300 ring-gray-400/30",
 };
+
+// Statuses that sit in the owner's court — a paid order to fulfil, a review to
+// clear, or a refund to action. Surfaced as a "needs action" count so the most
+// important work leads the page (how Shopify/Woo foreground unfulfilled orders).
+const NEEDS_ACTION = new Set(["paid", "pending_review", "refund_requested"]);
 
 function waLink(phone?: string | null, orderId?: string) {
   if (!phone) return null;
@@ -60,13 +66,16 @@ function OrdersPage() {
     queryFn: () => list({ data: status === "all" ? {} : { status } }),
   });
 
-  const statusCounts = (data ?? []).reduce(
+  const shown = (data ?? []) as any[];
+  const statusCounts = shown.reduce(
     (acc: Record<string, number>, o: any) => {
       acc[o.status] = (acc[o.status] ?? 0) + 1;
       return acc;
     },
     {} as Record<string, number>,
   );
+  const shownRevenue = shown.reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
+  const needsAction = shown.filter((o: any) => NEEDS_ACTION.has(o.status)).length;
 
   return (
     <div className="p-6 md:p-10">
@@ -92,6 +101,23 @@ function OrdersPage() {
           </button>
         ))}
       </div>
+
+      {!isLoading && shown.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-emerald-900/40 bg-black/30 px-5 py-3 text-sm">
+          <span className="text-emerald-100">
+            <b className="font-semibold">{shown.length}</b>{" "}
+            {status === "all" ? "orders" : `${status} orders`}
+          </span>
+          <span className="text-emerald-200/70">
+            Revenue shown: <b className="text-emerald-100">{money(shownRevenue)}</b>
+          </span>
+          {needsAction > 0 && (
+            <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200 ring-1 ring-amber-400/30">
+              {needsAction} need{needsAction === 1 ? "s" : ""} action
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="mt-6 space-y-3">
         {isLoading && <p className="text-emerald-200/50">Loading…</p>}
@@ -142,6 +168,7 @@ function OrdersPage() {
                     target="_blank"
                     rel="noreferrer"
                     onClick={(e) => e.stopPropagation()}
+                    aria-label={`Message ${o.shipping_name ?? "customer"} on WhatsApp about order ${o.id.slice(0, 8)}`}
                     className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
@@ -151,7 +178,19 @@ function OrdersPage() {
             </div>
           </a>
         ))}
-        {data?.length === 0 && <p className="text-emerald-200/50">No orders.</p>}
+        {!isLoading && data?.length === 0 && (
+          <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-8 text-center">
+            <Receipt className="mx-auto h-8 w-8 text-emerald-300/40" />
+            <p className="mt-3 text-emerald-100">
+              {status === "all" ? "No orders yet." : `No ${status} orders.`}
+            </p>
+            <p className="mt-1 text-xs text-emerald-200/50">
+              {status === "all"
+                ? "New paid orders land here instantly — you'll also get a push and an email the moment one comes in."
+                : "Nothing in this status right now. Try another filter above."}
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );
