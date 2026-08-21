@@ -23,4 +23,87 @@ Disallow: /verify/
 Disallow: /gallery
 Disallow: /gallery/
 
+# AI answer-engine & citation crawlers — explicitly welcomed to public content
+# (AEO/GEO). robots.txt groups do not inherit, so each declares its own private
+# disallows. Keep these in sync with the User-agent: * block above.
+User-agent: GPTBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /checkout
+Disallow: /cart
+Disallow: /settings/
+Disallow: /orders
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /checkout
+Disallow: /cart
+Disallow: /settings/
+Disallow: /orders
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /checkout
+Disallow: /cart
+Disallow: /settings/
+Disallow: /orders
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /checkout
+Disallow: /cart
+Disallow: /settings/
+Disallow: /orders
+
+User-agent: Claude-Web
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /checkout
+Disallow: /cart
+Disallow: /settings/
+Disallow: /orders
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /checkout
+Disallow: /cart
+Disallow: /settings/
+Disallow: /orders
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /checkout
+Disallow: /cart
+Disallow: /settings/
+Disallow: /orders
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /auth/
+Disallow: /checkout
+Disallow: /cart
+Disallow: /settings/
+Disallow: /orders
+
 Sitemap: https://ilwirsports.app/sitemap.xml

@@ -19,8 +19,32 @@ ILWIR Sports is a worldwide platform connecting athletes and sports communities 
 - [Sessions](/sessions): Browse and join nearby sports sessions globally.
 - [Clubs](/clubs): Discover and follow clubs across every market.
 - [Deen](/deen): Prayer times, qibla, and faith-aligned content.
-- [Store](/store): Athletic apparel and gear aligned with ILWIR values.
+- [Store](/store): Modesty-first performance sportswear and gear, built on the 5 ILWIR pillars.
 - [Host](/host): Information for session and club hosts.
+
+## Store
+
+ILWIR Sports apparel is engineered modesty-first for football and futsal — full-length
+compression coverage, moisture-wicking performance knit, sizes XS–6XL for every player.
+
+- [Store](/store): The full ILWIR catalog and current kit drops.
+- ILWIR Home Kit — the flagship drop, available as three packages:
+  - Signal Jersey — the match jersey on its own.
+  - Match Kit — jersey plus matching shorts.
+  - Complete System — the full kit for players who want everything.
+- XP Power-Ups: digital boosts that accelerate a player's profile, reputation, and standing.
+- Sizing: a single standardized size matrix from XS to 6XL across every product.
+- Partner storefront: Little Egypt Shop — faith-and-culture lifestyle pieces alongside ILWIR sport.
+
+## The 5 ILWIR Pillars
+
+Every ILWIR product and article upholds five canonical values:
+
+- Iman — spiritual foundation and modesty-first athletic engineering.
+- Leadership — captaining communities on and off the pitch.
+- Workrate — "Built for the work"; high-intensity performance.
+- Ikhlas — "No Ego. Just ILWIR."; pure intention.
+- Respect — "No Room for Racism"; sportsmanship and brotherhood.
 
 ## Localized landing examples
 
