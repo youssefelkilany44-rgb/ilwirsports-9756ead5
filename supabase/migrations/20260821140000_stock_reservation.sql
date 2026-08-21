@@ -138,9 +138,12 @@ end;
 $$;
 
 -- 4) Release on terminal-non-paid — new BEFORE UPDATE trigger ----------------
--- Fires on the first transition into failed/cancelled/abandoned/expired from a
+-- Fires on the first transition into failed/cancelled/abandoned from a
 -- non-released state. Sets NEW.reservation_released := true (BEFORE trigger, no
 -- recursive UPDATE), so a double transition can never release twice.
+-- NOTE: compare NEW.status::text (not the enum) so unknown literals never force
+-- an enum cast — 'expired' is NOT an order_status value and casting it crashes
+-- every orders UPDATE (invalid input value for enum order_status: "expired").
 create or replace function public.orders_release_reservation()
 returns trigger
 language plpgsql
@@ -150,7 +153,7 @@ as $$
 declare
   r record;
 begin
-  if NEW.status IN ('failed','cancelled','abandoned','expired')
+  if NEW.status::text IN ('failed','cancelled','abandoned')
      AND OLD.status IS DISTINCT FROM NEW.status
      AND NOT COALESCE(OLD.reservation_released, false) then
     for r in

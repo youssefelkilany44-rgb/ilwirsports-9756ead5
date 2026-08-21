@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS order_notes (
 ALTER TABLE order_notes ENABLE ROW LEVEL SECURITY;
 
 -- Admin / store_manager can read/write all notes
+DROP POLICY IF EXISTS "order notes admin all" ON order_notes;
 CREATE POLICY "order notes admin all" ON order_notes
   FOR ALL TO authenticated
   USING (
@@ -42,6 +43,7 @@ CREATE POLICY "order notes admin all" ON order_notes
   );
 
 -- Customer can read non-internal notes on their own orders
+DROP POLICY IF EXISTS "order notes customer read own" ON order_notes;
 CREATE POLICY "order notes customer read own" ON order_notes
   FOR SELECT TO authenticated
   USING (

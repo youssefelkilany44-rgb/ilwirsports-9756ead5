@@ -286,7 +286,12 @@ describe("SQL contract — the migration keeps the critical guards", () => {
   });
 
   it("release trigger fires only on terminal states, guarded by the released flag", () => {
-    expect(sql).toMatch(/NEW\.status IN \('failed','cancelled','abandoned','expired'\)/);
+    // Compares NEW.status::text (NOT the enum) so a literal that isn't an
+    // order_status value can never force an enum cast. 'expired' is a
+    // membership_status, not an order_status — including it here crashed every
+    // orders UPDATE with: invalid input value for enum order_status: "expired".
+    expect(sql).toMatch(/NEW\.status::text IN \('failed','cancelled','abandoned'\)/);
+    expect(sql).not.toMatch(/NEW\.status IN \([^)]*'expired'/);
     expect(sql).toMatch(/NOT COALESCE\(OLD\.reservation_released, false\)/);
   });
 
