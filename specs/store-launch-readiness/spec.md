@@ -74,3 +74,7 @@ owner-gated list. This spec reports status; it does not perform launch.
 
 clarify → plan → tasks → analyze → converge, focused on closing P1 rows 13/14/16 and collecting the
 two pending live TestSprite results, since P0 is already code-complete.
+
+**Roadmap spun out:** the 15 "Coming soon" perks' highest-leverage build (5 perks via one system) is
+now specced at `specs/tier-ranker/` (spec+plan+tasks) with Phase 1 (pure tested boost helper) shipped
+`cd3befa`; Phases 2-4 are owner/founder-gated (migration + wiring + 3 small decisions).
