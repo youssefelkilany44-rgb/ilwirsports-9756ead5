@@ -335,10 +335,13 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             await notifyAdmins({
               title: "New sale 🛒",
               body: `${amount} order paid by ${who}.`,
-              url: `/admin/store/preview/order/${orderId}`,
+              url: `/admin/orders/${orderId}`,
               event: "admin_store_sale",
               source: "webhooks.hitpay",
               dedupeKey: `admin_store_sale:${orderId}`,
+              // Business-critical: the owner must get an email on every paid
+              // order even if their device push is unregistered.
+              alsoEmail: true,
             });
           } catch (e) {
             console.warn("[hitpay] admin sale notify failed", (e as Error).message);

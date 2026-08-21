@@ -16,12 +16,17 @@ const h = vi.hoisted(() => {
   const eq = vi.fn();
   const select = vi.fn(() => ({ eq }));
   const from = vi.fn(() => ({ select }));
-  return { notifyUsers, eq, select, from };
+  const getUserById = vi.fn();
+  const sendEmail = vi.fn().mockResolvedValue({ sent: true, messageId: "m1" });
+  return { notifyUsers, eq, select, from, getUserById, sendEmail };
 });
-const { notifyUsers, eq, select, from } = h;
+const { notifyUsers, eq, select, from, getUserById, sendEmail } = h;
 
 vi.mock("@/lib/notify.server", () => ({ notifyUsers: h.notifyUsers }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: h.from } }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: { from: h.from, auth: { admin: { getUserById: h.getUserById } } },
+}));
+vi.mock("@/lib/email/send.server", () => ({ sendTransactionalEmailServer: h.sendEmail }));
 
 import { notifyAdmins } from "@/lib/notify-admins.server";
 
@@ -30,6 +35,8 @@ afterEach(() => {
   eq.mockReset();
   select.mockClear();
   from.mockClear();
+  getUserById.mockReset();
+  sendEmail.mockClear();
 });
 
 describe("notifyAdmins", () => {
@@ -46,12 +53,51 @@ describe("notifyAdmins", () => {
     });
     expect(from).toHaveBeenCalledWith("user_roles");
     expect(eq).toHaveBeenCalledWith("role", "admin");
-    expect(res).toEqual({ admins: 2, delivered: true });
+    expect(res).toEqual({ admins: 2, delivered: true, emailed: 0 });
     expect(notifyUsers).toHaveBeenCalledTimes(1);
     const arg = notifyUsers.mock.calls[0][0];
     expect(arg.userIds).toEqual(["a1", "a2"]);
     expect(arg.dedupeKey).toBe("admin_store_sale:o1");
     expect(arg.title).toBe("New sale 🛒");
+    // No alsoEmail → no email path.
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("alsoEmail: true → emails every admin via the event-notification template (deduped, absolute url)", async () => {
+    eq.mockResolvedValueOnce({ data: [{ user_id: "a1" }, { user_id: "a2" }] });
+    getUserById.mockImplementation(async (uid: string) => ({
+      data: { user: { email: `${uid}@ilwir.test` } },
+    }));
+    const res = await notifyAdmins({
+      title: "New sale 🛒",
+      body: "MYR 149.00 order paid by a guest.",
+      url: "/admin/orders/o1",
+      dedupeKey: "admin_store_sale:o1",
+      alsoEmail: true,
+    });
+    expect(res).toEqual({ admins: 2, delivered: true, emailed: 2 });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    const c0 = sendEmail.mock.calls[0][0];
+    expect(c0.templateName).toBe("event-notification");
+    expect(c0.recipientEmail).toBe("a1@ilwir.test");
+    expect(c0.idempotencyKey).toBe("admin_store_sale:o1:email:a1");
+    expect(c0.templateData.url).toBe("https://ilwirsports.app/admin/orders/o1");
+  });
+
+  it("alsoEmail: true skips admins with no email, still counts the ones sent", async () => {
+    eq.mockResolvedValueOnce({ data: [{ user_id: "a1" }, { user_id: "a2" }] });
+    getUserById.mockImplementation(async (uid: string) => ({
+      data: { user: { email: uid === "a1" ? "a1@ilwir.test" : null } },
+    }));
+    const res = await notifyAdmins({
+      title: "t",
+      body: "b",
+      url: "/admin/orders/o2",
+      dedupeKey: "admin_store_sale:o2",
+      alsoEmail: true,
+    });
+    expect(res.emailed).toBe(1);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 
   it("no-ops (no notifyUsers) when there are zero admins", async () => {
@@ -62,14 +108,14 @@ describe("notifyAdmins", () => {
       url: "/z",
       dedupeKey: "k",
     });
-    expect(res).toEqual({ admins: 0, delivered: false });
+    expect(res).toEqual({ admins: 0, delivered: false, emailed: 0 });
     expect(notifyUsers).not.toHaveBeenCalled();
   });
 
   it("fails closed (never throws) when the query rejects", async () => {
     eq.mockRejectedValueOnce(new Error("db down"));
     const res = await notifyAdmins({ title: "x", body: "y", url: "/z", dedupeKey: "k" });
-    expect(res).toEqual({ admins: 0, delivered: false });
+    expect(res).toEqual({ admins: 0, delivered: false, emailed: 0 });
     expect(notifyUsers).not.toHaveBeenCalled();
   });
 });
@@ -90,5 +136,7 @@ describe("HitPay webhook wires the admin sale ping", () => {
     const branch = src.slice(paidIdx);
     expect(branch).toMatch(/notifyAdmins\(/);
     expect(branch).toMatch(/dedupeKey:\s*`admin_store_sale:\$\{orderId\}`/);
+    // The paid-order admin ping must ALSO email (device push can be unregistered).
+    expect(branch).toMatch(/alsoEmail:\s*true/);
   });
 });

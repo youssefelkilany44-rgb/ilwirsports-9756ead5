@@ -18,7 +18,15 @@ export async function notifyAdmins(args: {
   dedupeKey: string;
   event?: string;
   source?: string;
-}): Promise<{ admins: number; delivered: boolean }> {
+  /**
+   * ALSO send a transactional email to every admin (in addition to push/in-app),
+   * regardless of whether they have a registered device. Use for business-critical
+   * events like a new paid order — the owner must never miss a sale because their
+   * device push happened to be unregistered. Mirrors how Shopify/Woo email the
+   * merchant on every order. Best-effort and per-admin idempotent.
+   */
+  alsoEmail?: boolean;
+}): Promise<{ admins: number; delivered: boolean; emailed: number }> {
   try {
     const { notifyUsers } = await import("@/lib/notify.server");
     const { data: admins } = await supabaseAdmin
@@ -30,7 +38,7 @@ export async function notifyAdmins(args: {
         ((admins ?? []) as Array<{ user_id: string }>).map((r) => r.user_id).filter(Boolean),
       ),
     );
-    if (ids.length === 0) return { admins: 0, delivered: false };
+    if (ids.length === 0) return { admins: 0, delivered: false, emailed: 0 };
     await notifyUsers({
       userIds: ids,
       category: "general",
@@ -41,9 +49,36 @@ export async function notifyAdmins(args: {
       event: args.event,
       dedupeKey: args.dedupeKey,
     });
-    return { admins: ids.length, delivered: true };
+
+    let emailed = 0;
+    if (args.alsoEmail) {
+      // Guaranteed email channel — independent of the push/email-XOR fallback
+      // in notifyUsers. Reuses the shared event-notification template.
+      const { sendTransactionalEmailServer } = await import("@/lib/email/send.server");
+      const absoluteUrl = /^https?:\/\//i.test(args.url)
+        ? args.url
+        : `https://ilwirsports.app${args.url.startsWith("/") ? "" : "/"}${args.url}`;
+      for (const uid of ids) {
+        try {
+          const { data } = await supabaseAdmin.auth.admin.getUserById(uid);
+          const to = data?.user?.email;
+          if (!to) continue;
+          const res = await sendTransactionalEmailServer({
+            templateName: "event-notification",
+            recipientEmail: to,
+            templateData: { title: args.title, body: args.body, url: absoluteUrl },
+            // Per-admin + per-event idempotency so webhook retries can't double-send.
+            idempotencyKey: `${args.dedupeKey}:email:${uid}`,
+          });
+          if (res.sent) emailed += 1;
+        } catch {
+          /* best-effort per admin — a single email failure never blocks the rest */
+        }
+      }
+    }
+    return { admins: ids.length, delivered: true, emailed };
   } catch (e) {
     console.warn("[notify-admins] failed", (e as Error).message);
-    return { admins: 0, delivered: false };
+    return { admins: 0, delivered: false, emailed: 0 };
   }
 }
