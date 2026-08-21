@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 import {
   getOrderDetailAdmin,
   updateOrderStatus,
@@ -24,6 +25,8 @@ import {
   CheckCircle2,
   Send,
   ExternalLink,
+  MessageSquare,
+  BadgeCheck,
 } from "lucide-react";
 
 // @ts-expect-error route not yet in generated routeTree (will auto-regenerate on dev server)
@@ -84,16 +87,22 @@ function OrderDetailPage() {
   const statusMut = useMutation({
     mutationFn: (v: { id: string; status: string; tracking_number?: string }) =>
       updOrder({ data: v }),
-    onSuccess: () => {
+    onSuccess: (_r, v) => {
       qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      toast.success(`Order marked ${String(v.status).replace("_", " ")}`);
     },
+    onError: (e: any) => toast.error(e?.message ?? "Could not update order status"),
   });
 
   const noteMut = useMutation({
     mutationFn: (v: { order_id: string; body: string; is_internal: boolean }) =>
       addNote({ data: v }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-order-detail", id] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+      toast.success("Note added");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not add note"),
   });
 
   const cancelMutation = useMutation({
@@ -101,18 +110,28 @@ function OrderDetailPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      toast.success("Order cancelled");
     },
+    onError: (e: any) => toast.error(e?.message ?? "Could not cancel order"),
   });
 
   const shipMut = useMutation({
     mutationFn: (v: { order_id: string; shipping_rate_id: string | null }) =>
       assignShip({ data: v }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-order-detail", id] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+      toast.success("Shipping method updated");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not update shipping"),
   });
 
   const paymentMut = useMutation({
     mutationFn: (v: { id: string; status: string }) => updPayment({ data: v }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-order-detail", id] }),
+    onSuccess: (_r, v) => {
+      qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+      toast.success(`Payment marked ${v.status}`);
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not update payment"),
   });
 
   if (isLoading) return <p className="p-10 text-emerald-200/50">Loading…</p>;
@@ -189,17 +208,29 @@ function OrderDetailPage() {
                 .filter(Boolean)
                 .join(", ")}
             </p>
-            {waLink(o.shipping_phone, o.id) && (
-              <a
-                href={waLink(o.shipping_phone, o.id) as string}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
-              >
-                <MessageCircle className="h-3.5 w-3.5" />
-                WhatsApp
-              </a>
-            )}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {o.user_id && (
+                <Link
+                  to="/dm/$userId"
+                  params={{ userId: o.user_id }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  In-app message
+                </Link>
+              )}
+              {waLink(o.shipping_phone, o.id) && (
+                <a
+                  href={waLink(o.shipping_phone, o.id) as string}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  WhatsApp
+                </a>
+              )}
+            </div>
           </div>
         </Section>
 
@@ -288,18 +319,38 @@ function OrderDetailPage() {
                       </a>
                     )}
                   </div>
-                  <select
-                    value={p.status}
-                    onChange={(e) => paymentMut.mutate({ id: p.id, status: e.target.value })}
-                    disabled={paymentMut.isPending}
-                    className="rounded-lg border border-emerald-900/40 bg-black/60 px-2 py-1 text-xs text-emerald-50"
-                  >
-                    {PAYMENT_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {p.provider === "duitnow" && p.status === "pending_review" && (
+                      <button
+                        onClick={() => {
+                          if (!p.receipt_url) {
+                            toast.error("No receipt attached — verify proof before approving");
+                            return;
+                          }
+                          paymentMut.mutate({ id: p.id, status: "succeeded" });
+                          statusMut.mutate({ id: o.id, status: "paid" });
+                        }}
+                        disabled={paymentMut.isPending || statusMut.isPending || !p.receipt_url}
+                        title={p.receipt_url ? "Approve receipt and mark order paid" : "Awaiting receipt upload"}
+                        className="inline-flex items-center gap-1 rounded-lg bg-green-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-green-200 ring-1 ring-green-400/30 hover:bg-green-500/30 disabled:opacity-40"
+                      >
+                        <BadgeCheck className="h-3.5 w-3.5" />
+                        Approve DuitNow
+                      </button>
+                    )}
+                    <select
+                      value={p.status}
+                      onChange={(e) => paymentMut.mutate({ id: p.id, status: e.target.value })}
+                      disabled={paymentMut.isPending}
+                      className="rounded-lg border border-emerald-900/40 bg-black/60 px-2 py-1 text-xs text-emerald-50"
+                    >
+                      {PAYMENT_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </li>
               ))}
             </ul>
