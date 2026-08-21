@@ -14,6 +14,7 @@ import {
   getScheduleInfo,
   publishScheduledNow,
 } from "@/lib/store-admin.functions";
+import { getStoreInventorySummary } from "@/lib/store-inventory-summary.functions";
 import { ShoppingBag, LayoutGrid, Home, History, Eye, Rocket, Undo2, CircleDot, X, ScrollText, LineChart, CalendarClock, Zap, Settings, Brain } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
@@ -504,10 +505,51 @@ function StagingBar() {
   );
 }
 
+const INVENTORY_CARDS: {
+  key: keyof import("@/lib/store-inventory-summary.functions").InventorySummary;
+  label: string;
+  tone: string;
+}[] = [
+  { key: "totalProducts", label: "Total Products", tone: "text-emerald-50" },
+  { key: "activeProducts", label: "Active Drops", tone: "text-emerald-50" },
+  { key: "physicalStock", label: "Physical Stock", tone: "text-emerald-50" },
+  { key: "reservedHeld", label: "Reserved (held)", tone: "text-amber-200" },
+  { key: "netAvailable", label: "Net Available", tone: "text-emerald-200" },
+  { key: "lowStockProducts", label: "Low-Stock Alerts", tone: "text-red-300" },
+];
+
+function InventoryMatrix() {
+  const fetchSummary = useServerFn(getStoreInventorySummary);
+  const { data, isLoading } = useQuery({
+    queryKey: ["admin", "store", "inventory-summary"],
+    queryFn: () => fetchSummary(),
+    staleTime: 30_000,
+  });
+  return (
+    <div className="grid grid-cols-2 gap-3 px-6 pt-6 sm:grid-cols-3 lg:grid-cols-6 md:px-10">
+      {INVENTORY_CARDS.map((c) => (
+        <div
+          key={c.key}
+          className="min-h-[72px] rounded-2xl border border-emerald-900/40 bg-gradient-to-br from-black/60 to-emerald-950/30 p-4"
+        >
+          <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300/50">
+            {c.label}
+          </div>
+          <div className={`mt-1 font-display text-2xl font-bold tabular-nums ${c.tone}`}>
+            {isLoading || !data ? "—" : (data[c.key] as number).toLocaleString()}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function StoreOverview() {
   return (
-    <div className="grid gap-4 p-6 md:grid-cols-2 md:p-10">
-      {TABS.map((t) => (
+    <>
+      <InventoryMatrix />
+      <div className="grid gap-4 p-6 md:grid-cols-2 md:p-10">
+        {TABS.map((t) => (
         <Link
           key={t.to}
           to={t.to as any}
@@ -519,7 +561,8 @@ function StoreOverview() {
             Open the {t.label.toLowerCase()} workspace
           </p>
         </Link>
-      ))}
-    </div>
+        ))}
+      </div>
+    </>
   );
 }
