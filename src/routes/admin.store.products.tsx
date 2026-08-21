@@ -32,7 +32,9 @@ import {
 } from "@/lib/product-import.functions";
 import { brandImageForStore } from "@/lib/brand-image.functions";
 import { listCollections } from "@/lib/store-admin.functions";
-import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Image as ImageIcon, Loader2, History as HistoryIcon, RotateCcw } from "lucide-react";
+import { Plus, Trash2, ChevronDown, ChevronRight, Star, ArrowLeft, ArrowRight, Download, Image as ImageIcon, Loader2, History as HistoryIcon, RotateCcw, Sparkles } from "lucide-react";
+import { generateProductArticleDraft } from "@/lib/product-article.functions";
+import { upsertArticle } from "@/lib/admin-articles.functions";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 import { StoreVideoDrop } from "@/components/admin/StoreVideoDrop";
 import { ProductVideo } from "@/components/store/ProductVideo";
@@ -50,6 +52,47 @@ export const Route = createFileRoute("/admin/store/products")({ component: Produ
 
 const inputCls =
   "w-full rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-500/50";
+
+/**
+ * "Generate SEO Article" — drafts a 1,000-word product marketing article via the
+ * Lovable AI gateway and saves it to `articles` as a draft for review. Reuses the
+ * existing article infra; the store "markets itself" on demand. Fails loud with a
+ * clear toast (e.g. missing LOVABLE_API_KEY / out of AI credits).
+ */
+function GenerateArticleButton({ productId }: { productId: string }) {
+  const generate = useServerFn(generateProductArticleDraft);
+  const save = useServerFn(upsertArticle);
+  const run = useMutation({
+    mutationFn: async () => {
+      const draft: any = await generate({ data: { productId } });
+      const row: any = await save({ data: draft });
+      return (row?.slug ?? draft.slug) as string;
+    },
+    onSuccess: (slug) =>
+      toast.success("SEO article drafted", {
+        description: `Saved as draft “${slug}”. Review it in Store → Articles before publishing.`,
+      }),
+    onError: (err: any) => toast.error(err?.message ?? "Article generation failed"),
+  });
+  return (
+    <span
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!run.isPending) run.mutate();
+      }}
+      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25 aria-disabled:opacity-60"
+      aria-disabled={run.isPending}
+      title="Draft a 1,000-word SEO marketing article for this product"
+    >
+      {run.isPending ? (
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+      ) : (
+        <Sparkles className="h-3.5 w-3.5" />
+      )}
+      SEO Article
+    </span>
+  );
+}
 
 function ProductsPage() {
   const list = useServerFn(listProducts);
@@ -357,6 +400,7 @@ function ProductsPage() {
                   >
                     Edit
                   </span>
+                  <GenerateArticleButton productId={p.id} />
                   <span
                     onClick={(e) => {
                       e.stopPropagation();
