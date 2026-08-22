@@ -5,8 +5,11 @@
  *
  *  1. `enqueueNotification` — wraps the `enqueue_notification` RPC which
  *     enforces preference + Minimal Mode gates, quiet hours, daily caps,
- *     cooldowns, dedupe, and engagement-decay suppression. Use this for
- *     non-critical notifications that should respect the full ladder.
+ *     cooldowns, dedupe, and engagement-decay suppression, writing the in-app
+ *     notification. When the ladder approves the send it ALSO fans an FCM push
+ *     out to the user's devices (the RPC already gated it, so the push is
+ *     warranted and non-duplicative). Use this for non-critical notifications
+ *     that should respect the full ladder.
  *
  *  2. `notifyUsers` — direct, fire-and-forget dispatch that writes one
  *     `notification_history` row per user and sends FCM via `sendFcmMessage`,
@@ -20,7 +23,7 @@
  * order update, etc.) is never blocked by FCM downtime.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { sendFcmMessage } from "@/lib/fcm.server";
+import { sendFcmMessage, fcmConfigStatus } from "@/lib/fcm.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
 import { getEventByName } from "@/lib/notification-events";
 
@@ -72,9 +75,90 @@ export async function enqueueNotification(args: EnqueueArgs): Promise<EnqueueRes
   }
   const row = data as { sent?: boolean; reason?: string; notification_id?: string } | null;
   if (row?.sent && row.notification_id) {
+    // The RPC already recorded the in-app notification and applied the FULL
+    // ladder (per-category prefs, quiet hours, daily caps, cooldowns, dedupe,
+    // engagement-decay). A `sent:true` therefore means a device push is both
+    // warranted and non-duplicative — so deliver it. Without this, enqueue
+    // notifications (session reminders, weather alerts, host ops, waitlist
+    // promotions, …) only ever reached the in-app bell and never buzzed a
+    // phone, despite every caller documenting "fan a push out". Best-effort:
+    // a push failure never changes the enqueue result.
+    await pushEnqueuedToDevices({
+      userId: args.userId,
+      title: args.title,
+      body: args.body ?? null,
+      link: args.link ?? null,
+      notificationId: row.notification_id,
+      category: args.category,
+    });
     return { sent: true, notificationId: row.notification_id };
   }
   return { sent: false, reason: row?.reason ?? "unknown" };
+}
+
+/**
+ * Deliver an FCM push for an already-gated enqueue notification. The in-app
+ * `notifications` row is the source of truth (written by the RPC); this only
+ * fans the SAME event out to the user's registered devices, carrying the
+ * notification id for click tracking. Never throws; drops invalid tokens.
+ */
+async function pushEnqueuedToDevices(args: {
+  userId: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  notificationId: string;
+  category: NotificationCategory;
+}): Promise<void> {
+  try {
+    // Skip the token query entirely when FCM isn't configured on this server.
+    const status = fcmConfigStatus();
+    if (!status.serviceAccount || !status.projectId) return;
+
+    const { data, error } = await supabaseAdmin
+      .from("fcm_tokens")
+      .select("token")
+      .eq("user_id", args.userId);
+    if (error) throw new Error(error.message);
+    const toks = (data ?? []) as Array<{ token: string }>;
+    if (toks.length === 0) return;
+
+    const invalid: string[] = [];
+    const batchSize = 20;
+    for (let i = 0; i < toks.length; i += batchSize) {
+      const slice = toks.slice(i, i + batchSize);
+      const results = await Promise.all(
+        slice.map((t) =>
+          sendFcmMessage({
+            token: t.token,
+            title: args.title,
+            body: args.body ?? "",
+            url: args.link ?? null,
+            notificationId: args.notificationId,
+            category: args.category,
+          }).catch(() => ({ ok: false, status: 0, invalidToken: false }) as const),
+        ),
+      );
+      results.forEach((r, idx) => {
+        if ((r as { invalidToken?: boolean }).invalidToken) invalid.push(slice[idx].token);
+      });
+    }
+    if (invalid.length > 0) {
+      await supabaseAdmin
+        .from("fcm_tokens")
+        .delete()
+        .in("token", invalid)
+        .then(
+          () => undefined,
+          () => undefined,
+        );
+    }
+  } catch (e) {
+    await logNotifyFailure("enqueue_push", (e as Error)?.message ?? String(e), {
+      userId: args.userId,
+      category: args.category,
+    });
+  }
 }
 
 export async function enqueueMany(
