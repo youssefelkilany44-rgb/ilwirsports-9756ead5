@@ -7,7 +7,7 @@
  * role → action transitions without booting the route or auth stack, mirroring
  * MembershipRow.tsx.
  */
-import { Crown, Shield, UserMinus, UserPlus } from "lucide-react";
+import { Crown, Shield, UserMinus, UserPlus, UserX } from "lucide-react";
 
 export type ClubMemberRowData = {
   user_id: string;
@@ -28,19 +28,28 @@ function roleLabel(role: string): string {
 export function ClubMemberRow({
   m,
   canManage,
+  callerIsOwner = false,
   isSelf,
   pending = false,
   onPromote,
   onDemote,
+  onTransferOwner,
+  onRemove,
 }: {
   m: ClubMemberRowData;
   /** Caller is a club owner or admin. */
   canManage: boolean;
+  /** Caller is specifically the club owner (required for ownership transfer). */
+  callerIsOwner?: boolean;
   /** This row is the caller's own membership. */
   isSelf: boolean;
   pending?: boolean;
   onPromote: (userId: string) => void;
   onDemote: (userId: string) => void;
+  /** Present only when the caller is the owner — transfer ownership to this row. */
+  onTransferOwner?: (userId: string) => void;
+  /** Present when the caller may expel members. */
+  onRemove?: (userId: string) => void;
 }) {
   const name = m.profiles?.display_name?.trim() || "Player";
   const isOwner = m.role === "owner";
@@ -71,30 +80,62 @@ export function ClubMemberRow({
         </span>
       </div>
 
-      {showActions &&
-        (isAdmin ? (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => onDemote(m.user_id)}
-            aria-label={`Demote ${name} to member`}
-            data-testid={`club-member-demote-${m.user_id}`}
-            className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist disabled:opacity-40"
-          >
-            <UserMinus className="h-3 w-3" aria-hidden="true" /> Demote
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => onPromote(m.user_id)}
-            aria-label={`Promote ${name} to vice-captain`}
-            data-testid={`club-member-promote-${m.user_id}`}
-            className="flex items-center gap-1 rounded-full bg-gradient-emerald px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-primary-foreground shadow-emerald-soft disabled:opacity-40"
-          >
-            <UserPlus className="h-3 w-3" aria-hidden="true" /> Promote
-          </button>
-        ))}
+      {showActions && (
+        <div
+          className="flex flex-wrap items-center justify-end gap-1"
+          data-testid={`club-member-actions-${m.user_id}`}
+        >
+          {isAdmin ? (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onDemote(m.user_id)}
+              aria-label={`Demote ${name} to member`}
+              data-testid={`club-member-demote-${m.user_id}`}
+              className="flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-mist disabled:opacity-40"
+            >
+              <UserMinus className="h-3 w-3" aria-hidden="true" /> Demote
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onPromote(m.user_id)}
+              aria-label={`Promote ${name} to vice-captain`}
+              data-testid={`club-member-promote-${m.user_id}`}
+              className="flex items-center gap-1 rounded-full bg-gradient-emerald px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-primary-foreground shadow-emerald-soft disabled:opacity-40"
+            >
+              <UserPlus className="h-3 w-3" aria-hidden="true" /> Promote
+            </button>
+          )}
+
+          {callerIsOwner && onTransferOwner && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onTransferOwner(m.user_id)}
+              aria-label={`Transfer ownership to ${name}`}
+              data-testid={`club-member-transfer-${m.user_id}`}
+              className="flex items-center gap-1 rounded-full border border-gold/40 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-gold disabled:opacity-40"
+            >
+              <Crown className="h-3 w-3" aria-hidden="true" /> Make owner
+            </button>
+          )}
+
+          {onRemove && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onRemove(m.user_id)}
+              aria-label={`Remove ${name} from the club`}
+              data-testid={`club-member-remove-${m.user_id}`}
+              className="flex items-center gap-1 rounded-full border border-red-400/40 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-red-300 disabled:opacity-40"
+            >
+              <UserX className="h-3 w-3" aria-hidden="true" /> Remove
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 }

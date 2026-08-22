@@ -507,3 +507,63 @@ export const updateMemberRole = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
+/**
+ * Transfer club ownership to another member. Delegates to the atomic
+ * SECURITY DEFINER RPC `transfer_club_ownership`, which verifies the caller is
+ * the current owner, flips both roles (old owner -> admin, target -> owner),
+ * updates clubs.owner_id, and writes an audit row — all in one transaction.
+ * Requires migration 20260822020000 in prod (else the RPC surfaces PGRST202).
+ */
+export const transferClubOwnership = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ clubId: z.string().uuid(), newOwnerId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    // `as never`: the RPC lands in generated types only after migration
+    // 20260822020000 is applied (mirrors create_session_with_host_participant).
+    const { error } = await supabase.rpc("transfer_club_ownership" as never, {
+      _club_id: data.clubId,
+      _new_owner: data.newOwnerId,
+    } as never);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/**
+ * Expel a member from a club. Club owners/admins only (enforced by the
+ * "club_members self leave" RLS policy, which lets an admin delete any member
+ * row). The club owner can never be removed — that would orphan the club, since
+ * clubs.owner_id is NOT NULL. Fail-closed on zero affected rows.
+ */
+export const removeClubMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ clubId: z.string().uuid(), userId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { data: target, error: lookupError } = await supabase
+      .from("club_members")
+      .select("role")
+      .eq("club_id", data.clubId)
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (lookupError) throw new Error(lookupError.message);
+    if (!target) throw new Error("That member is not in this club.");
+    if (target.role === "owner") {
+      throw new Error("The club owner cannot be removed.");
+    }
+    const { error, count } = await supabase
+      .from("club_members")
+      .delete({ count: "exact" })
+      .eq("club_id", data.clubId)
+      .eq("user_id", data.userId);
+    if (error) throw new Error(error.message);
+    if (count !== 1) {
+      throw new Error("You can only remove members from clubs you administer.");
+    }
+    return { ok: true };
+  });

@@ -6,8 +6,23 @@ import { Plus, Loader2, Check, X, Trash2, Trophy, ListOrdered, Crown, Users, Shi
 import { toast } from "sonner";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useAuth } from "@/lib/auth";
-import { getClubDetail, updateMemberRole } from "@/lib/clubs.functions";
+import {
+  getClubDetail,
+  updateMemberRole,
+  transferClubOwnership,
+  removeClubMember,
+} from "@/lib/clubs.functions";
 import { ClubMemberRow } from "@/components/clubs/ClubMemberRow";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogAction,
+  AlertDialogCancel,
+} from "@/components/ui/alert-dialog";
 import {
   listClubPlans,
   upsertClubPlan,
@@ -69,7 +84,12 @@ function ManageClubPage() {
   const approve = useServerFn(approveClubMembership);
   const reject = useServerFn(rejectClubMembership);
   const setRole = useServerFn(updateMemberRole);
+  const transferOwner = useServerFn(transferClubOwnership);
+  const removeMember = useServerFn(removeClubMember);
   const { user } = useAuth();
+  const [confirmAction, setConfirmAction] = useState<
+    { kind: "transfer" | "remove"; userId: string; name: string } | null
+  >(null);
 
   const [draft, setDraft] = useState<PlanDraft | null>(null);
   const [memTab, setMemTab] = useState<"pending_payment" | "active" | "expired" | "all">(
@@ -96,6 +116,33 @@ function ManageClubPage() {
       toast.error(e instanceof Error ? e.message : "Could not update role");
     },
   });
+
+  const transferMut = useMutation({
+    mutationFn: (userId: string) =>
+      transferOwner({ data: { clubId: clubUuid!, newOwnerId: userId } }),
+    onSuccess: () => {
+      toast.success("Ownership transferred — you are now a vice-captain");
+      qc.invalidateQueries({ queryKey: ["club", clubId] });
+      setConfirmAction(null);
+    },
+    onError: (e: unknown) => {
+      toast.error(e instanceof Error ? e.message : "Could not transfer ownership");
+    },
+  });
+
+  const removeMut = useMutation({
+    mutationFn: (userId: string) => removeMember({ data: { clubId: clubUuid!, userId } }),
+    onSuccess: () => {
+      toast.success("Member removed");
+      qc.invalidateQueries({ queryKey: ["club", clubId] });
+      setConfirmAction(null);
+    },
+    onError: (e: unknown) => {
+      toast.error(e instanceof Error ? e.message : "Could not remove member");
+    },
+  });
+
+  const roleBusy = roleMut.isPending || transferMut.isPending || removeMut.isPending;
 
   const plansQ = useQuery({
     queryKey: ["club-plans", clubUuid, "manage"],
@@ -165,7 +212,7 @@ function ManageClubPage() {
   }
 
   async function removePlan(id: string) {
-    if (!confirm("Delete this plan?")) return;
+    if (!window.confirm("Delete this plan?")) return;
     try {
       await del({ data: { id } });
       qc.invalidateQueries({ queryKey: ["club-plans", clubUuid] });
@@ -317,10 +364,25 @@ function ManageClubPage() {
                     key={mem.user_id}
                     m={mem}
                     canManage={isAdmin}
+                    callerIsOwner={detail.data?.meRole === "owner"}
                     isSelf={mem.user_id === user?.id}
-                    pending={roleMut.isPending}
+                    pending={roleBusy}
                     onPromote={(userId) => roleMut.mutate({ userId, role: "admin" })}
                     onDemote={(userId) => roleMut.mutate({ userId, role: "member" })}
+                    onTransferOwner={(userId) =>
+                      setConfirmAction({
+                        kind: "transfer",
+                        userId,
+                        name: mem.profiles?.display_name ?? "this member",
+                      })
+                    }
+                    onRemove={(userId) =>
+                      setConfirmAction({
+                        kind: "remove",
+                        userId,
+                        name: mem.profiles?.display_name ?? "this member",
+                      })
+                    }
                   />
                 ))}
               </ul>
@@ -593,6 +655,46 @@ function ManageClubPage() {
           </div>
         </div>
       )}
+
+      <AlertDialog
+        open={confirmAction !== null}
+        onOpenChange={(o) => !o && setConfirmAction(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmAction?.kind === "transfer" ? "Transfer ownership?" : "Remove member?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmAction?.kind === "transfer"
+                ? `${confirmAction?.name} will become the club owner and you will step down to vice-captain. This can only be undone by the new owner.`
+                : `${confirmAction?.name} will be removed from the club and lose access to members-only sessions and chats.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={roleBusy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={roleBusy}
+              onClick={(e) => {
+                // Keep the dialog open until the mutation resolves; the
+                // onSuccess handler closes it. Prevent Radix's auto-close so a
+                // failed transfer/removal keeps the confirmation visible.
+                e.preventDefault();
+                if (!confirmAction) return;
+                if (confirmAction.kind === "transfer") transferMut.mutate(confirmAction.userId);
+                else removeMut.mutate(confirmAction.userId);
+              }}
+              className={
+                confirmAction?.kind === "remove"
+                  ? "bg-red-500 hover:bg-red-500/90 text-white"
+                  : undefined
+              }
+            >
+              {confirmAction?.kind === "transfer" ? "Transfer ownership" : "Remove"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
