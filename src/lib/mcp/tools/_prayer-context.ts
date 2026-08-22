@@ -1,43 +1,11 @@
 import { getNearestMosque, type NearestMosqueResult } from "@/lib/nearest-mosque.functions";
+// Qibla math is shared with the Deen-tab compass UI — single source of truth.
+import { compassLabel, isValidCoord, qiblaBearingDeg } from "@/lib/qibla";
 
-// Kaaba coordinates
-const KAABA_LAT = 21.4225;
-const KAABA_LNG = 39.8262;
+export { compassLabel, isValidCoord, qiblaBearingDeg };
 
 // Farther than this and we treat the returned mosque as "unreliable — verify in Deen".
 const MOSQUE_FAR_M = 5000;
-
-export function isValidCoord(lat: unknown, lng: unknown): lat is number {
-  return (
-    typeof lat === "number" &&
-    typeof lng === "number" &&
-    isFinite(lat) &&
-    isFinite(lng) &&
-    lat >= -90 &&
-    lat <= 90 &&
-    lng >= -180 &&
-    lng <= 180 &&
-    // reject the classic "0,0 in the ocean" default
-    !(lat === 0 && lng === 0)
-  );
-}
-
-export function qiblaBearingDeg(lat: number, lng: number): number {
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const toDeg = (r: number) => (r * 180) / Math.PI;
-  const φ1 = toRad(lat);
-  const φ2 = toRad(KAABA_LAT);
-  const Δλ = toRad(KAABA_LNG - lng);
-  const y = Math.sin(Δλ) * Math.cos(φ2);
-  const x = Math.cos(φ1) * Math.sin(φ2) - Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
-  const brng = (toDeg(Math.atan2(y, x)) + 360) % 360;
-  return Math.round(brng * 10) / 10;
-}
-
-export function compassLabel(bearing: number): string {
-  const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  return dirs[Math.round(bearing / 45) % 8];
-}
 
 const DEEN_FALLBACK = "Open the ILWIR Deen tab for exact prayer times and Qibla.";
 
