@@ -31,7 +31,7 @@ const REFERRER_LADDER: Record<number, { tier: "plus" | "pro"; days: number; labe
  * call (profiles, memberships, get_active_membership_tier) stays fully typed.
  */
 type PendingSchemaClient = {
-  from: (table: "referral_events") => any;
+  from: (table: "referral_events" | "referral_milestone_grants") => any;
   rpc: (
     fn: "grant_membership_days",
     args: { _user: string; _tier: "plus" | "pro"; _days: number; _ref: string },
@@ -124,21 +124,44 @@ export const redeemReferral = createServerFn({ method: "POST" })
       .update({ referee_rewarded: true })
       .eq("referee_id", refereeId);
 
-    // Referrer reward: milestone ladder — count total referrals, grant the exact
-    // milestone if this landing hit one.
+    // Referrer reward: milestone ladder. Grant EVERY reached-but-unclaimed
+    // milestone, each claimed atomically via the referral_milestone_grants PK
+    // (referrer_id, milestone) — INSERT ... ignoreDuplicates means only the row
+    // that actually inserts is granted, so concurrent same-referrer redemptions
+    // can never double-grant, and any milestone a prior race skipped is
+    // backfilled here. (Replaces the old count(*)-then-grant, which raced with
+    // grant_membership_days' non-idempotent stacking.)
     const { count } = await db
       .from("referral_events")
       .select("id", { count: "exact", head: true })
       .eq("referrer_id", referrerId);
     const n = count ?? 0;
-    const milestone = REFERRER_LADDER[n];
-    if (milestone) {
+    let milestone: { tier: "plus" | "pro"; days: number; label: string } | null = null;
+    const reached = Object.keys(REFERRER_LADDER)
+      .map(Number)
+      .filter((m) => m <= n)
+      .sort((a, b) => a - b);
+    for (const m of reached) {
+      const rung = REFERRER_LADDER[m];
+      // Atomic claim: only the caller that inserts the (referrer, milestone) row
+      // proceeds to grant. A duplicate claim returns zero rows → skip.
+      const { data: claimed, error: claimErr } = await db
+        .from("referral_milestone_grants")
+        .upsert(
+          { referrer_id: referrerId, milestone: m },
+          { onConflict: "referrer_id,milestone", ignoreDuplicates: true },
+        )
+        .select("milestone");
+      if (claimErr || !claimed || claimed.length === 0) continue;
       await db.rpc("grant_membership_days", {
         _user: referrerId,
-        _tier: milestone.tier,
-        _days: milestone.days,
-        _ref: `referral_milestone_${n}`,
+        _tier: rung.tier,
+        _days: rung.days,
+        _ref: `referral_milestone_${m}`,
       });
+      milestone = rung; // remember the highest milestone actually paid this call
+    }
+    if (milestone) {
       await db
         .from("referral_events")
         .update({ referrer_rewarded: true, milestone_paid: n })
