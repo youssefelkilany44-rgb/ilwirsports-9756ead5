@@ -54,6 +54,18 @@ describe("AEO/GEO — robots.txt welcomes AI crawlers but protects private route
     expect(groupFor("*")).toContain("Allow: /");
   });
 
+  // The file comments require each AI group to re-declare the same private
+  // disallows as `*` (robots.txt groups do not inherit). This guards the drift
+  // where AI crawlers were left free to index /poster-qa, /my-reports, /verify/,
+  // /lovable/, /gallery, etc.
+  const defaultDisallows = groupFor("*").filter((l) => l.startsWith("Disallow:"));
+  it.each(AI_CRAWLERS)("%s mirrors every private Disallow from the default group", (agent) => {
+    const group = groupFor(agent);
+    for (const directive of defaultDisallows) {
+      expect(group).toContain(directive);
+    }
+  });
+
   it("publishes a sitemap", () => {
     expect(robots).toContain("Sitemap: https://ilwirsports.app/sitemap.xml");
   });
