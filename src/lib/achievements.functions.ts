@@ -100,7 +100,14 @@ async function computeMetrics(supabase: any, userId: string) {
     supabase
       .from("session_mvp_awards")
       .select("id", { count: "exact", head: true })
-      .eq("user_id", userId),
+      .eq("user_id", userId)
+      // ONE canonical MVP source. session_mvp_awards also holds host
+      // recognition awards (leadership/workrate/respect/most_improved/
+      // brotherhood); counting those here inflated comp_mvp_1 / comp_star_player
+      // above the profile headline + MVP history (both filter category='mvp').
+      // Match the canonical filter so the achievement never unlocks on non-MVP
+      // awards. (G3.2/G3.3 — profile headline count MUST equal history length.)
+      .eq("category", "mvp"),
     supabase
       .from("user_streaks")
       .select("longest_days, current_days")
