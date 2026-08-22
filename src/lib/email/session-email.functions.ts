@@ -16,6 +16,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
 import { TEMPLATES } from "@/lib/email-templates/registry";
+import { isInQuietHours } from "@/lib/quiet-hours";
 
 const DAILY_CAP = 2;
 const CRITICAL_TEMPLATES = new Set([
@@ -37,20 +38,6 @@ const ALLOWED_TEMPLATES = new Set([
   "host-announcement",
   "ramadan-adjustment",
 ]);
-
-function isInQuietHours(start?: string | null, end?: string | null, now = new Date()): boolean {
-  if (!start || !end) return false;
-  const cur = now.getHours() * 60 + now.getMinutes();
-  const parse = (s: string) => {
-    const [h, m] = s.split(":").map(Number);
-    return (h ?? 0) * 60 + (m ?? 0);
-  };
-  const a = parse(start);
-  const b = parse(end);
-  if (a === b) return false;
-  if (a < b) return cur >= a && cur < b;
-  return cur >= a || cur < b;
-}
 
 export const sendSessionEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
