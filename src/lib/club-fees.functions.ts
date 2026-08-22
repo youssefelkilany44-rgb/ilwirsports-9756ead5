@@ -134,11 +134,17 @@ export const deleteClubPlan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
+    // RLS ("plans_delete_admin") restricts this to club admins, so a non-admin
+    // deletes 0 rows and gets no error. Fail closed on that silent no-op rather
+    // than reporting a false success (mirrors deleteAnnouncement).
+    const { error, count } = await context.supabase
       .from("club_membership_plans")
-      .delete()
+      .delete({ count: "exact" })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
+    if (!count) {
+      throw new Error("You can only delete membership plans in clubs you administer.");
+    }
     return { ok: true };
   });
 

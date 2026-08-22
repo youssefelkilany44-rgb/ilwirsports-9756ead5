@@ -457,8 +457,18 @@ export const deleteAnnouncement = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    const { error } = await supabase.from("club_announcements").delete().eq("id", data.id);
+    // RLS ("club_announcements delete admin") restricts deletes to club admins,
+    // so a non-admin's delete matches 0 rows and returns no error. Fail closed
+    // on that silent no-op instead of reporting a false success — matching the
+    // count-guarded pattern used by deleteClub / updateMemberRole in this file.
+    const { error, count } = await supabase
+      .from("club_announcements")
+      .delete({ count: "exact" })
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
+    if (!count) {
+      throw new Error("You can only delete announcements in clubs you administer.");
+    }
     return { ok: true };
   });
 
