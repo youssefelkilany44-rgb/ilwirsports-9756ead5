@@ -12,7 +12,7 @@
  * duplicate those here.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, act } from "@testing-library/react";
+import { render, screen, cleanup, act, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 // ---- mock server fn: getMyStaffStatus returns whatever we set here ----
@@ -125,9 +125,10 @@ describe("Staff Lens — malformed localStorage values disable safely", () => {
   it("the only value that enables the lens is exactly '1'", async () => {
     window.localStorage.setItem(LS_KEY, "1");
     render(<Probe />, { wrapper });
-    await flush();
+    // Wait for the status query to resolve and the overlay to mount, rather than
+    // asserting after a single fixed tick (flaky under full-suite load).
+    await screen.findByTestId("overlay");
     expect(screen.getByTestId("enabled").textContent).toBe("true");
-    expect(screen.queryByTestId("overlay")).not.toBeNull();
   });
 });
 
@@ -148,10 +149,9 @@ describe("Staff Lens — kill-switch toggled mid-session mounts/unmounts overlay
 
   it("kill-switch ON → overlay mounted, toggle enabled", async () => {
     render(<Probe />, { wrapper });
-    await flush();
+    await screen.findByTestId("overlay");
     expect(screen.getByTestId("kill").textContent).toBe("true");
     expect(screen.getByTestId("enabled").textContent).toBe("true");
-    expect(screen.queryByTestId("overlay")).not.toBeNull();
     const btn = screen.getByRole("button");
     expect((btn as HTMLButtonElement).disabled).toBe(false);
   });
@@ -163,19 +163,22 @@ describe("Staff Lens — kill-switch toggled mid-session mounts/unmounts overlay
         <Probe />
       </QueryClientProvider>,
     );
-    await flush();
-    expect(screen.queryByTestId("overlay")).not.toBeNull();
+    // Wait for the initial resolved status to mount the overlay before flipping.
+    await screen.findByTestId("overlay");
 
     // Simulate admin flipping the global kill-switch.
     status.killSwitchEnabled = false;
     await act(async () => {
       await qc.refetchQueries({ queryKey: ["staff-lens", "status"] });
     });
-    await flush();
 
+    // Poll until the re-fetch propagates and the overlay unmounts, instead of
+    // asserting after a single fixed tick (the source of the flake).
+    await waitFor(() => {
+      expect(screen.queryByTestId("overlay")).toBeNull();
+    });
     expect(screen.getByTestId("kill").textContent).toBe("false");
     expect(screen.getByTestId("enabled").textContent).toBe("false");
-    expect(screen.queryByTestId("overlay")).toBeNull();
     const btn = screen.getByRole("button");
     expect((btn as HTMLButtonElement).disabled).toBe(true);
     expect(btn.getAttribute("aria-disabled")).toBe("true");

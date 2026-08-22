@@ -475,11 +475,18 @@ export const updateMemberRole = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    const { error } = await supabase
+    // RLS ("club_members admins manage") already restricts UPDATE to club
+    // admins / platform admins. Ask for an exact count so an RLS-denied caller
+    // (or a non-existent membership) fails closed instead of receiving a
+    // fabricated { ok: true } for an update that changed zero rows.
+    const { error, count } = await supabase
       .from("club_members")
-      .update({ role: data.role })
+      .update({ role: data.role }, { count: "exact" })
       .eq("club_id", data.clubId)
       .eq("user_id", data.userId);
     if (error) throw new Error(error.message);
+    if (count !== 1) {
+      throw new Error("You can only manage roles in clubs you administer.");
+    }
     return { ok: true };
   });
