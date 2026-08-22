@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { throwFriendlyDataError } from "@/lib/data-errors";
+import { localDateInTz } from "@/lib/prayer-reference";
+import { currentDayStreak } from "@/lib/day-streak";
 import { z } from "zod";
 
 function logDbError(scope: string, userId: string, error: any, extra?: Record<string, unknown>) {
@@ -18,10 +20,11 @@ const PRAYERS = ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const;
 type PrayerName = (typeof PRAYERS)[number];
 
 function todayIso(): string {
-  const d = new Date();
-  const tz = d.getTimezoneOffset();
-  const local = new Date(d.getTime() - tz * 60_000);
-  return local.toISOString().slice(0, 10);
+  // Anchor the prayer "day" to Kuala Lumpur (the app's canonical JAKIM zone),
+  // NOT the server's timezone. getTimezoneOffset() is the server's offset — on
+  // a UTC server the day flipped at ~8am MYT, conflating a night's Isha with
+  // the next morning's Fajr and resetting "today's 5 prayers" mid-morning.
+  return localDateInTz(new Date(), "Asia/Kuala_Lumpur");
 }
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -61,23 +64,14 @@ export const getDeenFeed = createServerFn({ method: "POST" })
       byDate.set(row.prayer_date, s);
     }
 
-    let streak = 0;
-    const cursor = new Date(today + "T00:00:00");
-    if ((byDate.get(today)?.size ?? 0) === 5) streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-    for (let i = 0; i < 30; i++) {
-      const key = cursor.toISOString().slice(0, 10);
-      if ((byDate.get(key)?.size ?? 0) === 5) {
-        streak += 1;
-        cursor.setDate(cursor.getDate() - 1);
-      } else break;
-    }
+    // Consecutive days (ending today, or yesterday if today isn't complete yet)
+    // where all 5 prayers were logged. KL-anchored + server-tz-independent.
+    const streak = currentDayStreak(today, (key) => (byDate.get(key)?.size ?? 0) === 5);
 
     const weekly: { date: string; count: number }[] = [];
-    const d = new Date(today + "T00:00:00");
+    const d = new Date(today + "T00:00:00Z");
     for (let i = 6; i >= 0; i--) {
-      const c = new Date(d);
-      c.setDate(c.getDate() - i);
+      const c = new Date(d.getTime() - i * 86_400_000);
       const key = c.toISOString().slice(0, 10);
       weekly.push({ date: key, count: byDate.get(key)?.size ?? 0 });
     }

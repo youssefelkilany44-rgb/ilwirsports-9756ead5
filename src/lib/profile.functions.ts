@@ -6,6 +6,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // the client; only handler bodies are stripped).
 import { z } from "zod";
 import { levelFromXp } from "@/lib/xp-utils";
+import { localDateInTz } from "@/lib/prayer-reference";
+import { currentDayStreak } from "@/lib/day-streak";
 import { logXpAwardFailure } from "@/lib/xp-logger.server";
 import { withServerFnLogging } from "@/lib/serverfn-logger";
 
@@ -102,14 +104,13 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
       .limit(3),
   ]);
 
+  // Consecutive days with ≥1 logged prayer, anchored to Kuala Lumpur so the
+  // streak matches how the Deen tab writes prayer_date (KL calendar day), not
+  // the server's UTC day — otherwise the "today" check drifted near midnight.
   const dates = new Set((prayerRes.data ?? []).map((r: any) => r.prayer_date));
-  let streak = 0;
-  const cur = new Date();
-  if (!dates.has(cur.toISOString().slice(0, 10))) cur.setDate(cur.getDate() - 1);
-  while (dates.has(cur.toISOString().slice(0, 10))) {
-    streak += 1;
-    cur.setDate(cur.getDate() - 1);
-  }
+  const streak = currentDayStreak(localDateInTz(new Date(), "Asia/Kuala_Lumpur"), (key) =>
+    dates.has(key),
+  );
 
   const xp = (xpSumRes.data ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
   const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
