@@ -175,7 +175,12 @@ export function withAuthFallbackArray<T>(
     if (isAuthLapsed()) return [];
     try {
       const v = await fn();
-      return (v ?? []) as T[];
+      // Honor the Promise<T[]> contract at the source. An auth-gated server fn
+      // can *resolve* (not reject) with a non-array error payload for guests /
+      // lapsed sessions; `?? []` only guards null/undefined, so a stray object
+      // used to leak through and crash consumers calling .find()/.map() on it
+      // (TestSprite guest Storefront crash). Coerce any non-array to [].
+      return Array.isArray(v) ? (v as T[]) : [];
     } catch (err) {
       if (isAuthError(err)) {
         markAuthLapse();

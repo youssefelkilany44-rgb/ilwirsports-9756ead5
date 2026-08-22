@@ -233,4 +233,18 @@ describe("Authenticated queries: 401 / 403 fallback contract", () => {
     await expect(wrapped()).rejects.toMatchObject({ status: 500 });
     expect(isAuthLapsed()).toBe(false);
   });
+
+  it("coerces a non-array RESOLVED payload to [] (guest crash class)", async () => {
+    clearAuthLapse();
+    // An auth-gated server fn can resolve (not reject) with an error object for
+    // guests; the wrapper must still hand consumers a real array so .find()/.map()
+    // never throw "find is not a function".
+    for (const leaky of [{ error: "unauthorized" }, "nope", 42, null, undefined]) {
+      const wrapped = withAuthFallbackArray<string>(async () => leaky as any);
+      const out = await wrapped();
+      expect(Array.isArray(out)).toBe(true);
+      expect(out).toEqual([]);
+      expect(() => out.find(() => true)).not.toThrow();
+    }
+  });
 });
