@@ -183,6 +183,17 @@ export function localDateInTz(d: Date, tz: string): string {
   return `${y}-${m}-${day}`;
 }
 
+/** Local hour (0–23) of an instant in a given IANA timezone. */
+export function hourInTz(d: Date, tz: string): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: tz,
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(d);
+  const h = parseInt(parts.find((p) => p.type === "hour")?.value ?? "", 10);
+  return Number.isFinite(h) ? ((h % 24) + 24) % 24 : 0;
+}
+
 // ── Batch 1D · Malaysia JAKIM zone mapping ─────────────────────────────
 //
 // Coordinate → JAKIM e-Solat zone code. Only the most-populated metro zones

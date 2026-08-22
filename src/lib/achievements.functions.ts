@@ -10,6 +10,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hourInTz } from "@/lib/prayer-reference";
 
 type Progress = { current: number; target: number };
 
@@ -155,7 +156,12 @@ async function computeMetrics(supabase: any, userId: string) {
     attended++;
     const startAt = r?.session?.start_at;
     if (startAt) {
-      const h = new Date(startAt).getUTCHours();
+      // Night-owl / dawn windows are LOCAL-time semantics. start_at is UTC, so
+      // read the hour in the app's canonical timezone (Asia/Kuala_Lumpur,
+      // matching the JAKIM prayer engine) — getUTCHours() put the "dawn" window
+      // at ~11am–2pm local, so deen_dawn_breaker never unlocked for real Fajr
+      // sessions and night_owl mis-fired. Sessions carry no per-session tz.
+      const h = hourInTz(new Date(startAt), "Asia/Kuala_Lumpur");
       if (h >= 21 || h < 2) lateNight++;
       if (h >= 3 && h <= 6) fajrWindow++;
     }
