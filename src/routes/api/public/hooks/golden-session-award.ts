@@ -100,6 +100,17 @@ async function handler() {
         console.error("[golden-session-award] award_xp failed", s.id, p.user_id, aErr);
         continue;
       }
+      // Membership golden bonus: plus/pro/elite earn 1.5× total. Idempotent
+      // (distinct 'golden_tier_bonus' reason) and non-fatal — a bonus failure
+      // must never lose the base award. No-op for free members and, until the
+      // 20260823140000 migration is applied, a no-op RPC (function absent).
+      const { error: bErr } = await supabaseAdmin.rpc(
+        "award_golden_session_tier_bonus" as never,
+        { _user_id: p.user_id, _session_id: s.id, _base: GOLDEN_XP } as never,
+      );
+      if (bErr) {
+        console.warn("[golden-session-award] tier bonus skipped", s.id, p.user_id, bErr.message);
+      }
       totalAwarded++;
     }
     perSession.push({ sessionId: s.id, attendees: attendees.length });
