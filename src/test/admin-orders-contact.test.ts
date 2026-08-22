@@ -46,6 +46,12 @@ describe("admin orders — inline status steppers", () => {
     expect(listPage).toMatch(/role="dialog"/);
   });
 
+  it("wires an instant search box filtering the list by id/name/email/city", () => {
+    expect(listPage).toContain("filterOrders");
+    expect(listPage).toContain('type="search"');
+    expect(listPage).toMatch(/onChange=\{\(e\) => setQuery\(e\.target\.value\)\}/);
+  });
+
   it("renders status buttons as card siblings, not inside a wrapping anchor", () => {
     // The card maps to a keyed <div> with <button> steppers as siblings of the
     // links — a single <a> wrapping the buttons would be invalid interactive-in-

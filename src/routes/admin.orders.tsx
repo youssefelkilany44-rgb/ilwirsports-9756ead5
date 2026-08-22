@@ -5,7 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { listOrders, updateOrderStatus } from "@/lib/admin.functions";
 import { nextOrderAction, canCancelOrder } from "@/lib/order-status-flow";
-import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight } from "lucide-react";
+import { filterOrders } from "@/lib/order-search";
+import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight, Search } from "lucide-react";
 
 export const Route = createFileRoute("/admin/orders")({ component: OrdersPage });
 
@@ -62,6 +63,7 @@ function money(c: number, cur = "MYR") {
 
 function OrdersPage() {
   const [status, setStatus] = useState<string>("all");
+  const [query, setQuery] = useState("");
   const list = useServerFn(listOrders);
 
   const { data, isLoading } = useQuery({
@@ -115,7 +117,7 @@ function OrdersPage() {
     mutation.mutate({ id: o.id, status: "cancelled" });
   }
 
-  const shown = (data ?? []) as any[];
+  const shown = filterOrders((data ?? []) as any[], query);
   const statusCounts = shown.reduce(
     (acc: Record<string, number>, o: any) => {
       acc[o.status] = (acc[o.status] ?? 0) + 1;
@@ -151,6 +153,18 @@ function OrdersPage() {
         ))}
       </div>
 
+      <div className="relative mt-3 max-w-md">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-200/40" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search order ID, name, email, phone, city…"
+          aria-label="Search orders"
+          className="w-full rounded-full bg-black/40 py-2 pl-9 pr-3 text-sm text-emerald-50 ring-1 ring-emerald-900/50 placeholder:text-emerald-200/30 focus:outline-none focus:ring-emerald-400/40"
+        />
+      </div>
+
       {!isLoading && shown.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-emerald-900/40 bg-black/30 px-5 py-3 text-sm">
           <span className="text-emerald-100">
@@ -170,7 +184,7 @@ function OrdersPage() {
 
       <div className="mt-6 space-y-3">
         {isLoading && <p className="text-emerald-200/50">Loading…</p>}
-        {(data ?? []).map((o: any) => {
+        {shown.map((o: any) => {
           const action = nextOrderAction(o.status);
           return (
             <div
@@ -260,16 +274,22 @@ function OrdersPage() {
             </div>
           );
         })}
-        {!isLoading && data?.length === 0 && (
+        {!isLoading && shown.length === 0 && (
           <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-8 text-center">
             <Receipt className="mx-auto h-8 w-8 text-emerald-300/40" />
             <p className="mt-3 text-emerald-100">
-              {status === "all" ? "No orders yet." : `No ${status} orders.`}
+              {query.trim()
+                ? `No orders match “${query.trim()}”.`
+                : status === "all"
+                  ? "No orders yet."
+                  : `No ${status} orders.`}
             </p>
             <p className="mt-1 text-xs text-emerald-200/50">
-              {status === "all"
-                ? "New paid orders land here instantly — you'll also get a push and an email the moment one comes in."
-                : "Nothing in this status right now. Try another filter above."}
+              {query.trim()
+                ? "Try a different name, email, city, or order ID."
+                : status === "all"
+                  ? "New paid orders land here instantly — you'll also get a push and an email the moment one comes in."
+                  : "Nothing in this status right now. Try another filter above."}
             </p>
           </div>
         )}
