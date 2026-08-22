@@ -145,7 +145,10 @@ describe("Admin order management", () => {
     const content = src("src/routes/admin.orders.tsx");
     expect(content).toContain("<a");
     expect(content).toContain("ExternalLink");
-    expect(content).toContain("waLink");
+    // Customer contact is email-first now (Shopify/Shopee standard); the WhatsApp
+    // CTA was removed in favour of a mailto for guest orders.
+    expect(content).toContain("mailtoLink");
+    expect(content).not.toContain("waLink");
     // Should NOT have inline status dropdown anymore
     expect(content).not.toContain("setSelectedStatus");
   });

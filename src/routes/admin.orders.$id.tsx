@@ -18,7 +18,7 @@ import {
   User,
   CreditCard,
   Truck,
-  MessageCircle,
+  Mail,
   Clock,
   StickyNote,
   XCircle,
@@ -53,14 +53,14 @@ function money(c: number, cur = "MYR") {
   );
 }
 
-function waLink(phone?: string | null, orderId?: string) {
-  if (!phone) return null;
-  const digits = phone.replace(/\D/g, "");
-  if (!digits) return null;
-  const text = encodeURIComponent(
-    `Hi! Update on your ILWIR order #${(orderId ?? "").slice(0, 8).toUpperCase()}: `,
+// Email-first customer contact (Shopify/Shopee standard). Phone is delivery-only;
+// member orders use the in-app message action, guest orders get a mailto.
+function mailtoLink(email?: string | null, orderId?: string) {
+  if (!email) return null;
+  const subject = encodeURIComponent(
+    `ILWIR Order #${(orderId ?? "").slice(0, 8).toUpperCase()}`,
   );
-  return `https://wa.me/${digits}?text=${text}`;
+  return `mailto:${email}?subject=${subject}`;
 }
 
 function OrderDetailPage() {
@@ -219,15 +219,13 @@ function OrderDetailPage() {
                   In-app message
                 </Link>
               )}
-              {waLink(o.shipping_phone, o.id) && (
+              {mailtoLink(o.guest_email, o.id) && (
                 <a
-                  href={waLink(o.shipping_phone, o.id) as string}
-                  target="_blank"
-                  rel="noreferrer"
+                  href={mailtoLink(o.guest_email, o.id) as string}
                   className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
                 >
-                  <MessageCircle className="h-3.5 w-3.5" />
-                  WhatsApp
+                  <Mail className="h-3.5 w-3.5" />
+                  Email customer
                 </a>
               )}
             </div>

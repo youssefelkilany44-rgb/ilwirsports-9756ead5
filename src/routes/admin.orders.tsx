@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { listOrders } from "@/lib/admin.functions";
-import { Receipt, MessageCircle, ExternalLink } from "lucide-react";
+import { Receipt, Mail, ExternalLink } from "lucide-react";
 
 export const Route = createFileRoute("/admin/orders")({ component: OrdersPage });
 
@@ -41,14 +41,16 @@ const STATUS_COLORS: Record<string, string> = {
 // important work leads the page (how Shopify/Woo foreground unfulfilled orders).
 const NEEDS_ACTION = new Set(["paid", "pending_review", "refund_requested"]);
 
-function waLink(phone?: string | null, orderId?: string) {
-  if (!phone) return null;
-  const digits = phone.replace(/\D/g, "");
-  if (!digits) return null;
-  const text = encodeURIComponent(
-    `Hi! Update on your ILWIR order #${(orderId ?? "").slice(0, 8).toUpperCase()}: `,
+// Customer contact is email-first (Shopify/Shopee standard): the shipping phone
+// stays visible as a delivery contact only, never a chat CTA. Member orders keep
+// their email server-side (profiles), so a mailto is only offered for guest
+// orders where guest_email is present on the row.
+function mailtoLink(email?: string | null, orderId?: string) {
+  if (!email) return null;
+  const subject = encodeURIComponent(
+    `ILWIR Order #${(orderId ?? "").slice(0, 8).toUpperCase()}`,
   );
-  return `https://wa.me/${digits}?text=${text}`;
+  return `mailto:${email}?subject=${subject}`;
 }
 
 function money(c: number, cur = "MYR") {
@@ -162,16 +164,14 @@ function OrdersPage() {
               </div>
               <div className="flex flex-col items-end gap-2">
                 <ExternalLink className="h-4 w-4 text-emerald-200/30" />
-                {waLink(o.shipping_phone, o.id) && (
+                {mailtoLink(o.guest_email, o.id) && (
                   <a
-                    href={waLink(o.shipping_phone, o.id) as string}
-                    target="_blank"
-                    rel="noreferrer"
+                    href={mailtoLink(o.guest_email, o.id) as string}
                     onClick={(e) => e.stopPropagation()}
-                    aria-label={`Message ${o.shipping_name ?? "customer"} on WhatsApp about order ${o.id.slice(0, 8)}`}
+                    aria-label={`Email ${o.shipping_name ?? "customer"} about order ${o.id.slice(0, 8)}`}
                     className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" />
+                    <Mail className="h-3.5 w-3.5" />
                   </a>
                 )}
               </div>
