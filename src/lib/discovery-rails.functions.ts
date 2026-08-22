@@ -9,6 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { selectTrendingClubs } from "@/lib/discovery-rails-select";
 import {
   SPORTS,
   COUNTRIES,
@@ -296,7 +297,7 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
         return { href, label: c.name };
       });
 
-    const trendingClubs: RailLink[] = clubs.slice(0, 6).map((c: any) => ({
+    const trendingClubs: RailLink[] = selectTrendingClubs(clubs, 6).map((c: any) => ({
       href: `/club/${c.slug}`,
       label: c.name,
       meta: [c.city, c.member_count ? `${c.member_count} members` : null]
