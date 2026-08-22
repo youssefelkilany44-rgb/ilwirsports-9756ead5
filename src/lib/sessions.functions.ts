@@ -231,6 +231,31 @@ export const createSession = createServerFn({ method: "POST" })
         message: readErr.message,
       });
     }
+
+    // Instant city auto-broadcast (ILWIR+ perk). Fire-and-forget: tier-gated,
+    // KL quiet-hours guarded, verified same-city players only, host-excluded,
+    // hard-capped, and it NEVER throws — a broadcast failure must not fail the
+    // session that was already committed. Only reaches users after Publish.
+    try {
+      const [{ data: tierData }, { data: hostProfile }] = await Promise.all([
+        supabase.rpc("get_active_membership_tier", { _user_id: userId }),
+        supabase.from("profiles").select("city").eq("id", userId).maybeSingle(),
+      ]);
+      const hostTier = ((tierData as MembershipTier) ?? "free") as MembershipTier;
+      const { broadcastNewSession } = await import("@/lib/session-broadcast.server");
+      await broadcastNewSession({
+        sessionId: row.id,
+        hostId: userId,
+        tier: hostTier,
+        city: (hostProfile as any)?.city ?? null,
+        sportId: cleaned.sport_id ?? null,
+        sportName,
+        title: row.title ?? cleaned.title,
+      });
+    } catch (e) {
+      console.warn("[createSession] session broadcast skipped", (e as Error).message);
+    }
+
     return row;
   });
 

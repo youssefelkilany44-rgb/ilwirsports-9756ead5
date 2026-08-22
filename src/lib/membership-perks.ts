@@ -92,7 +92,8 @@ export type PerkKey =
   | "fixtures.ai_balance"
   | "fixtures.elite_team_names"
   | "arena.proMode"
-  | "calls.aiConfirm";
+  | "calls.aiConfirm"
+  | "broadcast.instantCity";
 
 const RANK: Record<MembershipTier, number> = { free: 0, plus: 1, pro: 2, elite: 3 };
 
@@ -139,6 +140,10 @@ const PERK_MIN_TIER: Record<PerkKey, MembershipTier> = {
   "fixtures.elite_team_names": "elite",
   "arena.proMode": "pro",
   "calls.aiConfirm": "pro",
+  // Publishing a session instantly broadcasts it to verified players in the
+  // host's city & sport (ILWIR+ superpower). Built end-to-end via
+  // broadcastNewSession in create-session — NOT in UNBUILT_PERKS.
+  "broadcast.instantCity": "plus",
 };
 
 /** Free-tier explicit limits; everything else is unlimited. */
