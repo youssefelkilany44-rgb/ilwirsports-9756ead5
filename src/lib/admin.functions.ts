@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { sanitizeLikeValue } from "@/lib/postgrest-like";
 import {
   CANONICAL_PILLAR_KEYS,
   shouldValidateProductCatalogTruth,
@@ -3222,7 +3223,8 @@ export const listAdminUsers = createServerFn({ method: "POST" })
     if (data.city) q = q.ilike("city", `%${data.city}%`);
     if (data.signupSince) q = q.gte("created_at", data.signupSince);
     if (data.search) {
-      const s = data.search.replace(/[%_]/g, "");
+      // Sanitize against PostgREST .or() filter injection — see postgrest-like.ts.
+      const s = sanitizeLikeValue(data.search);
       q = q.or(`username.ilike.%${s}%,display_name.ilike.%${s}%`);
     }
 

@@ -9,6 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { likeContains } from "@/lib/postgrest-like";
 
 const Input = z.object({
   q: z.string().trim().min(1).max(80),
@@ -62,9 +63,11 @@ export const searchChatsUniverse = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const raw = data.q.trim();
     if (!raw) return { players: [], clubs: [], sessions: [] };
-    const like = `%${raw.replace(/[%_]/g, (m) => `\\${m}`)}%`;
+    // Sanitize against PostgREST .or() filter injection (strip `,()`, escape
+    // LIKE wildcards) — see src/lib/postgrest-like.ts.
+    const like = likeContains(raw);
     const handle = raw.replace(/^@/, "");
-    const handleLike = `%${handle.replace(/[%_]/g, (m) => `\\${m}`)}%`;
+    const handleLike = likeContains(handle);
 
     const [playersRes, clubsRes, sessionsRes, myClubsRes, myFriendsRes] = await Promise.all([
       supabase
