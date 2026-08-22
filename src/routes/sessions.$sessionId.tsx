@@ -25,6 +25,7 @@ import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
+import { directJoinCtaLabel } from "@/lib/session-cta";
 import { friendlyError } from "@/lib/friendly-error";
 import {
   formatSessionRangeLong,
@@ -826,13 +827,6 @@ function SessionDetailPageInner() {
   }
 
   function openHostOperations(event: any) {
-    console.info("[debug] Host Operations clicked", {
-      sessionId,
-      currentUserId: me?.id ?? null,
-      hostId: s?.host_id ?? null,
-      isHost,
-    });
-
     if (hostOpsNavigating) {
       event.preventDefault();
       return;
@@ -1831,11 +1825,7 @@ function SessionDetailPageInner() {
                       disabled={acting || s.status === "cancelled"}
                       className="w-full uppercase tracking-[0.22em]"
                     >
-                      {acting
-                        ? "Joining…"
-                        : joinedCount >= s.capacity
-                          ? "Join waitlist"
-                          : "Request to Join"}
+                      {directJoinCtaLabel({ acting, full: joinedCount >= s.capacity })}
                     </PremiumButton>
                     {s.fee_cents > 0 && (
                       <span className="text-center text-[11px] text-mist">
