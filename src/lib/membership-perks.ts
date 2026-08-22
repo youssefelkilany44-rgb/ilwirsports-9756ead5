@@ -173,9 +173,11 @@ export const UNBUILT_PERKS: ReadonlySet<PerkKey> = new Set<PerkKey>([
   "host.topOfHome",
   // Communities featured ranking — no ordering signal in Discover clubs.
   "clubs.featured",
-  // Monthly XP boost store — no boost inventory / activation flow exists.
-  "boost.24hMonthly",
-  "boost.7dMonthly",
+  // NOTE: boost.24hMonthly (Pro) and boost.7dMonthly (Elite) are now BUILT —
+  // grant_monthly_membership_boosts() + its monthly pg_cron (migration
+  // 20260823140100, applied to prod) grant a source='membership' xp_boost that
+  // the existing xp_events_apply_boost trigger auto-applies. Removed from this
+  // list so the "Coming soon" badge disappears, backed by live code.
   // No missions system, coach-voice picker, custom theming, priority support
   // routing, Barakah Fund counter, or concierge/VIP surface.
   "missions.membersOnly",
