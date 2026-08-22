@@ -28,3 +28,30 @@ describe("admin orders — email-first customer contact", () => {
     expect(src).toContain("ILWIR Order #");
   });
 });
+
+describe("admin orders — inline status steppers", () => {
+  it("wires the advance/cancel actions to the updateOrderStatus server fn", () => {
+    expect(listPage).toContain("updateOrderStatus");
+    expect(listPage).toContain("nextOrderAction");
+    expect(listPage).toContain("canCancelOrder");
+    expect(listPage).toContain("useMutation");
+    // refetch the list after a status change
+    expect(listPage).toMatch(/invalidateQueries\(\{\s*queryKey:\s*\["admin-orders"\]/);
+  });
+
+  it("collects a tracking number in a ship modal before marking shipped", () => {
+    expect(listPage).toContain("confirmShip");
+    expect(listPage).toMatch(/status:\s*"shipped"/);
+    expect(listPage).toContain("tracking_number:");
+    expect(listPage).toMatch(/role="dialog"/);
+  });
+
+  it("renders status buttons as card siblings, not inside a wrapping anchor", () => {
+    // The card maps to a keyed <div> with <button> steppers as siblings of the
+    // links — a single <a> wrapping the buttons would be invalid interactive-in-
+    // anchor and would swallow the button clicks into navigation.
+    expect(listPage).toMatch(/\(o: any\) => \{[\s\S]*const action = nextOrderAction\(o\.status\)/);
+    expect(listPage).toContain("onClick={() => advance(o)}");
+    expect(listPage).toContain("onClick={() => cancelOrder(o)}");
+  });
+});

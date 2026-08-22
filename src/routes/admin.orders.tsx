@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { TabGuide } from "@/components/admin/TabGuide";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { listOrders } from "@/lib/admin.functions";
-import { Receipt, Mail, ExternalLink } from "lucide-react";
+import { listOrders, updateOrderStatus } from "@/lib/admin.functions";
+import { nextOrderAction, canCancelOrder } from "@/lib/order-status-flow";
+import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight } from "lucide-react";
 
 export const Route = createFileRoute("/admin/orders")({ component: OrdersPage });
 
@@ -68,6 +69,52 @@ function OrdersPage() {
     queryFn: () => list({ data: status === "all" ? {} : { status } }),
   });
 
+  const qc = useQueryClient();
+  const update = useServerFn(updateOrderStatus);
+  const [shipFor, setShipFor] = useState<string | null>(null);
+  const [courier, setCourier] = useState("");
+  const [tracking, setTracking] = useState("");
+  const mutation = useMutation({
+    mutationFn: (vars: { id: string; status: string; tracking_number?: string; notes?: string }) =>
+      update({ data: vars }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
+  });
+
+  // Advance one step. Ship transitions open the tracking modal first; the server
+  // (updateOrderStatus) is the authority for audit + customer notify/email.
+  function advance(o: any) {
+    const action = nextOrderAction(o.status);
+    if (!action) return;
+    if (action.needsTracking) {
+      setCourier("");
+      setTracking("");
+      setShipFor(o.id);
+      return;
+    }
+    mutation.mutate({ id: o.id, status: action.next });
+  }
+  function confirmShip() {
+    if (!shipFor || !tracking.trim()) return;
+    mutation.mutate({
+      id: shipFor,
+      status: "shipped",
+      tracking_number: tracking.trim(),
+      notes: courier.trim() ? `Courier: ${courier.trim()}` : undefined,
+    });
+    setShipFor(null);
+  }
+  function cancelOrder(o: any) {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm(
+        `Cancel order #${o.id.slice(0, 8).toUpperCase()}? The customer is notified.`,
+      )
+    ) {
+      return;
+    }
+    mutation.mutate({ id: o.id, status: "cancelled" });
+  }
+
   const shown = (data ?? []) as any[];
   const statusCounts = shown.reduce(
     (acc: Record<string, number>, o: any) => {
@@ -123,61 +170,96 @@ function OrdersPage() {
 
       <div className="mt-6 space-y-3">
         {isLoading && <p className="text-emerald-200/50">Loading…</p>}
-        {(data ?? []).map((o: any) => (
-          <a
-            key={o.id}
-            href={`/admin/orders/${o.id}`}
-            className="block rounded-2xl border border-emerald-900/40 bg-black/40 p-5 transition-colors hover:border-emerald-500/30 hover:bg-emerald-950/20"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="font-display text-sm uppercase tracking-widest text-emerald-200/80">
-                    #{o.id.slice(0, 8)}
+        {(data ?? []).map((o: any) => {
+          const action = nextOrderAction(o.status);
+          return (
+            <div
+              key={o.id}
+              className="rounded-2xl border border-emerald-900/40 bg-black/40 p-5 transition-colors hover:border-emerald-500/30"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`/admin/orders/${o.id}`}
+                      className="font-display text-sm uppercase tracking-widest text-emerald-200/80 hover:text-emerald-100"
+                    >
+                      #{o.id.slice(0, 8)}
+                    </a>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${STATUS_COLORS[o.status] ?? "bg-gray-500/20 text-gray-300 ring-gray-400/30"}`}
+                    >
+                      {o.status}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-emerald-200/40">
+                    {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
                   </p>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${STATUS_COLORS[o.status] ?? "bg-gray-500/20 text-gray-300 ring-gray-400/30"}`}
-                  >
-                    {o.status}
-                  </span>
+                  <p className="mt-2 text-sm text-emerald-100/80">
+                    {o.shipping_name} · {o.shipping_phone}
+                  </p>
+                  <p className="text-xs text-emerald-200/50">
+                    {[o.shipping_address, o.shipping_city, o.shipping_postcode, o.shipping_country]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </p>
+                  <ul className="mt-3 space-y-1 text-xs text-emerald-100/70">
+                    {(o.order_items ?? []).map((it: any) => (
+                      <li key={it.id}>
+                        {it.quantity}× {it.product_title}
+                        {it.variant_label ? ` (${it.variant_label})` : ""} —{" "}
+                        {money(it.unit_price_cents * it.quantity, o.currency)}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <p className="mt-1 text-xs text-emerald-200/40">
-                  {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
-                </p>
-                <p className="mt-2 text-sm text-emerald-100/80">
-                  {o.shipping_name} · {o.shipping_phone}
-                </p>
-                <p className="text-xs text-emerald-200/50">
-                  {[o.shipping_address, o.shipping_city, o.shipping_postcode, o.shipping_country]
-                    .filter(Boolean)
-                    .join(", ")}
-                </p>
-                <ul className="mt-3 space-y-1 text-xs text-emerald-100/70">
-                  {(o.order_items ?? []).map((it: any) => (
-                    <li key={it.id}>
-                      {it.quantity}× {it.product_title}
-                      {it.variant_label ? ` (${it.variant_label})` : ""} —{" "}
-                      {money(it.unit_price_cents * it.quantity, o.currency)}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="flex flex-col items-end gap-2">
-                <ExternalLink className="h-4 w-4 text-emerald-200/30" />
-                {mailtoLink(o.guest_email, o.id) && (
+                <div className="flex flex-col items-end gap-2">
                   <a
-                    href={mailtoLink(o.guest_email, o.id) as string}
-                    onClick={(e) => e.stopPropagation()}
-                    aria-label={`Email ${o.shipping_name ?? "customer"} about order ${o.id.slice(0, 8)}`}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+                    href={`/admin/orders/${o.id}`}
+                    aria-label={`Open order ${o.id.slice(0, 8)}`}
+                    className="inline-flex items-center gap-1 text-xs text-emerald-200/50 hover:text-emerald-100"
                   >
-                    <Mail className="h-3.5 w-3.5" />
+                    View <ExternalLink className="h-3.5 w-3.5" />
                   </a>
-                )}
+                  {mailtoLink(o.guest_email, o.id) && (
+                    <a
+                      href={mailtoLink(o.guest_email, o.id) as string}
+                      aria-label={`Email ${o.shipping_name ?? "customer"} about order ${o.id.slice(0, 8)}`}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                  {action && (
+                    <button
+                      type="button"
+                      disabled={mutation.isPending}
+                      onClick={() => advance(o)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-50 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
+                    >
+                      {action.needsTracking ? (
+                        <Truck className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      )}
+                      {action.label}
+                    </button>
+                  )}
+                  {canCancelOrder(o.status) && (
+                    <button
+                      type="button"
+                      disabled={mutation.isPending}
+                      onClick={() => cancelOrder(o)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-red-500/10 px-3 py-1.5 text-xs text-red-200 ring-1 ring-red-400/30 hover:bg-red-500/20 disabled:opacity-50"
+                    >
+                      <X className="h-3.5 w-3.5" /> Cancel
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
-          </a>
-        ))}
+          );
+        })}
         {!isLoading && data?.length === 0 && (
           <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-8 text-center">
             <Receipt className="mx-auto h-8 w-8 text-emerald-300/40" />
@@ -192,6 +274,62 @@ function OrdersPage() {
           </div>
         )}
       </div>
+
+      {shipFor && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ship order"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-emerald-900/50 bg-zinc-950 p-6">
+            <div className="flex items-center gap-2">
+              <Truck className="h-5 w-5 text-emerald-300" />
+              <h2 className="font-display text-lg text-emerald-50">
+                Ship order #{shipFor.slice(0, 8).toUpperCase()}
+              </h2>
+            </div>
+            <p className="mt-1 text-xs text-emerald-200/50">
+              The customer gets an email and push with the tracking number.
+            </p>
+            <label className="mt-4 block text-xs uppercase tracking-wider text-emerald-200/60">
+              Courier
+            </label>
+            <input
+              value={courier}
+              onChange={(e) => setCourier(e.target.value)}
+              placeholder="e.g. J&T, Pos Laju"
+              className="mt-1 w-full rounded-lg bg-black/50 px-3 py-2 text-sm text-emerald-50 ring-1 ring-emerald-900/50 focus:ring-emerald-400/40 focus:outline-none"
+            />
+            <label className="mt-3 block text-xs uppercase tracking-wider text-emerald-200/60">
+              Tracking number
+            </label>
+            <input
+              value={tracking}
+              onChange={(e) => setTracking(e.target.value)}
+              placeholder="Tracking #"
+              className="mt-1 w-full rounded-lg bg-black/50 px-3 py-2 text-sm text-emerald-50 ring-1 ring-emerald-900/50 focus:ring-emerald-400/40 focus:outline-none"
+            />
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShipFor(null)}
+                className="rounded-lg px-3 py-1.5 text-xs text-emerald-200/60 hover:text-emerald-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!tracking.trim() || mutation.isPending}
+                onClick={confirmShip}
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/25 px-3 py-1.5 text-xs font-semibold text-emerald-50 ring-1 ring-emerald-400/40 hover:bg-emerald-500/35 disabled:opacity-50"
+              >
+                <Truck className="h-3.5 w-3.5" /> Mark shipped
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
