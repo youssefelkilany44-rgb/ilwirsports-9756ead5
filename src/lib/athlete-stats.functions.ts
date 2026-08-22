@@ -12,6 +12,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { computeCanonicalReputation } from "@/lib/reputation-compute.server";
 import { ovrTier } from "@/lib/stat-meta";
+import { hourInTz, weekdayInTz } from "@/lib/prayer-reference";
 
 export type StatKey = "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM";
 
@@ -146,8 +147,12 @@ export const getAthleteStats = createServerFn({ method: "POST" })
     for (const p of parts) {
       if (p.status !== "attended" && !p.attended_at) continue;
       const d = new Date(p.attended_at ?? p.joined_at);
-      const hour = d.getHours();
-      const dow = d.getDay();
+      // Local-time semantics on a server (UTC): getHours()/getDay() put the
+      // night window (8pm–5am) at ~4am–1pm local and mis-bucketed near-midnight
+      // weekend sessions. Read in the app's canonical tz (Asia/Kuala_Lumpur;
+      // no per-session tz is stored), matching the achievements engine.
+      const hour = hourInTz(d, "Asia/Kuala_Lumpur");
+      const dow = weekdayInTz(d, "Asia/Kuala_Lumpur");
       if (hour >= 20 || hour < 5) nightCount++;
       if (dow === 0 || dow === 6) weekendCount++;
     }

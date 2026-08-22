@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hourInTz } from "@/lib/prayer-reference";
+import { hourInTz, weekdayInTz } from "@/lib/prayer-reference";
 
 const KL = "Asia/Kuala_Lumpur"; // UTC+8, no DST
 
@@ -38,5 +38,26 @@ describe("hourInTz", () => {
     // 09:00 UTC === 12:00 in Europe/Istanbul
     const d = new Date("2026-03-01T09:00:00Z");
     expect(hourInTz(d, "Europe/Istanbul")).toBe(12);
+  });
+});
+
+describe("weekdayInTz", () => {
+  it("counts a Sunday 01:00 MYT session as Sunday (0), not Saturday UTC", () => {
+    // 2026-03-01 is a Sunday. 01:00 MYT === 2026-02-28 17:00 UTC (Saturday).
+    const d = new Date("2026-02-28T17:00:00Z");
+    expect(weekdayInTz(d, KL)).toBe(0); // Sunday locally
+    expect(d.getUTCDay()).toBe(6); // Saturday in UTC — the old bug
+  });
+
+  it("keeps a Saturday afternoon session on Saturday (6)", () => {
+    // 2026-02-28 15:00 MYT === 07:00 UTC, both Saturday.
+    const d = new Date("2026-02-28T07:00:00Z");
+    expect(weekdayInTz(d, KL)).toBe(6);
+  });
+
+  it("returns a Wednesday midday as 3", () => {
+    // 2026-03-04 is a Wednesday.
+    const d = new Date("2026-03-04T04:00:00Z"); // noon MYT
+    expect(weekdayInTz(d, KL)).toBe(3);
   });
 });

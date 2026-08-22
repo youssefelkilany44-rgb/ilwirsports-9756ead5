@@ -183,6 +183,23 @@ export function localDateInTz(d: Date, tz: string): string {
   return `${y}-${m}-${day}`;
 }
 
+const WEEKDAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+/** Local day-of-week (0=Sunday … 6=Saturday) of an instant in a given IANA timezone. */
+export function weekdayInTz(d: Date, tz: string): number {
+  const name = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long" }).format(d);
+  const i = WEEKDAY_NAMES.indexOf(name as (typeof WEEKDAY_NAMES)[number]);
+  return i >= 0 ? i : d.getUTCDay();
+}
+
 /** Local hour (0–23) of an instant in a given IANA timezone. */
 export function hourInTz(d: Date, tz: string): number {
   const parts = new Intl.DateTimeFormat("en-GB", {
