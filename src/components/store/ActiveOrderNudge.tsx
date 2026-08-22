@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Package, ArrowRight, X } from "lucide-react";
 import { getMyOrders } from "@/lib/orders.functions";
 import { withAuthFallbackArray } from "@/lib/query-client";
+import { useAuth } from "@/lib/auth";
 
 // Statuses worth nudging a shopper about — an order that's still in motion.
 // Terminal states (delivered/cancelled/refunded) don't need a "track" prompt.
@@ -28,18 +29,25 @@ function readDismissed(): string | null {
  * stays out of the way once acknowledged, but returns for a new order.
  */
 export function ActiveOrderNudge() {
+  const { user } = useAuth();
   const fn = useServerFn(getMyOrders);
   const [dismissed, setDismissed] = useState<string | null>(() => readDismissed());
 
   const { data } = useQuery({
     queryKey: ["my-orders", "store-nudge"],
     queryFn: withAuthFallbackArray<any>(() => fn() as any),
+    // getMyOrders is auth-gated; guests never fire it (avoids a pointless
+    // 401 round-trip and the non-array error payload that came back with it).
+    enabled: Boolean(user),
     staleTime: 60_000,
   });
 
   const active = useMemo(() => {
-    const orders = (data ?? []) as any[];
-    return orders.find((o) => ACTIVE.has(o?.status)) ?? null;
+    // Defensive: getMyOrders can resolve to a non-array error payload for an
+    // unauthenticated/expired session; `?? []` only guards null/undefined, so
+    // narrow to a real array before calling .find() (TestSprite guest crash).
+    if (!Array.isArray(data)) return null;
+    return data.find((o) => Boolean(o && typeof o === "object" && ACTIVE.has(o.status))) ?? null;
   }, [data]);
 
   if (!active || dismissed === active.id) return null;
