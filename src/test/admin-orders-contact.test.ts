@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
  */
 const listPage = readFileSync("src/routes/admin.orders.tsx", "utf8");
 const detailPage = readFileSync("src/routes/admin.orders.$id.tsx", "utf8");
+const adminFns = readFileSync("src/lib/admin.functions.ts", "utf8");
 
 describe("admin orders — email-first customer contact", () => {
   it.each([
@@ -59,5 +60,22 @@ describe("admin orders — inline status steppers", () => {
     expect(listPage).toMatch(/\(o: any\) => \{[\s\S]*const action = nextOrderAction\(o\.status\)/);
     expect(listPage).toContain("onClick={() => advance(o)}");
     expect(listPage).toContain("onClick={() => cancelOrder(o)}");
+  });
+});
+
+describe("admin orders — customer AvatarTier ring", () => {
+  it("renders the canonical AvatarTier with the order's normalized customer tier", () => {
+    expect(listPage).toContain('import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier"');
+    expect(listPage).toContain("<AvatarTier");
+    expect(listPage).toContain("tier={asDisplayTier(o.customer_tier)}");
+    expect(listPage).toContain("avatarUrl={o.customer_avatar_url}");
+  });
+
+  it("surfaces the customer tier server-side via the admin (service_role) profile fetch, not a client select", () => {
+    expect(adminFns).toContain("distinctOrderUserIds");
+    expect(adminFns).toContain("attachCustomerTier");
+    // The tier read goes through supabaseAdmin (bypasses column grants), and the
+    // batched fetch stays admin-side — never a client select on a revoked column.
+    expect(adminFns).toMatch(/supabaseAdmin[\s\S]*?\.from\("profiles"\)[\s\S]*?display_tier/);
   });
 });

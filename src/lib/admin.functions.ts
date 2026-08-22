@@ -8,6 +8,11 @@ import {
   validateProductCatalogTruth,
 } from "@/lib/store-product-truth";
 import { productSchema } from "@/lib/store-product-schema";
+import {
+  attachCustomerTier,
+  distinctOrderUserIds,
+  type OrderCustomerProfile,
+} from "@/lib/order-customer-tier";
 
 export { CANONICAL_PILLAR_KEYS } from "@/lib/store-product-truth";
 
@@ -1724,7 +1729,27 @@ export const listOrders = createServerFn({ method: "GET" })
     if (data.status) q = q.eq("status", data.status as any);
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
-    return rows ?? [];
+    const list = (rows ?? []) as any[];
+
+    // Surface each member order's customer tier for the AvatarTier ring. Read
+    // admin-side via supabaseAdmin (bypasses the profiles column grants) in one
+    // batched IN fetch — never widening a client select onto a revoked column.
+    const ids = distinctOrderUserIds(list);
+    const profileMap: Record<string, OrderCustomerProfile> = {};
+    if (ids.length) {
+      const { data: profs } = await supabaseAdmin
+        .from("profiles")
+        .select("id, display_tier, avatar_url, display_name")
+        .in("id", ids);
+      for (const p of (profs ?? []) as any[]) {
+        profileMap[p.id] = {
+          display_tier: p.display_tier ?? null,
+          avatar_url: p.avatar_url ?? null,
+          display_name: p.display_name ?? null,
+        };
+      }
+    }
+    return attachCustomerTier(list, profileMap);
   });
 
 export const updateOrderStatus = createServerFn({ method: "POST" })

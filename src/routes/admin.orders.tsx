@@ -6,6 +6,7 @@ import { useState } from "react";
 import { listOrders, updateOrderStatus } from "@/lib/admin.functions";
 import { nextOrderAction, canCancelOrder } from "@/lib/order-status-flow";
 import { filterOrders } from "@/lib/order-search";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight, Search } from "lucide-react";
 
 export const Route = createFileRoute("/admin/orders")({ component: OrdersPage });
@@ -209,9 +210,19 @@ function OrdersPage() {
                   <p className="mt-1 text-xs text-emerald-200/40">
                     {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
                   </p>
-                  <p className="mt-2 text-sm text-emerald-100/80">
-                    {o.shipping_name} · {o.shipping_phone}
-                  </p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <AvatarTier
+                      userId={o.user_id}
+                      avatarUrl={o.customer_avatar_url}
+                      displayName={o.customer_name ?? o.shipping_name ?? "Customer"}
+                      tier={asDisplayTier(o.customer_tier)}
+                      size={28}
+                      noOpen
+                    />
+                    <span className="text-sm text-emerald-100/80">
+                      {o.shipping_name} · {o.shipping_phone}
+                    </span>
+                  </div>
                   <p className="text-xs text-emerald-200/50">
                     {[o.shipping_address, o.shipping_city, o.shipping_postcode, o.shipping_country]
                       .filter(Boolean)
