@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Loader2, Check, X, Trash2, Trophy, ListOrdered, Crown, Users, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { getClubDetail } from "@/lib/clubs.functions";
+import { useAuth } from "@/lib/auth";
+import { getClubDetail, updateMemberRole } from "@/lib/clubs.functions";
+import { ClubMemberRow } from "@/components/clubs/ClubMemberRow";
 import {
   listClubPlans,
   upsertClubPlan,
@@ -66,6 +68,8 @@ function ManageClubPage() {
   const listMems = useServerFn(listClubMemberships);
   const approve = useServerFn(approveClubMembership);
   const reject = useServerFn(rejectClubMembership);
+  const setRole = useServerFn(updateMemberRole);
+  const { user } = useAuth();
 
   const [draft, setDraft] = useState<PlanDraft | null>(null);
   const [memTab, setMemTab] = useState<"pending_payment" | "active" | "expired" | "all">(
@@ -78,6 +82,20 @@ function ManageClubPage() {
   });
   const isAdmin = detail.data?.meRole === "owner" || detail.data?.meRole === "admin";
   const clubUuid = (detail.data?.club as { id?: string } | undefined)?.id;
+
+  const roleMut = useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: "admin" | "member" }) =>
+      setRole({ data: { clubId: clubUuid!, userId, role } }),
+    onSuccess: (_res, vars) => {
+      toast.success(
+        vars.role === "admin" ? "Promoted to vice-captain" : "Changed to member",
+      );
+      qc.invalidateQueries({ queryKey: ["club", clubId] });
+    },
+    onError: (e: unknown) => {
+      toast.error(e instanceof Error ? e.message : "Could not update role");
+    },
+  });
 
   const plansQ = useQuery({
     queryKey: ["club-plans", clubUuid, "manage"],
@@ -284,8 +302,34 @@ function ManageClubPage() {
           </TabsTrigger>
         </TabsList>
 
-        {/* MEMBERS TAB (fee plans + paid memberships) */}
+        {/* MEMBERS TAB (roster & roles + fee plans + paid memberships) */}
         <TabsContent value="members" className="mt-5 space-y-8">
+          <section>
+            <h2 className="mb-3 font-display text-base font-bold text-pearl">Roster &amp; roles</h2>
+            {(detail.data?.members ?? []).length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+                No members yet.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {(detail.data?.members ?? []).map((mem: any) => (
+                  <ClubMemberRow
+                    key={mem.user_id}
+                    m={mem}
+                    canManage={isAdmin}
+                    isSelf={mem.user_id === user?.id}
+                    pending={roleMut.isPending}
+                    onPromote={(userId) => roleMut.mutate({ userId, role: "admin" })}
+                    onDemote={(userId) => roleMut.mutate({ userId, role: "member" })}
+                  />
+                ))}
+              </ul>
+            )}
+            <p className="mt-2 text-[10px] uppercase tracking-[0.18em] text-mist">
+              Vice-captains can manage the roster. Ownership transfer isn&apos;t available here.
+            </p>
+          </section>
+
           <section>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-base font-bold text-pearl">Fee plans</h2>

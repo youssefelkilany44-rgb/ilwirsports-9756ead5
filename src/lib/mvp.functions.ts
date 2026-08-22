@@ -154,10 +154,16 @@ export const getUserMvpHistory = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context, data }) => {
     const { supabase } = context as any;
+    // Lock the history to the same canonical slice as the profile headline
+    // count (profile.functions.ts filters category='mvp'). Both insert sites
+    // only ever write category='mvp' today, but filtering here keeps the list
+    // and the headline count identical even if the table gains other
+    // categories later — no silent drift between "3 MVPs" and the list shown.
     const { data: rows, error } = await supabase
       .from("session_mvp_awards")
       .select("id,session_id,category,reason,created_at,ai_suggested")
       .eq("user_id", data.user_id)
+      .eq("category", "mvp")
       .order("created_at", { ascending: false })
       .limit(data.limit ?? 30);
     if (error) throwFriendlyDataError("session_mvp_awards", error);

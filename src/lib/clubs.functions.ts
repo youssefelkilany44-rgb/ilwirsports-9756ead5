@@ -469,16 +469,33 @@ export const updateMemberRole = createServerFn({ method: "POST" })
       .object({
         clubId: z.string().uuid(),
         userId: z.string().uuid(),
-        role: z.enum(["owner", "admin", "member"]),
+        // Only admin ("vice-captain") <-> member here. Minting an owner is an
+        // ownership transfer — a separate, deliberate flow — and must never
+        // happen through a role toggle, so "owner" is not an accepted target.
+        role: z.enum(["admin", "member"]),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    // RLS ("club_members admins manage") already restricts UPDATE to club
-    // admins / platform admins. Ask for an exact count so an RLS-denied caller
-    // (or a non-existent membership) fails closed instead of receiving a
-    // fabricated { ok: true } for an update that changed zero rows.
+    // Never let the club owner be re-roled through this path. is_club_admin()
+    // is derived from club_members.role, so demoting the owner would strip
+    // their control of the club — a coup vector, since RLS ("club_members
+    // admins manage") lets ANY club admin update ANY member row. Guard the
+    // owner explicitly before touching the row.
+    const { data: target, error: lookupError } = await supabase
+      .from("club_members")
+      .select("role")
+      .eq("club_id", data.clubId)
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (lookupError) throw new Error(lookupError.message);
+    if (target?.role === "owner") {
+      throw new Error("The club owner's role cannot be changed here.");
+    }
+    // RLS already restricts UPDATE to club admins / platform admins. Ask for an
+    // exact count so an RLS-denied caller (or a non-existent membership) fails
+    // closed instead of receiving a fabricated { ok: true } for zero rows.
     const { error, count } = await supabase
       .from("club_members")
       .update({ role: data.role }, { count: "exact" })
