@@ -1,0 +1,309 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Compass, Navigation, MapPin } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
+import { compassLabel16, formatQiblaDeg, isValidCoord, qiblaBearingDeg } from "@/lib/qibla";
+import { cn } from "@/lib/utils";
+
+type Coords = { lat: number; lng: number } | null;
+
+type CompassState = "idle" | "live" | "denied" | "unsupported";
+
+/** Smallest absolute angular difference between two bearings, in [0,180]. */
+function angleDelta(a: number, b: number): number {
+  const d = Math.abs(((a - b + 180 + 360) % 360) - 180);
+  return d;
+}
+
+/** Read an absolute compass heading (deg CW from true north) from an event. */
+function readHeading(e: DeviceOrientationEvent): number | null {
+  const anyE = e as unknown as { webkitCompassHeading?: number };
+  if (typeof anyE.webkitCompassHeading === "number" && isFinite(anyE.webkitCompassHeading)) {
+    // iOS: already degrees clockwise from north.
+    return ((anyE.webkitCompassHeading % 360) + 360) % 360;
+  }
+  if (e.absolute && typeof e.alpha === "number" && isFinite(e.alpha)) {
+    // Standard absolute orientation: alpha is counter-clockwise, convert to CW heading.
+    return ((360 - e.alpha) % 360 + 360) % 360;
+  }
+  return null;
+}
+
+/**
+ * Premium Qibla compass for the Deen tab.
+ *
+ * Two honest modes:
+ *  - Static: dial fixed with North up, Qibla marker at the true bearing. Labeled
+ *    "bearing from north" — never pretends to track the phone.
+ *  - Live: after the user enables the compass (iOS needs a permission gesture),
+ *    the dial rotates with the phone so the marker points at the real Qibla.
+ *
+ * False-precision policy (F2): bearing is displayed as whole degrees + a compass
+ * label via formatQiblaDeg — never a long float.
+ */
+export function QiblaCompass({
+  coords,
+  onRequestLocation,
+}: {
+  coords: Coords;
+  onRequestLocation: () => void;
+}) {
+  const { t } = useI18n();
+  const [state, setState] = useState<CompassState>("idle");
+  const [heading, setHeading] = useState<number | null>(null);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const cleanupRef = useRef<(() => void) | null>(null);
+
+  const hasCoords = coords != null && isValidCoord(coords.lat, coords.lng);
+  const bearing = hasCoords ? qiblaBearingDeg(coords!.lat, coords!.lng) : null;
+  const live = state === "live" && heading != null;
+  // In live mode the dial rotates by -heading so its North aligns with real
+  // north; the marker (fixed at `bearing` on the dial) then points at the Qibla.
+  const dialRotation = live ? -(heading as number) : 0;
+  const aligned = live && bearing != null && angleDelta(bearing, heading as number) <= 6;
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const apply = () => setReduceMotion(mq.matches);
+    apply();
+    mq.addEventListener?.("change", apply);
+    return () => mq.removeEventListener?.("change", apply);
+  }, []);
+
+  // Tear down listeners on unmount.
+  useEffect(() => () => cleanupRef.current?.(), []);
+
+  const attachListeners = useCallback(() => {
+    if (typeof window === "undefined") return;
+    let gotReading = false;
+    const onOrient = (e: DeviceOrientationEvent) => {
+      const h = readHeading(e);
+      if (h != null) {
+        gotReading = true;
+        setHeading(h);
+      }
+    };
+    const hasAbsolute = "ondeviceorientationabsolute" in window;
+    if (hasAbsolute) window.addEventListener("deviceorientationabsolute", onOrient as EventListener, true);
+    window.addEventListener("deviceorientation", onOrient, true);
+    cleanupRef.current = () => {
+      if (hasAbsolute)
+        window.removeEventListener("deviceorientationabsolute", onOrient as EventListener, true);
+      window.removeEventListener("deviceorientation", onOrient, true);
+    };
+    // If no reading arrives shortly, the device has no usable magnetometer.
+    window.setTimeout(() => {
+      if (!gotReading) setState((s) => (s === "live" ? "unsupported" : s));
+    }, 2500);
+  }, []);
+
+  const enableCompass = useCallback(async () => {
+    if (typeof window === "undefined") return;
+    const DOE = (window as unknown as { DeviceOrientationEvent?: unknown }).DeviceOrientationEvent as
+      | (typeof DeviceOrientationEvent & { requestPermission?: () => Promise<"granted" | "denied"> })
+      | undefined;
+    if (!DOE) {
+      setState("unsupported");
+      return;
+    }
+    try {
+      if (typeof DOE.requestPermission === "function") {
+        const res = await DOE.requestPermission();
+        if (res !== "granted") {
+          setState("denied");
+          return;
+        }
+      }
+      setState("live");
+      attachListeners();
+    } catch {
+      setState("denied");
+    }
+  }, [attachListeners]);
+
+  // ---- No location yet -------------------------------------------------------
+  if (!hasCoords) {
+    return (
+      <div className="w-full rounded-3xl border border-gold/25 bg-card/60 p-6 text-center">
+        <Compass className="mx-auto h-8 w-8 text-gold/70" aria-hidden />
+        <p className="mt-3 text-[10px] uppercase tracking-[0.3em] text-emerald-glow">
+          {t("deen.qibla.title")}
+        </p>
+        <p className="mt-1 text-sm text-mist">{t("deen.qibla.needLocation")}</p>
+        <button
+          type="button"
+          onClick={onRequestLocation}
+          className="mt-4 inline-flex items-center gap-2 rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground"
+        >
+          <MapPin className="h-3.5 w-3.5" aria-hidden />
+          {t("deen.location.useMyLocation")}
+        </button>
+      </div>
+    );
+  }
+
+  const size = 220;
+  const c = size / 2;
+  const r = c - 14;
+  const markerRad = (((bearing as number) - 90) * Math.PI) / 180; // 0° = up (North)
+  const markerX = c + r * Math.cos(markerRad);
+  const markerY = c + r * Math.sin(markerRad);
+  const cardinals = [
+    { label: "N", deg: 0 },
+    { label: "E", deg: 90 },
+    { label: "S", deg: 180 },
+    { label: "W", deg: 270 },
+  ];
+
+  return (
+    <div
+      className="w-full rounded-3xl border border-gold/25 bg-card/60 p-6"
+      data-testid="qibla-compass"
+    >
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">
+            {t("deen.qibla.title")}
+          </p>
+          <p className="text-xs text-mist">{t("deen.qibla.subtitle")}</p>
+        </div>
+        <div className="text-right">
+          <p
+            className="font-display text-lg font-bold text-pearl tabular-nums"
+            data-testid="qibla-bearing"
+          >
+            {formatQiblaDeg(bearing as number)}
+          </p>
+          <p className="text-[10px] uppercase tracking-[0.18em] text-mist/80">
+            {live ? t("deen.qibla.pointPhone") : t("deen.qibla.bearingFromNorth")}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-5 grid place-items-center">
+        <div className="relative" style={{ width: size, height: size }}>
+          {/* Fixed 12 o'clock reference the user aligns the marker to (live mode). */}
+          <div
+            className="absolute left-1/2 top-0 -translate-x-1/2"
+            aria-hidden
+            style={{ width: 0, height: 0 }}
+          >
+            <div
+              className={cn(
+                "h-0 w-0 border-x-8 border-t-[12px] border-x-transparent",
+                aligned ? "border-t-emerald-glow" : "border-t-gold/70",
+              )}
+            />
+          </div>
+          <svg
+            viewBox={`0 0 ${size} ${size}`}
+            width={size}
+            height={size}
+            role="img"
+            aria-label={`${t("deen.qibla.title")} ${formatQiblaDeg(bearing as number)}`}
+          >
+            {/* Rotating rose */}
+            <g
+              style={{
+                transform: `rotate(${dialRotation}deg)`,
+                transformOrigin: "center",
+                transition: reduceMotion ? "none" : "transform 240ms ease-out",
+              }}
+            >
+              <circle cx={c} cy={c} r={r} className="fill-none stroke-gold/25" strokeWidth={1.5} />
+              <circle cx={c} cy={c} r={r - 10} className="fill-none stroke-white/5" strokeWidth={1} />
+              {Array.from({ length: 72 }).map((_, i) => {
+                const a = ((i * 5 - 90) * Math.PI) / 180;
+                const major = i % 9 === 0;
+                const inner = r - (major ? 10 : 5);
+                return (
+                  <line
+                    key={i}
+                    x1={c + inner * Math.cos(a)}
+                    y1={c + inner * Math.sin(a)}
+                    x2={c + r * Math.cos(a)}
+                    y2={c + r * Math.sin(a)}
+                    className={major ? "stroke-gold/50" : "stroke-white/10"}
+                    strokeWidth={major ? 1.5 : 1}
+                  />
+                );
+              })}
+              {cardinals.map((cd) => {
+                const a = ((cd.deg - 90) * Math.PI) / 180;
+                const tr = r - 26;
+                return (
+                  <text
+                    key={cd.label}
+                    x={c + tr * Math.cos(a)}
+                    y={c + tr * Math.sin(a)}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    className={cn(
+                      "text-[11px] font-semibold",
+                      cd.label === "N" ? "fill-gold" : "fill-mist",
+                    )}
+                  >
+                    {cd.label}
+                  </text>
+                );
+              })}
+              {/* Qibla marker (Kaaba direction), fixed on the rose. */}
+              <line
+                x1={c}
+                y1={c}
+                x2={markerX}
+                y2={markerY}
+                className={aligned ? "stroke-emerald-glow" : "stroke-gold"}
+                strokeWidth={3}
+                strokeLinecap="round"
+              />
+              <circle
+                cx={markerX}
+                cy={markerY}
+                r={7}
+                className={aligned ? "fill-emerald-glow" : "fill-gold"}
+              />
+            </g>
+            <circle cx={c} cy={c} r={4} className="fill-pearl" />
+          </svg>
+        </div>
+      </div>
+
+      {/* Status line */}
+      <p
+        className={cn(
+          "mt-4 text-center text-xs font-semibold",
+          aligned ? "text-emerald-glow" : "text-mist",
+        )}
+        aria-live="polite"
+        data-testid="qibla-status"
+      >
+        {aligned ? (
+          <span className="inline-flex items-center gap-1.5">
+            <Navigation className="h-3.5 w-3.5" aria-hidden />
+            {t("deen.qibla.aligned")}
+          </span>
+        ) : state === "live" ? (
+          // Live (heading acquired) or acquiring the first reading — either way,
+          // guide the user rather than bouncing back to the enable button.
+          t("deen.qibla.pointPhone")
+        ) : state === "unsupported" || state === "denied" ? (
+          t("deen.qibla.unavailable")
+        ) : (
+          <button
+            type="button"
+            onClick={enableCompass}
+            className="inline-flex items-center gap-2 rounded-full border border-gold/40 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-gold transition hover:bg-gold/10"
+          >
+            <Compass className="h-3.5 w-3.5" aria-hidden />
+            {t("deen.qibla.enableCompass")}
+          </button>
+        )}
+      </p>
+
+      <p className="mt-3 text-center text-[10px] leading-relaxed text-mist/70">
+        {t("deen.qibla.privacy")}
+      </p>
+    </div>
+  );
+}

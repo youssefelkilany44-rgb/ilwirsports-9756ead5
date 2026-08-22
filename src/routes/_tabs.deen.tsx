@@ -25,6 +25,7 @@ import {
   type SwipeSensitivity,
 } from "@/components/deen/DuaSheet";
 import { GoldDrift } from "@/components/deen/GoldDrift";
+import { QiblaCompass } from "@/components/deen/QiblaCompass";
 import { withAuthFallback } from "@/lib/query-client";
 import { useIsAuthLapsed } from "@/lib/auth-lapse";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
@@ -919,6 +920,17 @@ function DeenPage() {
               coords={coords}
               prayerTimes={prayerTimes}
               fetching={prayerFetching}
+            />
+          </motion.section>
+
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.05 }}
+          >
+            <QiblaCompass
+              coords={coords}
+              onRequestLocation={() => requestLocation({ notify: true } as any)}
             />
           </motion.section>
 
