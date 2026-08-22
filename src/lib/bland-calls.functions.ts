@@ -298,19 +298,30 @@ export async function runPlaceConfirmCall(
   const startAt = sessAny.start_at ? new Date(sessAny.start_at) : new Date();
   const timeStr = startAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
-  // Insert attempt as "calling"
-  const { data: ins, error: insErr } = await supabaseAdmin
-    .from("session_call_attempts")
-    .insert({
-      session_id,
-      user_id,
-      status: "calling",
-      try_number,
-    })
-    .select("id")
-    .single();
-  if (insErr || !ins) return { ok: false, skipped: "failed", reason: insErr?.message };
-  const attemptId = (ins as any).id as string;
+  // Atomically claim a call slot: the RPC re-checks both caps under a
+  // per-session advisory lock and inserts the 'calling' row only if within cap.
+  // This closes the count-then-insert race between the host "Call now" path and
+  // the cron (the early checks above are a fast pre-filter; THIS is the
+  // authoritative, concurrency-safe gate that actually reserves the slot).
+  const { data: claim, error: claimErr } = await supabaseAdmin.rpc(
+    "claim_ai_call_slot" as never,
+    {
+      _session_id: session_id,
+      _user_id: user_id,
+      _try_number: try_number,
+      _max_tries: MAX_TRIES_PER_PLAYER,
+      _max_session: MAX_CALLS_PER_SESSION,
+    } as never,
+  );
+  if (claimErr) return { ok: false, skipped: "failed", reason: claimErr.message };
+  const claimObj = claim as { attempt_id?: string; skipped?: string } | null;
+  if (!claimObj?.attempt_id) {
+    return {
+      ok: false,
+      skipped: claimObj?.skipped === "cap_session" ? "cap_session" : "cap_player",
+    };
+  }
+  const attemptId = claimObj.attempt_id;
 
   // Pre-call push (foreign-number answer-rate booster) — best-effort.
   try {
