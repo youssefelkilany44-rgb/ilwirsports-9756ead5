@@ -21,6 +21,7 @@ import { FlexActivityFeed } from "./FlexActivityFeed";
 import { FlexPlayoffs } from "./FlexPlayoffs";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { deriveProTelemetry, type ProTelemetry } from "@/lib/flex-pro-insights";
 
 type FlexTab = "overview" | "standings" | "feed" | "playoffs" | "matches" | "propose" | "players";
 
@@ -196,6 +197,9 @@ export function FlexLeagueShell({
           isDoubles={isDoubles}
           sport={league.sport}
           myTier={myTier}
+          uid={uid}
+          seasonId={activeSeasonId}
+          meDivisionId={(meInSeason as any)?.division_id ?? null}
         />
       )}
 
@@ -275,12 +279,18 @@ function OverviewBody({
   isDoubles,
   sport,
   myTier,
+  uid,
+  seasonId,
+  meDivisionId,
 }: {
   seasons: any[];
   divisions: any[];
   isDoubles: boolean;
   sport: string;
   myTier: DisplayTier;
+  uid: string | null;
+  seasonId: string | null;
+  meDivisionId: string | null;
 }) {
   const openSeason = seasons.find((s) => s.status === "open") ?? seasons[0] ?? null;
   return (
@@ -317,7 +327,12 @@ function OverviewBody({
         </PremiumCard>
       )}
 
-      <ProInsightsCard locked={myTier !== "pro"} />
+      <ProInsightsCard
+        locked={myTier !== "pro"}
+        uid={uid}
+        seasonId={seasonId}
+        divisionId={meDivisionId}
+      />
     </div>
   );
 }
@@ -480,9 +495,59 @@ export function SubTabSkeleton({ rows = 4, label = "Loading" }: { rows?: number;
 
 /* ── ProInsightsCard ──────────────────────────────────────────────────── */
 
-function ProInsightsCard({ locked }: { locked: boolean }) {
+function ProInsightsCard({
+  locked,
+  uid,
+  seasonId,
+  divisionId,
+}: {
+  locked: boolean;
+  uid?: string | null;
+  seasonId?: string | null;
+  divisionId?: string | null;
+}) {
   const sharedSurface =
     "relative block w-full overflow-hidden rounded-2xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090a]";
+
+  // Real telemetry for Pro members — only fetched when unlocked and identified.
+  const { data: telem, isLoading: telemLoading } = useQuery({
+    queryKey: ["flex-pro-insights", seasonId, divisionId, uid],
+    enabled: !locked && !!uid && !!seasonId,
+    queryFn: async (): Promise<ProTelemetry | null> => {
+      if (!uid || !seasonId) return null;
+      const [{ data: mine }, { data: player }] = await Promise.all([
+        supabase
+          .from("flex_standings")
+          .select("division_id, played, won, lost, league_points, sets_for, sets_against")
+          .eq("season_id", seasonId)
+          .eq("user_id", uid)
+          .maybeSingle(),
+        supabase
+          .from("flex_players")
+          .select("rating, rating_deviation, division_id")
+          .eq("season_id", seasonId)
+          .eq("user_id", uid)
+          .maybeSingle(),
+      ]);
+      const div = (mine as any)?.division_id ?? (player as any)?.division_id ?? divisionId ?? null;
+      let field: Array<{ user_id: string; league_points?: number | null }> = [];
+      if (mine && div) {
+        const { data: f } = await supabase
+          .from("flex_standings")
+          .select("user_id, league_points")
+          .eq("season_id", seasonId)
+          .eq("division_id", div);
+        field = (f ?? []) as any;
+      }
+      return deriveProTelemetry({
+        uid,
+        divisionId: divisionId ?? null,
+        mine: mine as any,
+        player: player as any,
+        field,
+      });
+    },
+  });
 
   if (locked) {
     return (
@@ -522,34 +587,113 @@ function ProInsightsCard({ locked }: { locked: boolean }) {
     );
   }
 
+  // Unlocked (Pro) — real, data-backed telemetry. Obsidian/emerald surface.
+  const proSurface =
+    "relative block w-full overflow-hidden rounded-2xl border border-[oklch(0.78_0.18_310_/_0.4)] bg-gradient-to-br from-[oklch(0.18_0.08_280)] via-[oklch(0.14_0.06_300)] to-[oklch(0.16_0.10_320)] p-4 text-left shadow-[0_4px_24px_oklch(0.6_0.22_310_/_0.18),inset_0_1px_0_oklch(0.85_0.15_310_/_0.18)]";
+  const proHeader = (
+    <div className="relative flex items-center justify-between gap-3">
+      <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[oklch(0.85_0.18_310)]">
+        ⚡ Pro insights
+      </p>
+      <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[oklch(0.85_0.18_310_/_0.5)] bg-[oklch(0.7_0.22_320_/_0.15)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[oklch(0.9_0.12_310)]">
+        Pro
+      </span>
+    </div>
+  );
+  const proGlow = (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[oklch(0.7_0.22_320_/_0.35)] blur-3xl"
+    />
+  );
+
+  // No identity / no season, or still loading → keep the surface but explain honestly.
+  if (!uid || !seasonId || telemLoading) {
+    return (
+      <div className={proSurface} data-testid="pro-insights">
+        {proGlow}
+        {proHeader}
+        <h3 className="relative mt-1 font-display text-base font-bold text-pearl">
+          {telemLoading ? "Loading your telemetry…" : "Your league telemetry"}
+        </h3>
+        <p className="relative mt-1 text-[12px] leading-relaxed text-pearl/70">
+          {telemLoading
+            ? "Reading your rating and record for this season."
+            : "Join a season to unlock your live rating, record, and Honours standing here."}
+        </p>
+      </div>
+    );
+  }
+
+  // Pro, in a season, but no matches yet → honest first-match state (not "coming soon").
+  if (!telem || telem.played === 0) {
+    return (
+      <div className={proSurface} data-testid="pro-insights">
+        {proGlow}
+        {proHeader}
+        <h3 className="relative mt-1 font-display text-base font-bold text-pearl">
+          Rating {telem ? telem.rating : 1500}
+          <span className="ml-1.5 text-[11px] font-medium text-pearl/60">
+            ± {telem ? telem.rd : 350} RD
+          </span>
+        </h3>
+        <p className="relative mt-1 text-[12px] leading-relaxed text-pearl/70">
+          Play your first confirmed match to start moving your rating and fill in your win-rate and
+          Honours velocity.
+        </p>
+      </div>
+    );
+  }
+
+  const winPct = telem.played > 0 ? Math.round((telem.won / telem.played) * 100) : 0;
   return (
     <Link
       to="/pro-insights"
       aria-label="Open Pro insights"
-      className={`${sharedSurface} border-[oklch(0.78_0.18_310_/_0.4)] bg-gradient-to-br from-[oklch(0.18_0.08_280)] via-[oklch(0.14_0.06_300)] to-[oklch(0.16_0.10_320)] shadow-[0_4px_24px_oklch(0.6_0.22_310_/_0.18),inset_0_1px_0_oklch(0.85_0.15_310_/_0.18)] hover:brightness-110`}
+      className={`${proSurface} transition-all hover:brightness-110`}
+      data-testid="pro-insights"
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-12 -right-10 h-32 w-32 rounded-full bg-[oklch(0.7_0.22_320_/_0.35)] blur-3xl"
-      />
-      <div className="relative flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[oklch(0.85_0.18_310)]">
-            ⚡ Pro insights
-          </p>
-          <h3 className="mt-1 font-display text-base font-bold text-pearl">
-            Coming soon — Pro analytics
-          </h3>
-          <p className="mt-1 text-[12px] leading-relaxed text-pearl/70">
-            Your division win-rate trend, opponent strength curve, and Honours velocity — unlocked
-            for Pro members.
-          </p>
+      {proGlow}
+      {proHeader}
+      <div className="relative mt-2 flex items-end justify-between gap-3">
+        <div>
+          <div className="font-display text-2xl font-bold tabular-nums text-pearl">
+            {telem.rating}
+            <span className="ml-1.5 text-[11px] font-medium text-pearl/60">± {telem.rd} RD</span>
+          </div>
+          <div className="mt-0.5 text-[11px] uppercase tracking-wider text-pearl/60">
+            Glicko rating · confidence band
+          </div>
         </div>
-        <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[oklch(0.85_0.18_310_/_0.5)] bg-[oklch(0.7_0.22_320_/_0.15)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[oklch(0.9_0.12_310)]">
-          Pro <ChevronRight className="size-3" aria-hidden="true" />
-        </span>
+        {telem.rank != null && (
+          <div className="text-right">
+            <div className="font-display text-xl font-bold tabular-nums text-[oklch(0.9_0.12_310)]">
+              #{telem.rank}
+            </div>
+            <div className="text-[10px] uppercase tracking-wider text-pearl/60">
+              of {telem.fieldSize} in division
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="relative mt-3 grid grid-cols-3 gap-2 text-center">
+        <ProStat label="Record" value={`${telem.won}–${telem.lost}`} />
+        <ProStat label="Win rate" value={`${winPct}%`} />
+        <ProStat label="Honours" value={String(telem.honours)} />
+      </div>
+      <div className="relative mt-3 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[oklch(0.9_0.12_310)]">
+        Full analytics <ChevronRight className="size-3" aria-hidden="true" />
       </div>
     </Link>
+  );
+}
+
+function ProStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-[oklch(0.85_0.18_310_/_0.2)] bg-[oklch(0.7_0.22_320_/_0.08)] py-2">
+      <div className="font-display text-base font-bold tabular-nums text-pearl">{value}</div>
+      <div className="text-[9px] uppercase tracking-wider text-pearl/60">{label}</div>
+    </div>
   );
 }
 

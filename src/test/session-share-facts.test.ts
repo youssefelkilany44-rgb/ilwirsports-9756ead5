@@ -20,7 +20,11 @@ vi.mock("@/lib/share-poster", () => ({
   brandedLinkLabel: (u: string) => u,
 }));
 
-import { buildWhatsAppCaption, buildCopyMessage } from "@/components/sessions/ShareSheet";
+import {
+  buildWhatsAppCaption,
+  buildCopyMessage,
+  venueDirectionsUrl,
+} from "@/components/sessions/ShareSheet";
 
 const base = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -85,5 +89,52 @@ describe("session share brief — spots remaining + entry fee", () => {
     const msg = buildWhatsAppCaption({ ...base }, URL, { spotsLeft: 6, state: "completed" });
     expect(msg).not.toMatch(/spots open/);
     expect(msg).not.toMatch(/Entry 15\.00/);
+  });
+});
+
+describe("session share brief — honest venue directions link", () => {
+  it("builds a Google Maps search link from the venue name + address", () => {
+    const url = venueDirectionsUrl({ ...base, venue_address: "Jalan 1, KL" } as any);
+    expect(url).toBe(
+      "https://www.google.com/maps/search/?api=1&query=" +
+        encodeURIComponent("Kompleks Sukan, Jalan 1, KL"),
+    );
+  });
+
+  it("returns null when neither venue name nor address is known (no fabricated pin)", () => {
+    const url = venueDirectionsUrl({
+      ...base,
+      venue_name: null,
+      venue_address: null,
+    } as any);
+    expect(url).toBeNull();
+  });
+
+  it("WhatsApp brief includes a Directions line when the venue is known", () => {
+    const msg = buildWhatsAppCaption({ ...base }, URL, { spotsLeft: 6 });
+    expect(msg).toContain("🧭 Directions: https://www.google.com/maps/search/");
+    expect(msg).toContain(encodeURIComponent("Kompleks Sukan"));
+  });
+
+  it("copy message carries the same Directions link without emoji glyphs", () => {
+    const msg = buildCopyMessage({ ...base }, URL, { spotsLeft: 4 });
+    expect(msg).toContain("Directions: https://www.google.com/maps/search/");
+    expect(msg).not.toContain("🧭");
+  });
+
+  it("omits the Directions line entirely when the venue is unknown", () => {
+    const msg = buildWhatsAppCaption(
+      { ...base, venue_name: null, venue_address: null } as any,
+      URL,
+      { spotsLeft: 6 },
+    );
+    expect(msg).not.toContain("Directions:");
+    // Falls back to the honest "Venue TBA" marker instead of a fake link.
+    expect(msg).toContain("Venue TBA");
+  });
+
+  it("drops the Directions link once the session is completed", () => {
+    const msg = buildWhatsAppCaption({ ...base }, URL, { spotsLeft: 6, state: "completed" });
+    expect(msg).not.toContain("Directions:");
   });
 });

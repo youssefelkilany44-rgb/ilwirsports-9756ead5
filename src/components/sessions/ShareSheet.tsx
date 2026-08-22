@@ -190,6 +190,18 @@ function matchFactLines(
   return lines;
 }
 
+/* Honest maps deep-link for the venue. Emitted only when a name/address is
+ * actually known — never a fabricated pin. Uses the Google Maps Search URL
+ * API (universal, opens the place with a native Directions affordance). */
+export function venueDirectionsUrl(session: SessionLite): string | null {
+  const query = [session.venue_name, session.venue_address]
+    .map((s) => (s ?? "").trim())
+    .filter(Boolean)
+    .join(", ");
+  if (!query) return null;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
 /* Exported for regression tests (session-share-facts.test.ts). Pure. */
 export function buildWhatsAppCaption(
   session: SessionLite,
@@ -227,11 +239,14 @@ export function buildWhatsAppCaption(
       : matchFactLines(session, opts.spotsLeft, true)
           .map((l) => `${l}\n`)
           .join("");
+  const directions = state === "completed" ? null : venueDirectionsUrl(session);
+  const directionsLine = directions ? `🧭 Directions: ${directions}\n` : "";
   return (
     `${stateBadge}${lead}\n` +
     `${session.title} • ${sport}\n` +
     `${hostLine}` +
     `📍 ${venue}\n` +
+    `${directionsLine}` +
     `🕒 ${when.day} • ${when.time}\n` +
     `${factLine}` +
     `${posterLine}` +
@@ -259,12 +274,14 @@ export function buildCopyMessage(
     : `You're invited to an ILWIR session.`;
   const hostBlock = host ? (opts.isHost ? `Hosted by ${host} (me).` : `Hosted by ${host}.`) : null;
   const facts = state === "completed" ? [] : matchFactLines(session, opts.spotsLeft, false);
+  const directions = state === "completed" ? null : venueDirectionsUrl(session);
   const lines = [
     `${stateBadge}${intro}`,
     "",
     `${session.title}${sport ? ` · ${sport}` : ""}`,
     `${when.day} · ${when.time}`,
     venue,
+    directions ? `Directions: ${directions}` : null,
     ...facts,
     hostBlock,
     "",
