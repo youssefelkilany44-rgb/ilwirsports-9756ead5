@@ -9,6 +9,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { computeVenuePeakStats } from "@/lib/venue-peak-stats";
 
 const InputSchema = z.object({
   lat: z.number().gte(-90).lte(90),
@@ -34,15 +35,6 @@ export type VenueLiveStats = {
    */
   prayerFriendly: boolean | null;
 };
-
-function labelHour(h: number): string {
-  if (h < 6) return "Early mornings";
-  if (h < 11) return `Mornings (${h}–${h + 2}am)`;
-  if (h < 14) return "Midday";
-  if (h < 17) return `Afternoons (${h - 12}–${h - 10}pm)`;
-  if (h < 21) return `Evenings (${h - 12}–${h - 10}pm)`;
-  return "Late night";
-}
 
 export const getVenueLiveStatsFn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => InputSchema.parse(d))
@@ -102,42 +94,10 @@ export const getVenueLiveStatsFn = createServerFn({ method: "POST" })
       activePlayersNearby = new Set((parts ?? []).map((p: any) => p.user_id)).size;
     }
 
-    // Peak activity period — modal hour from this month's sessions.
-    let peakHour: number | null = null;
-    let peakHourLabel: string | null = null;
-    let prayerFriendly: boolean | null = null;
-    if (rows && rows.length >= 3) {
-      const hourly = new Array<number>(24).fill(0);
-      for (const r of rows as any[]) {
-        const h = new Date(r.start_at).getHours();
-        hourly[h]++;
-      }
-      let bestH = -1;
-      let bestN = 0;
-      for (let h = 0; h < 24; h++) {
-        if (hourly[h] > bestN) {
-          bestN = hourly[h];
-          bestH = h;
-        }
-      }
-      if (bestH >= 0) {
-        peakHour = bestH;
-        peakHourLabel = labelHour(bestH);
-      }
-
-      // Prayer-friendly: low/zero density during zuhr (13–14) and maghrib (18:30–19:30)
-      // relative to surrounding hours.
-      const around = (a: number, b: number) => hourly.slice(a, b).reduce((s, n) => s + n, 0);
-      const zuhr = around(13, 15);
-      const beforeZuhr = around(11, 13);
-      const afterZuhr = around(15, 17);
-      const maghrib = around(18, 20);
-      const beforeMaghrib = around(16, 18);
-      const afterMaghrib = around(20, 22);
-      const respectsZuhr = zuhr === 0 && (beforeZuhr > 0 || afterZuhr > 0);
-      const respectsMaghrib = maghrib === 0 && (beforeMaghrib > 0 || afterMaghrib > 0);
-      prayerFriendly = respectsZuhr || respectsMaghrib;
-    }
+    // Peak activity period — modal KL-local hour from this month's sessions.
+    const { peakHour, peakHourLabel, prayerFriendly } = computeVenuePeakStats(
+      (rows ?? []).map((r: any) => r.start_at as string),
+    );
 
     return {
       sessionsThisMonth,
