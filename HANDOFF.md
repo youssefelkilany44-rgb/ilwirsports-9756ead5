@@ -229,3 +229,47 @@ profiles fix. Apply shipping migration. Test re-runs should pass after Publish.
 **NOT DONE (owner-gated, GIT ≠ LIVE):** Publish `f16f303`+`2ec7839` to make /store load live; then re-run 38 TestSprite drafts (expect 30+ pass pre-publish was 5/6, post-publish should be 30+). One-link importer `specs/one-link-product-importer/spec.md:1` not built. Article clusters, HitPay live keys, performance bundle audit remain.
 
 **NEXT:** Publish → `testsprite --run --wait` on 38 tests → import importer per spec → articles/Search Console.
+
+---
+
+## 2026-08-21 — Claude takeover session (verify + admin notify + store polish)
+
+**Verified prev agent (real, not slipped):** vitest 2490 passed / 0 failed, tsc 0 errors, all commits present, .env safe (no service_role).
+
+**Shipped (in-main, live on next Publish):**
+- `dfb3d0f` — owner gets EMAIL on every paid order (in addition to push), deduped per admin, reuses event-notification template; webhook `alsoEmail:true`, links to /admin/orders/:id. 7/7 tests.
+- `ca9d85d` — admin Orders page leads with "needs action" count + revenue summary + friendly empty state + a11y label + refund_requested color.
+
+**TestSprite:** key VALID (vault sk-user-HJjnkf…), project 889b0e3a-12c8-45c0-8df1-c92072318442. `test run --all` SKIPS frontend tests (BE-only wave engine) — run FE tests INDIVIDUALLY: `test run <id> --wait --timeout 600 --target-url https://ilwirsports.app`. First live guest test PASSED (store loads CollectionPage+products). Authed/admin tests need a login the agent must NOT perform → owner runs or configures QA creds. Full 32 best post-Publish.
+
+**⚠ Sol/Luna bridge DOWN:** codex token_expired + gpt-5.6-sol unsupported on ChatGPT-account Codex. Marketing used ilwir-marketing-scout (brain, not Luna). Scout: only "Obsidian Energy" rename is a content GO (6-8s Reel + Canva carousel); features 1-3 NO-GO (backend/admin).
+
+**Still owner-gated:** Publish (makes all above live), full TestSprite run post-Publish, HitPay live keys, fix Sol bridge.
+
+## 2026-08-23 — ox-alpha Workstream B (growth engine)
+
+**Shipped (commit `844e2d9`, in main, live on next Publish):**
+- **Task 1 — zero-drop auto-broadcast fallback** (`session-broadcast.ts` + `.server.ts`): removed the
+  `is_verified` gate and the `no_city` hard-drop. New pure `selectBroadcastTier` ladder:
+  Tier 1 city+sport → Tier 2 city (any sport) → Tier 3 all platform athletes (only fetched when both
+  city tiers are empty). Per-user `nearby` opt-out + KL quiet-hours + tier gate + 500-cap all intact.
+- **Task 2 — edge city auto-detect** (`location.functions.ts`): `resolveLocationFn` now also returns
+  `city` from `cf-ipcity` / `x-vercel-ip-city` (normalised, ≤80 chars). New `autoBackfillCityFromEdgeFn`
+  (authed) silently fills an EMPTY profile.city from the edge header — never overwrites a user-set value.
+  Wired once-per-session in `region-context.tsx` on boot when IP data carries a city.
+  Admin backfill helper `backfillProfileCitiesFromVenues` (`admin.functions.ts`): fills empty cities
+  from each user's most recent attended-session venue; admin-gated, bounded (limit ≤500), non-destructive.
+- **Task 3 — smart profile nudges** (`admin-user-engagement.functions.ts`): engagement fn now selects
+  `avatar_url, city` and appends city / sports / avatar nudges ("Which turf do you play on?", "Pick your
+  sports", "Complete your Player Card") to the per-user suggestions.
+
+**EVIDENCE:** `npx vitest run --project unit` = **2832 passed / 0 failed** (180 skipped DB-gated), incl.
+16 new tests in `src/test/broadcast-zero-drop-fallback.test.ts`. `tsc --noEmit --pretty false` = baseline
+only (1 pre-existing admin.orders.$id.tsx TS2578). Note: tsc also picked up an uncommitted `role-grant.ts`
+import left by a prior agent — that file was already committed upstream at `ffda915`; I did not stage or
+change it.
+
+**NOT DONE:** nothing in scope. Owner-gated as always: Publish makes this live.
+
+**NEXT:** owner Publish → broadcast reaches users with the zero-drop ladder; run venue backfill from
+Admin when desired.
