@@ -24,6 +24,7 @@ import {
 import { toast } from "sonner";
 import { Copy, Mail, Shield, Trash2, X } from "lucide-react";
 import { brandedUrl } from "@/lib/routes";
+import { grantOutcomeMessage } from "@/lib/role-grant";
 
 export const Route = createFileRoute("/admin/roles")({
   head: () => ({
@@ -65,7 +66,7 @@ function AdminRolesPage() {
     mutationFn: (vars: { email: string; role: any }) => grantFn({ data: vars }),
     onSuccess: (res: any) => {
       if (res?.ok) {
-        toast.success("Admin role granted");
+        toast.success(grantOutcomeMessage(res.outcome ?? "granted", role));
         setEmail("");
         qc.invalidateQueries({ queryKey: ["admins"] });
       } else {

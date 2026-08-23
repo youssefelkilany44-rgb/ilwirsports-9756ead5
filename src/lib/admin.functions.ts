@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sanitizeLikeValue } from "@/lib/postgrest-like";
+import { classifyGrantOutcome } from "@/lib/role-grant";
 import {
   CANONICAL_PILLAR_KEYS,
   shouldValidateProductCatalogTruth,
@@ -702,18 +703,27 @@ export const setUserRole = createServerFn({ method: "POST" })
       .select("*")
       .eq("user_id", data.user_id)
       .eq("role", data.role as any);
+    // An admin must not be able to strip their own admin role: that can leave the
+    // platform with no reachable admin. Mirrors the guard in revokeAdminRole.
+    if (!data.grant && data.role === "admin" && data.user_id === userId) {
+      throw new Error("You cannot revoke your own admin role");
+    }
     if (data.grant) {
-      await supabaseAdmin
+      // Unique (user_id, role) — re-granting is a no-op, not an error.
+      const { error: insErr } = await supabaseAdmin
         .from("user_roles")
-        .insert({ user_id: data.user_id, role: data.role as any })
-        .select()
-        .maybeSingle();
+        .upsert({ user_id: data.user_id, role: data.role as any }, {
+          onConflict: "user_id,role",
+          ignoreDuplicates: true,
+        });
+      if (insErr) throw new Error(insErr.message);
     } else {
-      await supabaseAdmin
+      const { error: delErr } = await supabaseAdmin
         .from("user_roles")
         .delete()
         .eq("user_id", data.user_id)
         .eq("role", data.role as any);
+      if (delErr) throw new Error(delErr.message);
     }
     const { data: after } = await supabaseAdmin
       .from("user_roles")
@@ -3143,13 +3153,23 @@ export const grantAdminByEmail = createServerFn({ method: "POST" })
       return { ok: false, reason: "no_account" as const };
     }
 
-    {
-      const { error: insErr } = await supabaseAdmin
-        .from("user_roles")
-        .insert({ user_id: foundId, role: role as any });
-      if (insErr) throw new Error(insErr.message);
-    }
-    return { ok: true, user_id: foundId };
+    // `user_roles` is unique on (user_id, role): a plain insert of a role the
+    // account already holds raises 23505 and the raw constraint text reaches the
+    // admin's toast. Re-granting is a no-op with the same end state, so upsert
+    // with ON CONFLICT DO NOTHING and report which of the two actually happened.
+    const { data: inserted, error: insErr } = await supabaseAdmin
+      .from("user_roles")
+      .upsert({ user_id: foundId, role: role as any }, {
+        onConflict: "user_id,role",
+        ignoreDuplicates: true,
+      })
+      .select("id");
+    if (insErr) throw new Error(insErr.message);
+    return {
+      ok: true,
+      user_id: foundId,
+      outcome: classifyGrantOutcome(inserted),
+    };
   });
 
 // ============ USERS DIRECTORY ============
