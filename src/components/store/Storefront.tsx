@@ -25,7 +25,7 @@ import {
 import type { StorefrontProduct, StorefrontSource, StorefrontMode } from "./types";
 import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
-import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
+import { BADGE_CLASS, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { StoreTeaser } from "./StoreTeaser";
 import { PowerUpRail } from "./PowerUpRail";
@@ -988,7 +988,7 @@ export function StorefrontProductCard({
           <span
             className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] ${BADGE_CLASS[primary]}`}
           >
-            {BADGE_LABEL[primary]}
+            {badgeLabel(primary, p.total_stock)}
           </span>
         )}
         {debug && (

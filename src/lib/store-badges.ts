@@ -77,6 +77,29 @@ export function deriveBadges(
   return out;
 }
 
+/**
+ * Truthful low-stock label. When the real remaining unit count is known and
+ * genuinely low, name the number ("Only 3 left") instead of a vague "Low Stock".
+ * Falls back to the generic label when the count is unknown or not low — never
+ * invents or rounds a figure. `low_stock` is only ever derived from
+ * total_stock in [1, LOW_STOCK_THRESHOLD), so a mismatch degrades safely.
+ */
+export function lowStockLabel(totalStock: number | null | undefined): string {
+  if (typeof totalStock === "number" && totalStock > 0 && totalStock < LOW_STOCK_THRESHOLD) {
+    return totalStock === 1 ? "Only 1 left" : `Only ${totalStock} left`;
+  }
+  return BADGE_LABEL.low_stock;
+}
+
+/**
+ * Display label for a card badge. Only `low_stock` and a stock-backed `limited`
+ * carry a live count; everything else uses its static label.
+ */
+export function badgeLabel(badge: ProductBadge, totalStock?: number | null): string {
+  if (badge === "low_stock") return lowStockLabel(totalStock);
+  return BADGE_LABEL[badge];
+}
+
 export function topBadge(badges: ProductBadge[] | undefined | null): ProductBadge | null {
   if (!badges || badges.length === 0) return null;
   const order: ProductBadge[] = ["best_seller", "sale", "new", "low_stock", "limited"];

@@ -25,7 +25,7 @@ import { WishlistButton } from "./WishlistButton";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
-import { BADGE_CLASS, BADGE_LABEL, topBadge, type ProductBadge } from "@/lib/store-badges";
+import { BADGE_CLASS, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { cleanImportedProductTitle, parseProductCopy } from "@/lib/store-product-copy";
 import { useI18n } from "@/lib/i18n";
@@ -915,7 +915,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       }`}
                       title={badgeDebug ? t("store.pdp.badgeRule", { rule: b }) : undefined}
                     >
-                      {BADGE_LABEL[b]}
+                      {badgeLabel(b, (product as any).total_stock)}
                     </span>
                   ))}
                   {badgeDebug && (
