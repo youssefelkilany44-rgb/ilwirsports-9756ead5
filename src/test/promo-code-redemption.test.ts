@@ -224,6 +224,67 @@ describe("promo money math (trigger mirror)", () => {
   });
 });
 
+// Pure model of the atomic redeem/release the RPC performs. The DB evaluates
+// the (max_uses IS NULL OR used_count < max_uses) predicate under the row lock
+// the UPDATE takes, so racers are effectively serialized — modeled here as
+// sequential guarded applications. This is exactly the guarantee the old
+// read-modify-write LACKED.
+function atomicRedeem(row: { used_count: number; max_uses: number | null }): boolean {
+  if (row.max_uses === null || row.used_count < row.max_uses) {
+    row.used_count += 1;
+    return true;
+  }
+  return false;
+}
+function atomicRelease(row: { used_count: number }): void {
+  row.used_count = Math.max(0, row.used_count - 1);
+}
+
+describe("atomic redemption invariants (RPC model)", () => {
+  it("concurrent double-redeem on the last slot can never exceed max_uses", () => {
+    const row = { used_count: 99, max_uses: 100 };
+    // Two racers both try to claim the last unit.
+    const a = atomicRedeem(row);
+    const b = atomicRedeem(row);
+    expect(row.used_count).toBe(100); // capped
+    expect([a, b].filter(Boolean).length).toBe(1); // exactly ONE wins
+    expect(a).toBe(true);
+    expect(b).toBe(false); // the loser is told the cap is reached → order rolls back
+  });
+
+  it("N racers on a code with K slots left grant exactly K discounts, never more", () => {
+    const row = { used_count: 0, max_uses: 3 };
+    const results = Array.from({ length: 10 }, () => atomicRedeem(row));
+    expect(row.used_count).toBe(3);
+    expect(results.filter(Boolean).length).toBe(3);
+  });
+
+  it("an unlimited code (max_uses null) always redeems", () => {
+    const row = { used_count: 5_000, max_uses: null as number | null };
+    expect(atomicRedeem(row)).toBe(true);
+    expect(atomicRedeem(row)).toBe(true);
+    expect(row.used_count).toBe(5_002);
+  });
+
+  it("release (abandon/cancel of a non-completed order) gives the use back, clamped at zero", () => {
+    const row = { used_count: 1, max_uses: 100 };
+    atomicRelease(row);
+    expect(row.used_count).toBe(0);
+    atomicRelease(row); // never underflows below 0
+    expect(row.used_count).toBe(0);
+  });
+
+  it("redeem-then-abandon nets zero uses (abandoned carts no longer burn the cap)", () => {
+    const row = { used_count: 0, max_uses: 1 };
+    expect(atomicRedeem(row)).toBe(true); // pending order claims the only slot
+    atomicRelease(row); // buyer abandons → sweeper flips to 'abandoned' → trigger releases
+    expect(row.used_count).toBe(0);
+    // The slot is free again for the next real buyer.
+    expect(atomicRedeem(row)).toBe(true);
+    expect(row.used_count).toBe(1);
+  });
+});
+
 describe("source stays wired to the tested gating", () => {
   const orders = readFileSync(join(process.cwd(), "src/lib/orders.functions.ts"), "utf8");
   const migration = readFileSync(
@@ -257,9 +318,34 @@ describe("source stays wired to the tested gating", () => {
     expect(orders).toContain("rewardAmountCents > 0 ?");
   });
 
-  it("increments used_count only after the order is created, guarded by max_uses", () => {
+  it("redeems the code via the ATOMIC guarded RPC (no read-modify-write)", () => {
     expect(orders).toContain("if (discountCodeId)");
-    expect(orders).toContain("used_count: (fresh.used_count ?? 0) + 1");
+    // Atomic path: a single guarded RPC, never a re-read-then-write.
+    expect(orders).toContain('"redeem_discount_code"');
+    expect(orders).toContain("supabase.rpc as any");
+    expect(orders).not.toContain("used_count: (fresh.used_count ?? 0) + 1");
+    // A definitive cap-hit rolls the order back and refuses to over-honor.
+    expect(orders).toContain("claimed === false");
+    expect(orders).toContain('status: "cancelled", discount_code_id: null');
+    // The FK is persisted so the release trigger can give the use back on abandon.
+    expect(orders).toContain("discount_code_id: discountCodeId");
+  });
+
+  it("the atomic-redemption migration ships the guarded RPC, release + trigger", () => {
+    const m = readFileSync(
+      join(process.cwd(), "supabase/migrations/20260823180000_discount_code_atomic_redemption.sql"),
+      "utf8",
+    );
+    // Guarded UPDATE — the cap predicate is inside the same statement.
+    expect(m).toContain("function public.redeem_discount_code(_code_id uuid)");
+    expect(m).toContain("max_uses is null or coalesce(used_count, 0) < max_uses");
+    expect(m).toContain("return found;");
+    // Release clamps at zero + latched trigger fires only on non-completed terminals.
+    expect(m).toContain("function public.release_discount_code(_code_id uuid)");
+    expect(m).toContain("greatest(coalesce(used_count, 0) - 1, 0)");
+    expect(m).toContain("function public.orders_release_discount()");
+    expect(m).toContain("not in ('paid','shipped','delivered','refunded')");
+    expect(m).toContain("not coalesce(OLD.discount_released, false)");
   });
 
   it("the migration adds the columns and the member-suppression stacking rule", () => {

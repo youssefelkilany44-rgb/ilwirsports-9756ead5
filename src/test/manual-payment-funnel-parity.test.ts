@@ -1,0 +1,39 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * Money-funnel parity: the store analytics funnel counts revenue from
+ * store_events `payment_success` rows. The HitPay webhook emits that event, but
+ * the two ADMIN manual-approval paths (DuitNow approval + a payment marked
+ * succeeded) also turn an order `paid` — so they MUST emit the same event, or
+ * every non-HitPay sale is invisible in the funnel. Deduped by (event, order_id)
+ * so a later webhook for the same order can never double-count.
+ */
+const admin = readFileSync(join(process.cwd(), "src/lib/admin.functions.ts"), "utf8");
+
+function bodyOf(name: string): string {
+  const start = admin.indexOf(`export const ${name} =`);
+  if (start < 0) throw new Error(`handler ${name} not found`);
+  // Slice a generous window; each handler is well under this size.
+  return admin.slice(start, start + 3500);
+}
+
+describe("admin manual-paid paths emit payment_success (funnel parity)", () => {
+  it("approveManualPayment (DuitNow) records the revenue event, deduped by order_id", () => {
+    const body = bodyOf("approveManualPayment");
+    expect(body).toContain('event: "payment_success"');
+    expect(body).toContain("recordStoreEvent");
+    expect(body).toContain("event_id: payment.order_id");
+  });
+
+  it("updatePaymentStatus records the revenue event when a payment is marked succeeded", () => {
+    const body = bodyOf("updatePaymentStatus");
+    // The event lives inside the `succeeded` branch that flips the order to paid.
+    expect(body).toContain('data.status === "succeeded"');
+    expect(body).toContain('event: "payment_success"');
+    expect(body).toContain("event_id: payment.order_id");
+    // It must select the money fields it stamps onto the event.
+    expect(body).toContain("amount_cents, currency");
+  });
+});

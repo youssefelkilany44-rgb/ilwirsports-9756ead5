@@ -454,6 +454,10 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         notes: data.notes ?? null,
         currency: items[0].product_variants?.products?.currency ?? "MYR",
         reward_code: rewardCode,
+        // FK to the admin discount_codes row (null for XP-level rewards). Lets the
+        // orders_release_discount trigger give the use back if this order is later
+        // abandoned/cancelled without ever completing.
+        ...(discountCodeId ? { discount_code_id: discountCodeId } : {}),
         reward_percent: rewardPercent,
         // Deploy-order safety: only reference the amount/free-shipping columns
         // when such a code is actually applied. A code of those kinds can't
@@ -515,24 +519,35 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       }
     }
 
-    // Count an admin discount-code redemption once the order truly exists.
-    // Guarded + best-effort so it can never block checkout; the max-uses
-    // re-check closes the gap between validation and order creation.
+    // Atomic admin discount-code redemption — closes the concurrent-checkout
+    // OVER-REDEEM race (mirrors reserve_order_stock). The RPC does one guarded
+    // UPDATE under a row lock, so two racers can never both claim the last slot.
+    //  - claimed === true  → a slot was reserved; the order keeps discount_code_id
+    //    so orders_release_discount gives it back if the order is later abandoned.
+    //  - claimed === false → the cap was reached in the window between validation
+    //    and now. Roll the order back cleanly (fires the stock-release trigger)
+    //    and ask the buyer to retry without the code — never over-honor a cap.
+    //  - RPC error         → best-effort fallback (accounting never LOSES a sale);
+    //    the discount is honored but uncounted (safe under-count direction).
     if (discountCodeId) {
-      try {
-        const { data: fresh } = await supabaseAdmin
-          .from("discount_codes")
-          .select("used_count, max_uses")
-          .eq("id", discountCodeId)
-          .maybeSingle();
-        if (fresh && (fresh.max_uses == null || (fresh.used_count ?? 0) < fresh.max_uses)) {
-          await supabaseAdmin
-            .from("discount_codes")
-            .update({ used_count: (fresh.used_count ?? 0) + 1 })
-            .eq("id", discountCodeId);
-        }
-      } catch {
-        /* redemption accounting never blocks an order */
+      // Cast: the RPC ships in migration 20260823180000; generated DB types lag
+      // it until regenerated (same deploy-order-safe pattern as the new columns).
+      const { data: claimed, error: redeemErr } = await (supabase.rpc as any)(
+        "redeem_discount_code",
+        { _code_id: discountCodeId },
+      );
+      if (redeemErr) {
+        console.warn("[createOrderFromCart] redeem_discount_code failed", redeemErr.message);
+      } else if (claimed === false) {
+        // Clear the FK in the same UPDATE so the release trigger does NOT give
+        // back a use we never claimed; cancelling still releases the reserved stock.
+        await supabaseAdmin
+          .from("orders")
+          .update({ status: "cancelled", discount_code_id: null } as never)
+          .eq("id", order.id);
+        throw new Error(
+          "Sorry — this promo code just reached its limit. Please remove it and try again.",
+        );
       }
     }
 

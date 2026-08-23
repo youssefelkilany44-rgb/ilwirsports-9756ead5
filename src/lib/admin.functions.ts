@@ -456,6 +456,28 @@ export const approveManualPayment = createServerFn({ method: "POST" })
     await supabaseAdmin.from("payments").update({ status: "succeeded" }).eq("id", payment.id);
     await supabaseAdmin.from("orders").update({ status: "paid" }).eq("id", payment.order_id!);
 
+    // Money-funnel parity with the HitPay webhook: a manually-approved DuitNow
+    // payment is real revenue and MUST land in store_events, or the store
+    // analytics funnel silently undercounts every non-HitPay sale. Deduped by
+    // (event, order_id) so it can never double-count. Best-effort — never blocks
+    // the approval.
+    if (payment.order_id) {
+      try {
+        const { recordStoreEvent } = await import("@/lib/store-events.server");
+        await recordStoreEvent({
+          event: "payment_success",
+          order_id: payment.order_id,
+          user_id: (payment.user_id as string) ?? null,
+          amount_cents: (payment as any).amount_cents ?? null,
+          currency: (payment as any).currency ?? null,
+          mode: "live",
+          event_id: payment.order_id,
+        });
+      } catch (e) {
+        console.warn("[approveManualPayment] store_events(paid) failed", (e as Error).message);
+      }
+    }
+
     await supabaseAdmin.rpc("create_notification", {
       _user_id: payment.user_id,
       _type: "payment_approved",
@@ -2773,13 +2795,29 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
       .from("payments")
       .update(update)
       .eq("id", data.id)
-      .select("order_id, user_id")
+      .select("order_id, user_id, amount_cents, currency")
       .maybeSingle();
     if (error) throw new Error(error.message);
     // auto-sync order status when payment succeeds/refunds
     if (payment?.order_id) {
       if (data.status === "succeeded") {
         await supabaseAdmin.from("orders").update({ status: "paid" }).eq("id", payment.order_id);
+        // Money-funnel parity with the HitPay webhook (deduped by order_id) so
+        // an admin marking a payment succeeded still counts as revenue.
+        try {
+          const { recordStoreEvent } = await import("@/lib/store-events.server");
+          await recordStoreEvent({
+            event: "payment_success",
+            order_id: payment.order_id,
+            user_id: (payment.user_id as string) ?? null,
+            amount_cents: (payment as any).amount_cents ?? null,
+            currency: (payment as any).currency ?? null,
+            mode: "live",
+            event_id: payment.order_id,
+          });
+        } catch (e) {
+          console.warn("[updatePaymentStatus] store_events(paid) failed", (e as Error).message);
+        }
       } else if (data.status === "refunded") {
         await supabaseAdmin
           .from("orders")
