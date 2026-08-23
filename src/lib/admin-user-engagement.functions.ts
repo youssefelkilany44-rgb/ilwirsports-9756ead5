@@ -36,7 +36,7 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
     ] = await Promise.all([
       supabaseAdmin
         .from("profiles")
-        .select("id, display_name, username, created_at, onboarded")
+        .select("id, display_name, username, avatar_url, city, created_at, onboarded")
         .order("created_at", { ascending: false })
         .limit(2000),
       supabaseAdmin.from("user_sport_prefs").select("user_id"),
@@ -58,6 +58,7 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
       (sessionsRes.data ?? []).map((s: any) => [s.id, s.start_at]),
     );
     const onboardedSet = new Set<string>((prefsRes.data ?? []).map((p: any) => p.user_id));
+    const sportPrefsSet = new Set<string>((prefsRes.data ?? []).map((p: any) => p.user_id));
 
     const score = new Map<string, number>();
     const attendedCount = new Map<string, number>();
@@ -146,6 +147,22 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
       if (cartUsers.has(p.id) && !orderedUsers.has(p.id)) suggestions.push("Email cart reminder");
       if (browsedSet.has(p.id) && !bookedUsers.has(p.id))
         suggestions.push("Send first-session promo");
+
+      // ─── Smart profile-completion nudges ─────────────────────────────
+      // Empty profiles convert badly: no city = invisible to broadcasts,
+      // no sports = generic alerts, no avatar = blank player card.
+      if (!(p.city ?? "").trim())
+        suggestions.push(
+          "🏟 Which turf do you play on? Set your city to get instant match invites in 1 tap.",
+        );
+      if (!sportPrefsSet.has(p.id))
+        suggestions.push(
+          "⚽ Pick your sports (Futsal, Padel, Pickleball) for personalized game alerts.",
+        );
+      if (!(p.avatar_url ?? "").trim())
+        suggestions.push(
+          "📸 Complete your Player Card: Upload your athlete photo to show your AvatarTier ring.",
+        );
 
       return {
         id: p.id,

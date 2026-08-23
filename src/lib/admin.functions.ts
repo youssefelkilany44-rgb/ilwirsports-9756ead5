@@ -3454,3 +3454,104 @@ export const setSessionGolden = createServerFn({ method: "POST" })
 
     return { ok: true, session: after };
   });
+
+const BackfillCityInput = z.object({
+  /** Max users per run — keeps a single admin click bounded. */
+  limit: z.number().int().min(1).max(500).optional(),
+});
+
+/**
+ * Admin backfill: fill empty profile cities from each user's most recent
+ * attended-session venue (nearest check-in signal). Only touches profiles
+ * whose city is NULL/empty — never overwrites an existing value.
+ */
+export const backfillProfileCitiesFromVenues = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => BackfillCityInput.parse(d ?? {}))
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const limit = data.limit ?? 200;
+
+    // Profiles with no city yet (newest first).
+    const { data: profilesRes, error: pErr } = await supabaseAdmin!
+      .from("profiles")
+      .select("id")
+      .or("city.is.null,city.eq.")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    if (pErr) throw new Error(pErr.message);
+    const targets = (profilesRes ?? []) as any[];
+    if (targets.length === 0) return { ok: true, updated: 0, skipped: 0 };
+
+    const ids = targets.map((t) => t.id as string);
+
+    // Most recent attended session per user → its venue's city. A session may
+    // have no venue_id; those rows are simply unusable and get skipped.
+    const { data: partsRes, error: spErr } = await supabaseAdmin!
+      .from("session_participants")
+      .select("user_id, session_id, attended_at")
+      .not("attended_at", "is", null)
+      .in("user_id", ids)
+      .order("attended_at", { ascending: false });
+    if (spErr) throw new Error(spErr.message);
+    const participants = (partsRes ?? []) as any[];
+
+    const sessionIdSet = [...new Set(participants.map((p) => p.session_id as string))];
+    type SessionVenue = { id: string; venue_id: string | null };
+    let sessionsById = new Map<string, SessionVenue>();
+    if (sessionIdSet.length) {
+      const { data: sessRes, error: sErr } = await supabaseAdmin!
+        .from("sessions")
+        .select("id, venue_id")
+        .in("id", sessionIdSet);
+      if (sErr) throw new Error(sErr.message);
+      sessionsById = new Map(
+        ((sessRes ?? []) as any[]).map((s) => [s.id as string, { id: s.id, venue_id: s.venue_id ?? null }]),
+      );
+    }
+
+    const venueIdSet = [
+      ...new Set(
+        [...sessionsById.values()]
+          .map((s) => s.venue_id)
+          .filter((v): v is string => !!v),
+      ),
+    ];
+    const venueCity = new Map<string, string>();
+    if (venueIdSet.length) {
+      const { data: venuesRes, error: vErr } = await supabaseAdmin!
+        .from("venues")
+        .select("id, city")
+        .in("id", venueIdSet);
+      if (vErr) throw new Error(vErr.message);
+      for (const v of ((venuesRes ?? []) as any[])) {
+        if (v.city) venueCity.set(v.id as string, v.city as string);
+      }
+    }
+
+    // First attended session (most recent) with a resolvable venue city wins.
+    const cityForUser = new Map<string, string>();
+    for (const p of participants) {
+      if (cityForUser.has(p.user_id)) continue;
+      const sess = sessionsById.get(p.session_id);
+      if (!sess?.venue_id) continue;
+      const city = venueCity.get(sess.venue_id);
+      if (city && !cityForUser.has(p.user_id)) cityForUser.set(p.user_id as string, city);
+    }
+
+    let updated = 0;
+    for (const [uid, city] of cityForUser) {
+      const { error } = await supabaseAdmin!
+        .from("profiles")
+        .update({ city } as never)
+        .eq("id", uid);
+      if (!error) updated++;
+    }
+    return {
+      ok: true,
+      scanned: targets.length,
+      updated,
+      skipped: targets.length - updated,
+    };
+  });

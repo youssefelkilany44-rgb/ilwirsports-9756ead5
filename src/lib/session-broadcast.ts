@@ -69,3 +69,24 @@ export function buildBroadcastMessage(session: {
     body: `${session.title?.trim() || "A new session"} just opened up near you — grab a spot before it fills.`,
   };
 }
+
+/** Audience tier for the zero-drop broadcast fallback ladder. */
+export type BroadcastAudienceTier = "city_sport" | "city" | "global";
+
+/**
+ * Zero-drop fallback ladder (pure). Given the per-tier candidate id lists,
+ * pick the first non-empty tier — Tier 1 (city+sport) → Tier 2 (city, any
+ * sport) → Tier 3 (all active platform athletes). Never returns an empty
+ * audience while ANY tier has candidates, so no notification is dropped just
+ * because a profile is missing city or sport data.
+ */
+export function selectBroadcastTier(tiers: {
+  citySport: string[];
+  city: string[];
+  global: string[];
+}): { tier: BroadcastAudienceTier; candidates: string[] } {
+  if (tiers.citySport.length > 0) return { tier: "city_sport", candidates: tiers.citySport };
+  if (tiers.city.length > 0) return { tier: "city", candidates: tiers.city };
+  return { tier: "global", candidates: tiers.global };
+}
+

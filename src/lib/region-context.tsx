@@ -36,7 +36,12 @@ import {
   DEFAULT_REGION,
   type Region,
 } from "@/lib/location";
-import { getMyRegionFn, resolveLocationFn, setRegionFn } from "@/lib/location.functions";
+import {
+  autoBackfillCityFromEdgeFn,
+  getMyRegionFn,
+  resolveLocationFn,
+  setRegionFn,
+} from "@/lib/location.functions";
 
 const DISMISS_KEY = "ilwir.region.confirm.dismissed.v1";
 const MANUAL_KEY = "ilwir.region.manual.v1";
@@ -214,6 +219,7 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   const resolveLocation = useServerFn(resolveLocationFn);
   const getMyRegion = useServerFn(getMyRegionFn);
   const persistRegion = useServerFn(setRegionFn);
+  const autoBackfillCityFromEdge = useServerFn(autoBackfillCityFromEdgeFn);
 
   const { data: ipData } = useQuery({
     queryKey: ["location", "ip"],
@@ -233,6 +239,22 @@ export function RegionProvider({ children }: { children: ReactNode }) {
   const userPreferredCountry = savedRegion?.country ?? null;
   const userPreferredCity = savedRegion?.city ?? null;
   const ipCountry = ipData?.country ?? null;
+
+  // Silent edge-city backfill: once per session, when authed and the profile
+  // has no city, let the server fill it from the CDN geo headers. Fire-and-
+  // forget — never blocks or fails the provider.
+  const backfillRan = useRef(false);
+  useEffect(() => {
+    if (!isAuthenticated || backfillRan.current) return;
+    if (!(ipData as any)?.city) return; // no edge city signal → nothing to do
+    backfillRan.current = true;
+    void autoBackfillCityFromEdge()
+      .then((res: any) => {
+        if (res?.ok) track("location.edge_city_backfilled", { city: res.city });
+      })
+      .catch(() => {});
+  }, [isAuthenticated, ipData]);
+
   // The server flags "user" when the row was saved via setRegionFn — treat as manual.
   const serverManual = savedRegion?.source === "user";
 

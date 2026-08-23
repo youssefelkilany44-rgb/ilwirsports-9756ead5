@@ -4,28 +4,71 @@ import { getRequest } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
- * Resolve country from the incoming request headers.
- * Cloudflare Workers inject `cf-ipcountry`; some hosts use `x-vercel-ip-country`.
- * Returns null when no header is present (local dev).
+ * Resolve country + city from the incoming request headers.
+ * Cloudflare Workers inject `cf-ipcountry` / `cf-ipcity`; some hosts use
+ * `x-vercel-ip-country` / `x-vercel-ip-city`.
+ * Returns nulls when no header is present (local dev).
  */
 export const resolveLocationFn = createServerFn({ method: "GET" }).handler(async () => {
   try {
     const req = getRequest();
     const headers = req?.headers;
-    if (!headers) return { country: null as string | null, source: "ip" as const };
+    if (!headers)
+      return { country: null as string | null, city: null as string | null, source: "ip" as const };
     const cc =
       headers.get("cf-ipcountry") ||
       headers.get("x-vercel-ip-country") ||
       headers.get("x-country") ||
       null;
+    // Edge city is free-text from the CDN — normalise before use.
+    const rawCity =
+      headers.get("cf-ipcity") || headers.get("x-vercel-ip-city") || null;
+    const city = rawCity ? decodeURIComponent(rawCity).trim().slice(0, 80) || null : null;
     if (!cc || cc === "XX" || cc === "T1") {
-      return { country: null as string | null, source: "ip" as const };
+      return { country: null as string | null, city, source: "ip" as const };
     }
-    return { country: cc.toUpperCase(), source: "ip" as const };
+    return { country: cc.toUpperCase(), city, source: "ip" as const };
   } catch {
-    return { country: null as string | null, source: "ip" as const };
+    return { country: null as string | null, city: null as string | null, source: "ip" as const };
   }
 });
+
+/**
+ * Silent edge-city backfill: on app boot (authed users only), if the profile's
+ * `city` is empty AND the edge reports a city, fill it in the background.
+ * Never overwrites a user-set value; never throws into the UI path.
+ */
+export const autoBackfillCityFromEdgeFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    try {
+      const { userId } = context as any;
+      const req = getRequest();
+      const rawCity =
+        req?.headers?.get("cf-ipcity") || req?.headers?.get("x-vercel-ip-city") || null;
+      const detected = rawCity ? decodeURIComponent(rawCity).trim().slice(0, 80) : "";
+      if (!detected) return { ok: false as const, reason: "no_edge_city" as const };
+
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: row } = await supabaseAdmin
+        .from("profiles")
+        .select("city")
+        .eq("id", userId)
+        .maybeSingle();
+      if (!row) return { ok: false as const, reason: "no_profile" as const };
+      if ((row.city ?? "").trim()) return { ok: false as const, reason: "already_set" as const };
+
+      const { error } = await supabaseAdmin
+        .from("profiles")
+        .update({ city: detected } as never)
+        .eq("id", userId);
+      if (error) return { ok: false as const, reason: "update_failed" as const };
+      return { ok: true as const, city: detected };
+    } catch (e) {
+      console.warn("[autoBackfillCityFromEdge] non-critical", (e as Error).message);
+      return { ok: false as const, reason: "error" as const };
+    }
+  });
 
 const SetRegionInput = z.object({
   country: z.string().regex(/^[A-Z]{2}$/),
