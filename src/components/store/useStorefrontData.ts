@@ -31,6 +31,7 @@ function normalizeProduct(p: any): StorefrontProduct {
       url: i.url,
       position: i.position ?? 0,
     })),
+    thumb_url: typeof p.thumb_url === "string" && p.thumb_url.length > 0 ? p.thumb_url : null,
     product_variants: (p.product_variants ?? []).map((v: any) => ({
       id: v.id,
       size: v.size ?? null,

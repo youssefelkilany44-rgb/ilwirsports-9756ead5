@@ -33,6 +33,8 @@ export type StorefrontProduct = {
   preorder?: boolean;
   created_at?: string | null;
   product_images: StorefrontImage[];
+  /** 512x512 WebP square thumbnail (importer pipeline). Null => fall back to the first image. */
+  thumb_url?: string | null;
   product_variants?: StorefrontVariant[];
   spin_frames?: string[] | null;
   video_url?: string | null;

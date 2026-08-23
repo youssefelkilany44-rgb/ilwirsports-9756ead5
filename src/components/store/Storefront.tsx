@@ -904,7 +904,13 @@ export function StorefrontProductCard({
   mode: StorefrontMode;
 }) {
   const sortedImages = (p.product_images ?? []).slice().sort((a, b) => a.position - b.position);
-  const img = sortedImages[0]?.url ?? "";
+  const firstImg = sortedImages[0]?.url ?? "";
+  // The grid card is a small square-ish tile: prefer the 512x512 WebP thumbnail
+  // (importer pipeline) when present — smaller bytes, same crop — and fall back to
+  // the full hero image. Only the card's own thumbnail switches; the hero
+  // (`firstImg`) still drives the cart-fly animation and the video poster below.
+  const cardThumb = p.thumb_url || firstImg;
+  const img = firstImg;
   const secondImg = sortedImages[1]?.url ?? null;
   const meta = p.metadata ?? {};
   const isLimited = Boolean(meta?.limited) || (p.status ?? "").toLowerCase() === "limited";
@@ -954,10 +960,10 @@ export function StorefrontProductCard({
             fallbackImg={img || null}
             alt={p.title}
           />
-        ) : img ? (
+        ) : cardThumb ? (
           <>
             <SmartImage
-              src={img}
+              src={cardThumb}
               alt={p.title}
               width={320}
               sizes="(max-width: 640px) 50vw, 320px"
