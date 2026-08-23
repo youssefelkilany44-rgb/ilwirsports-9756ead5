@@ -14,10 +14,12 @@ import {
   Rgba,
   SamplingFilter,
   resize,
+  crop,
   padding_uniform,
   watermark,
   initPhoton,
 } from "@cf-wasm/photon/others";
+import { squareCropBox, thumbSide } from "@/lib/image-crop";
 // Load the photon wasm as a URL asset (works with the Vite Cloudflare
 // build); fetch + init once at module scope.
 // @ts-ignore - vite ?url query
@@ -41,6 +43,8 @@ const OBSIDIAN: [number, number, number, number] = [10, 15, 13, 255];
 const GOLD: [number, number, number, number] = [212, 175, 55, 255];
 const PADDING_OBSIDIAN = 90;
 const GOLD_FRAME = 3;
+/** 1:1 thumbnail edge, in px — grid/card renders never need more. */
+const THUMB_TARGET = 512;
 
 async function fetchImageBytes(url: string): Promise<Uint8Array> {
   await assertSafeUrl(url);
@@ -106,6 +110,53 @@ async function uploadJpeg(
   return { publicUrl: pub.publicUrl, path };
 }
 
+async function uploadWebp(
+  bytes: Uint8Array,
+  suffix: string,
+): Promise<{ publicUrl: string; path: string }> {
+  const path = `products/${suffix}-${crypto.randomUUID()}.webp`;
+  const { error } = await supabaseAdmin.storage
+    .from("store-assets")
+    .upload(path, bytes, { contentType: "image/webp", upsert: false });
+  if (error) throw new Error(error.message);
+  const { data: pub } = supabaseAdmin.storage.from("store-assets").getPublicUrl(path);
+  return { publicUrl: pub.publicUrl, path };
+}
+
+/**
+ * Centre-cropped 1:1 WebP thumbnail of the source image.
+ *
+ * Deliberately derived from the UNBRANDED source: the branded hero carries 90px
+ * of obsidian padding plus a gold frame, so squaring that would produce a thumb
+ * that is mostly border. Returns null on any failure — a missing thumbnail must
+ * never fail the import, which still has its hero image.
+ */
+async function buildSquareThumb(srcBytes: Uint8Array): Promise<{ publicUrl: string; path: string } | null> {
+  let img: PhotonImage | null = null;
+  let square: PhotonImage | null = null;
+  let scaled: PhotonImage | null = null;
+  try {
+    img = PhotonImage.new_from_byteslice(srcBytes);
+    const box = squareCropBox(img.get_width(), img.get_height());
+    square = crop(img, box.x1, box.y1, box.x2, box.y2);
+    const side = thumbSide(square.get_width(), THUMB_TARGET);
+    scaled = resize(square, side, side, SamplingFilter.Lanczos3);
+    return await uploadWebp(scaled.get_bytes_webp(), "thumb");
+  } catch (e) {
+    void reportServerError({
+      source: "store-brand-image-thumb",
+      message: e instanceof Error ? e.message : "Unknown thumbnail failure",
+      stack: e instanceof Error ? e.stack : null,
+      context: {},
+    });
+    return null;
+  } finally {
+    safeFree(img);
+    safeFree(square);
+    safeFree(scaled);
+  }
+}
+
 export async function brandImageAssetForStore(url: string) {
   await ensurePhoton();
   let srcBytes: Uint8Array;
@@ -119,6 +170,7 @@ export async function brandImageAssetForStore(url: string) {
   }
 
   const plain = await uploadJpeg(srcBytes, "imported");
+  const thumb = await buildSquareThumb(srcBytes);
 
   let branded: { publicUrl: string; path: string } | null = null;
   let img: PhotonImage | null = null;
@@ -172,5 +224,7 @@ export async function brandImageAssetForStore(url: string) {
     plainPath: plain.path,
     brandedUrl: branded?.publicUrl ?? null,
     brandedPath: branded?.path ?? null,
+    thumbUrl: thumb?.publicUrl ?? null,
+    thumbPath: thumb?.path ?? null,
   };
 }

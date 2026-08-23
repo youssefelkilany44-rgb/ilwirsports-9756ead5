@@ -178,10 +178,15 @@ export default defineTool({
       try {
         const { brandImageAssetForStore } = await import("@/lib/brand-image.functions");
         let position = 0;
+        let firstThumbUrl: string | null = null;
         for (const imageUrl of extracted.images.slice(0, 6)) {
           const stored = await brandImageAssetForStore(imageUrl);
           storedPaths.push(stored.plainPath);
           if (stored.brandedPath) storedPaths.push(stored.brandedPath);
+          // The 1:1 WebP thumb of the FIRST image becomes the product thumbnail.
+          // Tracked in storedPaths so a rollback removes it too.
+          if (stored.thumbPath) storedPaths.push(stored.thumbPath);
+          if (position === 0 && stored.thumbUrl) firstThumbUrl = stored.thumbUrl;
           const selectedUrl =
             apply_ilwir_frame && stored.brandedUrl ? stored.brandedUrl : stored.plainUrl;
           const { error: imageError } = await sb.from("product_images").insert({
@@ -193,6 +198,14 @@ export default defineTool({
           if (imageError) throw imageError;
           position += 1;
           attachedImages += 1;
+        }
+        if (firstThumbUrl) {
+          // Best-effort: a product with no thumb_url falls back to primary_media,
+          // so a failure here must not roll back a successful import.
+          await sb
+            .from("products")
+            .update({ thumb_url: firstThumbUrl } as never)
+            .eq("id", product.id);
         }
       } catch {
         await sb.from("products").delete().eq("id", product.id);
