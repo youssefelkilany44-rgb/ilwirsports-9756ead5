@@ -44,6 +44,13 @@ export const Route = createFileRoute("/sports/$sport/$city")({
       meta: [
         { title },
         { name: "description", content: description },
+        // Thin/duplicate guard: a hub backed only by city-less national
+        // articles (no city-specific sessions/clubs/articles) is a near-
+        // duplicate of every other city for this sport — tell crawlers not to
+        // index it, but still follow its links.
+        ...((loaderData as any).indexable === false
+          ? [{ name: "robots", content: "noindex, follow" }]
+          : []),
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:url", content: url },

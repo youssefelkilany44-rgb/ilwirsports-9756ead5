@@ -192,7 +192,16 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
     }
   }, [ready]);
 
-  // Default state: no real slot ID, no consent, or blocked → premium card.
+  // Pre-approval / no real slot configured: render NOTHING. A visible
+  // placeholder ad container (even a branded one) reads as an empty/unfilled
+  // ad unit to the AdSense crawler and violates the pre-approval layout
+  // policy — it must not occupy layout space until a real slot is live.
+  if (blockReason === "no-slot") {
+    return null;
+  }
+
+  // Real slot exists but consent not granted / ads blocked → premium card
+  // stands in for the reserved ad space (post-approval edge states only).
   if (blockReason) {
     return (
       <PlaceholderCard

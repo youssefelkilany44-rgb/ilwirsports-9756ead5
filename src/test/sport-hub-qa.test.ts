@@ -66,7 +66,11 @@ function mockSportPayload(slug: string, name: string): SportHubPayload {
 
 function mockCityPayload(slug: string, name: string, cityName: string): SportCityHubPayload {
   const base = mockSportPayload(slug, name);
-  return { ...base, city: { name: cityName, slug: cityName.toLowerCase().replace(/\s+/g, "-") } };
+  return {
+    ...base,
+    city: { name: cityName, slug: cityName.toLowerCase().replace(/\s+/g, "-") },
+    indexable: true,
+  };
 }
 
 type Row = {

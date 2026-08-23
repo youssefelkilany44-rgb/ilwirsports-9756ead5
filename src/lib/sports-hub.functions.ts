@@ -9,6 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { getSport, citySlug } from "@/lib/seo-taxonomy";
+import { isCityHubIndexable } from "@/lib/sport-hub-indexable";
 
 export interface SportHubPayload {
   sport: { slug: string; name: string };
@@ -134,6 +135,12 @@ export const getSportHub = createServerFn({ method: "GET" })
 
 export interface SportCityHubPayload extends SportHubPayload {
   city: { name: string; slug: string };
+  /**
+   * True only when the hub has content SPECIFIC to this city (sessions, clubs,
+   * or a city-scoped article). False when the page is backed solely by
+   * city-less national articles — a thin/duplicate page that must be noindexed.
+   */
+  indexable: boolean;
 }
 
 function isIndexableCitySlug(slug: string | null): slug is string {
@@ -204,11 +211,21 @@ export const getSportCityHub = createServerFn({ method: "GET" })
       wantedCitySlug.replace(/-/g, " ");
 
     const hasContent = recentSessions.length > 0 || clubs.length > 0 || articles.length > 0;
+    // City-scoped articles = articles that actually name THIS city (city-less
+    // national articles are excluded — they render everywhere and cannot make
+    // one city hub unique).
+    const cityScopedArticles = articles.filter((a) => a.city && matchCity(a.city));
+    const indexable = isCityHubIndexable({
+      sessions: recentSessions.length,
+      clubs: clubs.length,
+      cityScopedArticles: cityScopedArticles.length,
+    });
 
     return {
       sport: { slug: sport.slug, name: sport.name },
       city: { name: cityName, slug: wantedCitySlug },
       cities: [],
+      indexable,
       recentSessions,
       topClubs: clubs.slice(0, 8).map((c: any) => ({
         id: c.id,
