@@ -273,3 +273,40 @@ change it.
 
 **NEXT:** owner Publish → broadcast reaches users with the zero-drop ladder; run venue backfill from
 Admin when desired.
+
+## 2026-08-23 — ox-alpha Workstream B2 (unblock & finalize)
+
+**Shipped (commit `319b57b`, pushed to origin/main):**
+- **Task 1 — E.164 phone normalizer finalized** (`src/lib/phone-e164.ts` + `src/test/phone-normalizer.test.ts`):
+  per-country digit bounds (MY 9–10, SG 8, ID 8–12, BN 7, TH 8–9), reasons `invalid_prefix`/`invalid_format`,
+  return shape `{ ok:true, e164, country }` — backward-compatible with all 7 consumers. Two real bugs fixed:
+  (a) `hasPlus = startsWith("+")` missed "(+60)12-3456789" → number was double-prefixed with default CC and
+  rejected; now `includes("+")`. (b) two BN test literals were authored off-by-one-digit; corrected.
+  Static cost guards: both Bland call paths import the normalizer before any API spend.
+- **Task 2a — session-cancel refund ledger** (`supabase/migrations/20260823190000_session_cancel_refund_ledger.sql`):
+  `cancel_session_with_audit` re-issued. On host cancel of a paid session (`fee_cents > 0`), atomically inserts
+  an append-only `payment_refund_events` row (`action='session_cancelled_refund'`, amount from
+  `participant_payments.amount_cents`) for every APPROVED payment. Idempotent via NOT EXISTS. Does NOT flip
+  payment status or move money — admin refund funnel stays the settlement authority. Returns `refunds_owed`.
+- **Task 2b — atomic waitlist promotion** (`supabase/migrations/20260823190500_atomic_waitlist_promotion.sql`):
+  new SECURITY DEFINER RPC `promote_next_waitlist_player(p_session_id uuid) RETURNS uuid`. Row-locks the session
+  (`FOR UPDATE`), recounts active participants under the lock, promotes earliest waitlister (`joined_at ASC`,
+  `FOR UPDATE SKIP LOCKED`) only when active < capacity, guarded UPDATE on `status='waitlist'`, returns promoted
+  user id or NULL. DEVIATION from directive: no `active_count` increment because that column does not exist on
+  `sessions` anywhere in migration history — active count is always computed (matches join_session); lock+recount
+  gives the same serialized guarantee without forking the source of truth.
+- **Guard tests** (`src/test/sessions-cancel-waitlist-integrity.test.ts`): 18 static guards asserting both
+  migrations keep their invariants (fee gate, approved-only, idempotency guard, FOR UPDATE ordering, FIFO,
+  least-privilege grants, no direct money movement).
+
+**EVIDENCE:** `npx vitest run --project unit` = **2910 passed / 0 failed** (180 skipped DB-gated; includes all
+36 new/updated tests). `tsc --noEmit --pretty false` = baseline only (1 pre-existing TS2578 in
+admin.orders.$id.tsx — its @ts-expect-error is now stale because routeTree.gen.ts regenerated upstream at
+450b613 and already declares the route; NOT my file, left untouched). Staged exactly my 5 files;
+Claude's low-stock badge files and QA/version.json artifacts untouched.
+
+**OWNER ACTIONS:** apply the 2 migrations to Supabase (forward-only, owner-gated). Optionally wire
+`promote_next_waitlist_player` into cancelParticipation/leaveSession server paths as follow-up.
+
+**NEXT:** migrations apply on Publish pipeline; then B3.
+
