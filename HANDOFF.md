@@ -386,7 +386,7 @@ TestSprite live checkout E2E when a staging deploy exists.
 
 ## 2026-08-24 — ox-alpha Master Mission (match verify RPC, position balancer, club schema)
 
-**Shipped (commit pending push):**
+**Shipped (commit `3ad304f`, pushed to origin/main):**
 - **Task 1 — flex match opponent verification RPC** (`supabase/migrations/20260824160000_flex_match_deuce_and_verify.sql`):
   new enum `flex_deuce_format` (itf_standard/three_point/sudden_death) + result-level
   `result_deuce_format` snapshot + `super_tiebreak_points_a/b` pair-constrained columns; Honours XP reason
