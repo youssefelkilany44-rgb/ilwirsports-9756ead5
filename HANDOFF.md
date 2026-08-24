@@ -310,3 +310,40 @@ Claude's low-stock badge files and QA/version.json artifacts untouched.
 
 **NEXT:** migrations apply on Publish pipeline; then B3.
 
+## 2026-08-23 — ox-alpha Workstream B3 (wire RPC, TS baseline, club roles)
+
+**Shipped (commit pending push):**
+- **Task 1 — atomic waitlist promotion wired** (`src/lib/sessions.functions.ts`): both
+  `cancelParticipation` and `leaveSession` now call the `promote_next_waitlist_player`
+  RPC (migration 20260823190500) instead of the legacy JS count-then-update, which could
+  overbook capacity when two leaves raced. On promotion the player gets an in-app +
+  FCM push via the central `enqueueNotification` pipeline ("You're in! A spot opened up
+  for [title]…"), dedupe-keyed per session+user. Graceful fallback: a missing RPC
+  (PGRST202/42883/42704 — preview envs pre-migration) never fails the leave; unexpected
+  errors log a warning. `as never` casts until generated types pick up the migration.
+- **Guard tests** (`src/test/session-waitlist-wire.test.ts`, 12 tests): pin both call
+  sites to the RPC, forbid any JS waitlist-select-then-update revival, require the
+  wasJoined gate ordering, the graceful-degradation code list, and the notification.
+- **Task 2 — TS baseline eradicated** (`src/routes/admin.orders.$id.tsx`): removed the
+  stale `@ts-expect-error`; `routeTree.gen.ts` already declares `/admin/orders/$id`
+  since upstream commit 450b613. **`tsc --noEmit --pretty false` = 0 errors repo-wide**
+  (first fully-clean baseline).
+- **Task 3 — club ownership transfer audit: VERIFIED CLEAN, no changes needed.**
+  Migration 20260822020000's `transfer_club_ownership` SECURITY DEFINER RPC enforces:
+  owner-only gate (`_current_owner <> _caller` raises), self-transfer blocked,
+  new owner MUST be an existing club_members row (raises otherwise), previous owner is
+  demoted to role='admin', and an append-only `club_ownership_audit` row is written —
+  all in one transaction. Server fn (`clubs.functions.ts`) delegates to it with
+  uuid-validated input; manage route wires it behind a confirm dialog. All 7 invariant
+  checks pass.
+
+**EVIDENCE:** `npx vitest run --project unit` = **2931 passed / 0 failed** (180 skipped
+DB-gated). tsc = 0 errors. Staged only my files (sessions.functions.ts, admin.orders.$id.tsx,
+new guard test); QA/version.json artifacts untouched.
+
+**OWNER ACTIONS:** apply migration 20260823190500 to prod so the RPC exists there;
+until then promotion silently no-ops on leave (by design).
+
+**NEXT:** B4.
+
+

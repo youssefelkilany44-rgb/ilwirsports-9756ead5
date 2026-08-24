@@ -377,52 +377,48 @@ export const cancelParticipation = createServerFn({ method: "POST" })
       .eq("user_id", userId);
     if (updErr) throw new Error(updErr.message);
 
-    // If we vacated a real seat, try to promote the oldest waitlister.
+    // If we vacated a real seat, promote the oldest waitlister via the atomic
+    // RPC (migration 20260823190500): row-locks the session so concurrent
+    // cancels can never overbook capacity. Replaces the legacy JS
+    // count-then-update which raced under two simultaneous leaves.
     let promotedUserId: string | null = null;
     if (wasJoined) {
       const { data: sess } = await admin
         .from("sessions")
-        .select("capacity, title")
+        .select("title")
         .eq("id", data.sessionId)
         .maybeSingle();
-      const cap = sess?.capacity ?? null;
-      if (cap && cap > 0) {
-        const { count: takenCount } = await admin
-          .from("session_participants")
-          .select("user_id", { count: "exact", head: true })
-          .eq("session_id", data.sessionId)
-          .in("status", ["joined", "attended"]);
-        if (typeof takenCount === "number" && takenCount < cap) {
-          const { data: nextRow } = await admin
-            .from("session_participants")
-            .select("user_id, joined_at")
-            .eq("session_id", data.sessionId)
-            .eq("status", "waitlist")
-            .order("joined_at", { ascending: true, nullsFirst: false })
-            .limit(1)
-            .maybeSingle();
-          if (nextRow?.user_id) {
-            const { error: promErr } = await admin
-              .from("session_participants")
-              .update({ status: "joined" })
-              .eq("session_id", data.sessionId)
-              .eq("user_id", nextRow.user_id)
-              .eq("status", "waitlist"); // guard against race
-            if (!promErr) {
-              promotedUserId = nextRow.user_id;
-              try {
-                await admin.rpc("create_notification", {
-                  _user_id: nextRow.user_id,
-                  _type: "session_join",
-                  _title: "You moved off the waitlist",
-                  _body: sess?.title ?? "A spot opened up — you're in.",
-                  _link: `/sessions/${data.sessionId}`,
-                });
-              } catch {
-                /* notification is best-effort */
-              }
-            }
-          }
+      const { data: promotedId, error: promoErr } = await admin.rpc(
+        "promote_next_waitlist_player" as never,
+        { p_session_id: data.sessionId } as never,
+      );
+      if (promoErr) {
+        // Graceful fallback: preview environments may not have migration
+        // 20260823190500 applied yet. The leave itself already succeeded;
+        // promotion just stays pending until the migration lands.
+        const code = (promoErr as { code?: string }).code ?? "";
+        if (!["PGRST202", "42883", "42704"].includes(code)) {
+          console.warn(
+            "[cancelParticipation] waitlist promotion failed:",
+            promoErr.message,
+          );
+        }
+      } else if (typeof promotedId === "string") {
+        promotedUserId = promotedId;
+        try {
+          const { enqueueNotification } = await import("@/lib/notify.server");
+          await enqueueNotification({
+            userId: promotedId,
+            category: "session_reminder",
+            type: "waitlist_promoted",
+            title: "You're in!",
+            body: `A spot opened up for ${sess?.title ?? "the session"} — you've been promoted from the waitlist.`,
+            link: `/sessions/${data.sessionId}`,
+            dedupKey: `waitlist-promote:${data.sessionId}:${promotedId}`,
+            priority: 8,
+          });
+        } catch {
+          /* notification is best-effort */
         }
       }
     }
@@ -673,50 +669,40 @@ export const leaveSession = createServerFn({ method: "POST" })
     if (wasJoined) {
       const { data: sess } = await admin
         .from("sessions")
-        .select("capacity, title")
+        .select("title")
         .eq("id", data.id)
         .maybeSingle();
-      const cap = sess?.capacity ?? null;
-      if (cap && cap > 0) {
-        const { count: takenCount } = await admin
-          .from("session_participants")
-          .select("user_id", { count: "exact", head: true })
-          .eq("session_id", data.id)
-          .in("status", ["joined", "attended"]);
-        if (typeof takenCount === "number" && takenCount < cap) {
-          const { data: nextRow } = await admin
-            .from("session_participants")
-            .select("user_id")
-            .eq("session_id", data.id)
-            .eq("status", "waitlist")
-            .order("joined_at", { ascending: true, nullsFirst: false })
-            .limit(1)
-            .maybeSingle();
-          if (nextRow?.user_id) {
-            const { error: promErr } = await admin
-              .from("session_participants")
-              .update({ status: "joined" })
-              .eq("session_id", data.id)
-              .eq("user_id", nextRow.user_id)
-              .eq("status", "waitlist");
-            if (!promErr) {
-              promotedUserId = nextRow.user_id;
-              try {
-                await admin.rpc("enqueue_notification", {
-                  _user_id: nextRow.user_id,
-                  _category: "session_reminder",
-                  _type: "waitlist_promoted",
-                  _title: "You moved off the waitlist",
-                  _body: sess?.title ?? "A spot opened up — you're in.",
-                  _link: `/sessions/${data.id}`,
-                  _dedup_key: `waitlist-promote:${data.id}:${nextRow.user_id}`,
-                  _priority: 8,
-                });
-              } catch {
-                /* best-effort */
-              }
-            }
-          }
+      // Atomic RPC promotion (migration 20260823190500) — serialized on the
+      // session row so two concurrent leaves can never both fill one seat.
+      const { data: promotedId, error: promoErr } = await admin.rpc(
+        "promote_next_waitlist_player" as never,
+        { p_session_id: data.id } as never,
+      );
+      if (promoErr) {
+        // Graceful fallback for preview envs without the migration yet.
+        const code = (promoErr as { code?: string }).code ?? "";
+        if (!["PGRST202", "42883", "42704"].includes(code)) {
+          console.warn(
+            "[leaveSession] waitlist promotion failed:",
+            promoErr.message,
+          );
+        }
+      } else if (typeof promotedId === "string") {
+        promotedUserId = promotedId;
+        try {
+          const { enqueueNotification } = await import("@/lib/notify.server");
+          await enqueueNotification({
+            userId: promotedId,
+            category: "session_reminder",
+            type: "waitlist_promoted",
+            title: "You're in!",
+            body: `A spot opened up for ${sess?.title ?? "the session"} — you've been promoted from the waitlist.`,
+            link: `/sessions/${data.id}`,
+            dedupKey: `waitlist-promote:${data.id}:${promotedId}`,
+            priority: 8,
+          });
+        } catch {
+          /* best-effort */
         }
       }
     }

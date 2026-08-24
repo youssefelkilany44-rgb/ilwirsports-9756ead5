@@ -29,7 +29,6 @@ import {
   BadgeCheck,
 } from "lucide-react";
 
-// @ts-expect-error route not yet in generated routeTree (will auto-regenerate on dev server)
 export const Route = createFileRoute("/admin/orders/$id")({ component: OrderDetailPage });
 
 const STATUS_COLORS: Record<string, string> = {
