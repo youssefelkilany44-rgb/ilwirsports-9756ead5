@@ -537,3 +537,17 @@ Person JSON-LD founder node on all article graphs, GET `/api/crawler-health` liv
 (ads.txt / sitemap / thin-hub noindex / canonical origin), 60s tag-invalidating edge cache on
 anonymous `listNearbySessions`. Gates: vitest unit **3141 passed / 0 failed**, tsc
 **0 errors**. No migrations this mission. Full detail: worktree `HANDOFF.md`.
+
+---
+
+## SESSION LEDGER APPEND — 2026-08-24 ox-alpha (Admin Analytics + Club Challenges + Build Fix)
+
+Worktree `_codex_work/join-hotfix`, branch `main`. Shipped: real admin telemetry dashboard
+(`admin-analytics.functions.ts` + MissionControlTelemetry — DAU/MAU, onboarding, cart
+drop-off, RSVP conversion, QR failures, flex disputes; all live aggregates, zero stubs),
+Club-vs-Club challenge fixtures (migration 20260824200000: home/away_club_id + CHECK +
+side-assign trigger; owner/admin-gated creation; crest-vs-crest session header), cross-env
+build fix in package.json. League Season 1 flow audited clean (divisions E/A/B/C/V seeded at
+league create, entry fee editable until active, activation via status). Gates: vitest unit
+**3165 passed / 0 failed**, tsc **0 errors**, `npm run build` **exit 0**. Full detail:
+worktree HANDOFF.md. Owner must apply migration 20260824200000 + regen types.

@@ -11,6 +11,7 @@ import { PrayerContextPanel } from "@/components/sessions/PrayerContextPanel";
 import { PlayerPrayerCard } from "@/components/sessions/PlayerPrayerCard";
 import { PrayerAwareCallout } from "@/components/sessions/PrayerAwareCallout";
 import { GoldenHeroStrip } from "@/components/sessions/GoldenHeroStrip";
+import { ClubFixtureHeader } from "@/components/sessions/ClubFixtureHeader";
 
 import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
 import { getRosterReliability } from "@/lib/session-attendance.functions";
@@ -1026,6 +1027,10 @@ function SessionDetailPageInner() {
           canScanIn={!!myPart && s.status !== "cancelled" && !isPastSession}
         />
       )}
+
+      <ClubFixtureHeader
+        fixture={(data as any)?.club_fixture ?? null}
+      />
 
       {justLeft ? (
         <section className="px-5 pt-4" data-testid="left-session-banner">

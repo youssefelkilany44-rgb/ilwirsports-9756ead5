@@ -531,3 +531,43 @@ point uptime monitoring at `/api/crawler-health` if desired.
 
 **OWNER ACTIONS:** none new. Optionally fix `npm run build` script for Windows shells
 (e.g. use cross-env), and review TestSprite blocked/failed items when next deployed.
+
+## 2026-08-24 — ox-alpha Admin Analytics + Club-vs-Club + Windows Build Fix
+
+**Shipped (commit pending, this session):**
+- **Task 1 — real telemetry dashboard** (`src/lib/admin-analytics.functions.ts` NEW,
+  `src/components/admin/MissionControlTelemetry.tsx` NEW, mounted in `admin.analytics.tsx`):
+  `getMissionControlTelemetry` admin-gated server fn (user_roles check + unauthorized-attempt
+  audit, same convention as admin-truth) computing LIVE aggregates: DAU/MAU (distinct user_id
+  over analytics_events windows), onboarding completion (profiles.onboarded ÷ created),
+  cart drop-offs ('cart_add' users with no orders row — anonymous carts excluded honestly,
+  never guessed), RSVP→attended conversion (+advisory join taps), QR check-in failure rate
+  (session_qr_scan_attempts success=false), flex disputes (flex_match_results status).
+  Zero stubs: any failed source renders an explicit ERROR tile with its message, never a fake 0.
+- **Admin route audit:** all sidebar + contextual /admin/* links resolve to real route files
+  (72 nav entries + 16 contextual links checked mechanically) — zero dead links found.
+- **Task 2 — Club-vs-Club challenge fixtures** (migration `20260824200000_club_vs_club_fixtures.sql`,
+  `sessions.functions.ts`, `ClubFixtureHeader.tsx` NEW, wired into `sessions.$sessionId.tsx`):
+  nullable home_club_id/away_club_id FK columns with both-or-neither CHECK; self-challenge +
+  unknown-club rejected via assert_club_fixture; creation gated to owner/admin of one of the
+  clubs; fixture stamped post-RPC fail-closed (cancel on partial stamp); trg_assign_club_side
+  trigger auto-assigns every joiner to home/away/neutral via session_participant_sides;
+  getSessionDetail hydrates club_fixture {crests, names, side map}; header renders
+  `[ Crest A ] vs [ Crest B ]` with crest→initials fallback. Migrations owner-gated.
+- **Task 3 — cross-env build fix** (`package.json`): build + build:dev now use
+  `cross-env NODE_OPTIONS=...`; devDependency cross-env@10 added. `npm run build` now works
+  identically on Windows cmd.exe and POSIX CI.
+- **Task 4 — league Season 1 verification (audit only):** admin.leagues.$leagueId already
+  supports create season (createFlexSeason), RM entry fee editing (locked once active),
+  status activation draft→open→active, close→playoffs; divisions E/A/B/C/V seeded at league
+  create from DEFAULT_DIVISIONS. No gaps found; nothing changed.
+- **Guard tests:** `src/test/admin-telemetry-club-fixtures.test.ts` (23 tests).
+
+**EVIDENCE:** vitest unit **3165 passed / 0 failed** (+24). tsc --noEmit **0 errors**.
+`npm run build` exit 0 (cross-env path verified end-to-end).
+
+**OWNER ACTIONS:** apply migration 20260824200000; regenerate Supabase types after apply
+(sessions Row gains home_club_id/away_club_id; new table session_participant_sides);
+then Publish.
+
+**NEXT:** optional UI for creating challenges from club console; roster side grouping.

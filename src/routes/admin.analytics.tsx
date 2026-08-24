@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UsersEngagementAnalytics } from "@/components/admin/UsersEngagementAnalytics";
+import { MissionControlTelemetry } from "@/components/admin/MissionControlTelemetry";
 import {
   isAnalyticsDebugEnabled,
   setAnalyticsDebugEnabled,
@@ -421,6 +422,8 @@ function AdminAnalyticsPage() {
         </span>
       </div>
       <AccountsTruthCards from={filterFrom} to={filterTo} />
+
+      <MissionControlTelemetry />
 
       <header className="flex items-start justify-between gap-3">
         <div>

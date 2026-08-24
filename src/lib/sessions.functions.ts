@@ -103,6 +103,9 @@ const SessionInput = z.object({
     )
     .optional()
     .nullable(),
+  // ── Club-vs-Club challenge fixture (both sides or neither) ──────────────
+  home_club_id: z.string().uuid().optional().nullable(),
+  away_club_id: z.string().uuid().optional().nullable(),
 });
 
 export const createSession = createServerFn({ method: "POST" })
@@ -168,6 +171,43 @@ export const createSession = createServerFn({ method: "POST" })
         throw e;
       }
     }
+    // ── Club-vs-Club fixture validation (before any write) ─────────────────
+    // Both sides or neither; never self-challenge. The creator must be
+    // owner/admin of at least ONE of the two clubs.
+    const homeClubId = cleaned.home_club_id ?? null;
+    const awayClubId = cleaned.away_club_id ?? null;
+    let isChallenge = false;
+    if (homeClubId || awayClubId) {
+      if (!homeClubId || !awayClubId) {
+        throw new Error("A club challenge needs BOTH home_club_id and away_club_id.");
+      }
+      if (homeClubId === awayClubId) {
+        throw new Error("A club cannot challenge itself.");
+      }
+      const { data: myMemberships, error: mmErr } = await supabase
+        .from("club_members")
+        .select("club_id, role")
+        .eq("user_id", userId)
+        .in("role", ["owner", "admin"]);
+      if (mmErr) throw new Error(mmErr.message);
+      const managed = new Set(((myMemberships ?? []) as any[]).map((m) => m.club_id));
+      if (!managed.has(homeClubId) && !managed.has(awayClubId)) {
+        throw new Error(
+          "Only an owner or admin of one of the two clubs can create the challenge.",
+        );
+      }
+      // Verify both clubs exist and capture names for the title fallback.
+      const { data: clubsRows, error: clubsErr } = await supabase
+        .from("clubs")
+        .select("id, name")
+        .in("id", [homeClubId, awayClubId]);
+      if (clubsErr) throw new Error(clubsErr.message);
+      if (((clubsRows ?? []) as any[]).length !== 2) {
+        throw new Error("Unknown club in challenge fixture.");
+      }
+      isChallenge = true;
+    }
+
     // Required integrity write: session row + host participant row commit in
     // one database transaction. If host seating fails, the session insert is
     // rolled back by the RPC and no hostless session is returned as success.
@@ -188,7 +228,7 @@ export const createSession = createServerFn({ method: "POST" })
         _capacity: cleaned.capacity,
         _fee_cents: cleaned.fee_cents,
         _currency: cleaned.currency,
-        _visibility: cleaned.visibility,
+        _visibility: isChallenge ? "public" : cleaned.visibility,
         _access: cleaned.access,
         _min_skill: cleaned.min_skill ?? null,
         _recurrence_rule: cleaned.recurrence_rule ?? null,
@@ -205,6 +245,24 @@ export const createSession = createServerFn({ method: "POST" })
     )) as { data: any; error: any };
     if (error) throw new Error(error.message);
     if (!row?.id) throw new Error("Session creation failed before host seating completed");
+
+    // Stamp the fixture columns after the RPC (the RPC's fixed signature
+    // doesn't carry club sides). The DB CHECK enforces both-or-neither, so a
+    // partial write can never persist. The host's own side row is written by
+    // the trg_assign_club_side trigger from the RPC's participant insert.
+    if (isChallenge && homeClubId && awayClubId) {
+      const { error: fxErr } = await supabase
+        .from("sessions")
+        .update({ home_club_id: homeClubId, away_club_id: awayClubId } as never)
+        .eq("id", row.id);
+      if (fxErr) {
+        // Fail-closed: a half-stamped fixture must not masquerade as a
+        // challenge. Cancel the just-created session rather than leave an
+        // ambiguous fixture live.
+        await supabase.from("sessions").update({ status: "cancelled" } as never).eq("id", row.id);
+        throw new Error("Challenge fixture stamping failed: " + fxErr.message);
+      }
+    }
 
     // Seed the session group chat with a system welcome (non-critical).
     const { error: welcomeErr } = await supabase.from("session_chat_messages").insert({
@@ -1294,6 +1352,50 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       }
       if (!session) return { session: null, participants: [], host: null, error: "NOT_FOUND" };
 
+      // ── Club-vs-Club fixture hydration ─────────────────────────────────
+      // Challenge sessions carry home/away clubs; resolve crests + names and
+      // each participant's side so the header can render Crest A vs Crest B
+      // and the roster can group by side.
+      let club_fixture: {
+        home: { id: string; name: string; logo_url: string | null } | null;
+        away: { id: string; name: string; logo_url: string | null } | null;
+        sides: Record<string, "home" | "away" | "neutral"> | null;
+      } | null = null;
+      {
+        const sAny = session as any;
+        if (sAny.home_club_id && sAny.away_club_id) {
+          try {
+            const { data: clubsRows } = await supabase
+              .from("clubs")
+              .select("id, name, logo_url")
+              .in("id", [sAny.home_club_id, sAny.away_club_id]);
+            const byId = new Map(((clubsRows ?? []) as any[]).map((c) => [c.id, c]));
+            const mk = (id: string) => {
+              const c = byId.get(id);
+              return c ? { id: c.id, name: c.name, logo_url: (c.logo_url as string) ?? null } : null;
+            };
+            const { data: sideRows } = await supabase
+              .from("session_participant_sides")
+              .select("user_id, side")
+              .eq("session_id", data.id);
+            let sides: Record<string, "home" | "away" | "neutral"> | null = null;
+            if (sideRows) {
+              sides = {};
+              for (const r of sideRows as any[]) sides[r.user_id] = r.side;
+            }
+            club_fixture = {
+              home: mk(sAny.home_club_id),
+              away: mk(sAny.away_club_id),
+              sides,
+            };
+          } catch (fxErr) {
+            log("warn", "club fixture hydration failed", {
+              message: (fxErr as Error)?.message,
+            });
+          }
+        }
+      }
+
       // Derive a display-friendly city: prefer the joined venues.city, then
       // parse the first token of venue_address, else fall back to venue_name.
       // The sessions table no longer stores venue_city — this keeps UIs stable.
@@ -1427,6 +1529,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         favorite_count: number;
         recent_session_count: number;
       } | null = null;
+
       try {
         const { attachVenueBadges } = await import("@/lib/venue-badge.server");
         const [withBadge] = await attachVenueBadges(supabase, [session as any]);
@@ -1484,6 +1587,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         },
         participants,
         host: hostError ? null : host,
+        club_fixture,
       };
     } catch (err: any) {
       log("error", "unhandled", { message: err?.message ?? String(err), name: err?.name });
