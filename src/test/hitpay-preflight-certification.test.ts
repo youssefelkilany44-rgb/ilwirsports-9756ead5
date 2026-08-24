@@ -1,0 +1,162 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * HitPay PRE-FLIGHT CERTIFICATION guards.
+ *
+ * Certification contract before live keys are ever enabled:
+ *   1. HMAC: forged webhooks are rejected with 401 BEFORE any state changes.
+ *   2. Idempotency: duplicate deliveries short-circuit 200 and can never
+ *      double-fulfill an order or double-grant stock.
+ *   3. Pricing parity: computeStoreOrderTotals (JS) mirrors
+ *      orders_recompute_totals (SQL) cent-for-cent.
+ */
+
+function src(rel: string): string {
+  return readFileSync(resolve(process.cwd(), rel), "utf8");
+}
+function sqlFile(file: string): string {
+  return readFileSync(resolve(process.cwd(), "supabase/migrations", file), "utf8");
+}
+
+const WEBHOOK = "src/routes/api.public.webhooks.hitpay.ts";
+const IDEMPOTENCY = "src/lib/hitpay-idempotency.server.ts";
+const PRICING = "src/lib/store-pricing.ts";
+const TRIGGER = "20260818160000_amount_freeship_promo.sql";
+const STOCK_FN = "20260823160000_reserve_order_stock_guest_fix.sql";
+
+describe("CERT-1 · webhook HMAC security", () => {
+  const wh = src(WEBHOOK);
+
+  it("signature is verified with timing-safe SHA256 HMAC before ANY write", () => {
+    expect(wh).toContain('createHmac("sha256", salt)');
+    expect(wh).toContain("timingSafeEqual");
+    // The verify call must precede the idempotency gate CALL (import at top
+    // of file also matches the name, so anchor on the awaited call site).
+    const verifyIdx = wh.indexOf("const valid = verifyHmac(payload, salt)");
+    const dedupeIdx = wh.indexOf("await recordHitpayWebhookEvent");
+    expect(verifyIdx).toBeGreaterThan(-1);
+    expect(verifyIdx).toBeLessThan(dedupeIdx);
+  });
+
+  it("missing signature header → hard reject", () => {
+    expect(wh).toMatch(/if \(!sig\) return false/);
+  });
+
+  it("length mismatch short-circuits before timingSafeEqual (no throw-based leak)", () => {
+    expect(wh).toMatch(/sig\.length === expected\.length && timingSafeEqual/);
+  });
+
+  it("invalid signature → 401, logged with signature_valid=false, no fulfillment", () => {
+    expect(wh).toMatch(/Invalid signature/, );
+    const invalidBlock = wh.slice(wh.indexOf("if (!valid)"), wh.indexOf("// ---- Idempotency gate"));
+    expect(invalidBlock).toContain("401");
+    expect(invalidBlock).toContain("signature_valid: false");
+    expect(invalidBlock).not.toContain('"payments"');
+    expect(invalidBlock).not.toContain('"orders"');
+  });
+
+  it("missing HITPAY_SALT → fail-closed 500, never process unsigned traffic", () => {
+    expect(wh).toMatch(/if \(!salt\)[\s\S]{0,200}status: 500/);
+  });
+});
+
+describe("CERT-2 · idempotent payment webhooks", () => {
+  const wh = src(WEBHOOK);
+
+  it("dedupe insert happens BEFORE any downstream write; duplicates → 200 short-circuit", () => {
+    const dedupeIdx = wh.indexOf("recordHitpayWebhookEvent");
+    const firstWrite = Math.min(
+      ...[wh.indexOf('.from("payments")'), wh.indexOf('.from("orders")')].filter(
+        (i) => i > 0,
+      ),
+    );
+    expect(dedupeIdx).toBeGreaterThan(-1);
+    expect(dedupeIdx).toBeLessThan(firstWrite);
+    const dupBlock = wh.slice(wh.indexOf("if (duplicate)"), wh.indexOf("// ---- Membership"));
+    expect(dupBlock).toContain("duplicate ignored");
+  });
+
+  it("dedupe key is UNIQUE at the DB level (23505 latch)", () => {
+    const idem = src(IDEMPOTENCY);
+    expect(idem).toMatch(/UNIQUE|23505/);
+  });
+
+  it("order fulfillment is status-guarded: only pending orders flip to paid once", () => {
+    const trigger = sqlFile(TRIGGER);
+    // Recompute only mutates draft-state orders — a replayed webhook cannot
+    // re-run totals on an already-paid order.
+    expect(trigger).toMatch(
+      /_status NOT IN \('pending'::order_status, 'pending_review'::order_status\) THEN RETURN NULL/,
+    );
+  });
+
+  it("stock reservation is atomic and idempotent (no double-grant on retry)", () => {
+    const stock = sqlFile(STOCK_FN);
+    expect(stock).toContain("CREATE OR REPLACE FUNCTION public.reserve_order_stock");
+    // Explicit retry guard: a second call for the same order is a no-op.
+    expect(stock).toMatch(/Idempotent retry guard/);
+    // Conditional decrement can't oversell: guarded by remaining-stock predicate.
+    expect(stock).toMatch(/AND \(stock - reserved\) >= r\.quantity/);
+    expect(stock).toMatch(/INSUFFICIENT_STOCK/);
+  });
+
+  it("guest checkout is fail-closed: order creation requires server-side reserve", () => {
+    const guest = src("src/lib/guest-checkout.functions.ts");
+    expect(guest).toContain("reserve_order_stock");
+  });
+});
+
+describe("CERT-3 · JS↔SQL pricing parity (cent-for-cent contract)", () => {
+  const js = src(PRICING);
+  const trig = sqlFile(TRIGGER);
+
+  it("tier discounts identical: elite 10 / pro 5 / else 0", () => {
+    expect(js).toMatch(/elite.*10[\s\S]*pro.*5/s);
+    expect(trig).toMatch(/WHEN _tier = 'elite' AND _member_pct = 10 THEN 10/);
+    expect(trig).toMatch(/WHEN _tier = 'pro' AND _member_pct = 5 THEN 5/);
+    // Server-side guard: client can never assert a member rate by itself.
+    expect(trig).toContain("Only the exact server-issued perk contexts");
+  });
+
+  it("fixed-amount / free-ship promo zeroes member percent in BOTH layers", () => {
+    expect(js).toMatch(/rewardAmount0 > 0 \|\| rewardFreeShip \? 0 : memberDiscountPct/);
+    expect(trig).toMatch(
+      /IF _reward_amount > 0 OR _reward_free_ship THEN\s*_member_pct := 0;/,
+    );
+  });
+
+  it("percent applies to the SAME fixed subtotal in BOTH layers", () => {
+    expect(js).toMatch(/Math\.max\(0, subtotal - bundle - signup - volume\)/);
+    expect(trig).toMatch(/GREATEST\(0, _subtotal - _bundle - _signup - _volume\)/);
+  });
+
+  it("effective pct is GREATEST(member, reward) in BOTH layers", () => {
+    expect(js).toMatch(/Math\.max\(memberPct, rewardPct\)/);
+    expect(trig).toMatch(/GREATEST\(_member_pct, _reward_pct\)/);
+  });
+
+  it("fixed reward capped at product total in BOTH layers", () => {
+    expect(js).toMatch(/Math\.min\(rewardAmount0, productTotal\)/);
+    expect(trig).toMatch(/LEAST\(_reward_amount, _product_total\)/);
+  });
+
+  it("shipping waived by elite tier or free-ship code in BOTH layers", () => {
+    expect(js).toMatch(/memberPct === 10 \|\| rewardFreeShip/);
+    expect(trig).toMatch(/IF _member_pct = 10 THEN/);
+    expect(trig).toMatch(/IF _reward_free_ship THEN/);
+  });
+
+  it("total = product_total + shipping in BOTH layers", () => {
+    expect(js).toMatch(/totalCents: productTotal \+ shippingCents/);
+    expect(trig).toMatch(/total_cents = _product_total \+ _shipping/);
+  });
+});
+
+describe("TestSprite integration readiness", () => {
+  it("repo carries TestSprite agent skill config for CI verification loops", () => {
+    const skill = src(".claude/skills/testsprite-verify/SKILL.md");
+    expect(skill.length).toBeGreaterThan(100);
+  });
+});

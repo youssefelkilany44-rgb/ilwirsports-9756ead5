@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Compass, Navigation, MapPin } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { milestoneHaptic } from "@/lib/haptics";
 import { compassLabel16, formatQiblaDeg, isValidCoord, qiblaBearingDeg } from "@/lib/qibla";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +61,16 @@ export function QiblaCompass({
   // north; the marker (fixed at `bearing` on the dial) then points at the Qibla.
   const dialRotation = live ? -(heading as number) : 0;
   const aligned = live && bearing != null && angleDelta(bearing, heading as number) <= 6;
+
+  // Alignment celebration: a single respectful pulse the moment the phone
+  // finds the Qibla (edge-triggered, not per-frame — re-fires only after the
+  // user drifts out of alignment and returns). Honors the global haptic
+  // enable flag + cooldown in @/lib/haptics.
+  const wasAligned = useRef(false);
+  useEffect(() => {
+    if (aligned && !wasAligned.current) milestoneHaptic([10, 60, 10]);
+    wasAligned.current = aligned;
+  }, [aligned]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;

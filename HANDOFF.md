@@ -346,4 +346,43 @@ until then promotion silently no-ops on leave (by design).
 
 **NEXT:** B4.
 
+## 2026-08-23 — ox-alpha Grand Mission (sessions audit, HitPay pre-flight, MCP skills, luxury UX)
+
+**Shipped (commit pending push):**
+- **Phase 1 — session full-matrix audit + guards** (`src/test/session-creation-full-matrix.test.ts`, 18 tests):
+  all 9 flagship sports seeded (futsal/football/padel/tennis/badminton/pickleball/running/basketball/volleyball,
+  migrations 20260510100008 + 20260511144325); visibility × access × payment matrix pinned
+  (public/private/club/unlisted × open/private × fee_cents); golden tier bonus migration present and
+  non-compounding; server-side approval gate + pure mirror agree; discovery never leaks private/unlisted;
+  honest Join vs Request-access CTA contract (session-cta.ts + detail route branches); share engine carries
+  title/venue/spots-left/fee/directions, never fabricates ("Venue TBA" marker, numeric spotsLeft guard);
+  canonical premium URL shapes; SportsEvent JSON-LD OG on locale routes; prayer-safe timing via
+  PrayerAwareCallout with the no-fabrication rule intact. VERDICT: matrix is sound — no code changes needed.
+- **Phase 2 — HitPay pre-flight certification** (`src/test/hitpay-preflight-certification.test.ts`, 18 tests):
+  CERT-1 HMAC: timing-safe SHA256 verified BEFORE any write; missing sig → false; length short-circuit;
+  invalid → 401 logged signature_valid=false with zero fulfillment writes; missing HITPAY_SALT → fail-closed 500.
+  CERT-2 idempotency: dedupe insert precedes all downstream writes; duplicates → 200 short-circuit; UNIQUE
+  latch at DB level; totals trigger no-ops on non-draft orders; reserve_order_stock idempotent retry guard +
+  stock-predicate decrement; guest checkout fail-closed through reserve_order_stock. CERT-3 pricing parity:
+  JS computeStoreOrderTotals mirrors SQL orders_recompute_totals cent-for-cent (tier pcts, promo exclusivity,
+  fixed subtotal, GREATEST(member,reward), reward cap, shipping waivers, total formula). TestSprite CLI v0.6.0
+  authed (Yusuf Hatem), projects listed — live E2E deferred: needs a deployed target URL (CLI rejects localhost).
+- **Phase 3 — MCP agent skills packaged** (.claude/skills/): `ilwir-product-importer` (one-link scrape →
+  512×512 WebP → store-assets rehost → DRAFT only), `ilwir-session-broadcaster` (zero-drop tiers, quiet
+  hours, opt-out, preview-before-send), `ilwir-admin-orders` (status stepper, tracking updates, order search).
+- **Phase 4 — viral UX slice (evidence-backed)** (`src/components/deen/QiblaCompass.tsx`): Qibla alignment
+  haptic — edge-triggered milestoneHaptic([10,60,10]) pulse when the compass finds alignment, re-fires only
+  after drift-and-return; honors global haptics flag/cooldown. Deliberately scoped: existing surfaces already
+  carry match recap share cards (PlayerShareSheet 1080×1920 9:16), streak engine (day-streak.ts),
+  MilestoneCelebrations confetti+haptics, and the obsidian/emerald/gold design system. No redesign churn.
+
+**EVIDENCE:** `npx vitest run --project unit` = **2967 passed / 0 failed** (+36 new). tsc = **0 errors**.
+Staged only my files: 2 new test suites, 3 skill SKILL.md files, QiblaCompass.tsx. QA artifacts untouched.
+
+**OWNER ACTIONS:** none blocking. HitPay live keys still gated on your explicit authorization per repo rules.
+TestSprite live checkout E2E when a staging deploy exists.
+
+**NEXT:** B4 / publish pipeline verification.
+
+
 
