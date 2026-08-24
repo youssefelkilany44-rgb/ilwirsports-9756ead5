@@ -23,6 +23,7 @@ export const Route = createFileRoute("/blog/$slug")({
           slug: params.slug,
           sport_slug: article.sport_slug ?? null,
           country_code: article.country_code ?? null,
+          city: article.city ?? null,
           limit: 6,
         },
       }),

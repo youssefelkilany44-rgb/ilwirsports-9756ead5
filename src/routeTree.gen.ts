@@ -154,6 +154,7 @@ import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as AuthorsSlugRouteImport } from './routes/authors.$slug'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AskIlwirConnectRouteImport } from './routes/ask-ilwir.connect'
+import { Route as ApiCrawlerHealthRouteImport } from './routes/api.crawler-health'
 import { Route as AdminXpAuditRouteImport } from './routes/admin.xp-audit'
 import { Route as AdminWishlistAlertsPreviewRouteImport } from './routes/admin.wishlist-alerts-preview'
 import { Route as AdminWebhookLogsRouteImport } from './routes/admin.webhook-logs'
@@ -1126,6 +1127,11 @@ const AskIlwirConnectRoute = AskIlwirConnectRouteImport.update({
   id: '/connect',
   path: '/connect',
   getParentRoute: () => AskIlwirRoute,
+} as any)
+const ApiCrawlerHealthRoute = ApiCrawlerHealthRouteImport.update({
+  id: '/api/crawler-health',
+  path: '/api/crawler-health',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AdminXpAuditRoute = AdminXpAuditRouteImport.update({
   id: '/xp-audit',
@@ -2520,6 +2526,7 @@ export interface FileRoutesByFullPath {
   '/admin/webhook-logs': typeof AdminWebhookLogsRoute
   '/admin/wishlist-alerts-preview': typeof AdminWishlistAlertsPreviewRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
+  '/api/crawler-health': typeof ApiCrawlerHealthRoute
   '/ask-ilwir/connect': typeof AskIlwirConnectRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
@@ -2895,6 +2902,7 @@ export interface FileRoutesByTo {
   '/admin/webhook-logs': typeof AdminWebhookLogsRoute
   '/admin/wishlist-alerts-preview': typeof AdminWishlistAlertsPreviewRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
+  '/api/crawler-health': typeof ApiCrawlerHealthRoute
   '/ask-ilwir/connect': typeof AskIlwirConnectRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
@@ -3274,6 +3282,7 @@ export interface FileRoutesById {
   '/admin/webhook-logs': typeof AdminWebhookLogsRoute
   '/admin/wishlist-alerts-preview': typeof AdminWishlistAlertsPreviewRoute
   '/admin/xp-audit': typeof AdminXpAuditRoute
+  '/api/crawler-health': typeof ApiCrawlerHealthRoute
   '/ask-ilwir/connect': typeof AskIlwirConnectRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/authors/$slug': typeof AuthorsSlugRoute
@@ -3655,6 +3664,7 @@ export interface FileRouteTypes {
     | '/admin/webhook-logs'
     | '/admin/wishlist-alerts-preview'
     | '/admin/xp-audit'
+    | '/api/crawler-health'
     | '/ask-ilwir/connect'
     | '/auth/callback'
     | '/authors/$slug'
@@ -4030,6 +4040,7 @@ export interface FileRouteTypes {
     | '/admin/webhook-logs'
     | '/admin/wishlist-alerts-preview'
     | '/admin/xp-audit'
+    | '/api/crawler-health'
     | '/ask-ilwir/connect'
     | '/auth/callback'
     | '/authors/$slug'
@@ -4408,6 +4419,7 @@ export interface FileRouteTypes {
     | '/admin/webhook-logs'
     | '/admin/wishlist-alerts-preview'
     | '/admin/xp-audit'
+    | '/api/crawler-health'
     | '/ask-ilwir/connect'
     | '/auth/callback'
     | '/authors/$slug'
@@ -4705,6 +4717,7 @@ export interface RootRouteChildren {
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  ApiCrawlerHealthRoute: typeof ApiCrawlerHealthRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthorsSlugRoute: typeof AuthorsSlugRoute
   BlogSlugRoute: typeof BlogSlugRoute
@@ -5852,6 +5865,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/ask-ilwir/connect'
       preLoaderRoute: typeof AskIlwirConnectRouteImport
       parentRoute: typeof AskIlwirRoute
+    }
+    '/api/crawler-health': {
+      id: '/api/crawler-health'
+      path: '/api/crawler-health'
+      fullPath: '/api/crawler-health'
+      preLoaderRoute: typeof ApiCrawlerHealthRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/admin/xp-audit': {
       id: '/admin/xp-audit'
@@ -8203,6 +8223,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownAssetlinksDotjsonRoute: DotwellKnownAssetlinksDotjsonRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  ApiCrawlerHealthRoute: ApiCrawlerHealthRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthorsSlugRoute: AuthorsSlugRoute,
   BlogSlugRoute: BlogSlugRoute,
@@ -8343,13 +8364,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

@@ -472,3 +472,36 @@ the temporary untyped casts.
 
 
 
+
+## 2026-08-24 — ox-alpha SEO/Crawler Mission (article clusters, crawler health, edge cache)
+
+**Shipped (commit pending, this session):**
+- **Task 1 — dynamic article clusters + founder byline** (`src/lib/admin-articles.functions.ts`,
+  `src/lib/seo-jsonld.ts`, `src/routes/blog.$slug.tsx`): `getRelatedArticles` now climbs a
+  4-rung locality ladder (sport×city → sport×country → sport → top recent national guides),
+  deduped by slug, city param wired from blog route. Public article response carries
+  `author_byline` ("Yusuf Kilany") + `author_title` ("Founder, ILWIR Sports").
+  `buildFounderPersonNode()` injects a Person JSON-LD entity (`/#founder`) into every
+  non-editorial article graph so the Article→Person→Organization chain terminates at real
+  founder credentials (E-E-A-T).
+- **Task 2 — crawler health diagnostic** (`src/lib/crawler-health.functions.ts`,
+  `src/routes/api.crawler-health.ts`, tests in `crawler-health-diagnostic.test.ts`, 18):
+  GET /api/crawler-health runs live checks — (a) ads.txt text/plain with DIRECT records,
+  (b) sitemap children same-origin/no broken slugs, (c) thin city hub noindex,follow policy,
+  (d) canonical URLs match APP_ORIGIN. Read-only JSON, 200/503 by health, no user data.
+- **Task 3 — edge cache shield** (`src/lib/edge-cache.ts`, wiring in
+  `sessions.functions.ts`, tests in `edge-cache-shield.test.ts`, 8): 60s-TTL in-memory
+  tag-invalidating LRU (200 entries) on the anonymous, cursor-less `listNearbySessions`
+  hot path. DEVIATION NOTE: directive named `listPublicSessions`/`listPublicClubs`; neither
+  exists in the codebase — `listNearbySessions` is the actual public discovery read, and
+  `listClubs` is per-user membership-scoped (never anonymously cacheable). Invalidated on
+  session create / cancel / join / leave.
+- Route tree regenerated for `/api/crawler-health`.
+
+**EVIDENCE:** `npx vitest run --project unit` = **3141 passed / 0 failed** (+87 over last
+check-out). `./node_modules/.bin/tsc --noEmit` = **0 errors**.
+
+**OWNER ACTIONS:** none new (no migrations this mission). Publish deploys the endpoint;
+point uptime monitoring at `/api/crawler-health` if desired.
+
+**NEXT:** owner applies pending 20260824 migrations from prior missions; UI work as directed.

@@ -784,7 +784,20 @@ export const getPublicArticle = createServerFn({ method: "GET" })
       .in("status", ["published", "scheduled"])
       .lte("published_at", nowIso)
       .maybeSingle();
-    return row;
+
+    // Founder byline contract (SEO E-E-A-T): every public article carries an
+    // explicit author identity. The founder byline links the Person JSON-LD
+    // node back to Yusuf's credentials; editorial/other authors keep their own
+    // name with the standard editor title.
+    const FOUNDER_NAME = "Yusuf Kilany";
+    const authorName = String((row as any)?.author_name ?? "").trim();
+    const isFounder = !authorName || authorName === FOUNDER_NAME;
+    const author_byline = isFounder ? FOUNDER_NAME : authorName;
+    const author_title = isFounder
+      ? "Founder, ILWIR Sports"
+      : "Editor, ILWIR Sports";
+
+    return row ? { ...row, author_byline, author_title } : null;
   });
 
 export const getRelatedArticles = createServerFn({ method: "GET" })
@@ -794,22 +807,78 @@ export const getRelatedArticles = createServerFn({ method: "GET" })
         slug: z.string().min(1),
         sport_slug: z.string().nullable().optional(),
         country_code: z.string().nullable().optional(),
+        city: z.string().nullable().optional(),
         limit: z.number().int().min(1).max(12).default(6),
       })
       .parse(d),
   )
   .handler(async ({ data }) => {
     const nowIso = new Date().toISOString();
-    let q = supabaseAdmin
-      .from("articles")
-      .select("slug, title, excerpt, hero_url, sport_slug, country_code, city, published_at")
-      .neq("slug", data.slug)
-      .in("status", ["published", "scheduled"])
-      .lte("published_at", nowIso)
-      .order("published_at", { ascending: false })
-      .limit(data.limit);
-    if (data.sport_slug) q = q.eq("sport_slug", data.sport_slug);
-    else if (data.country_code) q = q.eq("country_code", data.country_code);
-    const { data: rows } = await q;
-    return rows ?? [];
+    const base = () =>
+      supabaseAdmin
+        .from("articles")
+        .select("slug, title, excerpt, hero_url, sport_slug, country_code, city, published_at")
+        .neq("slug", data.slug)
+        .in("status", ["published", "scheduled"])
+        .lte("published_at", nowIso)
+        .order("published_at", { ascending: false })
+        .limit(data.limit);
+
+    /**
+     * Dynamic cluster ladder — tightest locality first:
+     *   1. sport + city      (same game, same neighbourhood)
+     *   2. sport + country   (same game, same country)
+     *   3. sport only        (same game, national)
+     *   4. fallback          (top-rated recent national guides)
+     * Each rung tops the list up to `limit`; deduped by slug so a guide never
+     * appears twice.
+     */
+    const seen = new Set<string>([data.slug]);
+    const related: Array<{
+      slug: string;
+      title: string;
+      excerpt: string | null;
+      hero_url: string | null;
+      sport_slug: string | null;
+      country_code: string | null;
+      city: string | null;
+      published_at: string | null;
+    }> = [];
+
+    const take = (rows: Array<Record<string, unknown>> | null) => {
+      for (const row of rows ?? []) {
+        if (related.length >= data.limit) break;
+        const slug = String(row.slug ?? "");
+        if (!slug || seen.has(slug)) continue;
+        seen.add(slug);
+        related.push(row as (typeof related)[number]);
+      }
+    };
+
+    // Rung 1 — sport × city cluster.
+    if (data.sport_slug && data.city) {
+      const { data: rows } = await base()
+        .eq("sport_slug", data.sport_slug)
+        .eq("city", data.city);
+      take(rows);
+    }
+    // Rung 2 — sport × country cluster.
+    if (related.length < data.limit && data.sport_slug && data.country_code) {
+      const { data: rows } = await base()
+        .eq("sport_slug", data.sport_slug)
+        .eq("country_code", data.country_code);
+      take(rows);
+    }
+    // Rung 3 — sport-only cluster.
+    if (related.length < data.limit && data.sport_slug) {
+      const { data: rows } = await base().eq("sport_slug", data.sport_slug);
+      take(rows);
+    }
+    // Rung 4 — top recent national guides fill any remaining slots.
+    if (related.length < data.limit) {
+      const { data: rows } = await base();
+      take(rows);
+    }
+
+    return related;
   });

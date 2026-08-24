@@ -95,6 +95,35 @@ export function buildEditorialPersonNode() {
   };
 }
 
+/**
+ * Founder Person node — Yusuf Kilany. Injected into every article @graph so
+ * crawlers see a consistent E-E-A-T author entity with real credentials
+ * linking back to the organization.
+ */
+export const FOUNDER_NAME = "Yusuf Kilany";
+export const FOUNDER_TITLE = "Founder, ILWIR Sports";
+
+export function buildFounderPersonNode() {
+  return {
+    "@type": "Person",
+    "@id": `${APP_ORIGIN}/#founder`,
+    name: FOUNDER_NAME,
+    jobTitle: FOUNDER_TITLE,
+    url: APP_ORIGIN,
+    worksFor: { "@id": ORG_ID },
+    knowsAbout: [
+      "Sports community building",
+      "Futsal",
+      "Football",
+      "Padel",
+      "Pickleball",
+      "Badminton",
+      "Grassroots sports development",
+      "Malaysia sports scene",
+    ],
+  };
+}
+
 export interface FaqItem {
   question: string;
   answer: string;
@@ -134,6 +163,12 @@ export function buildArticleGraph(input: {
 
   const graph: unknown[] = [article, buildOrganizationNode(), breadcrumb];
   if (isEditorial) graph.push(buildEditorialPersonNode());
+  // Founder entity rides along on every article so the author chain
+  // (Article → Person → Organization) always terminates at real credentials.
+  if (!isEditorial) {
+    article.author = { "@id": `${APP_ORIGIN}/#founder` };
+    graph.push(buildFounderPersonNode());
+  }
   if (input.faq?.length) graph.push(buildFaqJsonLd(input.faq, input.article.url));
   return { "@context": "https://schema.org", "@graph": graph };
 }

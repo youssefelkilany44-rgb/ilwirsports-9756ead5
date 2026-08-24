@@ -525,3 +525,15 @@ veryfast -movflags +faststart public/store/<slug>/film.mp4` + a poster webp. Put
 **Bottom line for the next agent:** verify live (fresh tab, DOM/JS probes if no vision), fix the
 STAGE not the symptom, commit small + push, give Youssef SQL for any DB change, name your skills,
 never fake done. Youssef catches skipped work. Start at §4.
+
+---
+
+## SESSION LEDGER APPEND — 2026-08-24 ox-alpha (SEO/Crawler Mission)
+
+Worktree `_codex_work/join-hotfix`, branch `main`. Commit: see HANDOFF.md 2026-08-24 entry
+(same batch). Shipped: dynamic article cluster ladder in `getRelatedArticles` (sport×city →
+country → sport → national fallback), founder byline (`author_byline`/`author_title`) +
+Person JSON-LD founder node on all article graphs, GET `/api/crawler-health` live diagnostic
+(ads.txt / sitemap / thin-hub noindex / canonical origin), 60s tag-invalidating edge cache on
+anonymous `listNearbySessions`. Gates: vitest unit **3141 passed / 0 failed**, tsc
+**0 errors**. No migrations this mission. Full detail: worktree `HANDOFF.md`.

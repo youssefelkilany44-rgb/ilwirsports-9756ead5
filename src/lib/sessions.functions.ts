@@ -256,6 +256,15 @@ export const createSession = createServerFn({ method: "POST" })
       console.warn("[createSession] session broadcast skipped", (e as Error).message);
     }
 
+    // Invalidate the public-discovery edge cache: a new session must appear
+    // on /sessions immediately, not up to 60s later.
+    try {
+      const { invalidateEdgeCache } = await import("@/lib/edge-cache");
+      invalidateEdgeCache(["sessions:public"]);
+    } catch {
+      /* cache invalidation is best-effort */
+    }
+
     return row;
   });
 
@@ -338,6 +347,16 @@ export const cancelSession = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[cancelSession] notify failed", (e as Error).message);
     }
+
+    // Edge-cache invalidation: cancelled sessions must vanish from public
+    // discovery immediately.
+    try {
+      const { invalidateEdgeCache } = await import("@/lib/edge-cache");
+      invalidateEdgeCache(["sessions:public"]);
+    } catch {
+      /* cache invalidation is best-effort */
+    }
+
     return { ok: true };
   });
 
@@ -634,6 +653,15 @@ export const joinSession = createServerFn({ method: "POST" })
         }
       })();
     }
+    // Edge-cache invalidation: joined counts feed the discovery cards.
+    if (status === "joined") {
+      try {
+        const { invalidateEdgeCache } = await import("@/lib/edge-cache");
+        invalidateEdgeCache(["sessions:public"]);
+      } catch {
+        /* cache invalidation is best-effort */
+      }
+    }
     return { status, error: null };
   });
 
@@ -820,6 +848,13 @@ export const leaveSession = createServerFn({ method: "POST" })
         }
       }
     }
+    // Edge-cache invalidation: leaving frees a seat, changing discovery counts.
+    try {
+      const { invalidateEdgeCache } = await import("@/lib/edge-cache");
+      invalidateEdgeCache(["sessions:public"]);
+    } catch {
+      /* cache invalidation is best-effort */
+    }
     return { ok: true, promotedUserId };
   });
 
@@ -962,6 +997,42 @@ export const listNearbySessions = createServerFn({ method: "POST" })
 
       (level === "error" ? console.error : console.log)(JSON.stringify(line));
     };
+
+    // ── Edge cache: only ANONYMOUS, cursor-less discovery pages are cacheable.
+    // Authenticated requests can include private club sessions → never cached.
+    // Cursor pagination is user-position-dependent → skipped. This is the hot
+    // crawler/first-paint path; a 60s TTL keeps it <50ms under load.
+    let edgeCacheEligible = false;
+    try {
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const auth = getRequest()?.headers.get("authorization") ?? "";
+      edgeCacheEligible = !auth && !data.cursor;
+    } catch {
+      /* no request context (e.g. unit test) → skip caching */
+    }
+    if (edgeCacheEligible) {
+      const { getFromEdgeCache, EDGE_TAGS } = await import("@/lib/edge-cache");
+      const filters: Record<string, unknown> = {
+        when: data.when,
+        fee: data.fee,
+        sport_id: data.sport_id ?? "",
+        query: data.query ?? "",
+        lat: data.lat ?? "",
+        lng: data.lng ?? "",
+        radius_km: data.radius_km,
+        limit: data.limit,
+      };
+      const cached = getFromEdgeCache<{
+        items: unknown[];
+        nextCursor: string | null;
+      }>(EDGE_TAGS.SESSIONS, filters);
+      if (cached) {
+        log("info", "edge-cache-hit", { rows: cached.items.length });
+        return cached;
+      }
+      // Remember filters for the put after the DB round-trip below.
+      (data as any).__edgeFilters = filters;
+    }
 
     try {
       const { createClient } = await import("@supabase/supabase-js");
@@ -1160,7 +1231,18 @@ export const listNearbySessions = createServerFn({ method: "POST" })
 
       const nextCursor = rows && rows.length === data.limit ? rows[rows.length - 1].start_at : null;
       log("info", "ok", { rows: rows?.length ?? 0, returned: filtered.length });
-      return { items: filtered, nextCursor };
+      const payload = { items: filtered, nextCursor };
+      // Populate the edge cache for the anonymous hot path (best-effort).
+      const edgeFilters = (data as any).__edgeFilters;
+      if (edgeFilters) {
+        try {
+          const { putInEdgeCache, EDGE_TAGS } = await import("@/lib/edge-cache");
+          putInEdgeCache(EDGE_TAGS.SESSIONS, edgeFilters, payload, [EDGE_TAGS.SESSIONS]);
+        } catch {
+          /* cache write is best-effort */
+        }
+      }
+      return payload;
     } catch (err: any) {
       log("error", "unhandled", { message: err?.message ?? String(err), name: err?.name });
       return { items: [], nextCursor: null, error: "SERVICE_FAILED", fallback: true };
