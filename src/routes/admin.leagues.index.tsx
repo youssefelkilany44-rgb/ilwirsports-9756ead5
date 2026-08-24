@@ -8,7 +8,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { adminListLeagues } from "@/lib/admin-leagues.functions";
+import { adminListLeagues, seedSeasonOneLeagues } from "@/lib/admin-leagues.functions";
 import { createFlexLeague } from "@/lib/flex-leagues.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { Plus, RefreshCw, Trophy, ArrowRight } from "lucide-react";
@@ -35,6 +35,18 @@ function AdminLeaguesList() {
   });
   const [showCreate, setShowCreate] = useState(false);
 
+  const seed = useServerFn(seedSeasonOneLeagues);
+  const seedMut = useMutation({
+    mutationFn: () => seed(),
+    onSuccess: (r) => {
+      toast.success(
+        `Season 1 seed: ${r.created.length} created, ${r.skipped.length} already present`,
+      );
+      qc.invalidateQueries({ queryKey: ["admin", "leagues"] });
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Seed failed"),
+  });
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6 pb-24">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -54,6 +66,15 @@ function AdminLeaguesList() {
             className="inline-flex items-center gap-2 rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-emerald-100 hover:border-emerald-400/40 disabled:opacity-60"
           >
             <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+          </button>
+          <button
+            onClick={() => seedMut.mutate()}
+            disabled={seedMut.isPending}
+            className="inline-flex items-center gap-2 rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-emerald-100 hover:border-emerald-400/40 disabled:opacity-60"
+            data-testid="seed-season1-cta"
+          >
+            <Trophy className="h-4 w-4" />
+            {seedMut.isPending ? "Seeding…" : "Seed Klang Valley Season 1"}
           </button>
           <button
             onClick={() => setShowCreate(true)}

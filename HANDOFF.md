@@ -606,3 +606,48 @@ Supabase types; Publish.
 
 **NEXT:** wire getNearbyVenuesWithSessions into the sessions map tab; optional
 migration to move markChatAsRead latching into a Postgres trigger.
+
+## 2026-08-25 — ox-alpha League Season 1 Seed + HitPay Live Pre-Flight
+
+**Shipped (commit pending, this session):**
+- **Task 1 — Klang Valley Flex Leagues Season 1 seed**
+  (`src/lib/admin-leagues.functions.ts`, `src/routes/admin.leagues.index.tsx`):
+  `seedSeasonOneLeagues` admin-gated server fn (has_role admin re-checked
+  server-side) + "Seed Klang Valley Season 1" CTA in the leagues console.
+  Idempotent by slug lookup (UNIQUE at DB): re-runs skip existing leagues and
+  repair partial runs (shell league with no season still gets its Season 1 row).
+  Seeds exactly: KL Tennis Singles (flex_singles), Selangor Padel Doubles,
+  Subang Pickleball (flex_singles), PJ Badminton Singles Ladder — each with a
+  MYR "Season 1" row at entry_fee_cents=3000 (RM 30.00), max_teams 32, status
+  **"open"**, and divisions E/A/B/C/V identical to DEFAULT_DIVISIONS.
+  DEVIATIONS (schema truth over directive): (a) no actual DB rows were inserted
+  from this session — live data mutation is owner-gated; the owner taps the CTA
+  after Publish (or it can be invoked post-deploy); (b)
+  `open_for_registration` does NOT exist in league_season_status enum
+  ('draft','open','active','completed' per 20260617211958 + generated types) —
+  "open" IS open-for-registration, so that's what the seed writes.
+- **Task 2 — HitPay live pre-flight audit + hardening**
+  (`src/routes/api.public.webhooks.hitpay.ts`):
+  Audited HMAC SHA256 pipeline (timing-safe, verify-before-write, fail-closed on
+  missing salt — prior CERT suite intact). Found ONE real runtime-exception hole:
+  malformed/non-object webhook bodies escaped as unhandled throws (500). Fixed:
+  parse is now try/catch'd fail-closed → logged `payload_parse_failed` +
+  clean 400 so HitPay's retry schedule handles redelivery; nested JSON values
+  stringified defensively. Verified all four checkout surfaces (member store,
+  guest, flex entry, membership recurring) route to api.hit-pay.com under
+  HITPAY_MODE=live, default sandbox when unset, register the shared webhook,
+  never force payment_methods[] (prior 422 cause), and membership redirects are
+  host-allowlisted to *.hit-pay.com in live mode.
+- **Guard tests:** `src/test/hitpay-live-preflight.test.ts` (14),
+  `src/test/admin-league-season1-seed.test.ts` (12).
+
+**EVIDENCE:** `npx vitest run --project unit` = **3221 passed / 0 failed**
+(+26 over prior 3195 baseline). `tsc --noEmit --pretty false` = **0 errors**.
+
+**OWNER ACTIONS:** Publish, then tap "Seed Klang Valley Season 1" in
+/admin/leagues (idempotent — safe to tap repeatedly). HitPay live keys remain
+HARD-GATED on your explicit authorization; this session only certifies the
+parser pipeline, it does not flip any mode flag.
+
+**NEXT:** optional seed confirmation UI showing created/sked slugs; wire flex
+registration deep-link into seeded leagues' marketing surfaces.

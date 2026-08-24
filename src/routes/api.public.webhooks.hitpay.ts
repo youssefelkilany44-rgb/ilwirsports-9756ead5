@@ -78,15 +78,39 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           return new Response("Not configured", { status: 500 });
         }
 
+        // Parse fail-closed: a malformed or non-object body must never escape
+        // as an unhandled exception (500). Live traffic includes retries and
+        // intermediary proxies; reject cleanly with 400 so HitPay's retry
+        // schedule handles redelivery instead of our error budget.
         const ct = request.headers.get("content-type") || "";
         let payload: Record<string, string> = {};
-        if (ct.includes("application/json")) {
-          payload = await request.json();
-        } else {
-          const form = await request.formData();
-          form.forEach((v, k) => {
-            payload[k] = String(v);
+        try {
+          if (ct.includes("application/json")) {
+            const parsed = await request.json();
+            if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+              throw new Error("payload_not_object");
+            }
+            for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+              payload[k] =
+                v === null || v === undefined
+                  ? ""
+                  : typeof v === "object"
+                    ? JSON.stringify(v)
+                    : String(v);
+            }
+          } else {
+            const form = await request.formData();
+            form.forEach((v, k) => {
+              payload[k] = String(v);
+            });
+          }
+        } catch (e) {
+          await logEvent({
+            http_status: 400,
+            payload: null,
+            error: `payload_parse_failed: ${(e as Error).message}`,
           });
+          return new Response("Bad request", { status: 400 });
         }
 
         const valid = verifyHmac(payload, salt);

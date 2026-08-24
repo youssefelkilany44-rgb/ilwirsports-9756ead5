@@ -1,0 +1,141 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * HitPay LIVE-MODE pre-flight guards.
+ *
+ * Contract when HITPAY_MODE=live is toggled:
+ *   1. HMAC SHA256 verification stays first, timing-safe, fail-closed.
+ *   2. Malformed bodies parse-fail-closed (400) — no unhandled runtime throws
+ *      on FPX / Card / DuitNow webhook deliveries or proxy-mangled retries.
+ *   3. Every checkout surface targets api.hit-pay.com under live mode and
+ *      points its webhook at /api/public/webhooks/hitpay on a resolvable origin.
+ *   4. Checkout redirect URLs are host-allowlisted to *.hit-pay.com in live mode.
+ */
+
+const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
+
+const WEBHOOK = "src/routes/api.public.webhooks.hitpay.ts";
+const ORDERS = "src/lib/orders.functions.ts";
+const GUEST = "src/lib/guest-checkout.functions.ts";
+const FLEX = "src/lib/flex-leagues.functions.ts";
+const MEMBERSHIP = "src/lib/membership-billing.functions.ts";
+
+describe("LIVE-1 · webhook HMAC pipeline (live traffic)", () => {
+  const wh = read(WEBHOOK);
+
+  it("verifies timing-safe SHA256 HMAC before any write", () => {
+    expect(wh).toContain('createHmac("sha256", salt)');
+    expect(wh).toContain("timingSafeEqual");
+    const verifyIdx = wh.indexOf("const valid = verifyHmac(payload, salt)");
+    expect(verifyIdx).toBeGreaterThan(-1);
+    // HMAC must resolve BEFORE the idempotency gate call site.
+    const dedupeIdx = wh.indexOf("await recordHitpayWebhookEvent");
+    expect(verifyIdx).toBeLessThan(dedupeIdx);
+  });
+
+  it("missing signature short-circuits false; invalid → 401 with zero fulfillment", () => {
+    expect(wh).toMatch(/if \(!sig\) return false/);
+    const invalidBlock = wh.slice(
+      wh.indexOf("if (!valid)"),
+      wh.indexOf("// ---- Idempotency gate"),
+    );
+    expect(invalidBlock).toContain("401");
+    expect(invalidBlock).not.toContain('"payments"');
+    expect(invalidBlock).not.toContain('"orders"');
+  });
+
+  it("missing HITPAY_SALT fails closed with 500 — unsigned live traffic never processed", () => {
+    expect(wh).toMatch(/if \(!salt\)[\s\S]{0,200}status: 500/);
+  });
+});
+
+describe("LIVE-2 · malformed-body parse hardening (no runtime exceptions)", () => {
+  const wh = read(WEBHOOK);
+
+  it("body parsing is wrapped try/catch — malformed JSON/form can never throw unhandled", () => {
+    const parseBlock = wh.slice(wh.indexOf("Parse fail-closed"), wh.indexOf("const valid = verifyHmac"));
+    expect(parseBlock).toContain("try {");
+    expect(parseBlock).toMatch(/payload_parse_failed/);
+    expect(parseBlock).toContain("status: 400");
+  });
+
+  it("non-object JSON payloads (arrays/null/scalars) are rejected as 400, not parsed", () => {
+    const parseBlock = wh.slice(wh.indexOf("Parse fail-closed"), wh.indexOf("const valid = verifyHmac"));
+    expect(parseBlock).toMatch(/Array\.isArray\(parsed\)/);
+    expect(parseBlock).toMatch(/typeof parsed !== "object"/);
+  });
+
+  it("object payload values are stringified defensively (nested jsonb cannot crash String())", () => {
+    const parseBlock = wh.slice(wh.indexOf("Parse fail-closed"), wh.indexOf("const valid = verifyHmac"));
+    expect(parseBlock).toContain("JSON.stringify(v)");
+  });
+
+  it("parse rejection happens BEFORE HMAC/write paths — logged with http_status 400", () => {
+    const parseFailIdx = wh.indexOf("payload_parse_failed");
+    const validIdx = wh.indexOf("const valid = verifyHmac(payload, salt)");
+    expect(parseFailIdx).toBeGreaterThan(-1);
+    expect(parseFailIdx).toBeLessThan(validIdx);
+  });
+});
+
+describe("LIVE-3 · HITPAY_MODE=live endpoint routing across all checkout surfaces", () => {
+  const LIVE_BASE = "https://api.hit-pay.com/v1/payment-requests";
+  const SANDBOX_BASE = "https://api.sandbox.hit-pay.com/v1/payment-requests";
+
+  const surfaces: Array<[string, string]> = [
+    ["member store checkout", ORDERS],
+    ["guest checkout", GUEST],
+    ["flex league entry", FLEX],
+  ];
+
+  for (const [label, file] of surfaces) {
+    it(`${label}: live mode routes to api.hit-pay.com, default (unset env) stays sandbox`, () => {
+      const src = read(file);
+      expect(src).toMatch(/HITPAY_MODE \?\? "sandbox"/);
+      expect(src).toContain(LIVE_BASE);
+      expect(src).toContain(SANDBOX_BASE);
+      expect(src).toMatch(/mode === "live"/);
+    });
+  }
+
+  it("membership recurring billing resolves host by mode (live vs sandbox)", () => {
+    const mem = read(MEMBERSHIP);
+    expect(mem).toMatch(/HITPAY_MODE \?\? "sandbox"/);
+    expect(mem).toContain("https://api.hit-pay.com");
+    expect(mem).toContain("https://api.sandbox.hit-pay.com");
+  });
+
+  it("every payment-requests surface registers the shared webhook endpoint", () => {
+    for (const [, file] of surfaces) {
+      expect(read(file)).toContain("/api/public/webhooks/hitpay");
+    }
+    expect(read(MEMBERSHIP)).toContain("/api/public/webhooks/hitpay");
+  });
+});
+
+describe("LIVE-4 · live checkout redirect host allowlist", () => {
+  it("membership checkout URLs are restricted to https + *.hit-pay.com hosts in live mode", () => {
+    const mem = read(MEMBERSHIP);
+    // Allowlist fn exists and gates on both protocol and hostname.
+    expect(mem).toMatch(/isAllowedHitPayCheckoutHost/);
+    expect(mem).toMatch(/normalizedHost === "hit-pay\.com" \|\| normalizedHost\.endsWith\("\.hit-pay\.com"\)/);
+    // Sandbox-only extra host must be gated behind a sandbox-mode check.
+    expect(mem).toMatch(/hitpayMode\(\) === "sandbox" && normalizedHost === "hitpay-billing-sandbox\.fly\.dev"/);
+    // No local URL construction: the returned URL comes from HitPay's response.
+    expect(mem).toMatch(/resolveHitPayCheckoutUrl/);
+  });
+
+  it("payment-requests flows never force payment_methods[] (FPX/DuitNow follow merchant provisioning)", () => {
+    // Forcing methods previously caused 422s on accounts without them enabled.
+    for (const [, file] of [
+      ["member store checkout", ORDERS],
+      ["guest checkout", GUEST],
+      ["flex league entry", FLEX],
+    ] as Array<[string, string]>) {
+      const src = read(file);
+      expect(src).not.toMatch(/payment_methods\s*:/);
+    }
+  });
+});

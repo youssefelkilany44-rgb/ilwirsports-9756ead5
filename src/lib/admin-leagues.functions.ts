@@ -242,6 +242,177 @@ export const adminUpdateSeason = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+// ─── Seed: Klang Valley Flex Leagues · Season 1 (idempotent) ────────────────
+
+/**
+ * Canonical inaugural league definitions. `slug` is the natural dedupe key
+ * (UNIQUE at DB level), so re-running the seed never creates duplicates.
+ * Entry fees are integer cents: RM 30.00 → 3000. Status "open" is the schema's
+ * open-for-registration state (league_season_status enum has no separate value).
+ */
+export const SEASON1_SEED_LEAGUES = [
+  {
+    name: "KL Tennis Singles Flex League",
+    slug: "kl-tennis-singles-flex-league-s1",
+    sport: "tennis",
+    format: "flex_singles" as const,
+    city: "Kuala Lumpur",
+    region: "Klang Valley",
+    description:
+      "Inaugural KL tennis singles flex league. Play ranked opponents on your schedule; Glicko-rated, divisions E/A/B/C/V.",
+    season_name: "Season 1",
+    entry_fee_cents: 3000,
+  },
+  {
+    name: "Selangor Padel Doubles Flex League",
+    slug: "selangor-padel-doubles-flex-league-s1",
+    sport: "padel",
+    format: "flex_doubles" as const,
+    city: "Shah Alam",
+    region: "Selangor",
+    description:
+      "Selangor-wide padel doubles flex league. Register a pair, climb your division across the season.",
+    season_name: "Season 1",
+    entry_fee_cents: 3000,
+  },
+  {
+    name: "Subang Pickleball Flex League",
+    slug: "subang-pickleball-flex-league-s1",
+    sport: "pickleball",
+    format: "flex_singles" as const,
+    city: "Subang Jaya",
+    region: "Selangor",
+    description:
+      "Subang pickleball flex league — singles ladder play with smart placement into E/A/B/C/V divisions.",
+    season_name: "Season 1",
+    entry_fee_cents: 3000,
+  },
+  {
+    name: "PJ Badminton Singles Ladder",
+    slug: "pj-badminton-singles-ladder-s1",
+    sport: "badminton",
+    format: "flex_singles" as const,
+    city: "Petaling Jaya",
+    region: "Selangor",
+    description:
+      "Petaling Jaya badminton singles flex ladder. Challenge up, defend your rung, earn Honours XP.",
+    season_name: "Season 1",
+    entry_fee_cents: 3000,
+  },
+] as const;
+
+// Division template mirrored from flex-leagues.functions DEFAULT_DIVISIONS
+// (E/A/B/C/V with the same rating bands) so seeds match UI-created leagues.
+const SEED_DIVISIONS = [
+  { code: "E", name: "Elite", min_rating: 1800, max_rating: null, sort: 0 },
+  { code: "A", name: "Division A", min_rating: 1600, max_rating: 1799, sort: 1 },
+  { code: "B", name: "Division B", min_rating: 1400, max_rating: 1599, sort: 2 },
+  { code: "C", name: "Division C", min_rating: null, max_rating: 1399, sort: 3 },
+  { code: "V", name: "Veterans", min_rating: null, max_rating: null, sort: 4 },
+];
+
+export const seedSeasonOneLeagues = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    await assertAdmin(supabase, userId);
+
+    const created: string[] = [];
+    const skipped: string[] = [];
+    let seasonsCreated = 0;
+
+    for (const def of SEASON1_SEED_LEAGUES) {
+      // Idempotency gate: slug is UNIQUE at DB level — look up before insert so
+      // a partially-applied prior run resumes cleanly instead of erroring out.
+      const { data: existing } = await supabase
+        .from("leagues")
+        .select("id")
+        .eq("slug", def.slug)
+        .maybeSingle();
+      if (existing?.id) {
+        // Ensure the league carries an open Season 1 row even if a previous
+        // partial run created only the shell.
+        const { count } = await supabase
+          .from("league_seasons")
+          .select("id", { count: "exact", head: true })
+          .eq("league_id", existing.id);
+        if ((count ?? 0) === 0) {
+          const { error: sErr } = await supabase.from("league_seasons").insert({
+            league_id: existing.id,
+            name: def.season_name,
+            entry_fee_cents: def.entry_fee_cents,
+            currency: "MYR",
+            max_teams: 32,
+            status: "open",
+          });
+          if (!sErr) seasonsCreated += 1;
+        }
+        skipped.push(def.slug);
+        continue;
+      }
+
+      // organizer_id must reference auth.users; the calling admin becomes the
+      // organizer of record for platform-owned leagues.
+      const { data: league, error } = await supabase
+        .from("leagues")
+        .insert({
+          name: def.name,
+          slug: def.slug,
+          sport: def.sport,
+          city: def.city,
+          region: def.region,
+          description: def.description,
+          organizer_id: userId,
+          format: def.format,
+          status: "active",
+        })
+        .select("id")
+        .single();
+      if (error || !league) throw new Error(`seed_league_failed:${def.slug}: ${error?.message}`);
+
+      // Same divisions contract as createFlexLeague (E/A/B/C/V).
+      const { error: divErr } = await supabase.from("league_divisions").insert(
+        SEED_DIVISIONS.map((d) => ({ ...d, league_id: league.id })),
+      );
+      if (divErr) throw new Error(`seed_divisions_failed:${def.slug}: ${divErr.message}`);
+
+      const { error: sErr } = await supabase.from("league_seasons").insert({
+        league_id: league.id,
+        name: def.season_name,
+        entry_fee_cents: def.entry_fee_cents,
+        currency: "MYR",
+        max_teams: 32,
+        status: "open",
+      });
+      if (sErr) throw new Error(`seed_season_failed:${def.slug}: ${sErr.message}`);
+
+      created.push(def.slug);
+      seasonsCreated += 1;
+
+      await audit({
+        actorUserId: userId,
+        action: "league.seed_season_one",
+        targetTable: "leagues",
+        targetId: league.id as string,
+        before: null,
+        after: null,
+        metadata: {
+          slug: def.slug,
+          sport: def.sport,
+          format: def.format,
+          entry_fee_cents: def.entry_fee_cents,
+        },
+      });
+    }
+
+    return {
+      created,
+      skipped,
+      totalLeagues: SEASON1_SEED_LEAGUES.length,
+      seasonsCreated,
+    };
+  });
+
 // ─── Archive league (soft) ───────────────────────────────────────────────
 export const adminArchiveLeague = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
