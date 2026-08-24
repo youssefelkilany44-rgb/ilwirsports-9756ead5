@@ -384,5 +384,42 @@ TestSprite live checkout E2E when a staging deploy exists.
 
 **NEXT:** B4 / publish pipeline verification.
 
+## 2026-08-24 — ox-alpha Master Mission (match verify RPC, position balancer, club schema)
+
+**Shipped (commit pending push):**
+- **Task 1 — flex match opponent verification RPC** (`supabase/migrations/20260824160000_flex_match_deuce_and_verify.sql`):
+  new enum `flex_deuce_format` (itf_standard/three_point/sudden_death) + result-level
+  `result_deuce_format` snapshot + `super_tiebreak_points_a/b` pair-constrained columns; Honours XP reason
+  `flex_honours` added. SECURITY DEFINER RPC `confirm_flex_match_result(p_result_id, p_confirm, p_dispute_note)`:
+  caller must be a match participant AND not the submitter (self-confirmation forbidden), row FOR UPDATE locked,
+  pending-only. Confirm path: status→confirmed fires the existing trg_flex_standings_glicko_on_confirm so Glicko-2 +
+  standings apply ATOMICALLY in the same transaction; Honours awarded Win=5+1/game-won, Super-tie-break loss=3+games, Loss=0+games
+  (idempotent via xp_events dedupe index); submitter notified. Dispute path: requires note ≥2 chars, status→disputed,
+  match→disputed, organizer alerted. DEVIATIONS (schema truth over directive): status/confirmed_by/confirmed_at/
+  dispute_note already existed (20260618020703) — reused rather than recreated, keeping 'pending_confirm' vocabulary
+  so guard_flex_match_result_update + auto-confirm cron + RLS stay valid; deuce_format lives on flex_matches already.
+  DO-block guard verifies the apply trigger exists at migration time.
+- **Task 2 — club social links & sponsor board** (`supabase/migrations/20260824160500_club_social_links_sponsors.sql`
+  + `src/lib/clubs.functions.ts`): new tables `club_social_links` (UNIQUE club+platform, is_public, RLS: public reads
+  public rows / admins read all, writes owner|admin only with http(s) URL CHECK) and `club_sponsors_board`
+  (name/tier enum CHECK/logo/link/display_order). Server fns: list/upsert/delete social links, list/upsert/delete
+  sponsors — all admin-gated via assertClubAdmin, zod-validated http(s) URLs. DEVIATION: directive's table name
+  `club_sponsors` is TAKEN by the legacy global-sponsors join table (20260510100008) → new surface ships as
+  `club_sponsors_board`; queries use untyped-client casts until supabase gen types include the new tables.
+- **Task 3 — position balancer** (`src/lib/position-balance.ts`, pure zero-dependency): GK-first then DEF→MID→FWD,
+  strongest-first buckets assigned greedily by lower RUNNING TOTAL rating (tie → smaller squad), which interleaves
+  talent and converges averages; `withinTolerance` honestly reports ±25 feasibility instead of lying on outlier pools
+  (an unmatched 1750-vs-1440 makes ±25 mathematically impossible — flagged, not fudged). 10 pure unit tests
+  (`src/test/position-balance.test.ts`) incl. GK distribution, symmetry, no-duplication, empty input, extreme gap.
+
+**EVIDENCE:** `npx vitest run --project unit` = **3019 passed / 0 failed** (+52 since baseline). tsc --noEmit =
+**0 errors**. Migrations are forward-only and owner-gated to apply.
+
+**OWNER ACTIONS:** apply migrations 20260824160000 + 20260824160500; regenerate Supabase types post-apply to drop
+the temporary untyped casts.
+
+**NEXT:** UI wiring by Agent 1 (Claude); B5 backend as directed.
+
+
 
 

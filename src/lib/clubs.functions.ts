@@ -577,3 +577,188 @@ export const removeClubMember = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Club social links & sponsor board (migration 20260824160500)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** Assert the caller is an owner/admin of the club; throws otherwise. */
+async function assertClubAdmin(supabase: any, clubId: string, userId: string) {
+  const { data: member } = await supabase
+    .from("club_members")
+    .select("role")
+    .eq("club_id", clubId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!member || !["owner", "admin"].includes(member.role)) {
+    throw new Error("Only club owners and admins can manage this section.");
+  }
+}
+
+const httpUrl = z.string().trim().url().refine((u) => /^https?:\/\//i.test(u), {
+  message: "Must be an http(s) URL",
+});
+
+const SOCIAL_PLATFORMS = [
+  "instagram",
+  "tiktok",
+  "youtube",
+  "x",
+  "facebook",
+  "whatsapp",
+  "telegram",
+  "website",
+] as const;
+
+export const listClubSocialLinks = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    // Public read path — RLS filters is_public=false rows for non-admins.
+    // `as any`: table lands in generated types only after migration
+    // 20260824160500 is applied (mirrors transfer_club_ownership pattern).
+    const admin = supabaseAdmin as any;
+    const { data: rows, error } = await admin
+      .from("club_social_links")
+      .select("id, platform, url, is_public")
+      .eq("club_id", data.clubId)
+      .order("created_at", { ascending: true });
+    if (error) throw new Error(error.message);
+    return { links: (rows ?? []) as Array<{ id: string; platform: string; url: string; is_public: boolean }> };
+  });
+
+export const upsertClubSocialLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        platform: z.enum(SOCIAL_PLATFORMS),
+        url: httpUrl,
+        isPublic: z.boolean().default(true),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const supabase = (context as { supabase: unknown }).supabase as any;
+    await assertClubAdmin(supabase, data.clubId, userId);
+    const { error } = await supabase.from("club_social_links").upsert(
+      {
+        club_id: data.clubId,
+        platform: data.platform,
+        url: data.url,
+        is_public: data.isPublic,
+      },
+      { onConflict: "club_id,platform" },
+    );
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteClubSocialLink = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ clubId: z.string().uuid(), linkId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const supabase = (context as { supabase: unknown }).supabase as any;
+    await assertClubAdmin(supabase, data.clubId, userId);
+    const { error, count } = await supabase
+      .from("club_social_links")
+      .delete({ count: "exact" })
+      .eq("club_id", data.clubId)
+      .eq("id", data.linkId);
+    if (error) throw new Error(error.message);
+    if (count !== 1) throw new Error("Link not found.");
+    return { ok: true };
+  });
+
+export const listClubSponsorBoard = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    // Sponsor boards are marketing content — public like the club row.
+    const admin = supabaseAdmin as any;
+    const { data: rows, error } = await admin
+      .from("club_sponsors_board")
+      .select("id, name, tier, logo_url, link_url, display_order")
+      .eq("club_id", data.clubId)
+      .order("display_order", { ascending: true });
+    if (error) throw new Error(error.message);
+    return {
+      sponsors: (rows ?? []) as Array<{
+        id: string;
+        name: string;
+        tier: string;
+        logo_url: string | null;
+        link_url: string | null;
+        display_order: number;
+      }>,
+    };
+  });
+
+export const upsertClubSponsor = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        id: z.string().uuid().optional(), // present = update existing
+        name: z.string().trim().min(1).max(120),
+        tier: z
+          .enum(["title", "presenting", "official", "partner", "community"])
+          .default("partner"),
+        logoUrl: httpUrl.optional().nullable(),
+        linkUrl: httpUrl.optional().nullable(),
+        displayOrder: z.number().int().min(0).max(999).default(0),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const supabase = (context as { supabase: unknown }).supabase as any;
+    await assertClubAdmin(supabase, data.clubId, userId);
+    const row = {
+      club_id: data.clubId,
+      name: data.name,
+      tier: data.tier,
+      logo_url: data.logoUrl ?? null,
+      link_url: data.linkUrl ?? null,
+      display_order: data.displayOrder,
+    };
+    if (data.id) {
+      const { error } = await supabase
+        .from("club_sponsors_board")
+        .update(row)
+        .eq("club_id", data.clubId)
+        .eq("id", data.id);
+      if (error) throw new Error(error.message);
+      return { ok: true, id: data.id };
+    }
+    const { data: inserted, error } = await supabase
+      .from("club_sponsors_board")
+      .insert(row)
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+    return { ok: true, id: inserted!.id as string };
+  });
+
+export const deleteClubSponsor = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ clubId: z.string().uuid(), sponsorId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const supabase = (context as { supabase: unknown }).supabase as any;
+    await assertClubAdmin(supabase, data.clubId, userId);
+    const { error, count } = await supabase
+      .from("club_sponsors_board")
+      .delete({ count: "exact" })
+      .eq("club_id", data.clubId)
+      .eq("id", data.sponsorId);
+    if (error) throw new Error(error.message);
+    if (count !== 1) throw new Error("Sponsor not found.");
+    return { ok: true };
+  });
