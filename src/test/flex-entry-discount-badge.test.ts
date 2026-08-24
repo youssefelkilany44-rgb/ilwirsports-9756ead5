@@ -1,0 +1,77 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Flex entry sheet — member fee discount badge guards.
+ *
+ * The badge (MemberFeeDiscount) surfaces Pro 10% / Elite 25% savings inline
+ * on the flex join sheet's payment step, mirroring the team-league register
+ * route. Free seasons render no badge (nothing to discount).
+ */
+
+const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
+
+const SHEET = "src/components/leagues/flex/FlexJoinSheet.tsx";
+const BADGE = "src/components/membership/MemberFeeDiscount.tsx";
+
+describe("FlexJoinSheet — MemberFeeDiscount mounted on the payment step", () => {
+  const src = read(SHEET);
+
+  it("imports and mounts MemberFeeDiscount inside the paid branch", () => {
+    expect(src).toContain('import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount"');
+    const mount = src.indexOf("<MemberFeeDiscount");
+    expect(mount).toBeGreaterThan(-1);
+    // Must be gated on isPaid — free entries have nothing to discount.
+    const gate = src.slice(Math.max(0, mount - 200), mount);
+    expect(gate).toContain("isPaid &&");
+  });
+
+  it("passes the raw season fee so tier math happens in one place", () => {
+    expect(src).toMatch(/<MemberFeeDiscount feeCents=\{entry\} \/>/);
+    // entry derives from entry_fee_cents — never a pre-discounted value.
+    expect(src).toMatch(/const entry = season\.entry_fee_cents \?\? 0;/);
+    expect(src).not.toMatch(/feeCents=\{(?!entry\b)[^}]*discount/i);
+  });
+
+  it("badge lives on step 3 (payment/review), not division selection", () => {
+    const step3Idx = src.indexOf('step === 3 && !embed');
+    const badgeIdx = src.indexOf("flex-entry-discount-badge");
+    expect(step3Idx).toBeGreaterThan(-1);
+    expect(badgeIdx).toBeGreaterThan(step3Idx);
+    // And before any HitPay CTA block on the same step.
+    const hitpayIdx = src.indexOf("isPlatformLeague ?");
+    if (hitpayIdx > -1) expect(badgeIdx).toBeLessThan(hitpayIdx);
+  });
+
+  it("exposes a stable QA testid", () => {
+    expect(src).toContain('data-testid="flex-entry-discount-badge"');
+  });
+});
+
+describe("MemberFeeDiscount — tier contract integrity", () => {
+  const badge = read(BADGE);
+
+  it("keeps Pro=10% / Elite=25% aligned with membership-perks registry tiers", () => {
+    expect(badge).toContain('hasPerk(tier, "fees.discount25")');
+    expect(badge).toContain('hasPerk(tier, "fees.discount10")');
+    expect(badge).toMatch(/pct = 25/);
+    expect(badge).toMatch(/pct = 10/);
+
+    const perks = read("src/lib/membership-perks.ts");
+    expect(perks).toMatch(/"fees\.discount10": "pro"/);
+    expect(perks).toMatch(/"fees\.discount25": "elite"/);
+  });
+
+  it("free users get an honest teaser, never a fake applied discount", () => {
+    expect(badge).toContain("Pro saves 10% · Elite 25%");
+  });
+
+  it("savings are computed server-truth style: rounded cents, no float drift", () => {
+    expect(badge).toMatch(/Math\.round\(\(feeCents \* pct\) \/ 100\)/);
+  });
+
+  it("renders nothing while membership loads (no flash of wrong price)", () => {
+    expect(badge).toMatch(/if \(isLoading \|\| !feeCents\) return null/);
+  });
+});

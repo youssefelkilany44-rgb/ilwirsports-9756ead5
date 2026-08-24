@@ -584,3 +584,15 @@ the documented pre-Publish auth/deploy set, zero regressions. DEVIATION: directi
 Gates: vitest unit **3241 passed / 0 failed** (+20), tsc **0 errors**, `npm run build`
 **exit 0**. No migrations this session; Publish deploys the drawer. Full detail:
 worktree HANDOFF.md.
+
+---
+
+## SESSION LEDGER APPEND — 2026-08-25 ox-alpha (Host Refund + Flex Badge + S1 SQL Seed)
+
+Worktree `_codex_work/join-hotfix`, branch `main`. Verified/completed: issueManualRefund host
+action sheet wiring (ledger-idempotent, admin-settlement routing, waitlist backfill),
+MemberFeeDiscount badge on flex join sheet payment step, and owner-appliable Season 1 SQL seed
+(20260825030000: divisions CHECK superset + 4 KV flagship leagues, directive-exact fees,
+idempotent, postcondition-guarded). Gates: vitest unit **3263 passed / 0 failed**, tsc
+**0 errors**, build **exit 0**. Owner: apply 20260825030000, regen types, Publish. Detail:
+worktree HANDOFF.md.

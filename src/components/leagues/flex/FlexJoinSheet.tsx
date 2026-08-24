@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { joinFlexDivision, startFlexEntryCheckout } from "@/lib/flex-leagues.functions";
 import { markFlexOrderState } from "@/lib/flex-order-state.functions";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
+import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { CheckoutCommissionBreakdown } from "@/components/organizer/CheckoutCommissionBreakdown";
 
 const DIV_BLURB: Record<string, string> = {
@@ -314,6 +315,11 @@ export function FlexJoinSheet({
                   {isPaid ? priceLabel : "Free"}
                 </span>
               </div>
+              {isPaid && (
+                <div className="mt-1.5" data-testid="flex-entry-discount-badge">
+                  <MemberFeeDiscount feeCents={entry} />
+                </div>
+              )}
               <div className="mt-2 grid grid-cols-2 gap-1.5 text-[10px] text-muted-foreground">
                 <Bullet>
                   Division · {divisionCode === "smart_placement" ? "Smart" : divisionCode}

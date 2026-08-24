@@ -709,3 +709,40 @@ with QA creds configured owner-side or post-Publish re-run.
 
 **NEXT:** optional refund-state chip on payments tab mirroring
 'manual_host_refund'; batch attended-override (multi-select roster).
+
+## 2026-08-25 — ox-alpha Host Manual Refund + Flex Discount Badge + Season 1 SQL Seed
+
+**Shipped (commit pending, this session):**
+- **Task 1 — issueManualRefund** (already present from prior in-flight work; verified + kept):
+  host-gated (`assertHost`), zod-validated ({sessionId, userId, reason min 3}), APPROVED-only
+  payment guard, idempotent `payment_refund_events` ledger (manual_host_refund, NOT EXISTS-style
+  count gate before insert), routes to `refund_requested` for the ADMIN settlement funnel
+  (never self-settles), atomic `promote_next_waitlist_player` with graceful migration-absent
+  fallback, promoted-player notification, attendance-audit trail entry. Wired into the host
+  action sheet (refund mode w/ reason input, paid+approved gating, QA testids).
+  `markParticipantAttended` / `markParticipantNoShow` also verified: assertHost-first,
+  userId-keyed, override-source audit stamping.
+- **Task 2 — MemberFeeDiscount on FlexJoinSheet** (`src/components/leagues/flex/FlexJoinSheet.tsx`):
+  badge mounted on step 3 under the paid branch only (`isPaid &&`), raw `entry` cents passed so
+  tier math stays single-source (Pro 10% / Elite 25% via membership-perks registry), QA testid
+  `flex-entry-discount-badge`. Free seasons render no badge. New guards:
+  `flex-entry-discount-badge.test.ts` (11 tests).
+- **Task 3 — Season 1 SQL seed** (`supabase/migrations/20260825030000_seed_kv_flex_season1.sql` NEW):
+  owner-appliable complement to the admin-fn seeder. Relaxes league_divisions CHECK to a
+  superset vocabulary (E/A/B/C/V + PREMIER/CHALLENGER/OPEN/NOVICE/TIER1-3), seeds the 4 flagship
+  leagues (Tennis RM30 · Padel Doubles RM60/pair Premier/Challenger · Pickleball RM25 Open/Novice ·
+  Badminton RM25 Tier1-3) with review_status='approved', league 'active', Season 1 'open'.
+  Idempotent by slug/season-name gates; organizer resolved from first admin (hard-fails if none);
+  post-seed postcondition asserts public joinability. Append-only — no UPDATE/DELETE of existing rows.
+  New guards: `season1-seed-migration.test.ts` (14 tests). Also stamped explicit
+  `review_status:'approved'` on the admin-fn seeder insert.
+
+**EVIDENCE:** vitest unit **3263 passed / 0 failed** (+42). tsc --noEmit **0 errors**.
+`npm run build` exit 0.
+
+**OWNER ACTIONS:** apply migrations 20260825030000 (+ any pending 20260824 set); then either the
+SQL seed or the admin "Seed Klang Valley Season 1" button — both are idempotent and safe together;
+regenerate Supabase types; Publish.
+
+**NEXT:** surface division codes beyond E/A/B/C/V in FlexJoinSheet blurbs; HitPay amount-equality
+non-blocking detector per HITPAY_GO_LIVE §5.

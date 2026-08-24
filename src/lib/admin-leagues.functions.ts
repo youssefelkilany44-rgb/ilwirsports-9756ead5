@@ -365,6 +365,10 @@ export const seedSeasonOneLeagues = createServerFn({ method: "POST" })
           organizer_id: userId,
           format: def.format,
           status: "active",
+          // Public read policy requires review_status='approved' AND status<>'draft'.
+          // Column default is 'approved' but stamp it explicitly so the seed can
+          // never be silently hidden by a future default change.
+          review_status: "approved",
         })
         .select("id")
         .single();
