@@ -217,7 +217,7 @@ function CompetePage() {
   void snapUpdatedAt;
 
   return (
-    <main className="mx-auto min-h-screen max-w-3xl bg-[#06090a] pb-[calc(var(--bottom-nav-h)+1.25rem)]">
+    <main className="mx-auto min-h-screen max-w-3xl bg-background pb-[calc(var(--bottom-nav-h)+1.25rem)]">
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/" />
         <h1 className="font-display text-sm font-bold text-pearl">Compete</h1>

@@ -155,7 +155,7 @@ function ArenaPage() {
 
   if (!data) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-[#06090a] text-pearl">
+      <div className="grid min-h-dvh place-items-center bg-background text-pearl">
         Loading Arena…
       </div>
     );
@@ -227,7 +227,7 @@ function ArenaLockedCard({
     ? "This session has ended. The live timer and scoreboard are no longer available — head back to Host Ops to review results."
     : "Arena is your live timer and scoreboard for this session — big clock, two-team score, buzzer, and a wall-friendly display for the players.";
   return (
-    <div className="grid min-h-dvh place-items-center bg-[#06090a] px-5 py-10 text-pearl">
+    <div className="grid min-h-dvh place-items-center bg-background px-5 py-10 text-pearl">
       <div className="w-full max-w-md rounded-3xl border border-emerald-glow/40 bg-gradient-to-b from-black/70 via-black/60 to-black/80 p-6 shadow-emerald-soft">
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-gold">ILWIR · Arena</p>
         <h1 className="mt-3 font-display text-2xl font-bold leading-tight text-pearl">{heading}</h1>
@@ -2577,7 +2577,7 @@ function ArenaInner({
           onClick={() => setQrOpen(false)}
         >
           <div
-            className="max-w-sm rounded-3xl border border-white/15 bg-[#0b0f10] p-6 text-center"
+            className="max-w-sm rounded-3xl border border-border bg-card p-6 text-center"
             onClick={(e) => e.stopPropagation()}
           >
             <p className="text-xs font-bold uppercase tracking-[0.28em] text-white/60">
@@ -2679,7 +2679,7 @@ function ArenaInner({
           onClick={() => setAuditOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0f10] p-5"
+            className="w-full max-w-md rounded-3xl border border-border bg-card p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-2 flex items-center justify-between">
@@ -3351,7 +3351,7 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="w-full max-w-2xl rounded-3xl border border-white/15 bg-[#0b0f10] p-4 sm:p-6 focus:outline-none"
+        className="w-full max-w-2xl rounded-3xl border border-border bg-card p-4 sm:p-6 focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -3472,7 +3472,7 @@ const GameDetailSheet = memo(function GameDetailSheet({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0f10] p-5 focus:outline-none"
+        className="w-full max-w-md rounded-3xl border border-border bg-card p-5 focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-white/50">
@@ -3661,7 +3661,7 @@ const FinalizeConfirmSheet = memo(function FinalizeConfirmSheet({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="w-full max-w-md rounded-3xl border border-yellow-400/40 bg-[#0b0f10] p-6 focus:outline-none"
+        className="w-full max-w-md rounded-3xl border border-yellow-400/40 bg-card p-6 focus:outline-none"
       >
         <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-yellow-200">
           Finalize session

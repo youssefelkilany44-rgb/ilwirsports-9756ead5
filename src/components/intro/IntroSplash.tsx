@@ -87,7 +87,7 @@ export function IntroSplash() {
           <motion.div
             initial={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.4 } }}
-            className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-[#0A0A0A]"
+            className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-background"
             aria-label="ILWIR SPORTS"
           >
             <img
@@ -115,7 +115,7 @@ export function IntroSplash() {
         <motion.div
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 1.04, transition: { duration: 0.55, ease: EASE_OUT } }}
-          className="fixed inset-0 z-[200] overflow-hidden bg-[#0A0A0A]"
+          className="fixed inset-0 z-[200] overflow-hidden bg-background"
           aria-label="ILWIR SPORTS"
         >
           {/* Stadium volumetric atmosphere — bottom uplight + emerald wash. */}

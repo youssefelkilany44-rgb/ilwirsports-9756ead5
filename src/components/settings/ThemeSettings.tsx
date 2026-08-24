@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Moon, Sun } from "lucide-react";
 import { useThemePrefsStore, applyThemeMode, type ThemeMode } from "@/lib/theme-prefs";
+import { useCircularWaveThemeToggle } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 
@@ -16,6 +17,7 @@ const OPTIONS: { key: ThemeMode; labelKey: string; subKey: string; Icon: typeof 
 export function ThemeSettings() {
   const mode = useThemePrefsStore((s) => s.mode);
   const setMode = useThemePrefsStore((s) => s.setMode);
+  const toggleWithWave = useCircularWaveThemeToggle();
   const { t } = useI18n();
 
   // Keep the document in sync whenever the store changes.
@@ -41,7 +43,16 @@ export function ThemeSettings() {
               type="button"
               role="radio"
               aria-checked={active}
-              onClick={() => setMode(o.key)}
+              onClick={(e) => {
+                if (active) return;
+                // Persist preference first (store → applyThemeMode), then let
+                // the View Transition animate the already-flipped document.
+                setMode(o.key);
+                toggleWithWave(
+                  { apply: applyThemeMode, next: o.key },
+                  { clientX: e.clientX, clientY: e.clientY },
+                );
+              }}
               className={cn(
                 "rounded-2xl border px-3 py-2.5 text-left transition",
                 active

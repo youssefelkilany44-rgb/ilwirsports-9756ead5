@@ -31,7 +31,7 @@ function ProInsightsError({ reset }: { reset?: () => void }) {
   return (
     <main
       role="alert"
-      className="min-h-dvh bg-[#06090a] text-pearl"
+      className="min-h-dvh bg-background text-pearl"
       style={{ paddingBottom: "calc(var(--bottom-nav-h, 0px) + 1.25rem)" }}
     >
       <div className="mx-auto max-w-md px-4 pt-16 text-center">
@@ -89,7 +89,7 @@ function ProInsightsPage() {
 
   return (
     <main
-      className="min-h-dvh bg-[#06090a] text-pearl"
+      className="min-h-dvh bg-background text-pearl"
       style={{ paddingBottom: "calc(var(--bottom-nav-h, 0px) + 1.25rem)" }}
     >
       <div className="mx-auto max-w-2xl px-4 pt-6">

@@ -130,7 +130,7 @@ export function RouteErrorFallback({
 
   return (
     <div
-      className="min-h-[60vh] bg-[#0A0A0A] text-white"
+      className="min-h-[60vh] bg-background text-white"
       role="alert"
       aria-live="assertive"
       aria-labelledby="route-error-title"

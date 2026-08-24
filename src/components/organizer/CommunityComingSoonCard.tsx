@@ -17,7 +17,7 @@ export function CommunityComingSoonCard() {
   return (
     <section
       aria-label="Community competitions coming soon"
-      className="relative isolate overflow-hidden rounded-3xl border border-gold/30 bg-[#0a0a0c] p-6 sm:p-8 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)]"
+      className="relative isolate overflow-hidden rounded-3xl border border-gold/30 bg-card/80 p-6 sm:p-8 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)]"
     >
       {/* Ambient gradient */}
       <div

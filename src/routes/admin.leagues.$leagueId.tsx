@@ -82,7 +82,7 @@ function AdminLeagueDetail() {
 
       <AdminSurfaceGuide entryId="leagues-detail" />
 
-      <section className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-5">
+      <section className="rounded-2xl border border-emerald-500/15 bg-card p-5">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-bold text-emerald-50">Seasons</h2>
           <button
@@ -108,7 +108,7 @@ function AdminLeagueDetail() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-5">
+      <section className="rounded-2xl border border-emerald-500/15 bg-card p-5">
         <h2 className="font-display text-lg font-bold text-emerald-50">Divisions</h2>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {data.divisions.map((d: any) => (
@@ -192,7 +192,7 @@ function SeasonRow({ season, onChanged }: { season: any; onChanged: () => void }
 
   const isActive = season.status === "active";
   return (
-    <div className="rounded-lg border border-emerald-500/15 bg-[#02080a] p-4">
+    <div className="rounded-lg border border-emerald-500/15 bg-card/60 p-4">
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_1fr]">
         <label className="block">
           <span className="mb-1 block text-[10px] uppercase tracking-wider text-emerald-200/60">
@@ -309,7 +309,7 @@ function CreateSeasonSheet({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-emerald-500/20 bg-[#02080a] p-6"
+        className="w-full max-w-lg rounded-2xl border border-emerald-500/20 bg-card/60 p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="font-display text-xl font-bold text-emerald-50">New season</h2>
@@ -388,7 +388,7 @@ function CreateSeasonSheet({
 }
 
 const inp =
-  "w-full rounded-md border border-emerald-500/20 bg-[#04100c] px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-400/60";
+  "w-full rounded-md border border-emerald-500/20 bg-card px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-400/60";
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">

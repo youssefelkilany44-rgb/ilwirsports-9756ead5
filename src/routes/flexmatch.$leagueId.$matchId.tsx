@@ -189,8 +189,8 @@ function FlexMatchDetail() {
   };
 
   return (
-    <div className="min-h-screen bg-[#06090a] pb-[calc(var(--bottom-nav-h)+1.25rem)]">
-      <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-white/8 bg-[#06090a]/90 px-4 py-3 backdrop-blur-md">
+    <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+1.25rem)]">
+      <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-white/8 bg-background/90 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo={`/leagues/${leagueId}`} />
         <h1 className="font-display text-sm font-bold text-pearl">Match</h1>
       </div>

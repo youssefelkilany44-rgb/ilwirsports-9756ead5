@@ -94,7 +94,7 @@ function AdminLeaguesList() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-emerald-500/15 bg-[#04100c]">
+      <div className="overflow-hidden rounded-2xl border border-emerald-500/15 bg-card">
         <table className="w-full text-sm text-emerald-100">
           <thead className="bg-emerald-500/5 text-[11px] uppercase tracking-wider text-emerald-200/60">
             <tr>
@@ -234,7 +234,7 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-emerald-500/20 bg-[#02080a] p-6"
+        className="w-full max-w-lg rounded-2xl border border-emerald-500/20 bg-card/60 p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="font-display text-xl font-bold text-emerald-50">Create league</h2>
@@ -329,7 +329,7 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
 }
 
 const inp =
-  "w-full rounded-md border border-emerald-500/20 bg-[#04100c] px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-400/60";
+  "w-full rounded-md border border-emerald-500/20 bg-card px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-400/60";
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">

@@ -746,3 +746,39 @@ regenerate Supabase types; Publish.
 
 **NEXT:** surface division codes beyond E/A/B/C/V in FlexJoinSheet blurbs; HitPay amount-equality
 non-blocking detector per HITPAY_GO_LIVE §5.
+
+## 2026-08-25 — ox-alpha Semantic Theme Tokens + Circular Wave Theme Toggle
+
+**Shipped (commit pending, this session):**
+- **Task 1 — hardcoded dark boxes eliminated from user-facing paths.** The `.light` CSS
+  compatibility layer (styles.css:312+) already remaps `bg-black*`/`bg-onyx`/`text-white`/
+  `border-white/*`/gradients to semantic tokens at paint time — dark mode untouched, light
+  mode readable. This pass removed the remaining raw hex surfaces at the SOURCE so the
+  overrides are no longer load-bearing:
+  * `bg-[#06090a]` page canvases → `bg-background` (compete, leagues index/detail/register,
+    flexmatch, pro-insights, sessions arena).
+  * `bg-[#02080a]`/`bg-[#04100c]` admin league cards → `bg-card` (+ MissionControlTelemetry
+    tile → `bg-card`, controls → `bg-black/20 text-foreground border-border`).
+  * Modal/sheet surfaces → `bg-card`: AlbumManageMenu, ShareLinkPreviewModal,
+    CommunityComingSoonCard, SecureCheckoutHandoff (overlay stays `bg-black/60` scrim),
+    RouteErrorFallback, IntroSplash, sessions arena dialogs, host FAB chip, unsubscribe.
+  Admin routes keep a small residual count of hex surfaces behind the existing light-mode
+  remap; zero remain on the 7 tab paths and public league/session flows.
+- **Task 2 — circular wave theme toggle** (`src/hooks/use-theme.ts` NEW, wired in
+  ThemeSettings): captures click `(clientX, clientY)`, and when `document.startViewTransition`
+  exists animates `::view-transition-new(root)` with `clip-path: circle(0px → maxRadius at x y)`
+  (`maxCoverRadius` = farthest-corner hypot), 480ms ease-out-quint, injected-once transition-pair
+  CSS (style id guard). `navigator.vibrate(12)` tick via the shared haptics helper (respects the
+  global haptics setting + cooldown). Graceful fallback: unsupported browsers AND
+  prefers-reduced-motion users get the instant class flip (existing 180ms color transitions).
+  Preference persists BEFORE the animation starts — no flash of unstyled theme.
+  Radiogroup a11y semantics preserved.
+
+**EVIDENCE:** vitest unit **3276 passed / 0 failed** (+13, new `theme-wave-tokens.test.ts`).
+`tsc --noEmit` **0 errors**. `npm run build` exit 0.
+
+**OWNER ACTIONS:** none (no migrations). Publish to deploy; try the toggle on Chrome 111+
+for the full ripple (Safari/Firefox get the instant fallback by design).
+
+**NEXT:** sweep remaining ~78 admin-route hex surfaces if pixel-parity there ever matters;
+optionally extend the ripple to other global mode switches.

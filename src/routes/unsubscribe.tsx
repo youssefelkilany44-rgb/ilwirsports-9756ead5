@@ -77,7 +77,7 @@ function UnsubscribePage() {
   };
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#020607] text-[#dbeee5]">
+    <main className="relative min-h-screen overflow-hidden bg-background text-foreground">
       {/* Ambient glow */}
       <div
         aria-hidden
@@ -92,7 +92,7 @@ function UnsubscribePage() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: "easeOut" }}
-          className="w-full rounded-[24px] border border-emerald-500/20 bg-[#04110d]/90 p-8 shadow-[0_30px_80px_-30px_rgba(16,185,129,0.45)] backdrop-blur"
+          className="w-full rounded-[24px] border border-emerald-500/20 bg-card/90 p-8 shadow-[0_30px_80px_-30px_rgba(16,185,129,0.45)] backdrop-blur"
         >
           <div className="mb-6 flex items-center justify-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/10">

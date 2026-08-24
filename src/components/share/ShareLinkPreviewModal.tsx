@@ -141,7 +141,7 @@ export function ShareLinkPreviewModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0b0f10] p-5 text-white shadow-2xl"
+        className="w-full max-w-md rounded-3xl border border-border bg-card p-5 text-foreground shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-start justify-between gap-3">

@@ -22,7 +22,7 @@ function MetricTile({ m }: { m: TelemetryMetric }) {
         "rounded-xl border p-4 " +
         (hasError
           ? "border-amber-500/30 bg-amber-950/10"
-          : "border-emerald-500/15 bg-[#04100c]")
+          : "border-border bg-card")
       }
       data-testid={`telemetry-${m.id}`}
     >
@@ -82,7 +82,7 @@ export function MissionControlTelemetry() {
             value={rangeKey}
             onChange={(e) => setRangeKey(e.target.value as typeof rangeKey)}
             aria-label="Telemetry window"
-            className="rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+            className="rounded-md border border-border bg-black/20 px-2 py-1.5 text-xs text-foreground"
           >
             <option value="7">Last 7 days</option>
             <option value="30">Last 30 days</option>
@@ -91,7 +91,7 @@ export function MissionControlTelemetry() {
           <button
             onClick={() => q.refetch()}
             disabled={q.isFetching}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs text-emerald-100 hover:bg-emerald-950/40"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-black/20 px-3 py-2 text-xs text-foreground hover:bg-black/10"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${q.isFetching ? "animate-spin" : ""}`} /> Refresh
           </button>

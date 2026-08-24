@@ -365,7 +365,7 @@ function SheetShell({
         exit={{ y: 30, opacity: 0 }}
         transition={{ type: "spring", stiffness: 260, damping: 28 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-t-[28px] border border-white/10 bg-[#0a0a0a]/95 shadow-[0_-30px_80px_-20px_rgba(16,185,129,0.35)] backdrop-blur-2xl focus:outline-none sm:rounded-[28px]"
+        className="w-full max-w-md overflow-hidden rounded-t-[28px] border border-border bg-card/95 shadow-[0_-30px_80px_-20px_rgba(16,185,129,0.35)] backdrop-blur-2xl focus:outline-none sm:rounded-[28px]"
       >
         <div className="flex items-start justify-between gap-3 border-b border-white/5 px-5 py-4">
           <div className="min-w-0">

@@ -25,7 +25,7 @@ export function SecureCheckoutHandoff({
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-0 z-[100] grid place-items-center bg-[#05070a]/95 backdrop-blur-md"
+      className="fixed inset-0 z-[100] grid place-items-center bg-black/60 backdrop-blur-md"
     >
       <div className="w-full max-w-sm px-6 text-center">
         {/* Ring — emerald glow w/ gold inner. Reduced-motion: no spin. */}
