@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   formatSquadCounts,
   sportUsesPositions,
@@ -74,5 +76,50 @@ describe("formatSquadCounts", () => {
   });
   it("is empty when the squad is", () => {
     expect(formatSquadCounts({ GK: 0, DEF: 0, MID: 0, FWD: 0 })).toBe("");
+  });
+});
+
+describe("position picker is mounted on the real RSVP flow", () => {
+  const route = readFileSync(
+    join(process.cwd(), "src/routes/sessions.$sessionId.tsx"),
+    "utf8",
+  );
+  const server = readFileSync(join(process.cwd(), "src/lib/sessions.functions.ts"), "utf8");
+  const picker = readFileSync(
+    join(process.cwd(), "src/components/sessions/PositionPicker.tsx"),
+    "utf8",
+  );
+
+  it("renders only for pitch sports", () => {
+    expect(route).toContain("sportUsesPositions(s.sports?.name ?? null)");
+    expect(route).toContain("<PositionPicker");
+  });
+
+  it("persists the pick through setMySessionPosition", () => {
+    expect(route).toContain("setMySessionPosition");
+    expect(server).toContain("export const setMySessionPosition");
+  });
+
+  it("PROJECTS position — an under-projected select would count every squad as empty", () => {
+    expect(server).toContain('rsvp_at, position"');
+  });
+
+  it("optimistically updates the SAME query key the page reads", () => {
+    // A mismatched key is a silent no-op: the tap appears to do nothing.
+    expect(route).toContain('const key = ["session", sessionId]');
+    expect(route).toContain('queryKey: ["session", sessionId]');
+  });
+
+  it("rolls back and tells the player when the write fails", () => {
+    expect(route).toContain("qc.setQueryData(key, prev)");
+    expect(route).toContain("Couldn't save your position");
+  });
+
+  it("counts only ACTIVE seats in the squad pill, not the waitlist", () => {
+    expect(route).toContain('p.status === "joined" || p.status === "attended"');
+  });
+
+  it("renders the pill in the documented shape", () => {
+    expect(picker).toContain("`Squad: ${formatSquadCounts(summary.counts)} (${summary.label})`");
   });
 });

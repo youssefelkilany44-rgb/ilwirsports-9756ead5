@@ -56,7 +56,10 @@ import {
   markSessionValidationCelebrationSeen,
   redeemSessionInvite,
   requestSessionAccess,
+  setMySessionPosition,
 } from "@/lib/sessions.functions";
+import { PositionPicker } from "@/components/sessions/PositionPicker";
+import { sportUsesPositions } from "@/lib/squad-composition";
 import { CapacityBar } from "@/components/sessions/CapacityBar";
 import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
 import { ShareSheet } from "@/components/sessions/ShareSheet";
@@ -343,6 +346,36 @@ function SessionDetailPageInner() {
   const joinedCount = participants.length > 0 ? participantsJoinedCount : fallbackJoinedCount;
   const isHost = !!s && me?.id === s.host_id;
   const myPart = participants.find((p) => p.user_id === me?.id);
+
+  // Position pick — optimistic so the squad pill reacts on the tap, rolled back
+  // and surfaced if the write fails. A silent failure here would leave the
+  // player believing they are down as a keeper when nobody is.
+  const setPosition = useServerFn(setMySessionPosition);
+  const [positionBusy, setPositionBusy] = useState(false);
+  async function savePosition(pos: "GK" | "DEF" | "MID" | "FWD") {
+    if (!me?.id || positionBusy) return;
+    setPositionBusy(true);
+    const key = ["session", sessionId];
+    const prev = qc.getQueryData(key);
+    qc.setQueryData(key, (cur: any) =>
+      cur
+        ? {
+            ...cur,
+            participants: (cur.participants ?? []).map((p: any) =>
+              p.user_id === me.id ? { ...p, position: pos } : p,
+            ),
+          }
+        : cur,
+    );
+    try {
+      await setPosition({ data: { sessionId, position: pos } });
+    } catch (e: any) {
+      qc.setQueryData(key, prev);
+      toast.error("Couldn't save your position", { description: e?.message });
+    } finally {
+      setPositionBusy(false);
+    }
+  }
   const isJoinedPlayer =
     !isHost && !!myPart && (myPart.status === "joined" || myPart.status === "attended");
   const [playerShareOpen, setPlayerShareOpen] = useState(false);
@@ -1317,6 +1350,21 @@ function SessionDetailPageInner() {
             myEtaMin={(myPart?.rsvp_eta_min as number | null) ?? null}
             myReconfirmedAt={(myPart as any)?.reconfirmed_at ?? null}
           />
+
+          {/* Pitch sports only — a position pick is meaningless for badminton.
+              The squad pill counts ACTIVE seats (joined/attended); a waitlisted
+              player may still tag a position (the server keeps it through
+              promotion) but must not inflate the shape of the actual squad. */}
+          {sportUsesPositions(s.sports?.name ?? null) && (
+            <PositionPicker
+              value={(myPart as any)?.position ?? null}
+              disabled={positionBusy}
+              squad={participants
+                .filter((p) => p.status === "joined" || p.status === "attended")
+                .map((p) => (p as any).position ?? null)}
+              onChange={(pos) => savePosition(pos)}
+            />
+          )}
         </section>
       )}
 

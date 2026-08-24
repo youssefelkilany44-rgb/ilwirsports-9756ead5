@@ -1294,7 +1294,7 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         await Promise.all([
           supabase
             .from("session_participants")
-            .select("id, user_id, status, joined_at, rsvp_status, rsvp_eta_min, rsvp_at")
+            .select("id, user_id, status, joined_at, rsvp_status, rsvp_eta_min, rsvp_at, position")
             .eq("session_id", data.id),
           supabase
             .from("profiles")

@@ -57,8 +57,9 @@ export function PositionPicker({
             VERDICT_TONE[summary.verdict]
           }`}
         >
-          {summary.total > 0 ? `${formatSquadCounts(summary.counts)} · ` : ""}
-          {summary.label}
+          {summary.total > 0
+            ? `Squad: ${formatSquadCounts(summary.counts)} (${summary.label})`
+            : summary.label}
         </span>
       </div>
 
