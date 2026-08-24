@@ -637,6 +637,120 @@ export const joinSession = createServerFn({ method: "POST" })
     return { status, error: null };
   });
 
+// ── Position capture & squad auto-balancing (migration 20260824161000) ──────
+
+const PICKUP_POSITIONS = ["GK", "DEF", "MID", "FWD"] as const;
+type PickupPosition = (typeof PICKUP_POSITIONS)[number];
+
+/**
+ * Set or clear the caller's position for a session. Pass `null` to clear.
+ * Participants only; works for both 'joined' and 'waitlist' rows so a
+ * waitlisted player's preference survives promotion.
+ */
+export const setMySessionPosition = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        sessionId: z.string().uuid(),
+        position: z.enum(PICKUP_POSITIONS).nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+
+    const { error } = await admin
+      .from("session_participants")
+      .update({ position: data.position })
+      .eq("session_id", data.sessionId)
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true, position: data.position };
+  });
+
+/**
+ * Auto-balance the session's ACTIVE players (status joined/attended) into two
+ * teams using the pure position balancer. Host-only: team sheets are a host
+ * authority surface, not something any participant can reshuffle.
+ *
+ * Untagged players (position NULL) are balanced by rating alone inside the
+ * balancer — they are passed through with their Glicko and never dropped.
+ * The response shape is UI-ready: teamA/teamB carry id+position+glicko per
+ * player, plus the average ratings and the delta for display.
+ */
+export const autoBalanceSessionTeams = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ sessionId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+
+    // Host gate.
+    const { data: session } = await admin
+      .from("sessions")
+      .select("host_id, title")
+      .eq("id", data.sessionId)
+      .maybeSingle();
+    if (!session) throw new Error("Session not found");
+    if (session.host_id !== userId) {
+      throw new Error("Only the host can auto-balance teams");
+    }
+
+    // Active participants. Rating source of truth = the player's most recent
+    // flex_players row (flex is ILWIR's only Glicko-rated competition today);
+    // players who never played flex get the neutral 1500 default.
+    const { data: rows, error } = await admin
+      .from("session_participants")
+      .select("user_id, status, position")
+      .eq("session_id", data.sessionId)
+      .in("status", ["joined", "attended"]);
+    if (error) throw new Error(error.message);
+
+    const active = rows ?? [];
+    if (active.length < 2) {
+      throw new Error("Need at least 2 active players to balance teams");
+    }
+
+    const userIds = active.map((r: any) => r.user_id as string);
+    const { data: ratingRows } = await admin
+      .from("flex_players")
+      .select("user_id, rating, joined_at")
+      .in("user_id", userIds)
+      .order("joined_at", { ascending: true }); // later rows overwrite → latest wins
+
+    const ratingByUser = new Map<string, number>();
+    for (const r of ratingRows ?? []) {
+      if (typeof r.rating === "number" && Number.isFinite(r.rating)) {
+        ratingByUser.set(r.user_id as string, Math.round(r.rating as number));
+      }
+    }
+
+    const { balanceTeamsByPosition } = await import("@/lib/position-balance");
+    const players = active.map((row: any) => ({
+      id: row.user_id as string,
+      position: (row.position as PickupPosition | null) ?? "MID",
+      glicko: ratingByUser.get(row.user_id as string) ?? 1500,
+    }));
+
+    const result = balanceTeamsByPosition(players);
+
+    return {
+      teamA: result.a.map(({ id, position, glicko }) => ({ id, position, glicko })),
+      teamB: result.b.map(({ id, position, glicko }) => ({ id, position, glicko })),
+      avgRatingA: result.avgA,
+      avgRatingB: result.avgB,
+      ratingDelta: Math.abs(result.avgA - result.avgB),
+      withinTolerance: result.withinTolerance,
+      sessionTitle: session.title as string | undefined,
+    };
+  });
+
 // C-2: leaveSession now delegates to cancelParticipation so the waitlist
 // auto-promotion + notification fire when a seat opens up.
 export const leaveSession = createServerFn({ method: "POST" })

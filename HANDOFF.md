@@ -420,6 +420,33 @@ the temporary untyped casts.
 
 **NEXT:** UI wiring by Agent 1 (Claude); B5 backend as directed.
 
+## 2026-08-24 — ox-alpha Finalization (squad balancer integration & type harmonization)
+
+**Shipped (commit pending push):**
+- **Task 1 — balancer wired into sessions** (`src/lib/sessions.functions.ts` + migration
+  `20260824161000_session_participant_positions.sql`): `session_participants.position` text column with
+  CHECK IN ('GK','DEF','MID','FWD'), nullable (NULL = no preference), indexed on (session_id, position).
+  New fns: `setMySessionPosition(sessionId, position|null)` — self-scoped update, works for waitlist rows so
+  preference survives promotion; `autoBalanceSessionTeams(sessionId)` — HOST-gated, balances ACTIVE players only
+  (joined/attended), resolves Glicko from each player's latest flex_players rating (neutral 1500 default for
+  unrated), returns `{ teamA, teamB, avgRatingA, avgRatingB, ratingDelta, withinTolerance }`. Untagged players
+  pass through as MID for balancing rather than being dropped.
+- **Guard tests** (`src/test/session-position-balancer-wire.test.ts`, 12 tests): migration invariants (CHECK,
+  idempotent constraint drop, index), enum-validated capture scoped to caller's row, host gate, active-only query,
+  rating fallback, exact response shape, and the pure-balancer zero-dependency contract.
+- **Task 2 — club types harmonized** (`src/lib/clubs.functions.ts`): extracted exported interfaces
+  `ClubSocialLink` + `ClubSponsorBoardEntry` as the single source of truth for post-migration row shapes;
+  replaced scattered inline casts. When the owner regenerates Supabase types post-migration, swap the two
+  `as any` client casts for the typed client and nothing else changes.
+
+**EVIDENCE:** `npx vitest run --project unit` = **3047 passed / 0 failed** (+28 over last mission; first run's
+2 flakes were tsc+vitest parallel contention — clean sequential rerun green). `tsc --noEmit` = **0 errors**.
+
+**OWNER ACTIONS:** apply migration 20260824161000; regenerate Supabase types after all three 20260824 migrations.
+
+**NEXT:** Agent 1 wires position picker + team-sheet UI to setMySessionPosition/autoBalanceSessionTeams.
+
+
 
 
 

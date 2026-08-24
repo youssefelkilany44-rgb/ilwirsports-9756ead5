@@ -610,6 +610,29 @@ const SOCIAL_PLATFORMS = [
   "website",
 ] as const;
 
+// ── Typed shapes for the post-migration club surfaces (20260824160500) ──────
+// The generated Supabase types won't include these tables until the owner
+// applies the migration + regenerates. Until then every query goes through an
+// untyped client cast, and THESE interfaces are the single source of truth for
+// the row shapes — when types regenerate, swap `as any` for the typed client
+// and delete nothing else.
+
+export interface ClubSocialLink {
+  id: string;
+  platform: string;
+  url: string;
+  is_public: boolean;
+}
+
+export interface ClubSponsorBoardEntry {
+  id: string;
+  name: string;
+  tier: string;
+  logo_url: string | null;
+  link_url: string | null;
+  display_order: number;
+}
+
 export const listClubSocialLinks = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
@@ -623,7 +646,7 @@ export const listClubSocialLinks = createServerFn({ method: "GET" })
       .eq("club_id", data.clubId)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    return { links: (rows ?? []) as Array<{ id: string; platform: string; url: string; is_public: boolean }> };
+    return { links: (rows ?? []) as ClubSocialLink[] };
   });
 
 export const upsertClubSocialLink = createServerFn({ method: "POST" })
@@ -686,14 +709,7 @@ export const listClubSponsorBoard = createServerFn({ method: "GET" })
       .order("display_order", { ascending: true });
     if (error) throw new Error(error.message);
     return {
-      sponsors: (rows ?? []) as Array<{
-        id: string;
-        name: string;
-        tier: string;
-        logo_url: string | null;
-        link_url: string | null;
-        display_order: number;
-      }>,
+      sponsors: (rows ?? []) as ClubSponsorBoardEntry[],
     };
   });
 
