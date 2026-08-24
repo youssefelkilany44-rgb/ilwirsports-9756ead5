@@ -50,6 +50,7 @@ import {
   removeParticipant,
 } from "@/lib/host-ops.functions";
 import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
+import { AutoBalanceCard } from "@/components/sessions/host/AutoBalanceCard";
 import { NotifyParticipantsSheet } from "@/components/sessions/NotifyParticipantsSheet";
 import { EmailParticipantsSheet } from "@/components/sessions/EmailParticipantsSheet";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -424,6 +425,15 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
 
   return (
     <div className="space-y-4">
+      {/* Position-based squad balancing — football/futsal pickup sessions only.
+        The host dashboard query hydrates session.sports(name) for this gate. */}
+      {((): boolean => {
+        const sportName = String(
+          (data.session as any)?.sports?.name ?? (data.session as any)?.sports ?? "",
+        ).toLowerCase();
+        return sportName.includes("futsal") || sportName.includes("football");
+      })() && <AutoBalanceCard sessionId={sessionId} />}
+
       <div className="grid grid-cols-2 gap-2">
         {cards.map((c) => (
           <div

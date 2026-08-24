@@ -15,7 +15,9 @@ async function assertHost(_supabase: any, userId: string, sessionId: string) {
   const admin = supabaseAdmin as any;
   const { data, error } = await admin
     .from("sessions")
-    .select("id, host_id, title, start_at, capacity, fee_cents, currency, include_host")
+    .select(
+      "id, host_id, title, start_at, capacity, fee_cents, currency, include_host, sport_id, sports(name)",
+    )
     .eq("id", sessionId)
     .maybeSingle();
   if (error) throw new Error(error.message);

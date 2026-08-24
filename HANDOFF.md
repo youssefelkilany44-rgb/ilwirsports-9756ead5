@@ -446,6 +446,28 @@ the temporary untyped casts.
 
 **NEXT:** Agent 1 wires position picker + team-sheet UI to setMySessionPosition/autoBalanceSessionTeams.
 
+## 2026-08-24 — ox-alpha Final Closing (host auto-balance dashboard)
+
+**Shipped (commit pending push):**
+- **Host squad balancer UI** (`src/components/sessions/host/AutoBalanceCard.tsx` + wiring in
+  `src/routes/sessions_.$sessionId.host.tsx`): Overview tab of the Host Dashboard now renders a
+  "⚡ Auto-Balance Teams" card for FOOTBALL/FUTSAL sessions only (gated on `session.sports.name` —
+  the host-dashboard query in host-ops.functions.ts now hydrates `sport_id, sports(name)`).
+  Tap → calls the HOST-gated `autoBalanceSessionTeams` server fn → renders Team A vs Team B rosters
+  with per-player position glyphs (🧤 GK / 🛡️ DEF / ⚡ MID / 🎯 FWD), team average Glicko, and an
+  honest fairness verdict (within ±25 = "Fair match"; otherwise "Best possible split, gap N pts").
+  Purely advisory: nothing persists until the host publishes fixtures via FixturesBody. Reduced-motion
+  safe (AnimatePresence height transitions), aria-labelled averages, role=status verdict line.
+- **Server side:** `assertHost` session select extended with sport join (host-ops.functions.ts).
+
+**EVIDENCE:** `npx vitest run --project unit` = **3054 passed / 0 failed** (+7). `tsc --noEmit` =
+**0 errors**.
+
+**OWNER ACTIONS:** apply migrations 20260824160000/160500/161000; regenerate Supabase types; Publish.
+
+**NEXT:** compete-clubs milestone complete on backend; future work per owner direction.
+
+
 
 
 
