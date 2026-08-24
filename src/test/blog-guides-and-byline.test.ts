@@ -44,7 +44,7 @@ describe("new blog guide route files", () => {
 });
 
 describe("blog index + sitemap registration", () => {
-  const index = read("src/routes/blog.tsx");
+  const index = read("src/routes/blog.index.tsx");
   const sitemap = read("src/lib/sitemap-shared.ts");
 
   for (const slug of NEW_SLUGS) {
@@ -118,5 +118,26 @@ describe("match-day countdown pill (chats)", () => {
   it("only shows on upcoming sessions and disappears at kickoff", () => {
     expect(src).toContain('lc === "upcoming" && row.startAtMs');
     expect(src).toContain("if (diff <= 0) return null");
+  });
+});
+
+describe("blog routing: articles must not nest under a parentless /blog layout", () => {
+  const tree = readFileSync(join(process.cwd(), "src/routeTree.gen.ts"), "utf8");
+
+  it("the blog index is a leaf route (blog.index.tsx), not a layout parent", () => {
+    // REGRESSION: when the index lived at blog.tsx it became the PARENT of every
+    // article route. It renders no <Outlet/>, so each article resolved its head()
+    // but rendered the index body — every /blog/* URL served the index content.
+    expect(tree).not.toContain("BlogRouteWithChildren");
+  });
+
+  it("every article route attaches to the root, not to a /blog parent", () => {
+    for (const slug of [...NEW_SLUGS, "padel-subang-where-to-play"]) {
+      const marker = `path: '/blog/${slug}'`;
+      const at = tree.indexOf(marker);
+      expect(at, `${slug} missing from route tree`).toBeGreaterThan(-1);
+      const after = tree.slice(at, at + 200);
+      expect(after, `${slug} must parent to root`).toContain("getParentRoute: () => rootRouteImport");
+    }
   });
 });

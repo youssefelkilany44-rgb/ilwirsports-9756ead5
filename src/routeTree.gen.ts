@@ -62,7 +62,6 @@ import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as CompeteRouteImport } from './routes/compete'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as CartRouteImport } from './routes/cart'
-import { Route as BlogRouteImport } from './routes/blog'
 import { Route as BadmintonPetalingJayaRouteImport } from './routes/badminton-petaling-jaya'
 import { Route as BadmintonMalaysiaRouteImport } from './routes/badminton-malaysia'
 import { Route as BadmintonKualaLumpurRouteImport } from './routes/badminton-kuala-lumpur'
@@ -75,6 +74,7 @@ import { Route as LocaleRouteImport } from './routes/$locale'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
 import { Route as LeaguesIndexRouteImport } from './routes/leagues.index'
+import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as TabsIndexRouteImport } from './routes/_tabs.index'
 import { Route as LocaleIndexRouteImport } from './routes/$locale.index'
@@ -654,11 +654,6 @@ const CartRoute = CartRouteImport.update({
   path: '/cart',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BlogRoute = BlogRouteImport.update({
-  id: '/blog',
-  path: '/blog',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const BadmintonPetalingJayaRoute = BadmintonPetalingJayaRouteImport.update({
   id: '/badminton-petaling-jaya',
   path: '/badminton-petaling-jaya',
@@ -715,6 +710,11 @@ const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
 const LeaguesIndexRoute = LeaguesIndexRouteImport.update({
   id: '/leagues/',
   path: '/leagues/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -1014,103 +1014,103 @@ const CheckoutGuestRoute = CheckoutGuestRouteImport.update({
   getParentRoute: () => CheckoutRoute,
 } as any)
 const BlogWomenSportsMalaysiaRoute = BlogWomenSportsMalaysiaRouteImport.update({
-  id: '/women-sports-malaysia',
-  path: '/women-sports-malaysia',
-  getParentRoute: () => BlogRoute,
+  id: '/blog/women-sports-malaysia',
+  path: '/blog/women-sports-malaysia',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const BlogSunwayPickleballSceneRoute =
   BlogSunwayPickleballSceneRouteImport.update({
-    id: '/sunway-pickleball-scene',
-    path: '/sunway-pickleball-scene',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/sunway-pickleball-scene',
+    path: '/blog/sunway-pickleball-scene',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogSubangFutsalPlaybookRoute =
   BlogSubangFutsalPlaybookRouteImport.update({
-    id: '/subang-futsal-playbook',
-    path: '/subang-futsal-playbook',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/subang-futsal-playbook',
+    path: '/blog/subang-futsal-playbook',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogSportsNearMeMalaysiaRoute =
   BlogSportsNearMeMalaysiaRouteImport.update({
-    id: '/sports-near-me-malaysia',
-    path: '/sports-near-me-malaysia',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/sports-near-me-malaysia',
+    path: '/blog/sports-near-me-malaysia',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogSportsCommunityMalaysiaRoute =
   BlogSportsCommunityMalaysiaRouteImport.update({
-    id: '/sports-community-malaysia',
-    path: '/sports-community-malaysia',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/sports-community-malaysia',
+    path: '/blog/sports-community-malaysia',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogPjBadmintonHallReviewsRoute =
   BlogPjBadmintonHallReviewsRouteImport.update({
-    id: '/pj-badminton-hall-reviews',
-    path: '/pj-badminton-hall-reviews',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/pj-badminton-hall-reviews',
+    path: '/blog/pj-badminton-hall-reviews',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogPadelSubangWhereToPlayRoute =
   BlogPadelSubangWhereToPlayRouteImport.update({
-    id: '/padel-subang-where-to-play',
-    path: '/padel-subang-where-to-play',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/padel-subang-where-to-play',
+    path: '/blog/padel-subang-where-to-play',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogPadelMalaysia2026GuideRoute =
   BlogPadelMalaysia2026GuideRouteImport.update({
-    id: '/padel-malaysia-2026-guide',
-    path: '/padel-malaysia-2026-guide',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/padel-malaysia-2026-guide',
+    path: '/blog/padel-malaysia-2026-guide',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogMatchDayPrayerSchedulingRoute =
   BlogMatchDayPrayerSchedulingRouteImport.update({
-    id: '/match-day-prayer-scheduling',
-    path: '/match-day-prayer-scheduling',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/match-day-prayer-scheduling',
+    path: '/blog/match-day-prayer-scheduling',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogKlPadelCourtGuideRoute = BlogKlPadelCourtGuideRouteImport.update({
-  id: '/kl-padel-court-guide',
-  path: '/kl-padel-court-guide',
-  getParentRoute: () => BlogRoute,
+  id: '/blog/kl-padel-court-guide',
+  path: '/blog/kl-padel-court-guide',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const BlogHowToHostYourFirstSportsSessionRoute =
   BlogHowToHostYourFirstSportsSessionRouteImport.update({
-    id: '/how-to-host-your-first-sports-session',
-    path: '/how-to-host-your-first-sports-session',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/how-to-host-your-first-sports-session',
+    path: '/blog/how-to-host-your-first-sports-session',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogHalalSportsNutritionMalaysiaRoute =
   BlogHalalSportsNutritionMalaysiaRouteImport.update({
-    id: '/halal-sports-nutrition-malaysia',
-    path: '/halal-sports-nutrition-malaysia',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/halal-sports-nutrition-malaysia',
+    path: '/blog/halal-sports-nutrition-malaysia',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogFutsalTactics5ASideGuideRoute =
   BlogFutsalTactics5ASideGuideRouteImport.update({
-    id: '/futsal-tactics-5-a-side-guide',
-    path: '/futsal-tactics-5-a-side-guide',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/futsal-tactics-5-a-side-guide',
+    path: '/blog/futsal-tactics-5-a-side-guide',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogBestFutsalCourtsKualaLumpurRoute =
   BlogBestFutsalCourtsKualaLumpurRouteImport.update({
-    id: '/best-futsal-courts-kuala-lumpur',
-    path: '/best-futsal-courts-kuala-lumpur',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/best-futsal-courts-kuala-lumpur',
+    path: '/blog/best-futsal-courts-kuala-lumpur',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogBangsarRunningRoutesRoute =
   BlogBangsarRunningRoutesRouteImport.update({
-    id: '/bangsar-running-routes',
-    path: '/bangsar-running-routes',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/bangsar-running-routes',
+    path: '/blog/bangsar-running-routes',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogBadmintonPetalingJayaCourtsRoute =
   BlogBadmintonPetalingJayaCourtsRouteImport.update({
-    id: '/badminton-petaling-jaya-courts',
-    path: '/badminton-petaling-jaya-courts',
-    getParentRoute: () => BlogRoute,
+    id: '/blog/badminton-petaling-jaya-courts',
+    path: '/blog/badminton-petaling-jaya-courts',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const BlogSlugRoute = BlogSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => BlogRoute,
+  id: '/blog/$slug',
+  path: '/blog/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthorsSlugRoute = AuthorsSlugRouteImport.update({
   id: '/authors/$slug',
@@ -2379,7 +2379,6 @@ export interface FileRoutesByFullPath {
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
-  '/blog': typeof BlogRouteWithChildren
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/compete': typeof CompeteRoute
@@ -2599,6 +2598,7 @@ export interface FileRoutesByFullPath {
   '/wishlist/manage': typeof WishlistManageRoute
   '/$locale/': typeof LocaleIndexRoute
   '/admin/': typeof AdminIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/leagues/': typeof LeaguesIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
@@ -2755,7 +2755,6 @@ export interface FileRoutesByTo {
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
-  '/blog': typeof BlogRouteWithChildren
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/compete': typeof CompeteRoute
@@ -2974,6 +2973,7 @@ export interface FileRoutesByTo {
   '/wishlist/manage': typeof WishlistManageRoute
   '/$locale': typeof LocaleIndexRoute
   '/admin': typeof AdminIndexRoute
+  '/blog': typeof BlogIndexRoute
   '/leagues': typeof LeaguesIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
@@ -3133,7 +3133,6 @@ export interface FileRoutesById {
   '/badminton-kuala-lumpur': typeof BadmintonKualaLumpurRoute
   '/badminton-malaysia': typeof BadmintonMalaysiaRoute
   '/badminton-petaling-jaya': typeof BadmintonPetalingJayaRoute
-  '/blog': typeof BlogRouteWithChildren
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRouteWithChildren
   '/compete': typeof CompeteRoute
@@ -3354,6 +3353,7 @@ export interface FileRoutesById {
   '/$locale/': typeof LocaleIndexRoute
   '/_tabs/': typeof TabsIndexRoute
   '/admin/': typeof AdminIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/leagues/': typeof LeaguesIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/$locale/club/$slug': typeof LocaleClubSlugRoute
@@ -3514,7 +3514,6 @@ export interface FileRouteTypes {
     | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
     | '/badminton-petaling-jaya'
-    | '/blog'
     | '/cart'
     | '/checkout'
     | '/compete'
@@ -3734,6 +3733,7 @@ export interface FileRouteTypes {
     | '/wishlist/manage'
     | '/$locale/'
     | '/admin/'
+    | '/blog/'
     | '/leagues/'
     | '/tournaments/'
     | '/$locale/club/$slug'
@@ -3890,7 +3890,6 @@ export interface FileRouteTypes {
     | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
     | '/badminton-petaling-jaya'
-    | '/blog'
     | '/cart'
     | '/checkout'
     | '/compete'
@@ -4109,6 +4108,7 @@ export interface FileRouteTypes {
     | '/wishlist/manage'
     | '/$locale'
     | '/admin'
+    | '/blog'
     | '/leagues'
     | '/tournaments'
     | '/$locale/club/$slug'
@@ -4267,7 +4267,6 @@ export interface FileRouteTypes {
     | '/badminton-kuala-lumpur'
     | '/badminton-malaysia'
     | '/badminton-petaling-jaya'
-    | '/blog'
     | '/cart'
     | '/checkout'
     | '/compete'
@@ -4488,6 +4487,7 @@ export interface FileRouteTypes {
     | '/$locale/'
     | '/_tabs/'
     | '/admin/'
+    | '/blog/'
     | '/leagues/'
     | '/tournaments/'
     | '/$locale/club/$slug'
@@ -4648,7 +4648,6 @@ export interface RootRouteChildren {
   BadmintonKualaLumpurRoute: typeof BadmintonKualaLumpurRoute
   BadmintonMalaysiaRoute: typeof BadmintonMalaysiaRoute
   BadmintonPetalingJayaRoute: typeof BadmintonPetalingJayaRoute
-  BlogRoute: typeof BlogRouteWithChildren
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRouteWithChildren
   CompeteRoute: typeof CompeteRoute
@@ -4708,6 +4707,23 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthorsSlugRoute: typeof AuthorsSlugRoute
+  BlogSlugRoute: typeof BlogSlugRoute
+  BlogBadmintonPetalingJayaCourtsRoute: typeof BlogBadmintonPetalingJayaCourtsRoute
+  BlogBangsarRunningRoutesRoute: typeof BlogBangsarRunningRoutesRoute
+  BlogBestFutsalCourtsKualaLumpurRoute: typeof BlogBestFutsalCourtsKualaLumpurRoute
+  BlogFutsalTactics5ASideGuideRoute: typeof BlogFutsalTactics5ASideGuideRoute
+  BlogHalalSportsNutritionMalaysiaRoute: typeof BlogHalalSportsNutritionMalaysiaRoute
+  BlogHowToHostYourFirstSportsSessionRoute: typeof BlogHowToHostYourFirstSportsSessionRoute
+  BlogKlPadelCourtGuideRoute: typeof BlogKlPadelCourtGuideRoute
+  BlogMatchDayPrayerSchedulingRoute: typeof BlogMatchDayPrayerSchedulingRoute
+  BlogPadelMalaysia2026GuideRoute: typeof BlogPadelMalaysia2026GuideRoute
+  BlogPadelSubangWhereToPlayRoute: typeof BlogPadelSubangWhereToPlayRoute
+  BlogPjBadmintonHallReviewsRoute: typeof BlogPjBadmintonHallReviewsRoute
+  BlogSportsCommunityMalaysiaRoute: typeof BlogSportsCommunityMalaysiaRoute
+  BlogSportsNearMeMalaysiaRoute: typeof BlogSportsNearMeMalaysiaRoute
+  BlogSubangFutsalPlaybookRoute: typeof BlogSubangFutsalPlaybookRoute
+  BlogSunwayPickleballSceneRoute: typeof BlogSunwayPickleballSceneRoute
+  BlogWomenSportsMalaysiaRoute: typeof BlogWomenSportsMalaysiaRoute
   ClubClubIdRoute: typeof ClubClubIdRoute
   ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
@@ -4743,6 +4759,7 @@ export interface RootRouteChildren {
   VenuesSlugRoute: typeof VenuesSlugRoute
   VerifyTierRoute: typeof VerifyTierRoute
   WishlistManageRoute: typeof WishlistManageRoute
+  BlogIndexRoute: typeof BlogIndexRoute
   LeaguesIndexRoute: typeof LeaguesIndexRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
@@ -5192,13 +5209,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CartRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/blog': {
-      id: '/blog'
-      path: '/blog'
-      fullPath: '/blog'
-      preLoaderRoute: typeof BlogRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/badminton-petaling-jaya': {
       id: '/badminton-petaling-jaya'
       path: '/badminton-petaling-jaya'
@@ -5281,6 +5291,13 @@ declare module '@tanstack/react-router' {
       path: '/leagues'
       fullPath: '/leagues/'
       preLoaderRoute: typeof LeaguesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -5698,122 +5715,122 @@ declare module '@tanstack/react-router' {
     }
     '/blog/women-sports-malaysia': {
       id: '/blog/women-sports-malaysia'
-      path: '/women-sports-malaysia'
+      path: '/blog/women-sports-malaysia'
       fullPath: '/blog/women-sports-malaysia'
       preLoaderRoute: typeof BlogWomenSportsMalaysiaRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/sunway-pickleball-scene': {
       id: '/blog/sunway-pickleball-scene'
-      path: '/sunway-pickleball-scene'
+      path: '/blog/sunway-pickleball-scene'
       fullPath: '/blog/sunway-pickleball-scene'
       preLoaderRoute: typeof BlogSunwayPickleballSceneRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/subang-futsal-playbook': {
       id: '/blog/subang-futsal-playbook'
-      path: '/subang-futsal-playbook'
+      path: '/blog/subang-futsal-playbook'
       fullPath: '/blog/subang-futsal-playbook'
       preLoaderRoute: typeof BlogSubangFutsalPlaybookRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/sports-near-me-malaysia': {
       id: '/blog/sports-near-me-malaysia'
-      path: '/sports-near-me-malaysia'
+      path: '/blog/sports-near-me-malaysia'
       fullPath: '/blog/sports-near-me-malaysia'
       preLoaderRoute: typeof BlogSportsNearMeMalaysiaRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/sports-community-malaysia': {
       id: '/blog/sports-community-malaysia'
-      path: '/sports-community-malaysia'
+      path: '/blog/sports-community-malaysia'
       fullPath: '/blog/sports-community-malaysia'
       preLoaderRoute: typeof BlogSportsCommunityMalaysiaRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/pj-badminton-hall-reviews': {
       id: '/blog/pj-badminton-hall-reviews'
-      path: '/pj-badminton-hall-reviews'
+      path: '/blog/pj-badminton-hall-reviews'
       fullPath: '/blog/pj-badminton-hall-reviews'
       preLoaderRoute: typeof BlogPjBadmintonHallReviewsRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/padel-subang-where-to-play': {
       id: '/blog/padel-subang-where-to-play'
-      path: '/padel-subang-where-to-play'
+      path: '/blog/padel-subang-where-to-play'
       fullPath: '/blog/padel-subang-where-to-play'
       preLoaderRoute: typeof BlogPadelSubangWhereToPlayRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/padel-malaysia-2026-guide': {
       id: '/blog/padel-malaysia-2026-guide'
-      path: '/padel-malaysia-2026-guide'
+      path: '/blog/padel-malaysia-2026-guide'
       fullPath: '/blog/padel-malaysia-2026-guide'
       preLoaderRoute: typeof BlogPadelMalaysia2026GuideRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/match-day-prayer-scheduling': {
       id: '/blog/match-day-prayer-scheduling'
-      path: '/match-day-prayer-scheduling'
+      path: '/blog/match-day-prayer-scheduling'
       fullPath: '/blog/match-day-prayer-scheduling'
       preLoaderRoute: typeof BlogMatchDayPrayerSchedulingRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/kl-padel-court-guide': {
       id: '/blog/kl-padel-court-guide'
-      path: '/kl-padel-court-guide'
+      path: '/blog/kl-padel-court-guide'
       fullPath: '/blog/kl-padel-court-guide'
       preLoaderRoute: typeof BlogKlPadelCourtGuideRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/how-to-host-your-first-sports-session': {
       id: '/blog/how-to-host-your-first-sports-session'
-      path: '/how-to-host-your-first-sports-session'
+      path: '/blog/how-to-host-your-first-sports-session'
       fullPath: '/blog/how-to-host-your-first-sports-session'
       preLoaderRoute: typeof BlogHowToHostYourFirstSportsSessionRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/halal-sports-nutrition-malaysia': {
       id: '/blog/halal-sports-nutrition-malaysia'
-      path: '/halal-sports-nutrition-malaysia'
+      path: '/blog/halal-sports-nutrition-malaysia'
       fullPath: '/blog/halal-sports-nutrition-malaysia'
       preLoaderRoute: typeof BlogHalalSportsNutritionMalaysiaRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/futsal-tactics-5-a-side-guide': {
       id: '/blog/futsal-tactics-5-a-side-guide'
-      path: '/futsal-tactics-5-a-side-guide'
+      path: '/blog/futsal-tactics-5-a-side-guide'
       fullPath: '/blog/futsal-tactics-5-a-side-guide'
       preLoaderRoute: typeof BlogFutsalTactics5ASideGuideRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/best-futsal-courts-kuala-lumpur': {
       id: '/blog/best-futsal-courts-kuala-lumpur'
-      path: '/best-futsal-courts-kuala-lumpur'
+      path: '/blog/best-futsal-courts-kuala-lumpur'
       fullPath: '/blog/best-futsal-courts-kuala-lumpur'
       preLoaderRoute: typeof BlogBestFutsalCourtsKualaLumpurRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/bangsar-running-routes': {
       id: '/blog/bangsar-running-routes'
-      path: '/bangsar-running-routes'
+      path: '/blog/bangsar-running-routes'
       fullPath: '/blog/bangsar-running-routes'
       preLoaderRoute: typeof BlogBangsarRunningRoutesRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/badminton-petaling-jaya-courts': {
       id: '/blog/badminton-petaling-jaya-courts'
-      path: '/badminton-petaling-jaya-courts'
+      path: '/blog/badminton-petaling-jaya-courts'
       fullPath: '/blog/badminton-petaling-jaya-courts'
       preLoaderRoute: typeof BlogBadmintonPetalingJayaCourtsRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/blog/$slug': {
       id: '/blog/$slug'
-      path: '/$slug'
+      path: '/blog/$slug'
       fullPath: '/blog/$slug'
       preLoaderRoute: typeof BlogSlugRouteImport
-      parentRoute: typeof BlogRoute
+      parentRoute: typeof rootRouteImport
     }
     '/authors/$slug': {
       id: '/authors/$slug'
@@ -7893,49 +7910,6 @@ const AskIlwirRouteWithChildren = AskIlwirRoute._addFileChildren(
   AskIlwirRouteChildren,
 )
 
-interface BlogRouteChildren {
-  BlogSlugRoute: typeof BlogSlugRoute
-  BlogBadmintonPetalingJayaCourtsRoute: typeof BlogBadmintonPetalingJayaCourtsRoute
-  BlogBangsarRunningRoutesRoute: typeof BlogBangsarRunningRoutesRoute
-  BlogBestFutsalCourtsKualaLumpurRoute: typeof BlogBestFutsalCourtsKualaLumpurRoute
-  BlogFutsalTactics5ASideGuideRoute: typeof BlogFutsalTactics5ASideGuideRoute
-  BlogHalalSportsNutritionMalaysiaRoute: typeof BlogHalalSportsNutritionMalaysiaRoute
-  BlogHowToHostYourFirstSportsSessionRoute: typeof BlogHowToHostYourFirstSportsSessionRoute
-  BlogKlPadelCourtGuideRoute: typeof BlogKlPadelCourtGuideRoute
-  BlogMatchDayPrayerSchedulingRoute: typeof BlogMatchDayPrayerSchedulingRoute
-  BlogPadelMalaysia2026GuideRoute: typeof BlogPadelMalaysia2026GuideRoute
-  BlogPadelSubangWhereToPlayRoute: typeof BlogPadelSubangWhereToPlayRoute
-  BlogPjBadmintonHallReviewsRoute: typeof BlogPjBadmintonHallReviewsRoute
-  BlogSportsCommunityMalaysiaRoute: typeof BlogSportsCommunityMalaysiaRoute
-  BlogSportsNearMeMalaysiaRoute: typeof BlogSportsNearMeMalaysiaRoute
-  BlogSubangFutsalPlaybookRoute: typeof BlogSubangFutsalPlaybookRoute
-  BlogSunwayPickleballSceneRoute: typeof BlogSunwayPickleballSceneRoute
-  BlogWomenSportsMalaysiaRoute: typeof BlogWomenSportsMalaysiaRoute
-}
-
-const BlogRouteChildren: BlogRouteChildren = {
-  BlogSlugRoute: BlogSlugRoute,
-  BlogBadmintonPetalingJayaCourtsRoute: BlogBadmintonPetalingJayaCourtsRoute,
-  BlogBangsarRunningRoutesRoute: BlogBangsarRunningRoutesRoute,
-  BlogBestFutsalCourtsKualaLumpurRoute: BlogBestFutsalCourtsKualaLumpurRoute,
-  BlogFutsalTactics5ASideGuideRoute: BlogFutsalTactics5ASideGuideRoute,
-  BlogHalalSportsNutritionMalaysiaRoute: BlogHalalSportsNutritionMalaysiaRoute,
-  BlogHowToHostYourFirstSportsSessionRoute:
-    BlogHowToHostYourFirstSportsSessionRoute,
-  BlogKlPadelCourtGuideRoute: BlogKlPadelCourtGuideRoute,
-  BlogMatchDayPrayerSchedulingRoute: BlogMatchDayPrayerSchedulingRoute,
-  BlogPadelMalaysia2026GuideRoute: BlogPadelMalaysia2026GuideRoute,
-  BlogPadelSubangWhereToPlayRoute: BlogPadelSubangWhereToPlayRoute,
-  BlogPjBadmintonHallReviewsRoute: BlogPjBadmintonHallReviewsRoute,
-  BlogSportsCommunityMalaysiaRoute: BlogSportsCommunityMalaysiaRoute,
-  BlogSportsNearMeMalaysiaRoute: BlogSportsNearMeMalaysiaRoute,
-  BlogSubangFutsalPlaybookRoute: BlogSubangFutsalPlaybookRoute,
-  BlogSunwayPickleballSceneRoute: BlogSunwayPickleballSceneRoute,
-  BlogWomenSportsMalaysiaRoute: BlogWomenSportsMalaysiaRoute,
-}
-
-const BlogRouteWithChildren = BlogRoute._addFileChildren(BlogRouteChildren)
-
 interface CheckoutRouteChildren {
   CheckoutGuestRoute: typeof CheckoutGuestRoute
   CheckoutSuccessRoute: typeof CheckoutSuccessRoute
@@ -8170,7 +8144,6 @@ const rootRouteChildren: RootRouteChildren = {
   BadmintonKualaLumpurRoute: BadmintonKualaLumpurRoute,
   BadmintonMalaysiaRoute: BadmintonMalaysiaRoute,
   BadmintonPetalingJayaRoute: BadmintonPetalingJayaRoute,
-  BlogRoute: BlogRouteWithChildren,
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRouteWithChildren,
   CompeteRoute: CompeteRoute,
@@ -8232,6 +8205,24 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthorsSlugRoute: AuthorsSlugRoute,
+  BlogSlugRoute: BlogSlugRoute,
+  BlogBadmintonPetalingJayaCourtsRoute: BlogBadmintonPetalingJayaCourtsRoute,
+  BlogBangsarRunningRoutesRoute: BlogBangsarRunningRoutesRoute,
+  BlogBestFutsalCourtsKualaLumpurRoute: BlogBestFutsalCourtsKualaLumpurRoute,
+  BlogFutsalTactics5ASideGuideRoute: BlogFutsalTactics5ASideGuideRoute,
+  BlogHalalSportsNutritionMalaysiaRoute: BlogHalalSportsNutritionMalaysiaRoute,
+  BlogHowToHostYourFirstSportsSessionRoute:
+    BlogHowToHostYourFirstSportsSessionRoute,
+  BlogKlPadelCourtGuideRoute: BlogKlPadelCourtGuideRoute,
+  BlogMatchDayPrayerSchedulingRoute: BlogMatchDayPrayerSchedulingRoute,
+  BlogPadelMalaysia2026GuideRoute: BlogPadelMalaysia2026GuideRoute,
+  BlogPadelSubangWhereToPlayRoute: BlogPadelSubangWhereToPlayRoute,
+  BlogPjBadmintonHallReviewsRoute: BlogPjBadmintonHallReviewsRoute,
+  BlogSportsCommunityMalaysiaRoute: BlogSportsCommunityMalaysiaRoute,
+  BlogSportsNearMeMalaysiaRoute: BlogSportsNearMeMalaysiaRoute,
+  BlogSubangFutsalPlaybookRoute: BlogSubangFutsalPlaybookRoute,
+  BlogSunwayPickleballSceneRoute: BlogSunwayPickleballSceneRoute,
+  BlogWomenSportsMalaysiaRoute: BlogWomenSportsMalaysiaRoute,
   ClubClubIdRoute: ClubClubIdRoute,
   ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
@@ -8267,6 +8258,7 @@ const rootRouteChildren: RootRouteChildren = {
   VenuesSlugRoute: VenuesSlugRoute,
   VerifyTierRoute: VerifyTierRoute,
   WishlistManageRoute: WishlistManageRoute,
+  BlogIndexRoute: BlogIndexRoute,
   LeaguesIndexRoute: LeaguesIndexRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
@@ -8351,3 +8343,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

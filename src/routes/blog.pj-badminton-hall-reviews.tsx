@@ -49,7 +49,7 @@ export const Route = createFileRoute("/blog/pj-badminton-hall-reviews")({
         {
           heading: "What a PJ court realistically costs",
           body: [
-            "Non-peak court hire in PJ commonly runs in the RM12 to RM25 per hour range, with peak evening and weekend slots higher. Across four players for doubles that is one of the cheapest sports in the Klang Valley.",
+            "Daytime and weekday off-peak court hire around PJ and the wider Klang Valley commonly runs about RM12 to RM15 per hour, with evening peak slots typically around RM20 to RM26. Across four players for doubles that is a few ringgit each, which makes badminton comfortably the cheapest court sport in the Klang Valley. Many halls also discount for multi-hour or recurring bookings.",
             "As always these are typical ranges rather than quotes; the popular halls raise peak rates and sell out days ahead, so confirm and book early.",
           ],
         },

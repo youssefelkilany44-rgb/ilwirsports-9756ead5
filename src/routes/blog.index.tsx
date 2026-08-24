@@ -122,7 +122,7 @@ const BLOG_DESC =
   "Guides, court reviews and host playbooks for futsal, badminton, padel and pickleball across Malaysia.";
 const BLOG_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
 
-export const Route = createFileRoute("/blog")({
+export const Route = createFileRoute("/blog/")({
   head: () => ({
     meta: [
       { title: BLOG_TITLE },

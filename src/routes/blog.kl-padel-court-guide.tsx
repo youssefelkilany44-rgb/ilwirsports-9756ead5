@@ -42,8 +42,8 @@ export const Route = createFileRoute("/blog/kl-padel-court-guide")({
         {
           heading: "What padel actually costs in KL",
           body: [
-            "Peak court hire in KL commonly sits in the RM120 to RM220 per hour range depending on venue and slot, split four ways. Add racket rental of roughly RM15 to RM30 if you do not own one, and a can of balls that lasts about two doubles sessions.",
-            "A realistic budget for a twice-a-week casual player lands around RM350 to RM450 a month. Treat these as typical ranges and confirm current rates when you book.",
+            "Padel is charged per court, not per player, which is why a full four is so much cheaper per head. A typical Klang Valley club court runs about RM100 per hour off-peak and RM120 to RM140 at peak; premium indoor and panoramic courts reach roughly RM180 to RM200 at peak. Split four ways that is broadly RM25 to RM50 per player per hour. Add racket rental of roughly RM15 to RM30 if you do not own one, and a can of balls that lasts about two doubles sessions.",
+            "A realistic budget for a twice-a-week casual player lands around RM350 to RM450 a month. One booking trap: some venues and most international platforms quote per 90-minute session rather than per hour, because 90 minutes is the natural length of a padel match, so always check which unit a price refers to. Treat these as typical ranges and confirm current rates when you book.",
           ],
         },
         {

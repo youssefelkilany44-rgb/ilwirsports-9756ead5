@@ -16,7 +16,7 @@ const STICKY = /sticky top-0/;
 
 describe("public entry points expose a back route into the app", () => {
   const cases: Array<[string, string, string]> = [
-    ["src/routes/blog.tsx", 'fallbackTo="/"', "Home"],
+    ["src/routes/blog.index.tsx", 'fallbackTo="/"', "Home"],
     ["src/routes/blog.$slug.tsx", 'fallbackTo="/blog"', "Blog"],
     ["src/routes/about.tsx", 'fallbackTo="/"', "Home"],
   ];

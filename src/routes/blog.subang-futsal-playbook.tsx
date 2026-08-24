@@ -56,7 +56,7 @@ export const Route = createFileRoute("/blog/subang-futsal-playbook")({
         {
           heading: "4. What a Subang session realistically costs",
           body: [
-            "Court hire in the area typically lands somewhere in the RM60 to RM120 per hour range depending on venue tier and slot, air-conditioned courts higher. Split across ten players for a 5-a-side that is a modest per-head cost.",
+            "Futsal is priced per court and the day/night split is the biggest lever: daytime and off-peak slots commonly start around RM80 per hour, while prime evening slots typically run RM120 to RM150, and premium or air-conditioned courts in the Klang Valley can reach RM200 or more. Split across ten players for a 5-a-side, even a prime slot is usually RM12 to RM20 a head.",
             "These are typical ranges, not quotes. Rates move, so treat any number here as a starting expectation and verify with the venue.",
           ],
         },

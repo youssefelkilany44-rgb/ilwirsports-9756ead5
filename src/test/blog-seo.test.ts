@@ -9,7 +9,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Route as BlogRoute } from "@/routes/blog";
+import { Route as BlogRoute } from "@/routes/blog.index";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
 import { APP_ORIGIN } from "@/lib/routes";
 

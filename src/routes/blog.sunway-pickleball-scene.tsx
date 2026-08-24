@@ -30,13 +30,14 @@ export const Route = createFileRoute("/blog/sunway-pickleball-scene")({
           body: [
             "Most pickleball in the Klang Valley runs on converted courts: repurposed tennis, futsal, or multipurpose halls with pickleball lines added and portable nets set up. In and around Bandar Sunway you will find slots at community sports centres and multi-sport venues rather than dedicated pickleball-only arenas.",
             "Because it rides on shared courts, availability shifts week to week. The reliable way to play is to follow an active local group rather than hunting for a fixed venue.",
+            "On cost, pickleball is charged per court and is one of the cheapest ways to play: Malaysian venues commonly run roughly RM20 per hour for an outdoor court and around RM35 per hour for a covered one, often with off-peak, student and senior discounts. Split across four that is a few ringgit each. Check whether the quoted rate includes SST, and confirm current pricing when you book.",
           ],
         },
         {
           heading: "The gear you actually need (and what you do not)",
           body: [
             "You need three things: a paddle, court shoes with proper lateral grip, and the right balls, outdoor balls outdoors, indoor balls indoors (they are different, and the wrong one plays badly).",
-            "You do not need an expensive paddle to start. A solid entry paddle in the RM120 to RM250 range is plenty for your first season. Spend on shoes before you spend on a premium paddle; the sport is all sharp stops and direction changes.",
+            "You do not need to buy a paddle at all to start. Most venues rent one for around RM5 to RM10 a session, which is the sensible way to try the sport before committing. When you do buy, entry paddles span a wide range on the Malaysian marketplaces, so try a few rentals first and learn what weight you actually like. Spend on shoes before you spend on a premium paddle; the sport is all sharp stops and direction changes.",
           ],
         },
         {
