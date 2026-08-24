@@ -505,3 +505,29 @@ check-out). `./node_modules/.bin/tsc --noEmit` = **0 errors**.
 point uptime monitoring at `/api/crawler-health` if desired.
 
 **NEXT:** owner applies pending 20260824 migrations from prior missions; UI work as directed.
+
+## 2026-08-24 — ox-alpha Full App Certification (route harmonization + 7-tab scan + gates)
+
+**Shipped (commit this session):**
+- **Task 1:** routeTree.gen.ts regenerated via `@tanstack/router-generator`; `/api/crawler-health`
+  registered with the TanStack Start `Register` module block now emitted; `tsc --noEmit` strict
+  **0 errors** repo-wide.
+- **Task 2 (mechanical 7-tab scan):** all tab routes present and wired —
+  index (SponsorDock/HomeTopMoversRail), sessions, chats (match-day countdown pill),
+  clubs (list/search/divisions), deen (JAKIM/MUIS fallback + QiblaCompass), store
+  (thumb_url WebP cards), profile (AvatarTier rings). All local `@/` imports resolve;
+  no relative imports in tab routes; blog = blog.index.tsx + blog.$slug.tsx + 16 static
+  article routes (18 files), index links via `/blog/${slug}` template. No broken nav traps found.
+- **Task 3 gates:**
+  - vitest unit: **358 files passed / 18 skipped · 3141 tests passed / 0 failed**
+  - tsc --noEmit: **0 errors**
+  - production build (`npx vite build`, NODE_OPTIONS heap flag applied manually): **exit 0**,
+    nitro cloudflare output generated. NOTE: `npm run build` itself fails on Windows cmd.exe
+    because package.json uses inline `NODE_OPTIONS=... vite build` env syntax — pre-existing,
+    not from this mission; runs fine under bash/POSIX shell.
+  - TestSprite CLI 0.6.0, auth OK (Yusuf Hatem); project ILWIR Sports listed. Existing suite:
+    most passed; Performance + several admin tests blocked, 1 checkout aria test failed —
+    these are against the deployed URL, pre-date this mission, unchanged by it.
+
+**OWNER ACTIONS:** none new. Optionally fix `npm run build` script for Windows shells
+(e.g. use cross-env), and review TestSprite blocked/failed items when next deployed.
