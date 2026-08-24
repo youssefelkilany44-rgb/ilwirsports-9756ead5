@@ -1,15 +1,19 @@
 /**
- * Canonical external Google Maps directions handoff.
+ * Canonical external map/directions handoff.
+ *
+ * NOTE: destinations are built as **OpenStreetMap** URLs, not Google Maps. We
+ * moved off google.com because some networks/browsers block it outright, which
+ * surfaced to users as a full-page ERR_BLOCKED_BY_RESPONSE screen (google.com
+ * sets X-Frame-Options: DENY when the app frame is redirected to it). See
+ * `buildVenueDirectionsUrl` below for the exact URL shapes.
  *
  * Rules (see BATCH 1B-A):
- *  - Build ONLY the universal Directions URL: https://www.google.com/maps/dir/?api=1
  *  - Prefer coordinates → place_id → confirmed formatted address.
  *  - Return null when no source-backed destination exists — callers MUST disable
  *    the action and show honest fallback copy.
  *  - Never use router.navigate / <Link> / window.location for these URLs.
- *  - `openVenueDirections` launches externally in a new tab with noopener,
- *    avoiding the ERR_BLOCKED_BY_RESPONSE that happens when the app frame
- *    itself is redirected to google.com (which sets X-Frame-Options: DENY).
+ *  - `openVenueDirections` launches externally in a new tab with noopener, so
+ *    the app frame is never itself navigated to an external map host.
  */
 
 export type VenueDirectionsInput = {
