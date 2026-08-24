@@ -551,3 +551,15 @@ build fix in package.json. League Season 1 flow audited clean (divisions E/A/B/C
 league create, entry fee editable until active, activation via status). Gates: vitest unit
 **3165 passed / 0 failed**, tsc **0 errors**, `npm run build` **exit 0**. Full detail:
 worktree HANDOFF.md. Owner must apply migration 20260824200000 + regen types.
+
+---
+
+## SESSION LEDGER APPEND — 2026-08-24 ox-alpha (Chat Receipts + Spatial Venues)
+
+Worktree `_codex_work/join-hotfix`, branch `main`. Shipped: idempotent realtime read-receipt
+server fn (`chats.functions.ts` markChatAsRead — monotonic latch, clock-skew clamp, thread
+membership guard) over the existing supabase_realtime session_chat_reads/dm_reads channels,
+and spatial nearby-venue discovery (migration 20260824210000 bounding-box + haversine RPC +
+edge cache on ~1.1 km grid). Gates: vitest unit **3195 passed / 0 failed**, tsc **0 errors**,
+`npm run build` **exit 0**. Owner: apply migrations 20260824200000 + 20260824210000, regen
+types, Publish. Full detail: worktree HANDOFF.md.

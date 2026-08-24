@@ -1529,3 +1529,98 @@ export const getVenueProfileBySlugFn = createServerFn({ method: "POST" })
 
     return { venue, signals, upcoming, past_count: Number(pastCount ?? 0) };
   });
+
+/* ───── Spatial nearby-venues discovery (RPC + 60s edge cache) ──────────── */
+
+const NearbyInput = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  radius_km: z.number().min(1).max(200).optional().default(25),
+});
+
+export type NearbyVenueSession = {
+  id: string;
+  title: string;
+  sport_id: string | null;
+  start_at: string;
+  capacity: number;
+  fee_cents: number;
+};
+
+export type NearbyVenueWithSessions = {
+  venue_id: string;
+  name: string;
+  slug: string;
+  address: string | null;
+  city: string | null;
+  lat: number;
+  lng: number;
+  indoor: boolean;
+  image_url: string | null;
+  popularity_score: number;
+  distance_km: number;
+  upcoming_session_count: number;
+  next_session_at: string | null;
+  sessions: NearbyVenueSession[];
+};
+
+/**
+ * getNearbyVenuesWithSessions — bounding-box RPC with exact haversine
+ * distance, upcoming public sessions grouped per venue.
+ *
+ * Cache contract mirrors the sessions edge cache: the payload is ANONYMOUS
+ * (venue + public session cards only, zero user data), keyed by rounded
+ * coordinates (~1.1 km grid) so crawler/user bursts share entries. The RPC
+ * itself is a single indexed query — cache is a thundering-herd shield,
+ * never a correctness dependency.
+ */
+export const getNearbyVenuesWithSessions = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => NearbyInput.parse(d))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context, data }) => {
+    const { supabase } = context as any;
+
+    // ~0.01° ≈ 1.1 km grid — same bucket for nearby requests without
+    // meaningfully shifting results at discovery zoom levels.
+    const grid = (n: number) => Math.round(n * 100) / 100;
+    const filters = { lat: grid(data.lat), lng: grid(data.lng), r: data.radius_km };
+
+    try {
+      const { getFromEdgeCache, putInEdgeCache, EDGE_TAGS } = await import("@/lib/edge-cache");
+      const cached = getFromEdgeCache<NearbyVenueWithSessions[]>(EDGE_TAGS.VENUES, filters);
+      if (cached) return { venues: cached, cached: true };
+
+      const { data: rows, error } = await supabase.rpc(
+        "get_nearby_venues_with_sessions" as never,
+        {
+          p_lat: data.lat,
+          p_lng: data.lng,
+          p_radius_km: data.radius_km,
+        } as never,
+      );
+      if (error) throw new Error(error.message);
+
+      const venues = ((rows ?? []) as any[]).map((r) => ({
+        venue_id: String(r.venue_id),
+        name: String(r.name ?? ""),
+        slug: String(r.slug ?? ""),
+        address: (r.address as string) ?? null,
+        city: (r.city as string) ?? null,
+        lat: Number(r.lat),
+        lng: Number(r.lng),
+        indoor: !!r.indoor,
+        image_url: (r.image_url as string) ?? null,
+        popularity_score: Number(r.popularity_score ?? 0),
+        distance_km: Number(r.distance_km ?? 0),
+        upcoming_session_count: Number(r.upcoming_session_count ?? 0),
+        next_session_at: (r.next_session_at as string) ?? null,
+        sessions: (r.sessions ?? []) as NearbyVenueSession[],
+      }));
+
+      putInEdgeCache(EDGE_TAGS.VENUES, filters, venues, [EDGE_TAGS.VENUES]);
+      return { venues, cached: false };
+    } catch (e: any) {
+      console.error("[getNearbyVenuesWithSessions]", e?.message);
+      return { venues: [] as NearbyVenueWithSessions[], cached: false, error: "SPATIAL_RPC_FAILED" };
+    }
+  });

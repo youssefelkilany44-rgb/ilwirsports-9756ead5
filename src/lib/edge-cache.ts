@@ -104,4 +104,5 @@ export const EDGE_CACHE_TTL_MS = TTL_MS;
 export const EDGE_TAGS = {
   SESSIONS: "sessions:public",
   CLUBS: "clubs:public",
+  VENUES: "venues:nearby",
 } as const;

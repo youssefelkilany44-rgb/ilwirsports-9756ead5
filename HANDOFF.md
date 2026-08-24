@@ -571,3 +571,38 @@ point uptime monitoring at `/api/crawler-health` if desired.
 then Publish.
 
 **NEXT:** optional UI for creating challenges from club console; roster side grouping.
+
+## 2026-08-24 — ox-alpha Real-Time Chat Receipts + Spatial Nearby Venues
+
+**Shipped (commit pending, this session):**
+- **Task 1 — chat read receipts engine** (`src/lib/chats.functions.ts` NEW):
+  `markChatAsRead({ channelId, userId })` server fn with channel protocol
+  `session:<uuid>` / `dm:<uuid>`. Monotonic watermark latching via pure
+  `latchReadWatermark` — an older timestamp can NEVER regress last_read_at
+  (the old raw-upsert call sites could race backwards). Idempotent: no write
+  when the latch doesn't advance; future-dated candidates clamped to server
+  now (clock-skew guard). DM writes verified against dm_threads user_a/user_b;
+  session rows RLS-scoped to self. Both tables are already in supabase_realtime
+  and both chat UIs already subscribe (sessions_.$sessionId.chat.tsx,
+  use-message-receipts.ts) — receipts propagate instantly, zero polling.
+- **Task 2 — spatial nearby venues** (migration `20260824210000_spatial_nearby_venues.sql`,
+  `getNearbyVenuesWithSessions` in `venues.functions.ts`):
+  RPC `get_nearby_venues_with_sessions(p_lat, p_lng, p_radius_km DEFAULT 25)` —
+  lat/lng bounding-box range scan (new idx_venues_lat/lng) → exact haversine
+  (acos domain-clamped), radius clamped [1,200] km, NULL/NaN guarded,
+  upcoming public scheduled sessions grouped per venue in one LATERAL
+  aggregate (LIMIT 8 each, venues LIMIT 60). SECURITY DEFINER, pinned
+  search_path, authenticated-only execute, anonymous payload. Server fn adds
+  zod sanitization + shared 60s edge cache under EDGE_TAGS.VENUES keyed on a
+  ~1.1 km coordinate grid (thundering-herd shield; correctness never depends
+  on it).
+- **Guard tests:** `src/test/realtime-chat-receipts.test.ts` (29 tests).
+
+**EVIDENCE:** vitest unit **3195 passed / 0 failed** (+30). tsc --noEmit
+**0 errors**. `npm run build` exit 0.
+
+**OWNER ACTIONS:** apply migrations 20260824200000 + 20260824210000; regenerate
+Supabase types; Publish.
+
+**NEXT:** wire getNearbyVenuesWithSessions into the sessions map tab; optional
+migration to move markChatAsRead latching into a Postgres trigger.
