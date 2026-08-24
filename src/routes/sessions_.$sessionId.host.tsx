@@ -26,6 +26,7 @@ import {
   MessageSquare,
   UserX,
   UserMinus,
+  Banknote,
   User as UserIcon,
 } from "lucide-react";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
@@ -47,6 +48,9 @@ import {
   reconcileAttendance,
   getAttendanceAuditLog,
   markNoShow,
+  markParticipantAttended,
+  markParticipantNoShow,
+  issueManualRefund,
   removeParticipant,
 } from "@/lib/host-ops.functions";
 import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
@@ -1206,12 +1210,15 @@ function ParticipantRow({
   };
 }) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState<null | "attend" | "noshow" | "remove">(null);
+  const [busy, setBusy] = useState<null | "attend" | "noshow" | "remove" | "refund">(null);
   const [note, setNote] = useState("");
+  const [refundMode, setRefundMode] = useState(false);
+  const [refundReason, setRefundReason] = useState("");
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const reconcile = useServerFn(reconcileAttendance);
-  const noShow = useServerFn(markNoShow);
+  const attendOverride = useServerFn(markParticipantAttended);
+  const noShowOverride = useServerFn(markParticipantNoShow);
+  const refundFn = useServerFn(issueManualRefund);
   const removeFn = useServerFn(removeParticipant);
 
   const tier = asDisplayTier(p.profiles?.display_tier);
@@ -1251,21 +1258,22 @@ function ParticipantRow({
     if (busy) return;
     setBusy("attend");
     try {
-      const r: any = await reconcile({
+      // Manual override path (userId-keyed): for QR/camera failures the host
+      // confirms in person; deliberately bypasses is_session_unlocked.
+      const r: any = await attendOverride({
         data: {
-          session_id: session.id,
-          participant_ids: [p.id],
+          sessionId: session.id,
+          userId: p.user_id,
           note: note.trim() || undefined,
         },
       });
-      if ((r.updated?.length ?? 0) > 0) {
-        toast.success("Marked attended");
-        setOpen(false);
-        invalidate();
+      if (r?.alreadyAttended) {
+        toast.info("Already checked in");
       } else {
-        const reason = r.skipped?.[0]?.reason ?? "unable_to_update";
-        toast.error(`Skipped — ${reason}`);
+        toast.success("Marked attended");
       }
+      setOpen(false);
+      invalidate();
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to mark attended");
     } finally {
@@ -1277,10 +1285,10 @@ function ParticipantRow({
     if (busy) return;
     setBusy("noshow");
     try {
-      await noShow({
+      await noShowOverride({
         data: {
-          session_id: session.id,
-          participant_id: p.id,
+          sessionId: session.id,
+          userId: p.user_id,
           note: note.trim() || undefined,
         },
       });
@@ -1291,6 +1299,40 @@ function ParticipantRow({
       invalidate();
     } catch (e: any) {
       toast.error(e?.message ?? "Failed to mark no-show");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleRefund() {
+    if (busy) return;
+    if (refundReason.trim().length < 3) {
+      toast.error("Add a short reason (min 3 chars)");
+      return;
+    }
+    setBusy("refund");
+    try {
+      const r: any = await refundFn({
+        data: {
+          sessionId: session.id,
+          userId: p.user_id,
+          reason: refundReason.trim(),
+        },
+      });
+      if (r?.alreadyIssued) {
+        toast.info("Refund already recorded for this payment");
+      } else {
+        toast.success(
+          r?.promotedUserId ? "Refund logged · waitlist promoted" : "Refund logged for admin settlement",
+          { description: "The admin refund funnel completes the actual money movement." },
+        );
+      }
+      setOpen(false);
+      setRefundMode(false);
+      setRefundReason("");
+      invalidate();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to log refund");
     } finally {
       setBusy(null);
     }
@@ -1418,6 +1460,52 @@ function ParticipantRow({
             <UserMinus className="h-4 w-4" />
             {busy === "remove" ? "Removing…" : "Remove from session"}
           </button>
+          {!isFreeSession && pay.status === "approved" && (
+            refundMode ? (
+              <div className="rounded-xl border border-gold/40 bg-gold/5 p-3">
+                <input
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  maxLength={500}
+                  placeholder="Reason for refund (required)"
+                  className="w-full rounded-lg border border-border bg-black/40 px-3 py-2 text-[12px] text-pearl placeholder:text-mist focus:border-gold focus:outline-none"
+                  data-testid={`refund-reason-${p.user_id}`}
+                />
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRefund}
+                    disabled={busy !== null}
+                    className="flex-1 rounded-lg bg-gold px-3 py-2 text-xs font-bold uppercase tracking-[0.14em] text-onyx disabled:opacity-50"
+                  >
+                    {busy === "refund" ? "Logging…" : "Confirm refund"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRefundMode(false);
+                      setRefundReason("");
+                    }}
+                    disabled={busy !== null}
+                    className="rounded-lg border border-border px-3 py-2 text-xs text-mist disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setRefundMode(true)}
+                disabled={busy !== null}
+                data-testid={`refund-cta-${p.user_id}`}
+                className="flex w-full items-center gap-3 rounded-xl border border-gold/40 bg-gold/10 px-3 py-3 text-left text-sm text-gold disabled:opacity-50"
+              >
+                <Banknote className="h-4 w-4" />
+                Log manual refund
+              </button>
+            )
+          )}
           <button
             type="button"
             onClick={() => {

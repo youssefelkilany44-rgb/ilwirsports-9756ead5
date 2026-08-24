@@ -563,3 +563,24 @@ and spatial nearby-venue discovery (migration 20260824210000 bounding-box + have
 edge cache on ~1.1 km grid). Gates: vitest unit **3195 passed / 0 failed**, tsc **0 errors**,
 `npm run build` **exit 0**. Owner: apply migrations 20260824200000 + 20260824210000, regen
 types, Publish. Full detail: worktree HANDOFF.md.
+
+---
+
+## SESSION LEDGER APPEND — 2026-08-25 ox-alpha (Host Participant Action Drawer + TestSprite Sweep)
+
+Worktree `_codex_work/join-hotfix`, branch `main`. Shipped: three host-gated participant
+action fns in `host-ops.functions.ts` — markParticipantAttended (QR-failure override,
+bypasses is_session_unlocked BY DESIGN, audit source='host_override'), markParticipantNoShow
+(discipline marker in attendance_audit_log only — canonical reliability stays the
+reputation-compute DIS axis, no parallel rating store), issueManualRefund (append-only
+payment_refund_events row 'manual_host_refund' → flips payment to refund_requested for the
+ADMIN settlement funnel; never moves money; idempotent; fires atomic
+promote_next_waitlist_player + notification). Drawer wired into ParticipantRow of
+`sessions_.$sessionId.host.tsx` with refund CTA gated on paid+approved. TestSprite CLI
+pre-flight: auth OK, project 889b0e3a = 38 tests, 26 passed / 7 failed / 5 blocked — all
+core-commerce suites green (guest funnel, digital boost, promos, member buy); failures are
+the documented pre-Publish auth/deploy set, zero regressions. DEVIATION: directive's
+`sessions.$sessionId.manage.tsx` doesn't exist — built in the real host console route.
+Gates: vitest unit **3241 passed / 0 failed** (+20), tsc **0 errors**, `npm run build`
+**exit 0**. No migrations this session; Publish deploys the drawer. Full detail:
+worktree HANDOFF.md.

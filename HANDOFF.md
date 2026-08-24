@@ -651,3 +651,61 @@ parser pipeline, it does not flip any mode flag.
 
 **NEXT:** optional seed confirmation UI showing created/sked slugs; wire flex
 registration deep-link into seeded leagues' marketing surfaces.
+
+## 2026-08-25 — ox-alpha Host Participant Action Drawer + TestSprite sweep
+
+**Shipped (commit pending, this session):**
+- **Task 1 — host participant action sheet** (`src/lib/host-ops.functions.ts`,
+  `src/routes/sessions_.$sessionId.host.tsx`). Three new HOST-gated server fns
+  (assertHost re-checked in-code against the admin client, zod uuid inputs):
+  - `markParticipantAttended({sessionId, userId, note?})` — manual override for
+    QR/camera failure. Deliberately bypasses is_session_unlocked (that IS the
+    feature) and stamps attendance_audit_log source='host_override' so
+    overrides are distinguishable from scans. Idempotent (already-attended
+    short-circuits). Keyed by userId so the drawer needs no internal ids.
+  - `markParticipantNoShow({sessionId, userId, note?})` — discipline marker.
+    NO parallel rating store: the canonical reliability axis is
+    reputation-compute DIS (joined-minus-attended 60d), which reads
+    session_participants rows; no_show lives only in attendance_audit_log
+    (previous_status === new_status, math untouched). Host self-target and
+    attended-row flips refused.
+  - `issueManualRefund({sessionId, userId, reason})` — requires an APPROVED
+    participant_payments row; appends an append-only payment_refund_events row
+    (action='manual_host_refund', reason + amount); flips the payment to
+    'refund_requested' (+refund_reason) so the ADMIN refund funnel — the only
+    settlement authority — picks it up. NEVER moves money. Idempotent per
+    (payment_id, action). Fires atomic promote_next_waitlist_player RPC after
+    (row-locked, capacity-guarded; graceful PGRST202/42883/42704 fallback for
+    preview envs), notifies the promoted player via enqueueNotification.
+  - Drawer wiring: ParticipantRow now calls the userId-keyed fns directly;
+    "Log manual refund" CTA renders ONLY on paid sessions with an APPROVED
+    payment chip and expands to a reason input before confirming.
+- **DEVIATIONS (schema truth over directive):** `sessions.$sessionId.manage.tsx`
+  does not exist — the live host console is `sessions_.$sessionId.host.tsx`;
+  built there next to the existing reconcile/no-show conventions instead of
+  forking a parallel manage route. Attended override lives beside (not on top
+  of) the bulk `reconcileAttendance` card, which keeps its unlock gate.
+- **Guard tests** `src/test/host-participant-actions.test.ts` (20): gate
+  ordering, unlock-bypass intent, audit-source stamping, no-show status-freeze,
+  refund ledger idempotency + no-self-settle, RPC fallback codes, UI testids.
+
+**Task 2 — TestSprite CLI pre-flight:** CLI 0.6.0, auth OK (Yusuf Hatem).
+Project 889b0e3a: 38 tests — 26 passed / 7 failed / 5 blocked. Core-commerce
+parity CONFIRMED CLEAN: Guest store→cart funnel, Guest checkout validation +
+OrderConfirmation JSON-LD, Digital XP Boost no-shipping (x2 surfaces), all 4
+Promo suites (percent/fixed/invalid/free-ship), admin-created promo redemption,
+authed member buy with discount — ALL PASSED. The 12 failed/blocked are the
+pre-2026-08-22 deploy-state set documented last session (authed-tier logins the
+agent must not perform, admin tabs behind auth, perf/wishlist blocked) — none
+regressed; zero new failures attributable to code.
+
+**EVIDENCE:** `npx vitest run --project unit` = **3241 passed / 0 failed**
+(+20 over 3221). `tsc --noEmit --pretty false` = **0 errors**.
+`npm run build` = exit 0 (cross-env path).
+
+**OWNER ACTIONS:** none new. Optional: apply nothing — no migrations this
+session; Publish deploys the drawer. TestSprite authed-tier failures clear only
+with QA creds configured owner-side or post-Publish re-run.
+
+**NEXT:** optional refund-state chip on payments tab mirroring
+'manual_host_refund'; batch attended-override (multi-select roster).

@@ -589,6 +589,237 @@ export const markNoShow = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Host manual attendance OVERRIDE — keyed by userId (not participant_id).
+ * Purpose: the player showed up but QR/camera failed, so neither scan nor
+ * self-check-in worked. Unlike reconcileAttendance, this deliberately does
+ * NOT require is_session_unlocked — bypassing the unlock gate is the point.
+ * Writes attendance_audit_log with source='host_override' so overrides are
+ * distinguishable from scans and bulk reconciliation in audit review.
+ */
+export const markParticipantAttended = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sessionId: string; userId: string; note?: string }) =>
+    z
+      .object({
+        sessionId: z.string().uuid(),
+        userId: z.string().uuid(),
+        note: z.string().trim().max(280).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertHost(supabase, userId, data.sessionId);
+    const { data: p, error } = await supabase
+      .from("session_participants")
+      .select("id, status, user_id")
+      .eq("session_id", data.sessionId)
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!p) throw new Error("Participant not found");
+    if ((p.status as string) === "attended") return { ok: true, alreadyAttended: true };
+
+    const { error: uErr } = await supabase
+      .from("session_participants")
+      .update({ status: "attended" })
+      .eq("id", p.id);
+    if (uErr) throw new Error(uErr.message);
+
+    await supabase.from("attendance_audit_log").insert({
+      session_id: data.sessionId,
+      participant_id: p.id,
+      actor_id: userId,
+      action: "manual_check_in",
+      previous_status: p.status,
+      new_status: "attended",
+      note: data.note ?? null,
+      source: "host_override",
+    });
+    return { ok: true };
+  });
+
+/**
+ * Host no-show by userId. Discipline signal WITHOUT a parallel rating store:
+ * the canonical reliability axis (reputation-compute DIS) derives penalties
+ * from joined-minus-attended rows in session_participants — this fn only
+ * stamps the audit trail (action='no_show') that the dashboard renders.
+ * Attended rows can never be flipped (protects earned XP/check-in truth).
+ */
+export const markParticipantNoShow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sessionId: string; userId: string; note?: string }) =>
+    z
+      .object({
+        sessionId: z.string().uuid(),
+        userId: z.string().uuid(),
+        note: z.string().trim().max(280).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertHost(supabase, userId, data.sessionId);
+    const { data: p, error } = await supabase
+      .from("session_participants")
+      .select("id, status, user_id")
+      .eq("session_id", data.sessionId)
+      .eq("user_id", data.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!p) throw new Error("Participant not found");
+    if (p.user_id === userId) throw new Error("Cannot no-show the host");
+    if ((p.status as string) === "attended") {
+      throw new Error("Already marked attended — cannot flip to no-show");
+    }
+    const { error: aErr } = await supabase.from("attendance_audit_log").insert({
+      session_id: data.sessionId,
+      participant_id: p.id,
+      actor_id: userId,
+      action: "no_show",
+      previous_status: p.status,
+      new_status: p.status,
+      note: data.note ?? null,
+      source: "host_action",
+    });
+    if (aErr) throw new Error(aErr.message);
+    return { ok: true };
+  });
+
+/**
+ * Host-initiated MANUAL REFUND LEDGER entry for a paid participant.
+ *
+ * Guarantees:
+ *  - Host-gated; the target must hold an APPROVED participant_payments row.
+ *  - Append-only `payment_refund_events` row (action='manual_host_refund')
+ *    with the reason — the ledger of record for money owed.
+ *  - Payment status moves to 'refund_requested' (+refund_reason) so the ADMIN
+ *    refund funnel — the only settlement authority — picks it up. This fn
+ *    NEVER moves money itself.
+ *  - Idempotent at the ledger level: NOT EXISTS per (payment_id, action)
+ *    means a double-tap cannot double-record an obligation.
+ *  - Fires the ATOMIC promote_next_waitlist_player RPC afterwards: it
+ *    row-locks the session and only promotes when a seat is genuinely free,
+ *    so invoking it here is always safe. Graceful no-op when the migration
+ *    isn't applied yet (preview envs).
+ */
+export const issueManualRefund = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sessionId: string; userId: string; reason: string }) =>
+    z
+      .object({
+        sessionId: z.string().uuid(),
+        userId: z.string().uuid(),
+        reason: z.string().trim().min(3).max(500),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const session = await assertHost(supabase, userId, data.sessionId);
+
+    const { data: pay, error: payErr } = await supabase
+      .from("participant_payments")
+      .select("id, status, amount_cents")
+      .eq("session_id", data.sessionId)
+      .eq("user_id", data.userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (payErr) throw new Error(payErr.message);
+    if (!pay) throw new Error("No payment record for this participant");
+    if ((pay.status as string) !== "approved") {
+      throw new Error(`Only approved payments can be refunded (current: ${pay.status})`);
+    }
+
+    // Idempotency: skip if this payment already carries a manual refund entry.
+    const { count } = await supabase
+      .from("payment_refund_events")
+      .select("id", { count: "exact", head: true })
+      .eq("payment_id", pay.id)
+      .eq("action", "manual_host_refund");
+    if ((count ?? 0) > 0) {
+      return { ok: true, alreadyIssued: true };
+    }
+
+    const { error: evErr } = await supabase.from("payment_refund_events").insert({
+      payment_id: pay.id,
+      action: "manual_host_refund",
+      actor_id: userId,
+      note: data.reason,
+      amount_cents: pay.amount_cents ?? null,
+    });
+    if (evErr) throw new Error(evErr.message);
+
+    // Route into the admin settlement funnel — do NOT self-settle.
+    await supabase
+      .from("participant_payments")
+      .update({ status: "refund_requested", refund_reason: data.reason })
+      .eq("id", pay.id);
+
+    // Free-seat promotion attempt: atomic + capacity-guarded inside the RPC.
+    let promotedUserId: string | null = null;
+    try {
+      const { data: promotedId, error: promoErr } = await supabase.rpc(
+        "promote_next_waitlist_player" as never,
+        { p_session_id: data.sessionId } as never,
+      );
+      if (promoErr) {
+        const code = (promoErr as { code?: string }).code ?? "";
+        if (!["PGRST202", "42883", "42704"].includes(code)) {
+          console.warn("[issueManualRefund] waitlist promotion failed:", promoErr.message);
+        }
+      } else if (typeof promotedId === "string") {
+        promotedUserId = promotedId;
+        try {
+          const { enqueueNotification } = await import("@/lib/notify.server");
+          await enqueueNotification({
+            userId: promotedUserId,
+            category: "session_reminder",
+            type: "waitlist_promoted",
+            title: "You're in!",
+            body: `A spot opened up for ${session?.title ?? "the session"} — you've been promoted from the waitlist.`,
+            link: `/sessions/${data.sessionId}`,
+            dedupKey: `waitlist-promote:${data.sessionId}:${promotedUserId}`,
+            priority: 8,
+          });
+        } catch {
+          /* notification is best-effort */
+        }
+      }
+    } catch (e) {
+      console.warn("[issueManualRefund] promotion errored", (e as Error).message);
+    }
+
+    // Audit trail on the attendance log too, so the host dashboard timeline
+    // shows the refund alongside attendance actions.
+    try {
+      const { data: p } = await supabase
+        .from("session_participants")
+        .select("id")
+        .eq("session_id", data.sessionId)
+        .eq("user_id", data.userId)
+        .maybeSingle();
+      if (p?.id) {
+        await supabase.from("attendance_audit_log").insert({
+          session_id: data.sessionId,
+          participant_id: p.id,
+          actor_id: userId,
+          action: "manual_refund_issued",
+          previous_status: "approved",
+          new_status: "refund_requested",
+          note: data.reason,
+          source: "host_action",
+        });
+      }
+    } catch (e) {
+      console.warn("[issueManualRefund] audit append failed", (e as Error).message);
+    }
+
+    return { ok: true, promotedUserId };
+  });
+
 /** Host removes a participant. Sets status='kicked', writes an audit entry,
  *  and auto-promotes the oldest waitlist entry to 'joined' (also audited). */
 export const removeParticipant = createServerFn({ method: "POST" })
