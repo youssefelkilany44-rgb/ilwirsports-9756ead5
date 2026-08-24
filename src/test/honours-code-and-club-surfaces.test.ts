@@ -9,6 +9,7 @@ import {
 } from "@/lib/honours-code";
 import { sponsorTierKey, sponsorTierLabel, sponsorTierPillClass } from "@/lib/sponsor-tier";
 import { SOCIAL_RAIL_ORDER, orderSocialLinks } from "@/components/clubs/ClubSocialLinks";
+import { mergeSponsors } from "@/lib/sponsor-tier";
 
 describe("ILWIR Honours code acceptance", () => {
   beforeEach(() => {
@@ -167,5 +168,53 @@ describe("club social rail", () => {
     SOCIAL_RAIL_ORDER.forEach((p) => {
       expect(block.slice(0, 400)).toContain(`"${p}"`);
     });
+  });
+});
+
+describe("sponsor board merge (two sources, one board)", () => {
+  it("puts curated board rows first and maps link_url onto website", () => {
+    const out = mergeSponsors(
+      [{ id: "1", name: "Petronas", tier: "title", logo_url: null, link_url: "https://p" }],
+      [{ id: "9", name: "Old Co", tier: "partner", logo_url: null, website: "https://o" }],
+    );
+    expect(out.map((s) => s.name)).toEqual(["Petronas", "Old Co"]);
+    expect(out[0].website).toBe("https://p");
+    expect(out[0].id).toBe("board:1");
+  });
+
+  it("drops a legacy duplicate of a board sponsor, case-insensitively", () => {
+    const out = mergeSponsors(
+      [{ id: "1", name: "Petronas", tier: "title", logo_url: null, link_url: null }],
+      [{ id: "9", name: "  petronas ", tier: "gold", logo_url: null, website: "https://x" }],
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0].id).toBe("board:1");
+  });
+
+  it("survives either source being absent", () => {
+    expect(mergeSponsors(null, null)).toEqual([]);
+    expect(mergeSponsors(undefined, [{ id: "9", name: "Solo" }])).toHaveLength(1);
+  });
+});
+
+describe("club detail mounts the social rail and merged sponsor board", () => {
+  const route = readFileSync(join(process.cwd(), "src/routes/clubs.$clubId.tsx"), "utf8");
+
+  it("mounts ClubSocialLinks under the hero", () => {
+    expect(route).toContain("<ClubSocialLinks");
+  });
+
+  it("keys the extra reads off the club UUID, not the route param (which may be a slug)", () => {
+    expect(route).toContain("const clubUuid = (data?.club as { id?: string } | undefined)?.id");
+    expect(route).toContain("enabled: !!clubUuid");
+  });
+
+  it("does not retry the optional reads — a missing table must degrade, not hammer", () => {
+    expect(route).toContain("retry: false");
+  });
+
+  it("renders the merged sponsor list rather than the legacy array alone", () => {
+    expect(route).toContain("mergeSponsors(boardData?.sponsors, data?.sponsors)");
+    expect(route).toContain("sponsorPills.map");
   });
 });

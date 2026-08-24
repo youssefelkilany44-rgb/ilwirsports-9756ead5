@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -22,7 +22,7 @@ import { ClubXpStandings } from "@/components/clubs/ClubXpStandings";
 import { ClubFeeJoinSheet } from "@/components/clubs/ClubFeeJoinSheet";
 import { getClubSportVocab } from "@/lib/club-sport-vocab";
 import { useI18n } from "@/lib/i18n";
-import { sponsorTierLabel, sponsorTierPillClass } from "@/lib/sponsor-tier";
+import { mergeSponsors, sponsorTierLabel, sponsorTierPillClass } from "@/lib/sponsor-tier";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Shimmer } from "@/components/ui/Shimmer";
 
@@ -35,7 +35,10 @@ import {
   leaveClub,
   postAnnouncement,
   deleteAnnouncement,
+  listClubSocialLinks,
+  listClubSponsorBoard,
 } from "@/lib/clubs.functions";
+import { ClubSocialLinks } from "@/components/clubs/ClubSocialLinks";
 
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -144,6 +147,37 @@ function ClubDetailPage() {
     queryKey: ["club", clubId],
     queryFn: () => fetchDetail({ data: { id: clubId } }),
   });
+
+  // Social links and the sponsor board are separate reads (migration
+  // 20260824160500). They are deliberately NOT part of the detail loader:
+  // the route param may be a slug, these fns take the uuid, and — until the
+  // migration reaches prod — they throw. Kept as their own optional queries so
+  // a missing table degrades to "no rail" instead of a broken club page.
+  const clubUuid = (data?.club as { id?: string } | undefined)?.id;
+  const fetchSocials = useServerFn(listClubSocialLinks);
+  const fetchSponsorBoard = useServerFn(listClubSponsorBoard);
+
+  const { data: socialData } = useQuery({
+    queryKey: ["club-socials", clubUuid],
+    queryFn: () => fetchSocials({ data: { clubId: clubUuid as string } }),
+    enabled: !!clubUuid,
+    retry: false,
+  });
+  const { data: boardData } = useQuery({
+    queryKey: ["club-sponsor-board", clubUuid],
+    queryFn: () => fetchSponsorBoard({ data: { clubId: clubUuid as string } }),
+    enabled: !!clubUuid,
+    retry: false,
+  });
+
+  // Two sponsor sources now exist: the curated club_sponsors_board and the older
+  // club_sponsors → sponsors join. Show one board, board rows first (they carry
+  // display_order), and drop a legacy duplicate of the same name so a club that
+  // has been migrated does not show every sponsor twice.
+  const sponsorPills = useMemo(() => mergeSponsors(boardData?.sponsors, data?.sponsors), [
+    boardData,
+    data,
+  ]);
 
   if (isLoading) {
     return (
@@ -314,6 +348,11 @@ function ClubDetailPage() {
                   : "Join"}
           </button>
         </div>
+
+        {/* One-tap community rail, directly under the hero identity block —
+            the first thing a visiting player wants is the WhatsApp group. */}
+        <ClubSocialLinks className="mt-3" links={socialData?.links ?? []} />
+
         {isAdmin && (
           <div className="mt-3">
             <Link
@@ -364,16 +403,16 @@ function ClubDetailPage() {
               label="Announcements"
               value={data.announcements.length}
             />
-            {(data.sponsors ?? []).length > 0 && (
+            {sponsorPills.length > 0 && (
               <div>
                 <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
                   Sponsors
                 </h3>
                 <div className="flex flex-wrap gap-2">
-                  {/* The club query already projects sponsor tier + website; both
-                      were being dropped on the floor. Tier drives the pill palette
-                      and the sponsor links out when a website is on file. */}
-                  {(data.sponsors as any[]).map((s) => {
+                  {/* Tier drives the pill palette; the sponsor links out when a
+                      website/link is on file. Both were already being fetched
+                      and discarded before this. */}
+                  {sponsorPills.map((s) => {
                     const label = sponsorTierLabel(s.tier);
                     const inner = (
                       <>

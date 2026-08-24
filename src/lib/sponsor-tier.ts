@@ -38,6 +38,66 @@ export function sponsorTierPillClass(tier: string | null | undefined): string {
   }
 }
 
+/** A sponsor as the club page renders it, from either source table. */
+export type SponsorPill = {
+  id: string;
+  name: string;
+  tier: string | null;
+  logo_url: string | null;
+  website: string | null;
+};
+
+/**
+ * Merge the curated `club_sponsors_board` with the older `club_sponsors` →
+ * `sponsors` join into one display list. Board rows come first (they carry
+ * `display_order`), and a legacy row whose name duplicates a board row is
+ * dropped so a migrated club does not show every sponsor twice.
+ */
+export function mergeSponsors(
+  board: Array<{
+    id: string;
+    name: string;
+    tier?: string | null;
+    logo_url?: string | null;
+    link_url?: string | null;
+  }> | null | undefined,
+  legacy: Array<{
+    id: string;
+    name: string;
+    tier?: string | null;
+    logo_url?: string | null;
+    website?: string | null;
+  }> | null | undefined,
+): SponsorPill[] {
+  const out: SponsorPill[] = [];
+  const seen = new Set<string>();
+  const key = (n: string) => n.trim().toLowerCase();
+
+  for (const s of board ?? []) {
+    if (!s?.name || seen.has(key(s.name))) continue;
+    seen.add(key(s.name));
+    out.push({
+      id: `board:${s.id}`,
+      name: s.name,
+      tier: s.tier ?? null,
+      logo_url: s.logo_url ?? null,
+      website: s.link_url ?? null,
+    });
+  }
+  for (const s of legacy ?? []) {
+    if (!s?.name || seen.has(key(s.name))) continue;
+    seen.add(key(s.name));
+    out.push({
+      id: `legacy:${s.id}`,
+      name: s.name,
+      tier: s.tier ?? null,
+      logo_url: s.logo_url ?? null,
+      website: s.website ?? null,
+    });
+  }
+  return out;
+}
+
 /** Human label shown next to the sponsor name; null when there is nothing to say. */
 export function sponsorTierLabel(tier: string | null | undefined): string | null {
   const raw = (tier ?? "").trim();
