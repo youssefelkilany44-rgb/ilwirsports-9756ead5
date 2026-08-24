@@ -448,7 +448,7 @@ the temporary untyped casts.
 
 ## 2026-08-24 — ox-alpha Final Closing (host auto-balance dashboard)
 
-**Shipped (commit pending push):**
+**Shipped (commit `b3cb122`, pushed to origin/main):**
 - **Host squad balancer UI** (`src/components/sessions/host/AutoBalanceCard.tsx` + wiring in
   `src/routes/sessions_.$sessionId.host.tsx`): Overview tab of the Host Dashboard now renders a
   "⚡ Auto-Balance Teams" card for FOOTBALL/FUTSAL sessions only (gated on `session.sports.name` —
