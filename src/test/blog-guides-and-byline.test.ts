@@ -1,0 +1,122 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildSeoArticleHead } from "@/lib/seo-article-meta";
+
+/**
+ * Guards for the 8 new AdSense guides + the author byline (E-E-A-T).
+ * Each guide must exist as a real route, be registered in the blog index and
+ * the sitemap, and carry the named-author signal in both the visible byline
+ * and the Article JSON-LD.
+ */
+
+const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
+
+const NEW_SLUGS = [
+  "subang-futsal-playbook",
+  "kl-padel-court-guide",
+  "pj-badminton-hall-reviews",
+  "sunway-pickleball-scene",
+  "bangsar-running-routes",
+  "halal-sports-nutrition-malaysia",
+  "match-day-prayer-scheduling",
+  "futsal-tactics-5-a-side-guide",
+];
+
+describe("new blog guide route files", () => {
+  for (const slug of NEW_SLUGS) {
+    const src = read(`src/routes/blog.${slug}.tsx`);
+
+    it(`${slug}: routes to /blog/${slug} and renders BlogPost`, () => {
+      expect(src).toContain(`createFileRoute("/blog/${slug}")`);
+      expect(src).toContain("<BlogPost");
+    });
+
+    it(`${slug}: carries the named-author byline + publish date`, () => {
+      expect(src).toContain('author={{ name: "Yusuf Kilany", role: "Founder, ILWIR Sports" }}');
+      expect(src).toContain("datePublished={PUBLISHED}");
+    });
+
+    it(`${slug}: passes author into the SEO head for Person JSON-LD`, () => {
+      expect(src).toContain('author: { name: "Yusuf Kilany", role: "Founder, ILWIR Sports" }');
+    });
+  }
+});
+
+describe("blog index + sitemap registration", () => {
+  const index = read("src/routes/blog.tsx");
+  const sitemap = read("src/lib/sitemap-shared.ts");
+
+  for (const slug of NEW_SLUGS) {
+    it(`${slug} is listed on the blog index`, () => {
+      expect(index).toContain(`slug: "${slug}"`);
+    });
+    it(`${slug} is in STATIC_BLOG_ENTRIES for the sitemap`, () => {
+      expect(sitemap).toContain(`path: "/blog/${slug}"`);
+    });
+  }
+});
+
+describe("BlogPost byline component", () => {
+  const src = read("src/components/seo/BlogPost.tsx");
+
+  it("renders 'Written by {name}' with a verified check when author is set", () => {
+    expect(src).toContain("Written by {author.name}");
+    expect(src).toContain("BadgeCheck");
+  });
+
+  it("keeps author/date optional so the original 8 posts still compile", () => {
+    expect(src).toContain("author?: { name: string; role: string }");
+    expect(src).toContain("datePublished?: string");
+  });
+});
+
+describe("seo-article-meta named-author (E-E-A-T)", () => {
+  it("emits a Person author with jobTitle + worksFor when author is provided", () => {
+    const out = buildSeoArticleHead({
+      path: "/blog/example",
+      title: "Example",
+      description: "x",
+      datePublished: "2026-08-24",
+      keywords: "x",
+      author: { name: "Yusuf Kilany", role: "Founder, ILWIR Sports" },
+    });
+    const ld = JSON.parse(out.scripts[0].children);
+    const article = ld["@graph"].find((g: any) => g["@type"] === "Article");
+    expect(article.author["@type"]).toBe("Person");
+    expect(article.author.name).toBe("Yusuf Kilany");
+    expect(article.author.jobTitle).toBe("Founder, ILWIR Sports");
+    expect(article.author.worksFor["@type"]).toBe("Organization");
+    // article:author meta should carry the person, not the brand
+    const metaAuthor = out.meta.find((m: any) => m.property === "article:author");
+    expect(metaAuthor?.content).toBe("Yusuf Kilany");
+  });
+
+  it("falls back to the Organization author when no author is given", () => {
+    const out = buildSeoArticleHead({
+      path: "/blog/example",
+      title: "Example",
+      description: "x",
+      datePublished: "2026-08-24",
+      keywords: "x",
+    });
+    const ld = JSON.parse(out.scripts[0].children);
+    const article = ld["@graph"].find((g: any) => g["@type"] === "Article");
+    expect(article.author["@type"]).toBe("Organization");
+  });
+});
+
+describe("match-day countdown pill (chats)", () => {
+  const src = read("src/routes/_tabs.chats.tsx");
+
+  it("derives the pill from the already-fetched start_at, not a new field", () => {
+    // start_at is selected in sessionCols; it must reach the row as startAtMs.
+    expect(src).toContain("start_at");
+    expect(src).toContain("startAtMs: start ? start.getTime() : null");
+  });
+
+  it("only shows on upcoming sessions and disappears at kickoff", () => {
+    expect(src).toContain('lc === "upcoming" && row.startAtMs');
+    expect(src).toContain("if (diff <= 0) return null");
+  });
+});

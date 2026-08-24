@@ -59,6 +59,62 @@ const POSTS = [
       "Stop scrolling dead WhatsApp groups. Here's how to find open futsal, badminton, padel and pickleball sessions near you tonight.",
     date: "2026-05-26",
   },
+  {
+    slug: "subang-futsal-playbook",
+    title: "Top 5 Futsal Arenas in Subang Jaya & USJ (2026)",
+    excerpt:
+      "A player's guide to booking futsal in Subang Jaya and USJ: what to look for in a court, honest price ranges, peak-hour tactics, and how to fill your team.",
+    date: "2026-08-24",
+  },
+  {
+    slug: "kl-padel-court-guide",
+    title: "Where to Play Padel in Kuala Lumpur: 2026 Rankings",
+    excerpt:
+      "A 2026 guide to padel in Kuala Lumpur: how to judge a court, what a session really costs, indoor vs outdoor, and how a solo player finds a competitive four.",
+    date: "2026-08-24",
+  },
+  {
+    slug: "pj-badminton-hall-reviews",
+    title: "Petaling Jaya Badminton Halls Ranked by Airflow & Flooring",
+    excerpt:
+      "How to pick a badminton hall in Petaling Jaya that actually plays well: drift-free airflow, proper mat flooring, lighting, ceiling height, and honest court-rate ranges.",
+    date: "2026-08-24",
+  },
+  {
+    slug: "sunway-pickleball-scene",
+    title: "Pickleball in Bandar Sunway: Courts, Communities & Gear",
+    excerpt:
+      "A starter guide to pickleball in Bandar Sunway: how to find a court, what gear you actually need, joining the social scene, and finding your first four players.",
+    date: "2026-08-24",
+  },
+  {
+    slug: "bangsar-running-routes",
+    title: "The Best 5km & 10km Running Routes in Bangsar & Damansara",
+    excerpt:
+      "Runnable 5km and 10km loops around Bangsar and Damansara: honest terrain, elevation, heat and safety notes, plus how to find a group run so you actually show up.",
+    date: "2026-08-24",
+  },
+  {
+    slug: "halal-sports-nutrition-malaysia",
+    title: "Halal Sports Nutrition: Pre-Match Fuel & Recovery in Malaysia",
+    excerpt:
+      "Practical halal sports nutrition for Malaysian amateur athletes: what to eat before a match, how to fuel around fasting and prayer, and how to recover, using everyday local food.",
+    date: "2026-08-24",
+  },
+  {
+    slug: "match-day-prayer-scheduling",
+    title: "How to Balance Evening Matches with Maghrib & Isha Prayers",
+    excerpt:
+      "A practical guide for Muslim amateur athletes: how to schedule and play evening sport around Maghrib and Isha without rushing your prayers or missing your game.",
+    date: "2026-08-24",
+  },
+  {
+    slug: "futsal-tactics-5-a-side-guide",
+    title: "5-a-Side Futsal Tactics: Diamond vs Square Formations",
+    excerpt:
+      "A clear tactical guide to 5-a-side futsal: how the diamond and square (box) formations work, when to use each, rotation, pressing, and fixing the all-attack chaos.",
+    date: "2026-08-24",
+  },
 ];
 
 const BLOG_TITLE = "Blog — Sports in Malaysia | ILWIR";

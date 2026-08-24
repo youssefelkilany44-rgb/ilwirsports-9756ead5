@@ -70,6 +70,8 @@ type ChatRow = {
   sortTs?: number;
   previewKey?: string;
   previewParams?: Record<string, string | number>;
+  /** Epoch ms of an upcoming session's kickoff, for the match-day countdown pill. */
+  startAtMs?: number | null;
 };
 
 function ChatsPage() {
@@ -461,6 +463,17 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
             </span>
           )}
           <LifecycleChip lifecycle={lc} />
+          {lc === "upcoming" && row.startAtMs
+            ? (() => {
+                const label = matchdayCountdown(row.startAtMs);
+                return label ? (
+                  <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[var(--gold)]/40 bg-[var(--gold)]/10 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--gold)]">
+                    <CalendarClock className="h-3 w-3" aria-hidden />
+                    {label}
+                  </span>
+                ) : null;
+              })()
+            : null}
         </div>
         <p
           className={cn(
@@ -1014,7 +1027,25 @@ function sessionRow(s: any, isHost: boolean, partStatus: string): ChatRow {
     unread: 0,
     lifecycle,
     readOnly,
+    startAtMs: start ? start.getTime() : null,
   };
+}
+
+/**
+ * Match-day countdown for an upcoming session, at render granularity (not a
+ * per-second ticker — this renders inside a list). Returns null once kickoff
+ * has passed so the pill disappears exactly when the session goes live.
+ */
+function matchdayCountdown(startAtMs: number): string | null {
+  const diff = startAtMs - Date.now();
+  if (diff <= 0) return null;
+  const mins = Math.round(diff / 60000);
+  if (mins < 60) return `Kickoff in ${mins}m`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `Kickoff in ${hours}h`;
+  const days = Math.round(hours / 24);
+  if (days === 1) return "Kickoff tomorrow";
+  return `Kickoff in ${days}d`;
 }
 
 function formatRelative(d: Date) {

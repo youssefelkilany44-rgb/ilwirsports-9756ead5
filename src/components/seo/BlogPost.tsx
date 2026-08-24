@@ -3,6 +3,7 @@
  * no auth, no app chrome, optimized for crawlability and reading.
  */
 import { APP_BRAND } from "@/lib/routes";
+import { BadgeCheck } from "lucide-react";
 
 export interface BlogPostProps {
   eyebrow: string;
@@ -10,9 +11,21 @@ export interface BlogPostProps {
   intro: string;
   sections: { heading: string; body: string[] }[];
   cta?: { label: string; to: string };
+  /** Named author for the E-E-A-T byline badge. */
+  author?: { name: string; role: string };
+  /** ISO yyyy-mm-dd; rendered next to the byline. */
+  datePublished?: string;
 }
 
-export function BlogPost({ eyebrow, title, intro, sections, cta }: BlogPostProps) {
+export function BlogPost({
+  eyebrow,
+  title,
+  intro,
+  sections,
+  cta,
+  author,
+  datePublished,
+}: BlogPostProps) {
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
       <div className="sticky top-0 z-10 border-b border-border/30 bg-background/90 px-4 py-3 backdrop-blur-md">
@@ -34,6 +47,33 @@ export function BlogPost({ eyebrow, title, intro, sections, cta }: BlogPostProps
       <main className="relative z-10 mx-auto max-w-2xl px-6 pb-24 pt-16">
         <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">{eyebrow}</p>
         <h1 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl">{title}</h1>
+
+        {author && (
+          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-core/40 bg-emerald-core/10 px-3 py-1 font-semibold text-pearl">
+              <BadgeCheck className="h-4 w-4 text-emerald-glow" aria-hidden />
+              Written by {author.name}
+            </span>
+            <span className="text-mist">
+              {author.role}
+            </span>
+            {datePublished && (
+              <>
+                <span aria-hidden className="text-mist/50">
+                  ·
+                </span>
+                <time dateTime={datePublished} className="text-mist">
+                  {new Date(datePublished).toLocaleDateString("en-MY", {
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                  })}
+                </time>
+              </>
+            )}
+          </div>
+        )}
+
         <p className="mt-5 text-base leading-relaxed text-mist">{intro}</p>
 
         <article className="mt-12 space-y-10">

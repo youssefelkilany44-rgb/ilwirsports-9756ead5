@@ -99,4 +99,12 @@ export const STATIC_BLOG_ENTRIES: SitemapEntry[] = [
   { path: "/blog/sports-community-malaysia", changefreq: "monthly", priority: "0.85" },
   { path: "/blog/women-sports-malaysia", changefreq: "monthly", priority: "0.85" },
   { path: "/blog/sports-near-me-malaysia", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/subang-futsal-playbook", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/kl-padel-court-guide", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/pj-badminton-hall-reviews", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/sunway-pickleball-scene", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/bangsar-running-routes", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/halal-sports-nutrition-malaysia", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/match-day-prayer-scheduling", changefreq: "monthly", priority: "0.85" },
+  { path: "/blog/futsal-tactics-5-a-side-guide", changefreq: "monthly", priority: "0.85" },
 ];

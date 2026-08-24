@@ -24,6 +24,12 @@ export interface SeoArticleInput {
   image?: string;
   /** Short post title for breadcrumb (defaults to title). */
   breadcrumbName?: string;
+  /**
+   * Named human author. When set, the Article's schema.org author becomes a
+   * Person (name + jobTitle, employed by the brand) instead of the brand
+   * Organization — the E-E-A-T signal Google looks for on guide content.
+   */
+  author?: { name: string; role?: string };
 }
 
 const DEFAULT_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
@@ -58,7 +64,7 @@ export function buildSeoArticleHead(input: SeoArticleInput) {
       { property: "og:image:alt", content: input.title },
       { property: "article:published_time", content: input.datePublished },
       { property: "article:modified_time", content: modified },
-      { property: "article:author", content: APP_BRAND },
+      { property: "article:author", content: input.author?.name ?? APP_BRAND },
       { property: "article:section", content: "Sports" },
       // Twitter Card
       { name: "twitter:card", content: "summary_large_image" },
@@ -84,11 +90,18 @@ export function buildSeoArticleHead(input: SeoArticleInput) {
               dateModified: modified,
               inLanguage: "en-MY",
               keywords: input.keywords,
-              author: {
-                "@type": "Organization",
-                name: APP_BRAND,
-                url: APP_ORIGIN,
-              },
+              author: input.author
+                ? {
+                    "@type": "Person",
+                    name: input.author.name,
+                    ...(input.author.role ? { jobTitle: input.author.role } : {}),
+                    worksFor: { "@type": "Organization", name: APP_BRAND, url: APP_ORIGIN },
+                  }
+                : {
+                    "@type": "Organization",
+                    name: APP_BRAND,
+                    url: APP_ORIGIN,
+                  },
               publisher: {
                 "@type": "Organization",
                 name: APP_BRAND,
