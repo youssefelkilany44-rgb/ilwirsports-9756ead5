@@ -5,6 +5,7 @@
  * from getMyMembershipDetail.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { BackButton } from "@/components/navigation/BackButton";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -86,6 +87,11 @@ function BillingPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-6">
+      <header className="sticky top-0 z-20 -mx-4 flex items-center gap-3 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md md:-mx-6 md:px-6">
+        <BackButton fallbackTo="/membership" label="Memberships" />
+        <p className="font-display text-base font-bold text-pearl">Billing</p>
+      </header>
+
       <header className="flex items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold">Billing</h1>

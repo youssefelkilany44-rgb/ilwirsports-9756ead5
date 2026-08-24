@@ -10,6 +10,7 @@
  * SSR/web-safe. Reduced-motion-safe (Sonner toast + static check).
  */
 import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { BackButton } from "@/components/navigation/BackButton";
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, Circle, ArrowRight } from "lucide-react";
@@ -262,7 +263,13 @@ function PlaybookPage() {
   }
 
   return (
-    <main className="mx-auto max-w-xl px-5 pb-24 pt-8">
+    <main className="min-h-dvh bg-background">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo="/membership" label="Memberships" />
+        <p className="font-display text-base font-bold text-pearl">Playbook</p>
+      </header>
+
+      <div className="mx-auto max-w-xl px-5 pb-24 pt-6">
       <div className="mb-6">
         <p className="font-display text-[10px] font-black uppercase tracking-[0.28em] text-gold/80">
           Your {tier === "plus" ? "ILWIR+" : tier === "pro" ? "Pro" : "Elite"} Playbook
@@ -415,6 +422,7 @@ function PlaybookPage() {
           </div>
         </CompletionScene>
       )}
+      </div>
     </main>
   );
 }

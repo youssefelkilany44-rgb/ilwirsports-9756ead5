@@ -8,6 +8,7 @@
  * Additive, SSR/web-safe. Free tier → safe empty state.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { BackButton } from "@/components/navigation/BackButton";
 import { ArrowRight, Crown, Zap } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
 import { hasPerk, TIER_LABEL, type MembershipTier, type PerkKey } from "@/lib/membership-perks";
@@ -193,7 +194,13 @@ function OverviewPage() {
   }));
 
   return (
-    <main className="mx-auto max-w-xl px-5 pb-24 pt-8">
+    <main className="min-h-dvh bg-background">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo="/membership" label="Memberships" />
+        <p className="font-display text-base font-bold text-pearl">Your membership</p>
+      </header>
+
+      <div className="mx-auto max-w-xl px-5 pb-24 pt-6">
       <div className="mb-6 flex items-center gap-3">
         <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gold/15 text-gold">
           <Icon className="h-6 w-6" />
@@ -262,6 +269,7 @@ function OverviewPage() {
         <p className="mt-3 text-center text-[10px] uppercase tracking-[0.24em] text-mist/70">
           You can revisit this from Membership any time.
         </p>
+      </div>
       </div>
     </main>
   );

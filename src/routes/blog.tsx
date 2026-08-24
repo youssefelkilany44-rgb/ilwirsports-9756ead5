@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
+import { BackButton } from "@/components/navigation/BackButton";
 
 const POSTS = [
   {
@@ -159,7 +160,14 @@ export const Route = createFileRoute("/blog")({
 function BlogIndex() {
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
-      <main className="relative z-10 mx-auto max-w-2xl px-6 pb-24 pt-16">
+      {/* Readers land here straight from search, with no in-app history to go
+          back through — the bar is the only route into the app. */}
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-gold/15 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo="/" label="Home" />
+        <p className="font-display text-base font-bold text-pearl">Blog</p>
+      </header>
+
+      <main className="relative z-10 mx-auto max-w-2xl px-6 pb-24 pt-10">
         <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">ILWIR · BLOG</p>
         <h1 className="mt-3 font-display text-4xl font-bold leading-tight md:text-5xl">
           Sports in Malaysia, played better.

@@ -8,6 +8,7 @@ import { getPublicArticle, getRelatedArticles } from "@/lib/admin-articles.funct
 import { buildArticleGraph, jsonLdScript } from "@/lib/seo-jsonld";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { getSport } from "@/lib/seo-taxonomy";
+import { BackButton } from "@/components/navigation/BackButton";
 
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
@@ -129,11 +130,25 @@ function BlogArticle() {
   const a = Route.useLoaderData();
   const sport = a.sport_slug ? getSport(a.sport_slug) : null;
   return (
-    <article className="mx-auto max-w-3xl px-4 py-10 text-foreground">
-      <nav className="text-xs text-muted-foreground">
-        <Link to="/">Home</Link> / <Link to="/blog">Blog</Link>
-      </nav>
-      <h1 className="mt-4 font-display text-4xl font-bold">{a.title}</h1>
+    <div className="min-h-dvh bg-background text-foreground">
+      {/* Long-form reader: the crumb used to scroll away, stranding readers who
+          arrived from search. The crumb links stay as real anchors so crawlers
+          keep following them — BackButton is a <button> and is not crawlable. */}
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+        <BackButton fallbackTo="/blog" label="Blog" />
+        <nav className="min-w-0 text-xs text-muted-foreground">
+          <Link to="/" className="hover:text-pearl">
+            Home
+          </Link>{" "}
+          /{" "}
+          <Link to="/blog" className="hover:text-pearl">
+            Blog
+          </Link>
+        </nav>
+      </header>
+
+      <article className="mx-auto max-w-3xl px-4 pb-10 pt-6 text-foreground">
+      <h1 className="font-display text-4xl font-bold">{a.title}</h1>
       {a.excerpt && <p className="mt-3 text-lg text-muted-foreground">{a.excerpt}</p>}
       {a.hero_url && (
         <img src={a.hero_url} alt="" className="mt-6 w-full rounded-xl" loading="lazy" />
@@ -198,6 +213,7 @@ function BlogArticle() {
         </section>
       )}
       <DiscoveryRails rails={(a as any).rails} />
-    </article>
+      </article>
+    </div>
   );
 }

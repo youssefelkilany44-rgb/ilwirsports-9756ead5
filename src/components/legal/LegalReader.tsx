@@ -13,7 +13,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Download, Clock } from "lucide-react";
+import { Download, Clock } from "lucide-react";
+import { BackButton } from "@/components/navigation/BackButton";
 import { COMPANY } from "@/lib/legal-versions";
 import { track } from "@/lib/analytics";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -128,13 +129,10 @@ export function LegalReader({
 
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-5 py-10 lg:grid-cols-[1fr_240px] lg:px-8 lg:py-16">
         <main ref={containerRef} className="min-w-0">
-          <Link
-            to="/settings/support"
-            className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.3em] text-mist transition hover:text-pearl"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 rtl:rotate-180" />
-            Back
-          </Link>
+          {/* Was a hardcoded link to /settings/support, which threw guests who
+              landed here from search or the footer into an authed settings
+              screen. BackButton honours the real referrer and falls back Home. */}
+          <BackButton fallbackTo="/" label="Home" className="-ml-1" />
 
           <div className="mt-5 flex items-center gap-2 text-emerald-glow">
             <DiamondIcon className="h-3.5 w-3.5" />
