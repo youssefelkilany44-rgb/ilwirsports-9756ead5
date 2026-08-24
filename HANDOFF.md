@@ -422,7 +422,7 @@ the temporary untyped casts.
 
 ## 2026-08-24 — ox-alpha Finalization (squad balancer integration & type harmonization)
 
-**Shipped (commit pending push):**
+**Shipped (commit `d2de714`, pushed to origin/main):**
 - **Task 1 — balancer wired into sessions** (`src/lib/sessions.functions.ts` + migration
   `20260824161000_session_participant_positions.sql`): `session_participants.position` text column with
   CHECK IN ('GK','DEF','MID','FWD'), nullable (NULL = no preference), indexed on (session_id, position).
