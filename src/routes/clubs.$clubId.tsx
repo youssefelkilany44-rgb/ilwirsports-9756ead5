@@ -21,6 +21,8 @@ import { StaffClubChip } from "@/components/staff/StaffClubChip";
 import { ClubXpStandings } from "@/components/clubs/ClubXpStandings";
 import { ClubFeeJoinSheet } from "@/components/clubs/ClubFeeJoinSheet";
 import { getClubSportVocab } from "@/lib/club-sport-vocab";
+import { useI18n } from "@/lib/i18n";
+import { sponsorTierLabel, sponsorTierPillClass } from "@/lib/sponsor-tier";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Shimmer } from "@/components/ui/Shimmer";
 
@@ -123,6 +125,7 @@ type Tab = (typeof TABS)[number];
 
 function ClubDetailPage() {
   const { clubId } = Route.useParams();
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("Overview");
   const [annTitle, setAnnTitle] = useState("");
@@ -274,6 +277,14 @@ function ClubDetailPage() {
                 </span>
               ) : null}
               <span>{c.member_count} members</span>
+              {/* Reliability is already shown on the clubs list — carry it into the
+                  detail hero so it doesn't vanish when a player taps through.
+                  Rendered only when the lazy job has computed it (nullable). */}
+              {typeof (c as any).reliability_pct === "number" ? (
+                <span className="rounded-full border border-mist/15 bg-card px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist/70">
+                  {t("clubs.reliability", { percent: (c as any).reliability_pct })}
+                </span>
+              ) : null}
               {c.region ? <span>· {c.region}</span> : null}
               {data.sessions.length > 0 ? <span>· {data.sessions.length} upcoming</span> : null}
             </div>
@@ -359,14 +370,47 @@ function ClubDetailPage() {
                   Sponsors
                 </h3>
                 <div className="flex flex-wrap gap-2">
-                  {(data.sponsors as any[]).map((s) => (
-                    <span
-                      key={s.id}
-                      className="rounded-full border border-gold/30 bg-card px-3 py-1.5 text-[11px] text-pearl"
-                    >
-                      {s.name}
-                    </span>
-                  ))}
+                  {/* The club query already projects sponsor tier + website; both
+                      were being dropped on the floor. Tier drives the pill palette
+                      and the sponsor links out when a website is on file. */}
+                  {(data.sponsors as any[]).map((s) => {
+                    const label = sponsorTierLabel(s.tier);
+                    const inner = (
+                      <>
+                        {s.logo_url ? (
+                          <img
+                            src={s.logo_url}
+                            alt=""
+                            className="h-4 w-4 rounded-full object-cover"
+                          />
+                        ) : null}
+                        <span className="font-semibold">{s.name}</span>
+                        {label ? (
+                          <span className="text-[9px] font-bold uppercase tracking-[0.18em] opacity-70">
+                            {label}
+                          </span>
+                        ) : null}
+                      </>
+                    );
+                    const cls = `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] ${sponsorTierPillClass(
+                      s.tier,
+                    )}`;
+                    return s.website ? (
+                      <a
+                        key={s.id}
+                        href={s.website}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow sponsored"
+                        className={cls}
+                      >
+                        {inner}
+                      </a>
+                    ) : (
+                      <span key={s.id} className={cls}>
+                        {inner}
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
             )}

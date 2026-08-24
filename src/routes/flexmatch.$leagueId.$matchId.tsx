@@ -35,6 +35,16 @@ import { StaffFlexMatchChip } from "@/components/staff/StaffFlexMatchChip";
 import { BackButton } from "@/components/navigation/BackButton";
 import { brandedUrl } from "@/lib/routes";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
+import { HonoursCodeOfConductModal } from "@/components/leagues/HonoursCodeOfConductModal";
+import { hasAcceptedHonoursCode } from "@/lib/honours-code";
+import {
+  deuceFormatLabel,
+  formatSet,
+  matchWinner,
+  needsTiebreak,
+  validateReport,
+  type SetScore,
+} from "@/lib/flex-set-score";
 
 export const Route = createFileRoute("/flexmatch/$leagueId/$matchId")({
   head: () => ({ meta: [{ title: "Match — ILWIR" }] }),
@@ -206,7 +216,8 @@ function FlexMatchDetail() {
                   {opponentMain.profile?.display_name ?? "Opponent"}
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  Rating {Math.round(opponentMain.rating)} · {match.deuce_format}
+                  Rating {Math.round(opponentMain.rating)} ·{" "}
+                  {deuceFormatLabel(match.deuce_format) ?? "—"}
                 </div>
               </div>
               <Link
@@ -426,33 +437,31 @@ function MarkAttendedButton({
 
 function ReportScoreCard({ matchId, onDone }: { matchId: string; onDone: () => void }) {
   const fn = useServerFn(reportFlexResult);
-  const [sets, setSets] = useState<Array<{ a: number; b: number }>>([{ a: 0, b: 0 }]);
+  const [sets, setSets] = useState<SetScore[]>([{ a: 0, b: 0 }]);
   const [busy, setBusy] = useState(false);
+  // The Honours Code gate: shown once, immediately before a player's first
+  // reported result. `pendingSubmit` remembers that a submit was interrupted so
+  // agreeing resumes it rather than making the player tap twice.
+  const [honoursOpen, setHonoursOpen] = useState(false);
+  const [pendingSubmit, setPendingSubmit] = useState(false);
 
-  const winnerSide = useMemo<Side | null>(() => {
-    let aSets = 0,
-      bSets = 0;
-    sets.forEach((s) => {
-      if (s.a > s.b) aSets++;
-      else if (s.b > s.a) bSets++;
-    });
-    if (aSets === bSets) return null;
-    return aSets > bSets ? "a" : "b";
-  }, [sets]);
+  const winnerSide = useMemo<Side | null>(() => matchWinner(sets), [sets]);
+  const problem = useMemo(() => validateReport(sets), [sets]);
 
-  const setSet = (i: number, side: Side, val: number) => {
-    setSets((cur) => cur.map((s, idx) => (idx === i ? { ...s, [side]: Math.max(0, val) } : s)));
+  const setSet = (i: number, key: "a" | "b" | "ta" | "tb", val: number) => {
+    setSets((cur) => cur.map((s, idx) => (idx === i ? { ...s, [key]: Math.max(0, val) } : s)));
   };
 
-  const submit = async () => {
-    if (!winnerSide) {
-      toast.error("Add a winning set difference");
-      return;
-    }
+  const send = async () => {
     setBusy(true);
     try {
       await fn({
-        data: { match_id: matchId, winner_side: winnerSide, sets, match_format: "best_of_3_sets" },
+        data: {
+          match_id: matchId,
+          winner_side: winnerSide as Side,
+          sets,
+          match_format: "best_of_3_sets",
+        },
       });
       toast.success("Score reported", { description: "Your opponent will confirm or dispute." });
       onDone();
@@ -463,27 +472,74 @@ function ReportScoreCard({ matchId, onDone }: { matchId: string; onDone: () => v
     }
   };
 
+  const submit = async () => {
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    if (!hasAcceptedHonoursCode()) {
+      setPendingSubmit(true);
+      setHonoursOpen(true);
+      return;
+    }
+    await send();
+  };
+
   return (
     <SectionCard
       title="Submit result"
-      subtitle="Enter the games won per set. Your opponent confirms after."
+      subtitle="Games per set, plus the tiebreak where one was played. Your opponent confirms after."
     >
       <div className="space-y-2">
         {sets.map((s, i) => (
-          <div key={i} className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2">
-            <div className="text-[11px] text-muted-foreground">Set {i + 1}</div>
-            <SetStepper label="You" value={s.a} onChange={(v) => setSet(i, "a", v)} />
-            <span className="text-xs text-muted-foreground">—</span>
-            <SetStepper label="Opp" value={s.b} onChange={(v) => setSet(i, "b", v)} />
+          <div key={i} className="rounded-xl border border-border bg-card/40 p-2.5">
+            <div className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-2">
+              <div className="text-[11px] text-muted-foreground">
+                {s.superTb ? "Super TB" : `Set ${i + 1}`}
+              </div>
+              <SetStepper label="You" value={s.a} onChange={(v) => setSet(i, "a", v)} />
+              <span className="text-xs text-muted-foreground">—</span>
+              <SetStepper label="Opp" value={s.b} onChange={(v) => setSet(i, "b", v)} />
+            </div>
+
+            {/* A 7-6 set is meaningless without its tiebreak, so ask for it the
+                moment the games say one was played. */}
+            {needsTiebreak(s) && (
+              <div className="mt-2 grid grid-cols-[1fr_auto_auto_auto] items-center gap-2 border-t border-border/60 pt-2">
+                <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-gold/80">
+                  Tiebreak
+                </div>
+                <SetStepper label="Tiebreak you" value={s.ta ?? 0} onChange={(v) => setSet(i, "ta", v)} />
+                <span className="text-xs text-muted-foreground">—</span>
+                <SetStepper label="Tiebreak opp" value={s.tb ?? 0} onChange={(v) => setSet(i, "tb", v)} />
+              </div>
+            )}
+
+            {s.superTb && (
+              <p className="mt-1.5 text-[10px] text-muted-foreground">
+                Deciding super tie-break — first to 10, win by 2.
+              </p>
+            )}
           </div>
         ))}
-        <div className="flex gap-2">
+
+        <div className="flex flex-wrap gap-2">
           {sets.length < 5 && (
             <button
               onClick={() => setSets([...sets, { a: 0, b: 0 }])}
               className="text-[11px] rounded-full border border-border px-3 py-1 text-muted-foreground"
             >
               + Set
+            </button>
+          )}
+          {/* The 3rd-set decider is a different game, not another set — offer it
+              explicitly once two sets are on the card. */}
+          {sets.length === 2 && !sets.some((s) => s.superTb) && (
+            <button
+              onClick={() => setSets([...sets, { a: 0, b: 0, superTb: true }])}
+              className="text-[11px] rounded-full border border-gold/40 bg-gold/10 px-3 py-1 font-semibold text-gold"
+            >
+              + Super tie-break
             </button>
           )}
           {sets.length > 1 && (
@@ -495,15 +551,33 @@ function ReportScoreCard({ matchId, onDone }: { matchId: string; onDone: () => v
             </button>
           )}
         </div>
+
+        {problem ? <p className="text-[11px] text-muted-foreground">{problem}</p> : null}
+
         <button
           onClick={submit}
-          disabled={busy || !winnerSide}
+          disabled={busy || !!problem}
           className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground py-2.5 text-sm font-semibold disabled:opacity-50"
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Trophy className="size-4" />}
           Submit score
         </button>
       </div>
+
+      <HonoursCodeOfConductModal
+        open={honoursOpen}
+        onAgree={() => {
+          setHonoursOpen(false);
+          if (pendingSubmit) {
+            setPendingSubmit(false);
+            void send();
+          }
+        }}
+        onDecline={() => {
+          setHonoursOpen(false);
+          setPendingSubmit(false);
+        }}
+      />
     </SectionCard>
   );
 }
@@ -557,7 +631,7 @@ function ResultCard({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<"confirm" | "dispute" | null>(null);
   const iAmReceiver = result.status === "pending_confirm" && result.reported_by !== me && mySide;
-  const sets: Array<{ a: number; b: number }> = Array.isArray(result.sets) ? result.sets : [];
+  const sets: SetScore[] = Array.isArray(result.sets) ? result.sets : [];
 
   const status = result.status as string;
   const statusLabel: Record<string, { label: string; tone: string }> = {
@@ -601,7 +675,7 @@ function ResultCard({
       </div>
       <div className="mt-3 grid grid-cols-[auto_1fr] gap-y-1 gap-x-3 text-sm">
         {sets.map((s, i) => (
-          <RowSet key={i} label={`Set ${i + 1}`} a={s.a} b={s.b} />
+          <RowSet key={i} label={s.superTb ? "Super TB" : `Set ${i + 1}`} score={formatSet(s)} />
         ))}
       </div>
 
@@ -679,13 +753,11 @@ function ResultCard({
   );
 }
 
-function RowSet({ label, a, b }: { label: string; a: number; b: number }) {
+function RowSet({ label, score }: { label: string; score: string }) {
   return (
     <>
       <span className="text-[11px] text-muted-foreground self-center">{label}</span>
-      <span className="tabular-nums font-semibold">
-        {a} <span className="text-muted-foreground mx-1">—</span> {b}
-      </span>
+      <span className="tabular-nums font-semibold">{score}</span>
     </>
   );
 }

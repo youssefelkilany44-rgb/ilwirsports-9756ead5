@@ -195,24 +195,34 @@ export function ProposeMatchTab({
       </Section>
 
       <Section title="3. Deuce format">
-        <div className="grid grid-cols-3 gap-1.5">
+        {/* One row per format: the rule is what a player needs, and it does not
+            fit in a 3-across grid on a phone. */}
+        <div className="space-y-1.5">
           {(
             [
-              ["itf", "ITF Deuce"],
-              ["three_point", "3-point"],
-              ["sudden_death", "Sudden death"],
+              ["itf", "ITF Standard", "Win the game by two clear points."],
+              ["three_point", "3-Point Deuce", "Deciding point after the first deuce — receiver picks the side."],
+              ["sudden_death", "Sudden Death", "Golden point: the first deuce decides the game."],
             ] as const
-          ).map(([k, l]) => (
+          ).map(([k, l, rule]) => (
             <button
               key={k}
               onClick={() => setDeuce(k)}
-              className={`rounded-xl border px-2 py-2 text-[11px] font-medium ${
+              aria-pressed={deuce === k}
+              className={`w-full rounded-xl border px-3 py-2 text-left ${
                 deuce === k
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border text-muted-foreground"
+                  ? "border-primary bg-primary/10"
+                  : "border-border"
               }`}
             >
-              {l}
+              <div
+                className={`text-[12px] font-semibold ${
+                  deuce === k ? "text-primary" : "text-foreground"
+                }`}
+              >
+                {l}
+              </div>
+              <div className="text-[10px] leading-snug text-muted-foreground">{rule}</div>
             </button>
           ))}
         </div>

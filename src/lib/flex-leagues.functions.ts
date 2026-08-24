@@ -27,6 +27,22 @@ const DEFAULT_DIVISIONS: Array<{
 
 const DIV_CODES = ["E", "A", "B", "C", "V"] as const;
 
+/**
+ * One set as reported by the match HUD. `sets` is a jsonb column, so the
+ * tiebreak points (ta/tb) and the deciding super tie-break flag are additive and
+ * need no migration — but zod strips undeclared keys, so every path that accepts
+ * a score MUST use this schema or the tiebreak numbers are silently lost.
+ * Shared by report / dispute-counter / organizer-resolve so a 7-6 (7-5) survives
+ * the whole dispute chain.
+ */
+const SET_SCORE_SCHEMA = z.object({
+  a: z.number().int().min(0),
+  b: z.number().int().min(0),
+  ta: z.number().int().min(0).optional(),
+  tb: z.number().int().min(0).optional(),
+  superTb: z.boolean().optional(),
+});
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function sortedPair(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
@@ -742,10 +758,7 @@ export const reportFlexResult = createServerFn({ method: "POST" })
       .object({
         match_id: z.string().uuid(),
         winner_side: z.enum(["a", "b"]),
-        sets: z
-          .array(z.object({ a: z.number().int().min(0), b: z.number().int().min(0) }))
-          .min(1)
-          .max(7),
+        sets: z.array(SET_SCORE_SCHEMA).min(1).max(7),
         match_format: z.string().default("best_of_3_sets"),
       })
       .parse(d),
@@ -838,9 +851,7 @@ export const disputeFlexResult = createServerFn({ method: "POST" })
       .object({
         match_id: z.string().uuid(),
         note: z.string().trim().min(2).max(1000),
-        counter_sets: z
-          .array(z.object({ a: z.number().int().min(0), b: z.number().int().min(0) }))
-          .optional(),
+        counter_sets: z.array(SET_SCORE_SCHEMA).optional(),
         counter_winner_side: z.enum(["a", "b"]).optional(),
       })
       .parse(d),
@@ -907,10 +918,7 @@ export const organizerResolveDispute = createServerFn({ method: "POST" })
       .object({
         match_id: z.string().uuid(),
         winner_side: z.enum(["a", "b"]),
-        sets: z
-          .array(z.object({ a: z.number().int().min(0), b: z.number().int().min(0) }))
-          .min(1)
-          .max(7),
+        sets: z.array(SET_SCORE_SCHEMA).min(1).max(7),
       })
       .parse(d),
   )
