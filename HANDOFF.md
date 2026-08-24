@@ -348,7 +348,7 @@ until then promotion silently no-ops on leave (by design).
 
 ## 2026-08-23 — ox-alpha Grand Mission (sessions audit, HitPay pre-flight, MCP skills, luxury UX)
 
-**Shipped (commit pending push):**
+**Shipped (commit `c4addbc`, pushed to origin/main):**
 - **Phase 1 — session full-matrix audit + guards** (`src/test/session-creation-full-matrix.test.ts`, 18 tests):
   all 9 flagship sports seeded (futsal/football/padel/tennis/badminton/pickleball/running/basketball/volleyball,
   migrations 20260510100008 + 20260511144325); visibility × access × payment matrix pinned
