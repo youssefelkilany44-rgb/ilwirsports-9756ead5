@@ -2041,11 +2041,14 @@ export const addOrderNote = createServerFn({ method: "POST" })
 
 export const cancelOrder = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { order_id: string; reason?: string }) =>
+  .inputValidator((d: { order_id: string; reason?: string; restock?: boolean }) =>
     z
       .object({
         order_id: z.string().uuid(),
         reason: z.string().max(500).optional(),
+        // Opt-in restock (Shopify-style): return this order's units to sellable
+        // stock. Never automatic — the admin confirms the goods are back.
+        restock: z.boolean().optional(),
       })
       .parse(d),
   )
@@ -2073,6 +2076,20 @@ export const cancelOrder = createServerFn({ method: "POST" })
       .update({ status: "cancelled" })
       .eq("id", data.order_id);
     if (uErr) throw new Error(uErr.message);
+
+    // Opt-in restock: only when the admin asked AND the units were actually
+    // consumed (a paid/packed order decremented stock on paid; a pending order
+    // only held a reservation, which its own release trigger already gave back).
+    // Latched in the RPC so it can never double-restock.
+    if (data.restock && (prevStatus === "paid" || prevStatus === "packed")) {
+      try {
+        await supabaseAdmin.rpc("restock_order_items" as never, {
+          _order_id: data.order_id,
+        } as never);
+      } catch (e) {
+        console.warn("[cancelOrder] restock failed", (e as Error).message);
+      }
+    }
 
     await supabaseAdmin.from("store_audit_log").insert({
       actor: userId,
@@ -2777,12 +2794,14 @@ export const listOrderPayments = createServerFn({ method: "GET" })
 
 export const updatePaymentStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string; status: string; provider_ref?: string }) =>
+  .inputValidator((d: { id: string; status: string; provider_ref?: string; restock?: boolean }) =>
     z
       .object({
         id: z.string().uuid(),
         status: z.enum(["pending", "succeeded", "failed", "refunded", "pending_review"]),
         provider_ref: z.string().max(200).optional(),
+        // Opt-in restock on refund (Shopify-style) — admin confirms goods are back.
+        restock: z.boolean().optional(),
       })
       .parse(d),
   )
@@ -2819,10 +2838,32 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
           console.warn("[updatePaymentStatus] store_events(paid) failed", (e as Error).message);
         }
       } else if (data.status === "refunded") {
+        // Read the order's current status BEFORE flipping to refunded so we know
+        // whether stock was ever consumed (only paid/packed decremented it).
+        const { data: ordPrev } = await supabaseAdmin
+          .from("orders")
+          .select("status")
+          .eq("id", payment.order_id)
+          .maybeSingle();
         await supabaseAdmin
           .from("orders")
           .update({ status: "refunded" })
           .eq("id", payment.order_id);
+
+        // Opt-in restock (Shopify-style): only when asked AND the units were
+        // actually consumed and not yet shipped (paid/packed). Shipped/delivered
+        // refunds do NOT auto-restock — the goods are with the customer; an admin
+        // restocks manually once they physically return. Latched in the RPC.
+        const prevOrdStatus = (ordPrev as any)?.status as string | undefined;
+        if (data.restock && (prevOrdStatus === "paid" || prevOrdStatus === "packed")) {
+          try {
+            await supabaseAdmin.rpc("restock_order_items" as never, {
+              _order_id: payment.order_id,
+            } as never);
+          } catch (e) {
+            console.warn("[updatePaymentStatus] restock failed", (e as Error).message);
+          }
+        }
         // Refund-aware commission: insert idempotent negative reversal row so
         // organizer_earnings + next payout batch reflect the refund.
         try {

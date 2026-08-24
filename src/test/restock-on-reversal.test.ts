@@ -1,0 +1,96 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * Opt-in restock on refund/cancel — matches the industry standard (Shopify
+ * "Restock", WooCommerce "Restock refunded items", Magento "Return to Stock"):
+ * an EXPLICIT admin choice, never automatic, latched so it can't double-restock,
+ * and only for units that were actually consumed and not yet shipped.
+ */
+const admin = readFileSync(join(process.cwd(), "src/lib/admin.functions.ts"), "utf8");
+const migration = readFileSync(
+  join(process.cwd(), "supabase/migrations/20260824090000_restock_order_items.sql"),
+  "utf8",
+);
+const ui = readFileSync(join(process.cwd(), "src/routes/admin.orders.$id.tsx"), "utf8");
+
+// Pure model of restock_order_items: latched, preorder-skipping, non-negative.
+function restock(order: {
+  stock_restored: boolean;
+  lines: Array<{ variant: { stock: number }; quantity: number; preorder: boolean }>;
+}): number {
+  if (order.stock_restored) return 0; // idempotency latch
+  let restored = 0;
+  for (const l of order.lines) {
+    if (l.preorder) continue;
+    l.variant.stock += l.quantity;
+    restored += 1;
+  }
+  order.stock_restored = true;
+  return restored;
+}
+
+describe("restock_order_items model", () => {
+  it("returns consumed units to sellable stock for non-preorder lines", () => {
+    const v = { stock: 3 };
+    const order = {
+      stock_restored: false,
+      lines: [{ variant: v, quantity: 2, preorder: false }],
+    };
+    expect(restock(order)).toBe(1);
+    expect(v.stock).toBe(5); // 3 (post-sale) + 2 back
+  });
+
+  it("is latched — a second call never double-restocks", () => {
+    const v = { stock: 3 };
+    const order = { stock_restored: false, lines: [{ variant: v, quantity: 2, preorder: false }] };
+    restock(order);
+    expect(restock(order)).toBe(0);
+    expect(v.stock).toBe(5); // unchanged on the retry
+  });
+
+  it("skips preorder lines (oversell-semantic, not reservation-managed)", () => {
+    const pre = { stock: 0 };
+    const order = { stock_restored: false, lines: [{ variant: pre, quantity: 4, preorder: true }] };
+    expect(restock(order)).toBe(0);
+    expect(pre.stock).toBe(0);
+  });
+});
+
+describe("restock migration ships a latched, guarded RPC — no automatic trigger", () => {
+  it("adds the latch column + the explicit RPC", () => {
+    expect(migration).toContain("add column if not exists stock_restored boolean not null default false");
+    expect(migration).toContain("function public.restock_order_items(_order_id uuid)");
+    expect(migration).toContain("if _already then");
+    expect(migration).toContain("set stock = stock + r.quantity");
+    expect(migration).toContain("if r.preorder then");
+  });
+  it("is EXPLICIT only — it must NOT create an automatic restock trigger", () => {
+    expect(migration).not.toMatch(/create\s+trigger[\s\S]*restock/i);
+  });
+});
+
+describe("server threads opt-in restock, gated to consumed+unshipped", () => {
+  it("cancelOrder accepts restock and only restocks a paid/packed order", () => {
+    expect(admin).toContain("restock: z.boolean().optional()");
+    expect(admin).toContain('data.restock && (prevStatus === "paid" || prevStatus === "packed")');
+    expect(admin).toContain('"restock_order_items"');
+  });
+  it("refund path restocks only when opted-in AND the order was paid/packed", () => {
+    expect(admin).toContain('prevOrdStatus === "paid" || prevOrdStatus === "packed"');
+    // Shipped/delivered refunds are intentionally NOT auto-restocked.
+    expect(admin).not.toContain('prevOrdStatus === "shipped"');
+  });
+});
+
+describe("admin UI exposes the explicit restock control", () => {
+  it("renders the opt-in checkbox and threads it into cancel + refund", () => {
+    expect(ui).toContain("Restock items on cancel / refund");
+    expect(ui).toContain("restock: restockOnReverse");
+    expect(ui).toContain('e.target.value === "refunded" ? restockOnReverse : undefined');
+  });
+  it("defaults OFF (no phantom restock)", () => {
+    expect(ui).toContain("useState(false)");
+  });
+});

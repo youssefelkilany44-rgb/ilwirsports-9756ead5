@@ -73,6 +73,9 @@ function OrderDetailPage() {
   const assignShip = useServerFn(assignOrderShipping);
   const updPayment = useServerFn(updatePaymentStatus);
   const qc = useQueryClient();
+  // Opt-in restock (Shopify-style): when cancelling/refunding, the admin decides
+  // whether the units return to sellable stock. Off by default — no phantom restock.
+  const [restockOnReverse, setRestockOnReverse] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-order-detail", id],
@@ -106,7 +109,8 @@ function OrderDetailPage() {
   });
 
   const cancelMutation = useMutation({
-    mutationFn: (v: { order_id: string; reason?: string }) => cancelMut({ data: v }),
+    mutationFn: (v: { order_id: string; reason?: string; restock?: boolean }) =>
+      cancelMut({ data: v }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
@@ -126,7 +130,7 @@ function OrderDetailPage() {
   });
 
   const paymentMut = useMutation({
-    mutationFn: (v: { id: string; status: string }) => updPayment({ data: v }),
+    mutationFn: (v: { id: string; status: string; restock?: boolean }) => updPayment({ data: v }),
     onSuccess: (_r, v) => {
       qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
       toast.success(`Payment marked ${v.status}`);
@@ -189,7 +193,8 @@ function OrderDetailPage() {
             onAction={(action, payload) => {
               if (action === "status") statusMut.mutate(payload as any);
               else if (action === "ship") shipMut.mutate(payload as any);
-              else if (action === "cancel") cancelMutation.mutate(payload as any);
+              else if (action === "cancel")
+                cancelMutation.mutate({ ...(payload as any), restock: restockOnReverse });
             }}
             pending={statusMut.isPending || shipMut.isPending || cancelMutation.isPending}
           />
@@ -338,7 +343,14 @@ function OrderDetailPage() {
                     )}
                     <select
                       value={p.status}
-                      onChange={(e) => paymentMut.mutate({ id: p.id, status: e.target.value })}
+                      onChange={(e) =>
+                        paymentMut.mutate({
+                          id: p.id,
+                          status: e.target.value,
+                          // Restock only travels with a refund; ignored otherwise.
+                          restock: e.target.value === "refunded" ? restockOnReverse : undefined,
+                        })
+                      }
                       disabled={paymentMut.isPending}
                       className="rounded-lg border border-emerald-900/40 bg-black/60 px-2 py-1 text-xs text-emerald-50"
                     >
@@ -348,6 +360,18 @@ function OrderDetailPage() {
                         </option>
                       ))}
                     </select>
+                    <label
+                      className="inline-flex items-center gap-1.5 text-[11px] text-emerald-200/70"
+                      title="Return this order's units to sellable stock. Leave off if the goods have not physically come back."
+                    >
+                      <input
+                        type="checkbox"
+                        checked={restockOnReverse}
+                        onChange={(e) => setRestockOnReverse(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-emerald-900/40 bg-black/60"
+                      />
+                      Restock items on cancel / refund
+                    </label>
                   </div>
                 </li>
               ))}
