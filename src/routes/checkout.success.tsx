@@ -205,7 +205,7 @@ function GuestReceiptView({
     >
       <div className="flex flex-col gap-3">
         {o?.order_items?.length ? (
-          <div className="rounded-2xl border border-white/10 bg-black/30 p-4 text-sm">
+          <div className="rounded-2xl border border-border bg-card p-4 text-sm">
             {o.order_items.map((it: any) => (
               <div key={it.id} className="flex items-center justify-between py-1">
                 <span>

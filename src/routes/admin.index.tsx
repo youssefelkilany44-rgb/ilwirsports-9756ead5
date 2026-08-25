@@ -372,7 +372,7 @@ function HubTile({ tile }: { tile: Tile }) {
     </>
   );
   const cls =
-    "block rounded-2xl border border-emerald-500/15 bg-gradient-to-br from-[#04100c] to-[#02080a] p-5 transition-colors";
+    "block rounded-2xl border border-emerald-500/15 bg-gradient-to-br from-card to-background p-5 transition-colors";
   if (tile.status === "soon") {
     return (
       <div className={`${cls} opacity-70`} data-tile={tile.title}>
@@ -445,11 +445,11 @@ function RecentActivityFeed() {
         </Link>
       </div>
       {rows.length === 0 ? (
-        <div className="rounded-2xl border border-emerald-500/15 bg-[#02080a] p-5 text-sm text-emerald-200/50">
+        <div className="rounded-2xl border border-emerald-500/15 bg-card p-5 text-sm text-emerald-200/50">
           Admin actions will appear here as you make changes.
         </div>
       ) : (
-        <ul className="space-y-1.5 rounded-2xl border border-emerald-500/15 bg-[#02080a] p-3">
+        <ul className="space-y-1.5 rounded-2xl border border-emerald-500/15 bg-card p-3">
           {rows.map((r: any) => {
             const actorLabel =
               r.actor?.display_name ??

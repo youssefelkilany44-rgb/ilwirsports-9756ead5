@@ -333,7 +333,7 @@ function StagingBar() {
 
       {showDeploy && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="relative w-full max-w-md rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
+          <div className="relative w-full max-w-md rounded-3xl border border-emerald-900/50 bg-card p-6">
             <button
               onClick={() => setShowDeploy(false)}
               className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100"
@@ -391,7 +391,7 @@ function StagingBar() {
 
       {rollbackTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="relative w-full max-w-md rounded-3xl border border-amber-900/50 bg-[#02080a] p-6">
+          <div className="relative w-full max-w-md rounded-3xl border border-amber-900/50 bg-card p-6">
             <button
               onClick={() => setRollbackTarget(null)}
               className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100"

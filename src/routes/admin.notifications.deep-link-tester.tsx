@@ -118,7 +118,7 @@ function DeepLinkTester() {
         </div>
       </header>
 
-      <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
+      <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-card p-6">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <p className="mb-1.5 text-xs uppercase tracking-wider text-emerald-200/60">Target</p>
@@ -128,7 +128,7 @@ function DeepLinkTester() {
                 setType(e.target.value as DeepLinkTargetType);
                 setId("");
               }}
-              className="w-full rounded-md border border-emerald-500/20 bg-[#02080a] px-3 py-2 text-sm text-emerald-50"
+              className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50"
             >
               {ALL_DEEP_LINK_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -143,7 +143,7 @@ function DeepLinkTester() {
               <select
                 value={id}
                 onChange={(e) => setId(e.target.value)}
-                className="w-full rounded-md border border-emerald-500/20 bg-[#02080a] px-3 py-2 text-sm text-emerald-50"
+                className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50"
               >
                 <option value="">— pick one —</option>
                 {targets.map((t) => (
@@ -171,7 +171,7 @@ function DeepLinkTester() {
           value={token}
           onChange={(e) => setToken(e.target.value)}
           rows={3}
-          className="w-full rounded-md border border-emerald-500/20 bg-[#02080a] px-3 py-2 font-mono text-[11px] text-emerald-100"
+          className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 font-mono text-[11px] text-emerald-100"
         />
 
         <button
@@ -184,7 +184,7 @@ function DeepLinkTester() {
         </button>
       </section>
 
-      <section className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
+      <section className="rounded-2xl border border-emerald-500/15 bg-card p-6">
         <h2 className="font-display text-lg font-bold text-emerald-50">Recent test events</h2>
         <div className="mt-3 overflow-hidden rounded-xl border border-emerald-500/10">
           <table className="w-full text-left text-xs">

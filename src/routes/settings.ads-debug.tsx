@@ -100,9 +100,9 @@ function AdsDebugPage() {
           <StatusPill status={status} />
         </div>
         <dl className="grid grid-cols-2 gap-2 text-xs">
-          <dt className="text-zinc-500">Consent</dt>
+          <dt className="text-muted-foreground">Consent</dt>
           <dd className="text-right text-zinc-200">{consent}</dd>
-          <dt className="text-zinc-500">Last failure</dt>
+          <dt className="text-muted-foreground">Last failure</dt>
           <dd className="text-right text-zinc-200">
             {failure ? `${failure.reason} (${new Date(failure.ts).toLocaleTimeString()})` : "—"}
           </dd>
@@ -113,7 +113,7 @@ function AdsDebugPage() {
         >
           Simulate consent: switch to {consent === "granted" ? "denied" : "granted"}
         </button>
-        <p className="text-[11px] text-zinc-500">
+        <p className="text-[11px] text-muted-foreground">
           Toggling consent re-injects or removes the script live without a reload.
         </p>
       </section>
@@ -135,7 +135,7 @@ function AdsDebugPage() {
       <section className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-2">
         <h2 className="text-sm font-medium text-zinc-300">Debug log ({entries.length})</h2>
         {entries.length === 0 ? (
-          <p className="text-xs text-zinc-500">No events yet.</p>
+          <p className="text-xs text-muted-foreground">No events yet.</p>
         ) : (
           <ul className="space-y-1.5 text-xs">
             {[...entries].reverse().map((e, i) => (
@@ -151,7 +151,7 @@ function AdsDebugPage() {
               >
                 <div className="flex justify-between gap-2">
                   <span className="font-medium">{e.message}</span>
-                  <span className="text-zinc-500">{new Date(e.ts).toLocaleTimeString()}</span>
+                  <span className="text-muted-foreground">{new Date(e.ts).toLocaleTimeString()}</span>
                 </div>
                 {e.detail ? (
                   <pre className="mt-1 overflow-auto text-[10px] text-zinc-400">

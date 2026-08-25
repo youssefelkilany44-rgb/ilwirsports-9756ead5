@@ -156,7 +156,7 @@ function AnnouncementsPage() {
 
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-6">
         {/* Compose */}
-        <div className="rounded-2xl border border-emerald-500/15 bg-[#04110d]/80 backdrop-blur p-5 md:p-6 space-y-5">
+        <div className="rounded-2xl border border-emerald-500/15 bg-card/80 backdrop-blur p-5 md:p-6 space-y-5">
           <div className="space-y-2">
             <label className="text-xs uppercase tracking-wider text-emerald-300/60">Title</label>
             <input
@@ -360,7 +360,7 @@ function AnnouncementsPage() {
       </div>
 
       {/* Past campaigns */}
-      <div className="rounded-2xl border border-emerald-500/15 bg-[#04110d]/80 backdrop-blur">
+      <div className="rounded-2xl border border-emerald-500/15 bg-card/80 backdrop-blur">
         <div className="px-5 py-4 border-b border-emerald-500/10 flex items-center justify-between">
           <div className="text-sm font-medium text-emerald-100">Recent campaigns</div>
           {list.isFetching && <Loader2 className="h-4 w-4 animate-spin text-emerald-300/60" />}

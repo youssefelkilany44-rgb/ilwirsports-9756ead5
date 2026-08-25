@@ -39,7 +39,7 @@ function AdminForgotPassword() {
   }
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-[#04140d] via-[#03110b] to-[#02080a] p-6">
+    <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-background via-background to-background p-6">
       <div className="w-full max-w-md rounded-3xl border border-emerald-900/40 bg-black/60 p-8 backdrop-blur">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 ring-1 ring-emerald-400/30">

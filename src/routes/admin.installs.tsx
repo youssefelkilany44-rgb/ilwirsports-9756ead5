@@ -167,7 +167,7 @@ function Stat({
   hint?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-4">
+    <div className="rounded-2xl border border-emerald-500/15 bg-card p-4">
       <div className="flex items-center justify-between">
         <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/60">
           {label}

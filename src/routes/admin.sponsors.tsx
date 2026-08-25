@@ -653,7 +653,7 @@ function SponsorsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div
             ref={modalScrollRef}
-            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6 shadow-2xl"
+            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-emerald-900/50 bg-card p-6 shadow-2xl"
           >
             <h2 className="font-display text-xl font-bold text-emerald-50">
               {editing.id ? "Edit sponsor" : "New sponsor"}

@@ -28,7 +28,7 @@ export function CompetitiveHero({
   return (
     <section
       aria-labelledby="comp-hero-title"
-      className="relative mx-4 mt-4 overflow-hidden rounded-[28px] border border-white/10 bg-gradient-to-br from-[#0a0f0d] via-[#0d1410] to-[#080d0b] p-5 shadow-[0_8px_40px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.04)]"
+      className="relative mx-4 mt-4 overflow-hidden rounded-[28px] border border-white/10 bg-gradient-to-br from-card via-card to-background p-5 shadow-[0_8px_40px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.04)]"
     >
       <div
         aria-hidden="true"
@@ -71,10 +71,10 @@ export function PremiumCard({
 } & Omit<React.HTMLAttributes<HTMLElement>, "className">) {
   const toneCls =
     tone === "elite"
-      ? "border-gold/30 bg-gradient-to-br from-[#13110a] to-[#0a0805] shadow-[0_4px_24px_rgba(212,175,55,0.08),inset_0_1px_0_rgba(212,175,55,0.1)]"
+      ? "border-gold/30 bg-gradient-to-br from-gold/[0.06] to-background shadow-[0_4px_24px_rgba(212,175,55,0.08),inset_0_1px_0_rgba(212,175,55,0.1)]"
       : tone === "warning"
         ? "border-amber-500/30 bg-amber-500/[0.04] shadow-[0_4px_18px_rgba(251,191,36,0.06)]"
-        : "border-white/10 bg-gradient-to-br from-[#0c100e] to-[#080b09] shadow-[0_4px_22px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.03)]";
+        : "border-border bg-gradient-to-br from-card to-background shadow-[0_4px_22px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.03)]";
   return (
     <Tag className={`rounded-2xl border ${toneCls} ${className}`} {...rest}>
       {children}

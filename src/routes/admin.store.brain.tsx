@@ -556,7 +556,7 @@ function StoreBrainPanel() {
           onClick={() => setPreviewOpen(false)}
         >
           <div
-            className="relative max-h-[85vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-emerald-900/60 bg-[#0a0f0d] shadow-2xl"
+            className="relative max-h-[85vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-emerald-900/60 bg-card shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-emerald-900/40 px-5 py-3">

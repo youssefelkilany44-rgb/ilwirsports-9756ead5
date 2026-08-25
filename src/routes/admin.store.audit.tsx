@@ -436,7 +436,7 @@ function DiffPeek({ entry, onClose }: { entry: any; onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-      <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
+      <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-emerald-900/50 bg-card p-6">
         <button
           onClick={onClose}
           aria-label="Close audit details"

@@ -1260,7 +1260,7 @@ function HitPayTerminal({
   const { t } = useI18n();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-      <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-emerald-900/50 bg-gradient-to-b from-[#02080a] to-[#04130f] p-6 shadow-[0_0_60px_rgba(52,211,153,0.2)]">
+      <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-emerald-900/50 bg-gradient-to-b from-card to-background p-6 shadow-[0_0_60px_rgba(52,211,153,0.2)]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/20 ring-1 ring-emerald-400/30">

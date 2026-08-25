@@ -534,7 +534,7 @@ function AdsenseReviewPage() {
             <span className={`px-2 py-1 rounded-md text-xs border ${meta.tone}`}>{meta.label}</span>
           </div>
           <p className="text-sm text-zinc-300">{meta.explainer}</p>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Marked {elapsed} day(s) ago · since {new Date(since).toLocaleDateString()}
           </p>
 
@@ -590,7 +590,7 @@ function AdsenseReviewPage() {
             onChange={(e) => updateReminderDays(Math.max(1, Number(e.target.value) || 1))}
             className="w-32 rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm"
           />
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Currently {reminderDays} day(s). Reminders fire at most once per day.
           </p>
         </section>
@@ -607,12 +607,12 @@ function AdsenseReviewPage() {
               {probing ? "Checking…" : "Re-check now"}
             </button>
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Verifies HTTP status and a preview of <code>/ads.txt</code>, <code>/robots.txt</code>,
             and <code>/sitemap.xml</code> from this origin.
           </p>
           <ul className="space-y-2">
-            {probes.length === 0 && <li className="text-xs text-zinc-500">No checks run yet.</li>}
+            {probes.length === 0 && <li className="text-xs text-muted-foreground">No checks run yet.</li>}
             {probes.map((p) => (
               <li
                 key={p.url}
@@ -635,7 +635,7 @@ function AdsenseReviewPage() {
                     {p.status ?? "ERR"}
                   </span>
                 </div>
-                {p.contentType && <div className="text-zinc-500">{p.contentType}</div>}
+                {p.contentType && <div className="text-muted-foreground">{p.contentType}</div>}
                 {p.error && <div className="text-rose-400">{p.error}</div>}
                 {p.preview && (
                   <pre className="whitespace-pre-wrap break-words text-zinc-400 max-h-32 overflow-auto">
@@ -659,7 +659,7 @@ function AdsenseReviewPage() {
               {verifying ? "Checking…" : "Verify now"}
             </button>
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Fetches <code>/ads.txt</code> and confirms{" "}
             <code>
               {pubId} {relation}
@@ -681,7 +681,7 @@ function AdsenseReviewPage() {
                   {verifyResult.foundLine}
                 </pre>
               )}
-              <div className="text-zinc-500">
+              <div className="text-muted-foreground">
                 Last checked {new Date(verifyResult.checkedAt).toLocaleString()}
               </div>
             </div>
@@ -690,7 +690,7 @@ function AdsenseReviewPage() {
 
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
           <h2 className="text-lg font-medium">ads.txt editor</h2>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Edit the publisher ID and relationship. Copy or download the file, replace{" "}
             <code>public/ads.txt</code> in your repo, then republish.
           </p>
@@ -786,7 +786,7 @@ function AdsenseReviewPage() {
               </button>
             </div>
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Fetches the rendered HTML for your homepage and one inner page, then confirms{" "}
             <code>&lt;meta name="google-adsense-account"&gt;</code> contains <code>{pubId}</code>.
           </p>
@@ -805,7 +805,7 @@ function AdsenseReviewPage() {
           </div>
           <ul className="space-y-2">
             {htmlProbes.length === 0 && (
-              <li className="text-xs text-zinc-500">No HTML probes run yet.</li>
+              <li className="text-xs text-muted-foreground">No HTML probes run yet.</li>
             )}
             {htmlProbes.map((p) => (
               <li
@@ -849,7 +849,7 @@ function AdsenseReviewPage() {
 
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
           <h2 className="text-lg font-medium">Re-submit reminder</h2>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Nudge me to re-submit AdSense verification after I change the publisher ID for this many
             days.
           </p>
@@ -863,7 +863,7 @@ function AdsenseReviewPage() {
               className="w-24 rounded-md bg-zinc-800 border border-zinc-700 px-3 py-2 text-sm"
               aria-label="Resubmit reminder days"
             />
-            <span className="text-xs text-zinc-500">day(s)</span>
+            <span className="text-xs text-muted-foreground">day(s)</span>
             <button
               type="button"
               onClick={markMetaChangedNow}
@@ -872,7 +872,7 @@ function AdsenseReviewPage() {
               Mark meta tag changed now
             </button>
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             {metaChangedAt
               ? `Last meta change: ${new Date(metaChangedAt).toLocaleString()} (${daysBetween(metaChangedAt, Date.now())} day(s) ago)`
               : "No meta change recorded yet."}
@@ -881,7 +881,7 @@ function AdsenseReviewPage() {
 
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
           <h2 className="text-lg font-medium">Republish checklist</h2>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             “Republish” pushes the latest preview build to your live domain. Frontend assets like{" "}
             <code>ads.txt</code> only update after this step.
           </p>
@@ -926,7 +926,7 @@ function AdsenseReviewPage() {
               {routeScanning ? "Scanning…" : "Scan all routes"}
             </button>
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Fetches each path from this origin and confirms both the AdSense loader script and the
             <code> google-adsense-account </code> meta tag are present.
           </p>
@@ -940,7 +940,7 @@ function AdsenseReviewPage() {
           />
           <ul className="space-y-2">
             {routeResults.length === 0 && (
-              <li className="text-xs text-zinc-500">No scan run yet.</li>
+              <li className="text-xs text-muted-foreground">No scan run yet.</li>
             )}
             {routeResults.map((r) => {
               const both = r.hasMeta && r.hasScript;
@@ -993,7 +993,7 @@ function AdsenseReviewPage() {
               {hostScanning ? "Checking…" : "Compare hosts"}
             </button>
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Tests <code>ilwirsports.app</code> and <code>www.ilwirsports.app</code> to find which
             hostname returns the exact <code>{expectedClient}</code> meta tag and loader script.
             Cross-origin fetches may be blocked by CORS — failures here usually mean the host is
@@ -1001,7 +1001,7 @@ function AdsenseReviewPage() {
           </p>
           <ul className="space-y-2">
             {hostResults.length === 0 && (
-              <li className="text-xs text-zinc-500">No host check run yet.</li>
+              <li className="text-xs text-muted-foreground">No host check run yet.</li>
             )}
             {hostResults.map((r) => {
               const both = r.hasMeta && r.hasScript;
@@ -1046,7 +1046,7 @@ function AdsenseReviewPage() {
               {snippetCopied ? "Copied ✓" : "Copy snippet"}
             </button>
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             This is the exact pair your site currently serves in <code>&lt;head&gt;</code> for
             client <code>{expectedClient}</code>. Both lines are already live — paste either into
             AdSense if asked.
@@ -1058,7 +1058,7 @@ function AdsenseReviewPage() {
 
         <section className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
           <h2 className="text-lg font-medium">Request review tracker</h2>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Record the moment you clicked <strong>Request review</strong> in AdSense to see how long
             verification has been pending.
           </p>
@@ -1106,7 +1106,7 @@ function AdsenseReviewPage() {
               </ul>
             </div>
           ) : (
-            <p className="text-xs text-zinc-500">No request recorded yet.</p>
+            <p className="text-xs text-muted-foreground">No request recorded yet.</p>
           )}
         </section>
       </div>

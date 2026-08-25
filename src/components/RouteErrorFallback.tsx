@@ -95,7 +95,7 @@ export function RouteErrorFallback({
 
   const renderCta = (cta: CtaPrimary, variant: "primary" | "secondary") => {
     const base =
-      "inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0A0A]";
+      "inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background";
     const styles =
       variant === "primary"
         ? "bg-white text-[#0A0A0A] hover:bg-white/90"

@@ -73,7 +73,7 @@ function PreviewShell() {
               value={pinnedId}
               onChange={(e) => pinMut.mutate(e.target.value || null)}
               disabled={pinMut.isPending}
-              className="bg-transparent py-1 pr-2 text-xs text-emerald-50 outline-none [&>option]:bg-[#02080a]"
+              className="bg-transparent py-1 pr-2 text-xs text-emerald-50 outline-none [&>option]:bg-popover"
             >
               <option value="">Live drafts (default)</option>
               {versions.map((v: any) => (

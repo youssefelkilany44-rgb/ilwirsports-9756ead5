@@ -409,11 +409,11 @@ function TabRail<T extends string>({
       {/* Edge fades */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute left-0 top-0 bottom-0 z-10 w-8 bg-gradient-to-r from-[#06090a] to-transparent transition-opacity ${edges.left ? "opacity-100" : "opacity-0"}`}
+        className={`pointer-events-none absolute left-0 top-0 bottom-0 z-10 w-8 bg-gradient-to-r from-background to-transparent transition-opacity ${edges.left ? "opacity-100" : "opacity-0"}`}
       />
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute right-0 top-0 bottom-0 z-10 w-10 bg-gradient-to-l from-[#06090a] to-transparent transition-opacity ${edges.right ? "opacity-100" : "opacity-0"}`}
+        className={`pointer-events-none absolute right-0 top-0 bottom-0 z-10 w-10 bg-gradient-to-l from-background to-transparent transition-opacity ${edges.right ? "opacity-100" : "opacity-0"}`}
       />
       {/* Scroll hint chevron on the right edge when more is available */}
       {edges.right && (
@@ -460,7 +460,7 @@ function TabRail<T extends string>({
                 tabRefs.current[i]?.scrollIntoView({ block: "nearest", inline: "center" });
               }}
               style={{ scrollMarginInline: "1rem" }}
-              className={`snap-start shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090a] ${
+              className={`snap-start shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs border whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                 selected
                   ? "border-primary bg-primary/10 text-primary"
                   : "border-border text-muted-foreground hover:text-foreground"
@@ -507,7 +507,7 @@ function ProInsightsCard({
   divisionId?: string | null;
 }) {
   const sharedSurface =
-    "relative block w-full overflow-hidden rounded-2xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-[#06090a]";
+    "relative block w-full overflow-hidden rounded-2xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
   // Real telemetry for Pro members — only fetched when unlocked and identified.
   const { data: telem, isLoading: telemLoading } = useQuery({

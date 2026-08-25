@@ -161,7 +161,7 @@ function FcmServiceAccountPanel({ status }: { status: FcmStatus | undefined }) {
     <section
       className={`rounded-2xl border p-4 text-xs ${
         healthy
-          ? "border-emerald-500/15 bg-[#04100c] text-emerald-100/80"
+          ? "border-emerald-500/15 bg-background text-emerald-100/80"
           : "border-rose-500/30 bg-rose-950/30 text-rose-100/90"
       }`}
       aria-live="polite"
@@ -436,7 +436,7 @@ function MonitoringPage() {
       <FcmServiceAccountPanel status={fcmStatus} />
 
       {testResult && (
-        <section className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-4 text-xs text-emerald-100/80">
+        <section className="rounded-2xl border border-emerald-500/15 bg-card p-4 text-xs text-emerald-100/80">
           <div className="mb-2 font-semibold text-emerald-50">
             Pipeline test —{" "}
             <span className={testResult.ok ? "text-emerald-300" : "text-rose-300"}>
@@ -473,7 +473,7 @@ function MonitoringPage() {
       )}
 
       {/* Filters */}
-      <section className="space-y-3 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-4">
+      <section className="space-y-3 rounded-2xl border border-emerald-500/15 bg-card p-4">
         <div className="flex flex-wrap gap-2">
           {CATEGORY_FILTERS.map((c) => {
             const active = activeCats.has(c.value);
@@ -507,12 +507,12 @@ function MonitoringPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search title…"
-            className="rounded-md border border-emerald-500/20 bg-[#02080a] px-3 py-1.5 text-xs text-emerald-50 placeholder:text-emerald-200/30"
+            className="rounded-md border border-emerald-500/20 bg-background px-3 py-1.5 text-xs text-emerald-50 placeholder:text-emerald-200/30"
           />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-md border border-emerald-500/20 bg-[#02080a] px-2 py-1.5 text-xs text-emerald-50"
+            className="rounded-md border border-emerald-500/20 bg-background px-2 py-1.5 text-xs text-emerald-50"
           >
             <option value="all">All statuses</option>
             {["draft", "queued", "scheduled", "sending", "sent", "failed", "cancelled"].map((s) => (
@@ -539,7 +539,7 @@ function MonitoringPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
+      <section className="rounded-2xl border border-emerald-500/15 bg-card p-6">
         <div className="flex items-center gap-2 text-sm text-emerald-100/80">
           <Activity className="h-4 w-4 text-emerald-300" /> Deliveries (last 24h)
         </div>
@@ -639,7 +639,7 @@ function MonitoringPage() {
         </table>
       </section>
 
-      <section className="rounded-2xl border border-rose-500/15 bg-[#100404] p-6">
+      <section className="rounded-2xl border border-rose-500/15 bg-card p-6">
         <div className="flex items-center gap-2 text-sm text-rose-100/80">
           <AlertTriangle className="h-4 w-4 text-rose-300" /> Recent delivery failures
         </div>
@@ -696,7 +696,7 @@ function NotificationEventsDoc() {
   });
 
   return (
-    <section className="rounded-2xl border border-emerald-500/15 bg-[#04140a] p-6">
+    <section className="rounded-2xl border border-emerald-500/15 bg-card p-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-emerald-50">

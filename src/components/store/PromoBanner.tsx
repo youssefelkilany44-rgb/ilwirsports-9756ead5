@@ -80,7 +80,7 @@ export function PromoBanner() {
       ? "from-gold/20 via-amber-400/10 to-transparent border-gold/50 text-pearl"
       : banner.variant === "emerald"
         ? "from-emerald-500/20 via-emerald-400/10 to-transparent border-emerald-400/40 text-pearl"
-        : "from-onyx via-[#02080a] to-transparent border-gold/25 text-pearl";
+        : "from-onyx via-onyx/80 to-transparent border-gold/25 text-pearl";
 
   const dismiss = () => {
     if (!banner.dismissible) return;

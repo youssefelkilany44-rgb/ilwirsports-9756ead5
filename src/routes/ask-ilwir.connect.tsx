@@ -268,7 +268,7 @@ export function ConnectPage() {
   const connected = status?.connected ?? false;
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-[#04120c] via-[#061a12] to-[#02090a] text-white pb-24">
+    <main className="min-h-screen bg-gradient-to-b from-background via-background to-background text-foreground pb-24">
       <div className="max-w-3xl mx-auto px-4 pt-10 sm:pt-14">
         {/* Header */}
         <div className="text-center mb-6">

@@ -151,7 +151,7 @@ function PowerUpCard({
   };
 
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-amber-400/25 bg-gradient-to-b from-[#1a140a] via-card to-onyx p-4 shadow-[0_18px_45px_-30px_rgba(245,165,36,0.8)] transition hover:border-amber-400/50 hover:-translate-y-0.5">
+    <div className="group relative overflow-hidden rounded-2xl border border-amber-400/25 bg-gradient-to-b from-gold/[0.08] via-card to-card p-4 shadow-[0_18px_45px_-30px_rgba(245,165,36,0.8)] transition hover:border-amber-400/50 hover:-translate-y-0.5">
       {/* glow accent */}
       <div
         aria-hidden="true"

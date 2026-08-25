@@ -701,7 +701,7 @@ function CategoryRow({
           whileHover={{ scale: 1.08, rotate: -3 }}
           transition={{ type: "spring", stiffness: 320, damping: 18 }}
           className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl border ${
-            checked ? "border-emerald-glow/40 bg-emerald-glow/10" : "border-border bg-onyx/40"
+            checked ? "border-emerald-glow/40 bg-emerald-glow/10" : "border-border bg-background/60"
           }`}
         >
           <Icon className="h-3.5 w-3.5 text-emerald-glow" />
@@ -726,7 +726,7 @@ function CategoryRow({
             search={(current: never) => current}
             params={(current: never) => current}
             aria-label={`Open ${label}`}
-            className="grid h-7 w-7 place-items-center rounded-full border border-border bg-onyx/40 text-mist transition hover:text-pearl hover:border-emerald-glow/40"
+            className="grid h-7 w-7 place-items-center rounded-full border border-border bg-background/60 text-mist transition hover:text-pearl hover:border-emerald-glow/40"
           >
             <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
           </Link>
@@ -800,7 +800,7 @@ function ToggleRow({
           whileHover={{ scale: 1.08, rotate: -3 }}
           transition={{ type: "spring", stiffness: 320, damping: 18 }}
           className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl border ${
-            checked ? "border-emerald-glow/40 bg-emerald-glow/10" : "border-border bg-onyx/40"
+            checked ? "border-emerald-glow/40 bg-emerald-glow/10" : "border-border bg-background/60"
           }`}
         >
           <Icon className="h-3.5 w-3.5 text-emerald-glow" />

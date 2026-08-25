@@ -112,7 +112,7 @@ function WishlistAlertsPreviewPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#02080a] text-emerald-50">
+    <div className="min-h-dvh bg-background text-emerald-50">
       <header className="border-b border-emerald-900/30 px-6 py-5">
         <h1 className="text-xl font-semibold">Wishlist Alerts Preview</h1>
         <p className="mt-1 text-sm text-emerald-200/70">

@@ -77,7 +77,7 @@ function SplashPage() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <section className="space-y-5 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
+        <section className="space-y-5 rounded-2xl border border-emerald-500/15 bg-card p-6">
           <Row label="Enabled" hint="Show splash on cold app start.">
             <Switch checked={cfg.enabled} onCheckedChange={(v) => set("enabled", v)} />
           </Row>

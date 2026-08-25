@@ -137,7 +137,7 @@ function DiffModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="relative w-full max-w-lg rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
+      <div className="relative w-full max-w-lg rounded-3xl border border-emerald-900/50 bg-card p-6">
         <button
           onClick={onClose}
           aria-label="Close version diff"

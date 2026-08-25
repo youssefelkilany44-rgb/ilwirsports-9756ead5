@@ -141,7 +141,7 @@ export function UsersGlobe() {
       <div className="grid gap-3 lg:grid-cols-[1fr_280px]">
         <div
           ref={wrapRef}
-          className="relative overflow-hidden rounded-xl border border-emerald-900/40 bg-[#02080a]"
+          className="relative overflow-hidden rounded-xl border border-emerald-900/40 bg-onyx"
           style={{ minHeight: 440 }}
         >
           <StatsOverlay totals={q.data?.totals} />

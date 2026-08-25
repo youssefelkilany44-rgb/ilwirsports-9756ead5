@@ -693,7 +693,7 @@ function SharePreviewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-3xl border border-emerald/25 bg-gradient-to-b from-[#03110b] via-[#050807] to-[#020403] p-0 shadow-[0_30px_80px_-20px_rgba(16,185,129,0.35)]">
+      <DialogContent className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-3xl border border-emerald/25 bg-gradient-to-b from-card via-card to-popover p-0 shadow-[0_30px_80px_-20px_rgba(16,185,129,0.35)]">
         <DialogHeader className="sr-only">
           <DialogTitle>Share preview — {session.title}</DialogTitle>
           <DialogDescription>
@@ -951,7 +951,7 @@ function SharePreviewDialog({
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.22 }}
                 >
-                  <div className="relative grid place-items-center overflow-hidden rounded-2xl border border-emerald/20 bg-gradient-to-br from-black via-[#03110b] to-black p-3 sm:p-4">
+                  <div className="relative grid place-items-center overflow-hidden rounded-2xl border border-emerald/20 bg-gradient-to-br from-black/80 via-card to-black/80 p-3 sm:p-4">
                     {rendering && (
                       <div className="flex flex-col items-center gap-2 py-12 text-mist">
                         <Loader2 className="h-5 w-5 animate-spin text-emerald" />
@@ -984,7 +984,7 @@ function SharePreviewDialog({
 
         {/* Sticky footer with primary action + safe-area inset */}
         <footer
-          className="shrink-0 border-t border-emerald/15 bg-gradient-to-b from-black/40 to-[#020403] px-5 pt-3 sm:px-7"
+          className="shrink-0 border-t border-emerald/15 bg-gradient-to-b from-black/40 to-popover px-5 pt-3 sm:px-7"
           style={{ paddingBottom: "max(env(safe-area-inset-bottom), 0.75rem)" }}
         >
           {channel === "poster" && posterUrl && (

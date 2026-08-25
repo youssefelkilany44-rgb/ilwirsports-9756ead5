@@ -827,3 +827,50 @@ usual. Translations ship on next Publish.
 
 **NEXT:** optional: axe-core runtime audit on core routes; hreflang coverage
 check for the 27 route locales vs sitemap.
+
+## 2026-08-26 — ox-alpha Apple Design Clarity Audit: 79 admin hex→semantic, dark contrast, light black-box purge
+
+**Shipped (commit pending, this session):**
+- **79 raw dark hex surfaces eliminated at source** across 23 admin routes/files
+  (`admin.tsx` shell/header/sheets, admin.errors ×23, admin.notifications.* ×26,
+  admin.store.* ×14, branding/announcements/installs/splash/sponsors/index,
+  hitpay-simulator, wishlist-alerts-preview). Mapping: canvases/shell →
+  `bg-background`; modals/sheets/cards → `bg-card`; inputs/table-heads/pre →
+  `bg-background`; select options → `bg-popover`. Zero raw dark hexes remain in src
+  (brand accents #25D366/#EFB23E etc. intentionally kept).
+- User-facing gradient hex stops purged: leagues.index cards, Cart empty-state +
+  summary, Checkout QR modal, PromoBanner, ShareSheet (3 gradients),
+  PremiumSurfaceKit hero + PremiumCard tones, PowerUpRail, FlexLeagueShell edge
+  fades, admin login/forgot/reset/invite canvases, ask-ilwir.connect
+  (+ text-white→text-foreground), 6 ring-offset-[#hex] focus rings →
+  ring-offset-background.
+- Dark-mode contrast: 26 dim `text-zinc-500/600` on settings.ads-debug +
+  settings.adsense-review → `text-muted-foreground`. Notification prefs matrix:
+  4 unchecked-toggle/icon-chip `bg-onyx/40` boxes → theme-adaptive
+  `bg-background/60`. Guest receipt box on checkout.success → `border-border bg-card`.
+- **Blog route structure guards** (HANDOFF 4a): new
+  `src/test/blog-route-structure.test.ts` (7 tests) pins /blog/ as a flat file
+  route parented to ROOT alongside blog.$slug (no index↔article nesting in
+  routeTree.gen.ts), $slug fall-through notFound() contract, sitemap slug parity.
+- Golden-path + SW audits read-traced, no code defects found: PDP CTA gated on
+  priceReady+isPurchasable; DuitNow proof path complete end-to-end; SW
+  skipWaiting/claim correct; permission-denied handled at fcm.ts,
+  PushSubscribeCard, and SW error-pipeline layers.
+
+**EVIDENCE:** vitest unit **3294 passed / 0 failed** (368 files, +7).
+`tsc --noEmit` **0 errors**. `npm run build` exit 0. TestSprite project health:
+38 tests = 26 passed / 7 failed / 5 blocked (failures pre-existing commerce-core:
+guest cart render p0, tier discounts ×3, checkout aria-pressed, store-admin tabs;
+NOT caused by this batch).
+
+**NOT DONE (honest status):**
+- Premium light theme hex purge: **DONE at source level this session** (79 admin
+  surfaces + user-facing gradients). Pixel-parity verification in a real browser
+  still pending owner Publish.
+- Blog SSR rendering: **structurally proven** by route-tree guards; live SSR
+  output remains deploy-unverified until tested against a published URL.
+- TestSprite failing commerce tests (7) uninvestigated — next session.
+- Custom-domain production parity, Canva output, social scheduling: external
+  states, unchanged.
+
+**OWNER ACTIONS:** none new (no migrations). Publish to see the light-mode fix.

@@ -85,7 +85,7 @@ export const Route = createFileRoute("/admin")({
   errorComponent: ({ error }) => {
     const isLoop = /redirect loop/i.test(error.message);
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-[#02080a] text-emerald-50 p-6">
+      <div className="min-h-dvh flex items-center justify-center bg-background text-emerald-50 p-6">
         <div className="max-w-md text-center space-y-3">
           <h1 className="text-xl font-semibold">Admin unavailable</h1>
           {isLoop ? (
@@ -572,7 +572,7 @@ function AdminShell() {
     <div
       data-protected-shell="admin"
       data-tab-accent="admin"
-      className="admin-shell min-h-dvh bg-[#02080a] text-emerald-50 [background-image:radial-gradient(60rem_40rem_at_-10%_-10%,rgba(16,185,129,0.06),transparent_60%),radial-gradient(50rem_30rem_at_110%_10%,rgba(16,185,129,0.04),transparent_60%)]"
+      className="admin-shell min-h-dvh bg-background text-emerald-50 [background-image:radial-gradient(60rem_40rem_at_-10%_-10%,rgba(16,185,129,0.06),transparent_60%),radial-gradient(50rem_30rem_at_110%_10%,rgba(16,185,129,0.04),transparent_60%)]"
     >
       <div className="flex">
         {/* Desktop sidebar */}
@@ -582,7 +582,7 @@ function AdminShell() {
 
         <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
           {/* Top header */}
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-emerald-900/30 bg-[#02080a]/80 px-4 backdrop-blur-xl md:px-6">
+          <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-emerald-900/30 bg-background/80 px-4 backdrop-blur-xl md:px-6">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <button
@@ -596,7 +596,7 @@ function AdminShell() {
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className="w-72 overflow-y-auto border-emerald-900/40 bg-[#02080a] p-0 text-emerald-50"
+                className="w-72 overflow-y-auto border-emerald-900/40 bg-background p-0 text-emerald-50"
               >
                 <VisuallyHidden>
                   <SheetTitle>Admin navigation</SheetTitle>
@@ -611,7 +611,7 @@ function AdminShell() {
               type="button"
               data-testid="admin-back-to-app"
               onClick={() => navigate({ to: getLastAppPath() as any })}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#02080a]"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               aria-label="Back to app — return to your last visited page"
               title="Back to app"
             >

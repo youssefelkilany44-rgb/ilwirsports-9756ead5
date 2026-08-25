@@ -39,7 +39,7 @@ function HitpaySimulatorPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-[#02080a] text-emerald-50">
+    <div className="min-h-dvh bg-background text-emerald-50">
       <div className="mx-auto max-w-3xl px-5 pb-24 pt-6 sm:pt-10">
         <Link
           to="/admin/notifications/monitoring"
@@ -63,7 +63,7 @@ function HitpaySimulatorPage() {
           </p>
         </header>
 
-        <section className="rounded-2xl border border-emerald-500/15 bg-[#04140a] p-5">
+        <section className="rounded-2xl border border-emerald-500/15 bg-card p-5">
           <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
             <input
               value={orderId}
@@ -96,7 +96,7 @@ function HitpaySimulatorPage() {
             {results.map((r, idx) => (
               <li
                 key={idx}
-                className="rounded-lg border border-emerald-500/10 bg-[#03110a] p-3 text-xs"
+                className="rounded-lg border border-emerald-500/10 bg-background p-3 text-xs"
               >
                 <div className="flex items-center justify-between">
                   <code className="text-emerald-200/60">

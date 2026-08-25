@@ -468,7 +468,7 @@ function CampaignCenter() {
 
       <FcmBanner />
 
-      <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
+      <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-lg font-bold text-emerald-50">Message</h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -497,7 +497,7 @@ function CampaignCenter() {
           onChange={(e) => setBody(e.target.value)}
           maxLength={240}
           rows={3}
-          className="w-full rounded-md border border-emerald-500/20 bg-[#02080a] px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+          className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
         />
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
@@ -505,7 +505,7 @@ function CampaignCenter() {
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as (typeof CATEGORIES)[number])}
-              className="w-full rounded-md border border-emerald-500/20 bg-[#02080a] px-3 py-2 text-sm text-emerald-50"
+              className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50"
             >
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
@@ -527,13 +527,13 @@ function CampaignCenter() {
         </div>
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
+      <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-card p-6">
         <h2 className="font-display text-lg font-bold text-emerald-50">Deep link target</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <select
             value={deepLinkType}
             onChange={(e) => setDeepLinkType(e.target.value as DeepLinkTargetType)}
-            className="rounded-md border border-emerald-500/20 bg-[#02080a] px-3 py-2 text-sm text-emerald-50"
+            className="rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50"
           >
             {ALL_DEEP_LINK_TYPES.map((t) => (
               <option key={t} value={t}>
@@ -552,7 +552,7 @@ function CampaignCenter() {
         </p>
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
+      <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-card p-6">
         <h2 className="font-display text-lg font-bold text-emerald-50">Audience</h2>
         <select
           value={audienceType}
@@ -560,7 +560,7 @@ function CampaignCenter() {
             setAudienceType(e.target.value as AudienceType);
             setPreview(null);
           }}
-          className="w-full rounded-md border border-emerald-500/20 bg-[#02080a] px-3 py-2 text-sm text-emerald-50 sm:max-w-xs"
+          className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50 sm:max-w-xs"
         >
           {AUDIENCE_TYPES.map((a) => (
             <option key={a.value} value={a.value}>
@@ -617,7 +617,7 @@ function CampaignCenter() {
             value={raw.tokens}
             onChange={(e) => setRaw({ ...raw, tokens: e.target.value })}
             rows={3}
-            className="w-full rounded-md border border-emerald-500/20 bg-[#02080a] px-3 py-2 text-sm text-emerald-50"
+            className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50"
           />
         )}
 
@@ -670,7 +670,7 @@ function CampaignCenter() {
         )}
       </div>
 
-      <section className="space-y-3 rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
+      <section className="space-y-3 rounded-2xl border border-emerald-500/15 bg-card p-6">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-bold text-emerald-50">
             Drafts & scheduled ({draftRows.length})

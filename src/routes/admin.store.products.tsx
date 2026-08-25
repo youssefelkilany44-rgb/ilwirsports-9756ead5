@@ -748,7 +748,7 @@ function ProductDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4">
-      <div className="max-h-[95dvh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-3xl border border-emerald-900/50 bg-[#02080a] p-4 sm:p-6 [&_input]:min-w-0 [&_textarea]:min-w-0 [&_select]:min-w-0">
+      <div className="max-h-[95dvh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-3xl border border-emerald-900/50 bg-card p-4 sm:p-6 [&_input]:min-w-0 [&_textarea]:min-w-0 [&_select]:min-w-0">
         <h2 className="font-display text-xl font-bold text-emerald-50">
           {v.id ? "Edit product" : "New product"}
         </h2>
@@ -1928,7 +1928,7 @@ function ProductDialog({
           onClick={() => setHistoryOpen(false)}
         >
           <div
-            className="ml-auto flex h-full w-full max-w-md flex-col overflow-hidden rounded-none border border-emerald-800/40 bg-[#0a1512] sm:rounded-2xl"
+            className="ml-auto flex h-full w-full max-w-md flex-col overflow-hidden rounded-none border border-emerald-800/40 bg-card sm:rounded-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-emerald-900/40 p-4">
@@ -2081,7 +2081,7 @@ function ProductDialog({
           onClick={() => setRestoreConfirm(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-emerald-800/40 bg-[#0a1512] p-5 text-sm text-emerald-100"
+            className="w-full max-w-sm rounded-2xl border border-emerald-800/40 bg-card p-5 text-sm text-emerald-100"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-2 text-base font-semibold">Restore this snapshot?</div>
@@ -3890,7 +3890,7 @@ function AuditModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[95dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-emerald-900/50 bg-[#02080a] p-4 sm:p-6"
+        className="max-h-[95dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-emerald-900/50 bg-card p-4 sm:p-6"
       >
         <h3 className="font-display text-lg font-bold text-emerald-50">
           SEO audit — {productTitle}
@@ -3976,7 +3976,7 @@ function PublishDiffModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[95dvh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-amber-500/40 bg-[#02080a] p-4 sm:p-6"
+        className="max-h-[95dvh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-amber-500/40 bg-card p-4 sm:p-6"
       >
         <h3 className="font-display text-lg font-bold text-amber-100">
           Review before publishing — {productTitle}

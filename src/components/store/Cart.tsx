@@ -358,7 +358,7 @@ export function Cart({ source, mode }: CartProps) {
       {items.length === 0 ? (
         <div
           data-testid="cart-empty"
-          className="mt-10 grid place-items-center rounded-3xl border border-gold/30 bg-gradient-to-b from-[#02080a] to-[#04130f] p-10 text-center shadow-[0_0_60px_rgba(212,175,55,0.08)]"
+          className="mt-10 grid place-items-center rounded-3xl border border-gold/30 bg-gradient-to-b from-card to-background p-10 text-center shadow-[0_0_60px_rgba(212,175,55,0.08)]"
         >
           <div className="grid h-14 w-14 place-items-center rounded-full bg-gold/10 ring-1 ring-gold/30">
             <ShoppingBag className="h-6 w-6 text-gold" />
@@ -377,7 +377,7 @@ export function Cart({ source, mode }: CartProps) {
           {items.map((it) => (
             <div
               key={it.id}
-              className="flex gap-3 rounded-2xl border border-border bg-gradient-to-br from-card to-[#04130f]/60 p-3 ring-1 ring-transparent transition hover:ring-emerald-500/20"
+              className="flex gap-3 rounded-2xl border border-border bg-gradient-to-br from-card to-muted/40 p-3 ring-1 ring-transparent transition hover:ring-emerald-500/20"
             >
               <div className="h-20 w-20 overflow-hidden rounded-xl bg-onyx/40 ring-1 ring-border">
                 {it.product.image_url && (
@@ -454,7 +454,7 @@ export function Cart({ source, mode }: CartProps) {
           {/* CH1: GWP / Barakah progress — server-computed offer, honest thresholds */}
           <GwpProgress state={gwpState} currency={currency} />
 
-          <div role="region" aria-label="Order summary" className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-[#02080a]/90 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
+          <div role="region" aria-label="Order summary" className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-card/90 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
             {/* Free-shipping progress bar — threshold read from shipping_rates server-side */}
             <FreeShipBar
               subtotalCents={data?.subtotal_cents ?? 0}

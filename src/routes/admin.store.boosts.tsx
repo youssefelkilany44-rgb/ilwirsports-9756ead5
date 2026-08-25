@@ -472,7 +472,7 @@ function OrderDetailsModal({ orderId, onClose }: { orderId: string; onClose: () 
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-emerald-800/60 bg-[#0a1512] shadow-xl"
+        className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-emerald-800/60 bg-card shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex items-center justify-between border-b border-emerald-900/60 px-5 py-3">

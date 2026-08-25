@@ -124,7 +124,7 @@ function BrandingPage() {
         </p>
       </header>
 
-      <section className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-6">
+      <section className="rounded-2xl border border-emerald-500/15 bg-card p-6">
         <div className="flex flex-wrap items-center gap-4">
           <label
             className={`relative grid cursor-pointer place-items-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
@@ -220,9 +220,9 @@ function BrandingPage() {
               return (
                 <div
                   key={spec.key}
-                  className="rounded-xl border border-emerald-500/10 bg-[#04100c] p-3 text-center"
+                  className="rounded-xl border border-emerald-500/10 bg-background p-3 text-center"
                 >
-                  <div className="mx-auto grid h-14 w-14 place-items-center overflow-hidden rounded-lg bg-[#02080a]">
+                  <div className="mx-auto grid h-14 w-14 place-items-center overflow-hidden rounded-lg bg-background">
                     <img
                       src={publicUrl(path)}
                       alt={spec.filename}
@@ -253,7 +253,7 @@ function PreviewFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-emerald-500/15 bg-[#04100c] p-4">
+    <div className="rounded-2xl border border-emerald-500/15 bg-card p-4">
       <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-200/60">
         <Icon className="h-3.5 w-3.5" />
         {title}

@@ -209,8 +209,8 @@ function ClientErrorsPage() {
       </header>
 
       {/* Filters */}
-      <section className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-300/10 bg-[#04141a] p-3 md:grid-cols-6">
-        <label className="flex items-center gap-1.5 rounded-md border border-emerald-300/10 bg-[#02080a] px-2">
+      <section className="grid grid-cols-1 gap-2 rounded-lg border border-emerald-300/10 bg-background p-3 md:grid-cols-6">
+        <label className="flex items-center gap-1.5 rounded-md border border-emerald-300/10 bg-background px-2">
           <Search className="h-3.5 w-3.5 text-emerald-200/40" />
           <input
             value={q}
@@ -223,31 +223,31 @@ function ClientErrorsPage() {
           value={route}
           onChange={(e) => setRoute(e.target.value)}
           placeholder="Route (e.g. /)"
-          className="rounded-md border border-emerald-300/10 bg-[#02080a] px-2 py-1.5 text-[12px] text-emerald-50 placeholder:text-emerald-200/30"
+          className="rounded-md border border-emerald-300/10 bg-background px-2 py-1.5 text-[12px] text-emerald-50 placeholder:text-emerald-200/30"
         />
         <input
           value={userId}
           onChange={(e) => setUserId(e.target.value)}
           placeholder="User ID (uuid)"
-          className="rounded-md border border-emerald-300/10 bg-[#02080a] px-2 py-1.5 text-[12px] font-mono text-emerald-50 placeholder:text-emerald-200/30"
+          className="rounded-md border border-emerald-300/10 bg-background px-2 py-1.5 text-[12px] font-mono text-emerald-50 placeholder:text-emerald-200/30"
         />
         <input
           value={sessionId}
           onChange={(e) => setSessionId(e.target.value)}
           placeholder="Session ID (last 12 of token)"
-          className="rounded-md border border-emerald-300/10 bg-[#02080a] px-2 py-1.5 text-[12px] font-mono text-emerald-50 placeholder:text-emerald-200/30"
+          className="rounded-md border border-emerald-300/10 bg-background px-2 py-1.5 text-[12px] font-mono text-emerald-50 placeholder:text-emerald-200/30"
         />
         <input
           type="date"
           value={from}
           onChange={(e) => setFrom(e.target.value)}
-          className="rounded-md border border-emerald-300/10 bg-[#02080a] px-2 py-1.5 text-[12px] text-emerald-50"
+          className="rounded-md border border-emerald-300/10 bg-background px-2 py-1.5 text-[12px] text-emerald-50"
         />
         <input
           type="date"
           value={to}
           onChange={(e) => setTo(e.target.value)}
-          className="rounded-md border border-emerald-300/10 bg-[#02080a] px-2 py-1.5 text-[12px] text-emerald-50"
+          className="rounded-md border border-emerald-300/10 bg-background px-2 py-1.5 text-[12px] text-emerald-50"
         />
       </section>
 
@@ -264,7 +264,7 @@ function ClientErrorsPage() {
       <section
         ref={tableRef as any}
         id="client-errors-table"
-        className="overflow-hidden rounded-lg border border-emerald-300/10 bg-[#04141a]"
+        className="overflow-hidden rounded-lg border border-emerald-300/10 bg-background"
       >
         {isLoading ? (
           <div className="grid place-items-center py-16 text-emerald-200/60">
@@ -276,7 +276,7 @@ function ClientErrorsPage() {
           </p>
         ) : (
           <table className="w-full text-left text-[12px]">
-            <thead className="bg-[#02080a] text-[10px] uppercase tracking-[0.18em] text-emerald-200/50">
+            <thead className="bg-background text-[10px] uppercase tracking-[0.18em] text-emerald-200/50">
               <tr>
                 <th className="px-3 py-2">Last seen</th>
                 <th className="px-3 py-2">Source</th>
@@ -365,7 +365,7 @@ function ClientErrorsPage() {
               </div>
               <div>
                 <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">Stack</p>
-                <pre className="mt-1 max-h-72 overflow-auto rounded-md border border-emerald-300/10 bg-[#02080a] p-2 font-mono text-[10px] text-emerald-200/80">
+                <pre className="mt-1 max-h-72 overflow-auto rounded-md border border-emerald-300/10 bg-background p-2 font-mono text-[10px] text-emerald-200/80">
                   {selected.stack ?? "no stack"}
                 </pre>
               </div>
@@ -373,7 +373,7 @@ function ClientErrorsPage() {
                 <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">
                   Context
                 </p>
-                <pre className="mt-1 max-h-40 overflow-auto rounded-md border border-emerald-300/10 bg-[#02080a] p-2 font-mono text-[10px] text-emerald-200/80">
+                <pre className="mt-1 max-h-40 overflow-auto rounded-md border border-emerald-300/10 bg-background p-2 font-mono text-[10px] text-emerald-200/80">
                   {JSON.stringify(selected.context ?? {}, null, 2)}
                 </pre>
               </div>
@@ -433,18 +433,18 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
             value={routeFilter}
             onChange={(e) => setRouteFilter(e.target.value)}
             placeholder="route contains…"
-            className="rounded border border-emerald-300/10 bg-[#02080a] px-2 py-1 text-[11px] text-emerald-50 placeholder:text-emerald-200/30"
+            className="rounded border border-emerald-300/10 bg-background px-2 py-1 text-[11px] text-emerald-50 placeholder:text-emerald-200/30"
           />
           <input
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value)}
             placeholder="source ="
-            className="w-28 rounded border border-emerald-300/10 bg-[#02080a] px-2 py-1 text-[11px] text-emerald-50 placeholder:text-emerald-200/30"
+            className="w-28 rounded border border-emerald-300/10 bg-background px-2 py-1 text-[11px] text-emerald-50 placeholder:text-emerald-200/30"
           />
           <select
             value={windowH}
             onChange={(e) => setWindowH(e.target.value as any)}
-            className="rounded border border-emerald-300/10 bg-[#02080a] px-2 py-1 text-[11px] text-emerald-50"
+            className="rounded border border-emerald-300/10 bg-background px-2 py-1 text-[11px] text-emerald-50"
           >
             <option value="">All time</option>
             <option value="1">Last 1h</option>
@@ -455,7 +455,7 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as any)}
-            className="rounded border border-emerald-300/10 bg-[#02080a] px-2 py-1 text-[11px] text-emerald-50"
+            className="rounded border border-emerald-300/10 bg-background px-2 py-1 text-[11px] text-emerald-50"
           >
             <option value="occurred_desc">Newest first</option>
             <option value="occurred_asc">Oldest first</option>
@@ -479,9 +479,9 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
           No individual occurrences recorded yet for this group.
         </p>
       ) : (
-        <div className="mt-2 max-h-72 overflow-auto rounded-md border border-emerald-300/10 bg-[#02080a]">
+        <div className="mt-2 max-h-72 overflow-auto rounded-md border border-emerald-300/10 bg-background">
           <table className="w-full text-[11px]">
-            <thead className="sticky top-0 bg-[#02080a] text-emerald-200/60">
+            <thead className="sticky top-0 bg-background text-emerald-200/60">
               <tr>
                 <th className="px-2 py-1 text-left">When</th>
                 <th className="px-2 py-1 text-left">Who</th>
@@ -522,7 +522,7 @@ function OccurrencesPanel({ dedupeKey }: { dedupeKey: string }) {
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg border border-emerald-300/10 bg-[#04141a] p-3">
+    <div className="rounded-lg border border-emerald-300/10 bg-background p-3">
       <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">{label}</p>
       <p className="font-display text-2xl font-bold text-emerald-50">{value}</p>
     </div>
@@ -581,7 +581,7 @@ function PipelineHealthPanel() {
   const dropTotals = data?.drop_totals ?? {};
 
   return (
-    <section className="rounded-lg border border-emerald-300/10 bg-[#04141a] p-3 space-y-3">
+    <section className="rounded-lg border border-emerald-300/10 bg-background p-3 space-y-3">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-display text-sm font-semibold text-emerald-50">
@@ -616,7 +616,7 @@ function PipelineHealthPanel() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="rounded-md border border-emerald-300/10 bg-[#02080a] p-2.5">
+          <div className="rounded-md border border-emerald-300/10 bg-background p-2.5">
             <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">
               Last prune run
             </p>
@@ -647,7 +647,7 @@ function PipelineHealthPanel() {
             )}
           </div>
 
-          <div className="rounded-md border border-emerald-300/10 bg-[#02080a] p-2.5">
+          <div className="rounded-md border border-emerald-300/10 bg-background p-2.5">
             <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/50">
               Guest ingest drops (total: {data?.drop_total_count ?? 0})
             </p>
@@ -671,9 +671,9 @@ function PipelineHealthPanel() {
           <summary className="cursor-pointer text-[11px] text-emerald-200/70">
             Recent dropped reports by dedupe key ({data.recent_drops.length})
           </summary>
-          <div className="mt-2 max-h-56 overflow-auto rounded-md border border-emerald-300/10 bg-[#02080a]">
+          <div className="mt-2 max-h-56 overflow-auto rounded-md border border-emerald-300/10 bg-background">
             <table className="w-full text-left text-[11px]">
-              <thead className="sticky top-0 bg-[#02080a] text-emerald-200/60">
+              <thead className="sticky top-0 bg-background text-emerald-200/60">
                 <tr>
                   <th className="px-2 py-1">Reason</th>
                   <th className="px-2 py-1">Dedupe key</th>
