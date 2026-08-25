@@ -782,3 +782,48 @@ for the full ripple (Safari/Firefox get the instant fallback by design).
 
 **NEXT:** sweep remaining ~78 admin-route hex surfaces if pixel-parity there ever matters;
 optionally extend the ripple to other global mode switches.
+
+## 2026-08-25 — ox-alpha Full-App i18n Audit + Accessibility Scan
+
+**Shipped (commit pending, this session):**
+- **Task 1 — 7-language dictionary parity (EN/MS/AR/ID/TR/UR/FR), now 100%:**
+  Runtime audit found the non-EN dicts in `src/lib/i18n.tsx` were missing 278
+  keys each (deen 124, profile 79, chats 54, checkout 18, store 3) and FR was
+  missing 256. All keys translated by hand per language (1,646 strings added);
+  every locale now carries every EN key with a real translation. Also fixed 5
+  placeholder mismatches where AR/UR had dropped `{count}` from plural-style
+  session strings (`sessions.empty.filterDescOne`, `filter.oneSelected`,
+  `venue.oneSession`, `venue.onePlayer`) — those rendered raw `{count}` or
+  wrong text before. Domain catalogs (`i18n-domain-resources.ts`): TR was
+  missing all 70 checkout.* keys and ar/id/ur/fr were missing the 7
+  checkout.fix.* validation hints — all filled; domain key parity is also 100%
+  with zero placeholder mismatches.
+- **Task 2 — full-app accessibility + error scan + guards**
+  (`src/test/full-app-a11y-scan.test.ts`, 11 static guards):
+  - `<img>` alt coverage swept across all app TSX: ZERO missing alts (the two
+    regex-only hits are SmartImage / PrivateReceiptImage wrappers that forward
+    a REQUIRED `alt` prop — canaried in the guard).
+  - Icon-only button sweep: found and FIXED 14 genuine gaps — close (X)
+    buttons on PaymentSelector receipt sheet, admin store audit/collections/
+    homepage/versions sheets, leagues scoring popover, payments thread dialogs
+    (4×), sponsors logo-clear, tournament score +/- steppers, analytics toggle
+    switch. All now carry aria-labels + aria-hidden icons. The remaining
+    "unlabeled" buttons are prop-rendering wrappers ({children}/{label}) whose
+    names come from call sites — allowlisted with the invariant pinned.
+  - Error spine verified: root errorComponent reports via reportClientError;
+    QueryCache/MutationCache onError toast + structured-log every unhandled
+    failure; auth errors never hit boundaries (throwOnError gate).
+  - RTL: ar+ur marked rtl in BOTH registries (LOCALE_META, LANG_DIR); <html
+    dir> renders server-side from cookies via RootShell (no direction flash);
+    client setLocale applies attrs immediately; I18nDirEffect mounted in root;
+    Tailwind rtl: variant baseline pinned at ≥13 uses.
+
+**EVIDENCE:** vitest unit **3287 passed / 0 failed** (+24 over 3263), tsc **0 errors**, build exit 0
+(final numbers in commit message). Guard suites: full-app-a11y-scan 11/11,
+i18n-domain-coverage green.
+
+**OWNER ACTIONS:** none new — no migrations, no Publish dependency beyond the
+usual. Translations ship on next Publish.
+
+**NEXT:** optional: axe-core runtime audit on core routes; hreflang coverage
+check for the 27 route locales vs sitemap.

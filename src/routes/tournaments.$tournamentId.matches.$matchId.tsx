@@ -263,15 +263,17 @@ function ScoreRow({
         {canEdit && (
           <button
             onClick={onMinus}
+            aria-label="Decrease score"
             className="size-8 rounded-full border border-border inline-flex items-center justify-center"
           >
-            <Minus className="size-3.5" />
+            <Minus className="size-3.5" aria-hidden />
           </button>
         )}
         <div className="text-3xl font-bold tabular-nums w-10 text-center">{score}</div>
         {canEdit && (
           <button
             onClick={onPlus}
+            aria-label="Increase score"
             className="size-8 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center"
           >
             <Plus className="size-3.5" />

@@ -1429,9 +1429,10 @@ function RejectReasonSheet({
           </div>
           <button
             onClick={onCancel}
+            aria-label="Close reject reason dialog"
             className="grid h-8 w-8 place-items-center rounded-full bg-background text-mist"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
         <p className="mb-3 text-[12px] leading-relaxed text-mist">
@@ -1535,9 +1536,10 @@ function ReceiptPreviewModal({
           </button>
           <button
             onClick={onClose}
+            aria-label="Close payment thread"
             className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-pearl"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
       </header>
@@ -1634,9 +1636,10 @@ function AuditLogDrawer({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close dialog"
             className="grid h-8 w-8 place-items-center rounded-full bg-background text-mist"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden />
           </button>
         </header>
         <div className="flex-1 space-y-2 overflow-y-auto p-4">
@@ -1797,9 +1800,10 @@ function PaymentThreadSheet({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close dialog"
             className="grid h-8 w-8 place-items-center rounded-full bg-background text-mist"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden />
           </button>
         </header>
 

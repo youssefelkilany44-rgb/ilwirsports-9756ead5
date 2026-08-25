@@ -226,8 +226,8 @@ function SectionDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4">
       <div className="relative max-h-[95dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-emerald-900/50 bg-[#02080a] p-5 sm:p-6">
-        <button onClick={onCancel} className="absolute right-4 top-4 text-emerald-200/60">
-          <X className="h-4 w-4" />
+        <button onClick={onCancel} aria-label="Close section editor" className="absolute right-4 top-4 text-emerald-200/60">
+          <X className="h-4 w-4" aria-hidden />
         </button>
         <h2 className="font-display text-xl font-bold text-emerald-50">
           {v.id ? "Edit section" : "New section"}

@@ -161,8 +161,8 @@ function CollectionDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
       <div className="relative w-full max-w-lg rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
-        <button onClick={onCancel} className="absolute right-4 top-4 text-emerald-200/60">
-          <X className="h-4 w-4" />
+        <button onClick={onCancel} aria-label="Close collection editor" className="absolute right-4 top-4 text-emerald-200/60">
+          <X className="h-4 w-4" aria-hidden />
         </button>
         <h2 className="font-display text-xl font-bold text-emerald-50">
           {v.id ? "Edit collection" : "New collection"}

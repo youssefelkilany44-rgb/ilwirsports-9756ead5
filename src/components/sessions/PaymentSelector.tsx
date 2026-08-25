@@ -274,9 +274,10 @@ function ReceiptUploadSheet({
       >
         <button
           onClick={onClose}
+          aria-label="Close receipt upload"
           className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-background text-mist"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden />
         </button>
         <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-emerald-glow">
           DuitNow Receipt

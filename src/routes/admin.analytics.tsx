@@ -760,6 +760,7 @@ function DebugOverlayToggle() {
         <button
           onClick={toggle}
           aria-pressed={on}
+          aria-label={on ? "Toggle setting on" : "Toggle setting off"}
           className={
             "inline-flex h-7 w-12 items-center rounded-full border transition " +
             (on

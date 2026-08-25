@@ -140,9 +140,10 @@ function DiffModal({
       <div className="relative w-full max-w-lg rounded-3xl border border-emerald-900/50 bg-[#02080a] p-6">
         <button
           onClick={onClose}
+          aria-label="Close version diff"
           className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100"
         >
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden />
         </button>
         <h2 className="font-display text-xl font-bold text-emerald-50">Version diff</h2>
         <p className="mt-1 text-xs text-emerald-200/60">

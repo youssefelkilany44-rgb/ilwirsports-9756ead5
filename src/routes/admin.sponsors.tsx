@@ -1014,7 +1014,8 @@ function ImageUploader({
                 disabled={uploading}
                 className="flex items-center gap-1 rounded-full bg-rose-500/90 px-2 py-1 text-[11px] font-semibold text-rose-50 hover:bg-rose-400 disabled:opacity-60"
               >
-                <X className="h-3 w-3" />
+                <X className="h-3 w-3" aria-hidden />
+                <span className="sr-only">Clear uploaded logo</span>
               </button>
             </div>
             {showRetry && pending?.error && (

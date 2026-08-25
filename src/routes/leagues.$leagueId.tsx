@@ -765,8 +765,8 @@ function ScoringSheet({
           <h3 className="font-semibold inline-flex items-center gap-2">
             <Info className="size-4 text-primary" /> How scoring works
           </h3>
-          <button onClick={onClose} className="p-1 -mr-1 text-muted-foreground">
-            <X className="size-4" />
+          <button onClick={onClose} aria-label="Close scoring explanation" className="p-1 -mr-1 text-muted-foreground">
+            <X className="size-4" aria-hidden />
           </button>
         </div>
         <p className="text-sm text-muted-foreground">
