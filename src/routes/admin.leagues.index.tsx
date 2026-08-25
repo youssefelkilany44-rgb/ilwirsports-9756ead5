@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { adminListLeagues, seedSeasonOneLeagues } from "@/lib/admin-leagues.functions";
 import { createFlexLeague } from "@/lib/flex-leagues.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
-import { Plus, RefreshCw, Trophy, ArrowRight } from "lucide-react";
+import { Plus, RefreshCw, Trophy, ArrowRight, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/leagues/")({
   component: AdminLeaguesList,
@@ -73,7 +73,11 @@ function AdminLeaguesList() {
             className="inline-flex items-center gap-2 rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-emerald-100 hover:border-emerald-400/40 disabled:opacity-60"
             data-testid="seed-season1-cta"
           >
-            <Trophy className="h-4 w-4" />
+            {seedMut.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Trophy className="h-4 w-4" />
+            )}
             {seedMut.isPending ? "Seeding…" : "Seed Klang Valley Season 1"}
           </button>
           <button

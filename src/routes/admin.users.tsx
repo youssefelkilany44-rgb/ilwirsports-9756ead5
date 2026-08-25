@@ -198,6 +198,16 @@ function PlayerCommandCenterPage() {
 
   const setCity = (v: string) =>
     patchSearch({ city: v.trim() ? v.trim().slice(0, 60) : undefined, page: undefined });
+  // Local mirror so the City input doesn't fire a server query per keystroke —
+  // committed to URL state on blur/Enter like the search box.
+  const [cityInput, setCityInput] = useState(city);
+  React.useEffect(() => {
+    setCityInput(city);
+  }, [city]);
+  const commitCity = () => {
+    if (cityInput.trim() === city.trim()) return;
+    setCity(cityInput);
+  };
   const setSignupSince = (v: string) =>
     patchSearch({
       signupSince: v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined,
@@ -446,10 +456,14 @@ function PlayerCommandCenterPage() {
             <label className="flex flex-col text-xs text-emerald-200/60">
               City
               <Input
-                value={city}
-                onChange={(e) => {
-                  setCity(e.target.value);
-                  setPage(0);
+                value={cityInput}
+                onChange={(e) => setCityInput(e.target.value)}
+                onBlur={commitCity}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    commitCity();
+                  }
                 }}
                 placeholder="e.g. Kuala Lumpur"
                 className="h-9 w-48"

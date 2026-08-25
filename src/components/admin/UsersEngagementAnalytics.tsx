@@ -185,6 +185,44 @@ export function UsersEngagementAnalytics() {
 
   return (
     <div className="space-y-6">
+      {/* Stickiness — real DAU/WAU/MAU from session views + presence heartbeats */}
+      <section>
+        <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+          Activity (real, last 30 days)
+        </h2>
+        <div className="grid grid-cols-3 gap-3">
+          <StickinessCard label="DAU" value={data.dau} hint="unique actives today" />
+          <StickinessCard label="WAU" value={data.wau} hint="unique actives 7d" />
+          <StickinessCard label="MAU" value={data.mau} hint="unique actives 30d" />
+        </div>
+        {(data.activityTrend ?? []).length > 0 && (
+          <div className="mt-3 h-48 rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data.activityTrend}>
+                <CartesianGrid stroke="#064e3b" strokeDasharray="3 3" />
+                <XAxis dataKey="day" stroke="#6ee7b7" fontSize={9} interval={4} />
+                <YAxis stroke="#6ee7b7" fontSize={10} allowDecimals={false} />
+                <Tooltip
+                  contentStyle={{
+                    background: "#02080a",
+                    border: "1px solid #064e3b",
+                    borderRadius: 8,
+                    color: "#d1fae5",
+                  }}
+                />
+                <Bar dataKey="active" fill="#00d9ff" radius={[3, 3, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+        {data.mau === 0 && (
+          <p className="mt-2 text-[11px] text-emerald-200/50">
+            No recorded activity in the last 30 days yet — counts will populate as players browse
+            sessions or send heartbeats.
+          </p>
+        )}
+      </section>
+
       {/* Tiers */}
       <section>
         <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">User Tiers</h2>
@@ -614,5 +652,23 @@ function ActionBtn({
       {pending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Icon className="h-3 w-3" />}
       {label}
     </button>
+  );
+}
+
+function StickinessCard({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: number;
+  hint: string;
+}) {
+  return (
+    <div className="rounded-xl border border-emerald-900/40 bg-emerald-950/30 p-3">
+      <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">{label}</div>
+      <div className="mt-1 font-display text-2xl tabular-nums text-emerald-50">{value}</div>
+      <div className="text-[10px] text-emerald-200/40">{hint}</div>
+    </div>
   );
 }

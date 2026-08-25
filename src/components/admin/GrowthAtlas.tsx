@@ -15,7 +15,7 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet";
-import { UsersGlobe } from "@/components/admin/UsersGlobe";
+import { LiveViewGlobe } from "@/components/admin/LiveViewGlobe";
 import { TabGuide } from "@/components/admin/TabGuide";
 import { Link } from "@tanstack/react-router";
 import { Camera, EyeOff, MapPin, RefreshCw } from "lucide-react";
@@ -146,7 +146,9 @@ function OperationsView({
       </div>
 
       <div className="rounded-xl border border-emerald-900/40 bg-emerald-950/20 p-2">
-        <UsersGlobe />
+        {/* Shopify-style 360 live view: realtime shockwaves + polling feed.
+            Clicking a city pin opens the same drill-down sheet as the table. */}
+        <LiveViewGlobe onOpenCity={onOpenCity} />
       </div>
 
       <div className="rounded-xl border border-emerald-900/40 bg-emerald-950/20">
@@ -228,7 +230,7 @@ function ShowcaseView({
       </div>
 
       <div className="rounded-xl border border-emerald-900/40 bg-black/40 p-2">
-        <UsersGlobe />
+        <LiveViewGlobe />
       </div>
 
       <p className="text-center text-[10px] text-emerald-200/40">

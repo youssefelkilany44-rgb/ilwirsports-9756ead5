@@ -222,7 +222,57 @@ export const getAdminUserEngagement = createServerFn({ method: "POST" })
       .sort((a, b) => a.score - b.score)
       .slice(0, 15);
 
+    // ─── DAU / WAU / MAU — real activity days from session_views + presence ───
+    // A user is "active on day D" if they viewed a session or sent a heartbeat
+    // that day. Buckets are computed from raw timestamps; nothing extrapolated.
+    const day = (iso: string | null | undefined) => (iso ? String(iso).slice(0, 10) : null);
+    const todayIso = new Date(now).toISOString().slice(0, 10);
+    const wAgoIso = new Date(now - 7 * 86400_000).toISOString().slice(0, 10);
+    const mAgoIso = new Date(now - 30 * 86400_000).toISOString().slice(0, 10);
+    const activeDays = new Map<string, Set<string>>(); // uid → ISO days
+    const markActive = (uid: string | null | undefined, iso: string | null | undefined) => {
+      if (!uid || !iso) return;
+      const d = day(iso)!;
+      if (d > todayIso) return; // ignore clock-skewed future rows
+      if (!activeDays.has(uid)) activeDays.set(uid, new Set());
+      activeDays.get(uid)!.add(d);
+    };
+    for (const v of viewsRes.data ?? []) {
+      const at = (v as any).viewed_at as string;
+      if (!at || at < mAgoIso) continue;
+      markActive((v as any).user_id, at);
+    }
+    for (const pr of presenceRes.data ?? []) {
+      const at = (pr as any).last_seen_at as string;
+      if (!at || at < mAgoIso) continue;
+      markActive((pr as any).user_id, at);
+    }
+    const dauSet = new Set<string>();
+    const wauSet = new Set<string>();
+    const mauSet = new Set<string>();
+    for (const [uid, days] of activeDays) {
+      mauSet.add(uid);
+      for (const d of days) {
+        if (d >= wAgoIso) {
+          wauSet.add(uid);
+          if (d === todayIso) dauSet.add(uid);
+        }
+      }
+    }
+    // 30-day trend of daily active counts (real per-day uniques).
+    const activityTrend: { day: string; active: number }[] = [];
+    for (let i = 29; i >= 0; i--) {
+      const dIso = new Date(now - i * 86400_000).toISOString().slice(0, 10);
+      let n = 0;
+      for (const [, days] of activeDays) if (days.has(dIso)) n++;
+      activityTrend.push({ day: dIso.slice(5), active: n });
+    }
+
     return {
+      dau: dauSet.size,
+      wau: wauSet.size,
+      mau: mauSet.size,
+      activityTrend,
       tiers,
       funnel: [
         { stage: "Signup", count: signups },

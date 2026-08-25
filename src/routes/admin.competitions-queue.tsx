@@ -187,7 +187,12 @@ function Page() {
                           disabled={decide.isPending}
                           className="bg-emerald-glow/20 hover:bg-emerald-glow/30 text-emerald-glow"
                         >
-                          <CheckCircle2 className="size-3.5 mr-1" /> Approve
+                          {decide.isPending ? (
+                            <Loader2 className="size-3.5 mr-1 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="size-3.5 mr-1" />
+                          )}
+                          Approve
                         </Button>
                         <Button
                           size="sm"

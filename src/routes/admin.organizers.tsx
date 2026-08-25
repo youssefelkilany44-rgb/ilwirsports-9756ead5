@@ -213,20 +213,21 @@ function AdminOrganizersPage() {
                 disabled={decideMut.isPending || !note.trim()}
                 className="rounded-md border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[12px] font-semibold text-amber-200 disabled:opacity-50"
               >
-                Needs more info
+                {decideMut.isPending ? "Saving…" : "Needs more info"}
               </button>
               <button
                 onClick={() => decideMut.mutate("reject")}
                 disabled={decideMut.isPending}
                 className="rounded-md border border-red-400/40 bg-red-500/10 px-3 py-1.5 text-[12px] font-semibold text-red-200 disabled:opacity-50"
               >
-                Reject
+                {decideMut.isPending ? "Working…" : "Reject"}
               </button>
               <button
                 onClick={() => decideMut.mutate("approve")}
                 disabled={decideMut.isPending}
-                className="rounded-md bg-emerald-core px-3 py-1.5 text-[12px] font-semibold text-onyx disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-md bg-emerald-core px-3 py-1.5 text-[12px] font-semibold text-onyx disabled:opacity-50"
               >
+                {decideMut.isPending && <Loader2 className="h-3 w-3 animate-spin" />}
                 Approve
               </button>
             </div>
