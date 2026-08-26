@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -1139,6 +1139,33 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      club_ownership_audit: {
+        Row: {
+          actor: string
+          club_id: string
+          created_at: string
+          id: string
+          new_owner: string
+          previous_owner: string
+        }
+        Insert: {
+          actor: string
+          club_id: string
+          created_at?: string
+          id?: string
+          new_owner: string
+          previous_owner: string
+        }
+        Update: {
+          actor?: string
+          club_id?: string
+          created_at?: string
+          id?: string
+          new_owner?: string
+          previous_owner?: string
+        }
+        Relationships: []
       }
       club_rankings: {
         Row: {
@@ -5286,6 +5313,7 @@ export type Database = {
       products: {
         Row: {
           archived_at: string | null
+          catalog_visible: boolean
           club_id: string | null
           collection_id: string | null
           compare_at_price_cents: number | null
@@ -5309,6 +5337,7 @@ export type Database = {
           sort: number
           spin_frames: Json | null
           status: Database["public"]["Enums"]["store_entity_status"]
+          thumb_url: string | null
           title: string
           unlock_level: number | null
           updated_at: string
@@ -5322,6 +5351,7 @@ export type Database = {
         }
         Insert: {
           archived_at?: string | null
+          catalog_visible?: boolean
           club_id?: string | null
           collection_id?: string | null
           compare_at_price_cents?: number | null
@@ -5345,6 +5375,7 @@ export type Database = {
           sort?: number
           spin_frames?: Json | null
           status?: Database["public"]["Enums"]["store_entity_status"]
+          thumb_url?: string | null
           title: string
           unlock_level?: number | null
           updated_at?: string
@@ -5358,6 +5389,7 @@ export type Database = {
         }
         Update: {
           archived_at?: string | null
+          catalog_visible?: boolean
           club_id?: string | null
           collection_id?: string | null
           compare_at_price_cents?: number | null
@@ -5381,6 +5413,7 @@ export type Database = {
           sort?: number
           spin_frames?: Json | null
           status?: Database["public"]["Enums"]["store_entity_status"]
+          thumb_url?: string | null
           title?: string
           unlock_level?: number | null
           updated_at?: string
@@ -6082,6 +6115,39 @@ export type Database = {
           referrer_rewarded?: boolean
         }
         Relationships: []
+      }
+      referral_milestone_grants: {
+        Row: {
+          granted_at: string
+          milestone: number
+          referrer_id: string
+        }
+        Insert: {
+          granted_at?: string
+          milestone: number
+          referrer_id: string
+        }
+        Update: {
+          granted_at?: string
+          milestone?: number
+          referrer_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referral_milestone_grants_referrer_id_fkey"
+            columns: ["referrer_id"]
+            isOneToOne: false
+            referencedRelation: "community_builder_stats"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "referral_milestone_grants_referrer_id_fkey"
+            columns: ["referrer_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reminder_events: {
         Row: {
@@ -10684,8 +10750,6 @@ export type Database = {
         }
         Returns: Json
       }
-      reserve_order_stock: { Args: { _order_id: string }; Returns: undefined }
-      release_expired_reservations: { Args: never; Returns: undefined }
       arena_finalize_atomic: { Args: { _session_id: string }; Returns: Json }
       audit_zero_policy_tables: {
         Args: never
@@ -10698,6 +10762,10 @@ export type Database = {
       auto_grant_referral_memberships: {
         Args: { _days?: number; _top_n?: number }
         Returns: Json
+      }
+      award_golden_session_tier_bonus: {
+        Args: { _base?: number; _session_id: string; _user_id: string }
+        Returns: undefined
       }
       award_session_mvp: {
         Args: {
@@ -10756,6 +10824,16 @@ export type Database = {
       check_email_send_failures: { Args: never; Returns: undefined }
       checkin_with_qr_self: {
         Args: { _session_id: string; _token: string }
+        Returns: Json
+      }
+      claim_ai_call_slot: {
+        Args: {
+          _max_session: number
+          _max_tries: number
+          _session_id: string
+          _try_number: number
+          _user_id: string
+        }
         Returns: Json
       }
       claim_receipt_ocr: { Args: { _payment_id: string }; Returns: boolean }
@@ -11078,6 +11156,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      grant_monthly_membership_boosts: { Args: never; Returns: number }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -11127,6 +11206,10 @@ export type Database = {
       }
       is_dm_participant: {
         Args: { _thread_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_flex_season_member: {
+        Args: { _season_id: string; _uid: string }
         Returns: boolean
       }
       is_organizer_payout_ready: {
@@ -11294,6 +11377,7 @@ export type Database = {
       refresh_venue_signals:
         | { Args: never; Returns: number }
         | { Args: { _triggered_by?: string }; Returns: number }
+      release_expired_reservations: { Args: never; Returns: undefined }
       report_client_error: {
         Args: {
           _context?: Json
@@ -11321,6 +11405,7 @@ export type Database = {
         }
         Returns: string
       }
+      reserve_order_stock: { Args: { _order_id: string }; Returns: undefined }
       restore_album: { Args: { _album_id: string }; Returns: undefined }
       revoke_session_mvp: { Args: { _award_id: string }; Returns: boolean }
       rollback_store_version: { Args: { _version_id: string }; Returns: Json }
@@ -11386,6 +11471,10 @@ export type Database = {
       }
       sync_profile_display_tier: {
         Args: { _user_id: string }
+        Returns: undefined
+      }
+      transfer_club_ownership: {
+        Args: { _club_id: string; _new_owner: string }
         Returns: undefined
       }
       update_session_privacy_with_audit: {
@@ -11588,6 +11677,7 @@ export type Database = {
         | "weekly_milestone"
         | "golden_session"
         | "boost_bonus"
+        | "golden_tier_bonus"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -11888,6 +11978,7 @@ export const Constants = {
         "weekly_milestone",
         "golden_session",
         "boost_bonus",
+        "golden_tier_bonus",
       ],
     },
   },
