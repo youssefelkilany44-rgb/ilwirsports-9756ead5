@@ -34,7 +34,11 @@ const DEFAULT_CC = "60";
 /**
  * Per-country digit bounds for the NATIONAL part (country code excluded),
  * derived from ITU/E.164 allocations for the ILWIR footprint:
- *   MY (+60): 9–10 (mobile 1x…, landline 3/4/5…)
+ *   MY (+60): 8–10 — mobile (1x…) is 9–10, but fixed lines outside the
+ *              Klang Valley have only a 7-digit subscriber number, so their
+ *              national part is 8 (e.g. 09-123 4567 → 9 1234567). Only 03…
+ *              (KL/Selangor) carries an 8-digit subscriber. A flat min of 9
+ *              rejected every Penang/Perak/Johor/Kelantan landline.
  *   SG (+65): 8    (3/6/8/9……)
  *   ID (+62): 8–12 (mobile 8xx…)
  *   BN (+673): 7   (2/3/4/7/8……)
@@ -42,7 +46,7 @@ const DEFAULT_CC = "60";
  * Generous on purpose — these are bounds checks, not carrier databases.
  */
 const COUNTRY_RULES: Record<string, { min: number; max: number }> = {
-  "60": { min: 9, max: 10 },
+  "60": { min: 8, max: 10 },
   "65": { min: 8, max: 8 },
   "62": { min: 8, max: 12 },
   "673": { min: 7, max: 7 },
@@ -118,6 +122,11 @@ export function normalizeToE164(
     if (rule) {
       const national = s.slice(ccUsed.length);
       if (national.length < rule.min || national.length > rule.max) {
+        return { ok: false, reason: "invalid_prefix" };
+      }
+      // MY widened its floor to 8 for landlines; keep mobile strict so the
+      // extra digit of slack cannot smuggle through a short 01x number.
+      if (ccUsed === "60" && national.startsWith("1") && national.length < 9) {
         return { ok: false, reason: "invalid_prefix" };
       }
     }

@@ -99,22 +99,13 @@ export async function broadcastNewSession(input: BroadcastInput): Promise<Broadc
       }
     }
 
-    // Tier 3 candidates — all active platform athletes (only fetched when
-    // both city tiers came back empty, to keep the common path cheap).
-    let globalIds: string[] = [];
-    if (citySportIds.length === 0 && cityAnyIds.length === 0) {
-      const { data: globalRows, error: globalErr } = await supabaseAdmin
-        .from("profiles")
-        .select("id")
-        .limit(BROADCAST_AUDIENCE_CAP * 2);
-      if (globalErr) throw new Error(globalErr.message);
-      globalIds = (globalRows ?? []).map((r: any) => r.id as string);
-    }
-
+    // NOTE: there is deliberately no third "global" tier. It used to fetch
+    // arbitrary profiles and push them "New session in <city> … near you",
+    // which reached members in other states and countries. The ladder now
+    // fails closed — see selectBroadcastTier.
     const { tier, candidates } = selectBroadcastTier({
       citySport: citySportIds,
       city: cityAnyIds,
-      global: globalIds,
     });
 
     const recipients = filterBroadcastAudience(candidates, input.hostId);

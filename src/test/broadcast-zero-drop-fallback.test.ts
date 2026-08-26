@@ -9,33 +9,37 @@ import {
 
 const DAYTIME = new Date("2026-08-23T12:00:00Z"); // 20:00 KL — not quiet hours
 
-describe("selectBroadcastTier — zero-drop fallback ladder", () => {
+describe("selectBroadcastTier — locality-bound ladder (fails closed)", () => {
   it("prefers city+sport when available (Tier 1)", () => {
-    const r = selectBroadcastTier({ citySport: ["a", "b"], city: ["c"], global: ["d"] });
+    const r = selectBroadcastTier({ citySport: ["a", "b"], city: ["c"] });
     expect(r.tier).toBe("city_sport");
     expect(r.candidates).toEqual(["a", "b"]);
   });
 
   it("falls back to city-any-sport when no sport matches (Tier 2)", () => {
-    const r = selectBroadcastTier({ citySport: [], city: ["c", "d"], global: ["e"] });
+    const r = selectBroadcastTier({ citySport: [], city: ["c", "d"] });
     expect(r.tier).toBe("city");
     expect(r.candidates).toEqual(["c", "d"]);
   });
 
-  it("falls back to all platform athletes when the city is empty/unknown (Tier 3)", () => {
-    const r = selectBroadcastTier({ citySport: [], city: [], global: ["e", "f"] });
-    expect(r.tier).toBe("global");
-    expect(r.candidates).toEqual(["e", "f"]);
+  it("REGRESSION: sends to NOBODY when no one shares the city", () => {
+    // There used to be a Tier 3 that fell back to arbitrary platform members,
+    // so a user in another state/country received a push claiming a session
+    // had opened "near you". A broadcast must never claim proximity to
+    // someone who is not nearby.
+    const r = selectBroadcastTier({ citySport: [], city: [] });
+    expect(r.tier).toBeNull();
+    expect(r.candidates).toEqual([]);
   });
 
-  it("returns an empty global list only when literally nobody exists (true no_audience)", () => {
-    const r = selectBroadcastTier({ citySport: [], city: [], global: [] });
-    expect(r.tier).toBe("global");
-    expect(r.candidates).toEqual([]);
+  it("never widens the audience beyond the city tiers it was given", () => {
+    const r = selectBroadcastTier({ citySport: [], city: ["only-local"] });
+    expect(r.candidates).toEqual(["only-local"]);
+    expect(r.candidates).toHaveLength(1);
   });
 });
 
-describe("session-broadcast.server.ts — static zero-drop guards", () => {
+describe("session-broadcast.server.ts — static audience guards", () => {
   const serverSrc = readFileSync(
     resolve(__dirname, "../lib/session-broadcast.server.ts"),
     "utf8",
@@ -51,9 +55,14 @@ describe("session-broadcast.server.ts — static zero-drop guards", () => {
     expect(serverSrc).not.toMatch(/if \(!city\) return/);
   });
 
-  it("queries the global tier when both city tiers come back empty", () => {
+  it("REGRESSION: never queries an unfiltered platform-wide profiles list", () => {
     expect(serverSrc).toContain("selectBroadcastTier");
-    expect(serverSrc).toMatch(/from\("profiles"\)[\s\S]*?\.limit\(BROADCAST_AUDIENCE_CAP \* 2\)/g);
+    // The Tier-3 query was `.from("profiles").select("id").limit(CAP * 2)` with
+    // no location predicate at all. It must not come back.
+    expect(serverSrc).not.toMatch(
+      /from\("profiles"\)\s*\.select\(\s*["']id["']\s*\)\s*\.limit\(/,
+    );
+    expect(serverSrc).not.toContain("globalIds");
   });
 
   it("still routes through the nearby category (per-user opt-out honoured)", () => {

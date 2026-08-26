@@ -70,23 +70,31 @@ export function buildBroadcastMessage(session: {
   };
 }
 
-/** Audience tier for the zero-drop broadcast fallback ladder. */
-export type BroadcastAudienceTier = "city_sport" | "city" | "global";
+/** Audience tier for the broadcast ladder. Both tiers are city-scoped. */
+export type BroadcastAudienceTier = "city_sport" | "city";
 
 /**
- * Zero-drop fallback ladder (pure). Given the per-tier candidate id lists,
- * pick the first non-empty tier — Tier 1 (city+sport) → Tier 2 (city, any
- * sport) → Tier 3 (all active platform athletes). Never returns an empty
- * audience while ANY tier has candidates, so no notification is dropped just
- * because a profile is missing city or sport data.
+ * Locality-bound fallback ladder (pure). Tier 1 (city + sport) → Tier 2
+ * (city, any sport) → **nothing**.
+ *
+ * This used to carry a third "global" tier that fell back to arbitrary active
+ * platform athletes so that no notification was ever dropped. That is why a
+ * member in another state — or another country — received
+ * "New session in <city> … just opened up near you" for a session they could
+ * not physically attend. A broadcast that claims proximity to someone who is
+ * not nearby is worse than sending nothing: it is untrue, it trains people to
+ * mute ILWIR, and at volume it is a deliverability risk.
+ *
+ * So the ladder now FAILS CLOSED. No city match → no broadcast. The host still
+ * gets a normal public listing and the manual ShareSheet; nothing is lost
+ * except the false claim.
  */
 export function selectBroadcastTier(tiers: {
   citySport: string[];
   city: string[];
-  global: string[];
-}): { tier: BroadcastAudienceTier; candidates: string[] } {
+}): { tier: BroadcastAudienceTier | null; candidates: string[] } {
   if (tiers.citySport.length > 0) return { tier: "city_sport", candidates: tiers.citySport };
   if (tiers.city.length > 0) return { tier: "city", candidates: tiers.city };
-  return { tier: "global", candidates: tiers.global };
+  return { tier: null, candidates: [] };
 }
 
