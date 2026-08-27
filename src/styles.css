@@ -326,6 +326,40 @@
 .light body :where(.text-mist, [class*="text-zinc-"], [class*="text-slate-"]) {
   color: var(--muted-foreground) !important;
 }
+/*
+ * Dark-end neutral BACKGROUNDS. The rules above already flip zinc/slate TEXT to
+ * a dark foreground in Day mode, but nothing flipped the matching dark
+ * backgrounds — so `bg-zinc-800/80 text-zinc-300` rendered dark-on-dark and the
+ * content vanished. This hit real user surfaces: the venue pill on the sessions
+ * tab and the CANCELLED / ENDED / locked `role="status"` badges on the premium
+ * session card.
+ *
+ * Only the 700–950 end is targeted, so genuinely light utilities such as
+ * `bg-zinc-100` are untouched.
+ */
+.light
+  body
+  :where(
+    [class*="bg-zinc-7"], [class*="bg-zinc-8"], [class*="bg-zinc-9"],
+    [class*="bg-slate-7"], [class*="bg-slate-8"], [class*="bg-slate-9"],
+    [class*="bg-neutral-7"], [class*="bg-neutral-8"], [class*="bg-neutral-9"],
+    [class*="bg-gray-7"], [class*="bg-gray-8"], [class*="bg-gray-9"],
+    [class*="bg-stone-7"], [class*="bg-stone-8"], [class*="bg-stone-9"]
+  ) {
+  background-color: var(--card) !important;
+}
+/* Their companion borders/rings, which stayed near-black on the light card. */
+.light
+  body
+  :where(
+    [class*="border-zinc-6"], [class*="border-zinc-7"], [class*="border-zinc-8"],
+    [class*="border-slate-6"], [class*="border-slate-7"], [class*="border-slate-8"],
+    [class*="ring-zinc-6"], [class*="ring-zinc-7"], [class*="ring-zinc-8"],
+    [class*="ring-slate-6"], [class*="ring-slate-7"], [class*="ring-slate-8"]
+  ) {
+  border-color: var(--border) !important;
+  --tw-ring-color: var(--border) !important;
+}
 .light body :where(.shadow-card, .shadow-premium, [class*="shadow-"]) {
   --tw-shadow-color: oklch(0.18 0.02 220 / 0.2);
 }
