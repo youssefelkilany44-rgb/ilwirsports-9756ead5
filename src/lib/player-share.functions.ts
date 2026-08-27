@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { pickReferralTarget, type ReferralTarget } from "@/lib/referral-link-target";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { throwFriendlyDataError } from "@/lib/data-errors";
@@ -338,25 +339,88 @@ export const getShareActivityTimeline = createServerFn({ method: "POST" })
 // ─────────────────────────────────────────────────────────────────────────
 // 7. Latest referral link — for one-tap copy on profile
 // ─────────────────────────────────────────────────────────────────────────
+/**
+ * The Community Builder invite link.
+ *
+ * Follows the session the user is actually in — soonest hosted, else soonest
+ * joined — and only falls back to their last share when nothing is upcoming.
+ * See src/lib/referral-link-target.ts for why, and for the selection rule.
+ */
 export const getLatestReferralLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => d ?? {})
-  .handler(async ({ context }) => {
+  .handler(async ({ context }): Promise<ReferralTarget> => {
     const { supabase, userId } = context as { supabase: any; userId: string };
-    const { data, error } = await supabase
-      .from("player_shares")
-      .select("token, session_id, mood, created_at")
-      .eq("sharer_user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (error) throwFriendlyDataError("player_shares", error);
-    if (!data) return { token: null, sessionId: null, mood: null };
-    return {
-      token: data.token as string,
-      sessionId: data.session_id as string,
-      mood: data.mood as string,
-    };
+    const nowIso = new Date().toISOString();
+    const upcoming = (q: any) =>
+      q.neq("status", "cancelled").gte("start_at", nowIso).order("start_at", { ascending: true });
+
+    const [hostedRes, joinedIdsRes, latestShareRes] = await Promise.all([
+      upcoming(
+        supabase.from("sessions").select("id, slug, title, start_at").eq("host_id", userId),
+      ).limit(1),
+      supabase
+        .from("session_participants")
+        .select("session_id")
+        .eq("user_id", userId)
+        .in("status", ["joined", "attended"])
+        .limit(200),
+      supabase
+        .from("player_shares")
+        .select("token, session_id, mood, created_at, sessions(slug, title)")
+        .eq("sharer_user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    if (latestShareRes.error) throwFriendlyDataError("player_shares", latestShareRes.error);
+
+    const joinedIds = (joinedIdsRes.data ?? []).map((r: any) => r.session_id).filter(Boolean);
+    let joinedRow: any = null;
+    if (joinedIds.length) {
+      const { data } = await upcoming(
+        supabase.from("sessions").select("id, slug, title, start_at").in("id", joinedIds),
+      ).limit(1);
+      joinedRow = Array.isArray(data) ? (data[0] ?? null) : data;
+    }
+
+    const hostedRow = Array.isArray(hostedRes.data) ? (hostedRes.data[0] ?? null) : hostedRes.data;
+    const toUpcoming = (r: any) =>
+      r ? { sessionId: r.id, slug: r.slug ?? null, title: r.title ?? null, startAt: r.start_at ?? null } : null;
+
+    // Whether the user has already shared whichever upcoming session wins —
+    // the token only exists if they have. We never create one here: recording
+    // a share awards XP, and inventing that would fabricate activity.
+    const candidateIds = [hostedRow?.id, joinedRow?.id].filter(Boolean);
+    const tokenBySession = new Map<string, string>();
+    if (candidateIds.length) {
+      const { data: shares } = await supabase
+        .from("player_shares")
+        .select("token, session_id, created_at")
+        .eq("sharer_user_id", userId)
+        .in("session_id", candidateIds)
+        .order("created_at", { ascending: false });
+      for (const row of shares ?? []) {
+        if (!tokenBySession.has(row.session_id)) tokenBySession.set(row.session_id, row.token);
+      }
+    }
+
+    const ls = latestShareRes.data as any;
+    return pickReferralTarget({
+      hosted: toUpcoming(hostedRow),
+      joined: toUpcoming(joinedRow),
+      tokenForUpcoming: (id) => tokenBySession.get(id) ?? null,
+      latestShare: ls
+        ? {
+            token: ls.token,
+            sessionId: ls.session_id,
+            slug: ls.sessions?.slug ?? null,
+            title: ls.sessions?.title ?? null,
+            mood: ls.mood ?? null,
+          }
+        : null,
+    });
   });
 
 // ─────────────────────────────────────────────────────────────────────────

@@ -2816,7 +2816,11 @@ function CommunityBuilderSection({
   const copyLink = async () => {
     const d = latestLinkQ.data;
     if (!d?.token || !d?.sessionId) {
-      toast.error("Share a session first to generate your invite link");
+      toast.error(
+        d?.needsShare
+          ? "Share this session once to activate your invite link"
+          : "Share a session first to generate your invite link",
+      );
       return;
     }
     const base = buildSessionShareUrl({
@@ -2910,23 +2914,46 @@ function CommunityBuilderSection({
             <div className="relative mt-3 flex items-center gap-2 rounded-xl border border-border bg-background/40 p-2.5">
               <Share2 className="h-3.5 w-3.5 text-emerald-glow" />
               <div className="min-w-0 flex-1">
-                <p className="text-[9px] uppercase tracking-[0.22em] text-mist">Your invite link</p>
+                {/* Name the session the link points at. Without it there was no
+                    way to notice the link was still aimed at a finished game. */}
+                <p className="truncate text-[9px] uppercase tracking-[0.22em] text-mist">
+                  {latestLinkQ.data?.title
+                    ? `Invite link · ${latestLinkQ.data.title}`
+                    : "Your invite link"}
+                </p>
                 <p className="truncate font-mono text-[11px] text-pearl">
                   {latestLinkQ.isLoading
                     ? "Loading…"
                     : latestLinkQ.data?.token
                       ? `${buildSessionShareUrl({ id: latestLinkQ.data.sessionId, slug: (latestLinkQ.data as any).slug ?? null })}?r=${encodeURIComponent(latestLinkQ.data.token)}`
-                      : "— share a session to generate one —"}
+                      : latestLinkQ.data?.needsShare
+                        ? "— share this session once to activate your link —"
+                        : "— share a session to generate one —"}
                 </p>
+                {latestLinkQ.data?.source === "past_share" ? (
+                  <p className="mt-0.5 truncate text-[9px] text-mist">
+                    Past session — host or join one and share it to refresh this.
+                  </p>
+                ) : null}
               </div>
-              <button
-                onClick={copyLink}
-                disabled={!latestLinkQ.data?.token}
-                className="grid h-8 w-8 place-items-center rounded-lg border border-emerald-core/40 bg-emerald-core/10 text-emerald-glow transition hover:bg-emerald-core/20 disabled:opacity-40"
-                aria-label="Copy invite link"
-              >
-                {copied ? <CheckIcon className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              </button>
+              {latestLinkQ.data?.needsShare && latestLinkQ.data?.sessionId ? (
+                <Link
+                  to="/sessions/$sessionId"
+                  params={{ sessionId: latestLinkQ.data.sessionId }}
+                  className="shrink-0 rounded-lg border border-emerald-core/40 bg-emerald-core/10 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-glow"
+                >
+                  Share it
+                </Link>
+              ) : (
+                <button
+                  onClick={copyLink}
+                  disabled={!latestLinkQ.data?.token}
+                  className="grid h-8 w-8 place-items-center rounded-lg border border-emerald-core/40 bg-emerald-core/10 text-emerald-glow transition hover:bg-emerald-core/20 disabled:opacity-40"
+                  aria-label="Copy invite link"
+                >
+                  {copied ? <CheckIcon className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                </button>
+              )}
             </div>
           )}
 
