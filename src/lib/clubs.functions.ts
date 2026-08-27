@@ -267,6 +267,22 @@ export const listMyClubs = createServerFn({ method: "GET" })
     return attachDivisions(supabase, rows);
   });
 
+/**
+ * Browse clubs you could join.
+ *
+ * This read from `club_members` filtered to the caller — the same query as
+ * `listMyClubs` — so despite its name, its filters and its call site, it only
+ * ever returned clubs you had ALREADY joined. Searching for a club you were not
+ * in returned nothing, which means club discovery did not exist anywhere in the
+ * app. The owner saw 113 clubs only because he created them all and the
+ * `trg_clubs_after_insert` trigger makes the creator a member; every other user
+ * opened the Clubs tab to an empty list.
+ *
+ * It now queries `clubs` directly, and excludes directory pages: those ~113 rows
+ * are indexable landing pages for well-known clubs, not communities anyone can
+ * join. Their pages keep serving — only the in-app browse list changes, because
+ * a user opening this tab is looking for somewhere to actually play.
+ */
 export const listClubs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
@@ -276,34 +292,56 @@ export const listClubs = createServerFn({ method: "GET" })
         sport_id: z.string().uuid().optional(),
         region: z.string().max(80).optional(),
         city: z.string().max(80).optional(),
+        /** "community" (default) is joinable clubs; "directory" is the SEO index. */
+        kind: z.enum(["community", "directory", "all"]).optional(),
       })
       .parse(d ?? {}),
   )
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-    const { data: memberships, error } = await supabase
-      .from("club_members")
-      .select(`club:clubs(${CLUB_LIST_COLUMNS})`)
-      .eq("user_id", userId)
-      .order("joined_at", { ascending: false })
-      .limit(60);
-    if (error) throw new Error(error.message);
-    let rows = (memberships ?? []).map((m) => m.club).filter(Boolean) as any[];
-    if (data.search) {
-      const needle = data.search.toLowerCase();
-      rows = rows.filter((club) =>
-        String(club.name ?? "")
-          .toLowerCase()
-          .includes(needle),
-      );
+    const { supabase } = context;
+    let q = supabase
+      .from("clubs")
+      .select(CLUB_LIST_COLUMNS)
+      .eq("is_public", true)
+      .eq("suspended", false);
+
+    const kind = data.kind ?? "community";
+    if (kind !== "all") {
+      // Rows written before the listing_kind migration are NULL. A NULL is a
+      // pre-existing seed row, so it belongs with "directory" — treating it as
+      // community would put the 113 SEO pages straight back into the tab.
+      // Cast: `listing_kind` ships in migration 20260828140000 and the generated
+      // types are produced from the live schema, so it is not in them until the
+      // owner applies it. The 42703 fallback below covers that window.
+      if (kind === "community") q = (q as any).eq("listing_kind", "community");
+      else q = (q as any).or("listing_kind.eq.directory,listing_kind.is.null");
     }
-    if (data.sport_id) rows = rows.filter((club) => club.sport_id === data.sport_id);
-    if (data.region) rows = rows.filter((club) => club.region === data.region);
-    if (data.city) rows = rows.filter((club) => club.city === data.city);
-    const sorted = rows
-      .sort((a, b) => Number(b.member_count ?? 0) - Number(a.member_count ?? 0))
-      .slice(0, 60);
-    return attachDivisions(supabase, sorted);
+
+    if (data.search) q = q.ilike("name", `%${data.search}%`);
+    if (data.sport_id) q = q.eq("sport_id", data.sport_id);
+    if (data.region) q = q.eq("region", data.region);
+    if (data.city) q = q.ilike("city", data.city);
+
+    const { data: rows, error } = await q
+      .order("member_count", { ascending: false })
+      .limit(60);
+    if (error) {
+      // Before the migration lands, `listing_kind` does not exist and the whole
+      // query is rejected (42703). Fall back to an unfiltered browse rather
+      // than showing the user an error — discovery still beats nothing.
+      if ((error as any).code === "42703") {
+        const { data: fallback } = await supabase
+          .from("clubs")
+          .select(CLUB_LIST_COLUMNS)
+          .eq("is_public", true)
+          .eq("suspended", false)
+          .order("member_count", { ascending: false })
+          .limit(60);
+        return attachDivisions(supabase, (fallback ?? []) as any[]);
+      }
+      throw new Error(error.message);
+    }
+    return attachDivisions(supabase, (rows ?? []) as any[]);
   });
 
 export const getClubDetail = createServerFn({ method: "GET" })
