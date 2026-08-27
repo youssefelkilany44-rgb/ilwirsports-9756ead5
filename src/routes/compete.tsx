@@ -266,9 +266,9 @@ function CompetePage() {
           )}
         </div>
 
-        {/* Compete has three formats and two kinds of organizer, and stated
-            neither. Anyone without the organizer capability simply saw the
-            create buttons vanish, with nothing to explain why. */}
+        {/* Without the organizer capability the create controls simply vanish,
+            with nothing to say who does make these. Renders only in that case —
+            "how a season works" is already <LeagueSeasonExplainer /> below. */}
         <CompeteGuide canOrganize={canOrganize} />
 
         {/* ── PERSONAL CARDS ── */}

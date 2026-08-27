@@ -242,6 +242,13 @@
  * so the whole app reads on a true white canvas.
  * ============================================================ */
 .light {
+  /* Deep antique gold for TEXT only — the bright brand gold is unreadable on
+     a pearl canvas. See the .text-gold rule below for why this is scoped. */
+  --gold-ink: oklch(0.5 0.13 72);
+  /* Same problem, same shape: --emerald-glow measures 1.55:1 on the Day
+     canvas. This one measures 4.63:1 there and 5.44:1 on a card. */
+  --emerald-ink: oklch(0.5 0.13 156);
+
   /* Surfaces */
   --onyx: oklch(0.935 0.012 205); /* cool pearl page canvas */
   --obsidian: oklch(0.99 0.004 205); /* crisp elevated cards */
@@ -360,6 +367,121 @@
   border-color: var(--border) !important;
   --tw-ring-color: var(--border) !important;
 }
+/*
+ * Gold as TEXT in Day mode.
+ *
+ * --gold is oklch(0.78 0.12 82) — a bright metallic that is beautiful on
+ * obsidian and nearly invisible on the pearl canvas: measured 1.68:1 against
+ * --onyx and 1.98:1 against a card, where AA wants 4.5:1. It is used as
+ * `text-gold` in 226 files, so in Day mode every eyebrow, date and label set
+ * in gold was washing out — the "light mode, cannot read it" report.
+ *
+ * Only the TEXT role is darkened. Gold borders, fills and gradients keep the
+ * bright token, because there the brand colour sits against its own tint and
+ * is doing a decorative job rather than carrying words.
+ *
+ * --gold-ink measures 5.12:1 on the canvas and 6.02:1 on a card, which leaves
+ * headroom for the /70 and /80 opacity variants to still clear AA.
+ */
+.light body :where(.text-gold, [class*="text-gold/"], .text-gold-soft, [class*="text-gold-soft/"]) {
+  color: var(--gold-ink) !important;
+}
+
+/* Emerald as TEXT in Day mode — 1.55:1 on the canvas before this. */
+.light
+  body
+  :where(
+    .text-emerald-glow, [class*="text-emerald-glow/"],
+    .text-emerald-core, [class*="text-emerald-core/"]
+  ) {
+  color: var(--emerald-ink) !important;
+}
+
+/*
+ * `text-onyx` means "dark ink on a bright surface" — it is what sits on the
+ * gold gradient chips ("Go Pro", "All"). But Day mode redefines --onyx from
+ * near-black to the pearl page canvas, so every one of those labels inverted
+ * to near-white on mid-gold: measured 1.12:1, effectively invisible. 223 uses
+ * across 99 files. Pinning them to the foreground ink restores 6.11:1 on the
+ * gold chip, and it is the colour the author meant in the first place.
+ */
+.light
+  body
+  :where(
+    .text-onyx, [class*="text-onyx/"],
+    .text-obsidian, [class*="text-obsidian/"]
+  ) {
+  color: var(--foreground) !important;
+}
+
+/*
+ * Light-end Tailwind palette text in Day mode.
+ *
+ * The 200-400 shades are built to sit on a dark surface. There are 2,647 uses
+ * of them as TEXT across the app -- text-emerald-200 alone appears 1,142 times,
+ * mostly in the admin console -- and Day mode flips the surfaces underneath
+ * them to a light card without touching the text. Measured result: the five
+ * Pillar labels on /store read 1.41-1.87:1 where AA wants 4.5:1.
+ *
+ * This is the same defect the zinc/slate rules above already fix, never
+ * extended to the coloured hues. Each hue keeps its identity and moves to a
+ * matched ink at L=0.5 C=0.13, which measures ~4.6:1 on the page canvas and
+ * ~5.4:1 on a card -- verified for gold and emerald against the real render.
+ *
+ * Only the light end is touched, so text-emerald-700 and friends stay put.
+ */
+.light body :where([class*="text-red-200"], [class*="text-red-300"], [class*="text-red-400"]) {
+  color: oklch(0.5 0.13 27) !important;
+}
+.light body :where([class*="text-orange-200"], [class*="text-orange-300"], [class*="text-orange-400"]) {
+  color: oklch(0.5 0.13 55) !important;
+}
+.light body :where([class*="text-amber-200"], [class*="text-amber-300"], [class*="text-amber-400"]) {
+  color: oklch(0.5 0.13 75) !important;
+}
+.light body :where([class*="text-yellow-200"], [class*="text-yellow-300"], [class*="text-yellow-400"]) {
+  color: oklch(0.5 0.13 100) !important;
+}
+.light body :where([class*="text-lime-200"], [class*="text-lime-300"], [class*="text-lime-400"]) {
+  color: oklch(0.5 0.13 125) !important;
+}
+.light body :where([class*="text-green-200"], [class*="text-green-300"], [class*="text-green-400"]) {
+  color: oklch(0.5 0.13 145) !important;
+}
+.light body :where([class*="text-emerald-200"], [class*="text-emerald-300"], [class*="text-emerald-400"]) {
+  color: oklch(0.5 0.13 156) !important;
+}
+.light body :where([class*="text-teal-200"], [class*="text-teal-300"], [class*="text-teal-400"]) {
+  color: oklch(0.5 0.13 185) !important;
+}
+.light body :where([class*="text-cyan-200"], [class*="text-cyan-300"], [class*="text-cyan-400"]) {
+  color: oklch(0.5 0.13 215) !important;
+}
+.light body :where([class*="text-sky-200"], [class*="text-sky-300"], [class*="text-sky-400"]) {
+  color: oklch(0.5 0.13 230) !important;
+}
+.light body :where([class*="text-blue-200"], [class*="text-blue-300"], [class*="text-blue-400"]) {
+  color: oklch(0.5 0.13 255) !important;
+}
+.light body :where([class*="text-indigo-200"], [class*="text-indigo-300"], [class*="text-indigo-400"]) {
+  color: oklch(0.5 0.13 275) !important;
+}
+.light body :where([class*="text-violet-200"], [class*="text-violet-300"], [class*="text-violet-400"]) {
+  color: oklch(0.5 0.13 295) !important;
+}
+.light body :where([class*="text-purple-200"], [class*="text-purple-300"], [class*="text-purple-400"]) {
+  color: oklch(0.5 0.13 300) !important;
+}
+.light body :where([class*="text-fuchsia-200"], [class*="text-fuchsia-300"], [class*="text-fuchsia-400"]) {
+  color: oklch(0.5 0.13 330) !important;
+}
+.light body :where([class*="text-pink-200"], [class*="text-pink-300"], [class*="text-pink-400"]) {
+  color: oklch(0.5 0.13 350) !important;
+}
+.light body :where([class*="text-rose-200"], [class*="text-rose-300"], [class*="text-rose-400"]) {
+  color: oklch(0.5 0.13 15) !important;
+}
+
 .light body :where(.shadow-card, .shadow-premium, [class*="shadow-"]) {
   --tw-shadow-color: oklch(0.18 0.02 220 / 0.2);
 }
