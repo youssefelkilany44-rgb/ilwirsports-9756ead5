@@ -1026,7 +1026,12 @@ export const refreshVenueSignalsFn = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
-    const { data, error } = await supabase.rpc("refresh_venue_signals");
+    // Service role: `refresh_venue_signals` is in the service-role-only grant
+    // list from migration 20260704045941, so the caller's own client gets
+    // "permission denied for function refresh_venue_signals" and the admin
+    // Venue Signals refresh button does nothing. Admin is asserted above.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.rpc("refresh_venue_signals");
     if (error) {
       console.error("[refreshVenueSignalsFn]", error);
       throw new Error(error.message ?? "Refresh failed");

@@ -5,6 +5,22 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fetchProfilesByIds, sortByProfileCompleteness } from "@/lib/profile-cache.server";
 import { postPaymentNotice } from "@/lib/payments-notice.server";
 
+/**
+ * Re-check the caller is an admin against `user_roles` before any service-role
+ * read. Mirrors `assertAdmin` in the admin-* modules: the role is verified
+ * server-side rather than trusted from the client session.
+ */
+async function assertVerificationAdmin(userId: string): Promise<void> {
+  const { data, error } = await supabaseAdmin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  if (!(data ?? []).some((r: any) => r.role === "admin")) {
+    throw new Error("Admin access required");
+  }
+}
+
 /** Returns the current user's payment row for a session (or null). */
 export const getMyPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -1286,21 +1302,34 @@ export const markPaymentReviewed = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Admin: aggregated verification stats for the monitoring dashboard. */
+/**
+ * Admin: aggregated verification stats for the monitoring dashboard.
+ *
+ * `verification_stats` is a SECURITY DEFINER function whose EXECUTE grant was
+ * revoked from `authenticated` in migration 20260704045941 (it moved into the
+ * service-role-only list). This handler kept calling it with the caller's own
+ * client, so the admin Payments Health page died with
+ * "permission denied for function verification_stats" for every admin.
+ *
+ * It runs through `supabaseAdmin` now, which means the admin check that was
+ * never here has to exist: without it, service-role reads would hand
+ * verification_events — payment ids, session ids, fraud flags — to any signed-in
+ * user. Gate first, then elevate.
+ */
 export const getVerificationStats = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { hours?: number }) =>
     z.object({ hours: z.number().int().min(1).max(720).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase } = context as any;
+    await assertVerificationAdmin((context as any).userId);
     const hours = data.hours ?? 24;
     const since = new Date(Date.now() - hours * 3600_000).toISOString();
-    const { data: rows, error } = await supabase.rpc("verification_stats", {
+    const { data: rows, error } = await supabaseAdmin.rpc("verification_stats", {
       _since: since,
     });
     if (error) throw new Error(error.message);
-    const { data: recent } = await supabase
+    const { data: recent } = await supabaseAdmin
       .from("verification_events")
       .select("id, kind, severity, message, created_at, session_id, payment_id")
       .gte("created_at", since)

@@ -43,19 +43,19 @@ export const evaluateVerificationAlerts = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase } = context as any;
 
-    // Only admins / admins may run alert evaluation.
+    // Admin only. (This was two identical has_role("admin") calls assigned to
+    // `isAdmin` and `isSuper`; one call decides it.)
     const { data: isAdmin } = await supabase.rpc("has_role", {
       _user_id: (context as any).userId,
       _role: "admin",
     });
-    const { data: isSuper } = await supabase.rpc("has_role", {
-      _user_id: (context as any).userId,
-      _role: "admin",
-    });
-    if (!isAdmin && !isSuper) throw new Error("Admin only");
+    if (!isAdmin) throw new Error("Admin only");
 
     const since = new Date(Date.now() - ALERT_RULES.windowHours * 3600_000).toISOString();
-    const { data: rows } = await supabase.rpc("verification_stats", {
+    // Service-role: EXECUTE on verification_stats was revoked from
+    // `authenticated` in 20260704045941, so the caller's own client gets
+    // "permission denied for function verification_stats". Admin is checked above.
+    const { data: rows } = await supabaseAdmin.rpc("verification_stats", {
       _since: since,
     });
     const stats: Bucket[] = (rows ?? []) as Bucket[];
