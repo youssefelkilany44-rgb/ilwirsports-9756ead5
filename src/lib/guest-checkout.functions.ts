@@ -17,6 +17,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
+import { stampOrderPaymentMode } from "@/lib/payment-mode";
 import { resolveShippingRegion } from "@/lib/store-shipping";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -153,6 +154,10 @@ export const createGuestOrder = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (oErr) throw new Error(oErr.message);
+
+    // Record whether this is real money or a sandbox test, so the admin can
+    // tell a customer order from a QA one. Best-effort: never blocks checkout.
+    await stampOrderPaymentMode(supabaseAdmin, order.id);
 
     const rows = data.items.map((line) => {
       const v = vById.get(line.variant_id);

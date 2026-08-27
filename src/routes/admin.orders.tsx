@@ -4,7 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { listOrders, updateOrderStatus } from "@/lib/admin.functions";
-import { nextOrderAction, canCancelOrder } from "@/lib/order-status-flow";
+import { PaymentModeBadge } from "@/components/admin/PaymentModeBadge";
+import { nextOrderAction, canCancelOrder, orderWaitingReason } from "@/lib/order-status-flow";
 import { filterOrders } from "@/lib/order-search";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight, Search } from "lucide-react";
@@ -206,6 +207,7 @@ function OrdersPage() {
                     >
                       {o.status}
                     </span>
+                    <PaymentModeBadge order={o} />
                   </div>
                   <p className="mt-1 text-xs text-emerald-200/40">
                     {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
@@ -269,6 +271,11 @@ function OrdersPage() {
                       )}
                       {action.label}
                     </button>
+                  )}
+                  {!action && orderWaitingReason(o.status) && (
+                    <p className="max-w-xs text-right text-[11px] leading-snug text-emerald-200/50">
+                      {orderWaitingReason(o.status)}
+                    </p>
                   )}
                   {canCancelOrder(o.status) && (
                     <button

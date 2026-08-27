@@ -7,6 +7,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { resolveShippingRegion } from "@/lib/store-shipping";
 import { hasPerk } from "@/lib/membership-perks";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
+import { stampOrderPaymentMode } from "@/lib/payment-mode";
 
 const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
 function resolveAppOrigin(): string {
@@ -475,6 +476,10 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (orderErr) throw new Error(orderErr.message);
+
+    // Record whether this is real money or a sandbox test, so the admin can
+    // tell a customer order from a QA one. Best-effort: never blocks checkout.
+    await stampOrderPaymentMode(supabase, order.id);
 
     // Insert order items
     const rows = items.map((it: any) => ({
