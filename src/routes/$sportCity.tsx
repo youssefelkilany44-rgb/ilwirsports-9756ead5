@@ -5,10 +5,16 @@
  * /padel-mont-kiara, /pickleball-shah-alam — scaling to 50+ combos
  * without hand-coded route files.
  *
- * Static city pages (e.g. futsal-kuala-lumpur.tsx) take precedence; this
- * route picks up everything else that parses to a known sport-city pair.
- * Unknown slugs throw notFound() so we don't pollute search with empty
- * shells.
+ * Static city pages (e.g. futsal-kuala-lumpur.tsx) take precedence, and
+ * unknown slugs throw notFound() so we don't pollute search with empty shells.
+ *
+ * ⚠️ In practice this route is currently SHADOWED. `/$locale` is also a single
+ * dynamic segment at the root and wins the match, so a slug without a static
+ * file (e.g. /padel-kuala-lumpur) never reaches this loader. The canonical
+ * hub URLs that are actually generated and listed in sitemap-sports.xml are
+ * the nested `/sports/<sport>/<city>` form, so nothing is missing from search
+ * — but do not add a sport-city combo here and expect it to serve. Add a
+ * static route file, or use the /sports/ hub.
  */
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
