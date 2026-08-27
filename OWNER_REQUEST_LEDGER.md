@@ -58,7 +58,7 @@ Nothing is `LIVE` until the owner Publishes. A push is not a release.
 
 | # | Request | Status | Note |
 |---|---|---|---|
-| F1 | No errors on a real order | TODO | Re-verify end to end before keys change. |
+| F1 | No errors on a real order | WIP `HITPAY` | Found + fixed a live/sandbox mismatch: flex-league entry could charge the LIVE host and report "sandbox". All four surfaces now resolve mode through one helper. |
 | F2 | Successful payment shows an accepted state, fast and responsive | TODO | |
 | F3 | Swap HitPay live keys | OWNER | Keep sandbox until the owner does this. |
 
