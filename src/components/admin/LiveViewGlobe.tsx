@@ -316,6 +316,20 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
               />
             </Suspense>
           )}
+
+          {/* A globe with no points looks broken rather than empty. Say which
+              it is, and show how many users we could not place — that number
+              is the actionable one. */}
+          {!geoQ.isLoading && mounted && cities.length === 0 ? (
+            <div className="pointer-events-none absolute inset-x-0 bottom-6 mx-auto max-w-sm rounded-xl border border-amber-400/25 bg-black/70 p-3 text-center backdrop-blur-sm">
+              <p className="text-xs font-semibold text-amber-100">No mappable cities yet</p>
+              <p className="mt-1 text-[11px] text-amber-200/75">
+                {geoQ.data?.totals?.unmapped
+                  ? `${geoQ.data.totals.unmapped} user${geoQ.data.totals.unmapped === 1 ? "" : "s"} have a city we can't place.`
+                  : "No user has set a city yet."}
+              </p>
+            </div>
+          ) : null}
         </div>
 
         <LiveEventTicker

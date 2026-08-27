@@ -17,6 +17,53 @@ const RAW: Record<string, CityCoord> = {
   kuching: { lat: 1.5533, lng: 110.3592, country: "Malaysia" },
   "kota kinabalu": { lat: 5.978, lng: 116.0753, country: "Malaysia" },
   melaka: { lat: 2.1896, lng: 102.2501, country: "Malaysia" },
+  // -- Malaysia -----------------------------------------------------------
+  // The home market, mapped at town level rather than just state capitals.
+  // Klang Valley especially: people write the suburb they play in, and an
+  // unmapped city is simply invisible on the globe.
+  puchong: { lat: 3.0198, lng: 101.6169, country: "Malaysia" },
+  cheras: { lat: 3.1073, lng: 101.7443, country: "Malaysia" },
+  ampang: { lat: 3.1488, lng: 101.7621, country: "Malaysia" },
+  kajang: { lat: 2.9927, lng: 101.7909, country: "Malaysia" },
+  bangi: { lat: 2.9431, lng: 101.7757, country: "Malaysia" },
+  cyberjaya: { lat: 2.9213, lng: 101.6559, country: "Malaysia" },
+  putrajaya: { lat: 2.9264, lng: 101.6964, country: "Malaysia" },
+  klang: { lat: 3.0449, lng: 101.4455, country: "Malaysia" },
+  "seri kembangan": { lat: 3.0246, lng: 101.7079, country: "Malaysia" },
+  "sungai buloh": { lat: 3.2065, lng: 101.5776, country: "Malaysia" },
+  rawang: { lat: 3.3213, lng: 101.5769, country: "Malaysia" },
+  semenyih: { lat: 2.9535, lng: 101.8434, country: "Malaysia" },
+  sepang: { lat: 2.6906, lng: 101.7513, country: "Malaysia" },
+  nilai: { lat: 2.8148, lng: 101.7982, country: "Malaysia" },
+  "mont kiara": { lat: 3.1725, lng: 101.6509, country: "Malaysia" },
+  bangsar: { lat: 3.1319, lng: 101.6707, country: "Malaysia" },
+  damansara: { lat: 3.1478, lng: 101.6295, country: "Malaysia" },
+  "kota damansara": { lat: 3.1512, lng: 101.5893, country: "Malaysia" },
+  setapak: { lat: 3.1966, lng: 101.7192, country: "Malaysia" },
+  sentul: { lat: 3.1836, lng: 101.6889, country: "Malaysia" },
+  "wangsa maju": { lat: 3.2053, lng: 101.7371, country: "Malaysia" },
+  "bukit jalil": { lat: 3.0578, lng: 101.6913, country: "Malaysia" },
+  "sri petaling": { lat: 3.0672, lng: 101.6928, country: "Malaysia" },
+  seremban: { lat: 2.7297, lng: 101.9381, country: "Malaysia" },
+  kuantan: { lat: 3.8077, lng: 103.326, country: "Malaysia" },
+  "kota bharu": { lat: 6.1254, lng: 102.2381, country: "Malaysia" },
+  "kuala terengganu": { lat: 5.3302, lng: 103.1408, country: "Malaysia" },
+  "alor setar": { lat: 6.1264, lng: 100.3673, country: "Malaysia" },
+  kangar: { lat: 6.4414, lng: 100.1986, country: "Malaysia" },
+  taiping: { lat: 4.8501, lng: 100.7382, country: "Malaysia" },
+  butterworth: { lat: 5.3991, lng: 100.3638, country: "Malaysia" },
+  "bukit mertajam": { lat: 5.3639, lng: 100.4667, country: "Malaysia" },
+  "bayan lepas": { lat: 5.2945, lng: 100.2653, country: "Malaysia" },
+  "iskandar puteri": { lat: 1.4256, lng: 103.6294, country: "Malaysia" },
+  "batu pahat": { lat: 1.8548, lng: 102.9325, country: "Malaysia" },
+  muar: { lat: 2.0442, lng: 102.5689, country: "Malaysia" },
+  kluang: { lat: 2.0251, lng: 103.3185, country: "Malaysia" },
+  miri: { lat: 4.3995, lng: 113.9914, country: "Malaysia" },
+  sibu: { lat: 2.287, lng: 111.8309, country: "Malaysia" },
+  bintulu: { lat: 3.1711, lng: 113.0417, country: "Malaysia" },
+  sandakan: { lat: 5.8402, lng: 118.1179, country: "Malaysia" },
+  tawau: { lat: 4.2448, lng: 117.891, country: "Malaysia" },
+  labuan: { lat: 5.2831, lng: 115.2308, country: "Malaysia" },
   singapore: { lat: 1.3521, lng: 103.8198, country: "Singapore" },
   jakarta: { lat: -6.2088, lng: 106.8456, country: "Indonesia" },
   bandung: { lat: -6.9175, lng: 107.6191, country: "Indonesia" },
@@ -77,10 +124,103 @@ const RAW: Record<string, CityCoord> = {
   "cape town": { lat: -33.9249, lng: 18.4241, country: "South Africa" },
 };
 
+/**
+ * How people actually type where they live. Each of these was a user who
+ * silently did not appear on the globe.
+ */
+const ALIASES: Record<string, string> = {
+  kl: "kuala lumpur",
+  kualalumpur: "kuala lumpur",
+  "k l": "kuala lumpur",
+  "wp kuala lumpur": "kuala lumpur",
+  "federal territory of kuala lumpur": "kuala lumpur",
+  "kuala lumpur city centre": "kuala lumpur",
+  klcc: "kuala lumpur",
+  ttdi: "kuala lumpur",
+  oug: "kuala lumpur",
+  kepong: "kuala lumpur",
+  pj: "petaling jaya",
+  jb: "johor bahru",
+  "johor baru": "johor bahru",
+  "johor bharu": "johor bahru",
+  kk: "kota kinabalu",
+  kb: "kota bharu",
+  "kota baru": "kota bharu",
+  "kota bahru": "kota bharu",
+  "pulau pinang": "penang",
+  "penang island": "penang",
+  georgetown: "george town",
+  malacca: "melaka",
+  "melaka city": "melaka",
+  usj: "subang jaya",
+  sunway: "subang jaya",
+  "bandar sunway": "subang jaya",
+  nyc: "new york",
+  "new york city": "new york",
+  la: "los angeles",
+  sf: "san francisco",
+  hk: "hong kong",
+  "ho chi minh": "ho chi minh city",
+  saigon: "ho chi minh city",
+  bombay: "mumbai",
+  bengaluru: "bangalore",
+  makkah: "mecca",
+  madinah: "medina",
+};
+
+/** Administrative tails people append that carry no positional information. */
+const DROP_TAIL =
+  /(,|\s)+(malaysia|my|selangor|perak|johor|pahang|kedah|kelantan|terengganu|perlis|sabah|sarawak|negeri sembilan|wilayah persekutuan|wp|federal territory)\s*$/;
+
+export function normalizeCity(raw: string): string {
+  let v = raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[._']/g, "")
+    .replace(/[-\/]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  // Repeat: "Bangi, Selangor, Malaysia" has two tails to strip.
+  for (let i = 0; i < 3; i++) {
+    const next = v.replace(DROP_TAIL, "").trim();
+    if (next === v) break;
+    v = next;
+  }
+  return v.replace(/,+$/, "").trim();
+}
+
+/**
+ * Resolve a free-text city to coordinates.
+ *
+ * This was `RAW[name.trim().toLowerCase()]` — exact equality against the
+ * table. In a Malaysia-first app that meant "KL", "Kuala Lumpur, Malaysia",
+ * "Petaling Jaya, Selangor" and every Klang Valley suburb resolved to nothing
+ * and vanished from the admin globe, which is why it read as empty.
+ *
+ * Order: exact -> normalized -> alias -> most specific comma segment.
+ * Anything still unresolved returns null and is counted as "unmapped", which
+ * the admin sees as a real number rather than a silent omission.
+ */
 export function lookupCity(name: string | null | undefined): CityCoord | null {
   if (!name) return null;
-  const key = name.trim().toLowerCase();
-  return RAW[key] ?? null;
+
+  const exact = RAW[name.trim().toLowerCase()];
+  if (exact) return exact;
+
+  const norm = normalizeCity(name);
+  if (!norm) return null;
+  if (RAW[norm]) return RAW[norm];
+  const aliased = ALIASES[norm];
+  if (aliased && RAW[aliased]) return RAW[aliased];
+
+  // "Bangsar, Kuala Lumpur" — the first segment is the most specific.
+  for (const seg of name.split(",").map(normalizeCity).filter(Boolean)) {
+    if (RAW[seg]) return RAW[seg];
+    const a = ALIASES[seg];
+    if (a && RAW[a]) return RAW[a];
+  }
+  return null;
 }
 
 export const CITY_INDEX = RAW;
