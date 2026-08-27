@@ -218,10 +218,27 @@ export const toggleFollow = createServerFn({ method: "POST" })
     return { is_following: false };
   });
 
-export const heartbeatPresence = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase, userId: viewerId } = context as any;
+// Presence heartbeat is best-effort telemetry: it must NEVER throw a 401
+// Response (that surfaces as "[object Response]" + blank screen when the
+// session is stale/expired). So it authenticates itself and fails soft.
+export const heartbeatPresence = createServerFn({ method: "POST" }).handler(async () => {
+  try {
+    const SUPABASE_URL = process.env.SUPABASE_URL;
+    const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return { ok: false as const, at: null };
+
+    const authHeader = getRequestHeader("authorization");
+    const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    if (!token) return { ok: false as const, at: null };
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
+    const { data: claimsData } = await supabase.auth.getClaims(token);
+    const viewerId = claimsData?.claims?.sub;
+    if (!viewerId) return { ok: false as const, at: null };
+
     const now = new Date().toISOString();
     // user_presence has own-row INSERT/UPDATE policies scoped to auth.uid(),
     // so the RLS-scoped user client is sufficient (no service role needed).
@@ -231,9 +248,13 @@ export const heartbeatPresence = createServerFn({ method: "POST" })
         { user_id: viewerId, last_seen_at: now, status: "online", updated_at: now },
         { onConflict: "user_id" },
       );
-    if (error) throw new Error(error.message);
-    return { ok: true, at: now };
-  });
+    if (error) return { ok: false as const, at: null };
+    return { ok: true as const, at: now };
+  } catch {
+    return { ok: false as const, at: null };
+  }
+});
+
 
 export type FriendListEntry = {
   id: string;
