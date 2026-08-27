@@ -48,6 +48,83 @@ export const ProductArticleOutput = z.object({
 });
 export type ProductArticleDraft = z.infer<typeof ProductArticleOutput>;
 
+/**
+ * Trim `text` to at most `max` characters, cutting on a word boundary.
+ *
+ * Used to salvage model output rather than reject it. Cuts at the last space
+ * inside the budget so a meta description never ends mid-word; falls back to a
+ * hard slice when a single token is longer than the budget. Trailing
+ * whitespace and dangling punctuation (", ; : - ...") are stripped so the
+ * result reads as a finished phrase.
+ */
+export function clampText(text: string, max: number): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  // Only honour the word boundary if it keeps a useful amount of the text;
+  // a space at position 3 of a 160-char budget is worse than a hard cut.
+  const body = lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut;
+  return body.replace(/[\s,;:\-–—.]+$/u, "");
+}
+
+/**
+ * Normalise a raw AI response into something `ProductArticleOutput` accepts.
+ *
+ * The prompt asks for "≤155 chars" and the schema enforced `.max(160)`, so any
+ * time Gemini overshot by a few characters `ProductArticleOutput.parse` threw a
+ * raw ZodError and the admin Products page died with
+ * `[{"code":"too_big","maximum":160,...,"path":["meta_description"]}]`.
+ * Discarding a 1,000-word article over five characters is the wrong trade:
+ * length limits are ours to enforce, not the model's to get right.
+ *
+ * Length overruns and a malformed slug are repaired here. Genuinely unusable
+ * output — a missing title, a body far under length, fewer than three FAQ
+ * entries — still fails validation, because there is nothing to salvage.
+ */
+export function coerceProductArticle(raw: unknown): unknown {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const r = { ...(raw as Record<string, unknown>) };
+
+  const clampField = (key: string, max: number) => {
+    if (typeof r[key] === "string") r[key] = clampText(r[key] as string, max);
+  };
+  clampField("title", 120);
+  clampField("excerpt", 280);
+  clampField("seo_title", 60);
+  clampField("meta_description", 160);
+
+  // A slug with spaces, capitals or punctuation fails the regex outright.
+  // Re-derive it from the model's own slug, then the title.
+  const slugSource =
+    typeof r.slug === "string" && r.slug.trim()
+      ? (r.slug as string)
+      : typeof r.title === "string"
+        ? (r.title as string)
+        : "";
+  const slug = slugifyProductArticle(slugSource);
+  if (slug) r.slug = slug;
+
+  if (Array.isArray(r.faq)) {
+    r.faq = (r.faq as unknown[]).slice(0, 6).map((item) => {
+      if (item === null || typeof item !== "object") return item;
+      const f = { ...(item as Record<string, unknown>) };
+      if (typeof f.q === "string") f.q = clampText(f.q, 200);
+      if (typeof f.a === "string") f.a = clampText(f.a, 800);
+      return f;
+    });
+  }
+  return r;
+}
+
+/**
+ * Parse a model response into a draft, repairing recoverable defects first.
+ * Every generation path goes through this so the two call sites cannot drift.
+ */
+export function parseProductArticle(raw: unknown): ProductArticleDraft {
+  return ProductArticleOutput.parse(coerceProductArticle(raw));
+}
+
 export type ProductArticleInput = {
   title: string;
   slug: string;
@@ -270,7 +347,7 @@ export const generateProductArticleDraft = createServerFn({ method: "POST" })
     await assertAdmin((context as any).userId);
     const product = await loadProductForArticle(data.productId);
     const { system, user, pdpPath } = buildProductArticleMessages(product);
-    const parsed = ProductArticleOutput.parse(await callGatewayJson(system, user));
+    const parsed = parseProductArticle(await callGatewayJson(system, user));
     const assembled = assembleProductArticle(parsed, product, pdpPath);
     assembled.slug = await uniqueArticleSlug(assembled.slug);
     return assembled;
@@ -300,15 +377,22 @@ export async function maybeAutoDraftProductArticle(productId: string): Promise<
     if (dupe) return { created: false, reason: "already_exists" };
 
     const { system, user } = buildProductArticleMessages(product);
-    const parsed = ProductArticleOutput.parse(await callGatewayJson(system, user));
+    const parsed = parseProductArticle(await callGatewayJson(system, user));
     const assembled = assembleProductArticle(parsed, product, pdpPath);
     assembled.slug = await uniqueArticleSlug(assembled.slug);
 
+    // Persist the SEO fields the model was asked for. They were generated and
+    // validated here and then dropped on insert, so every auto-drafted "SEO
+    // article" shipped with no seo_title, no meta_description and no FAQ —
+    // no JSON-LD, no search snippet. The batch drafter already wrote all three.
     const { error } = await supabaseAdmin.from("articles").insert({
       slug: assembled.slug,
       title: assembled.title,
       excerpt: assembled.excerpt,
+      seo_title: assembled.seo_title,
+      meta_description: assembled.meta_description,
       body_md: assembled.body_md,
+      faq: assembled.faq,
       author_name: assembled.author_name,
       sport_slug: assembled.sport_slug,
       status: "draft",
@@ -318,4 +402,68 @@ export async function maybeAutoDraftProductArticle(productId: string): Promise<
   } catch (e: any) {
     return { created: false, reason: e?.message ?? "unknown_error" };
   }
+}
+
+/**
+ * Keep a product's marketing article in step with the product itself.
+ *
+ * A published article for a product nobody can buy is a dead end: the reader
+ * lands on 1,000 words of persuasion, clicks the CTA, and finds an unavailable
+ * PDP. When a product stops being purchasable, its article is returned to
+ * `draft` so it leaves the public index and the sitemap; when the product comes
+ * back, the article is republished.
+ *
+ * Deliberately reversible — the article is never deleted, because the copy is
+ * expensive to regenerate and the product usually comes back (a restock, a
+ * seasonal re-list). Best-effort and silent: product lifecycle must never fail
+ * on an article write.
+ */
+export async function syncProductArticleVisibility(
+  productSlug: string,
+  purchasable: boolean,
+): Promise<{ changed: number; reason?: string }> {
+  try {
+    const pdpPath = `/product/${productSlug}`;
+    const nextStatus = purchasable ? "published" : "draft";
+    const previousStatus = purchasable ? "draft" : "published";
+
+    const { data: rows, error } = await supabaseAdmin
+      .from("articles")
+      .select("id, status")
+      .eq("sport_slug", "store")
+      .eq("status", previousStatus)
+      .ilike("body_md", `%${pdpPath}%`);
+    if (error) return { changed: 0, reason: error.message };
+    const ids = (rows ?? []).map((r: any) => r.id);
+    if (!ids.length) return { changed: 0, reason: "no_matching_articles" };
+
+    const patch: Record<string, unknown> = { status: nextStatus };
+    // Republishing an article that was never live needs a published_at, or it
+    // sorts to the bottom of every date-ordered index.
+    if (purchasable) patch.published_at = new Date().toISOString();
+
+    const { error: upErr } = await supabaseAdmin.from("articles").update(patch).in("id", ids);
+    if (upErr) return { changed: 0, reason: upErr.message };
+    return { changed: ids.length };
+  } catch (e: any) {
+    return { changed: 0, reason: e?.message ?? "unknown_error" };
+  }
+}
+
+/**
+ * Whether a product row is purchasable by a customer right now. Mirrors the
+ * conditions the storefront uses to decide a product is buyable, so the article
+ * lifecycle cannot drift from what the shopper actually sees.
+ */
+export function isProductPurchasable(p: {
+  is_active?: boolean | null;
+  archived_at?: string | null;
+  status?: string | null;
+  catalog_visible?: boolean | null;
+}): boolean {
+  if (p.is_active === false) return false;
+  if (p.archived_at) return false;
+  if (p.catalog_visible === false) return false;
+  if (p.status && p.status !== "published" && p.status !== "live") return false;
+  return true;
 }

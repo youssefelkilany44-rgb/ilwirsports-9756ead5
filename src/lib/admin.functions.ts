@@ -1147,6 +1147,20 @@ export const upsertProduct = createServerFn({ method: "POST" })
         console.warn("[store.auto_article] failed", e);
       }
     }
+    // Keep the product's marketing article in step with the product. An article
+    // that stays published for an unbuyable product sends readers to a dead PDP;
+    // one that stays drafted after a restock leaves the product unmarketed.
+    // Reversible (draft <-> published), never a delete, and never blocks the save.
+    if (row?.slug) {
+      try {
+        const { syncProductArticleVisibility, isProductPurchasable } = await import(
+          "@/lib/product-article.functions"
+        );
+        await syncProductArticleVisibility(row.slug, isProductPurchasable(row as any));
+      } catch (e) {
+        console.warn("[store.article_lifecycle] failed", e);
+      }
+    }
     return row;
   });
 
