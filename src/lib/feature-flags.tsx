@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { readFlagCache, resolveFlags, writeFlagCache } from "@/lib/feature-flag-cache";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 
 export type FeatureKey =
@@ -37,6 +38,18 @@ export type FeatureFlag = {
 
 type FlagMap = Record<FeatureKey, FeatureFlag>;
 
+/**
+ * What a browser assumes before it has ever heard from the server.
+ *
+ * Optimistic by default so a first paint doesn't flash "unavailable" across
+ * the whole app. That optimism is only safe because it is the LAST resort now
+ * — see feature-flag-cache: once this browser has seen a real answer, that
+ * answer is what a pending or failed fetch falls back to.
+ *
+ * RULE: when a feature is switched off in production, add it below too.
+ * Otherwise the very first load of a brand-new browser renders it as live,
+ * which is what happened to Tournaments.
+ */
 const DEFAULTS: FlagMap = FEATURE_KEYS.reduce((acc, k) => {
   acc[k] = { key: k, enabled: true, status: "coming_soon", title: null, message: null };
   return acc;
@@ -54,6 +67,13 @@ DEFAULTS.home_store_drops = {
   status: "coming_soon",
   title: "Store Drops Coming Soon",
   message: "Jersey drops and merchandise will appear here when the store launches.",
+};
+DEFAULTS.tournaments = {
+  key: "tournaments",
+  enabled: false,
+  status: "coming_soon",
+  title: "Tournaments",
+  message: "Brackets and live scoring are being prepared.",
 };
 DEFAULTS.ai_calls = {
   key: "ai_calls",
@@ -81,6 +101,9 @@ async function fetchFlags(): Promise<FlagMap> {
       };
     }
   }
+  // Remember what the server actually said, so a later failed refresh cannot
+  // fall back to the optimistic defaults and re-enable a disabled feature.
+  writeFlagCache(map);
   return map;
 }
 
@@ -90,8 +113,12 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
     queryFn: fetchFlags,
     staleTime: 60_000,
     refetchOnWindowFocus: true,
+    // A kill switch that gives up after one failure is not a kill switch.
+    retry: 3,
   });
   const [live, setLive] = useState<FlagMap | null>(null);
+  // Read once per mount: the owner's last known decision, from this browser.
+  const [cached] = useState<FlagMap | null>(() => readFlagCache<FlagMap>());
 
   useEffect(() => {
     return createSafeChannel("feature_flags_rt", (ch) =>
@@ -110,7 +137,10 @@ export function FeatureFlagsProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const value = useMemo<FlagMap>(() => live ?? data ?? DEFAULTS, [live, data]);
+  const value = useMemo<FlagMap>(
+    () => resolveFlags(live, data, cached, DEFAULTS),
+    [live, data, cached],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
