@@ -3,6 +3,12 @@
  * clubs or articles back the hub.
  */
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import {
+  OG_CARD_HEIGHT,
+  OG_CARD_TYPE,
+  OG_CARD_WIDTH,
+  ogCardUrl,
+} from "@/lib/og-cards";
 import { getSportHub } from "@/lib/sports-hub.functions";
 import { getDiscoveryRails } from "@/lib/discovery-rails.functions";
 import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
@@ -55,6 +61,7 @@ export const Route = createFileRoute("/sports/$sport")({
         ),
       );
     }
+    const shareImage = ogCardUrl(APP_ORIGIN, params.sport);
     return {
       meta: [
         { title },
@@ -65,6 +72,15 @@ export const Route = createFileRoute("/sports/$sport")({
         { property: "og:type", content: "website" },
         { property: "og:site_name", content: APP_BRAND },
         { name: "twitter:card", content: "summary_large_image" },
+        // Per-sport share card. This hub used to declare no og:image at all,
+        // so every sport in every city shared the one generic house image.
+        { property: "og:image", content: shareImage },
+        { property: "og:image:secure_url", content: shareImage },
+        { property: "og:image:alt", content: title },
+        { property: "og:image:type", content: OG_CARD_TYPE },
+        { property: "og:image:width", content: String(OG_CARD_WIDTH) },
+        { property: "og:image:height", content: String(OG_CARD_HEIGHT) },
+        { name: "twitter:image", content: shareImage },
       ],
       links: [{ rel: "canonical", href: url }],
       scripts,

@@ -5,6 +5,13 @@
  * FAQPage payloads stay consistent across all crawlable surfaces.
  */
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
+import {
+  isOgCardPath,
+  OG_CARD_HEIGHT,
+  OG_CARD_TYPE,
+  OG_CARD_WIDTH,
+  ogCardUrl,
+} from "@/lib/og-cards";
 
 interface BaseHead {
   path: string;
@@ -36,6 +43,16 @@ function basicMeta({ path, title, description, image, ogType = "website" }: Base
       { property: "og:image:alt", content: title },
       { name: "twitter:image", content: image },
     );
+    // Only our own committed cards have a type and size we can state as
+    // fact. Declaring dimensions for an arbitrary club/tournament upload
+    // would be a guess, and a wrong one makes the preview crop badly.
+    if (isOgCardPath(image)) {
+      meta.push(
+        { property: "og:image:type", content: OG_CARD_TYPE },
+        { property: "og:image:width", content: String(OG_CARD_WIDTH) },
+        { property: "og:image:height", content: String(OG_CARD_HEIGHT) },
+      );
+    }
   }
   return { url, meta };
 }
@@ -75,8 +92,12 @@ export function buildCitySeoHead(input: {
   const description = `Find ${input.sport.toLowerCase()} sessions, clubs, hosts and tournaments in ${input.city}. Join open games or host your own on ${APP_BRAND} — prayer-aware, no ego.`;
   const sportSlugForUrl = sportSlug(input.sport);
   const citySlugForUrl = input.city.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  // Per-page, unique OG image — dynamic SVG endpoint keyed by sport+city.
-  const image = `${APP_ORIGIN}/og/${sportSlugForUrl}-${citySlugForUrl}`;
+  // Per-sport raster share card. The dynamic `/og/<sport>-<city>` endpoint
+  // renders a nicer, city-specific card — but it serves image/svg+xml, which
+  // every link-preview crawler drops silently, so hub shares rendered with no
+  // image at all. The city is already in og:title; the image only has to be
+  // real. See src/lib/og-cards.ts.
+  const image = ogCardUrl(APP_ORIGIN, sportSlugForUrl);
   const { url, meta } = basicMeta({ path: input.path, title, description, image });
   // UK city slugs get en-GB hreflang; everything else stays en-MY / ms-MY.
   const UK_CITIES = new Set([
@@ -171,7 +192,9 @@ export function buildClubSeoHead(input: {
   const description =
     input.description?.trim().slice(0, 160) ||
     `${input.name} — a ${input.sport?.toLowerCase() ?? "sports"} club${locale} on ${APP_BRAND}. ${input.memberCount} members. Founder-led, prayer-aware, no ego.`;
-  const image = input.banner || input.logo || null;
+  // A club with no banner or logo used to emit no og:image at all, so its
+  // shares rendered bare. Fall back to the sport's card.
+  const image = input.banner || input.logo || ogCardUrl(APP_ORIGIN, sportSlug(input.sport ?? ""));
 
   const { meta } = basicMeta({ path, title, description, image });
 
@@ -250,7 +273,8 @@ export function buildTournamentSeoHead(input: {
   const description =
     input.description?.trim().slice(0, 160) ||
     `${input.name}${locale}. Register your team on ${APP_BRAND}. ${input.clubName ? `Hosted by ${input.clubName}. ` : ""}Brackets, standings and live updates.`;
-  const { meta } = basicMeta({ path, title, description, image: input.banner, ogType: "event" });
+  const image = input.banner || ogCardUrl(APP_ORIGIN, null);
+  const { meta } = basicMeta({ path, title, description, image, ogType: "event" });
 
   const faqs = [
     {

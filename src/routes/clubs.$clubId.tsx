@@ -1,4 +1,11 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import {
+  isOgCardPath,
+  OG_CARD_HEIGHT,
+  OG_CARD_TYPE,
+  OG_CARD_WIDTH,
+  ogCardUrl,
+} from "@/lib/og-cards";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -61,6 +68,8 @@ export const Route = createFileRoute("/clubs/$clubId")({
       ? (p.description?.slice(0, 155) ??
         `${p.name}${p.region ? ` · ${p.region}` : ""} · ${p.memberCount ?? 0} members on ILWIR SPORTS.`)
       : "A club on ILWIR SPORTS — sessions, crew, rankings, announcements.";
+    const shareImage =
+      p?.bannerUrl || p?.logoUrl || ogCardUrl("https://ilwirsports.app", p?.sportSlug);
     const meta = [
       { title },
       { name: "description", content: desc },
@@ -68,7 +77,24 @@ export const Route = createFileRoute("/clubs/$clubId")({
       { property: "og:description", content: desc },
       { property: "og:url", content: url },
       { property: "og:type", content: "website" },
-      ...(p?.logoUrl ? [{ property: "og:image", content: p.logoUrl }] : []),
+      // Share image, best first: the club's own 1200x630-ish banner, then its
+      // logo, then the branded card for its sport. Before this the page fell
+      // back to *nothing* when a club had no logo, and a square logo makes a
+      // poor link preview, so most of the 113 club pages shared bare.
+      { property: "og:image", content: shareImage },
+      { property: "og:image:secure_url", content: shareImage },
+      { property: "og:image:alt", content: title },
+      // Only our own cards have a size we can state as fact; a club upload is
+      // an arbitrary image and guessing its dimensions crops the preview.
+      ...(isOgCardPath(shareImage)
+        ? [
+            { property: "og:image:type", content: OG_CARD_TYPE },
+            { property: "og:image:width", content: String(OG_CARD_WIDTH) },
+            { property: "og:image:height", content: String(OG_CARD_HEIGHT) },
+            { name: "twitter:card", content: "summary_large_image" },
+          ]
+        : []),
+      { name: "twitter:image", content: shareImage },
     ];
     const scripts = p
       ? [

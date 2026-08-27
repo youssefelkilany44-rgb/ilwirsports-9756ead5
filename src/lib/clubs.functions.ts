@@ -19,9 +19,16 @@ export const getClubPublicPreview = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ id: z.string().min(1).max(64) }).parse(d))
   .handler(async ({ data }) => {
     const byUuid = UUID_RE_CLUB.test(data.id);
+    // banner_url and the sport were missing from this projection, so the
+    // public club page — 113 indexed pages, and the surface clubs share to
+    // social — could never use the club's own banner as its share image and
+    // fell back to a square logo (or nothing). CLUB_LIST_COLUMNS below has
+    // always selected both; only this one query was narrow.
     const query = supabaseAdmin
       .from("clubs")
-      .select("id, name, slug, description, logo_url, region, member_count");
+      .select(
+        "id, name, slug, description, logo_url, banner_url, region, member_count, sport:sports(slug, name)",
+      );
     const { data: row } = await (byUuid
       ? query.eq("id", data.id).maybeSingle()
       : query.eq("slug", data.id).maybeSingle());
@@ -33,6 +40,11 @@ export const getClubPublicPreview = createServerFn({ method: "GET" })
       slug: row.slug,
       description: row.description,
       logoUrl: row.logo_url,
+      bannerUrl: row.banner_url,
+      // Supabase returns an embedded to-one relation as an object, but types
+      // it as an array in some generated shapes — accept either.
+      sportSlug: (Array.isArray(row.sport) ? row.sport[0] : row.sport)?.slug ?? null,
+      sportName: (Array.isArray(row.sport) ? row.sport[0] : row.sport)?.name ?? null,
       region: row.region,
       memberCount: row.member_count,
     };
