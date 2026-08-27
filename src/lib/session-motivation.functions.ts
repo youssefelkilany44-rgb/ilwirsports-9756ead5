@@ -113,6 +113,10 @@ ${lines}`;
           headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({
             model: "google/gemini-2.5-flash",
+            // Cost guard: one short label per session. Unbounded output was the default
+            // on every AI call in the app, so a runaway generation billed
+            // for tokens nobody reads.
+            max_tokens: 400,
             messages: [
               { role: "system", content: "You return ONLY valid JSON, no prose, no code fences." },
               { role: "user", content: prompt },

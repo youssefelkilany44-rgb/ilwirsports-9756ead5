@@ -58,6 +58,19 @@ export function PublicSessionPreview({
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background">
+      {/* Visitors reach this from a shared link or search with no in-app history,
+          so this bar is their only route into the app.
+          A real <Link>, not <BackButton>: this page is crawlable and
+          BackButton renders a <button>, which crawlers cannot follow.
+          Matches the pattern already used by BlogPost. */}
+      <div className="sticky top-0 z-20 border-b border-border/30 bg-background/90 px-4 py-3 backdrop-blur-md">
+        <Link
+          to="/sessions"
+          className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.22em] text-gold hover:text-gold/80"
+        >
+          ← Sessions
+        </Link>
+      </div>
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"

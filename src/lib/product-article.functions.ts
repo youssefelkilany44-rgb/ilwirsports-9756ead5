@@ -199,6 +199,10 @@ async function callGatewayJson(system: string, user: string): Promise<unknown> {
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: "google/gemini-2.5-flash",
+      // Cost guard: long-form product article — generous on purpose. Unbounded output was the default
+      // on every AI call in the app, so a runaway generation billed
+      // for tokens nobody reads.
+      max_tokens: 6000,
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },

@@ -433,6 +433,10 @@ Strict JSON schema:
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
+        // Cost guard: short JSON profile enrichment. Every AI call in the app shipped
+        // unbounded, so a runaway generation billed for tokens
+        // nobody reads.
+        max_tokens: 600,
         messages: [
           { role: "system", content: "You return ONLY valid JSON, no prose, no code fences." },
           { role: "user", content: prompt },

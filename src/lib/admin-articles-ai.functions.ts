@@ -133,6 +133,10 @@ export const generateArticleDraft = createServerFn({ method: "POST" })
       },
       body: JSON.stringify({
         model: "google/gemini-2.5-flash",
+        // Cost guard: long-form article body — generous on purpose. Unbounded output was the default
+        // on every AI call in the app, so a runaway generation billed
+        // for tokens nobody reads.
+        max_tokens: 8000,
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },

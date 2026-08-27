@@ -467,6 +467,10 @@ End with a period.`;
           },
           body: JSON.stringify({
             model: "google/gemini-3-flash-preview",
+            // Cost guard: a single short motivation line. Unbounded output was the default
+            // on every AI call in the app, so a runaway generation billed
+            // for tokens nobody reads.
+            max_tokens: 400,
             messages: [
               {
                 role: "system",

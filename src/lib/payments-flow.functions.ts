@@ -481,6 +481,10 @@ Be conservative on tamper_suspected and looks_ai_generated — only flag true wi
     },
     body: JSON.stringify({
       model: "google/gemini-3-flash-preview",
+      // Cost guard: short JSON payment-flow analysis. Every AI call in the app shipped
+      // unbounded, so a runaway generation billed for tokens
+      // nobody reads.
+      max_tokens: 800,
       messages: [
         { role: "system", content: systemPrompt },
         {
@@ -747,6 +751,10 @@ async function aiSystemMessage(
       },
       body: JSON.stringify({
         model: "google/gemini-3-flash-preview",
+        // Cost guard: short JSON payment-flow analysis. Every AI call in the app shipped
+        // unbounded, so a runaway generation billed for tokens
+        // nobody reads.
+        max_tokens: 800,
         messages: [{ role: "user", content: prompt }],
       }),
       signal: AbortSignal.timeout(8000),

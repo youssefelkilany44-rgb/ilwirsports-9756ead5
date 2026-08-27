@@ -128,6 +128,10 @@ The "reason" must be one short, human-toned sentence (max 90 chars), no emojis. 
         },
         body: JSON.stringify({
           model: "google/gemini-3-flash-preview",
+          // Cost guard: a ranked JSON list of session ids + reasons. Unbounded output was the default
+          // on every AI call in the app, so a runaway generation billed
+          // for tokens nobody reads.
+          max_tokens: 900,
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: JSON.stringify(userPayload) },

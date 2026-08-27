@@ -177,6 +177,10 @@ Each insight must reference a real strength or one specific next step.`;
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({
           model: "google/gemini-3-flash-preview",
+          // Cost guard: a handful of one-line insights. Unbounded output was the default
+          // on every AI call in the app, so a runaway generation billed
+          // for tokens nobody reads.
+          max_tokens: 700,
           messages: [
             {
               role: "system",

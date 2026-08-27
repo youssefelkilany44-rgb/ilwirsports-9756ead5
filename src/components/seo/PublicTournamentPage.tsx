@@ -42,6 +42,19 @@ export function PublicTournamentPage({ tournament: t, club }: Props) {
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-background text-pearl">
+      {/* Shared tournament links land here cold — without this bar there is no
+          way back into the app.
+          A real <Link>, not <BackButton>: this page is crawlable and
+          BackButton renders a <button>, which crawlers cannot follow.
+          Matches the pattern already used by BlogPost. */}
+      <div className="sticky top-0 z-20 border-b border-border/30 bg-background/90 px-4 py-3 backdrop-blur-md">
+        <Link
+          to="/tournaments"
+          className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.22em] text-gold hover:text-gold/80"
+        >
+          ← Tournaments
+        </Link>
+      </div>
       {t.banner_url ? (
         <div className="relative h-56 w-full overflow-hidden md:h-72">
           <img src={t.banner_url} alt={`${t.name} banner`} className="h-full w-full object-cover" />

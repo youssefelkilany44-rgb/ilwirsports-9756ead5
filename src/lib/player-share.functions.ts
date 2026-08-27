@@ -122,6 +122,10 @@ Return ONLY the line, nothing else.`;
         },
         body: JSON.stringify({
           model: "google/gemini-2.5-flash",
+          // Cost guard: a short share caption. Unbounded output was the default
+          // on every AI call in the app, so a runaway generation billed
+          // for tokens nobody reads.
+          max_tokens: 500,
           messages: [
             {
               role: "system",

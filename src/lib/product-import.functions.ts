@@ -550,6 +550,10 @@ export const polishProductCopy = createServerFn({ method: "POST" })
           },
           body: JSON.stringify({
             model: "google/gemini-2.5-flash",
+            // Cost guard: rewritten product copy. Unbounded output was the default
+            // on every AI call in the app, so a runaway generation billed
+            // for tokens nobody reads.
+            max_tokens: 3000,
             messages: [
               { role: "system", content: system },
               { role: "user", content: user },
@@ -805,6 +809,10 @@ export const generateProductContent = createServerFn({ method: "POST" })
           },
           body: JSON.stringify({
             model: "google/gemini-2.5-flash",
+            // Cost guard: rewritten product copy. Unbounded output was the default
+            // on every AI call in the app, so a runaway generation billed
+            // for tokens nobody reads.
+            max_tokens: 3000,
             messages: [
               { role: "system", content: system },
               { role: "user", content: user },
