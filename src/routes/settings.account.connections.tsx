@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getMyAssistantStatus } from "@/lib/mcp-connection.functions";
+import { describeAssistantStatus } from "@/lib/assistant-status";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { ArrowLeft, Link2, Loader2, Check, X } from "lucide-react";
@@ -112,10 +115,59 @@ function ConnectionsPage() {
               You always need at least one way to sign in. Add another before unlinking your last
               method.
             </p>
+            {/* AI assistants are deliberately a separate section: unlinking a
+                sign-in provider is not the same act as disconnecting Claude or
+                ChatGPT, and merging them would imply it is. */}
+            <AssistantSection />
           </>
         )}
       </main>
     </div>
+  );
+}
+
+function AssistantSection() {
+  const { data, isLoading } = useQuery({
+    queryKey: ["mcp", "assistant-status"],
+    queryFn: () => getMyAssistantStatus(),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  const d = describeAssistantStatus(data, isLoading);
+
+  const badgeClass =
+    d.tone === "connected"
+      ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-200"
+      : d.tone === "disconnected"
+        ? "border-amber-400/40 bg-amber-400/10 text-amber-200"
+        : "border-border text-mist";
+
+  return (
+    <section className="mt-8">
+      <h2 className="px-2 text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
+        AI assistants
+      </h2>
+      <div className="mt-2 rounded-2xl border border-border bg-card/60 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-pearl">ChatGPT &amp; Claude</p>
+            <p className="mt-0.5 text-xs text-mist">{d.detail || d.label}</p>
+          </div>
+          <span
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${badgeClass}`}
+          >
+            {d.badge}
+          </span>
+        </div>
+        <Link
+          to="/connect"
+          className="mt-3 inline-flex w-full items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2.5 text-xs font-semibold text-emerald-100"
+        >
+          {d.tone === "connected" ? "Manage assistant setup" : "Set up an assistant"}
+        </Link>
+      </div>
+    </section>
   );
 }
 
