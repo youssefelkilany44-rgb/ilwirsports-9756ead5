@@ -125,3 +125,44 @@ Nothing is `LIVE` until the owner Publishes. A push is not a release.
 2. Delete the legacy club rows / test tournament (B1, B2).
 3. Swap HitPay live keys (F3).
 4. Provision Free-tier and Elite-tier QA accounts (I2).
+
+---
+
+## Sweep 2026-08-28 (b) — the two crashes in the screenshots, and the launch-day payment question
+
+### Fixed
+
+| # | What | Status |
+|---|---|---|
+| F3 | `permission denied for function verification_stats` on admin Payments Health | DONE |
+| F4 | Same fault killing the admin Venue Signals refresh button | DONE |
+| F5 | `getVerificationStats` had **no admin check** — added before elevating to service role | DONE |
+| F6 | Admin Products page crash generating a product SEO article (`meta_description` > 160) | DONE |
+| F7 | Auto-drafted product articles dropped `seo_title` / `meta_description` / `faq` on insert | DONE |
+| H3 | Article lifecycle: unpublish when a product stops being purchasable, republish when it returns | DONE |
+| F8 | `orders.payment_mode` — sandbox vs live recorded per order, badged in admin | DONE (migration OWNER) |
+| G5 | Pending orders showed only a red Cancel with no explanation | DONE |
+
+### The sandbox/live switch — answer
+
+A mode-only toggle in the admin **must not be built**. `HITPAY_MODE` chooses the
+host; `HITPAY_API_KEY` and `HITPAY_SALT` authenticate against it, and they are
+separate settings. Flipping the mode alone points a sandbox key at
+`api.hit-pay.com`, which rejects it — checkout breaks for every customer. A
+button cannot flip credentials that live in the deploy environment.
+
+What was built instead: the environment is recorded **per order**, so a test
+order is unmistakable next to real money, and `checkHitpayReadiness()` reports
+what is missing before the switch is thrown.
+
+### Still owner-gated
+
+1. Apply `20260828120000_orders_payment_mode.sql` (proven against real Postgres, not applied).
+2. Swap the HitPay live keys — set `HITPAY_MODE=live` **lowercase**, and the live `HITPAY_API_KEY` + `HITPAY_SALT` together.
+3. **Publish** — none of this reaches customers until then.
+4. Delete the 72 legacy clubs, the junk club, and the `klklkk` tournament (production rows).
+
+### Found, deliberately not changed
+
+- **`updateOrderStatus` accepts any status string** (`z.string().min(1).max(40)`) from any admin/store_manager. The order state machine exists only in the UI, despite the code comment claiming the server is the authority. Tightening it is a policy decision and a wrong restriction would block real fulfilment on launch day.
+- **Five more service-role-only RPCs called with a user client**: `award_xp`, `create_notification`, `admin_broadcast_notification`, `deploy_store_live`, `rollback_store_version`. Whether each was actually revoked depends on catalog state the repo cannot see. Locked by a ratchet test so the list cannot grow.
