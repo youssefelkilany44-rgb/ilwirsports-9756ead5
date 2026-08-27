@@ -166,3 +166,41 @@ what is missing before the switch is thrown.
 
 - **`updateOrderStatus` accepts any status string** (`z.string().min(1).max(40)`) from any admin/store_manager. The order state machine exists only in the UI, despite the code comment claiming the server is the authority. Tightening it is a policy decision and a wrong restriction would block real fulfilment on launch day.
 - **Five more service-role-only RPCs called with a user client**: `award_xp`, `create_notification`, `admin_broadcast_notification`, `deploy_store_live`, `rollback_store_version`. Whether each was actually revoked depends on catalog state the repo cannot see. Locked by a ratchet test so the list cannot grow.
+
+---
+
+## Sweep 2026-08-28 (c) — after the owner applied the migrations and published
+
+The `TEST ORDER` badges and the pending-order explanation are confirmed live in
+the owner's screenshots. `20260828120000_orders_payment_mode.sql` is applied.
+
+### Fixed
+
+| # | What | Status |
+|---|---|---|
+| F9 | `meta_description` crash was **still live** in `admin-articles-ai.functions.ts` — a second copy of the schema. Both drafters now share one coercion module | DONE |
+| H4 | A product article could **never** be published: the readiness gate scored it as a sport×city hub, costing 36 of 90 points. Gate is now kind-aware | DONE |
+| H5 | Product articles had no hero — the drafter never read the product's own photos | DONE |
+| G6 | Orders admin had no urgency: ten status tabs, newest-first. Now shows hours-to-dispatch, sorts late-first, counts overdue (Shopee "Days to Ship" model) | DONE |
+| B6 | **Club discovery did not exist.** `listClubs` returned only clubs you had already joined | DONE |
+| B7 | `clubs.listing_kind` separates the ~113 SEO directory pages from joinable community clubs | DONE (migration OWNER) |
+
+### Research actually run (citations)
+
+- Shopee MY Seller Education — Days to Ship, late shipment, auto-cancellation: `seller.shopee.com.my/edu/article/1136`
+- Shopee MY — tracking shipments / To Ship bucket: `seller.shopee.com.my/edu/article/16782`
+- Shopee MY — completed orders exclude unpaid/cancelled/refunded: `seller.shopee.com.my/edu/article/3876`
+- Shopify Developers — fulfillment order actions: `shopify.dev/docs/apps/build/orders-fulfillment/order-management-apps/build-fulfillment-solutions`
+
+### Owner-gated
+
+1. Apply `20260828140000_clubs_listing_kind.sql` (proven against real Postgres).
+2. Publish, so the article + clubs + orders fixes reach the app.
+3. Delete the 72 legacy clubs and the `klklkk` tournament if they should not remain as directory pages.
+
+### Still not done
+
+Clubs tab visual redesign, the Ask companion, MCP skills for users/admins, the
+product-import skill, leagues/tournaments guidance copy, light-mode contrast
+pass, blog-post click-through, and the admin back-hierarchy. Signed-in
+verification remains impossible for an agent that cannot enter a password.
