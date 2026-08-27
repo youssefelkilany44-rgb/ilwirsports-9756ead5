@@ -179,7 +179,7 @@ function ClubsPage() {
                     </p>
                     <p className="truncate font-display text-base font-bold text-pearl">{c.name}</p>
                     <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
-                      {t("clubs.count.members", { count: String(c.member_count).padStart(3, "0") })}
+                      {t("clubs.count.members", { count: c.member_count ?? 0 })}
                       {c.region ? ` · ${c.region}` : ""}
                     </p>
                   </div>
@@ -257,7 +257,7 @@ function ClubsPage() {
           </h2>
           {!isLoading && (all?.length ?? 0) > 0 && (
             <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-mist/70">
-              {t("clubs.count.listed", { count: String(all!.length).padStart(3, "0") })}
+              {t("clubs.count.listed", { count: all!.length })}
             </p>
           )}
         </div>
@@ -321,21 +321,25 @@ function ClubsPage() {
                           {c.sport.name}
                         </span>
                       )}
-                      <span className="rounded-full border border-emerald-glow/20 bg-emerald-glow/5 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow/80">
-                        {c.current_division ?? t("clubs.noLeague")}
-                      </span>
-                      <span className="rounded-full border border-mist/15 bg-card px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist/70">
-                        {typeof c.reliability_pct === "number"
-                          ? t("clubs.reliability", { percent: c.reliability_pct })
-                          : t("clubs.newClub")}
-                      </span>
+                      {c.current_division ? (
+                        <span className="rounded-full border border-emerald-glow/35 bg-emerald-glow/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
+                          {c.current_division}
+                        </span>
+                      ) : null}
+                      {typeof c.reliability_pct === "number" ? (
+                        <span className="rounded-full border border-mist/25 bg-card px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist">
+                          {t("clubs.reliability", { percent: c.reliability_pct })}
+                        </span>
+                      ) : (
+                        <span className="rounded-full border border-mist/25 bg-card px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist">
+                          {t("clubs.newClub")}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1 truncate font-mono text-[10px] uppercase tracking-[0.2em] text-mist">
                       <span className="text-gold/80">
-                        {String(c.member_count).padStart(3, "0")}
+                        {t("clubs.count.members", { count: c.member_count ?? 0 })}
                       </span>
-                      <span className="mx-1.5 text-mist/40">·</span>
-                      {t("clubs.count.members", { count: String(c.member_count).padStart(3, "0") })}
                       {c.city ? (
                         <>
                           <span className="mx-1.5 text-mist/40">·</span>
