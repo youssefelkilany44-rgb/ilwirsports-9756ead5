@@ -8,14 +8,23 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
  * and member count — enough to build dynamic head metadata and JSON-LD for
  * SEO crawlers. Used by the club detail route's loader.
  */
+/** Club deep links arrive as either a UUID or a vanity slug. */
+const UUID_RE_CLUB = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const getClubPublicPreview = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  // Accepts a UUID or a vanity slug, matching getClubDetail below. The public
+  // club page links to /clubs/$clubId with the SLUG at the top of the page and
+  // the UUID at the bottom; requiring a UUID here rejected the top one outright
+  // — the primary gold "Apply to join" CTA on every indexed club page.
+  .inputValidator((d) => z.object({ id: z.string().min(1).max(64) }).parse(d))
   .handler(async ({ data }) => {
-    const { data: row } = await supabaseAdmin
+    const byUuid = UUID_RE_CLUB.test(data.id);
+    const query = supabaseAdmin
       .from("clubs")
-      .select("id, name, slug, description, logo_url, region, member_count")
-      .eq("id", data.id)
-      .maybeSingle();
+      .select("id, name, slug, description, logo_url, region, member_count");
+    const { data: row } = await (byUuid
+      ? query.eq("id", data.id).maybeSingle()
+      : query.eq("slug", data.id).maybeSingle());
     if (!row) return { found: false as const };
     return {
       found: true as const,
@@ -284,8 +293,6 @@ export const listClubs = createServerFn({ method: "GET" })
       .slice(0, 60);
     return attachDivisions(supabase, sorted);
   });
-
-const UUID_RE_CLUB = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const getClubDetail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

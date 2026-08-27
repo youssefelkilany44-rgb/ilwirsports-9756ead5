@@ -233,7 +233,10 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
           <div className="mt-5 flex flex-wrap justify-center gap-3">
             <Link
               to="/clubs/$clubId"
-              params={{ clubId: club.id }}
+              // Same param shape as the CTA at the top of the page. These two
+              // used to disagree — slug up here, UUID down there — against a
+              // loader that only accepted UUIDs.
+              params={{ clubId: club.slug }}
               className="inline-flex items-center justify-center rounded-2xl bg-gold px-5 py-3 text-sm font-semibold text-background transition hover:bg-gold/90"
             >
               Apply

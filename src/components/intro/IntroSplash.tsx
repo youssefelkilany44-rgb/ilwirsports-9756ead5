@@ -32,6 +32,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { authBoot } from "@/lib/auth-boot";
+import { isContentLandingPath } from "@/lib/intro-splash-scope";
 // The splash renders from the root layout on EVERY route, so its asset ships on
 // first paint app-wide. Use the official optimized PWA icon (~420KB) instead of
 // the 2.5MB source PNG that previously imported into the initial chunk. Same
@@ -59,6 +60,12 @@ export function IntroSplash() {
     // throttles setTimeout and pauses rAF — the sequence would freeze mid-way
     // and still be sitting there when the tab is finally focused.
     if (document.visibilityState === "hidden") {
+      sessionStorage.setItem(SESSION_KEY, "1");
+      return;
+    }
+    // Someone who clicked an article in search results came for the article,
+    // not for the brand film. Don't put four seconds in front of it.
+    if (isContentLandingPath(window.location.pathname)) {
       sessionStorage.setItem(SESSION_KEY, "1");
       return;
     }

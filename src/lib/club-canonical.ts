@@ -37,14 +37,9 @@ export type ClubRow = {
   updatedAt: string | null;
 };
 
-/**
- * A slug no real place or sport produces. Kept deliberately narrow — the only
- * thing it rejects is a run of five identical characters, which is what test
- * typing looks like ("klllllllllllllllllll…") and what no city ever looks like.
- */
-export function isJunkSlug(slug: string): boolean {
-  return /(.)\1{4,}/.test(slug);
-}
+/** Re-exported so club callers keep one import. Defined in sitemap-quality. */
+export { isJunkSlug } from "@/lib/sitemap-quality";
+import { isJunkSlug as slugIsJunk } from "@/lib/sitemap-quality";
 
 /** The slug this club would get today, or null when we cannot know. */
 export function expectedSlug(club: Pick<ClubRow, "city" | "sportSlug">): string | null {
@@ -72,7 +67,7 @@ export function identityKey(club: Pick<ClubRow, "name" | "city">): string {
 export function pickCanonicalClubs(rows: ClubRow[]): ClubRow[] {
   const groups = new Map<string, ClubRow[]>();
   for (const row of rows) {
-    if (!row.slug || isJunkSlug(row.slug)) continue;
+    if (!row.slug || slugIsJunk(row.slug)) continue;
     const key = identityKey(row);
     const bucket = groups.get(key);
     if (bucket) bucket.push(row);
