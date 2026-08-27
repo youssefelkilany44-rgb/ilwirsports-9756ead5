@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { listOrders, updateOrderStatus } from "@/lib/admin.functions";
 import { PaymentModeBadge } from "@/components/admin/PaymentModeBadge";
+import { fulfilmentUrgency, sortByUrgency, lateCount } from "@/lib/order-fulfilment-sla";
 import { nextOrderAction, canCancelOrder, orderWaitingReason } from "@/lib/order-status-flow";
 import { filterOrders } from "@/lib/order-search";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
@@ -119,7 +120,9 @@ function OrdersPage() {
     mutation.mutate({ id: o.id, status: "cancelled" });
   }
 
-  const shown = filterOrders((data ?? []) as any[], query);
+  // Late-then-due-soon first, the way Shopee's "To Ship" tab surfaces work.
+  // A flat newest-first list buries the order that has been waiting a week.
+  const shown = sortByUrgency(filterOrders((data ?? []) as any[], query));
   const statusCounts = shown.reduce(
     (acc: Record<string, number>, o: any) => {
       acc[o.status] = (acc[o.status] ?? 0) + 1;
@@ -129,6 +132,7 @@ function OrdersPage() {
   );
   const shownRevenue = shown.reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
   const needsAction = shown.filter((o: any) => NEEDS_ACTION.has(o.status)).length;
+  const late = lateCount(shown);
 
   return (
     <div className="p-6 md:p-10">
@@ -181,6 +185,11 @@ function OrdersPage() {
               {needsAction} need{needsAction === 1 ? "s" : ""} action
             </span>
           )}
+          {late > 0 && (
+            <span className="rounded-full bg-red-500/20 px-3 py-1 text-xs font-semibold text-red-100 ring-1 ring-red-400/40">
+              {late} past dispatch deadline
+            </span>
+          )}
         </div>
       )}
 
@@ -208,6 +217,25 @@ function OrdersPage() {
                       {o.status}
                     </span>
                     <PaymentModeBadge order={o} />
+                    {(() => {
+                      // Shopee shows a dispatch deadline, not just a status —
+                      // "where is this order" is not the question an operator has.
+                      const u = fulfilmentUrgency(o);
+                      if (!u.label) return null;
+                      const tone =
+                        u.state === "late"
+                          ? "bg-red-500/20 text-red-100 ring-red-400/40"
+                          : u.state === "due_soon"
+                            ? "bg-amber-500/20 text-amber-100 ring-amber-400/40"
+                            : "bg-emerald-500/10 text-emerald-200/70 ring-emerald-400/20";
+                      return (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${tone}`}
+                        >
+                          {u.label}
+                        </span>
+                      );
+                    })()}
                   </div>
                   <p className="mt-1 text-xs text-emerald-200/40">
                     {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
