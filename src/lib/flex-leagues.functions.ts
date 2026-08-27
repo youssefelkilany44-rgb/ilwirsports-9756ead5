@@ -6,6 +6,7 @@
  * transitions and notifications.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -353,7 +354,7 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
     if (existing?.id) throw new Error("already_joined");
 
     const apiKey = process.env.HITPAY_API_KEY;
-    const mode = (process.env.HITPAY_MODE ?? "sandbox").toLowerCase();
+    const mode = resolveHitpayMode();
     if (!apiKey) throw new Error("HitPay is not configured");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -387,10 +388,7 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
     const origin =
       (process.env.PUBLIC_APP_ORIGIN ?? "").replace(/\/$/, "") || "https://ilwirsports.app";
 
-    const base =
-      mode === "live"
-        ? "https://api.hit-pay.com/v1/payment-requests"
-        : "https://api.sandbox.hit-pay.com/v1/payment-requests";
+    const base = hitpayPaymentRequestsUrl(mode);
 
     const body = new URLSearchParams({
       amount: (entry / 100).toFixed(2),
@@ -447,7 +445,7 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       url: json.url as string,
       order_id: order.id as string,
       payment_request_id: json.id as string,
-      mode: (process.env.HITPAY_MODE === "live" ? "live" : "sandbox") as "live" | "sandbox",
+      mode,
     };
   });
 

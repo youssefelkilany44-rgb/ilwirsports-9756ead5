@@ -83,6 +83,7 @@ describe("LIVE-2 · malformed-body parse hardening (no runtime exceptions)", () 
 describe("LIVE-3 · HITPAY_MODE=live endpoint routing across all checkout surfaces", () => {
   const LIVE_BASE = "https://api.hit-pay.com/v1/payment-requests";
   const SANDBOX_BASE = "https://api.sandbox.hit-pay.com/v1/payment-requests";
+  const HITPAY_MODE_HELPER = "src/lib/hitpay-mode.ts";
 
   const surfaces: Array<[string, string]> = [
     ["member store checkout", ORDERS],
@@ -90,21 +91,32 @@ describe("LIVE-3 · HITPAY_MODE=live endpoint routing across all checkout surfac
     ["flex league entry", FLEX],
   ];
 
+  // These used to assert that each file contained the strings
+  // `HITPAY_MODE ?? "sandbox"` and `mode === "live"`. Every file did — and the
+  // suite still passed while flex-league entry resolved the env var a fourth,
+  // case-sensitive way and mislabelled live charges as sandbox. The assertion
+  // is now that no surface resolves it independently at all.
   for (const [label, file] of surfaces) {
-    it(`${label}: live mode routes to api.hit-pay.com, default (unset env) stays sandbox`, () => {
+    it(`${label}: resolves mode through the shared helper, never its own env read`, () => {
       const src = read(file);
-      expect(src).toMatch(/HITPAY_MODE \?\? "sandbox"/);
-      expect(src).toContain(LIVE_BASE);
-      expect(src).toContain(SANDBOX_BASE);
-      expect(src).toMatch(/mode === "live"/);
+      expect(src).toContain("resolveHitpayMode()");
+      expect(src, `${label} reads HITPAY_MODE directly`).not.toContain("process.env.HITPAY_MODE");
+      // The endpoint is derived from the same value, not rebuilt inline.
+      expect(src).toContain("hitpayPaymentRequestsUrl(mode)");
+      expect(src).not.toContain(LIVE_BASE);
+      expect(src).not.toContain(SANDBOX_BASE);
     });
   }
 
-  it("membership recurring billing resolves host by mode (live vs sandbox)", () => {
+  it("the helper is the only place HITPAY_MODE is read", () => {
+    expect(read(HITPAY_MODE_HELPER)).toContain("process.env.HITPAY_MODE");
+    expect(read(MEMBERSHIP)).not.toContain("process.env.HITPAY_MODE");
+  });
+
+  it("membership recurring billing resolves host through the helper", () => {
     const mem = read(MEMBERSHIP);
-    expect(mem).toMatch(/HITPAY_MODE \?\? "sandbox"/);
-    expect(mem).toContain("https://api.hit-pay.com");
-    expect(mem).toContain("https://api.sandbox.hit-pay.com");
+    expect(mem).toContain("hitpayApiBase()");
+    expect(mem).toContain("resolveHitpayMode()");
   });
 
   it("every payment-requests surface registers the shared webhook endpoint", () => {

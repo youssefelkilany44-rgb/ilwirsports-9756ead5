@@ -24,6 +24,7 @@
  * `approveMembershipIntent`.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { hitpayApiBase, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -33,8 +34,7 @@ const CYCLE = z.enum(["monthly", "yearly"]);
 const PAID_TIER = z.enum(["plus", "pro", "elite"]);
 
 function hitpayHost(): string {
-  const mode = (process.env.HITPAY_MODE ?? "sandbox").toLowerCase();
-  return mode === "live" ? "https://api.hit-pay.com" : "https://api.sandbox.hit-pay.com";
+  return hitpayApiBase();
 }
 
 const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
@@ -100,7 +100,7 @@ async function fetchHitPayRecurringBilling(recurringBillingId: string): Promise<
 }
 
 function hitpayMode(): "sandbox" | "live" {
-  return (process.env.HITPAY_MODE ?? "sandbox").toLowerCase() === "live" ? "live" : "sandbox";
+  return resolveHitpayMode();
 }
 
 function isAllowedHitPayCheckoutHost(host: string): boolean {

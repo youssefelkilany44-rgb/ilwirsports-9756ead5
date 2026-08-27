@@ -16,6 +16,7 @@
  * A guest NEVER gets an authenticated session just by typing an email.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { resolveShippingRegion } from "@/lib/store-shipping";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -227,13 +228,10 @@ export const startHitpayGuestCheckout = createServerFn({ method: "POST" })
     if (!order) throw new Error("Order not found");
 
     const apiKey = process.env.HITPAY_API_KEY;
-    const mode = (process.env.HITPAY_MODE ?? "sandbox").toLowerCase();
+    const mode = resolveHitpayMode();
     if (!apiKey) throw new Error("HitPay is not configured");
 
-    const base =
-      mode === "live"
-        ? "https://api.hit-pay.com/v1/payment-requests"
-        : "https://api.sandbox.hit-pay.com/v1/payment-requests";
+    const base = hitpayPaymentRequestsUrl(mode);
     const origin = resolveAppOrigin();
 
     const body = new URLSearchParams({
@@ -274,7 +272,7 @@ export const startHitpayGuestCheckout = createServerFn({ method: "POST" })
       id: json.id as string,
       payment_request_id: json.id as string,
       order_id: (order as any).id as string,
-      mode: (mode === "live" ? "live" : "sandbox") as "live" | "sandbox",
+      mode,
     };
   });
 
