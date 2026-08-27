@@ -14,10 +14,13 @@ describe("clubs search debounce", () => {
   });
 
   it("wires the discover query and server call to the debounced value", () => {
-    // queryKey starts with debouncedSearch (sport/city filters may follow), NOT raw search
-    expect(src).toMatch(/queryKey:\s*\[\s*["']clubs["']\s*,\s*debouncedSearch\b/);
+    // The key is ["clubs", kind, debouncedSearch, ...]: `kind` was added when
+    // the tab split into Explore / City hubs, so the two slices cannot share a
+    // cache entry. What matters is that the SEARCH term in the key is the
+    // debounced one, never the raw input.
+    expect(src).toMatch(/queryKey:\s*\[\s*["']clubs["']\s*,\s*kind\s*,\s*debouncedSearch\b/);
     expect(src).toMatch(/fetchAll\(\{\s*data:\s*\{[\s\S]*?debouncedSearch/);
-    expect(src).not.toMatch(/queryKey:\s*\[\s*["']clubs["']\s*,\s*search\s*[,\]]/);
+    expect(src).not.toMatch(/queryKey:\s*\[\s*["']clubs["'][^\]]*,\s*search\s*[,\]]/);
   });
 
   it("keeps the input bound to the immediate local state for responsiveness", () => {

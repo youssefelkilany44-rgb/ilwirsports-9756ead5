@@ -52,7 +52,7 @@ export const getClubPublicPreview = createServerFn({ method: "GET" })
 
 const slugRe = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/;
 const CLUB_LIST_COLUMNS =
-  "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, description, reliability_pct, sport:sports(id, slug, name)";
+  "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, featured, description, reliability_pct, sport:sports(id, slug, name)";
 
 export const createClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -252,19 +252,69 @@ async function attachDivisions(supabase: any, rows: any[]): Promise<any[]> {
   }));
 }
 
+/**
+ * Attach each club's next scheduled session in ONE query, not one per club.
+ *
+ * A club card without this shows a member count and nothing else, so a chapter
+ * that plays every Tuesday looks identical to one that has run nothing since it
+ * was created — which is most of what made the tab feel dead. An upcoming
+ * fixture is the only card signal that proves a club is alive.
+ *
+ * Reads through the CALLER's client, never supabaseAdmin: RLS decides which
+ * sessions this user may see, so a members-only club session never leaks to a
+ * stranger browsing Explore. Private sessions are excluded outright.
+ *
+ * A failure here degrades to "no session" rather than throwing — a decorative
+ * card signal must never be able to take the whole tab down.
+ */
+async function attachNextSession(supabase: any, rows: any[]): Promise<any[]> {
+  const ids = Array.from(new Set(rows.map((r) => r?.id).filter(Boolean)));
+  if (ids.length === 0) return rows;
+  const nowIso = new Date().toISOString();
+  const { data: sessions, error } = await supabase
+    .from("sessions")
+    .select("id, club_id, title, start_at")
+    .in("club_id", ids)
+    .eq("status", "scheduled")
+    .neq("visibility", "private")
+    .gte("start_at", nowIso)
+    .order("start_at", { ascending: true })
+    .limit(200);
+  if (error) return rows.map((r) => ({ ...r, next_session: null }));
+
+  // Ordered ascending, so the first row seen for a club is its earliest.
+  const byClub = new Map<string, { id: string; title: string; start_at: string }>();
+  for (const s of sessions ?? []) {
+    const clubId = s?.club_id as string | null;
+    if (!clubId || byClub.has(clubId)) continue;
+    byClub.set(clubId, {
+      id: s.id as string,
+      title: (s.title as string) ?? "",
+      start_at: s.start_at as string,
+    });
+  }
+  return rows.map((r) => ({ ...r, next_session: byClub.get(r?.id) ?? null }));
+}
+
 export const listMyClubs = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
     const { data: mems, error } = await supabase
       .from("club_members")
-      .select("role, club:clubs(id, name, slug, logo_url, banner_url, region, member_count)")
+      // Projection gap: this selected neither `city` nor the sport, so a club
+      // you had JOINED rendered with less on its card than the same club did in
+      // Explore — no sport badge, and a state name where the browse rail showed
+      // a city. Every field the card reads is projected here.
+      .select(
+        "role, club:clubs(id, name, slug, logo_url, banner_url, region, city, member_count, is_recruiting, featured, reliability_pct, sport:sports(id, slug, name))",
+      )
       .eq("user_id", userId);
     if (error) throw new Error(error.message);
     const rows = (mems ?? [])
       .filter((m) => m.club)
       .map((m) => ({ ...(m.club as object), role: m.role })) as any[];
-    return attachDivisions(supabase, rows);
+    return attachNextSession(supabase, await attachDivisions(supabase, rows));
   });
 
 /**
@@ -337,11 +387,11 @@ export const listClubs = createServerFn({ method: "GET" })
           .eq("suspended", false)
           .order("member_count", { ascending: false })
           .limit(60);
-        return attachDivisions(supabase, (fallback ?? []) as any[]);
+        return attachNextSession(supabase, await attachDivisions(supabase, (fallback ?? []) as any[]));
       }
       throw new Error(error.message);
     }
-    return attachDivisions(supabase, (rows ?? []) as any[]);
+    return attachNextSession(supabase, await attachDivisions(supabase, (rows ?? []) as any[]));
   });
 
 export const getClubDetail = createServerFn({ method: "GET" })
