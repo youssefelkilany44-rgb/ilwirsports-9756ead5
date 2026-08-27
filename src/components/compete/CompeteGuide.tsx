@@ -9,8 +9,10 @@
  * "coming soon" card much further down the page.
  *
  * Both claims here are drawn from the code that enforces them:
- *  - who may create: loadCanOrganize() in src/lib/organizer.functions.ts —
- *    admin, profiles.can_organize, or owning at least one club
+ *  - who may create: loadCanOrganize() in src/lib/organizer-capability.ts —
+ *    admin, profiles.can_organize, or owning at least one club. That module
+ *    is now also the gate on createLeague/createTournament, so this copy
+ *    describes the rule the server actually enforces on every path.
  *  - review before public: listCompetitionsPendingReview / decideCompetitionReview
  */
 import { Link } from "@tanstack/react-router";

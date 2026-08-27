@@ -11,6 +11,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+// One definition of who may create a competition, shared with the /leagues/new
+// and /tournaments/new paths so the rule cannot drift between the two doors.
+import { loadCanOrganize } from "@/lib/organizer-capability";
 
 const MIN_ACCOUNT_AGE_DAYS = 14;
 const MIN_SESSIONS_JOINED = 5;
@@ -551,28 +554,6 @@ export const getMyOrganizerCapability = createServerFn({ method: "POST" })
     return gate;
   });
 
-async function loadCanOrganize(
-  supabase: any,
-  supabaseAdmin: any,
-  userId: string,
-): Promise<{ canOrganize: boolean; isAdmin: boolean; reason: string }> {
-  const isAdmin = await loadIsAdmin(supabase, userId);
-  if (isAdmin) return { canOrganize: true, isAdmin: true, reason: "admin" };
-  const { data: prof } = await supabaseAdmin
-    .from("profiles")
-    .select("can_organize")
-    .eq("id", userId)
-    .maybeSingle();
-  if ((prof as any)?.can_organize) {
-    return { canOrganize: true, isAdmin: false, reason: "organizer" };
-  }
-  const { count } = await supabaseAdmin
-    .from("clubs")
-    .select("id", { count: "exact", head: true })
-    .eq("owner_id", userId);
-  if ((count ?? 0) > 0) return { canOrganize: true, isAdmin: false, reason: "club_owner" };
-  return { canOrganize: false, isAdmin: false, reason: "none" };
-}
 
 function slugify(s: string): string {
   return (

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertCanOrganize } from "@/lib/organizer-capability";
 
 export const createTournament = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -22,6 +23,12 @@ export const createTournament = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    // Ungated before this: /tournaments/new inserts status "open", so any
+    // signed-in account could publish a tournament straight onto the public
+    // index with no review, no commission rate and no audit row. The "Create"
+    // button on /tournaments was rendered for everyone.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertCanOrganize(supabase, supabaseAdmin, userId);
     const { data: t, error } = await supabase
       .from("tournaments")
       .insert({

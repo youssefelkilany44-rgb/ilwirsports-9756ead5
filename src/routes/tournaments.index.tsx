@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Trophy, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
+import { OrganizerCta, useOrganizerCapability } from "@/components/compete/OrganizerCta";
+import { CompeteGuide } from "@/components/compete/CompeteGuide";
 import { Shimmer } from "@/components/ui/Shimmer";
 
 export const Route = createFileRoute("/tournaments/")({
@@ -16,6 +18,7 @@ export const Route = createFileRoute("/tournaments/")({
 });
 
 function TournamentsIndex() {
+  const { canOrganize } = useOrganizerCapability();
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["tournaments-list"],
     queryFn: async () => {
@@ -36,14 +39,25 @@ function TournamentsIndex() {
           <h1 className="text-2xl font-bold tracking-tight">Tournaments</h1>
           <p className="text-sm text-muted-foreground">Compete. Lead. Lift the cup.</p>
         </div>
-        <Link
-          to="/tournaments/new"
-          search={{ clubId: undefined, clubIdInvalid: false }}
-          className="inline-flex items-center gap-2 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-medium"
-        >
-          <Plus className="size-4" /> Create
-        </Link>
+        {canOrganize ? (
+          <Link
+            to="/tournaments/new"
+            search={{ clubId: undefined, clubIdInvalid: false }}
+            className="inline-flex items-center gap-2 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-medium"
+          >
+            <Plus className="size-4" /> Create
+          </Link>
+        ) : null}
       </div>
+
+      {!canOrganize ? (
+        <div className="mt-5 px-4">
+          {/* Answers the question the page never answered: these are run by
+              approved organizers and club owners, and here is how to become
+              one. Previously a "Create" button implied anyone could. */}
+          <CompeteGuide canOrganize={false} />
+        </div>
+      ) : null}
 
       <div className="px-4 mt-6 space-y-3">
         {isLoading && (
@@ -78,13 +92,15 @@ function TournamentsIndex() {
             title="No tournaments yet"
             description="Be the first host to launch one in your city."
             action={
-              <Link
-                to="/tournaments/new"
-                search={{ clubId: undefined, clubIdInvalid: false }}
-                className="inline-flex items-center gap-2 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-medium"
-              >
-                <Plus className="size-4" /> Create tournament
-              </Link>
+              <OrganizerCta>
+                <Link
+                  to="/tournaments/new"
+                  search={{ clubId: undefined, clubIdInvalid: false }}
+                  className="inline-flex items-center gap-2 rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-medium"
+                >
+                  <Plus className="size-4" /> Create tournament
+                </Link>
+              </OrganizerCta>
             }
           />
         )}

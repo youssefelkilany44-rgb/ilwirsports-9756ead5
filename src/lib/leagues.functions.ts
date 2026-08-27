@@ -11,6 +11,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 import { notifyClubCompetitionPublished } from "./tournaments.functions";
+import { assertCanOrganize } from "@/lib/organizer-capability";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 function slugify(s: string) {
@@ -61,6 +62,11 @@ export const createLeague = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    // This route (/leagues/new) skipped the Organizer gate that
+    // createOrganizerLeague enforces, so any signed-in account could publish a
+    // league by opening the URL. Same rule, both doors.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await assertCanOrganize(supabase, supabaseAdmin, userId);
     const slug = slugify(data.name) + "-" + Math.random().toString(36).slice(2, 6);
     const cfg =
       data.sport === "basketball"

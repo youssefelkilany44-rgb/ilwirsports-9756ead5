@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Medal } from "lucide-react";
+import { Medal, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import {
@@ -9,6 +9,8 @@ import {
   FivePillarsFooter,
 } from "@/components/competitive/PremiumSurfaceKit";
 import { useI18n } from "@/lib/i18n";
+import { useOrganizerCapability } from "@/components/compete/OrganizerCta";
+import { CompeteGuide } from "@/components/compete/CompeteGuide";
 
 export const Route = createFileRoute("/leagues/")({
   head: () => ({ meta: [{ title: "Leagues — ILWIR" }] }),
@@ -17,6 +19,7 @@ export const Route = createFileRoute("/leagues/")({
 
 function LeaguesIndex() {
   const { t } = useI18n();
+  const { canOrganize } = useOrganizerCapability();
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["leagues-list"],
     queryFn: async () => {
@@ -37,6 +40,23 @@ function LeaguesIndex() {
         title={t("leagues.title")}
         subtitle={t("leagues.subtitle")}
       />
+
+      {/* The page listed leagues and said nothing about where they come from:
+          no create control for a club owner who is allowed one, and no
+          explanation for a member who is not. Both sides now get an answer. */}
+      <div className="mt-5 px-4">
+        {canOrganize ? (
+          <Link
+            to="/leagues/new"
+            search={{ clubId: undefined, clubIdInvalid: false }}
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+          >
+            <Plus className="size-4" /> {t("leagues.create")}
+          </Link>
+        ) : (
+          <CompeteGuide canOrganize={false} />
+        )}
+      </div>
 
       <div className="mt-5 space-y-3 px-4">
         {isLoading && (
