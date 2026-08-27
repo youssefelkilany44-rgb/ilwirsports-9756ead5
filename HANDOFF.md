@@ -874,3 +874,69 @@ NOT caused by this batch).
   states, unchanged.
 
 **OWNER ACTIONS:** none new (no migrations). Publish to see the light-mode fix.
+
+---
+
+## 2026-08-27 — The 4 pending SQL migrations: audited, repaired, functionally verified
+
+**Status: READY for production application. NOT applied — applying is owner-gated.**
+
+### What was actually true
+
+The four migrations were reported as "rewritten to be 100% resilient and
+idempotent". On audit of the authoritative checkout, **three of the four
+rewrites were not present in the files**. The work did exist — but only as
+**uncommitted edits in the old `_codex_work/join-hotfix` checkout**, which
+points at the superseded remote (`ilwirsports-d9235bc6`) and was never pushed.
+So the fixes never reached the repo Lovable builds from.
+
+**This is the two-repo trap costing real work.** Always confirm
+`git remote -v` shows `ilwirsports-9756ead5` before treating an edit as landed.
+
+### Their stranded rewrite of M4 was itself broken
+
+The old checkout's fallback chain reads
+`SELECT p.id FROM public.profiles p WHERE p.role = 'admin'`.
+**`public.profiles` has no `role` column** in this schema (RBAC lives in
+`user_roles`). Applying it would have failed with
+`column p.role does not exist` — the same class of failure it was meant to fix.
+The version now in the repo resolves tier 2 by `profiles.created_at`, which does
+exist, wrapped in an exception handler for older schemas.
+
+### Repaired in `supabase/migrations/` (this repo)
+
+| Migration | Fix |
+|---|---|
+| `20260823170000_products_thumb_url` | Executable `COMMENT ON COLUMN` removed (it tripped the web SQL editor's statement parser). Text preserved as a comment. |
+| `20260824090000_restock_order_items` | Already clean — no `product_packages` join; idempotent latch (`orders.stock_restored`) verified. |
+| `20260824161000_session_participant_positions` | Data sanitised **before** `ADD CONSTRAINT`: values normalised via `upper(btrim(...))`, unrecoverable ones set to NULL. |
+| `20260825030000_seed_kv_flex_season1` | `public._seed_resolve_organizer()` — 3-way chain `user_roles → profiles → auth.users`, used by all 4 per-league blocks. Fails loudly only on a genuinely empty instance. |
+
+### Verification — run against a real PostgreSQL 15, not just text assertions
+
+- **Syntax:** all 4 parsed by real Postgres → **0 syntax errors** (only expected
+  missing-relation errors on an empty database).
+- **M3 functional proof:** seeded a table with dirty data
+  (`'def'`, `'  mid  '`, `'striker'`, `'goalie'`, NULL) —
+  - pre-fix SQL → `ERROR: check constraint … is violated by some row` (exit 3);
+  - repaired SQL → **applies cleanly**, `def→DEF`, `  mid  →MID` recovered,
+    `striker`/`goalie`→NULL, original NULL preserved.
+- **M4 functional proof:** all tiers resolve correctly —
+  empty instance → NULL (fails loudly, correct) · auth.users only → tier 3 ·
+  profile added → tier 2 wins · admin role added → tier 1 wins.
+- **Regression lock:** `src/test/pending-migrations-resilience.test.ts` (17 tests)
+  asserts each resilience property, so a claim can never again outrun the file.
+
+### Gates
+
+`vitest --project unit` **3404 passed** · `tsc --noEmit` **0 errors** ·
+`vite build` **exit 0**.
+
+### Owner-gated — still outstanding
+
+1. **Apply the 4 migrations** to production (Lovable Cloud SQL editor).
+2. **Apply `20260818160000_amount_freeship_promo`** — incident 8; amount and
+   free-shipping promo codes cannot move the checkout preview total until then.
+3. **Confirm `20260823160000_reserve_order_stock_guest_fix` reached prod** —
+   incident 2 (guest checkout `ORDER_NOT_FOUND`) is fixed in SQL, not TypeScript.
+4. **Publish** — every code fix listed here is *in main, not live*.

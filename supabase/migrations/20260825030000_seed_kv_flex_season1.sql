@@ -37,11 +37,31 @@ ALTER TABLE public.league_divisions
   );
 
 -- -----------------------------------------------------------------------------
--- 2) Resolve a platform organizer once (first admin by user_roles).
---    Fail loudly if the instance has no admin yet — seeding before an admin
---    exists would orphan discovery ownership.
+-- 2) Resolve a platform organizer.
+--
+--    This previously read ONLY `user_roles` and raised `seed_requires_admin_user`
+--    when it found nothing, which aborted the whole seed on any instance whose
+--    admin is recorded somewhere else (or whose role rows had not been
+--    backfilled yet). The organizer is only used as a discovery-ownership FK,
+--    so a strictly-ordered fallback chain is both safe and enough:
+--
+--      1. user_roles.role = 'admin'   (the intended source of truth)
+--      2. profiles                    (oldest account — the founder in practice)
+--      3. auth.users                  (oldest account; satisfies the NOT NULL FK)
+--
+--    Only a genuinely empty instance (no users at all) still fails, and that
+--    failure is correct: there is no one to own the seeded leagues.
+--
+--    Exposed as a function so every DO block below resolves it identically
+--    instead of repeating the user_roles-only lookup.
 -- -----------------------------------------------------------------------------
-DO $$
+CREATE OR REPLACE FUNCTION public._seed_resolve_organizer()
+RETURNS uuid
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $fn$
 DECLARE
   v_organizer uuid;
 BEGIN
@@ -50,10 +70,37 @@ BEGIN
   WHERE ur.role = 'admin'
   ORDER BY ur.user_id
   LIMIT 1;
+  IF v_organizer IS NOT NULL THEN
+    RETURN v_organizer;
+  END IF;
 
-  IF v_organizer IS NULL THEN
+  BEGIN
+    SELECT pr.id INTO v_organizer
+    FROM public.profiles pr
+    ORDER BY pr.created_at NULLS LAST, pr.id
+    LIMIT 1;
+  EXCEPTION WHEN undefined_column OR undefined_table THEN
+    -- Older schemas may lack profiles.created_at; fall through to auth.users.
+    v_organizer := NULL;
+  END;
+  IF v_organizer IS NOT NULL THEN
+    RETURN v_organizer;
+  END IF;
+
+  SELECT au.id INTO v_organizer
+  FROM auth.users au
+  ORDER BY au.created_at NULLS LAST, au.id
+  LIMIT 1;
+
+  RETURN v_organizer; -- may be NULL only on a completely empty instance
+END;
+$fn$;
+
+DO $$
+BEGIN
+  IF public._seed_resolve_organizer() IS NULL THEN
     RAISE EXCEPTION 'seed_requires_admin_user'
-      USING HINT = 'Create an admin user before applying the Season 1 seed.';
+      USING HINT = 'No admin, profile or auth user exists yet. Create a user before applying the Season 1 seed.';
   END IF;
 END $$;
 
@@ -65,7 +112,7 @@ END $$;
 -- 3a. KL Tennis Singles Flex League — RM 30.00, canonical divisions ----------
 DO $$
 DECLARE
-  v_org uuid := (SELECT ur.user_id FROM public.user_roles ur WHERE ur.role='admin' ORDER BY ur.user_id LIMIT 1);
+  v_org uuid := public._seed_resolve_organizer();
   v_league uuid;
 BEGIN
   SELECT id INTO v_league FROM public.leagues WHERE slug = 'kl-tennis-singles-flex-league-s1';
@@ -96,7 +143,7 @@ END $$;
 -- 3b. Selangor Padel Doubles Flex League — RM 60.00/pair, Premier/Challenger -
 DO $$
 DECLARE
-  v_org uuid := (SELECT ur.user_id FROM public.user_roles ur WHERE ur.role='admin' ORDER BY ur.user_id LIMIT 1);
+  v_org uuid := public._seed_resolve_organizer();
   v_league uuid;
 BEGIN
   SELECT id INTO v_league FROM public.leagues WHERE slug = 'selangor-padel-doubles-flex-league-s1';
@@ -124,7 +171,7 @@ END $$;
 -- 3c. Subang Jaya Pickleball Singles Ladder — RM 25.00, Open/Novice ----------
 DO $$
 DECLARE
-  v_org uuid := (SELECT ur.user_id FROM public.user_roles ur WHERE ur.role='admin' ORDER BY ur.user_id LIMIT 1);
+  v_org uuid := public._seed_resolve_organizer();
   v_league uuid;
 BEGIN
   SELECT id INTO v_league FROM public.leagues WHERE slug = 'subang-jaya-pickleball-singles-ladder-s1';
@@ -152,7 +199,7 @@ END $$;
 -- 3d. Petaling Jaya Badminton Singles League — RM 25.00, Tier 1/2/3 ----------
 DO $$
 DECLARE
-  v_org uuid := (SELECT ur.user_id FROM public.user_roles ur WHERE ur.role='admin' ORDER BY ur.user_id LIMIT 1);
+  v_org uuid := public._seed_resolve_organizer();
   v_league uuid;
 BEGIN
   SELECT id INTO v_league FROM public.leagues WHERE slug = 'pj-badminton-singles-league-s1';

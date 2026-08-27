@@ -15,6 +15,24 @@ ALTER TABLE public.session_participants
 ALTER TABLE public.session_participants
   DROP CONSTRAINT IF EXISTS session_participants_position_check;
 
+-- Sanitise BEFORE constraining. If an earlier partial run already created the
+-- column, rows may hold values outside the four canonical positions (case
+-- variants, whitespace, or free text). ADD CONSTRAINT validates existing rows,
+-- so a single stray value would abort the whole migration.
+--
+-- Recoverable values are normalised; anything else becomes NULL, which the
+-- column already defines as "no preference" and the balancer already handles.
+UPDATE public.session_participants
+   SET position = upper(btrim(position))
+ WHERE position IS NOT NULL
+   AND position <> upper(btrim(position));
+
+UPDATE public.session_participants
+   SET position = NULL
+ WHERE position IS NOT NULL
+   AND position NOT IN ('GK', 'DEF', 'MID', 'FWD');
+
+-- NULL stays legal: `NULL IN (...)` yields NULL, and a CHECK passes on NULL.
 ALTER TABLE public.session_participants
   ADD CONSTRAINT session_participants_position_check
   CHECK (position IN ('GK', 'DEF', 'MID', 'FWD'));
