@@ -20,6 +20,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  clampText,
+  coerceArticleDraft,
+  DEFAULT_ARTICLE_LIMITS,
+} from "@/lib/article-draft-coercion";
 
 /** ILWIR athletic values threaded into every product narrative. */
 export const PRODUCT_ARTICLE_PILLARS = [
@@ -48,73 +53,17 @@ export const ProductArticleOutput = z.object({
 });
 export type ProductArticleDraft = z.infer<typeof ProductArticleOutput>;
 
-/**
- * Trim `text` to at most `max` characters, cutting on a word boundary.
- *
- * Used to salvage model output rather than reject it. Cuts at the last space
- * inside the budget so a meta description never ends mid-word; falls back to a
- * hard slice when a single token is longer than the budget. Trailing
- * whitespace and dangling punctuation (", ; : - ...") are stripped so the
- * result reads as a finished phrase.
- */
-export function clampText(text: string, max: number): string {
-  const t = text.trim();
-  if (t.length <= max) return t;
-  const cut = t.slice(0, max);
-  const lastSpace = cut.lastIndexOf(" ");
-  // Only honour the word boundary if it keeps a useful amount of the text;
-  // a space at position 3 of a 160-char budget is worse than a hard cut.
-  const body = lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut;
-  return body.replace(/[\s,;:\-–—.]+$/u, "");
-}
+export { clampText };
 
 /**
- * Normalise a raw AI response into something `ProductArticleOutput` accepts.
+ * Repair a raw product-article response before validating it.
  *
- * The prompt asks for "≤155 chars" and the schema enforced `.max(160)`, so any
- * time Gemini overshot by a few characters `ProductArticleOutput.parse` threw a
- * raw ZodError and the admin Products page died with
- * `[{"code":"too_big","maximum":160,...,"path":["meta_description"]}]`.
- * Discarding a 1,000-word article over five characters is the wrong trade:
- * length limits are ours to enforce, not the model's to get right.
- *
- * Length overruns and a malformed slug are repaired here. Genuinely unusable
- * output — a missing title, a body far under length, fewer than three FAQ
- * entries — still fails validation, because there is nothing to salvage.
+ * Delegates to the shared coercion so the product drafter and the city-hub
+ * drafter cannot drift apart again — they previously held separate copies of
+ * the same schema, and fixing one left the other crashing.
  */
 export function coerceProductArticle(raw: unknown): unknown {
-  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return raw;
-  const r = { ...(raw as Record<string, unknown>) };
-
-  const clampField = (key: string, max: number) => {
-    if (typeof r[key] === "string") r[key] = clampText(r[key] as string, max);
-  };
-  clampField("title", 120);
-  clampField("excerpt", 280);
-  clampField("seo_title", 60);
-  clampField("meta_description", 160);
-
-  // A slug with spaces, capitals or punctuation fails the regex outright.
-  // Re-derive it from the model's own slug, then the title.
-  const slugSource =
-    typeof r.slug === "string" && r.slug.trim()
-      ? (r.slug as string)
-      : typeof r.title === "string"
-        ? (r.title as string)
-        : "";
-  const slug = slugifyProductArticle(slugSource);
-  if (slug) r.slug = slug;
-
-  if (Array.isArray(r.faq)) {
-    r.faq = (r.faq as unknown[]).slice(0, 6).map((item) => {
-      if (item === null || typeof item !== "object") return item;
-      const f = { ...(item as Record<string, unknown>) };
-      if (typeof f.q === "string") f.q = clampText(f.q, 200);
-      if (typeof f.a === "string") f.a = clampText(f.a, 800);
-      return f;
-    });
-  }
-  return r;
+  return coerceArticleDraft(raw, DEFAULT_ARTICLE_LIMITS);
 }
 
 /**
@@ -133,6 +82,8 @@ export type ProductArticleInput = {
   currency?: string | null;
   sizes?: string[];
   packages?: string[];
+  /** First product photo, used as the article hero. */
+  hero_url?: string | null;
 };
 
 export function slugifyProductArticle(s: string): string {
@@ -246,7 +197,7 @@ async function loadProductForArticle(productId: string): Promise<ProductArticleI
   const { data, error } = await supabaseAdmin
     .from("products")
     .select(
-      "title, slug, description, price_cents, currency, product_variants(size, product_packages:package_id(title))",
+      "title, slug, description, price_cents, currency, thumb_url, primary_media, product_images(url, position), product_variants(size, product_packages:package_id(title))",
     )
     .eq("id", productId)
     .maybeSingle();
@@ -265,7 +216,36 @@ async function loadProductForArticle(productId: string): Promise<ProductArticleI
     currency: data.currency,
     sizes,
     packages,
+    hero_url: pickProductHero(data),
   };
+}
+
+/**
+ * The image a product article should lead with.
+ *
+ * The readiness gate requires a hero, and auto-drafted product articles had
+ * none — the drafter never looked at the product's own photos, so every draft
+ * lost those points and the editor was told to "Click AI hero" for a picture
+ * that already existed on the product. Prefers the first gallery image by
+ * position, then the thumbnail. Returns null rather than a placeholder: a wrong
+ * hero is worse than a missing one.
+ */
+export function pickProductHero(product: {
+  product_images?: Array<{ url?: string | null; position?: number | null }> | null;
+  thumb_url?: string | null;
+  primary_media?: string | null;
+}): string | null {
+  const images = (product.product_images ?? [])
+    .filter((i) => typeof i?.url === "string" && i.url!.trim())
+    .slice()
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  if (images.length) return images[0].url!.trim();
+  const thumb = (product.thumb_url ?? "").trim();
+  if (thumb) return thumb;
+  const primary = (product.primary_media ?? "").trim();
+  // primary_media may hold a non-image kind (video); only use a real URL.
+  if (primary.startsWith("http") || primary.startsWith("/")) return primary;
+  return null;
 }
 
 async function callGatewayJson(system: string, user: string): Promise<unknown> {
@@ -331,6 +311,7 @@ export function assembleProductArticle(
     ...parsed,
     slug,
     body_md,
+    hero_url: product.hero_url ?? null,
     sport_slug: "store",
     country_code: null as string | null,
     city: null as string | null,
@@ -393,6 +374,7 @@ export async function maybeAutoDraftProductArticle(productId: string): Promise<
       meta_description: assembled.meta_description,
       body_md: assembled.body_md,
       faq: assembled.faq,
+      hero_url: assembled.hero_url,
       author_name: assembled.author_name,
       sport_slug: assembled.sport_slug,
       status: "draft",
@@ -437,10 +419,11 @@ export async function syncProductArticleVisibility(
     const ids = (rows ?? []).map((r: any) => r.id);
     if (!ids.length) return { changed: 0, reason: "no_matching_articles" };
 
-    const patch: Record<string, unknown> = { status: nextStatus };
     // Republishing an article that was never live needs a published_at, or it
     // sorts to the bottom of every date-ordered index.
-    if (purchasable) patch.published_at = new Date().toISOString();
+    const patch = purchasable
+      ? { status: nextStatus, published_at: new Date().toISOString() }
+      : { status: nextStatus };
 
     const { error: upErr } = await supabaseAdmin.from("articles").update(patch).in("id", ids);
     if (upErr) return { changed: 0, reason: upErr.message };

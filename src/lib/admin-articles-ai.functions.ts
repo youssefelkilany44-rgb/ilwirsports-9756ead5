@@ -14,6 +14,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SPORTS, COUNTRIES } from "@/lib/seo-taxonomy";
+import { coerceArticleDraft } from "@/lib/article-draft-coercion";
 
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
@@ -163,7 +164,11 @@ export const generateArticleDraft = createServerFn({ method: "POST" })
       throw new Error("AI returned non-JSON content");
     }
 
-    const draft = Output.parse(parsed);
+    // Repair recoverable model output (length overruns, a headline written
+    // where a slug belongs) before validating. A meta description five
+    // characters over budget used to discard the whole article and surface
+    // as `ai_error` in the Article Clusters batch.
+    const draft = Output.parse(coerceArticleDraft(parsed));
 
     // Defense: ensure slug uniqueness suffix
     let slug = draft.slug || slugify(draft.title);

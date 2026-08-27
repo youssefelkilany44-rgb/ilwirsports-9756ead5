@@ -7,6 +7,12 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.server";
+import {
+  articleKind,
+  usesGeographyChecks,
+  pdpLinksInBody,
+  primaryProductSlug,
+} from "@/lib/article-kind";
 
 async function assertAdmin(userId: string) {
   const { data, error } = await supabaseAdmin
@@ -356,6 +362,12 @@ function jaccard(a: Set<string>, b: Set<string>): number {
 async function buildReadinessReport(p: ReadinessInput) {
   const checks: Check[] = [];
 
+  // A product article has no city, club or session and never will. Scoring it
+  // on those edges cost 36 of 90 points before a word was read, capping a
+  // perfect store article at 60/100 and blocking every real one at 13.
+  const kind = articleKind(p.sport_slug);
+  const geography = usesGeographyChecks(kind);
+
   // ── Knowledge graph: Sport → Country → City → Club → Session → Article → Author
   const sportId = p.sport_slug
     ? ((
@@ -363,7 +375,7 @@ async function buildReadinessReport(p: ReadinessInput) {
       ).data?.id ?? null)
     : null;
 
-  checks.push({
+  if (geography) checks.push({
     key: "sport",
     label: "Sport linked",
     category: "graph",
@@ -376,7 +388,7 @@ async function buildReadinessReport(p: ReadinessInput) {
         : "No sport selected",
     fixHint: "Editor → Sport dropdown",
   });
-  checks.push({
+  if (geography) checks.push({
     key: "country",
     label: "Country linked",
     category: "graph",
@@ -396,7 +408,7 @@ async function buildReadinessReport(p: ReadinessInput) {
       .maybeSingle();
     countrySportActive = Array.isArray(cs?.top_sports) && cs!.top_sports.includes(p.sport_slug);
   }
-  checks.push({
+  if (geography) checks.push({
     key: "country_sport",
     label: "Sport active in country",
     category: "graph",
@@ -408,7 +420,7 @@ async function buildReadinessReport(p: ReadinessInput) {
     fixHint: "Activate this sport for the country in the admin sports tab",
   });
 
-  checks.push({
+  if (geography) checks.push({
     key: "city",
     label: "City linked",
     category: "graph",
@@ -435,7 +447,7 @@ async function buildReadinessReport(p: ReadinessInput) {
     if (sportId) cQ = cQ.eq("sport_id", sportId);
     cCount = (await cQ).count ?? 0;
   }
-  checks.push({
+  if (geography) checks.push({
     key: "clubs",
     label: "Club exists (City → Club)",
     category: "graph",
@@ -446,7 +458,7 @@ async function buildReadinessReport(p: ReadinessInput) {
       : "Set a city first",
     fixHint: "Create a club in this city before publishing",
   });
-  checks.push({
+  if (geography) checks.push({
     key: "sessions",
     label: "Session exists (Club → Session)",
     category: "graph",
@@ -457,6 +469,54 @@ async function buildReadinessReport(p: ReadinessInput) {
       : "Set a city first",
     fixHint: "Host a session in this city before publishing",
   });
+
+  // ── Product edges (store articles only). These replace the city/club/session
+  // checks with the evidence a product article can actually carry: it must sell
+  // a real, purchasable product, and it must link to it.
+  let productSlug: string | null = null;
+  let productOk = false;
+  let productDetail = "No product page linked";
+  if (!geography) {
+    const links = pdpLinksInBody(p.body_md);
+    productSlug = primaryProductSlug(p.body_md);
+    if (!links.length) {
+      productDetail = "Body has no link to a /product/... page";
+    } else if (productSlug) {
+      const { data: prod } = await supabaseAdmin
+        .from("products")
+        .select("title, is_active, archived_at, status")
+        .eq("slug", productSlug)
+        .maybeSingle();
+      if (!prod) {
+        productDetail = `No product with slug "${productSlug}"`;
+      } else if (prod.is_active === false || prod.archived_at) {
+        productDetail = `"${prod.title}" is not on sale — an article for an unbuyable product is a dead end`;
+      } else {
+        productOk = true;
+        productDetail = `Sells "${prod.title}" (/product/${productSlug})`;
+      }
+    }
+  }
+  if (!geography) {
+    checks.push({
+      key: "product_linked",
+      label: "Sells a live product (Article → Product)",
+      category: "graph",
+      weight: 12,
+      ok: productOk,
+      detail: productDetail,
+      fixHint: "Link the body to an active product page, e.g. [Shop it](/product/your-slug)",
+    });
+    checks.push({
+      key: "product_cta",
+      label: "Conversion CTA present",
+      category: "links",
+      weight: 6,
+      ok: pdpLinksInBody(p.body_md).length >= 1,
+      detail: `${pdpLinksInBody(p.body_md).length} product link(s) in body`,
+      fixHint: "Close the article with a markdown link to the product page",
+    });
+  }
 
   // Article → Author edge (Person + ProfilePage JSON-LD)
   const authorName = (p.author_name ?? "").trim();
@@ -507,14 +567,19 @@ async function buildReadinessReport(p: ReadinessInput) {
   }
   checks.push({
     key: "related",
-    label: "Related articles for sport",
+    label: geography ? "Related articles for sport" : "Related product articles",
     category: "links",
-    weight: 4,
+    // The first product article in the store has no sibling by definition, so
+    // this cannot be a meaningful barrier for it — weighted low rather than
+    // dropped, because a linked cluster is still worth something.
+    weight: geography ? 4 : 2,
     ok: relCount > 0,
     detail: p.sport_slug
       ? `${relCount} other published article(s) for ${p.sport_slug}`
       : "Set a sport first",
-    fixHint: "Publish another article for this sport, or pick a sport that already has content",
+    fixHint: geography
+      ? "Publish another article for this sport, or pick a sport that already has content"
+      : "Publish another product article — the first one in the store carries no related-article signal",
   });
 
   // ── Content quality
@@ -626,7 +691,14 @@ async function buildReadinessReport(p: ReadinessInput) {
   const verdict: "ok" | "warn" | "block" = score >= 80 ? "ok" : score >= 60 ? "warn" : "block";
 
   // Knowledge-graph chain string for the UI
-  const chain = [
+  const chain = !geography
+    ? [
+        { key: "store", label: "Store", ok: true },
+        { key: "product", label: productSlug || "Product", ok: productOk },
+        { key: "article", label: "Article", ok: !!(p.slug && p.title) },
+        { key: "author", label: authorName || "Author", ok: authorProfileOk },
+      ]
+    : [
     { key: "sport", label: p.sport_slug || "Sport", ok: !!sportId },
     { key: "country", label: p.country_code || "Country", ok: !!p.country_code },
     { key: "country_sport", label: "Active", ok: countrySportActive },
