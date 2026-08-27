@@ -25,7 +25,7 @@ Nothing is `LIVE` until the owner Publishes. A push is not a release.
 | B1 | Delete the 72 legacy club rows — they are tests | OWNER | Prod data. `sessions.club_id`, `tournaments.club_id`, `club_members` reference them. |
 | B2 | Delete the `klklkk` test tournament and junk `klllll...` club | OWNER | Prod data. |
 | B3 | The 64 international club pages are SEO, **keep them** — but they are not real clubs and must not read as official | TODO | Owner explicitly said keep. They need a distinct presentation from real, member-led clubs. |
-| B4 | Redesign the Clubs tab head to toe — contrast, clarity, professional | TODO | Feature flag `clubs` is currently OFF. |
+| B4 | Redesign the Clubs tab head to toe — contrast, clarity, professional | WIP `2229ed260` | Feature flag `clubs` is currently OFF. |
 | B5 | Research how famous apps + Malaysian sports apps do clubs | TODO | Sportall named by owner. |
 | B6 | Deep input/output logic for clubs | TODO | |
 
@@ -40,19 +40,19 @@ Nothing is `LIVE` until the owner Publishes. A push is not a release.
 
 | # | Request | Status | Note |
 |---|---|---|---|
-| D1 | No back arrow on /connect | TODO | Same class as the back-nav gaps already fixed elsewhere. |
+| D1 | No back arrow on /connect | DONE `32441aef9` | Same class as the back-nav gaps already fixed elsewhere. |
 | D2 | Connector settings should route into Ask with chat open | TODO | |
-| D3 | chatgpt.com / claude.ai links are refused in-app (`ERR_BLOCKED_BY_RESPONSE`) | TODO | Both sites send frame-ancestors/XFO. Must open in a real external browser tab, as other apps do. |
+| D3 | chatgpt.com / claude.ai links are refused in-app (`ERR_BLOCKED_BY_RESPONSE`) | DONE `32441aef9` | Both sites send frame-ancestors/XFO. Must open in a real external browser tab, as other apps do. |
 | D4 | Clear, automatic MCP setup guidance | TODO | |
-| D5 | Show connected assistants under Connected accounts | TODO | |
-| D6 | Connect/disconnect status control, clearer + higher contrast | TODO | |
+| D5 | Show connected assistants under Connected accounts | DONE `32441aef9` | |
+| D6 | Connect/disconnect status control, clearer + higher contrast | DONE `32441aef9` | |
 
 ## E · Community Builder (profile)
 
 | # | Request | Status | Note |
 |---|---|---|---|
-| E1 | Invite link must track the **current** hosted/joined session, not a stale one | TODO | Owner's own words: it is showing an old session. |
-| E2 | Share activity should tie to the session actually being shared | TODO | |
+| E1 | Invite link must track the **current** hosted/joined session, not a stale one | DONE `3a7f52c2e` | Owner's own words: it is showing an old session. |
+| E2 | Share activity should tie to the session actually being shared | DONE `3a7f52c2e` | |
 
 ## F · Store — owner is about to swap live keys
 
@@ -67,8 +67,8 @@ Nothing is `LIVE` until the owner Publishes. A push is not a release.
 | # | Request | Status | Note |
 |---|---|---|---|
 | G1 | Every admin tab audited for real input/output logic | TODO | Owner: "feels like dead tabs". |
-| G2 | Add **user** recent activity to the admin dashboard | TODO | Today only admin activity is shown. |
-| G3 | The user map is dead — asked for before, still not working | TODO | Repeat request. Verify before claiming. |
+| G2 | Add **user** recent activity to the admin dashboard | DONE `a5af4524e` | Today only admin activity is shown. |
+| G3 | The user map is dead — asked for before, still not working | DONE `304d0a431` | Repeat request. Verify before claiming. |
 | G4 | Use spec-kit (constitution/specify/plan/tasks/implement/analyze) for the admin audit | TODO | |
 
 ## H · Content, SEO, GEO, AEO
@@ -91,7 +91,7 @@ Nothing is `LIVE` until the owner Publishes. A push is not a release.
 | # | Request | Status | Note |
 |---|---|---|---|
 | J1 | Light mode: contrast + clarity across every screen in the owner's screenshots | TODO | |
-| J2 | Put the dark/light toggle on the Profile tab for easier access | TODO | |
+| J2 | Put the dark/light toggle on the Profile tab for easier access | DONE `a4b819d9c` | |
 | J3 | Apply the better-ui / apple-design method (token discipline, contrast as a requirement) | TODO | |
 
 ## K · Skills / MCP
@@ -109,6 +109,15 @@ Nothing is `LIVE` until the owner Publishes. A push is not a release.
 - Say plainly what is NOT done.
 
 ---
+
+## Blocked on something an agent cannot do
+
+- **Signing in.** Entering a password into a form is off-limits, so every
+  signed-in surface — Clubs directory, Profile, Store checkout, all of
+  /admin — cannot be verified in a browser here. Those changes are typechecked,
+  unit-tested and built, and remain UNVERIFIED in a rendered page.
+- **Running the AI article engine** (H1). It is an admin UI action behind that
+  same sign-in.
 
 ## Owner-gated blockers (no agent can clear these)
 
