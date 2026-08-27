@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { getMyCompeteSnapshot } from "@/lib/flex-leagues.functions";
 import { CreateCompetitionDialog } from "@/components/organizer/CreateCompetitionDialog";
+import { CompeteGuide } from "@/components/compete/CompeteGuide";
 import { CommunityComingSoonCard } from "@/components/organizer/CommunityComingSoonCard";
 import { isThirdPartyCompsVisible } from "@/lib/visibility.functions";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -264,6 +265,11 @@ function CompetePage() {
             </div>
           )}
         </div>
+
+        {/* Compete has three formats and two kinds of organizer, and stated
+            neither. Anyone without the organizer capability simply saw the
+            create buttons vanish, with nothing to explain why. */}
+        <CompeteGuide canOrganize={canOrganize} />
 
         {/* ── PERSONAL CARDS ── */}
         {user && (isSnapLoading || (isSnapFetching && !snapshot)) && (

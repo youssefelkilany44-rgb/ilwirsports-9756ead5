@@ -116,6 +116,8 @@ export const Route = createFileRoute("/admin")({
   },
 });
 
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
+
 const NAV_SECTIONS: {
   label: string;
   items: { to: string; label: string; icon: any; exact?: boolean }[];
@@ -234,6 +236,15 @@ const NAV_SECTIONS: {
     ],
   },
 ];
+
+/**
+ * Route → human label, reused by the breadcrumb so a crumb reads the same as
+ * the sidebar entry it came from. Derived from NAV_SECTIONS rather than kept
+ * as a second list, so adding an admin page cannot leave the crumb behind.
+ */
+const ADMIN_NAV_LABELS: Record<string, string> = Object.fromEntries(
+  NAV_SECTIONS.flatMap((section) => section.items.map((item) => [item.to, item.label])),
+);
 
 const DIAGNOSTICS_COLLAPSED_KEY = "admin:nav:diagnostics-collapsed";
 const PINNED_TABS_KEY = "admin:nav:pinned-tabs";
@@ -605,6 +616,11 @@ function AdminShell() {
                 <SidebarBody onLogout={logout} onNavigate={() => setMobileOpen(false)} />
               </SheetContent>
             </Sheet>
+
+            {/* Up one level inside admin — the sidebar and "App" both jump you
+                somewhere else; this is the only control that walks the admin
+                hierarchy back toward the dashboard. */}
+            <AdminBreadcrumb pathname={pathname} labels={ADMIN_NAV_LABELS} />
 
             {/* Global Back-to-app toggle — always visible in admin shell */}
             <button

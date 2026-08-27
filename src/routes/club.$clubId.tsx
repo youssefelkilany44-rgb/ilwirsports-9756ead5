@@ -31,7 +31,9 @@ export const Route = createFileRoute("/club/$clubId")({
     }
     const { club } = loaderData;
     return buildClubSeoHead({
-      slug: club.slug,
+      // A legacy duplicate row points its canonical at the winning twin rather
+      // than competing with it for the same club. See @/lib/club-canonical.
+      slug: (club as { canonical_slug?: string }).canonical_slug ?? club.slug,
       name: club.name,
       description: club.description,
       city: club.city ?? club.region,

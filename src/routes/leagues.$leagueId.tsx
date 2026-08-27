@@ -148,21 +148,30 @@ function LeagueDetail() {
   const { league } = data;
 
   if (league.format === "flex_singles" || league.format === "flex_doubles") {
+    // Flex leagues took an early return that skipped the sticky back bar the
+    // team-league branch below renders, so a flex league page was a dead end —
+    // and flex is exactly what a shared link or a search result lands on.
     return (
-      <FlexLeagueShell
-        league={{
-          id: league.id,
-          name: league.name,
-          sport: league.sport ?? "football",
-          format: league.format,
-          city: league.city,
-          description: league.description,
-          sport_config: league.sport_config ?? {},
-        }}
-        leagueId={leagueId}
-        uid={uid ?? null}
-        myTier={asDisplayTier(myTier)}
-      />
+      <div className="min-h-screen bg-background">
+        <div className="sticky top-0 z-30 flex items-center gap-2 border-b border-white/8 bg-background/90 px-4 py-3 backdrop-blur-md">
+          <BackButton fallbackTo="/compete" />
+          <h1 className="truncate font-display text-sm font-bold text-pearl">{league.name}</h1>
+        </div>
+        <FlexLeagueShell
+          league={{
+            id: league.id,
+            name: league.name,
+            sport: league.sport ?? "football",
+            format: league.format,
+            city: league.city,
+            description: league.description,
+            sport_config: league.sport_config ?? {},
+          }}
+          leagueId={leagueId}
+          uid={uid ?? null}
+          myTier={asDisplayTier(myTier)}
+        />
+      </div>
     );
   }
 

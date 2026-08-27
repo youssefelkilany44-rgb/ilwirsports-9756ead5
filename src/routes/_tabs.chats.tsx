@@ -27,6 +27,13 @@ import { SupportPinnedRows } from "@/components/support/SupportPinnedRow";
 import { ErrorState } from "@/components/ui/empty-state";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useI18n } from "@/lib/i18n";
+import {
+  groupSessionDmThreads,
+  previewFor,
+  threadKey,
+  unreadCount,
+  type SessionDmMessageRow,
+} from "@/lib/session-dm-inbox";
 
 export const Route = createFileRoute("/_tabs/chats")({
   component: () => (
@@ -49,7 +56,7 @@ type Filter =
 
 type ChatRow = {
   id: string;
-  kind: "session" | "club" | "direct";
+  kind: "session" | "club" | "direct" | "session_dm";
   refId: string;
   title: string;
   preview: string;
@@ -72,6 +79,12 @@ type ChatRow = {
   previewParams?: Record<string, string | number>;
   /** Epoch ms of an upcoming session's kickoff, for the match-day countdown pill. */
   startAtMs?: number | null;
+  /** session_dm only: the session the private host thread belongs to. */
+  sessionId?: string;
+  /** session_dm only: the participant side of the thread (its stable key). */
+  participantUserId?: string;
+  /** session_dm only: session title, shown as the chip that gives the thread context. */
+  contextTitle?: string;
 };
 
 function ChatsPage() {
@@ -134,6 +147,26 @@ function ChatsPage() {
           .on(
             "postgres_changes",
             { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` },
+            invalidate,
+          )
+          .on(
+            "postgres_changes",
+            { event: "INSERT", schema: "public", table: "session_dm_messages" },
+            invalidate,
+          )
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "session_dm_messages" },
+            invalidate,
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "session_dm_reads",
+              filter: `reader_user_id=eq.${uid}`,
+            },
             invalidate,
           )
           .on(
@@ -376,6 +409,18 @@ function ChatsPage() {
                       >
                         <ChatRowBody row={row} />
                       </Link>
+                    ) : row.kind === "session_dm" && row.sessionId && row.participantUserId ? (
+                      <Link
+                        to="/sessions/$sessionId/dm/$participantUserId"
+                        params={{
+                          sessionId: row.sessionId,
+                          participantUserId: row.participantUserId,
+                        }}
+                        state={{ from: "/chats" } as never}
+                        className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
+                      >
+                        <ChatRowBody row={row} />
+                      </Link>
                     ) : null}
                   </li>
                 ))}
@@ -408,7 +453,9 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
   const { t } = useI18n();
   const lc = row.lifecycle ?? "active";
   const archived = lc === "ended" || lc === "cancelled" || lc === "locked" || lc === "blocked";
-  const isDm = row.kind === "direct" && !!row.otherUserId;
+  // Host↔player threads are person-to-person too — they get the same tier ring
+  // and name treatment as a plain DM rather than a generic group avatar.
+  const isDm = (row.kind === "direct" || row.kind === "session_dm") && !!row.otherUserId;
   return (
     <>
       {isDm ? (
@@ -455,6 +502,11 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
           {row.badge === "session" && !archived && (
             <span className="shrink-0 rounded-full bg-[var(--emerald-core)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--emerald-glow)]">
               {t("chats.label.session")}
+            </span>
+          )}
+          {row.kind === "session_dm" && row.contextTitle && (
+            <span className="min-w-0 shrink truncate rounded-full border border-[var(--gold)]/30 bg-[var(--gold)]/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--gold)]">
+              {row.contextTitle}
             </span>
           )}
           {row.badge === "club" && (
@@ -955,10 +1007,86 @@ async function fetchChats(): Promise<ChatRow[]> {
     }
   }
 
+  const hostDmRows = await fetchSessionDmRows(uid);
+
   // Sort: directs by latest message recency first, then sessions, then clubs.
   const sessionRows = Array.from(sessionMap.values());
+  directRows.push(...hostDmRows);
   directRows.sort((a, b) => (b.sortTs ?? 0) - (a.sortTs ?? 0));
   return [...directRows, ...sessionRows, ...clubRows];
+}
+
+/**
+ * Private host↔player threads. They live in their own table and were missing
+ * from this list entirely, so a host's private message to a player never
+ * reached the player's inbox. See src/lib/session-dm-inbox.ts.
+ */
+async function fetchSessionDmRows(uid: string): Promise<ChatRow[]> {
+  const { data: msgs } = await supabase
+    .from("session_dm_messages")
+    .select("session_id, participant_user_id, sender_id, body, media_url, hidden_at, created_at")
+    .order("created_at", { ascending: false })
+    .limit(400);
+  const messages = (msgs ?? []) as SessionDmMessageRow[];
+  if (messages.length === 0) return [];
+
+  const sessionIds = Array.from(new Set(messages.map((m) => m.session_id)));
+  const { data: sessionRows } = await supabase
+    .from("sessions")
+    .select("id, title, host_id")
+    .in("id", sessionIds);
+  const hostBySession = new Map<string, string | null>(
+    (sessionRows ?? []).map((r: any) => [r.id as string, (r.host_id ?? null) as string | null]),
+  );
+  const titleBySession = new Map<string, string>(
+    (sessionRows ?? []).map((r: any) => [r.id as string, (r.title ?? "Session") as string]),
+  );
+
+  const threads = groupSessionDmThreads(messages, uid, hostBySession);
+  if (threads.length === 0) return [];
+
+  const peerIds = Array.from(
+    new Set(threads.map((t) => t.peerUserId).filter((id): id is string => !!id)),
+  );
+  const { data: profs } = await supabase
+    .from("profiles")
+    .select("id, display_name, username, avatar_url, display_tier, is_verified")
+    .in("id", peerIds.length > 0 ? peerIds : ["00000000-0000-0000-0000-000000000000"]);
+  const profById = new Map((profs ?? []).map((p: any) => [p.id as string, p]));
+
+  const { data: reads } = await supabase
+    .from("session_dm_reads")
+    .select("session_id, peer_user_id, last_read_at")
+    .eq("reader_user_id", uid);
+  const readAt = new Map(
+    (reads ?? []).map((r: any) => [`${r.session_id}:${r.peer_user_id}`, r.last_read_at as string]),
+  );
+
+  return threads.map((t) => {
+    const prof = t.peerUserId ? profById.get(t.peerUserId) : null;
+    const preview = previewFor(t);
+    const lastRead = t.peerUserId ? (readAt.get(`${t.sessionId}:${t.peerUserId}`) ?? null) : null;
+    return {
+      id: `session-dm-${threadKey(t.sessionId, t.participantUserId)}`,
+      kind: "session_dm" as const,
+      refId: t.sessionId,
+      sessionId: t.sessionId,
+      participantUserId: t.participantUserId,
+      contextTitle: titleBySession.get(t.sessionId) ?? "Session",
+      title:
+        prof?.display_name ??
+        prof?.username ??
+        (t.viewerIsHost ? "Player" : "Host"),
+      preview: t.lastFromMe ? `You: ${preview}` : preview,
+      avatar: prof?.avatar_url ?? null,
+      otherUserId: t.peerUserId ?? undefined,
+      otherTier: prof?.display_tier ?? null,
+      otherVerified: !!prof?.is_verified,
+      unread: unreadCount(messages, t, uid, lastRead),
+      ts: t.lastAt,
+      sortTs: new Date(t.lastAt).getTime(),
+    } satisfies ChatRow;
+  });
 }
 
 const GRACE_MS = 3 * 60 * 60 * 1000;

@@ -16,6 +16,18 @@
  * Auth boot may resolve before 4.0s; in that case we still hold the splash
  * to MIN_MS to preserve the cinematic feel, then fade out. If auth takes
  * longer than MAX_MS we hide anyway to never block the app.
+ *
+ * THE OVERLAY MUST NEVER SWALLOW INPUT. It is decorative: it renders from the
+ * root layout over EVERY route, so anything it intercepts is a dead tap
+ * somewhere else in the app. Three guarantees keep that true:
+ *   1. `pointer-events-none` — taps fall through to the real UI underneath, so
+ *      the app is usable from the first frame instead of the fifth second.
+ *   2. Any real intent (pointer, key, wheel, touch) skips straight to the fade.
+ *      Someone who came to do something outranks the cinematic.
+ *   3. A tab that is hidden at mount never starts the sequence at all.
+ *      Background tabs (opened from a share sheet, or restored on browser
+ *      launch) throttle timers and pause rAF, so the splash would otherwise sit
+ *      there frozen and opaque until the tab is focused.
  */
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -33,6 +45,8 @@ const MIN_MS = 4000;
 const MAX_MS = 5200;
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
+/** Any of these means the visitor is already trying to use the app. */
+const SKIP_EVENTS = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
 
 export function IntroSplash() {
   const [show, setShow] = useState(false);
@@ -41,6 +55,13 @@ export function IntroSplash() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (sessionStorage.getItem(SESSION_KEY)) return;
+    // Nobody is watching a cinematic in a background tab, and a hidden tab
+    // throttles setTimeout and pauses rAF — the sequence would freeze mid-way
+    // and still be sitting there when the tab is finally focused.
+    if (document.visibilityState === "hidden") {
+      sessionStorage.setItem(SESSION_KEY, "1");
+      return;
+    }
     setShow(true);
     sessionStorage.setItem(SESSION_KEY, "1");
 
@@ -52,13 +73,24 @@ export function IntroSplash() {
       const wait = Math.max(0, MIN_MS - elapsed);
       setTimeout(() => !cancelled && setShow(false), wait);
     };
+    // Someone who has already reached for the screen wants the app, not the
+    // intro. Cut to the fade immediately rather than holding out MIN_MS.
+    const skip = () => {
+      if (cancelled) return;
+      cancelled = true;
+      setShow(false);
+    };
 
     const hard = setTimeout(hide, MAX_MS);
     void authBoot.ready().then(hide);
 
+    const opts = { passive: true, once: true } as const;
+    for (const evt of SKIP_EVENTS) window.addEventListener(evt, skip, opts);
+
     return () => {
       cancelled = true;
       clearTimeout(hard);
+      for (const evt of SKIP_EVENTS) window.removeEventListener(evt, skip);
     };
   }, []);
 
@@ -87,7 +119,7 @@ export function IntroSplash() {
           <motion.div
             initial={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.4 } }}
-            className="fixed inset-0 z-[200] flex flex-col items-center justify-center bg-background"
+            className="pointer-events-none fixed inset-0 z-[200] flex flex-col items-center justify-center bg-background"
             aria-label="ILWIR SPORTS"
           >
             <img
@@ -115,7 +147,7 @@ export function IntroSplash() {
         <motion.div
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 1.04, transition: { duration: 0.55, ease: EASE_OUT } }}
-          className="fixed inset-0 z-[200] overflow-hidden bg-background"
+          className="pointer-events-none fixed inset-0 z-[200] overflow-hidden bg-background"
           aria-label="ILWIR SPORTS"
         >
           {/* Stadium volumetric atmosphere — bottom uplight + emerald wash. */}

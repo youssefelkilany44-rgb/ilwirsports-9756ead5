@@ -12,6 +12,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { pickCanonicalClubs } from "@/lib/club-canonical";
 
 // ---------- shared shapes ----------
 
@@ -271,10 +272,34 @@ export const getPublicClub = createServerFn({ method: "GET" })
         .limit(6),
     ]);
 
+    // Two generations of seeded clubs left duplicate rows sharing a name, each
+    // self-canonicalising, so search engines saw two competing canonicals for
+    // the same club. Point every twin at one winner. See @/lib/club-canonical.
+    const { data: twins } = await supabaseAdmin
+      .from("clubs")
+      .select("id, slug, name, city, updated_at, sports(slug)")
+      .eq("name", club.name)
+      .eq("is_public", true)
+      .limit(20);
+    const canonicalSlug =
+      pickCanonicalClubs(
+        (twins ?? []).map((c: any) => ({
+          id: c.id,
+          slug: c.slug,
+          name: c.name ?? "",
+          city: c.city ?? null,
+          sportSlug: c.sports?.slug ?? null,
+          updatedAt: c.updated_at ?? null,
+        })),
+      ).find((c) => c.name.trim().toLowerCase() === club.name.trim().toLowerCase())?.slug ??
+      club.slug;
+
     return {
       club: {
         ...club,
         sport: sport?.name ?? null,
+        /** The slug that owns this club's canonical URL — may not be its own. */
+        canonical_slug: canonicalSlug,
       },
       sessions: (upcoming ?? []).map(
         (s): PublicSessionLite => ({

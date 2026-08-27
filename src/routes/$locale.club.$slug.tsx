@@ -40,7 +40,11 @@ export const Route = createFileRoute("/$locale/club/$slug")({
   head: ({ params, loaderData }) => {
     const locale: Locale = loaderData?.locale ?? parseLocale(params.locale) ?? DEFAULT_LOCALE;
     const club = loaderData?.club;
-    const url = `${APP_ORIGIN}${localizedPath.club(locale, params.slug)}`;
+    // A legacy duplicate row canonicalises to its winning twin instead of
+    // competing with it for the same club. See @/lib/club-canonical.
+    const canonicalSlug =
+      (club as { canonical_slug?: string } | undefined)?.canonical_slug ?? params.slug;
+    const url = `${APP_ORIGIN}${localizedPath.club(locale, canonicalSlug)}`;
     const name = club?.name ?? "Club";
     const title = `${name} — ${APP_BRAND}`;
     const description =
@@ -56,7 +60,7 @@ export const Route = createFileRoute("/$locale/club/$slug")({
         { property: "og:type", content: "website" },
         ...(club?.banner_url ? [{ property: "og:image", content: club.banner_url }] : []),
       ],
-      links: [{ rel: "canonical", href: url }, ...hreflangLinks(params.slug)],
+      links: [{ rel: "canonical", href: url }, ...hreflangLinks(canonicalSlug)],
       scripts: club
         ? [
             {
