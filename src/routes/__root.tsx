@@ -134,6 +134,24 @@ function RealtimeNotifications() {
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
+  // The route head belongs to whatever route was being attempted, so a 404
+  // inherited a title like "Sports in Malaysia | ILWIR SPORTS" — a page that
+  // announces itself as real while returning 404 is a mixed signal. Say what
+  // this is, and add noindex so the page can never be indexed on its own.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const previousTitle = document.title;
+    document.title = "Page not found — ILWIR SPORTS";
+    const meta = document.createElement("meta");
+    meta.name = "robots";
+    meta.content = "noindex, follow";
+    document.head.appendChild(meta);
+    return () => {
+      document.title = previousTitle;
+      meta.remove();
+    };
+  }, []);
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
@@ -142,12 +160,26 @@ function NotFoundComponent() {
         <p className="mt-2 text-sm text-muted-foreground">
           The page you're looking for doesn't exist or has been moved.
         </p>
-        <div className="mt-6">
+        {/* A dead end with one exit sends most people back to the tab they came
+            from. Offer the two things they were most likely looking for. */}
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Go home
+          </Link>
+          <Link
+            to="/sessions"
+            className="inline-flex items-center justify-center rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-card"
+          >
+            Find a session
+          </Link>
+          <Link
+            to="/blog"
+            className="inline-flex items-center justify-center rounded-md border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-card"
+          >
+            Read the guides
           </Link>
         </div>
       </div>
