@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ThemeQuickToggle } from "@/components/settings/ThemeQuickToggle";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { buildSessionShareUrl } from "@/lib/routes";
 import { showServerFnErrorToast } from "@/lib/serverfn-error-toast";
@@ -403,6 +404,7 @@ function ProfilePage() {
         >
           <Moon className="h-4 w-4" />
         </Link>
+        <ThemeQuickToggle />
         <Link
           to="/settings"
               aria-label={t("profile.accessibility.openSettings")}
