@@ -855,6 +855,12 @@ const en: Dict = {
   "home.prefs.band.lateNightHint": "10 PM+",
   "clubs.actions.close": "Close",
   "clubs.count.members": "{count} members",
+  "clubs.count.members.zero": "No members",
+  "clubs.count.members.one": "1 member",
+  "clubs.count.members.two": "{count} members",
+  "clubs.count.members.few": "{count} members",
+  "clubs.count.members.many": "{count} members",
+  "clubs.count.members.other": "{count} members",
   "clubs.count.listed": "{count} listed",
   "clubs.reliability": "{percent}% reliable",
   "clubs.fee.transferReferenceRequired": "Paste the transfer reference",
@@ -1958,6 +1964,12 @@ const ms: Dict = {
   "home.prefs.band.lateNightHint": "10 malam+",
   "clubs.actions.close": "Tutup",
   "clubs.count.members": "{count} ahli",
+  "clubs.count.members.zero": "Tiada ahli",
+  "clubs.count.members.one": "{count} ahli",
+  "clubs.count.members.two": "{count} ahli",
+  "clubs.count.members.few": "{count} ahli",
+  "clubs.count.members.many": "{count} ahli",
+  "clubs.count.members.other": "{count} ahli",
   "clubs.count.listed": "{count} disenaraikan",
   "clubs.reliability": "{percent}% boleh dipercayai",
   "clubs.fee.transferReferenceRequired": "Tampal rujukan pindahan",
@@ -2895,6 +2907,12 @@ const ar: Dict = {
   "home.prefs.band.lateNightHint": "10 مساءً+",
   "clubs.actions.close": "إغلاق",
   "clubs.count.members": "{count} عضوًا",
+  "clubs.count.members.zero": "لا أعضاء",
+  "clubs.count.members.one": "عضو واحد",
+  "clubs.count.members.two": "عضوان",
+  "clubs.count.members.few": "{count} أعضاء",
+  "clubs.count.members.many": "{count} عضوًا",
+  "clubs.count.members.other": "{count} عضو",
   "clubs.count.listed": "{count} مدرج",
   "clubs.reliability": "{percent}% موثوق",
   "clubs.fee.transferReferenceRequired": "ألصق مرجع التحويل",
@@ -3593,6 +3611,12 @@ const id: Dict = {
   "home.prefs.band.lateNightHint": "22.00+",
   "clubs.actions.close": "Tutup",
   "clubs.count.members": "{count} anggota",
+  "clubs.count.members.zero": "Tidak ada anggota",
+  "clubs.count.members.one": "{count} anggota",
+  "clubs.count.members.two": "{count} anggota",
+  "clubs.count.members.few": "{count} anggota",
+  "clubs.count.members.many": "{count} anggota",
+  "clubs.count.members.other": "{count} anggota",
   "clubs.count.listed": "{count} terdaftar",
   "clubs.reliability": "{percent}% dapat diandalkan",
   "clubs.fee.transferReferenceRequired": "Tempel referensi transfer",
@@ -4290,6 +4314,12 @@ const tr: Dict = {
   "home.prefs.band.lateNightHint": "22.00+",
   "clubs.actions.close": "Kapat",
   "clubs.count.members": "{count} üye",
+  "clubs.count.members.zero": "Üye yok",
+  "clubs.count.members.one": "1 üye",
+  "clubs.count.members.two": "{count} üye",
+  "clubs.count.members.few": "{count} üye",
+  "clubs.count.members.many": "{count} üye",
+  "clubs.count.members.other": "{count} üye",
   "clubs.count.listed": "{count} listelendi",
   "clubs.reliability": "%{percent} güvenilir",
   "clubs.fee.transferReferenceRequired": "Transfer referansını yapıştırın",
@@ -4987,6 +5017,12 @@ const ur: Dict = {
   "home.prefs.band.lateNightHint": "رات 10 بجے+",
   "clubs.actions.close": "بند کریں",
   "clubs.count.members": "{count} ارکان",
+  "clubs.count.members.zero": "کوئی ممبر نہیں",
+  "clubs.count.members.one": "1 ممبر",
+  "clubs.count.members.two": "{count} ممبر",
+  "clubs.count.members.few": "{count} ممبر",
+  "clubs.count.members.many": "{count} ممبر",
+  "clubs.count.members.other": "{count} ممبر",
   "clubs.count.listed": "{count} فہرست میں",
   "clubs.reliability": "{percent}% قابل اعتماد",
   "clubs.fee.transferReferenceRequired": "منتقلی کا حوالہ چسپاں کریں",
@@ -5686,6 +5722,12 @@ const fr: Dict = {
   "home.prefs.band.lateNightHint": "22 h+",
   "clubs.actions.close": "Fermer",
   "clubs.count.members": "{count} membres",
+  "clubs.count.members.zero": "Aucun membre",
+  "clubs.count.members.one": "1 membre",
+  "clubs.count.members.two": "{count} membres",
+  "clubs.count.members.few": "{count} membres",
+  "clubs.count.members.many": "{count} membres",
+  "clubs.count.members.other": "{count} membres",
   "clubs.count.listed": "{count} répertoriés",
   "clubs.reliability": "{percent} % fiable",
   "clubs.fee.transferReferenceRequired": "Collez la référence du virement",
@@ -6291,13 +6333,59 @@ export function translationCoverage(locale: Locale) {
   };
 }
 
+/**
+ * CLDR plural category for a count, memoised per locale.
+ *
+ * Falls back to the English-shaped one/other split if Intl.PluralRules is
+ * unavailable or throws — a wrong plural is a blemish, a crash is a blank tab.
+ */
+const PLURAL_RULES = new Map<Locale, Intl.PluralRules | null>();
+
+export function pluralCategory(locale: Locale, count: number): string {
+  if (!PLURAL_RULES.has(locale)) {
+    try {
+      PLURAL_RULES.set(locale, new Intl.PluralRules(locale));
+    } catch {
+      PLURAL_RULES.set(locale, null);
+    }
+  }
+  const rules = PLURAL_RULES.get(locale);
+  if (!rules) return count === 1 ? "one" : "other";
+  try {
+    return rules.select(count);
+  } catch {
+    return count === 1 ? "one" : "other";
+  }
+}
+
+/**
+ * Resolve `key` to its plural variant when the caller passed a numeric `count`
+ * and the dictionary defines one.
+ *
+ * The dictionaries are flat, so a pluralised message is stored as sibling keys
+ * (`x.one`, `x.other`, plus `zero/two/few/many` for Arabic and Urdu). Messages
+ * with no plural variants are untouched, which is why no call site had to
+ * change: `t("clubs.count.members", { count })` used to render the literal
+ * "1 MEMBERS" and now selects the right form per locale.
+ */
+function pluralKey(locale: Locale, key: string, values?: Record<string, string | number>): string {
+  const count = values?.count;
+  if (typeof count !== "number" || !Number.isFinite(count)) return key;
+  const exact = `${key}.${pluralCategory(locale, count)}`;
+  if (DICTS[locale]?.[exact] ?? DICTS.en[exact]) return exact;
+  const other = `${key}.other`;
+  if (DICTS[locale]?.[other] ?? DICTS.en[other]) return other;
+  return key;
+}
+
 export function translate(
   locale: Locale,
   key: string,
   values?: Record<string, string | number>,
 ): string {
-  const localized = DICTS[locale]?.[key];
-  const fallback = DICTS.en[key];
+  const resolved = pluralKey(locale, key, values);
+  const localized = DICTS[locale]?.[resolved];
+  const fallback = DICTS.en[resolved];
   let result = localized ?? fallback ?? key;
   if (import.meta.env.DEV && locale !== "en" && !localized) result = `⟦${key}⟧`;
   if (!values) return result;
