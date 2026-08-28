@@ -19,20 +19,22 @@ function club(over: Partial<ClubCardData> = {}): ClubCardData {
 }
 
 describe("clubTabKind", () => {
-  it("sends the hubs segment to the directory slice and everything else to community", () => {
-    expect(clubTabKind("hubs")).toBe("directory");
-    expect(clubTabKind("explore")).toBe("community");
-    // "mine" reads listMyClubs, but must never resolve to the directory slice:
-    // the ~113 SEO pages are not chapters anyone belongs to.
-    expect(clubTabKind("mine")).toBe("community");
+  it("never lets any segment read the directory slice", () => {
+    // The ~113 seed rows are landing pages for clubs nobody runs on ILWIR. They
+    // are not browse results at all any more, so no segment may resolve to them
+    // -- including a future one added without thinking about it.
+    for (const tab of CLUB_TABS) {
+      expect(clubTabKind(tab), tab).toBe("community");
+    }
   });
 
-  it("exposes exactly the three segments the tab renders", () => {
-    expect([...CLUB_TABS]).toEqual(["mine", "explore", "hubs"]);
+  it("exposes exactly the segments the tab renders", () => {
+    expect([...CLUB_TABS]).toEqual(["mine", "explore"]);
   });
 
   it("rejects anything that is not a segment", () => {
     expect(isClubTab("explore")).toBe(true);
+    expect(isClubTab("hubs")).toBe(false);
     expect(isClubTab("directory")).toBe(false);
     expect(isClubTab(undefined)).toBe(false);
     expect(isClubTab(3)).toBe(false);

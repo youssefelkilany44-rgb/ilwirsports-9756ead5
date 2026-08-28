@@ -3,7 +3,7 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Search, Crown, KeyRound, Compass, MapPin } from "lucide-react";
+import { Plus, Search, Crown, KeyRound, Compass } from "lucide-react";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
 import { listClubs, listMyClubs } from "@/lib/clubs.functions";
 import { withAuthFallbackArray } from "@/lib/query-client";
@@ -63,7 +63,6 @@ export const Route = createFileRoute("/_tabs/clubs")({
 const TAB_ICON = {
   mine: Crown,
   explore: Compass,
-  hubs: MapPin,
 } as const satisfies Record<ClubTab, unknown>;
 
 function ClubsPage() {
@@ -137,9 +136,11 @@ function ClubsPage() {
         <div className="mt-5 h-px w-full bg-gradient-to-r from-transparent via-gold/30 to-transparent" />
       </section>
 
-      {/* Three questions, three answers. Before this the tab asked one question
-          ("what clubs exist?") and answered it with rows the user could not
-          join, which is why it read as a dead directory. */}
+      {/* Two questions, two answers: clubs you are in, and clubs you could
+          join. The tab used to ask one ("what clubs exist?") and answer it with
+          113 SEO landing pages nobody runs, which is why it read as a dead
+          directory. Those pages still serve at /clubs/$slug and stay in the
+          sitemap — they are just not browse results. */}
       <section className="mt-5 px-5">
         <div
           role="tablist"
@@ -189,17 +190,6 @@ function ClubsPage() {
           subtitle={t("clubs.bannerSubtitle")}
         />
       </section>
-
-      {tab === "hubs" ? (
-        <section className="mt-5 px-5">
-          {/* These rows are indexable landing pages for well-known clubs, not
-              chapters anyone can join. Saying so is the difference between a
-              directory and a list of dead ends. */}
-          <p className="rounded-xl border border-mist/20 bg-card/40 px-4 py-3 text-xs leading-relaxed text-mist">
-            {t("clubs.hubsNote")}
-          </p>
-        </section>
-      ) : null}
 
       {tab !== "mine" ? (
         <section className="mt-5 px-5">
@@ -336,7 +326,7 @@ function ClubsPage() {
           <ul className="divide-y divide-gold/10 overflow-hidden rounded-2xl border border-gold/15 bg-card/40">
             {shown.map((c) => (
               <li key={c.id}>
-                <ClubCard club={c} now={now} variant={tab === "hubs" ? "hub" : "chapter"} t={t} />
+                <ClubCard club={c} now={now} t={t} />
               </li>
             ))}
           </ul>

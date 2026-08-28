@@ -1,17 +1,17 @@
 /**
  * ClubCard — one club, rendered the same way everywhere it appears.
  *
- * "My clubs", "Explore" and "City hubs" used to be three different card
- * shapes reading three different subsets of the row, so the same club looked
- * like a different club depending on which rail you found it in. One card,
- * one contract: whatever the server projects, this renders.
+ * "My clubs" and "Explore" used to be two different card shapes reading two
+ * different subsets of the row, so the same club looked like a different club
+ * depending on which rail you found it in. One card, one contract: whatever the
+ * server projects, this renders.
  *
  * Purely presentational — no query, no router state beyond the link — so it
  * can be rendered in a test. The Clubs tab is behind auth and cannot be opened
  * in a verification pass, which makes that non-negotiable.
  */
 import { Link } from "@tanstack/react-router";
-import { Users, Crown, ChevronRight, CalendarClock, Sparkles } from "lucide-react";
+import { Crown, ChevronRight, CalendarClock, Sparkles } from "lucide-react";
 import {
   clubActivity,
   clubLocationLabel,
@@ -22,8 +22,6 @@ import {
 type Props = {
   club: ClubCardData;
   now: Date;
-  /** Hubs are indexable landing pages, not joinable chapters — say so. */
-  variant?: "chapter" | "hub";
   t: (key: string, values?: Record<string, string | number>) => string;
 };
 
@@ -52,10 +50,9 @@ function NextSessionLine({
   );
 }
 
-export function ClubCard({ club, now, variant = "chapter", t }: Props) {
+export function ClubCard({ club, now, t }: Props) {
   const location = clubLocationLabel(club);
   const activity = clubActivity(club, now);
-  const isHub = variant === "hub";
 
   return (
     <Link
@@ -66,8 +63,6 @@ export function ClubCard({ club, now, variant = "chapter", t }: Props) {
       <div className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-gold/25 bg-onyx">
         {club.logo_url ? (
           <img src={club.logo_url} alt="" className="h-full w-full object-cover" />
-        ) : isHub ? (
-          <Users className="h-4 w-4 text-mist" />
         ) : (
           <Crown className="h-4 w-4 text-gold/70" />
         )}
@@ -97,14 +92,9 @@ export function ClubCard({ club, now, variant = "chapter", t }: Props) {
               {club.current_division}
             </span>
           ) : null}
-          {!isHub && activity === "recruiting" ? (
+          {activity === "recruiting" ? (
             <span className="rounded-full border border-emerald-glow/35 bg-emerald-glow/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
               {t("clubs.recruiting")}
-            </span>
-          ) : null}
-          {isHub ? (
-            <span className="rounded-full border border-mist/25 bg-card px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-mist">
-              {t("clubs.hubBadge")}
             </span>
           ) : null}
         </div>

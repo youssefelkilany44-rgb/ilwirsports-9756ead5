@@ -21,7 +21,7 @@
  */
 import { localDateInTz } from "@/lib/prayer-reference";
 
-export const CLUB_TABS = ["mine", "explore", "hubs"] as const;
+export const CLUB_TABS = ["mine", "explore"] as const;
 export type ClubTab = (typeof CLUB_TABS)[number];
 
 /** Malaysia-first: the app's sessions are scheduled and read in KL time. */
@@ -29,9 +29,18 @@ export const CLUB_TZ = "Asia/Kuala_Lumpur";
 
 export type ClubListingKind = "community" | "directory" | "all";
 
-/** Which `listClubs` slice a segment reads. "mine" has its own server fn. */
-export function clubTabKind(tab: ClubTab): ClubListingKind {
-  return tab === "hubs" ? "directory" : "community";
+/**
+ * Which `listClubs` slice a segment reads. "mine" has its own server fn.
+ *
+ * Always "community": no segment of the tab reads the directory slice any more.
+ * The ~113 seed rows are landing pages for well-known clubs that nobody runs on
+ * ILWIR — no members, no sessions, nothing to join — so putting them in front of
+ * a player looking for a game is showing them 113 dead ends. Their pages keep
+ * serving at /clubs/$slug and stay in the sitemap for crawlers; they are simply
+ * not part of in-app browse.
+ */
+export function clubTabKind(_tab: ClubTab): ClubListingKind {
+  return "community";
 }
 
 export function isClubTab(value: unknown): value is ClubTab {
