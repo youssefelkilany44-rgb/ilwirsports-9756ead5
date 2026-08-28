@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { orderPaymentMode } from "@/lib/payment-mode";
 import { Mail } from "lucide-react";
 import { z } from "zod";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -109,15 +110,35 @@ function SuccessPage() {
 
   const ref = order_id ? order_id.slice(0, 8) : null;
 
+  // A sandbox order must say so on the page the customer reads. Not "unknown"
+  // — an order with no recorded mode is almost always a real pre-migration one,
+  // and stamping UNVERIFIED across a genuine receipt is worse than saying
+  // nothing. Only an explicit sandbox order gets the banner.
+  const isSandboxOrder = orderPaymentMode(purchaseOrder as any) === "sandbox";
+  const sandboxNotice = isSandboxOrder ? (
+    <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-left">
+      <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300">
+        Test order
+      </p>
+      <p className="mt-1 text-xs leading-relaxed text-amber-100/80">
+        This was placed while the store was in sandbox mode. No real payment was taken and nothing
+        will be shipped.
+      </p>
+    </div>
+  ) : null;
+
   if (isGuestView) {
     return (
-      <GuestReceiptView
-        orderId={order_id!}
-        token={token!}
-        guestOrder={guestOrder}
-        ref_={ref}
-        onStore={() => nav({ to: "/store" })}
-      />
+      <>
+        {sandboxNotice ? <div className="px-5 pt-5">{sandboxNotice}</div> : null}
+        <GuestReceiptView
+          orderId={order_id!}
+          token={token!}
+          guestOrder={guestOrder}
+          ref_={ref}
+          onStore={() => nav({ to: "/store" })}
+        />
+      </>
     );
   }
 
@@ -136,6 +157,7 @@ function SuccessPage() {
       icon={DiamondIcon}
     >
       <div className="flex flex-col gap-3">
+        {sandboxNotice}
         {order_id ? <ReceiptStatusIndicator orderId={order_id} /> : null}
         <PremiumButton variant="gold" onClick={() => nav({ to: "/orders" })} className="w-full">
           View my orders

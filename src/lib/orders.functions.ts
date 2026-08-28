@@ -808,12 +808,37 @@ export const getMyOrders = createServerFn({ method: "GET" })
     const { data, error } = await supabase
       .from("orders")
       .select(
-        "id, status, total_cents, currency, created_at, order_items(id, quantity, product_title, variant_label, unit_price_cents)",
+        // Projection gap: `tracking_number` was never selected, so a customer
+        // whose order had shipped could not see that anywhere in the app — the
+        // list rendered "SHIPPED" and nothing else. The parcel details live in
+        // columns this query has to actually ask for.
+        "id, status, total_cents, currency, created_at, tracking_number, order_items(id, quantity, product_title, variant_label, unit_price_cents)",
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return data ?? [];
+    const rows = data ?? [];
+
+    // carrier / tracking_url arrive with migration 20260828170000. Naming a
+    // column that does not exist yet makes Postgres reject the WHOLE statement
+    // (42703), which would blank the customer's orders page — so they are read
+    // in a second, tolerant pass instead of widening the query above.
+    const ids = rows.map((r: any) => r.id).filter(Boolean);
+    if (ids.length) {
+      const { data: shipments, error: shipErr } = await supabase
+        .from("orders")
+        .select("id, carrier, tracking_url")
+        .in("id", ids);
+      if (!shipErr && shipments) {
+        const byId = new Map(shipments.map((sRow: any) => [sRow.id, sRow]));
+        return rows.map((r: any) => ({
+          ...r,
+          carrier: (byId.get(r.id) as any)?.carrier ?? null,
+          tracking_url: (byId.get(r.id) as any)?.tracking_url ?? null,
+        }));
+      }
+    }
+    return rows;
   });
 
 export const getOrderDetail = createServerFn({ method: "GET" })

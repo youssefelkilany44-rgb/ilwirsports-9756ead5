@@ -373,6 +373,7 @@ import { Route as ApiPublicHooksBlandCallRouteImport } from './routes/api/public
 import { Route as AdminStorePreviewCheckoutRouteImport } from './routes/admin.store.preview.checkout'
 import { Route as AdminStorePreviewCartRouteImport } from './routes/admin.store.preview.cart'
 import { Route as AdminStoreAuditEventsProductIdRouteImport } from './routes/admin.store.audit-events.$productId'
+import { Route as AdminOrdersIdSlipRouteImport } from './routes/admin.orders_.$id.slip'
 import { Route as AdminNotificationsCampaignsStatusRouteImport } from './routes/admin.notifications.campaigns.status'
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
 import { Route as TabsProductSlugReviewsRouteImport } from './routes/_tabs.product.$slug.reviews'
@@ -2290,6 +2291,11 @@ const AdminStoreAuditEventsProductIdRoute =
     path: '/audit-events/$productId',
     getParentRoute: () => AdminStoreRoute,
   } as any)
+const AdminOrdersIdSlipRoute = AdminOrdersIdSlipRouteImport.update({
+  id: '/orders_/$id/slip',
+  path: '/orders/$id/slip',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminNotificationsCampaignsStatusRoute =
   AdminNotificationsCampaignsStatusRouteImport.update({
     id: '/status',
@@ -2705,6 +2711,7 @@ export interface FileRoutesByFullPath {
   '/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/notifications/campaigns/status': typeof AdminNotificationsCampaignsStatusRoute
+  '/admin/orders/$id/slip': typeof AdminOrdersIdSlipRoute
   '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -3080,6 +3087,7 @@ export interface FileRoutesByTo {
   '/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/notifications/campaigns/status': typeof AdminNotificationsCampaignsStatusRoute
+  '/admin/orders/$id/slip': typeof AdminOrdersIdSlipRoute
   '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -3462,6 +3470,7 @@ export interface FileRoutesById {
   '/_tabs/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
   '/admin/notifications/campaigns/status': typeof AdminNotificationsCampaignsStatusRoute
+  '/admin/orders_/$id/slip': typeof AdminOrdersIdSlipRoute
   '/admin/store/audit-events/$productId': typeof AdminStoreAuditEventsProductIdRoute
   '/admin/store/preview/cart': typeof AdminStorePreviewCartRoute
   '/admin/store/preview/checkout': typeof AdminStorePreviewCheckoutRoute
@@ -3843,6 +3852,7 @@ export interface FileRouteTypes {
     | '/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/notifications/campaigns/status'
+    | '/admin/orders/$id/slip'
     | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -4218,6 +4228,7 @@ export interface FileRouteTypes {
     | '/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/notifications/campaigns/status'
+    | '/admin/orders/$id/slip'
     | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -4599,6 +4610,7 @@ export interface FileRouteTypes {
     | '/_tabs/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
     | '/admin/notifications/campaigns/status'
+    | '/admin/orders_/$id/slip'
     | '/admin/store/audit-events/$productId'
     | '/admin/store/preview/cart'
     | '/admin/store/preview/checkout'
@@ -7399,6 +7411,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreAuditEventsProductIdRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/orders_/$id/slip': {
+      id: '/admin/orders_/$id/slip'
+      path: '/orders/$id/slip'
+      fullPath: '/admin/orders/$id/slip'
+      preLoaderRoute: typeof AdminOrdersIdSlipRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/notifications/campaigns/status': {
       id: '/admin/notifications/campaigns/status'
       path: '/status'
@@ -7833,6 +7852,7 @@ interface AdminRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AdminFlexDisputesMatchIdRoute: typeof AdminFlexDisputesMatchIdRoute
   AdminInviteTokenRoute: typeof AdminInviteTokenRoute
+  AdminOrdersIdSlipRoute: typeof AdminOrdersIdSlipRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -7914,6 +7934,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AdminFlexDisputesMatchIdRoute: AdminFlexDisputesMatchIdRoute,
   AdminInviteTokenRoute: AdminInviteTokenRoute,
+  AdminOrdersIdSlipRoute: AdminOrdersIdSlipRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

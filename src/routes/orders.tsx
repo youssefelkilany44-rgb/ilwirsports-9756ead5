@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LifeBuoy } from "lucide-react";
+import { LifeBuoy, Truck, ExternalLink } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
@@ -13,6 +13,7 @@ import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
 import { StaffOrderChip } from "@/components/staff/StaffOrderChip";
 import { BackButton } from "@/components/navigation/BackButton";
+import { summariseShipment } from "@/lib/shipping-carriers";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -146,6 +147,32 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
                   <ReceiptStatusIndicator orderId={o.id} />
                 </div>
               ) : null}
+              {/* Where the parcel is. The list showed "SHIPPED" and nothing
+                  else, so a customer had no way to find their own tracking
+                  number inside the app they bought from. */}
+              {(() => {
+                const shipment = summariseShipment(o as any);
+                if (!shipment.hasShipment) return null;
+                return (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background/40 px-3 py-2">
+                    <Truck className="h-3.5 w-3.5 shrink-0 text-emerald-glow" strokeWidth={2.2} />
+                    <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-mist">
+                      {shipment.label}
+                    </span>
+                    {shipment.trackingUrl ? (
+                      <a
+                        href={shipment.trackingUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-auto inline-flex items-center gap-1 rounded-full border border-emerald-glow/35 bg-emerald-glow/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
+                      >
+                        Track
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : null}
+                  </div>
+                );
+              })()}
               <ul className="mt-2 space-y-1 text-sm text-pearl">
                 {(o.order_items ?? []).map((it: any) => (
                   <li key={it.id} className="flex justify-between">

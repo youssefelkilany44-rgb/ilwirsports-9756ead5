@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { checkOrderTransition } from "@/lib/order-transitions";
+import { stampOrderShipment } from "@/lib/shipping-carriers";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sanitizeLikeValue } from "@/lib/postgrest-like";
@@ -1808,6 +1810,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
         status: z.string().min(1).max(40),
         notes: z.string().max(1000).optional(),
         tracking_number: z.string().trim().max(120).optional(),
+        // Carrier + link land in columns added by migration 20260828170000 and
+        // are written separately below, so an un-applied migration cannot
+        // reject the status change itself.
+        carrier: z.string().trim().max(60).optional(),
+        tracking_url: z.string().trim().max(500).optional(),
       })
       .parse(d),
   )
@@ -1820,6 +1827,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       .select("status, tracking_number")
       .eq("id", data.id)
       .maybeSingle();
+    if (!prev) throw new Error("Order not found");
+
+    // The state machine is enforced HERE, not in the admin screen. Until now
+    // this handler took any value the Postgres enum accepted, so cancelled ->
+    // paid, refunded -> paid and pending -> delivered all wrote through. The UI
+    // never offered those, which is precisely why it was not a boundary: a
+    // stale tab, a retry, a script or two admins on the same order all arrive
+    // straight here.
+    const transition = checkOrderTransition((prev as any).status, data.status);
+    if (!transition.ok) throw new Error(transition.reason);
 
     const update: any = { status: data.status };
     if (data.notes !== undefined) update.notes = data.notes;
@@ -1833,6 +1850,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       .select("user_id, status, tracking_number")
       .maybeSingle();
     if (error) throw new Error(error.message);
+
+    // A bare tracking number is not actionable: the customer cannot tell which
+    // courier it belongs to. Recorded separately so a missing column degrades
+    // to "no carrier recorded" rather than failing the whole transition.
+    if (data.carrier !== undefined || data.tracking_url !== undefined) {
+      await stampOrderShipment(supabaseAdmin as any, data.id, {
+        carrier: data.carrier,
+        tracking_url: data.tracking_url,
+      });
+    }
     if (order) {
       // Audit trail — every transition with actor + timestamp.
       await supabaseAdmin.from("store_audit_log").insert({
@@ -2008,8 +2035,33 @@ export const getOrderDetailAdmin = createServerFn({ method: "GET" })
       }),
     );
 
+    // order_items records only variant_id, so nothing downstream could tell a
+    // jersey from an XP boost. A packing slip that lists a digital Power-Up is
+    // asking a human to put a database row in a box; resolve the kind once here
+    // rather than in every consumer.
+    const variantIds = Array.from(
+      new Set(((order as any).order_items ?? []).map((i: any) => i?.variant_id).filter(Boolean)),
+    );
+    const kindByVariant = new Map<string, string>();
+    if (variantIds.length) {
+      const { data: variants } = await supabaseAdmin
+        .from("product_variants")
+        .select("id, products:product_id(product_kind)")
+        .in("id", variantIds as string[]);
+      for (const v of (variants ?? []) as any[]) {
+        const kind = v?.products?.product_kind;
+        if (v?.id && typeof kind === "string") kindByVariant.set(v.id, kind);
+      }
+    }
+    const itemsWithKind = ((order as any).order_items ?? []).map((i: any) => ({
+      ...i,
+      // Unknown kind falls back to physical: shipping something that did not
+      // need shipping is recoverable, silently not shipping a jersey is not.
+      product_kind: kindByVariant.get(i?.variant_id) ?? "physical",
+    }));
+
     return {
-      order,
+      order: { ...(order as any), order_items: itemsWithKind },
       payments,
       notes: (notesRes as any)?.data ?? [],
       timeline: (timelineRes.data ?? []).map((r: any) => ({
@@ -2077,12 +2129,14 @@ export const cancelOrder = createServerFn({ method: "POST" })
       .maybeSingle();
     if (oErr) throw new Error(oErr.message);
     if (!order) throw new Error("Order not found");
-    if (order.status === "shipped" || order.status === "delivered") {
-      throw new Error("Cannot cancel an order that has already been shipped or delivered");
-    }
+    // Same graph as updateOrderStatus, so the two entry points cannot disagree
+    // about what "cancellable" means. The hand-written checks here covered
+    // shipped/delivered/already-cancelled but not refunded, which the graph does.
     if (order.status === "cancelled") {
       throw new Error("Order is already cancelled");
     }
+    const cancelCheck = checkOrderTransition(order.status, "cancelled");
+    if (!cancelCheck.ok) throw new Error(cancelCheck.reason);
 
     const prevStatus = order.status;
     const { error: uErr } = await supabaseAdmin

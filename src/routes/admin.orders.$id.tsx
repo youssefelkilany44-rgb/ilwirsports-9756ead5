@@ -12,8 +12,11 @@ import {
   assignOrderShipping,
   updatePaymentStatus,
 } from "@/lib/admin.functions";
+import { CARRIERS, summariseShipment } from "@/lib/shipping-carriers";
+import { orderPaymentMode, paymentModeBadge } from "@/lib/payment-mode";
 import {
   ArrowLeft,
+  Printer,
   Package,
   User,
   CreditCard,
@@ -87,8 +90,13 @@ function OrderDetailPage() {
   });
 
   const statusMut = useMutation({
-    mutationFn: (v: { id: string; status: string; tracking_number?: string }) =>
-      updOrder({ data: v }),
+    mutationFn: (v: {
+      id: string;
+      status: string;
+      tracking_number?: string;
+      carrier?: string;
+      tracking_url?: string;
+    }) => updOrder({ data: v }),
     onSuccess: (_r, v) => {
       qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
@@ -172,6 +180,49 @@ function OrderDetailPage() {
         <p className="mt-1 text-xs text-emerald-200/40">
           {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
         </p>
+
+        {/* Which HitPay mode took this money. A sandbox order that looks like a
+            real one is how a store ships goods nobody paid for. */}
+        {(() => {
+          const badge = paymentModeBadge(orderPaymentMode(o));
+          if (!badge.prominent) return null;
+          return (
+            <p className="mt-2 inline-flex items-center rounded-full bg-amber-500/15 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-amber-200 ring-1 ring-amber-400/30">
+              {badge.label}
+            </p>
+          );
+        })()}
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Link
+            to="/admin/orders/$id/slip"
+            params={{ id: o.id }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            Packing slip
+          </Link>
+          {(() => {
+            const shipment = summariseShipment(o);
+            if (!shipment.hasShipment) return null;
+            return shipment.trackingUrl ? (
+              <a
+                href={shipment.trackingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+              >
+                <Truck className="h-3.5 w-3.5" />
+                {shipment.label}
+              </a>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/5 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-200/70 ring-1 ring-emerald-900/40">
+                <Truck className="h-3.5 w-3.5" />
+                {shipment.label}
+              </span>
+            );
+          })()}
+        </div>
 
         {/* Status Timeline */}
         <Section icon={<Clock className="h-4 w-4" />} title="Timeline">
@@ -450,6 +501,12 @@ function OrderActions({
   pending: boolean;
 }) {
   const [trackingNumber, setTrackingNumber] = useState(order.tracking_number ?? "");
+  const [carrier, setCarrier] = useState(order.carrier ?? "");
+  const [trackingUrl, setTrackingUrl] = useState(order.tracking_url ?? "");
+  const shipmentDirty =
+    trackingNumber.trim() !== (order.tracking_number ?? "") ||
+    carrier.trim() !== (order.carrier ?? "") ||
+    trackingUrl.trim() !== (order.tracking_url ?? "");
   const [cancelReason, setCancelReason] = useState("");
   const [showCancel, setShowCancel] = useState(false);
   const [shippingRate, setShippingRate] = useState(order.shipping_rate_id ?? "");
@@ -484,29 +541,61 @@ function OrderActions({
         </div>
       )}
 
-      {/* Tracking number */}
+      {/* Fulfilment: courier, tracking number and the link the customer opens.
+          A bare tracking number is not actionable — the customer cannot tell
+          which courier it belongs to, so they cannot find the site to paste it
+          into. The URL is pasted rather than built from a template: Malaysian
+          couriers publish no stable deep-link format, and a guessed one 404s
+          for someone already anxious about their parcel. */}
       {(status === "packed" || status === "paid" || status === "shipped") && (
-        <div className="flex items-center gap-2">
-          <Truck className="h-3.5 w-3.5 text-emerald-300" />
+        <div className="space-y-2 rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+          <div className="flex items-center gap-2 text-emerald-200/70">
+            <Truck className="h-3.5 w-3.5 text-emerald-300" />
+            <span className="font-display text-[10px] uppercase tracking-widest">Fulfilment</span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <select
+              value={carrier}
+              onChange={(e) => setCarrier(e.target.value)}
+              className="rounded-lg border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50"
+            >
+              <option value="">— courier —</option>
+              {CARRIERS.map((c) => (
+                <option key={c.id} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <input
+              value={trackingNumber}
+              onChange={(e) => setTrackingNumber(e.target.value)}
+              placeholder="Tracking number"
+              className="rounded-lg border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50 outline-none focus:border-emerald-500/50"
+            />
+          </div>
           <input
-            value={trackingNumber}
-            onChange={(e) => setTrackingNumber(e.target.value)}
-            placeholder="Tracking number"
-            className="flex-1 rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50 outline-none focus:border-emerald-500/50"
+            value={trackingUrl}
+            onChange={(e) => setTrackingUrl(e.target.value)}
+            placeholder="Tracking link (paste from the courier's site)"
+            className="w-full rounded-lg border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50 outline-none focus:border-emerald-500/50"
           />
-          {trackingNumber.trim() !== (order.tracking_number ?? "") && (
+          {shipmentDirty && (
             <button
               onClick={() =>
                 onAction("status", {
                   id: order.id,
+                  // Same status: the server treats a self-transition as a legal
+                  // no-op, which is how a mistyped tracking number gets fixed.
                   status,
                   tracking_number: trackingNumber.trim(),
+                  carrier: carrier.trim(),
+                  tracking_url: trackingUrl.trim(),
                 })
               }
               disabled={pending}
               className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-100 ring-1 ring-emerald-400/30 disabled:opacity-40"
             >
-              Save
+              Save fulfilment
             </button>
           )}
         </div>
@@ -536,13 +625,19 @@ function OrderActions({
           {status === "packed" && (
             <ActionBtn
               color="purple"
-              onClick={() =>
+              onClick={() => {
+                if (!trackingNumber.trim() && !carrier.trim()) {
+                  toast.error("Add a courier or a tracking number before shipping");
+                  return;
+                }
                 onAction("status", {
                   id: order.id,
                   status: "shipped",
                   tracking_number: trackingNumber.trim() || undefined,
-                })
-              }
+                  carrier: carrier.trim() || undefined,
+                  tracking_url: trackingUrl.trim() || undefined,
+                });
+              }}
               pending={pending}
             >
               Mark Shipped
