@@ -22,6 +22,23 @@ should never have to re-explain a decision or re-discover what an agent did.
    Mark owner-gated items clearly. Keep it terse; move stale detail into the dated sections below.
 
 **Append-only ledger (newest first — one line per meaningful change):**
+- `2026-08-30 Claude` DID: **Session money rules** `2074b8405` — a paid session can no longer exist
+  without a DuitNow QR (one rule in `src/lib/session-payment-rules.ts`, enforced at all THREE doors:
+  `createSession`, `updateSessionPaymentQr`, `updateSessionFields`; edit doors check the patch merged
+  over the stored row). "Split equally" now actually divides — there is no `fee_mode` column, so the
+  host's total is divided by capacity AT CREATION and the per-head value is stored (no migration);
+  rounds up so the host is never short. Player-side the QR moved out of the "upload receipt" branch
+  and is visible from idle, with honest copy when the host never uploaded one. Live sessions already
+  in the broken state get a host banner that opens the sheet focused on the QR uploader.
+  Also fixed the companion: "How i book session" hit the catch-all because the router matched the
+  literal "how do i" and had no booking vocabulary; rules extracted to `@/lib/ask-ilwir/intent.ts`.
+  EVIDENCE: vitest **3838 passed / 0 failed** (407 files), tsc **0 errors**, build **exit 0**.
+  NOT DONE: none of it is live-verified in a rendered page — the local dev browser is signed out and
+  password entry is off-limits, so the wizard fee step, the player QR panel and the host banner are
+  test- and build-verified only. Leagues/tournaments have the SAME bug class on their
+  `duitnow_receipt` rail (asks for a receipt reference, shows NO payment destination at all) — NOT
+  fixed: there is no payment-destination column on seasons/tournaments, so it needs a migration +
+  organizer upload UI, which is owner-gated. STATE: in-main, NOT live until Publish.
 - `2026-08-19 Claude` VERIFIED: `fcm_tokens` RLS permits the self-heal upsert — INSERT `WITH CHECK
   (auth.uid()=user_id)`, UPDATE `USING (auth.uid()=user_id)` (migration `20260530215354`). So the FCM fix
   (5d7a55c) is sound end-to-end: client persists → RLS allows → notifyUser reads it → Send-test passes.
