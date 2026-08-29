@@ -11,6 +11,22 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 /** Club deep links arrive as either a UUID or a vanity slug. */
 const UUID_RE_CLUB = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * True when Postgres rejected the query because the relation or column has not
+ * shipped yet — 42P01 undefined_table, 42703 undefined_column.
+ *
+ * Migrations here are applied by hand by the owner after a deploy, so there is
+ * always a window where the code knows about a table the database does not.
+ * A read in that window should degrade to "nothing here", never to an error,
+ * because to a visitor an empty sponsor board and an unshipped one look the
+ * same. Writes must still fail loudly — silently discarding a save would be a
+ * different and worse bug.
+ */
+export function isMissingRelation(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  return code === "42P01" || code === "42703";
+}
+
 export const getClubPublicPreview = createServerFn({ method: "GET" })
   // Accepts a UUID or a vanity slug, matching getClubDetail below. The public
   // club page links to /clubs/$clubId with the SLUG at the top of the page and
@@ -752,7 +768,14 @@ export const listClubSocialLinks = createServerFn({ method: "GET" })
       .select("id, platform, url, is_public")
       .eq("club_id", data.clubId)
       .order("created_at", { ascending: true });
-    if (error) throw new Error(error.message);
+    // Until migration 20260824160500 is applied the table does not exist and
+    // Postgres answers 42P01. A club with no social links and a club whose
+    // table has not shipped look identical to a visitor, so degrade to empty
+    // rather than failing the whole club page section.
+    if (error) {
+      if (isMissingRelation(error)) return { links: [] as ClubSocialLink[] };
+      throw new Error(error.message);
+    }
     return { links: (rows ?? []) as ClubSocialLink[] };
   });
 
@@ -814,7 +837,12 @@ export const listClubSponsorBoard = createServerFn({ method: "GET" })
       .select("id, name, tier, logo_url, link_url, display_order")
       .eq("club_id", data.clubId)
       .order("display_order", { ascending: true });
-    if (error) throw new Error(error.message);
+    // Same window as the social links above: no table yet → no sponsors, which
+    // is the truth until migration 20260824160500 lands.
+    if (error) {
+      if (isMissingRelation(error)) return { sponsors: [] as ClubSponsorBoardEntry[] };
+      throw new Error(error.message);
+    }
     return {
       sponsors: (rows ?? []) as ClubSponsorBoardEntry[],
     };
