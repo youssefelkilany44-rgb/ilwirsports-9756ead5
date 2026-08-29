@@ -86,6 +86,12 @@ type Props = {
   open: boolean;
   onClose: () => void;
   session: SessionLite;
+  /**
+   * Sub-view to land on when the sheet is opened from a specific problem —
+   * e.g. the "players can't pay this session" banner, which should put the
+   * host in front of the QR uploader rather than the root menu.
+   */
+  focusView?: View;
 };
 
 installManageSessionHydrationProbe("ManageSessionSheet");
@@ -94,9 +100,16 @@ type EditorSection = "essentials" | "schedule" | "communication";
 
 type View = "menu" | "editor" | "venue" | "format" | "access" | "history" | "cancel";
 
-export function ManageSessionSheet({ open, onClose, session }: Props) {
+export function ManageSessionSheet({ open, onClose, session, focusView }: Props) {
   const [view, setView] = useState<View>("menu");
   const [editorFocus, setEditorFocus] = useState<EditorSection>("essentials");
+
+  // A caller that opened the sheet to fix ONE thing overrides the remembered
+  // sub-view below — landing on the root menu would make the host hunt for the
+  // control the banner just told them to use.
+  useEffect(() => {
+    if (open && focusView) setView(focusView);
+  }, [open, focusView]);
 
   // Persist the last opened sub-view across open/close while the sheet
   // stays mounted. Reopening the sheet restores the same context (e.g.
@@ -2141,6 +2154,11 @@ function AccessView({
     if (/^only clubs you own or admin/i.test(raw)) return raw;
     if (/^currency .* not supported/i.test(raw)) return raw;
     if (/^Payment QR must be uploaded/i.test(raw)) return raw;
+    // The two money rules from session-payment-rules. Without these the host is
+    // blocked by a generic "something went wrong" and never learns that the fee
+    // and the QR are the same setting.
+    if (/^Add your DuitNow QR before charging/i.test(raw)) return raw;
+    if (/^Removing the QR would leave paying players/i.test(raw)) return raw;
     if (/^Pick a club/i.test(raw)) return raw;
     if (/^Sign in required/i.test(raw)) return raw;
     if (/^Could not sign upload/i.test(raw)) return raw;

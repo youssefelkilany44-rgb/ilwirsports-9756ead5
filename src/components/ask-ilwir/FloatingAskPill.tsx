@@ -36,6 +36,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useI18n, LOCALES, LOCALE_META, type Locale } from "@/lib/i18n";
 import { LOCALE_TO_BCP47, recognizerLangFor, pickBestVoice } from "@/lib/ask-ilwir/voice-locale";
+import { classifyAsk } from "@/lib/ask-ilwir/intent";
 
 // Auto-hide route guards. Pathname prefixes hide the pill entirely.
 // Store + product surfaces own the bottom-right zone with the sticky buy bar,
@@ -525,51 +526,14 @@ function FloatingAskPillInner() {
   );
 
   /**
-   * Intent router — maps free-text to a real Ask action or a distinct
-   * short reply. Never returns the same canned paragraph for unrelated
-   * inputs. Greetings, questions, and unknowns each get their own copy.
+   * Intent routing lives in `@/lib/ask-ilwir/intent` so it can be tested
+   * against real phrasings. It used to sit here as a closure, which is how
+   * "How i book session" — the commonest question a new player asks — reached
+   * the catch-all reply for months without anyone being able to write a test
+   * that showed it.
    */
   const classify = React.useCallback(
-    (prompt: string): { kind: string; action?: string; input?: any; tourTarget?: string } => {
-      const p = prompt.toLowerCase().trim();
-      if (!p) return { kind: "empty" };
-      if (/^(hi|hello|hey|salam|assalam|as-salam|salaam)\b/.test(p)) return { kind: "greeting" };
-      if (/^(what|help|what can you do|who are you)\b/.test(p) || p === "?")
-        return { kind: "help" };
-      if (/^(thanks|thank you|shukran|jazakallah)\b/.test(p)) return { kind: "thanks" };
-      if (
-        /(find|show|any).*(session|match|game|play)/.test(p) ||
-        /session.*(near|today|tonight)/.test(p)
-      ) {
-        const cityMatch = p.match(/\bin\s+([a-z\s]{2,30})$/);
-        return {
-          kind: "action",
-          action: "find_sessions",
-          input: { city: cityMatch?.[1]?.trim(), limit: 5 },
-        };
-      }
-      if (/(my|show).*(profile|xp|level|tier|barakah)/.test(p) || p === "profile") {
-        return { kind: "action", action: "my_profile_summary", input: {} };
-      }
-      if (/(walk|guide|tour|how do i|show me)/.test(p)) {
-        const target = /store|boost/.test(p)
-          ? "update_profile"
-          : /prayer|mosque|qibla/.test(p)
-            ? "find_mosque"
-            : /profile|phone/.test(p)
-              ? "update_profile"
-              : /check.?in|qr|scan/.test(p)
-                ? "check_in_qr"
-                : /create|host/.test(p)
-                  ? "create_session"
-                  : "join_session";
-        return { kind: "tour", tourTarget: target };
-      }
-      if (/(mosque|qibla|prayer|maghrib|fajr|isha|zuhr|asr)/.test(p)) return { kind: "deen" };
-      if (/(order|receipt|store|boost)/.test(p)) return { kind: "store" };
-      if (/(check ?in|qr|scan)/.test(p)) return { kind: "checkin" };
-      return { kind: "unknown", input: p };
-    },
+    (prompt: string) => classifyAsk(prompt),
     [],
   );
 
@@ -652,8 +616,10 @@ function FloatingAskPillInner() {
             break;
           }
           default:
+            // Deliberately NOT the greeting's wording. Two identical replies in
+            // a row read as a broken bot rather than a bot that missed once.
             answer =
-              "I didn't catch that — try 'find a session', 'show my profile', or 'how do I check in?'.";
+              "I don't have an answer for that one yet. I can find sessions near you, walk you through booking or checking in, show your profile, or open Deen tools.";
         }
       } catch (err) {
         logCompanion("send_failed", { error: String(err) });

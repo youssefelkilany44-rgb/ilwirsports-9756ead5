@@ -10,6 +10,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { LOCK_REASONS } from "@/lib/session-lock-copy";
+import { checkSessionPaymentPatch } from "@/lib/session-payment-rules";
 
 const HOST_SESSION_SELECT =
   "id, host_id, title, start_at, end_at, capacity, fee_cents, currency, venue_id, venue_name, venue_address, venue_type, lat, lng, description, min_skill, joins_locked, status, game_template, play_format, min_games_per_team, include_host, gender, photographer, recurrence_rule, access";
@@ -205,6 +206,25 @@ export const updateSessionFields = createServerFn({ method: "POST" })
 
     const p: any = data.patch;
     const changes: Change[] = [];
+
+    // Fee lives on this editor too, so this door needs the same money rule as
+    // the QR editor. `payment_qr_url` is not on SESSION_SELECT, so read it
+    // here rather than widening that projection for every caller.
+    if (p.fee_cents !== undefined) {
+      const { data: qrRow } = await supabaseAdmin
+        .from("sessions")
+        .select("payment_qr_url")
+        .eq("id", data.session_id)
+        .maybeSingle();
+      const feeCheck = checkSessionPaymentPatch(
+        {
+          fee_cents: current.fee_cents ?? 0,
+          payment_qr_url: (qrRow as any)?.payment_qr_url ?? null,
+        },
+        { fee_cents: p.fee_cents },
+      );
+      if (!feeCheck.ok) throw new Error(feeCheck.reason);
+    }
 
     // Title
     if (p.title !== undefined && p.title !== current.title) {
@@ -1136,6 +1156,20 @@ export const updateSessionPaymentQr = createServerFn({ method: "POST" })
       .eq("id", data.session_id)
       .maybeSingle();
     const prev = (cur ?? {}) as any;
+
+    // Fee and QR are one setting, not two. A host who clears the QR on a paid
+    // session, or raises the fee on a QR-less one, arrives at the same broken
+    // state from opposite directions — so the edit is checked MERGED over what
+    // the session already holds, not field by field.
+    const paymentCheck = checkSessionPaymentPatch(
+      { fee_cents: prev.fee_cents ?? 0, payment_qr_url: prev.payment_qr_url ?? null },
+      {
+        // `null` means "set the fee to zero" here, not "leave it alone".
+        fee_cents: data.fee_cents === undefined ? undefined : (data.fee_cents ?? 0),
+        payment_qr_url: data.payment_qr_url,
+      },
+    );
+    if (!paymentCheck.ok) throw new Error(paymentCheck.reason);
 
     const patch: Record<string, unknown> = {};
     const audits: Array<{

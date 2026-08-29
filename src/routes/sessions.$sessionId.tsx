@@ -59,6 +59,7 @@ import {
   requestSessionAccess,
   setMySessionPosition,
 } from "@/lib/sessions.functions";
+import { sessionPaymentGap } from "@/lib/session-payment-rules";
 import { PositionPicker } from "@/components/sessions/PositionPicker";
 import { sportUsesPositions } from "@/lib/squad-composition";
 import { CapacityBar } from "@/components/sessions/CapacityBar";
@@ -235,6 +236,9 @@ function SessionDetailPageInner() {
   const [hostOpsError, setHostOpsError] = useState<string | null>(null);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
+  // Set when the sheet is opened to fix one named problem, so the host lands
+  // on that control instead of the root menu.
+  const [manageFocus, setManageFocus] = useState<"access" | undefined>(undefined);
   const [joinedScene, setJoinedScene] = useState<"joined-free" | "waitlist" | null>(null);
   const [paymentHighlight, setPaymentHighlight] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -1373,6 +1377,33 @@ function SessionDetailPageInner() {
         </section>
       )}
 
+      {/* Sessions created before the paid-needs-a-QR rule existed can still be
+          charging players with nothing to pay to, and no validator will ever
+          run on them again. The host is the only one who can fix it, so tell
+          the host, on the session, with the fix one tap away. */}
+      {isHost && sessionPaymentGap({ fee_cents: s.fee_cents, payment_qr_url: (s as any).payment_qr_url }) === "missing_qr" && (
+        <section className="mt-6 px-5">
+          <div className="rounded-2xl border border-gold/50 bg-gold/10 p-4">
+            <p className="flex items-center gap-2 font-display text-sm font-bold text-gold">
+              <ShieldCheck className="h-4 w-4" /> Players can&apos;t pay this session
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed text-mist">
+              It charges {s.currency ?? "MYR"} {((s.fee_cents ?? 0) / 100).toFixed(2)} per player
+              but has no DuitNow QR, so everyone who joins is asked for money with nothing to scan.
+            </p>
+            <button
+              onClick={() => {
+                setManageFocus("access");
+                setManageOpen(true);
+              }}
+              className="mt-3 rounded-full bg-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
+            >
+              Add payment QR
+            </button>
+          </div>
+        </section>
+      )}
+
       {isHost && (
         <section className="mt-6 px-5">
           <SessionFullMoment
@@ -1571,7 +1602,11 @@ function SessionDetailPageInner() {
         <div data-session-admin-ui data-session-id={sessionId}>
           <ManageSessionSheet
             open={manageOpen}
-            onClose={() => setManageOpen(false)}
+            focusView={manageFocus}
+            onClose={() => {
+              setManageOpen(false);
+              setManageFocus(undefined);
+            }}
             session={{
               id: s.id,
               title: s.title,

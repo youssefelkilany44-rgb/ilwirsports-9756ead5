@@ -9,6 +9,7 @@ import {
   getDefaultSportSettings,
 } from "@/lib/sport-settings";
 import { FREE_LIMITS, hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import { assertSessionPayment } from "@/lib/session-payment-rules";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
 type CallerSupabaseResult =
@@ -145,6 +146,11 @@ export const createSession = createServerFn({ method: "POST" })
       play_format: sanitizePlayFormat(sportName, data.play_format),
       sport_settings: mergedSettings,
     };
+    // A fee with no DuitNow QR is a session that asks players for money and
+    // then shows them nothing to pay to. The wizard blocks it too, but the
+    // wizard is not a boundary: this is the only place a bypassed client,
+    // a stale tab or a script has to get past.
+    assertSessionPayment(cleaned);
     // MEM-5 — Server-side host limit re-check. Fail-CLOSED: blocks the write even
     // if the client-side gate is bypassed. Members with host.unlimited skip the check.
     try {

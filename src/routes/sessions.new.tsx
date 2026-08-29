@@ -55,6 +55,11 @@ import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { createSession, getSessionJoinedCount } from "@/lib/sessions.functions";
+import {
+  checkSessionPayment,
+  perHeadCents,
+  splitBreakdown,
+} from "@/lib/session-payment-rules";
 import { searchVenuesFn } from "@/lib/venues.functions";
 import { useGeoStore } from "@/lib/geo";
 import { useRegionContext } from "@/lib/region-context";
@@ -369,14 +374,25 @@ function NewSessionPage() {
     if (s === 1) return form.capacity >= 2 && minGamesValid() && playFormatValid();
     // 2 Sport settings: schema-level validation
     if (s === 2) return isSportSettingsValid(form.sport_name, form.sport_settings);
-    // 3 Community & Access: all optional / have defaults
-    if (s === 3) return true;
+    // 3 Community & Access: fee and QR are one setting. Everything else on
+    // this step has a default, but a fee with no QR asks players for money and
+    // shows them nothing to pay to.
+    if (s === 3)
+      return checkSessionPayment({
+        fee_cents: perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(form.capacity) || 1),
+        payment_qr_url: form.payment_qr_url,
+      }).ok;
     return true;
   }
 
   async function submit() {
     if (!canAdvance(0)) return toast.error("Title, sport, start time and venue are required");
     if (!canAdvance(1)) return toast.error("Set capacity and play format");
+    const payCheck = checkSessionPayment({
+      fee_cents: perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(form.capacity) || 1),
+      payment_qr_url: form.payment_qr_url,
+    });
+    if (!payCheck.ok) return toast.error(payCheck.reason!);
     if (!minGamesValid()) return toast.error("Min games per team must be between 1 and 50");
     if (!playFormatValid())
       return toast.error(`Pick a play format for your ${form.sport_name} session`);
@@ -402,7 +418,9 @@ function NewSessionPage() {
       lat: form.lat,
       lng: form.lng,
       capacity: Number(form.capacity) || 10,
-      fee_cents: form.fee_mode === "free" ? 0 : Number(form.fee_cents) || 0,
+      // "Split equally" means the host typed the WHOLE bill; the column is
+      // per person ("Join cost: MYR 12.00 per person"), so divide here.
+      fee_cents: perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(form.capacity) || 1),
       currency: form.currency,
       visibility: form.visibility,
       access: form.access,
@@ -1303,6 +1321,32 @@ function SportStep({ form, update }: { form: any; update: (p: any) => void }) {
 }
 
 /* ───────────────────────── Step 4 — Community &amp; Access ──────────── */
+/**
+ * What "split equally" resolves to, shown before the host commits to it.
+ *
+ * The stored fee is per person, so the division happens at creation and the
+ * host should see the number their players will actually be charged - plus the
+ * few sen of rounding, because a host who collects RM 100.02 on a RM 100 bill
+ * should read that here rather than discover it on the night.
+ */
+function SplitPreview({ form }: { form: any }) {
+  const b = splitBreakdown(Number(form.fee_cents) || 0, Number(form.capacity) || 1);
+  if (b.totalCents <= 0) return null;
+  const money = (c: number) => `${form.currency} ${(c / 100).toFixed(2)}`;
+  return (
+    <p className="mt-2 rounded-xl border border-emerald-core/30 bg-emerald-core/10 px-3 py-2 text-[11px] leading-relaxed text-emerald-core">
+      {money(b.totalCents)} split {b.heads} ways ={" "}
+      <strong className="font-bold">{money(b.perHeadCents)} per player</strong>.
+      {b.roundingCents > 0 && (
+        <span className="text-muted-foreground">
+          {" "}
+          Rounded up, so you collect {money(b.collectedCents)} and are never left short.
+        </span>
+      )}
+    </p>
+  );
+}
+
 function CommunityStep({ form, update }: { form: any; update: (p: any) => void }) {
   return (
     <div className="space-y-5">
@@ -1349,7 +1393,10 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
         {/* Approval/access logic lives in the Access field below — no duplication here. */}
         {form.fee_mode !== "free" && (
           <>
-            <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
+            <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.22em] text-muted-foreground">
+              {form.fee_mode === "split" ? "Total bill to split" : "Price per player"}
+            </p>
+            <div className="mt-1 grid grid-cols-[1fr_auto] gap-2">
               <input
                 type="number"
                 min={0}
@@ -1360,6 +1407,9 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
                 }
                 className="premium-input"
                 placeholder="0.00"
+                aria-label={
+                  form.fee_mode === "split" ? "Total bill to split" : "Price per player"
+                }
               />
               <select
                 value={form.currency}
@@ -1373,6 +1423,7 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
                 ))}
               </select>
             </div>
+            {form.fee_mode === "split" && <SplitPreview form={form} />}
             <PaymentQrUploader
               value={form.payment_qr_url}
               verified={form.payment_qr_verified}
@@ -1380,6 +1431,15 @@ function CommunityStep({ form, update }: { form: any; update: (p: any) => void }
                 update({ payment_qr_url: url, payment_qr_verified: verified })
               }
             />
+            {!form.payment_qr_url && (
+              <p className="mt-2 flex items-start gap-2 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-[11px] leading-relaxed text-gold">
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  <strong className="font-bold">Required.</strong> Players see this QR the moment
+                  they join. Without it they are asked for money with nothing to pay to.
+                </span>
+              </p>
+            )}
           </>
         )}
       </Field>
@@ -1505,10 +1565,18 @@ function ReviewStep({
   tagline: string;
   liveSessionId: string | null;
 }) {
+  // Show what a PLAYER pays, which is the number that actually gets stored.
+  // The old label read "MYR 120.00 · split" for a bill the host wanted divided
+  // twelve ways — and then charged all twelve of them 120.
+  const perHead = perHeadCents(form.fee_mode, Number(form.fee_cents) || 0, Number(form.capacity) || 1);
   const feeLabel =
     form.fee_mode === "free"
       ? "Free"
-      : `${form.currency} ${(form.fee_cents / 100).toFixed(2)}${form.fee_mode === "split" ? " · split" : ""}`;
+      : `${form.currency} ${(perHead / 100).toFixed(2)} per player${
+          form.fee_mode === "split"
+            ? ` · ${form.currency} ${((Number(form.fee_cents) || 0) / 100).toFixed(2)} split ${Math.max(1, Number(form.capacity) || 1)} ways`
+            : ""
+        }`;
   const start = form.start_at ? new Date(form.start_at) : null;
 
   // Live joined count — counts actual joined rows only. Attended is not part

@@ -50,7 +50,12 @@ type Props = {
   hostMode?: boolean;
   /** Required for hostMode: payment row id to act on. */
   paymentId?: string;
-  /** Optional DuitNow QR uploaded by host, displayed inside the upload step. */
+  /**
+   * DuitNow QR uploaded by the host. Shown to every joined player for the
+   * whole time they owe money - it used to render only inside the "upload"
+   * branch, so a player had to guess that the pay-me code was behind a button
+   * labelled "Upload receipt".
+   */
   paymentQrUrl?: string | null;
 };
 
@@ -266,6 +271,12 @@ export function CinematicPaymentStage({
           onReupload={() => setStage("upload")}
         />
       )}
+      {/* The pay-me code, for as long as the player still owes money. Sitting
+          above the stage switch means it is on screen at "idle" too, not only
+          after the player opens the upload flow. */}
+      {!hostMode && status !== "approved" && status !== "refunded" && (
+        <HostQrPanel url={paymentQrUrl ?? null} feeLabel={feeLabel} />
+      )}
       {paymentRowId && <PaymentAttemptAudit paymentId={paymentRowId} />}
       {hostMode && paymentRowId && (
         <button
@@ -325,22 +336,6 @@ export function CinematicPaymentStage({
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
-
-            {paymentQrUrl && (
-              <div className="mb-3 overflow-hidden rounded-2xl border border-gold/40 bg-white p-3 text-center">
-                <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.28em] text-onyx/70">
-                  DuitNow QR · {feeLabel}
-                </p>
-                <img
-                  src={paymentQrUrl}
-                  alt="Host DuitNow QR"
-                  className="mx-auto max-h-64 w-auto rounded-xl object-contain"
-                />
-                <p className="mt-2 text-[10px] uppercase tracking-[0.22em] text-onyx/60">
-                  Scan with any Malaysian bank app
-                </p>
-              </div>
-            )}
 
             {priorAttemptFailed ? (
               <ReuploadChecklist
@@ -547,6 +542,47 @@ export function CinematicPaymentStage({
           />
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/**
+ * The host's DuitNow QR - or an honest line when there is not one.
+ *
+ * The old render was a bare `paymentQrUrl &&` guard: on a paid session whose host
+ * skipped the upload it drew nothing at all, so the player saw a fee, a
+ * receipt uploader, and no hint that the payment details were simply missing.
+ * Silence reads as "I must be looking in the wrong place". Say it instead, and
+ * point at the two things that actually work: ask the host, or pay at venue.
+ */
+function HostQrPanel({ url, feeLabel }: { url: string | null; feeLabel: string }) {
+  if (!url) {
+    return (
+      <div className="rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3">
+        <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
+          No payment QR yet
+        </p>
+        <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
+          This session costs {feeLabel}, but the host has not added a DuitNow QR. Ask them in the
+          session chat, or choose <strong className="text-foreground">Pay at venue</strong> and
+          settle on arrival.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="overflow-hidden rounded-2xl border border-gold/40 bg-white p-3 text-center">
+      <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.28em] text-onyx/70">
+        DuitNow QR · {feeLabel}
+      </p>
+      <img
+        src={url}
+        alt="Host DuitNow QR"
+        className="mx-auto max-h-64 w-auto rounded-xl object-contain"
+      />
+      <p className="mt-2 text-[10px] uppercase tracking-[0.22em] text-onyx/60">
+        Scan with any Malaysian bank app
+      </p>
     </div>
   );
 }
