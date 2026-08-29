@@ -14,6 +14,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { startEntryCheckout, entryTag, ENTRY_TAG_TOURNAMENT } from "@/lib/entry-checkout.server";
+import { MANUAL_RAIL_CLOSED_MESSAGE } from "@/lib/leagues.functions";
 
 const PaymentMethod = z.enum(["free", "hitpay", "duitnow_receipt"]);
 
@@ -39,6 +40,13 @@ export const registerForTournament = createServerFn({ method: "POST" })
       .single();
     if (tErr || !t) throw new Error("Tournament not found");
     if (t.status !== "open") throw new Error("Registration closed");
+
+    // Same rule as league entry: the manual receipt rail asked for proof of a
+    // payment while showing no destination to send it to. See
+    // MANUAL_RAIL_CLOSED_MESSAGE for the full reasoning.
+    if (data.payment_method === "duitnow_receipt") {
+      throw new Error(MANUAL_RAIL_CLOSED_MESSAGE);
+    }
 
     // Resolve effective price (early-bird discount).
     let amount = t.fee_cents ?? 0;

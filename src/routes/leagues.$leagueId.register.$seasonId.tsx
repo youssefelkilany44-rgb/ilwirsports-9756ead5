@@ -46,9 +46,6 @@ function RegisterSeason() {
   const [teamName, setTeamName] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [rail, setRail] = useState<"hitpay" | "duitnow_receipt">("hitpay");
-  const [receiptRef, setReceiptRef] = useState("");
-  const [receiptFileName, setReceiptFileName] = useState<string | null>(null);
 
   const { data: season } = useQuery({
     queryKey: ["league-season", seasonId],
@@ -67,29 +64,19 @@ function RegisterSeason() {
   const showUpsell = tier === "free" || tier === "plus";
 
   async function handleSubmit() {
-    if (!isFree && rail === "duitnow_receipt" && receiptRef.trim().length < 4) {
-      return toast.error("Enter the DuitNow receipt reference");
-    }
     setBusy(true);
     try {
-      const ref =
-        rail === "duitnow_receipt"
-          ? [receiptRef.trim(), receiptFileName ? `file:${receiptFileName}` : null]
-              .filter(Boolean)
-              .join(" | ")
-          : null;
       const res = await register({
         data: {
           season_id: seasonId,
           team_name: teamName.trim(),
-          payment_method: isFree ? "free" : rail,
-          ...(rail === "duitnow_receipt" && !isFree ? { payment_ref: ref } : {}),
+          payment_method: isFree ? "free" : "hitpay",
         },
       });
       // The paid HitPay rail promises a redirect. Keep that promise here — the
       // registration is already safely stored as pending_payment, so a failure
       // to reach HitPay costs the captain a retry, never their place.
-      if (!isFree && rail === "hitpay" && res.status !== "confirmed") {
+      if (!isFree && res.status !== "confirmed") {
         const checkout = await startCheckout({ data: { team_id: res.team_id } });
         if (checkout?.url) {
           window.location.href = checkout.url;
@@ -300,64 +287,15 @@ function RegisterSeason() {
                 <div className="text-xs uppercase tracking-wider text-muted-foreground">
                   Payment method
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setRail("hitpay")}
-                    className={`rounded-xl border p-3 text-sm text-left ${rail === "hitpay" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}
-                  >
-                    <div className="font-medium">HitPay</div>
-                    <div className="text-[11px] text-muted-foreground mt-0.5">
-                      FPX / cards · instant
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRail("duitnow_receipt")}
-                    className={`rounded-xl border p-3 text-sm text-left ${rail === "duitnow_receipt" ? "border-primary bg-primary/10" : "border-border bg-card/60"}`}
-                  >
-                    <div className="font-medium">DuitNow</div>
-                    <div className="text-[11px] text-muted-foreground mt-0.5">
-                      Submit receipt · organizer approves
-                    </div>
-                  </button>
-                </div>
-                {rail === "duitnow_receipt" && (
-                  <div className="space-y-2">
-                    <label className="block">
-                      <span className="text-xs uppercase tracking-wider text-muted-foreground">
-                        Receipt reference
-                      </span>
-                      <input
-                        value={receiptRef}
-                        onChange={(e) => setReceiptRef(e.target.value)}
-                        placeholder="DuitNow ref / transaction id"
-                        className="mt-2 w-full rounded-xl bg-background border border-border px-4 py-3 text-sm"
-                      />
-                    </label>
-                    <label className="block">
-                      <span className="text-xs uppercase tracking-wider text-muted-foreground">
-                        Receipt image (optional)
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => setReceiptFileName(e.target.files?.[0]?.name ?? null)}
-                        className="mt-2 w-full text-xs text-muted-foreground file:mr-3 file:rounded-full file:border-0 file:bg-primary/15 file:px-3 file:py-1.5 file:text-primary file:text-xs"
-                      />
-                      {receiptFileName && (
-                        <span className="mt-1 inline-block text-[11px] text-emerald-glow">
-                          Attached: {receiptFileName}
-                        </span>
-                      )}
-                    </label>
+                <div className="rounded-xl border border-primary bg-primary/10 p-3 text-sm">
+                  <div className="font-medium">Card / FPX / DuitNow</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                    Secure checkout · confirms your place instantly
                   </div>
-                )}
-                {rail === "hitpay" && (
-                  <p className="text-[11px] text-muted-foreground">
-                    You'll be redirected to HitPay after submitting.
-                  </p>
-                )}
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  You'll be redirected to HitPay after submitting.
+                </p>
               </div>
             </>
           )}

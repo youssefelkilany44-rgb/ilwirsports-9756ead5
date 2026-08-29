@@ -14,6 +14,21 @@ import { notifyClubCompetitionPublished } from "./tournaments.functions";
 import { assertCanOrganize } from "@/lib/organizer-capability";
 import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 
+/**
+ * Why the manual receipt rail is closed on competition entry.
+ *
+ * `duitnow_receipt` asks the payer for a transaction reference and an organizer
+ * to approve it. That works for a session, where the host uploads a DuitNow QR
+ * and `session-payment-rules.ts` refuses to let a paid session exist without
+ * one. Seasons and tournaments have no equivalent destination column, so the
+ * screen asked for proof of a payment it never told anyone how to make.
+ *
+ * Exported so the tournament path throws the identical message — two doors,
+ * one rule.
+ */
+export const MANUAL_RAIL_CLOSED_MESSAGE =
+  "Pay by card or FPX — the manual DuitNow receipt option is closed for competition entry.";
+
 // ─── Helpers ────────────────────────────────────────────────────────────────
 function slugify(s: string) {
   return s
@@ -167,6 +182,15 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
       .single();
     if (sErr || !season) throw new Error("Season not found");
     if (season.status !== "open") throw new Error("Registration closed");
+
+    // The manual DuitNow rail asked a captain to type a receipt reference while
+    // showing no payment destination at all — no QR, no account number, nothing
+    // to pay to. It is closed until a season can carry a destination the way a
+    // session carries payment_qr_url. HitPay renders its own DuitNow QR, so the
+    // rail it replaces is still available to the payer.
+    if (data.payment_method === "duitnow_receipt") {
+      throw new Error(MANUAL_RAIL_CLOSED_MESSAGE);
+    }
 
     let discount_pct = 0;
     let discount_source_tier: "pro" | "elite" | null = null;
@@ -527,4 +551,144 @@ export const startLeagueTeamCheckout = createServerFn({ method: "POST" })
       redirectPath: `/leagues/${season.league_id}?entry_paid=${team.id}`,
       auditAction: "league_entry_checkout_started",
     });
+  });
+
+// ─── closeLeagueSeason ──────────────────────────────────────────────────────
+/**
+ * End a team-league season and generate its playoff tournament.
+ *
+ * Flex seasons have done this since they shipped (`closeFlexSeason`): the top N
+ * finishers become a seeded knockout draw. A team season simply ended — the
+ * last fixture was played, the table stopped moving, and nothing happened.
+ * There was no way for a league to produce a champion.
+ *
+ * Seeding follows the same order the standings table renders, so the bracket
+ * matches what everyone has been looking at all season: points, then goal
+ * difference, then goals scored. Only `confirmed` teams are eligible — a team
+ * still sitting in `pending_payment` never took its place in the season and
+ * must not take one in the final.
+ *
+ * Idempotent by design. Closing a season is the kind of button an organizer
+ * double-taps, and generating a second parallel playoff for the same season
+ * would be very hard to unpick, so an existing playoff is returned rather than
+ * duplicated.
+ */
+export const closeLeagueSeason = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        season_id: z.string().uuid(),
+        top_n: z.number().int().min(2).max(64).default(8),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: season } = await supabase
+      .from("league_seasons")
+      .select("id, name, league_id, status, leagues!inner(name, club_id, organizer_id)")
+      .eq("id", data.season_id)
+      .maybeSingle();
+    if (!season) throw new Error("Season not found");
+
+    const leagueRow = (season as any).leagues;
+    if (leagueRow.organizer_id !== userId) {
+      const { data: isAdmin } = await supabase.rpc("has_role", {
+        _user_id: userId,
+        _role: "admin",
+      });
+      if (!isAdmin) throw new Error("Forbidden");
+    }
+
+    // Already closed? Hand back the playoff that exists rather than making a
+    // second one. A double-tap must not fork the season into two finals.
+    const { data: existing } = await supabase
+      .from("tournaments")
+      .select("id")
+      .eq("league_season_id", data.season_id)
+      .maybeSingle();
+    if (existing?.id) {
+      return { tournamentId: existing.id as string, seeded: 0, alreadyClosed: true };
+    }
+
+    const { data: standings } = await supabase
+      .from("league_standings")
+      .select("team_id, points, goals_for, goals_against")
+      .eq("season_id", data.season_id);
+    if (!standings?.length) throw new Error("No standings yet — play some fixtures first");
+
+    // Only teams that actually took part in the season.
+    const { data: teams } = await supabase
+      .from("league_teams")
+      .select("id, name, captain_user_id, status")
+      .eq("season_id", data.season_id)
+      .eq("status", "confirmed");
+    const teamById = new Map<string, any>((teams ?? []).map((t: any) => [t.id, t]));
+
+    // Same order the standings table renders: PTS → GD → GS.
+    const ranked = (standings as any[])
+      .filter((row) => teamById.has(row.team_id))
+      .sort((a, b) => {
+        if (b.points !== a.points) return b.points - a.points;
+        const gdA = a.goals_for - a.goals_against;
+        const gdB = b.goals_for - b.goals_against;
+        if (gdB !== gdA) return gdB - gdA;
+        return b.goals_for - a.goals_for;
+      })
+      .slice(0, data.top_n);
+
+    if (ranked.length < 2) throw new Error("Need at least 2 confirmed teams to run a playoff");
+
+    const { data: tournament, error: tErr } = await supabase
+      .from("tournaments")
+      .insert({
+        name: `${leagueRow.name} — ${(season as any).name} Playoffs`,
+        club_id: leagueRow.club_id ?? null,
+        created_by: userId,
+        format: "single_elim",
+        status: "draft",
+        max_teams: Math.max(2, ranked.length),
+        league_season_id: data.season_id,
+        is_public: true,
+      })
+      .select("id")
+      .single();
+    if (tErr || !tournament) throw new Error(tErr?.message ?? "tournament_create_failed");
+
+    // Close the season only once the playoff exists, so a failure above leaves
+    // the season open and re-runnable rather than closed with no final.
+    await supabase.from("league_seasons").update({ status: "completed" }).eq("id", data.season_id);
+
+    let seed = 1;
+    for (const row of ranked) {
+      const team = teamById.get(row.team_id);
+      const { data: tTeam } = await supabase
+        .from("tournament_teams")
+        .insert({
+          tournament_id: tournament.id,
+          captain_id: team.captain_user_id,
+          name: team.name,
+          seed,
+        })
+        .select("id")
+        .single();
+      if (tTeam?.id) {
+        await supabase.from("tournament_registrations").insert({
+          tournament_id: tournament.id,
+          team_id: tTeam.id,
+          user_id: team.captain_user_id,
+          status: "confirmed",
+          amount_cents: 0,
+        });
+      }
+      seed += 1;
+    }
+
+    return {
+      tournamentId: tournament.id as string,
+      seeded: ranked.length,
+      alreadyClosed: false,
+    };
   });

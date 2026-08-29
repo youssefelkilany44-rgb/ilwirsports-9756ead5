@@ -1,8 +1,12 @@
 /**
- * Step 18 (TRN-2) — Paid team registration sheet.
- * Mirrors the Clubs Step-17 join sheet: HitPay (auto-confirm via webhook,
- * stubbed as a marker here) or DuitNow receipt reference (pending_payment
- * until organizer approves).
+ * Paid team registration.
+ *
+ * One rail: HitPay, which auto-confirms through the webhook. The manual
+ * "DuitNow receipt reference" option was removed because a tournament has no
+ * payment-destination column, so it asked the entrant to prove a payment it
+ * never told them how to make. HitPay renders its own DuitNow QR, so nothing
+ * the old rail offered is actually lost. The server rejects the old value too
+ * (see MANUAL_RAIL_CLOSED_MESSAGE) — this screen is not the only gate.
  */
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/feature/FeatureGate";
@@ -29,7 +33,6 @@ export const Route = createFileRoute("/tournaments/$tournamentId_/register")({
   ),
 });
 
-type Rail = "hitpay" | "duitnow_receipt";
 
 function RegisterPage() {
   const { tournamentId } = Route.useParams();
@@ -39,8 +42,6 @@ function RegisterPage() {
   const startCheckout = useServerFn(startTournamentEntryCheckout);
 
   const [teamName, setTeamName] = useState("");
-  const [rail, setRail] = useState<Rail>("hitpay");
-  const [receipt, setReceipt] = useState("");
   const [busy, setBusy] = useState(false);
 
   const { data: t } = useQuery({
@@ -71,24 +72,19 @@ function RegisterPage() {
       toast.error("Team name required");
       return;
     }
-    if (!isFree && rail === "duitnow_receipt" && receipt.trim().length < 4) {
-      toast.error("Enter the DuitNow receipt reference");
-      return;
-    }
     setBusy(true);
     try {
       const res = await register({
         data: {
           tournament_id: tournamentId,
           team_name: teamName.trim(),
-          payment_method: isFree ? "free" : rail,
-          ...(rail === "duitnow_receipt" && !isFree ? { payment_ref: receipt.trim() } : {}),
+          payment_method: isFree ? "free" : "hitpay",
         },
       });
       // The paid HitPay rail promises a redirect. Keep that promise here — the
       // registration is already stored as pending_payment, so failing to reach
       // HitPay costs a retry, never the entrant's place in the draw.
-      if (!isFree && rail === "hitpay" && res.status !== "confirmed") {
+      if (!isFree && res.status !== "confirmed") {
         const checkout = await startCheckout({
           data: { registration_id: res.registration_id },
         });
@@ -175,53 +171,16 @@ function RegisterPage() {
             <div className="text-xs uppercase tracking-wider text-muted-foreground">
               Payment method
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setRail("hitpay")}
-                className={`rounded-xl border p-3 text-sm text-left ${
-                  rail === "hitpay" ? "border-primary bg-primary/10" : "border-border bg-card/60"
-                }`}
-              >
-                <div className="font-medium">HitPay</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">
-                  FPX / cards · instant
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setRail("duitnow_receipt")}
-                className={`rounded-xl border p-3 text-sm text-left ${
-                  rail === "duitnow_receipt"
-                    ? "border-primary bg-primary/10"
-                    : "border-border bg-card/60"
-                }`}
-              >
-                <div className="font-medium">DuitNow</div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">
-                  Submit receipt ref · organizer approves
-                </div>
-              </button>
+            <div className="rounded-xl border border-primary bg-primary/10 p-3 text-sm">
+              <div className="font-medium">Card / FPX / DuitNow</div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">
+                Secure checkout · confirms your place instantly
+              </div>
             </div>
-            {rail === "duitnow_receipt" && (
-              <label className="block">
-                <span className="text-xs uppercase tracking-wider text-muted-foreground">
-                  Receipt reference
-                </span>
-                <input
-                  value={receipt}
-                  onChange={(e) => setReceipt(e.target.value)}
-                  placeholder="DuitNow ref / transaction id"
-                  className="mt-2 w-full rounded-xl bg-background border border-border px-4 py-3 text-sm"
-                />
-              </label>
-            )}
-            {rail === "hitpay" && (
-              <p className="text-[11px] text-muted-foreground">
-                You'll be redirected to HitPay after submitting. Approval is automatic once payment
-                clears.
-              </p>
-            )}
+            <p className="text-[11px] text-muted-foreground">
+              You'll be redirected to HitPay after submitting. Approval is automatic once payment
+              clears.
+            </p>
           </div>
         )}
 

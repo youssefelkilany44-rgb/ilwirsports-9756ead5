@@ -29,6 +29,7 @@ import {
   generateFixtures,
   enterResult,
   scheduleFixtureAsSession,
+  closeLeagueSeason,
 } from "@/lib/leagues.functions";
 import { organizerResolveDispute } from "@/lib/flex-leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
@@ -75,7 +76,9 @@ function Console() {
   const [newFee, setNewFee] = useState(0);
   const [newMax, setNewMax] = useState(8);
   const [busy, setBusy] = useState(false);
+  const [playoffTopN, setPlayoffTopN] = useState(8);
   const createSeasonFn = useServerFn(createSeason);
+  const closeSeasonFn = useServerFn(closeLeagueSeason);
 
   if (!uid) {
     return (
@@ -104,6 +107,34 @@ function Console() {
     max_teams: number;
   }>;
   const activeSeason = seasons.find((s) => s.id === seasonId) ?? seasons[0];
+
+  async function closeSeason() {
+    if (!activeSeason) return;
+    // Irreversible from this screen, and it publishes a draw everyone will see.
+    if (
+      !window.confirm(
+        `Close "${activeSeason.name}" and seed the top ${playoffTopN} teams into a playoff? This cannot be undone here.`,
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      const res = await closeSeasonFn({
+        data: { season_id: activeSeason.id, top_n: playoffTopN },
+      });
+      qc.invalidateQueries({ queryKey: ["league-console", leagueId] });
+      toast.success(
+        res.alreadyClosed
+          ? "This season already has a playoff — opening it."
+          : `Season closed · ${res.seeded} teams seeded`,
+      );
+      navigate({ to: "/tournaments/$tournamentId", params: { tournamentId: res.tournamentId } });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function addSeason() {
     if (newName.trim().length < 2) return toast.error("Season name required");
@@ -211,6 +242,40 @@ function Console() {
           </div>
         </div>
       </div>
+
+      {activeSeason && activeSeason.status !== "completed" && (
+        <div className="px-4 mt-4">
+          <div className="rounded-2xl border border-gold/30 bg-gold/[0.06] p-4">
+            <div className="text-xs uppercase tracking-wider text-gold inline-flex items-center gap-1.5">
+              <Trophy className="size-3.5" /> End of season
+            </div>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
+              Closes the season and seeds the top {playoffTopN} teams into a knockout playoff,
+              ordered by points, then goal difference. Only confirmed teams are seeded.
+            </p>
+            <div className="mt-3 flex items-center gap-2">
+              <label className="text-xs text-muted-foreground">
+                Top
+                <input
+                  type="number"
+                  min={2}
+                  max={64}
+                  value={playoffTopN}
+                  onChange={(e) => setPlayoffTopN(Number(e.target.value))}
+                  className="ml-2 w-16 rounded-lg bg-background border border-border px-2 py-1 text-sm tabular-nums"
+                />
+              </label>
+              <button
+                onClick={closeSeason}
+                disabled={busy}
+                className="rounded-xl border border-gold/40 bg-gold/15 px-3 py-2 text-xs font-bold uppercase tracking-[0.18em] text-gold disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                {busy && <Loader2 className="size-3.5 animate-spin" />} Close season → playoffs
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {activeSeason && (
         <>
