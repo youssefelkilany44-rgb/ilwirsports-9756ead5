@@ -14,6 +14,7 @@ import {
   getLeaderboard,
 } from "@/lib/tournaments.functions";
 import { cancelTournamentRegistration } from "@/lib/tournament-registrations.functions";
+import { tournamentFormatLabel } from "@/lib/competition-format";
 import { Bracket } from "@/components/tournaments/Bracket";
 import { StandingsTable } from "@/components/tournaments/StandingsTable";
 import { LeaderboardList } from "@/components/tournaments/LeaderboardList";
@@ -237,7 +238,7 @@ function TournamentDetail() {
         <div className="flex-1 min-w-0">
           <h1 className="text-xl font-semibold truncate">{tournament.name}</h1>
           <div className="text-xs text-muted-foreground">
-            {tournament.format === "single_elim" ? "Single Elimination" : "Round Robin"} ·{" "}
+            {tournamentFormatLabel(tournament.format)} ·{" "}
             <span className="uppercase">{tournament.status}</span>
           </div>
         </div>

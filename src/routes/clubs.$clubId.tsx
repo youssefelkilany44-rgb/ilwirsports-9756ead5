@@ -28,6 +28,7 @@ import { StaffClubChip } from "@/components/staff/StaffClubChip";
 import { ClubXpStandings } from "@/components/clubs/ClubXpStandings";
 import { ClubFeeJoinSheet } from "@/components/clubs/ClubFeeJoinSheet";
 import { getClubSportVocab } from "@/lib/club-sport-vocab";
+import { leagueFormatLabel } from "@/lib/competition-format";
 import { useI18n } from "@/lib/i18n";
 import { mergeSponsors, sponsorTierLabel, sponsorTierPillClass } from "@/lib/sponsor-tier";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
@@ -579,7 +580,7 @@ function ClubDetailPage() {
                             >
                               <p className="font-display text-sm font-bold text-pearl">{l.name}</p>
                               <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-mist">
-                                {l.format ?? "league"} · {l.status}
+                                {leagueFormatLabel(l.format)} · {l.status}
                               </p>
                             </Link>
                           ))}

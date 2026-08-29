@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { adminListLeagues, seedSeasonOneLeagues } from "@/lib/admin-leagues.functions";
 import { createFlexLeague } from "@/lib/flex-leagues.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { leagueFormatShort } from "@/lib/competition-format";
 import { Plus, RefreshCw, Trophy, ArrowRight, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/leagues/")({
@@ -173,8 +174,7 @@ function AdminLeaguesList() {
 }
 
 function FormatBadge({ format }: { format: string }) {
-  const label =
-    format === "flex_singles" ? "Singles" : format === "flex_doubles" ? "Doubles" : "Team";
+  const label = leagueFormatShort(format);
   const cls =
     format === "flex_doubles"
       ? "bg-violet-500/10 text-violet-200 ring-violet-400/20"

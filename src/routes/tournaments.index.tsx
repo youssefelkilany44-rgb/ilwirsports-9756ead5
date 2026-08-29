@@ -5,6 +5,7 @@ import { Trophy, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { OrganizerCta, useOrganizerCapability } from "@/components/compete/OrganizerCta";
+import { tournamentFormatLabel } from "@/lib/competition-format";
 import { CompeteGuide } from "@/components/compete/CompeteGuide";
 import { Shimmer } from "@/components/ui/Shimmer";
 
@@ -115,7 +116,7 @@ function TournamentsIndex() {
               <div>
                 <div className="font-semibold">{t.name}</div>
                 <div className="text-xs text-muted-foreground mt-0.5">
-                  {t.format === "single_elim" ? "Single Elimination" : "Round Robin"} · max{" "}
+                  {tournamentFormatLabel(t.format)} · max{" "}
                   {t.max_teams}
                 </div>
               </div>

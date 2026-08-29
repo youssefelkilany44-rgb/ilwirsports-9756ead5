@@ -15,6 +15,7 @@ import {
 } from "@/lib/admin-leagues.functions";
 import { createFlexSeason, closeFlexSeason } from "@/lib/flex-leagues.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
+import { leagueFormatLabel } from "@/lib/competition-format";
 import { ArrowLeft, Plus, Archive, RefreshCw, Save } from "lucide-react";
 
 export const Route = createFileRoute("/admin/leagues/$leagueId")({
@@ -76,7 +77,8 @@ function AdminLeagueDetail() {
       <header>
         <h1 className="font-display text-3xl font-black text-emerald-50">{L.name}</h1>
         <p className="mt-1 text-xs text-emerald-100/50">
-          {L.sport} · {L.format} · {L.status} · {L.city || "—"} {L.region ? `· ${L.region}` : ""}
+          {L.sport} · {leagueFormatLabel(L.format)} · {L.status} · {L.city || "—"}{" "}
+          {L.region ? `· ${L.region}` : ""}
         </p>
       </header>
 
