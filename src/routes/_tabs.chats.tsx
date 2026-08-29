@@ -28,6 +28,16 @@ import { ErrorState } from "@/components/ui/empty-state";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useI18n } from "@/lib/i18n";
 import {
+  chatSegmentOf,
+  filterBySegment,
+  isArchivedRow,
+  presenceState,
+  segmentCounts,
+  showsLifecycle,
+  visibleSegments,
+  type ChatSegment,
+} from "@/lib/chat-inbox";
+import {
   groupSessionDmThreads,
   previewFor,
   threadKey,
@@ -44,15 +54,6 @@ export const Route = createFileRoute("/_tabs/chats")({
 });
 
 type TopTab = "chats" | "requests";
-type Filter =
-  | "all"
-  | "active"
-  | "hosting"
-  | "upcoming"
-  | "ended"
-  | "cancelled"
-  | "blocked"
-  | "history";
 
 type ChatRow = {
   id: string;
@@ -74,6 +75,8 @@ type ChatRow = {
   otherTier?: string | null;
   /** For direct messages: whether the other user has the ILWIR blue tick. */
   otherVerified?: boolean;
+  /** user_presence.last_seen_at for the other party — real presence, or nothing. */
+  otherLastSeenAt?: string | null;
   sortTs?: number;
   previewKey?: string;
   previewParams?: Record<string, string | number>;
@@ -90,7 +93,11 @@ type ChatRow = {
 function ChatsPage() {
   const { t } = useI18n();
   const [tab, setTab] = useState<TopTab>("chats");
-  const [filter, setFilter] = useState<Filter>("all");
+  // Segments answer "is this a match or a person?". The eight pills this
+  // replaced answered "what state is it in?" — and rendered their raw i18n
+  // keys, because chats.filter.* was never added to any dictionary.
+  const [segment, setSegment] = useState<ChatSegment>("all");
+  const [showArchived, setShowArchived] = useState(false);
   const [q, setQ] = useState("");
 
   const qc = useQueryClient();
@@ -232,24 +239,30 @@ function ChatsPage() {
     staleTime: 30_000,
   });
 
+  // Archived is a shelf, not a segment: an ended session and a blocked person
+  // are both "done with", and mixing them into the live list is what made the
+  // inbox feel like a pile.
+  const live = useMemo(
+    () => rows.filter((r) => isArchivedRow(r) === showArchived),
+    [rows, showArchived],
+  );
+  const counts = useMemo(() => segmentCounts(live), [live]);
+  const segments = useMemo(() => visibleSegments(counts), [counts]);
+
+  // If the last thread of a segment leaves, don't strand the user on a tab
+  // that is no longer in the bar.
+  useEffect(() => {
+    if (!segments.includes(segment)) setSegment("all");
+  }, [segments, segment]);
+
   const filtered = useMemo(() => {
-    let r = rows;
-    const lc = (x: ChatRow) => x.lifecycle ?? "active";
-    if (filter === "active") r = r.filter((x) => lc(x) === "active");
-    else if (filter === "hosting") r = r.filter((x) => x.isHost);
-    else if (filter === "upcoming") r = r.filter((x) => lc(x) === "upcoming");
-    else if (filter === "ended") r = r.filter((x) => lc(x) === "ended" || lc(x) === "locked");
-    else if (filter === "cancelled") r = r.filter((x) => lc(x) === "cancelled");
-    else if (filter === "blocked") r = r.filter((x) => lc(x) === "blocked");
-    else if (filter === "history")
-      r = r.filter((x) => ["ended", "cancelled", "locked"].includes(lc(x)));
-    else r = r.filter((x) => !["ended", "cancelled", "locked"].includes(lc(x)));
+    let r = filterBySegment(live, segment);
     if (q.trim()) {
       const n = q.toLowerCase();
       r = r.filter((x) => x.title.toLowerCase().includes(n) || x.preview.toLowerCase().includes(n));
     }
     return r;
-  }, [rows, filter, q]);
+  }, [live, segment, q]);
 
   return (
     <div data-tab-accent="chats" className="relative min-h-[100svh] pb-28 bg-transparent">
@@ -309,32 +322,48 @@ function ChatsPage() {
 
         {tab === "chats" && (
           <div className="mt-4 flex items-center gap-2 overflow-x-auto pb-1 text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {(
-              [
-                "all",
-                "active",
-                "hosting",
-                "upcoming",
-                "ended",
-                "cancelled",
-                "blocked",
-                "history",
-              ] as Filter[]
-            ).map((f) => {
-              const active = filter === f;
+            {segments.map((f) => {
+              const active = segment === f;
               return (
                 <button
                   key={f}
-                  onClick={() => setFilter(f)}
+                  onClick={() => setSegment(f)}
+                  aria-pressed={active}
                   className={cn(
-                    "shrink-0 capitalize transition-colors rounded-full px-3 py-1",
-                    active ? "bg-white/[0.08] text-pearl font-semibold" : "text-mist",
+                    "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors",
+                    active
+                      ? "border-[var(--emerald-glow)]/50 bg-[var(--emerald-core)]/15 font-semibold text-[var(--emerald-glow)]"
+                      : "border-white/10 text-mist hover:text-pearl",
                   )}
                 >
-                  {t(`chats.filter.${f}`)}
+                  {t(`chats.segment.${f}`)}
+                  {counts[f] > 0 && (
+                    <span
+                      className={cn(
+                        "tabular-nums text-[11px]",
+                        active ? "text-[var(--emerald-glow)]/70" : "text-mist/60",
+                      )}
+                    >
+                      {counts[f]}
+                    </span>
+                  )}
                 </button>
               );
             })}
+            {/* Archived is a shelf you step onto, not a ninth way to slice the list. */}
+            <button
+              onClick={() => setShowArchived((v) => !v)}
+              aria-pressed={showArchived}
+              className={cn(
+                "ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors",
+                showArchived
+                  ? "border-[var(--gold)]/50 bg-[var(--gold)]/10 font-semibold text-[var(--gold)]"
+                  : "border-white/10 text-mist hover:text-pearl",
+              )}
+            >
+              <Lock className="h-3 w-3" aria-hidden />
+              {t("chats.segment.archived")}
+            </button>
           </div>
         )}
         <MembershipInlineBanner
@@ -379,7 +408,7 @@ function ChatsPage() {
                 }
               />
             ) : filtered.length === 0 && !searchActive ? (
-              <ChatsEmpty />
+              <ChatsEmpty segment={segment} />
             ) : filtered.length === 0 ? null : (
               <ul className="divide-y divide-white/5">
                 {filtered.map((row) => (
@@ -456,6 +485,9 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
   // Host↔player threads are person-to-person too — they get the same tier ring
   // and name treatment as a plain DM rather than a generic group avatar.
   const isDm = (row.kind === "direct" || row.kind === "session_dm") && !!row.otherUserId;
+  // Real presence from user_presence, the same signal the admin console calls
+  // "Online now". Absent when we do not know — never a decorative badge.
+  const presence = isDm && !archived ? presenceState(row.otherLastSeenAt) : null;
   return (
     <>
       {isDm ? (
@@ -499,34 +531,68 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
             )}
           </h3>
 
-          {row.badge === "session" && !archived && (
-            <span className="shrink-0 rounded-full bg-[var(--emerald-core)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--emerald-glow)]">
-              {t("chats.label.session")}
-            </span>
-          )}
-          {row.kind === "session_dm" && row.contextTitle && (
-            <span className="min-w-0 shrink truncate rounded-full border border-[var(--gold)]/30 bg-[var(--gold)]/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--gold)]">
-              {row.contextTitle}
-            </span>
-          )}
-          {row.badge === "club" && (
-            <span className="shrink-0 rounded-full bg-[var(--gold)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--gold)]">
-              {t("chats.label.club")}
-            </span>
-          )}
-          <LifecycleChip lifecycle={lc} />
-          {lc === "upcoming" && row.startAtMs
-            ? (() => {
-                const label = matchdayCountdown(row.startAtMs);
-                return label ? (
-                  <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[var(--gold)]/40 bg-[var(--gold)]/10 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--gold)]">
-                    <CalendarClock className="h-3 w-3" aria-hidden />
-                    {label}
-                  </span>
-                ) : null;
-              })()
-            : null}
         </div>
+
+        {/* Context chips get their OWN line. Five of them shared the title row
+            before, so a session name was squeezed into whatever was left —
+            which is why the names read as noise. */}
+        {(showsLifecycle(row) ||
+          !!row.badge ||
+          (row.kind === "session_dm" && row.contextTitle) ||
+          (lc === "upcoming" && row.startAtMs) ||
+          presence) && (
+          <div className="mt-1 flex items-center gap-1.5 overflow-hidden">
+            {presence && (
+              <span
+                className={cn(
+                  "shrink-0 inline-flex items-center gap-1 text-[10px] font-semibold",
+                  presence.state === "online" ? "text-[var(--emerald-glow)]" : "text-mist",
+                )}
+              >
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    presence.state === "online"
+                      ? "bg-[var(--emerald-glow)]"
+                      : "bg-mist/50",
+                  )}
+                  aria-hidden
+                />
+                {presence.state === "online"
+                  ? t("chats.presence.online")
+                  : t("chats.presence.activeAgo", { minutes: presence.minutes })}
+              </span>
+            )}
+            {row.badge === "session" && !archived && (
+              <span className="shrink-0 rounded-full bg-[var(--emerald-core)]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--emerald-glow)]">
+                {t("chats.label.session")}
+              </span>
+            )}
+            {row.badge === "club" && (
+              <span className="shrink-0 rounded-full bg-[var(--gold)]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--gold)]">
+                {t("chats.label.club")}
+              </span>
+            )}
+            {row.kind === "session_dm" && row.contextTitle && (
+              <span className="min-w-0 truncate rounded-full border border-[var(--gold)]/30 bg-[var(--gold)]/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--gold)]">
+                {row.contextTitle}
+              </span>
+            )}
+            {/* Lifecycle belongs to a fixture. A DM is never "Live". */}
+            {showsLifecycle(row) && <LifecycleChip lifecycle={lc} />}
+            {lc === "upcoming" && row.startAtMs
+              ? (() => {
+                  const label = matchdayCountdown(row.startAtMs);
+                  return label ? (
+                    <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[var(--gold)]/40 bg-[var(--gold)]/10 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-[var(--gold)]">
+                      <CalendarClock className="h-3 w-3" aria-hidden />
+                      {label}
+                    </span>
+                  ) : null;
+                })()
+              : null}
+          </div>
+        )}
         <p
           className={cn(
             "mt-0.5 truncate text-[13px] flex items-center gap-1",
@@ -599,15 +665,22 @@ function LifecycleChip({ lifecycle }: { lifecycle: NonNullable<ChatRow["lifecycl
   return null;
 }
 
-function ChatsEmpty() {
+function ChatsEmpty({ segment }: { segment?: ChatSegment }) {
   const { t } = useI18n();
+  // "No conversations yet" is a lie when the inbox is full and you are simply
+  // standing in an empty segment. Say which shelf is empty.
+  const scoped = !!segment && segment !== "all";
   return (
     <div className="flex flex-col items-center justify-center px-8 pt-24 text-center">
       <div className="grid h-14 w-14 place-items-center rounded-2xl border border-white/10 bg-white/[0.04]">
         <MessageCircle className="h-6 w-6 text-mist" />
       </div>
-      <h3 className="mt-4 text-base font-semibold text-pearl">{t("chats.empty.title")}</h3>
-      <p className="mt-1 text-sm text-mist">{t("chats.empty.description")}</p>
+      <h3 className="mt-4 text-base font-semibold text-pearl">
+        {scoped ? t("chats.empty.segment") : t("chats.empty.title")}
+      </h3>
+      <p className="mt-1 text-sm text-mist">
+        {scoped ? t(`chats.segment.${segment}`) : t("chats.empty.description")}
+      </p>
     </div>
   );
 }
@@ -906,7 +979,7 @@ async function fetchChats(): Promise<ChatRow[]> {
     );
     const threadIds = threads.map((t: any) => t.id);
 
-    const [profilesRes, readsRes, lastMsgsRes] = await Promise.all([
+    const [profilesRes, readsRes, lastMsgsRes, presenceRes] = await Promise.all([
       supabase
         .from("profiles")
         .select("id, display_name, avatar_url, username, display_tier, is_verified")
@@ -922,8 +995,16 @@ async function fetchChats(): Promise<ChatRow[]> {
         .in("thread_id", threadIds)
         .order("created_at", { ascending: false })
         .limit(threadIds.length * 6),
+      // Presence is readable with the caller's own client (own-row write RLS,
+      // public read) — the same read player-identity and the People-you-may-know
+      // rail already do. One batched query, never one per row.
+      supabase.from("user_presence").select("user_id, last_seen_at").in("user_id", otherIds),
     ]);
 
+    const seenBy = new Map<string, string>();
+    for (const r of presenceRes.data ?? []) {
+      if (r?.user_id && r?.last_seen_at) seenBy.set(r.user_id, r.last_seen_at);
+    }
     const profById = new Map<string, any>();
     for (const p of profilesRes.data ?? []) profById.set(p.id, p);
     const readBy = new Map<string, string>();
@@ -984,6 +1065,7 @@ async function fetchChats(): Promise<ChatRow[]> {
         otherUserId: otherId,
         otherTier: prof?.display_tier ?? null,
         otherVerified: !!prof?.is_verified,
+        otherLastSeenAt: seenBy.get(otherId) ?? null,
 
         title: prof?.display_name ?? prof?.username ?? "Player",
         preview: previewBody,
