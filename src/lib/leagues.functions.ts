@@ -12,6 +12,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 import { notifyClubCompetitionPublished } from "./tournaments.functions";
 import { assertCanOrganize } from "@/lib/organizer-capability";
+import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 function slugify(s: string) {
@@ -469,4 +470,61 @@ export const getHomeCompeteCounts = createServerFn({ method: "POST" })
     const liveCount = flex.filter((s: any) => s.status === "active").length;
     const openCount = flex.filter((s: any) => s.status !== "active").length;
     return { liveCount, openCount, total: flex.length };
+  });
+
+// ─── startLeagueTeamCheckout ────────────────────────────────────────────────
+/**
+ * Start the HitPay payment for a team that registered on the paid rail.
+ *
+ * `registerForLeagueSeason` writes the team as `pending_payment` and stops —
+ * it deliberately does not talk to a payment provider, so a failed HitPay call
+ * can never lose a registration. The captain then pays through here, and the
+ * webhook flips the team to `confirmed`.
+ *
+ * Only the captain may start it, and only for a team that still owes money.
+ * Re-running is safe: it creates a fresh order, which is the same thing that
+ * happens when a payer abandons a HitPay page and tries again.
+ */
+export const startLeagueTeamCheckout = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ team_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId, claims } = context;
+
+    const { data: team } = await supabase
+      .from("league_teams")
+      .select("id, name, season_id, captain_user_id, amount_cents, status")
+      .eq("id", data.team_id)
+      .maybeSingle();
+    if (!team) throw new Error("Team not found");
+    if (team.captain_user_id !== userId) throw new Error("Forbidden");
+    if (team.status === "confirmed") throw new Error("already_paid");
+
+    const amount = Number(team.amount_cents ?? 0);
+    if (amount <= 0) throw new Error("entry_is_free");
+
+    const { data: season } = await supabase
+      .from("league_seasons")
+      .select("id, league_id, currency, leagues:league_id(name)")
+      .eq("id", team.season_id)
+      .maybeSingle();
+    if (!season) throw new Error("Season not found");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const customerEmail =
+      (claims?.email as string | undefined) ??
+      (await supabaseAdmin.auth.admin.getUserById(userId)).data.user?.email ??
+      "";
+
+    const leagueName = (season.leagues as any)?.name ?? "League";
+    return await startEntryCheckout(supabaseAdmin, {
+      userId,
+      customerEmail,
+      amountCents: amount,
+      currency: (season as any).currency ?? "MYR",
+      notesTag: entryTag(ENTRY_TAG_LEAGUE, team.id),
+      name: `League Entry · ${leagueName} · ${team.name}`,
+      redirectPath: `/leagues/${season.league_id}?entry_paid=${team.id}`,
+      auditAction: "league_entry_checkout_started",
+    });
   });

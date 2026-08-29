@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordHitpayWebhookEvent } from "@/lib/hitpay-idempotency.server";
+import { parseEntryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 
 // HitPay HMAC: SHA256 over key=value sorted alphabetically (excluding hmac field), key = salt
 function verifyHmac(payload: Record<string, string>, salt: string): boolean {
@@ -467,6 +468,46 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               }
             } catch (e) {
               console.warn("[hitpay] flex activation failed", (e as Error).message);
+            }
+          }
+
+          // Confirm a league-team or tournament entry paid through
+          // startEntryCheckout. Both were written `pending_payment` at
+          // registration and only become real places in the competition here.
+          const entry = parseEntryTag(notes);
+          if (order?.user_id && entry) {
+            try {
+              const stamp = {
+                status: "confirmed" as any,
+                approved_by: order.user_id as string,
+                approved_at: new Date().toISOString(),
+              };
+              if (entry.kind === ENTRY_TAG_LEAGUE) {
+                // Scoped to the captain: a webhook must never confirm a team
+                // the payer does not own, however the tag arrived.
+                await supabaseAdmin
+                  .from("league_teams")
+                  .update(stamp)
+                  .eq("id", entry.entityId)
+                  .eq("captain_user_id", order.user_id as string);
+              } else {
+                await supabaseAdmin
+                  .from("tournament_registrations")
+                  .update(stamp)
+                  .eq("id", entry.entityId)
+                  .eq("user_id", order.user_id as string)
+                  .is("cancelled_at", null);
+              }
+              await supabaseAdmin.from("payment_audit_logs").insert({
+                actor_id: order.user_id as string,
+                action: `${entry.kind}_confirmed`,
+                new_status: "confirmed",
+                reason: `order:${orderId} ${notes}`,
+                payment_id: priorPayment?.id ?? null,
+                session_id: null,
+              } as any);
+            } catch (e) {
+              console.warn("[hitpay] entry confirmation failed", (e as Error).message);
             }
           }
 

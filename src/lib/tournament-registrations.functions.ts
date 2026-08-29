@@ -13,6 +13,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { startEntryCheckout, entryTag, ENTRY_TAG_TOURNAMENT } from "@/lib/entry-checkout.server";
 
 const PaymentMethod = z.enum(["free", "hitpay", "duitnow_receipt"]);
 
@@ -283,4 +284,63 @@ export const cancelTournamentRegistration = createServerFn({ method: "POST" })
       throw new Error(m);
     }
     return res as { ok: boolean; registration_id: string; cancelled_at: string };
+  });
+
+// ─── startTournamentEntryCheckout ───────────────────────────────────────────
+/**
+ * Start the HitPay payment for a tournament registration on the paid rail.
+ *
+ * Mirrors startLeagueTeamCheckout: `registerForTournament` records the entry as
+ * `pending_payment` without contacting a provider, and payment happens here so
+ * a provider outage can never cost someone their place in the draw.
+ *
+ * Only the registrant may pay, and only while the entry still owes money. A
+ * cancelled registration cannot be paid — that would take money for a place
+ * that no longer exists.
+ */
+export const startTournamentEntryCheckout = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ registration_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId, claims } = context;
+
+    const { data: reg } = await supabase
+      .from("tournament_registrations")
+      .select("id, tournament_id, user_id, amount_cents, status, cancelled_at")
+      .eq("id", data.registration_id)
+      .maybeSingle();
+    if (!reg) throw new Error("Registration not found");
+    if (reg.user_id !== userId) throw new Error("Forbidden");
+    if (reg.cancelled_at) throw new Error("registration_cancelled");
+    if (reg.status === "confirmed") throw new Error("already_paid");
+
+    const amount = Number(reg.amount_cents ?? 0);
+    if (amount <= 0) throw new Error("entry_is_free");
+
+    // `tournaments` carries no currency column — entry fees are MYR, the same
+    // assumption `registerForTournament` already makes when it stores
+    // amount_cents.
+    const { data: t } = await supabase
+      .from("tournaments")
+      .select("id, name")
+      .eq("id", reg.tournament_id)
+      .maybeSingle();
+    if (!t) throw new Error("Tournament not found");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const customerEmail =
+      (claims?.email as string | undefined) ??
+      (await supabaseAdmin.auth.admin.getUserById(userId)).data.user?.email ??
+      "";
+
+    return await startEntryCheckout(supabaseAdmin, {
+      userId,
+      customerEmail,
+      amountCents: amount,
+      currency: "MYR",
+      notesTag: entryTag(ENTRY_TAG_TOURNAMENT, reg.id),
+      name: `Tournament Entry · ${t.name}`,
+      redirectPath: `/tournaments/${reg.tournament_id}?entry_paid=${reg.id}`,
+      auditAction: "tournament_entry_checkout_started",
+    });
   });

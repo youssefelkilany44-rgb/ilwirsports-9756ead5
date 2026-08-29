@@ -12,7 +12,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { registerForTournament } from "@/lib/tournament-registrations.functions";
+import {
+  registerForTournament,
+  startTournamentEntryCheckout,
+} from "@/lib/tournament-registrations.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -33,6 +36,7 @@ function RegisterPage() {
   const navigate = useNavigate();
   const uid = useUserId();
   const register = useServerFn(registerForTournament);
+  const startCheckout = useServerFn(startTournamentEntryCheckout);
 
   const [teamName, setTeamName] = useState("");
   const [rail, setRail] = useState<Rail>("hitpay");
@@ -81,6 +85,19 @@ function RegisterPage() {
           ...(rail === "duitnow_receipt" && !isFree ? { payment_ref: receipt.trim() } : {}),
         },
       });
+      // The paid HitPay rail promises a redirect. Keep that promise here — the
+      // registration is already stored as pending_payment, so failing to reach
+      // HitPay costs a retry, never the entrant's place in the draw.
+      if (!isFree && rail === "hitpay" && res.status !== "confirmed") {
+        const checkout = await startCheckout({
+          data: { registration_id: res.registration_id },
+        });
+        if (checkout?.url) {
+          window.location.href = checkout.url;
+          return;
+        }
+        throw new Error("Could not start the payment. Your entry is saved — try paying again.");
+      }
       toast.success(
         res.status === "confirmed" ? "You're in!" : "Submitted — pending organizer approval",
       );

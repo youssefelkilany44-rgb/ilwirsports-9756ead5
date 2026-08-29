@@ -15,7 +15,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, Trophy, Crown, Shield, Check } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { registerForLeagueSeason } from "@/lib/leagues.functions";
+import { registerForLeagueSeason, startLeagueTeamCheckout } from "@/lib/leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { useMembership } from "@/hooks/use-membership";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
@@ -40,6 +40,7 @@ function RegisterSeason() {
   const uid = useUserId();
   const { tier } = useMembership();
   const register = useServerFn(registerForLeagueSeason);
+  const startCheckout = useServerFn(startLeagueTeamCheckout);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [teamName, setTeamName] = useState("");
@@ -85,6 +86,17 @@ function RegisterSeason() {
           ...(rail === "duitnow_receipt" && !isFree ? { payment_ref: ref } : {}),
         },
       });
+      // The paid HitPay rail promises a redirect. Keep that promise here — the
+      // registration is already safely stored as pending_payment, so a failure
+      // to reach HitPay costs the captain a retry, never their place.
+      if (!isFree && rail === "hitpay" && res.status !== "confirmed") {
+        const checkout = await startCheckout({ data: { team_id: res.team_id } });
+        if (checkout?.url) {
+          window.location.href = checkout.url;
+          return;
+        }
+        throw new Error("Could not start the payment. Your team is saved — try paying again.");
+      }
       const msg =
         res.status === "confirmed"
           ? res.priority_slot
