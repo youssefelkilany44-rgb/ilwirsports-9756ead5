@@ -10,6 +10,7 @@ import { hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { flexMatchPath, flexLeaguePath, flexLeagueConsolePath } from "@/lib/flex-links";
 
 // ─── Defaults ────────────────────────────────────────────────────────────────
 const DEFAULT_DIVISIONS: Array<{
@@ -536,12 +537,13 @@ export const proposeFlexMatch = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const threadId = await ensureDmThread(supabaseAdmin, userId, data.opponent_user_id);
 
+    const leagueId = await leagueIdForSeason(supabase, data.season_id);
     await notifySafe({
       userIds: [data.opponent_user_id],
       category: "sessions",
       title: "New flex match proposed",
       body: "Open the match card to accept or decline.",
-      url: `/leagues/season/${data.season_id}/match/${match.id}`,
+      url: flexMatchPath(leagueId, match.id as string),
       event: "flex_match_proposed",
       dedupeKey: `flex_match_proposed:${match.id}`,
     });
@@ -552,6 +554,25 @@ export const proposeFlexMatch = createServerFn({ method: "POST" })
 // ═══════════════════════════════════════════════════════════════════════════
 // 5) acceptFlexMatch / declineFlexMatch
 // ═══════════════════════════════════════════════════════════════════════════
+/**
+ * The league a flex season belongs to. Notifications deep-link by league —
+ * `/flexmatch/$leagueId/$matchId` and `/leagues/$leagueId` — but a flex match
+ * only carries `season_id`, which is why the old links were built from a
+ * season and pointed at nothing. One indexed lookup per notification.
+ */
+async function leagueIdForSeason(
+  supabase: any,
+  seasonId: string | null | undefined,
+): Promise<string | null> {
+  if (!seasonId) return null;
+  const { data } = await supabase
+    .from("league_seasons")
+    .select("league_id")
+    .eq("id", seasonId)
+    .maybeSingle();
+  return ((data as any)?.league_id as string | undefined) ?? null;
+}
+
 async function loadMatchAndAssertOpponent(supabase: any, matchId: string, userId: string) {
   const { data: m, error } = await supabase
     .from("flex_matches")
@@ -596,13 +617,14 @@ export const acceptFlexMatch = createServerFn({ method: "POST" })
       .from("flex_matches")
       .update({ qr_token: qrToken, qr_token_expires_at: qrExpiresAt })
       .eq("id", data.match_id);
+    const leagueId = await leagueIdForSeason(supabase, match.season_id);
     if (aUser) {
       await notifySafe({
         userIds: [aUser],
         category: "sessions",
         title: "Match accepted",
         body: "Your opponent is in. Schedule the venue and play.",
-        url: `/leagues/season/${match.season_id}/match/${data.match_id}`,
+        url: flexMatchPath(leagueId, data.match_id),
         event: "flex_match_accepted",
         dedupeKey: `flex_match_accepted:${data.match_id}`,
       });
@@ -627,13 +649,14 @@ export const declineFlexMatch = createServerFn({ method: "POST" })
       .update({ status: "void" })
       .eq("id", data.match_id);
     if (error) throw new Error(error.message);
+    const leagueId = await leagueIdForSeason(supabase, match.season_id);
     if (aUser) {
       await notifySafe({
         userIds: [aUser],
         category: "sessions",
         title: "Match declined",
         body: "Your opponent declined. Try a different player.",
-        url: `/leagues/season/${match.season_id}`,
+        url: flexLeaguePath(leagueId),
         event: "flex_match_declined",
         dedupeKey: `flex_match_declined:${data.match_id}`,
       });
@@ -784,12 +807,13 @@ export const reportFlexResult = createServerFn({ method: "POST" })
     await supabase.from("flex_matches").update({ status: "reported" }).eq("id", data.match_id);
 
     const opponents = participants.filter((u) => u !== userId);
+    const leagueId = await leagueIdForSeason(supabase, match.season_id);
     await notifySafe({
       userIds: opponents,
       category: "sessions",
       title: "Score reported — please confirm",
       body: "Your opponent reported a match score. Tap to confirm or dispute.",
-      url: `/leagues/season/${match.season_id}/match/${data.match_id}`,
+      url: flexMatchPath(leagueId, data.match_id),
       event: "flex_match_reported",
       dedupeKey: `flex_match_reported:${data.match_id}`,
     });
@@ -827,12 +851,13 @@ export const confirmFlexResult = createServerFn({ method: "POST" })
       .eq("id", result.id);
     if (error) throw new Error(error.message);
 
+    const leagueId = await leagueIdForSeason(supabase, match.season_id);
     await notifySafe({
       userIds: participants,
       category: "sessions",
       title: "Result confirmed",
       body: "Standings + ratings updated. View the new rank.",
-      url: `/leagues/season/${match.season_id}`,
+      url: flexLeaguePath(leagueId),
       event: "flex_match_confirmed",
       dedupeKey: `flex_match_confirmed:${data.match_id}`,
     });
@@ -887,18 +912,18 @@ export const disputeFlexResult = createServerFn({ method: "POST" })
     // Notify organizer
     const { data: org } = await supabase
       .from("league_seasons")
-      .select("league_id, leagues!inner(organizer_id, slug)")
+      .select("league_id, leagues!inner(organizer_id)")
       .eq("id", match.season_id)
       .maybeSingle();
     const orgId = (org as any)?.leagues?.organizer_id as string | undefined;
-    const slug = (org as any)?.leagues?.slug as string | undefined;
+    const leagueId = (org as any)?.league_id as string | undefined;
     if (orgId) {
       await notifySafe({
         userIds: [orgId],
         category: "general",
         title: "Match dispute filed",
         body: "A player disputed a reported score. Review the dispute and resolve.",
-        url: slug ? `/leagues/${slug}/console?tab=disputes` : `/leagues/season/${match.season_id}`,
+        url: flexLeagueConsolePath(leagueId, "disputes"),
         event: "flex_match_disputed",
         dedupeKey: `flex_match_disputed:${data.match_id}`,
       });
@@ -964,12 +989,13 @@ export const organizerResolveDispute = createServerFn({ method: "POST" })
     await supabase.from("flex_matches").update({ status: "confirmed" }).eq("id", data.match_id);
 
     const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
+    const leagueId = await leagueIdForSeason(supabase, match.season_id);
     await notifySafe({
       userIds: participants,
       category: "sessions",
       title: "Dispute resolved by organizer",
       body: "The organizer has finalized the result.",
-      url: `/leagues/season/${match.season_id}`,
+      url: flexLeaguePath(leagueId),
       event: "flex_match_confirmed",
       dedupeKey: `flex_dispute_resolved:${data.match_id}`,
     });
@@ -1382,6 +1408,7 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
     const newB = (after as any)?.side_b_scanned_at ?? (isB ? now : (m.side_b_scanned_at ?? null));
     const bothScanned = !!(newA && newB);
 
+    const leagueId = await leagueIdForSeason(supabase, m.season_id);
     if (bothScanned) {
       await supabase.from("flex_matches").update({ status: "attended" }).eq("id", data.match_id);
       const rows = [
@@ -1394,7 +1421,7 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
         category: "sessions",
         title: "Both players verified ✓",
         body: "Attendance confirmed. You can now report the match score.",
-        url: `/leagues/season/${m.season_id}/match/${data.match_id}`,
+        url: flexMatchPath(leagueId, data.match_id),
         event: "flex_match_attended",
         dedupeKey: `flex_match_attended:${data.match_id}`,
       });
@@ -1406,7 +1433,7 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
           category: "sessions",
           title: "Opponent verified — your turn",
           body: "Open the match and scan the QR code to confirm your attendance.",
-          url: `/leagues/season/${m.season_id}/match/${data.match_id}`,
+          url: flexMatchPath(leagueId, data.match_id),
           event: "flex_match_qr_partial",
           dedupeKey: `flex_match_qr_partial:${data.match_id}:${userId}`,
         });
