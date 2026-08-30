@@ -11,6 +11,7 @@ import {
   updateMemberRole,
   transferClubOwnership,
   removeClubMember,
+  setClubRecruiting,
 } from "@/lib/clubs.functions";
 import { ClubMemberRow } from "@/components/clubs/ClubMemberRow";
 import {
@@ -77,6 +78,7 @@ function ManageClubPage() {
   const { clubId } = Route.useParams();
   const qc = useQueryClient();
   const getDetail = useServerFn(getClubDetail);
+  const setRecruitingFn = useServerFn(setClubRecruiting);
   const listPlans = useServerFn(listClubPlans);
   const upsert = useServerFn(upsertClubPlan);
   const del = useServerFn(deleteClubPlan);
@@ -101,6 +103,14 @@ function ManageClubPage() {
     queryFn: () => getDetail({ data: { id: clubId } }),
   });
   const isAdmin = detail.data?.meRole === "owner" || detail.data?.meRole === "admin";
+  const setRecruiting = useMutation({
+    mutationFn: (v: { clubId: string; isRecruiting: boolean }) => setRecruitingFn({ data: v }),
+    onSuccess: (r: any) => {
+      qc.invalidateQueries({ queryKey: ["club", clubId] });
+      toast.success(r?.isRecruiting ? "Recruitment open" : "Recruitment closed");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not update recruitment"),
+  });
   const clubUuid = (detail.data?.club as { id?: string } | undefined)?.id;
 
   const roleMut = useMutation({
@@ -555,6 +565,40 @@ function ManageClubPage() {
             >
               Edit on club page →
             </Link>
+          </div>
+
+          {/* clubs.is_recruiting drives the "Recruiting" pill everywhere in the
+              app and gates joinClub. Until now it could never be turned off. */}
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="mb-2 text-[11px] uppercase tracking-[0.22em] text-mist">
+              Recruitment
+            </div>
+            <div className="flex items-start justify-between gap-4">
+              <p className="text-[12px] text-mist">
+                {club.is_recruiting === false
+                  ? "Closed. New players cannot join, and the Recruiting pill is off."
+                  : "Open. Any player can join this club from its page."}
+              </p>
+              <button
+                type="button"
+                disabled={setRecruiting.isPending}
+                onClick={() =>
+                  setRecruiting.mutate({
+                    clubId: clubUuid ?? clubId,
+                    isRecruiting: club.is_recruiting === false,
+                  })
+                }
+                className="shrink-0 rounded-full border border-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
+              >
+                {setRecruiting.isPending ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : club.is_recruiting === false ? (
+                  "Open"
+                ) : (
+                  "Close"
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="rounded-2xl border border-border bg-card p-4">

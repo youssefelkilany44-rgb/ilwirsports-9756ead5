@@ -143,11 +143,37 @@ export const createClub = createServerFn({ method: "POST" })
     return club;
   });
 
+/**
+ * The door a club can actually close.
+ *
+ * `clubs.is_recruiting` has existed since migration 20260510145948 and is shown
+ * everywhere — the "Recruiting" pill on every ClubCard, "· recruiting" on the
+ * public club page, the generated club summary. Nothing ever read it on the way
+ * in and nothing could ever set it, so it was `true` for every club forever: a
+ * badge that carried no information, and a club with no way to stop strangers
+ * walking in. Closing recruitment now actually closes the door.
+ */
+export const CLUB_NOT_RECRUITING_MESSAGE =
+  "This club isn't taking new members right now. Ask an organiser for an invite.";
+
 export const joinClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+
+    // Checked server-side, not just hidden in the UI — the button is not the
+    // boundary, and `club_members self join` lets any signed-in user insert
+    // their own row.
+    const { data: gate } = await supabase
+      .from("clubs")
+      .select("is_recruiting")
+      .eq("id", data.clubId)
+      .maybeSingle();
+    if (gate && (gate as any).is_recruiting === false) {
+      throw new Error(CLUB_NOT_RECRUITING_MESSAGE);
+    }
+
     const { error } = await supabase
       .from("club_members")
       .insert({ club_id: data.clubId, user_id: userId, role: "member" });
@@ -702,6 +728,29 @@ export const updateMemberRole = createServerFn({ method: "POST" })
  * updates clubs.owner_id, and writes an audit row — all in one transaction.
  * Requires migration 20260822020000 in prod (else the RPC surfaces PGRST202).
  */
+/**
+ * Open or close a club's door. Owner / club admin only — enforced by the
+ * "clubs update owner/admin" RLS policy, with an exact count so an RLS-denied
+ * caller fails closed instead of getting a fabricated { ok: true }.
+ */
+export const setClubRecruiting = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ clubId: z.string().uuid(), isRecruiting: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { error, count } = await supabase
+      .from("clubs")
+      .update({ is_recruiting: data.isRecruiting }, { count: "exact" })
+      .eq("id", data.clubId);
+    if (error) throw new Error(error.message);
+    if (count !== 1) {
+      throw new Error("You can only change recruitment for clubs you administer.");
+    }
+    return { ok: true, isRecruiting: data.isRecruiting };
+  });
+
 export const transferClubOwnership = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>

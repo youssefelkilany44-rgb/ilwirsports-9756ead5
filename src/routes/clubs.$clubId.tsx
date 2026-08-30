@@ -265,6 +265,7 @@ function ClubDetailPage() {
   const isAdmin = data.meRole === "owner" || data.meRole === "admin";
   const isMember = !!data.meRole;
   const hasPaidPlans = (data.plans ?? []).length > 0;
+  const isClosed = (c as any).is_recruiting === false;
 
   async function toggleMembership() {
     if (busy) return;
@@ -357,7 +358,7 @@ function ClubDetailPage() {
           </button>
           <button
             onClick={toggleMembership}
-            disabled={busy || data.meRole === "owner"}
+            disabled={busy || data.meRole === "owner" || (!isMember && isClosed)}
             className={`rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] disabled:opacity-50 ${
               isMember
                 ? "border border-border bg-card text-mist"
@@ -368,11 +369,19 @@ function ClubDetailPage() {
               ? "Owner"
               : isMember
                 ? "Leave"
-                : hasPaidPlans
-                  ? "Join · paid"
-                  : "Join"}
+                : isClosed
+                  ? "Closed"
+                  : hasPaidPlans
+                    ? "Join · paid"
+                    : "Join"}
           </button>
         </div>
+
+        {!isMember && isClosed && (
+          <p className="mt-2 text-[11px] text-mist">
+            Not recruiting right now — ask an organiser for an invite.
+          </p>
+        )}
 
         {/* One-tap community rail, directly under the hero identity block —
             the first thing a visiting player wants is the WhatsApp group. */}
