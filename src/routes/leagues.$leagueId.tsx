@@ -302,7 +302,9 @@ function LeagueDetail() {
         />
       )}
       {tab === "fixtures" && activeSeasonId && <FixturesTab seasonId={activeSeasonId} />}
-      {tab === "teams" && activeSeasonId && <TeamsTab seasonId={activeSeasonId} />}
+      {tab === "teams" && activeSeasonId && (
+        <TeamsTab seasonId={activeSeasonId} leagueId={leagueId} />
+      )}
 
       {scoringOpen && (
         <ScoringSheet cfg={cfg} sport={league.sport} onClose={() => setScoringOpen(false)} />
@@ -722,7 +724,8 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
   );
 }
 
-function TeamsTab({ seasonId }: { seasonId: string }) {
+function TeamsTab({ seasonId, leagueId }: { seasonId: string; leagueId: string }) {
+  const uid = useUserId();
   const { data, isLoading } = useQuery({
     queryKey: ["league-public-teams", seasonId],
     queryFn: async () => {
@@ -767,9 +770,21 @@ function TeamsTab({ seasonId }: { seasonId: string }) {
               Captain · {t.captain?.display_name ?? "—"}
             </div>
           </div>
-          <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border border-border text-muted-foreground">
-            {t.status}
-          </span>
+          {/* A captain gets into their own Team HQ from here — the roster and
+              the matchday team sheet live there. */}
+          {t.captain_user_id === uid ? (
+            <Link
+              to="/leagues/$leagueId/team/$teamId"
+              params={{ leagueId, teamId: t.id }}
+              className="shrink-0 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-primary"
+            >
+              Team HQ
+            </Link>
+          ) : (
+            <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border border-border text-muted-foreground">
+              {t.status}
+            </span>
+          )}
         </div>
       ))}
     </div>

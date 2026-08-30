@@ -1,0 +1,231 @@
+/**
+ * Team HQ — the captain's surface for one Team League team.
+ *
+ * Until migration 20260831050000 a team was a name and a captain id, so there
+ * was nowhere in the app that answered "who plays for us". This route is that
+ * place: the season roster, and a team sheet per upcoming fixture with the
+ * two-hour lock counting down.
+ */
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Loader2, Shield, CalendarDays } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useUserId } from "@/hooks/use-user-id";
+import { BackButton } from "@/components/navigation/BackButton";
+import { RosterBoard } from "@/components/leagues/RosterBoard";
+import { MatchdaySquadSheet } from "@/components/leagues/MatchdaySquadSheet";
+import { SquadLockChip, useSquadLock } from "@/components/leagues/SquadLockChip";
+
+export const Route = createFileRoute("/leagues_/$leagueId/team/$teamId")({
+  head: () => ({ meta: [{ title: "Team HQ — ILWIR" }] }),
+  component: TeamHq,
+});
+
+type Fixture = {
+  id: string;
+  round: number;
+  status: string;
+  scheduled_at: string | null;
+  home_team_id: string;
+  away_team_id: string;
+  home_squad_locked_at: string | null;
+  away_squad_locked_at: string | null;
+  home: { name: string } | null;
+  away: { name: string } | null;
+};
+
+function TeamHq() {
+  const { leagueId, teamId } = Route.useParams();
+  const uid = useUserId();
+  const [tab, setTab] = useState<"roster" | "matchday">("roster");
+  const [fixtureId, setFixtureId] = useState<string | null>(null);
+
+  const { data: team, isLoading } = useQuery({
+    queryKey: ["league-team", teamId],
+    queryFn: async () => {
+      const { data } = await (supabase as any)
+        .from("league_teams")
+        .select("id, name, season_id, captain_user_id, status, league_seasons(name)")
+        .eq("id", teamId)
+        .maybeSingle();
+      return data as {
+        id: string;
+        name: string;
+        season_id: string;
+        captain_user_id: string;
+        status: string;
+        league_seasons: { name: string } | null;
+      } | null;
+    },
+  });
+
+  const { data: fixtures } = useQuery({
+    enabled: !!team?.season_id,
+    queryKey: ["league-team-fixtures", teamId],
+    queryFn: async () => {
+      const { data } = await (supabase as any)
+        .from("league_fixtures")
+        .select(
+          "id, round, status, scheduled_at, home_team_id, away_team_id, home_squad_locked_at, away_squad_locked_at, home:home_team_id(name), away:away_team_id(name)",
+        )
+        .eq("season_id", team!.season_id)
+        .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
+        .neq("status", "played")
+        .order("round", { ascending: true });
+      return (data ?? []) as Fixture[];
+    },
+  });
+
+  if (!uid) {
+    return (
+      <div className="grid min-h-screen place-items-center p-6 text-center">
+        <Link to="/login" className="text-sm font-medium text-primary">
+          Sign in
+        </Link>
+      </div>
+    );
+  }
+  if (isLoading) {
+    return (
+      <div className="grid min-h-screen place-items-center">
+        <Loader2 className="size-5 animate-spin text-mist" />
+      </div>
+    );
+  }
+  if (!team) {
+    return <div className="p-8 text-center text-sm text-mist">Team not found.</div>;
+  }
+
+  const upcoming = fixtures ?? [];
+  const selected = upcoming.find((f) => f.id === fixtureId) ?? upcoming[0] ?? null;
+
+  return (
+    <div className="min-h-dvh pb-[calc(var(--bottom-nav-h)+1.25rem)]">
+      <div className="flex items-center gap-3 px-4 pt-6">
+        <BackButton fallbackTo="/compete" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] uppercase tracking-[0.3em] text-emerald-glow">Team HQ</p>
+          <h1 className="inline-flex items-center gap-2 truncate text-xl font-semibold">
+            <Shield className="size-5 shrink-0 text-primary" /> {team.name}
+          </h1>
+          {team.league_seasons?.name && (
+            <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-mist">
+              {team.league_seasons.name}
+            </p>
+          )}
+        </div>
+        <Link
+          to="/leagues/$leagueId"
+          params={{ leagueId }}
+          className="shrink-0 text-[10px] font-bold uppercase tracking-[0.2em] text-mist"
+        >
+          League
+        </Link>
+      </div>
+
+      <div className="mt-5 flex gap-2 px-4">
+        {(
+          [
+            ["roster", "Roster"],
+            ["matchday", "Matchday"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`rounded-full border px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] ${
+              tab === key
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border text-mist"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-5 px-4">
+        {tab === "roster" ? (
+          <RosterBoard teamId={teamId} />
+        ) : upcoming.length === 0 ? (
+          <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-mist">
+            No upcoming fixtures. The organizer generates the schedule from the league console.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {upcoming.map((f) => (
+                <FixturePill
+                  key={f.id}
+                  fixture={f}
+                  teamId={teamId}
+                  active={selected?.id === f.id}
+                  onSelect={() => setFixtureId(f.id)}
+                />
+              ))}
+            </div>
+
+            {selected && (
+              <MatchdaySquadSheet
+                key={selected.id}
+                fixtureId={selected.id}
+                teamId={teamId}
+                opponentName={
+                  selected.home_team_id === teamId
+                    ? (selected.away?.name ?? null)
+                    : (selected.home?.name ?? null)
+                }
+              />
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function FixturePill({
+  fixture,
+  teamId,
+  active,
+  onSelect,
+}: {
+  fixture: Fixture;
+  teamId: string;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  const isHome = fixture.home_team_id === teamId;
+  const lockedAt = isHome ? fixture.home_squad_locked_at : fixture.away_squad_locked_at;
+  const lock = useSquadLock(fixture.scheduled_at, lockedAt);
+  const opponent = (isHome ? fixture.away?.name : fixture.home?.name) ?? "TBC";
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`flex shrink-0 flex-col items-start gap-1.5 rounded-2xl border px-4 py-3 text-left ${
+        active ? "border-primary bg-primary/5" : "border-border bg-card/40"
+      }`}
+    >
+      <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
+        Round {fixture.round} · {isHome ? "Home" : "Away"}
+      </span>
+      <span className="max-w-[10rem] truncate text-sm text-pearl">vs {opponent}</span>
+      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-mist">
+        <CalendarDays className="size-3" />
+        {fixture.scheduled_at
+          ? new Date(fixture.scheduled_at).toLocaleString(undefined, {
+              day: "numeric",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "Not scheduled"}
+      </span>
+      <SquadLockChip state={lock} />
+    </button>
+  );
+}

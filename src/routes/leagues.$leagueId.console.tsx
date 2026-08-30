@@ -371,7 +371,7 @@ function Console() {
             </button>
           </div>
 
-          {tab === "registrations" && <RegistrationsTab seasonId={activeSeason.id} />}
+          {tab === "registrations" && <RegistrationsTab seasonId={activeSeason.id} leagueId={leagueId} />}
           {tab === "fixtures" && <FixturesTab seasonId={activeSeason.id} />}
           {tab === "disputes" && <DisputesTab seasonId={activeSeason.id} />}
           {tab === "earnings" && <EarningsTab />}
@@ -381,7 +381,7 @@ function Console() {
   );
 }
 
-function RegistrationsTab({ seasonId }: { seasonId: string }) {
+function RegistrationsTab({ seasonId, leagueId }: { seasonId: string; leagueId: string }) {
   const qc = useQueryClient();
   const listFn = useServerFn(listRegistrations);
   const approveFn = useServerFn(approveRegistration);
@@ -426,14 +426,24 @@ function RegistrationsTab({ seasonId }: { seasonId: string }) {
               {t.discount_pct ? ` · -${t.discount_pct}%` : ""}
             </div>
           </div>
-          {t.status === "pending_payment" && (
-            <button
-              onClick={() => approve(t.id)}
-              className="rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1"
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Team HQ: the roster and the matchday team sheet for this team. */}
+            <Link
+              to="/leagues/$leagueId/team/$teamId"
+              params={{ leagueId, teamId: t.id }}
+              className="rounded-full border border-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground"
             >
-              <Check className="size-3.5" /> Approve
-            </button>
-          )}
+              Squad
+            </Link>
+            {t.status === "pending_payment" && (
+              <button
+                onClick={() => approve(t.id)}
+                className="rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1"
+              >
+                <Check className="size-3.5" /> Approve
+              </button>
+            )}
+          </div>
         </div>
       ))}
     </div>
