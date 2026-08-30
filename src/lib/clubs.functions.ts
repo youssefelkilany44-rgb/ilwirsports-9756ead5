@@ -156,6 +156,10 @@ export const createClub = createServerFn({ method: "POST" })
 export const CLUB_NOT_RECRUITING_MESSAGE =
   "This club isn't taking new members right now. Ask an organiser for an invite.";
 
+/** A request-only club is joined through club_join_requests, not directly. */
+export const CLUB_REQUEST_REQUIRED_MESSAGE =
+  "This club approves new members. Send a request instead.";
+
 export const joinClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
@@ -165,13 +169,18 @@ export const joinClub = createServerFn({ method: "POST" })
     // Checked server-side, not just hidden in the UI — the button is not the
     // boundary, and `club_members self join` lets any signed-in user insert
     // their own row.
-    const { data: gate } = await supabase
+    const { data: gate } = await (supabase as any)
       .from("clubs")
-      .select("is_recruiting")
+      .select("is_recruiting, join_policy")
       .eq("id", data.clubId)
       .maybeSingle();
     if (gate && (gate as any).is_recruiting === false) {
       throw new Error(CLUB_NOT_RECRUITING_MESSAGE);
+    }
+    // A request-only club has a queue, and this is the door that would walk
+    // straight past it — the button is not the boundary.
+    if (gate && (gate as any).join_policy === "request") {
+      throw new Error(CLUB_REQUEST_REQUIRED_MESSAGE);
     }
 
     const { error } = await supabase

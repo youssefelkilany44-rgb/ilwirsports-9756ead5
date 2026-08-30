@@ -11,8 +11,9 @@ import {
   updateMemberRole,
   transferClubOwnership,
   removeClubMember,
-  setClubRecruiting,
 } from "@/lib/clubs.functions";
+import { ClubJoinRequests } from "@/components/clubs/ClubJoinRequests";
+import { JOIN_POLICIES, setClubJoinPolicy, type ClubJoinPolicy } from "@/lib/club-join-requests.functions";
 import { ClubMemberRow } from "@/components/clubs/ClubMemberRow";
 import {
   AlertDialog,
@@ -78,7 +79,7 @@ function ManageClubPage() {
   const { clubId } = Route.useParams();
   const qc = useQueryClient();
   const getDetail = useServerFn(getClubDetail);
-  const setRecruitingFn = useServerFn(setClubRecruiting);
+  const setPolicyFn = useServerFn(setClubJoinPolicy);
   const listPlans = useServerFn(listClubPlans);
   const upsert = useServerFn(upsertClubPlan);
   const del = useServerFn(deleteClubPlan);
@@ -103,13 +104,14 @@ function ManageClubPage() {
     queryFn: () => getDetail({ data: { id: clubId } }),
   });
   const isAdmin = detail.data?.meRole === "owner" || detail.data?.meRole === "admin";
-  const setRecruiting = useMutation({
-    mutationFn: (v: { clubId: string; isRecruiting: boolean }) => setRecruitingFn({ data: v }),
-    onSuccess: (r: any) => {
+  const setPolicy = useMutation({
+    mutationFn: (policy: ClubJoinPolicy) =>
+      setPolicyFn({ data: { clubId: clubUuid ?? clubId, policy } }),
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["club", clubId] });
-      toast.success(r?.isRecruiting ? "Recruitment open" : "Recruitment closed");
+      toast.success("Join policy updated");
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not update recruitment"),
+    onError: (e: any) => toast.error(e?.message ?? "Could not update the join policy"),
   });
   const clubUuid = (detail.data?.club as { id?: string } | undefined)?.id;
 
@@ -567,39 +569,44 @@ function ManageClubPage() {
             </Link>
           </div>
 
-          {/* clubs.is_recruiting drives the "Recruiting" pill everywhere in the
-              app and gates joinClub. Until now it could never be turned off. */}
+          {/* Three doors, one column. clubs.join_policy drives joinClub, and a
+              trigger keeps is_recruiting (the pill everywhere in the app) in
+              step with it. */}
           <div className="rounded-2xl border border-border bg-card p-4">
             <div className="mb-2 text-[11px] uppercase tracking-[0.22em] text-mist">
-              Recruitment
+              Who can join
             </div>
-            <div className="flex items-start justify-between gap-4">
-              <p className="text-[12px] text-mist">
-                {club.is_recruiting === false
-                  ? "Closed. New players cannot join, and the Recruiting pill is off."
-                  : "Open. Any player can join this club from its page."}
-              </p>
-              <button
-                type="button"
-                disabled={setRecruiting.isPending}
-                onClick={() =>
-                  setRecruiting.mutate({
-                    clubId: clubUuid ?? clubId,
-                    isRecruiting: club.is_recruiting === false,
-                  })
-                }
-                className="shrink-0 rounded-full border border-border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist disabled:opacity-50"
-              >
-                {setRecruiting.isPending ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : club.is_recruiting === false ? (
-                  "Open"
-                ) : (
-                  "Close"
-                )}
-              </button>
+            <div className="grid gap-1.5">
+              {JOIN_POLICIES.map((value) => {
+                const [label, blurb] = POLICY_COPY[value];
+                const active = (club.join_policy ?? "open") === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={setPolicy.isPending}
+                    onClick={() => setPolicy.mutate(value)}
+                    className={`rounded-xl border px-3 py-2.5 text-left disabled:opacity-50 ${
+                      active
+                        ? "border-emerald-glow/45 bg-emerald-glow/10"
+                        : "border-border bg-transparent"
+                    }`}
+                  >
+                    <span
+                      className={`block text-[13px] font-medium ${active ? "text-emerald-glow" : "text-pearl"}`}
+                    >
+                      {label}
+                    </span>
+                    <span className="block text-[11px] text-mist">{blurb}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
+
+          {(club.join_policy ?? "open") === "request" && (
+            <ClubJoinRequests clubId={clubUuid ?? clubId} />
+          )}
 
           <div className="rounded-2xl border border-border bg-card p-4">
             <div className="mb-2 text-[11px] uppercase tracking-[0.22em] text-mist">
@@ -742,6 +749,13 @@ function ManageClubPage() {
     </div>
   );
 }
+
+/** One line of copy per join policy, in the order JOIN_POLICIES declares. */
+const POLICY_COPY: Record<ClubJoinPolicy, [string, string]> = {
+  open: ["Anyone", "Instant join, straight from the club page."],
+  request: ["By request", "You approve or decline each person."],
+  closed: ["Nobody", "Closed to new members. The Recruiting pill goes out."],
+};
 
 function SettingRow({ label, value }: { label: string; value: any }) {
   return (

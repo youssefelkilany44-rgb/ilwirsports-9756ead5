@@ -74,7 +74,10 @@ describe("setClubRecruiting", () => {
 
 describe("the surfaces", () => {
   it("the club page disables Join and says why", () => {
-    expect(clubPage).toContain("const isClosed = (c as any).is_recruiting === false;");
+    // isClosed now folds in clubs.join_policy, which supersedes the flag.
+    expect(clubPage).toContain(
+      'const isClosed = joinPolicy === "closed" || (c as any).is_recruiting === false;',
+    );
     expect(clubPage).toContain("disabled={busy || data.meRole === \"owner\" || (!isMember && isClosed)}");
     expect(clubPage).toContain("Not recruiting right now");
   });
@@ -84,9 +87,11 @@ describe("the surfaces", () => {
     expect(clubPage).toContain("!isMember && isClosed");
   });
 
-  it("the manage console can open and close it", () => {
-    expect(manage).toContain("setClubRecruiting");
-    expect(manage).toContain("Recruitment");
-    expect(manage).toContain("isRecruiting: club.is_recruiting === false");
+  it("the manage console controls it through the three-door join policy", () => {
+    // setClubRecruiting is still the server-side writer; the console now sets
+    // clubs.join_policy, and a trigger keeps is_recruiting in step with it.
+    expect(manage).toContain("setClubJoinPolicy");
+    expect(manage).toContain("Who can join");
+    expect(manage).toContain("The Recruiting pill goes out");
   });
 });

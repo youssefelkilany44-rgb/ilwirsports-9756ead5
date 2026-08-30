@@ -7,7 +7,7 @@ import {
   ogCardUrl,
 } from "@/lib/og-cards";
 import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft,
@@ -48,6 +48,11 @@ import {
   listClubSocialLinks,
   listClubSponsorBoard,
 } from "@/lib/clubs.functions";
+import {
+  getMyJoinRequest,
+  requestToJoinClub,
+  withdrawJoinRequest,
+} from "@/lib/club-join-requests.functions";
 import { ClubSocialLinks } from "@/components/clubs/ClubSocialLinks";
 
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
@@ -165,16 +170,53 @@ function ClubDetailPage() {
   const [busy, setBusy] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [feeSheetOpen, setFeeSheetOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  const [askNote, setAskNote] = useState("");
 
   const fetchDetail = useServerFn(getClubDetail);
   const join = useServerFn(joinClub);
   const leave = useServerFn(leaveClub);
   const postAnn = useServerFn(postAnnouncement);
   const delAnn = useServerFn(deleteAnnouncement);
+  const askFn = useServerFn(requestToJoinClub);
+  const withdrawFn = useServerFn(withdrawJoinRequest);
+  const myRequestFn = useServerFn(getMyJoinRequest);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["club", clubId],
     queryFn: () => fetchDetail({ data: { id: clubId } }),
+  });
+
+  const clubUuid = (data?.club as { id?: string } | undefined)?.id;
+  // The viewer's own standing with this club — so the button can say
+  // "Requested" instead of offering to ask twice.
+  const { data: myRequest } = useQuery({
+    enabled: !!clubUuid,
+    queryKey: ["club-my-join-request", clubUuid],
+    queryFn: () => myRequestFn({ data: { clubId: clubUuid! } }),
+  });
+  const refreshJoinState = () => {
+    qc.invalidateQueries({ queryKey: ["club-my-join-request", clubUuid] });
+    qc.invalidateQueries({ queryKey: ["club", clubId] });
+  };
+  const askRequest = useMutation({
+    mutationFn: () =>
+      askFn({ data: { clubId: clubUuid!, message: askNote.trim() || undefined } }),
+    onSuccess: () => {
+      setAskOpen(false);
+      setAskNote("");
+      refreshJoinState();
+      toast.success("Request sent to the club");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not send that request"),
+  });
+  const withdrawRequest = useMutation({
+    mutationFn: (requestId: string) => withdrawFn({ data: { requestId } }),
+    onSuccess: () => {
+      refreshJoinState();
+      toast.success("Request withdrawn");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not withdraw that request"),
   });
 
   // Social links and the sponsor board are separate reads (migration
@@ -182,7 +224,6 @@ function ClubDetailPage() {
   // the route param may be a slug, these fns take the uuid, and — until the
   // migration reaches prod — they throw. Kept as their own optional queries so
   // a missing table degrades to "no rail" instead of a broken club page.
-  const clubUuid = (data?.club as { id?: string } | undefined)?.id;
   const fetchSocials = useServerFn(listClubSocialLinks);
   const fetchSponsorBoard = useServerFn(listClubSponsorBoard);
 
@@ -265,12 +306,19 @@ function ClubDetailPage() {
   const isAdmin = data.meRole === "owner" || data.meRole === "admin";
   const isMember = !!data.meRole;
   const hasPaidPlans = (data.plans ?? []).length > 0;
-  const isClosed = (c as any).is_recruiting === false;
+  const joinPolicy = ((c as any).join_policy ?? "open") as "open" | "request" | "closed";
+  const isClosed = joinPolicy === "closed" || (c as any).is_recruiting === false;
+  const needsRequest = !isClosed && joinPolicy === "request";
 
   async function toggleMembership() {
     if (busy) return;
     if (!isMember && hasPaidPlans) {
       setFeeSheetOpen(true);
+      return;
+    }
+    // A request-only club has a queue, not a turnstile.
+    if (!isMember && needsRequest) {
+      setAskOpen(true);
       return;
     }
     setBusy(true);
@@ -371,9 +419,13 @@ function ClubDetailPage() {
                 ? "Leave"
                 : isClosed
                   ? "Closed"
-                  : hasPaidPlans
-                    ? "Join · paid"
-                    : "Join"}
+                  : myRequest?.request?.status === "pending"
+                    ? "Requested"
+                    : hasPaidPlans
+                      ? "Join · paid"
+                      : needsRequest
+                        ? "Ask to join"
+                        : "Join"}
           </button>
         </div>
 
@@ -381,6 +433,55 @@ function ClubDetailPage() {
           <p className="mt-2 text-[11px] text-mist">
             Not recruiting right now — ask an organiser for an invite.
           </p>
+        )}
+        {!isMember && !isClosed && myRequest?.request?.status === "pending" && (
+          <p className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-mist">
+            Your request is with the club.
+            <button
+              type="button"
+              onClick={() => withdrawRequest.mutate(myRequest.request!.id)}
+              disabled={withdrawRequest.isPending}
+              className="underline underline-offset-4 disabled:opacity-50"
+            >
+              Withdraw
+            </button>
+          </p>
+        )}
+        {!isMember && !isClosed && myRequest?.request?.status === "declined" && (
+          <p className="mt-2 text-[11px] text-mist">
+            {myRequest.request.decline_reason
+              ? `Declined — “${myRequest.request.decline_reason}”. You can ask again.`
+              : "Your last request was declined. You can ask again."}
+          </p>
+        )}
+
+        {askOpen && (
+          <div className="mt-3 space-y-2 rounded-2xl border border-border bg-card/60 p-3">
+            <textarea
+              value={askNote}
+              onChange={(e) => setAskNote(e.target.value.slice(0, 500))}
+              rows={3}
+              placeholder="Say hello (optional) — who you are, what you play."
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-emerald-glow/50"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={askRequest.isPending}
+                onClick={() => askRequest.mutate()}
+                className="flex-1 rounded-xl bg-gradient-emerald py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-primary-foreground disabled:opacity-50"
+              >
+                Send request
+              </button>
+              <button
+                type="button"
+                onClick={() => setAskOpen(false)}
+                className="shrink-0 rounded-xl border border-border px-4 text-[11px] font-bold uppercase tracking-[0.2em] text-mist"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         )}
 
         {/* One-tap community rail, directly under the hero identity block —
