@@ -10,7 +10,12 @@ import { hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { flexMatchPath, flexLeaguePath, flexLeagueConsolePath } from "@/lib/flex-links";
+import {
+  flexMatchPath,
+  flexLeaguePath,
+  flexLeagueConsolePath,
+  seasonFinalsPath,
+} from "@/lib/flex-links";
 
 // ─── Defaults ────────────────────────────────────────────────────────────────
 const DEFAULT_DIVISIONS: Array<{
@@ -1070,7 +1075,21 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       if (!adminCheck) throw new Error("not_organizer");
     }
 
-    await supabase.from("league_seasons").update({ status: "completed" }).eq("id", data.season_id);
+    // Idempotent, and ordered so a failure is recoverable.
+    //
+    // closeLeagueSeason (the team-league sibling, written later) guards both of
+    // these and documents why; this one did neither. A double-tap seeded a
+    // SECOND Finals for the same season, and because the season was marked
+    // completed before the tournament existed, a failed insert left a closed
+    // season with no final and no way to re-run the close from the UI.
+    const { data: existingFinal } = await supabase
+      .from("tournaments")
+      .select("id")
+      .eq("league_season_id", data.season_id)
+      .maybeSingle();
+    if (existingFinal?.id) {
+      return { tournamentId: existingFinal.id as string, seeded: 0, alreadyClosed: true };
+    }
 
     // Select top players per division
     const { data: standings } = await supabase
@@ -1114,7 +1133,14 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
         club_id: leagueRow.club_id ?? null,
         created_by: userId,
         format: "single_elim",
-        status: "draft",
+        // "open", not "draft". RLS on tournaments is
+        //   USING (review_status = 'approved' AND status <> 'draft')
+        // so a draft Finals is invisible to every player who just qualified for
+        // it -- only the organizer (organizer read own) could open the page.
+        // createTournament has always used "open"; these two close paths were
+        // the odd ones out, and the organizer console even tells the organizer
+        // the close "publishes a draw everyone will see".
+        status: "open",
         max_teams: Math.max(2, seeded.length),
         league_season_id: data.season_id,
         is_public: true,
@@ -1123,15 +1149,25 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       .single();
     if (tErr || !tournament) throw new Error(tErr?.message ?? "tournament_create_failed");
 
+    // The season closes only once the Finals exists, so a failed insert leaves
+    // the season open and the close re-runnable.
+    await supabase.from("league_seasons").update({ status: "completed" }).eq("id", data.season_id);
+
+    // One batched name lookup, not one per qualifier.
+    const seededIds = seeded.map((p: any) => p.user_id).filter(Boolean);
+    const nameById = new Map<string, string>();
+    if (seededIds.length) {
+      const { data: profs } = await supabase
+        .from("profiles")
+        .select("id, display_name")
+        .in("id", seededIds);
+      for (const pr of profs ?? []) nameById.set((pr as any).id, (pr as any).display_name ?? "");
+    }
+
     // Seed top players as tournament_teams (singles model: 1 player = 1 team)
     let seed = 1;
     for (const p of seeded) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("display_name")
-        .eq("id", (p as any).user_id)
-        .maybeSingle();
-      const name = (profile as any)?.display_name ?? "Player";
+      const name = nameById.get((p as any).user_id) || "Player";
       const { data: team } = await supabase
         .from("tournament_teams")
         .insert({
@@ -1153,6 +1189,22 @@ export const closeFlexSeason = createServerFn({ method: "POST" })
       }
       seed += 1;
     }
+
+    // Tell the players. Closing a season sent nothing to anyone: the organizer
+    // was navigated to the draw and every qualifier was left to discover the
+    // Finals by chance. This is the single biggest moment in a flex season.
+    if (seededIds.length) {
+      await notifySafe({
+        userIds: seededIds,
+        category: "sessions",
+        title: "Season over — you made the Finals 🏆",
+        body: `${leagueRow.name} · ${(season as any).name} is complete. The draw is up.`,
+        url: seasonFinalsPath(tournament.id as string),
+        event: "flex_season_closed",
+        dedupeKey: `flex_season_closed:${data.season_id}`,
+      });
+    }
+
     return { tournamentId: tournament.id as string, seeded: seeded.length };
   });
 

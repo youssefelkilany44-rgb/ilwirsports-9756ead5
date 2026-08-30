@@ -8,6 +8,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { seasonFinalsPath } from "@/lib/flex-links";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 import { notifyClubCompetitionPublished } from "./tournaments.functions";
@@ -648,7 +649,12 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
         club_id: leagueRow.club_id ?? null,
         created_by: userId,
         format: "single_elim",
-        status: "draft",
+        // "open", not "draft". RLS on tournaments is
+        //   USING (review_status = 'approved' AND status <> 'draft')
+        // so a draft playoff is invisible to every captain who just qualified.
+        // The confirm dialog on the console already promises this close
+        // "publishes a draw everyone will see" -- now it does.
+        status: "open",
         max_teams: Math.max(2, ranked.length),
         league_season_id: data.season_id,
         is_public: true,
@@ -684,6 +690,33 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
         });
       }
       seed += 1;
+    }
+
+    // Tell the captains their team is in the playoff. Closing a season sent
+    // nothing to anyone -- the organizer saw the draw and every qualifying
+    // captain was left to find it by chance.
+    const captainIds = Array.from(
+      new Set(
+        ranked
+          .map((row) => teamById.get(row.team_id)?.captain_user_id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    if (captainIds.length) {
+      try {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: captainIds,
+          category: "sessions",
+          title: "Season over — you're in the playoff 🏆",
+          body: `${leagueRow.name} · ${(season as any).name} is complete. The draw is up.`,
+          url: seasonFinalsPath(tournament.id as string),
+          event: "league_season_closed",
+          dedupeKey: `league_season_closed:${data.season_id}`,
+        });
+      } catch {
+        /* never block the close on a notification */
+      }
     }
 
     return {

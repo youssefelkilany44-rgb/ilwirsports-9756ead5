@@ -39,3 +39,13 @@ export function flexLeagueConsolePath(
   const base = `/leagues/${leagueId}/console`;
   return tab ? `${base}?tab=${tab}` : base;
 }
+
+/**
+ * The tournament a closed season produces — "Finals" for a flex ladder,
+ * "Playoffs" for a team league. Both close paths seed qualifiers into a real
+ * tournament row and must link players to it by id.
+ */
+export function seasonFinalsPath(tournamentId: string | null | undefined): string {
+  if (!tournamentId) return FLEX_LINK_FALLBACK;
+  return `/tournaments/${tournamentId}`;
+}
