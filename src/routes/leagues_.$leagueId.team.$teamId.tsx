@@ -9,7 +9,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, Shield, CalendarDays } from "lucide-react";
+import { Loader2, Shield, CalendarDays, QrCode } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -39,6 +39,7 @@ type Fixture = {
   postpone_requested_at: string | null;
   postpone_reason: string | null;
   postpone_decision: string | null;
+  session_id: string | null;
 };
 
 function TeamHq() {
@@ -74,7 +75,7 @@ function TeamHq() {
       const { data } = await (supabase as any)
         .from("league_fixtures")
         .select(
-          "id, round, status, scheduled_at, home_team_id, away_team_id, home_squad_locked_at, away_squad_locked_at, postpone_requested_at, postpone_reason, postpone_decision, home:home_team_id(name), away:away_team_id(name)",
+          "id, round, status, scheduled_at, session_id, home_team_id, away_team_id, home_squad_locked_at, away_squad_locked_at, postpone_requested_at, postpone_reason, postpone_decision, home:home_team_id(name), away:away_team_id(name)",
         )
         .eq("season_id", team!.season_id)
         .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
@@ -234,6 +235,29 @@ function TeamHq() {
                 />
               ))}
             </div>
+
+            {/* Matchday check-in is the session QR that has existed since
+                20260512205650. A fixture scheduled as a session inherits it —
+                what was missing was any way to get to it from here. */}
+            {selected &&
+              (selected.session_id ? (
+                <Link
+                  to="/sessions/$sessionId/qr"
+                  params={{ sessionId: selected.session_id }}
+                  className="flex items-center gap-2.5 rounded-2xl border border-emerald-glow/35 bg-emerald-glow/5 px-4 py-3"
+                >
+                  <QrCode className="size-4 shrink-0 text-emerald-glow" />
+                  <span className="min-w-0 flex-1 text-sm text-pearl">Your matchday pass</span>
+                  <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.16em] text-mist">
+                    Scan in
+                  </span>
+                </Link>
+              ) : (
+                <p className="rounded-2xl border border-border bg-card/40 px-4 py-3 text-[12px] text-mist">
+                  No check-in yet — the organizer schedules this fixture as a session to open the
+                  matchday QR.
+                </p>
+              ))}
 
             {selected && (
               <PostponeRequest

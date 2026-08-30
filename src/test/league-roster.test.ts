@@ -291,3 +291,22 @@ describe("the surfaces exist and are reachable", () => {
     expect(chip).toContain("if (state.locked) return;");
   });
 });
+
+describe("matchday check-in reuses the session QR", () => {
+  const hq = read("src/routes/leagues_.$leagueId.team.$teamId.tsx");
+
+  it("does not build a second QR system — sessions have had one since 20260512205650", () => {
+    const qr = read("supabase/migrations/20260512205650_a21a92f3-40bd-4a58-9e4a-2c7065336fec.sql");
+    expect(qr).toContain("CREATE TABLE IF NOT EXISTS public.session_qr_nonces");
+    expect(hq).toContain('to="/sessions/$sessionId/qr"');
+  });
+
+  it("reads the session link a fixture already carries", () => {
+    expect(hq).toContain("session_id: string | null;");
+    expect(hq).toContain("scheduled_at, session_id,");
+  });
+
+  it("says what to do when a fixture has no session yet", () => {
+    expect(hq).toContain("the organizer schedules this fixture as a session");
+  });
+});
