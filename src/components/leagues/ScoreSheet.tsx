@@ -18,6 +18,7 @@ import {
   removeMatchEvent,
 } from "@/lib/league-match-events.functions";
 import { listTeamRoster } from "@/lib/league-roster.functions";
+import { SheetSignOff } from "@/components/leagues/SheetSignOff";
 import {
   MATCH_EVENT_KINDS,
   MATCH_EVENT_LABEL,
@@ -109,6 +110,11 @@ export function ScoreSheet({
   const events = sheet.data?.events ?? [];
   const fixture = sheet.data?.fixture;
   const canManage = sheet.data?.canManage ?? false;
+  // Once a sheet is submitted the trigger refuses every write to its events, so
+  // the editor closes with it rather than offering a button that will fail.
+  const sheetFrozen =
+    fixture?.sheetStatus === "pending_confirm" || fixture?.sheetStatus === "confirmed";
+  const canEdit = canManage && !sheetFrozen;
   const goals = goalsByTeam(events, homeTeamId, awayTeamId);
   const mismatch = scoreSheetMismatch({
     events,
@@ -148,7 +154,23 @@ export function ScoreSheet({
         ))}
       </div>
 
-      {canManage && (
+      {fixture && fixture.status === "played" && (
+        <SheetSignOff
+          fixtureId={fixtureId}
+          status={fixture.sheetStatus}
+          homeConfirmedAt={fixture.homeSheetConfirmedAt}
+          awayConfirmedAt={fixture.awaySheetConfirmedAt}
+          disputeNote={fixture.sheetDisputeNote}
+          homeCaptainId={fixture.homeCaptainId}
+          awayCaptainId={fixture.awayCaptainId}
+          homeName={homeName}
+          awayName={awayName}
+          myUserId={sheet.data?.myUserId}
+          canOrganize={canManage}
+        />
+      )}
+
+      {canEdit && (
         <div className="space-y-2 rounded-2xl border border-border bg-card/40 p-3">
           <div className="flex overflow-hidden rounded-full border border-border">
             {(
@@ -257,7 +279,7 @@ export function ScoreSheet({
                   {e.team_id === homeTeamId ? homeName : awayName}
                 </p>
               </div>
-              {canManage && (
+              {canEdit && (
                 <button
                   type="button"
                   aria-label="Remove"

@@ -17,6 +17,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MATCH_EVENT_KINDS, type MatchEvent } from "@/lib/league-match-events";
+import type { LeagueSheetStatus } from "@/lib/league-sheet";
 
 const KindSchema = z.enum(MATCH_EVENT_KINDS);
 
@@ -33,13 +34,21 @@ type FixtureContext = {
   status: string;
   organizerId: string | null;
   organizerUserId: string | null;
+  // Sign-off state (20260831070000) — the sheet and its two signatures are one
+  // read, so every surface that shows a sheet can show who has signed it.
+  sheetStatus: string;
+  homeSheetConfirmedAt: string | null;
+  awaySheetConfirmedAt: string | null;
+  sheetDisputeNote: string | null;
+  homeCaptainId: string | null;
+  awayCaptainId: string | null;
 };
 
 async function loadFixtureContext(supabase: any, fixtureId: string): Promise<FixtureContext> {
   const { data } = await (supabase as any)
     .from("league_fixtures")
     .select(
-      "id, home_team_id, away_team_id, home_score, away_score, scheduled_at, status, league_seasons(leagues(organizer_id, organizer_user_id))",
+      "id, home_team_id, away_team_id, home_score, away_score, scheduled_at, status, sheet_status, home_sheet_confirmed_at, away_sheet_confirmed_at, sheet_dispute_note, home:home_team_id(captain_user_id), away:away_team_id(captain_user_id), league_seasons(leagues(organizer_id, organizer_user_id))",
     )
     .eq("id", fixtureId)
     .maybeSingle();
@@ -55,6 +64,12 @@ async function loadFixtureContext(supabase: any, fixtureId: string): Promise<Fix
     status: (data as any).status,
     organizerId: league?.organizer_id ?? null,
     organizerUserId: league?.organizer_user_id ?? null,
+    sheetStatus: ((data as any).sheet_status ?? "draft") as string,
+    homeSheetConfirmedAt: (data as any).home_sheet_confirmed_at ?? null,
+    awaySheetConfirmedAt: (data as any).away_sheet_confirmed_at ?? null,
+    sheetDisputeNote: (data as any).sheet_dispute_note ?? null,
+    homeCaptainId: (data as any)?.home?.captain_user_id ?? null,
+    awayCaptainId: (data as any)?.away?.captain_user_id ?? null,
   };
 }
 
@@ -89,7 +104,14 @@ export const listMatchEvents = createServerFn({ method: "POST" })
         homeScore: ctx.homeScore,
         awayScore: ctx.awayScore,
         status: ctx.status,
+        sheetStatus: ctx.sheetStatus as LeagueSheetStatus,
+        homeSheetConfirmedAt: ctx.homeSheetConfirmedAt,
+        awaySheetConfirmedAt: ctx.awaySheetConfirmedAt,
+        sheetDisputeNote: ctx.sheetDisputeNote,
+        homeCaptainId: ctx.homeCaptainId,
+        awayCaptainId: ctx.awayCaptainId,
       },
+      myUserId: userId as string,
       canManage:
         ctx.organizerId === userId || ctx.organizerUserId === userId,
     };

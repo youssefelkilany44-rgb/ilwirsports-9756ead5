@@ -1,0 +1,448 @@
+/**
+ * Two-sided sign-off on a Team League score sheet, and league MVP voting.
+ *
+ * A Flex match result has been two-sided since it shipped: reportFlexResult
+ * puts it in `pending_confirm`, the opponent confirms or disputes, and a
+ * dispute goes to the organizer. A Team League fixture had no equivalent —
+ * whatever the organizer typed was the record and neither captain could say
+ * otherwise.
+ *
+ * A team fixture has two sides, so "the opponent" is both captains: the sheet
+ * is confirmed only once both have signed. Either can dispute, and a dispute
+ * goes to the organizer exactly as a flex dispute does.
+ *
+ * The state transitions live in SECURITY DEFINER RPCs (20260831070000) because
+ * a captain owns neither the fixture row nor the league, and RLS does not let
+ * them update it. These functions are the door, the notifications, and the
+ * translation from a Postgres exception into a sentence.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { SHEET_AUTO_CONFIRM_HOURS, type LeagueSheetStatus } from "@/lib/league-sheet";
+
+export const SHEET_ORGANIZER_ONLY_MESSAGE =
+  "Only the league organizer can submit or reopen a score sheet.";
+
+type FixtureRow = {
+  id: string;
+  season_id: string;
+  status: string;
+  home_team_id: string;
+  away_team_id: string;
+  sheet_status: LeagueSheetStatus;
+  home_sheet_confirmed_at: string | null;
+  away_sheet_confirmed_at: string | null;
+  sheet_dispute_note: string | null;
+  organizerId: string | null;
+  organizerUserId: string | null;
+  leagueId: string | null;
+  homeCaptain: string | null;
+  awayCaptain: string | null;
+};
+
+async function loadFixture(supabase: any, fixtureId: string): Promise<FixtureRow> {
+  const { data } = await (supabase as any)
+    .from("league_fixtures")
+    .select(
+      "id, season_id, status, home_team_id, away_team_id, sheet_status, home_sheet_confirmed_at, away_sheet_confirmed_at, sheet_dispute_note, home:home_team_id(captain_user_id), away:away_team_id(captain_user_id), league_seasons(league_id, leagues(organizer_id, organizer_user_id))",
+    )
+    .eq("id", fixtureId)
+    .maybeSingle();
+  if (!data) throw new Error("Fixture not found");
+  const row = data as any;
+  const league = row?.league_seasons?.leagues ?? null;
+  return {
+    id: row.id,
+    season_id: row.season_id,
+    status: row.status,
+    home_team_id: row.home_team_id,
+    away_team_id: row.away_team_id,
+    sheet_status: (row.sheet_status ?? "draft") as LeagueSheetStatus,
+    home_sheet_confirmed_at: row.home_sheet_confirmed_at ?? null,
+    away_sheet_confirmed_at: row.away_sheet_confirmed_at ?? null,
+    sheet_dispute_note: row.sheet_dispute_note ?? null,
+    organizerId: league?.organizer_id ?? null,
+    organizerUserId: league?.organizer_user_id ?? null,
+    leagueId: row?.league_seasons?.league_id ?? null,
+    homeCaptain: row?.home?.captain_user_id ?? null,
+    awayCaptain: row?.away?.captain_user_id ?? null,
+  };
+}
+
+async function assertOrganizer(supabase: any, userId: string, fx: FixtureRow) {
+  if (fx.organizerId === userId || fx.organizerUserId === userId) return;
+  const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+  if (isAdmin === true) return;
+  throw new Error(SHEET_ORGANIZER_ONLY_MESSAGE);
+}
+
+async function notifySafe(args: {
+  userIds: string[];
+  title: string;
+  body: string;
+  url: string;
+  event: string;
+  dedupeKey: string;
+}) {
+  try {
+    const ids = Array.from(new Set(args.userIds.filter(Boolean)));
+    if (ids.length === 0) return;
+    const { notifyUsers } = await import("@/lib/notify.server");
+    await notifyUsers({
+      userIds: ids,
+      category: "sessions",
+      title: args.title,
+      body: args.body,
+      url: args.url,
+      source: "league-sheet-confirm",
+      event: args.event,
+      dedupeKey: args.dedupeKey,
+    });
+  } catch (e) {
+    console.warn("[league-sheet] notify failed", (e as Error).message);
+  }
+}
+
+const teamHqPath = (leagueId: string | null, teamId: string) =>
+  leagueId ? `/leagues/${leagueId}/team/${teamId}` : "/leagues";
+
+// ─── Organizer: submit for confirmation ─────────────────────────────────────
+
+export const submitMatchSheet = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ fixture_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const fx = await loadFixture(supabase, data.fixture_id);
+    await assertOrganizer(supabase, userId, fx);
+
+    if (fx.status !== "played") {
+      throw new Error("Enter the result first — a sheet is confirmed against a played match.");
+    }
+    if (fx.sheet_status === "pending_confirm") {
+      throw new Error("This sheet is already waiting on the captains.");
+    }
+    if (fx.sheet_status === "confirmed") {
+      throw new Error("Both captains have already signed this sheet.");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await (supabaseAdmin as any)
+      .from("league_fixtures")
+      .update({
+        sheet_status: "pending_confirm",
+        sheet_submitted_at: new Date().toISOString(),
+        sheet_submitted_by: userId,
+        // A resubmission after a dispute starts from a clean slate — a
+        // signature on the old sheet is not a signature on this one.
+        home_sheet_confirmed_at: null,
+        home_sheet_confirmed_by: null,
+        away_sheet_confirmed_at: null,
+        away_sheet_confirmed_by: null,
+        sheet_dispute_note: null,
+        sheet_disputed_by: null,
+        sheet_disputed_at: null,
+      })
+      .eq("id", data.fixture_id);
+    if (error) throw new Error(error.message);
+
+    await notifySafe({
+      userIds: [fx.homeCaptain, fx.awayCaptain].filter(Boolean) as string[],
+      title: "Score sheet ready to sign",
+      body: "Check the scorers and cards for your match, then confirm or object.",
+      url: teamHqPath(fx.leagueId, fx.home_team_id),
+      event: "league_sheet_submitted",
+      dedupeKey: `league_sheet_submitted:${data.fixture_id}`,
+    });
+    return { ok: true, sheetStatus: "pending_confirm" as LeagueSheetStatus };
+  });
+
+/** Organizer: take a disputed or signed sheet back to draft so it can be edited. */
+export const reopenMatchSheet = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ fixture_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const fx = await loadFixture(supabase, data.fixture_id);
+    await assertOrganizer(supabase, userId, fx);
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await (supabaseAdmin as any)
+      .from("league_fixtures")
+      .update({
+        sheet_status: "draft",
+        home_sheet_confirmed_at: null,
+        home_sheet_confirmed_by: null,
+        away_sheet_confirmed_at: null,
+        away_sheet_confirmed_by: null,
+      })
+      .eq("id", data.fixture_id);
+    if (error) throw new Error(error.message);
+    return { ok: true, sheetStatus: "draft" as LeagueSheetStatus };
+  });
+
+// ─── Captains: sign, or object ──────────────────────────────────────────────
+
+export const confirmMatchSheet = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ fixture_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const fx = await loadFixture(supabase, data.fixture_id);
+
+    const { data: status, error } = await supabase.rpc("confirm_league_match_sheet" as never, {
+      _fixture_id: data.fixture_id,
+    } as never);
+    if (error) throw new Error(error.message);
+
+    const sheetStatus = (status ?? "pending_confirm") as LeagueSheetStatus;
+    if (sheetStatus === "confirmed") {
+      await notifySafe({
+        userIds: [fx.homeCaptain, fx.awayCaptain, fx.organizerId, fx.organizerUserId].filter(
+          Boolean,
+        ) as string[],
+        title: "Score sheet confirmed",
+        body: "Both captains signed off. Scorers, assists and cards are final.",
+        url: teamHqPath(fx.leagueId, fx.home_team_id),
+        event: "league_sheet_confirmed",
+        dedupeKey: `league_sheet_confirmed:${data.fixture_id}`,
+      });
+    } else {
+      // Tell the other captain they are the one still holding it up.
+      const other = fx.homeCaptain === userId ? fx.awayCaptain : fx.homeCaptain;
+      await notifySafe({
+        userIds: [other].filter(Boolean) as string[],
+        title: "One signature to go",
+        body: "The other captain signed the score sheet. Yours is the last one.",
+        url: teamHqPath(fx.leagueId, fx.away_team_id),
+        event: "league_sheet_half_confirmed",
+        dedupeKey: `league_sheet_half_confirmed:${data.fixture_id}:${userId}`,
+      });
+    }
+    return { ok: true, sheetStatus };
+  });
+
+export const disputeMatchSheet = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({ fixture_id: z.string().uuid(), note: z.string().trim().min(2).max(1000) })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const fx = await loadFixture(supabase, data.fixture_id);
+
+    const { error } = await supabase.rpc("dispute_league_match_sheet" as never, {
+      _fixture_id: data.fixture_id,
+      _note: data.note,
+    } as never);
+    if (error) throw new Error(error.message);
+
+    await notifySafe({
+      userIds: [fx.organizerId, fx.organizerUserId].filter(Boolean) as string[],
+      title: "Score sheet disputed",
+      body: "A captain objected to a match sheet. Review it and resubmit.",
+      url: fx.leagueId ? `/leagues/${fx.leagueId}/console?tab=fixtures` : "/leagues",
+      event: "league_sheet_disputed",
+      dedupeKey: `league_sheet_disputed:${data.fixture_id}`,
+    });
+    return { ok: true, sheetStatus: "disputed" as LeagueSheetStatus };
+  });
+
+/**
+ * Sheets nobody signed within the window go through, exactly as
+ * autoConfirmStaleFlexResults does at 48 hours. Silence is not an objection
+ * forever — a season cannot wait on a captain who has stopped answering.
+ */
+export const autoConfirmStaleMatchSheets = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ season_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: season } = await (supabase as any)
+      .from("league_seasons")
+      .select("league_id, leagues(organizer_id, organizer_user_id)")
+      .eq("id", data.season_id)
+      .maybeSingle();
+    const league = (season as any)?.leagues ?? null;
+    if (league?.organizer_id !== userId && league?.organizer_user_id !== userId) {
+      const { data: isAdmin } = await supabase.rpc("has_role", {
+        _user_id: userId,
+        _role: "admin",
+      });
+      if (isAdmin !== true) throw new Error(SHEET_ORGANIZER_ONLY_MESSAGE);
+    }
+
+    const cutoff = new Date(Date.now() - SHEET_AUTO_CONFIRM_HOURS * 60 * 60 * 1000).toISOString();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await (supabaseAdmin as any)
+      .from("league_fixtures")
+      .update({ sheet_status: "confirmed" })
+      .eq("season_id", data.season_id)
+      .eq("sheet_status", "pending_confirm")
+      .lt("sheet_submitted_at", cutoff)
+      .select("id");
+    if (error) throw new Error(error.message);
+    return { ok: true, confirmed: (rows ?? []).length };
+  });
+
+// ─── League MVP ─────────────────────────────────────────────────────────────
+
+export type MvpCandidate = {
+  userId: string;
+  teamId: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  votes: number;
+};
+
+export const getFixtureMvp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ fixture_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const [{ data: votes }, { data: squad }, fx] = await Promise.all([
+      (supabase as any)
+        .from("league_mvp_votes")
+        .select("voter_id, candidate_user_id")
+        .eq("fixture_id", data.fixture_id),
+      (supabase as any)
+        .from("league_fixture_squads")
+        .select("user_id, team_id")
+        .eq("fixture_id", data.fixture_id),
+      loadFixture(supabase, data.fixture_id),
+    ]);
+
+    const candidateIds: string[] = Array.from(
+      new Set((squad ?? []).map((s: any) => s.user_id as string)),
+    );
+    const { data: profiles } = candidateIds.length
+      ? await supabase
+          .from("profiles")
+          .select("id, display_name, avatar_url")
+          .in("id", candidateIds)
+      : { data: [] as any[] };
+    const nameById = new Map(
+      (profiles ?? []).map((p: any) => [p.id, { name: p.display_name, avatar: p.avatar_url }]),
+    );
+
+    const tally = new Map<string, number>();
+    for (const v of votes ?? []) {
+      tally.set(v.candidate_user_id, (tally.get(v.candidate_user_id) ?? 0) + 1);
+    }
+
+    const { mvpStanding } = await import("@/lib/league-sheet");
+    return {
+      open: fx.status === "played",
+      myVote: (votes ?? []).find((v: any) => v.voter_id === userId)?.candidate_user_id ?? null,
+      iAmEligible: (squad ?? []).some((s: any) => s.user_id === userId),
+      totalVotes: (votes ?? []).length,
+      candidates: (squad ?? []).map(
+        (s: any): MvpCandidate => ({
+          userId: s.user_id as string,
+          teamId: s.team_id as string,
+          displayName: (nameById.get(s.user_id)?.name ?? null) as string | null,
+          avatarUrl: (nameById.get(s.user_id)?.avatar ?? null) as string | null,
+          votes: tally.get(s.user_id) ?? 0,
+        }),
+      ),
+      standing: mvpStanding(
+        (votes ?? []).map((v: any) => ({ candidateUserId: v.candidate_user_id })),
+      ),
+    };
+  });
+
+export const castLeagueMvpVote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({ fixture_id: z.string().uuid(), candidate_user_id: z.string().uuid() })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    if (data.candidate_user_id === userId) throw new Error("You cannot vote for yourself.");
+
+    // Upsert, not insert: a player changing their mind should not meet a
+    // duplicate-key error. The unique index on (fixture_id, voter_id) is what
+    // makes one vote one vote.
+    const { error } = await (supabase as any).from("league_mvp_votes").upsert(
+      {
+        fixture_id: data.fixture_id,
+        voter_id: userId,
+        candidate_user_id: data.candidate_user_id,
+      },
+      { onConflict: "fixture_id,voter_id" },
+    );
+    if (error) {
+      if (/named for this match/i.test(error.message)) {
+        throw new Error("Only players named for this match can vote in it.");
+      }
+      if (/Voting opens once/i.test(error.message)) {
+        throw new Error("Voting opens once the match has been played.");
+      }
+      throw new Error(error.message);
+    }
+    return { ok: true };
+  });
+
+export const clearLeagueMvpVote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ fixture_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { error } = await (supabase as any)
+      .from("league_mvp_votes")
+      .delete()
+      .eq("fixture_id", data.fixture_id)
+      .eq("voter_id", userId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/** Season MVP board — most player-of-the-match votes across the season. */
+export const getSeasonMvps = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({ season_id: z.string().uuid(), limit: z.number().int().min(1).max(50).default(20) })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { data: fixtures } = await (supabase as any)
+      .from("league_fixtures")
+      .select("id")
+      .eq("season_id", data.season_id);
+    const ids = (fixtures ?? []).map((f: any) => f.id);
+    if (ids.length === 0) return { mvps: [] };
+
+    const { data: votes } = await (supabase as any)
+      .from("league_mvp_votes")
+      .select("candidate_user_id")
+      .in("fixture_id", ids);
+
+    const { mvpStanding } = await import("@/lib/league-sheet");
+    const standing = mvpStanding(
+      (votes ?? []).map((v: any) => ({ candidateUserId: v.candidate_user_id })),
+    ).slice(0, data.limit);
+    if (standing.length === 0) return { mvps: [] };
+
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, display_name, avatar_url")
+      .in(
+        "id",
+        standing.map((s) => s.userId),
+      );
+    const nameById = new Map((profiles ?? []).map((p: any) => [p.id, p]));
+    return {
+      mvps: standing.map((s) => ({
+        ...s,
+        displayName: (nameById.get(s.userId)?.display_name ?? null) as string | null,
+        avatarUrl: (nameById.get(s.userId)?.avatar_url ?? null) as string | null,
+      })),
+    };
+  });

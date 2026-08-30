@@ -22,6 +22,7 @@ import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
 import { getSeasonScorers } from "@/lib/league-match-events.functions";
 import { playerLineLabel } from "@/lib/league-match-events";
+import { getSeasonMvps } from "@/lib/league-sheet-confirm.functions";
 import { useMembership } from "@/hooks/use-membership";
 import { StandingsRankUp } from "@/components/leagues/StandingsRankUp";
 import { FlexLeagueShell } from "@/components/leagues/flex/FlexLeagueShell";
@@ -42,7 +43,7 @@ export const Route = createFileRoute("/leagues/$leagueId")({
   component: LeagueDetail,
 });
 
-type Tab = "overview" | "standings" | "fixtures" | "teams" | "scorers";
+type Tab = "overview" | "standings" | "fixtures" | "teams" | "scorers" | "mvp";
 
 type SeasonSummary = {
   id: string;
@@ -260,6 +261,7 @@ function LeagueDetail() {
               ["fixtures", "Fixtures"],
               ["teams", "Teams"],
               ["scorers", "Scorers"],
+              ["mvp", "MVP"],
             ] as [Tab, string][]
           ).map(([k, l]) => (
             <button
@@ -309,6 +311,7 @@ function LeagueDetail() {
         <TeamsTab seasonId={activeSeasonId} leagueId={leagueId} />
       )}
       {tab === "scorers" && activeSeasonId && <ScorersTab seasonId={activeSeasonId} />}
+      {tab === "mvp" && activeSeasonId && <SeasonMvpTab seasonId={activeSeasonId} />}
 
       {scoringOpen && (
         <ScoringSheet cfg={cfg} sport={league.sport} onClose={() => setScoringOpen(false)} />
@@ -840,6 +843,53 @@ function ScorersTab({ seasonId }: { seasonId: string }) {
       </ul>
       <p className="mt-3 text-center text-[11px] text-muted-foreground">
         Ranked by goals, then assists. Own goals are not counted against a player here.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Season MVP board — most player-of-the-match votes across the season.
+ * Tournaments have had MVP voting since 20260510152021; a league had none
+ * until league_mvp_votes (20260831070000).
+ */
+function SeasonMvpTab({ seasonId }: { seasonId: string }) {
+  const mvpFn = useServerFn(getSeasonMvps);
+  const { data, isLoading } = useQuery({
+    queryKey: ["league-season-mvps", seasonId],
+    queryFn: () => mvpFn({ data: { season_id: seasonId, limit: 25 } }),
+  });
+
+  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
+  const mvps = data?.mvps ?? [];
+  if (mvps.length === 0)
+    return (
+      <div className="px-4 mt-6">
+        <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">
+          No player-of-the-match votes yet. Players named in a squad vote from Team HQ once the
+          result is in.
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="px-4 mt-5">
+      <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border">
+        {mvps.map((m, i) => (
+          <li key={m.userId} className="flex items-center gap-3 bg-card/60 px-3 py-3">
+            <span className="w-6 shrink-0 text-right font-mono text-[13px] tabular-nums text-mist">
+              {i + 1}
+            </span>
+            {i === 0 && <Crown className="size-4 shrink-0 text-gold" />}
+            <p className="min-w-0 flex-1 truncate text-sm text-pearl">
+              {m.displayName ?? "Player"}
+            </p>
+            <span className="shrink-0 font-mono text-lg tabular-nums text-gold">{m.votes}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-center text-[11px] text-muted-foreground">
+        One vote per player per match, changeable. You cannot vote for yourself.
       </p>
     </div>
   );

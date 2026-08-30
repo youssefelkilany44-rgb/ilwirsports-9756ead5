@@ -16,6 +16,8 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { RosterBoard } from "@/components/leagues/RosterBoard";
 import { MatchdaySquadSheet } from "@/components/leagues/MatchdaySquadSheet";
 import { SquadLockChip, useSquadLock } from "@/components/leagues/SquadLockChip";
+import { ScoreSheet } from "@/components/leagues/ScoreSheet";
+import { MvpVote } from "@/components/leagues/MvpVote";
 
 export const Route = createFileRoute("/leagues_/$leagueId/team/$teamId")({
   head: () => ({ meta: [{ title: "Team HQ — ILWIR" }] }),
@@ -38,8 +40,9 @@ type Fixture = {
 function TeamHq() {
   const { leagueId, teamId } = Route.useParams();
   const uid = useUserId();
-  const [tab, setTab] = useState<"roster" | "matchday">("roster");
+  const [tab, setTab] = useState<"roster" | "matchday" | "results">("roster");
   const [fixtureId, setFixtureId] = useState<string | null>(null);
+  const [resultId, setResultId] = useState<string | null>(null);
 
   const { data: team, isLoading } = useQuery({
     queryKey: ["league-team", teamId],
@@ -71,7 +74,6 @@ function TeamHq() {
         )
         .eq("season_id", team!.season_id)
         .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
-        .neq("status", "played")
         .order("round", { ascending: true });
       return (data ?? []) as Fixture[];
     },
@@ -97,8 +99,15 @@ function TeamHq() {
     return <div className="p-8 text-center text-sm text-mist">Team not found.</div>;
   }
 
-  const upcoming = fixtures ?? [];
+  const all = fixtures ?? [];
+  // Matchday is what is still to come; Results is what has been played and now
+  // needs a captain's signature on its score sheet.
+  const upcoming = all.filter((f) => f.status !== "played");
+  const played = all.filter((f) => f.status === "played");
   const selected = upcoming.find((f) => f.id === fixtureId) ?? upcoming[0] ?? null;
+  const selectedResult = played.find((f) => f.id === resultId) ?? played[0] ?? null;
+  const opponentOf = (f: Fixture) =>
+    (f.home_team_id === teamId ? f.away?.name : f.home?.name) ?? "TBC";
 
   return (
     <div className="min-h-dvh pb-[calc(var(--bottom-nav-h)+1.25rem)]">
@@ -129,6 +138,7 @@ function TeamHq() {
           [
             ["roster", "Roster"],
             ["matchday", "Matchday"],
+            ["results", "Results"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -147,8 +157,62 @@ function TeamHq() {
       </div>
 
       <div className="mt-5 px-4">
+        {/* Results is checked before the empty-fixture guard: a finished season
+            has nothing upcoming, and that is exactly when results matter. */}
         {tab === "roster" ? (
           <RosterBoard teamId={teamId} />
+        ) : tab === "results" ? (
+          played.length === 0 ? (
+            <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-mist">
+              No results yet. Once a match is played the organizer sends the score sheet here for
+              you to sign.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {played.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setResultId(f.id)}
+                    className={`flex shrink-0 flex-col items-start gap-1 rounded-2xl border px-4 py-3 text-left ${
+                      selectedResult?.id === f.id
+                        ? "border-primary bg-primary/5"
+                        : "border-border bg-card/40"
+                    }`}
+                  >
+                    <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-mist">
+                      Round {f.round}
+                    </span>
+                    <span className="max-w-[10rem] truncate text-sm text-pearl">
+                      vs {opponentOf(f)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {selectedResult && (
+                <>
+                  <ScoreSheet
+                    key={`sheet-${selectedResult.id}`}
+                    fixtureId={selectedResult.id}
+                    homeTeamId={selectedResult.home_team_id}
+                    awayTeamId={selectedResult.away_team_id}
+                    homeName={selectedResult.home?.name ?? "Home"}
+                    awayName={selectedResult.away?.name ?? "Away"}
+                  />
+                  <MvpVote
+                    key={`mvp-${selectedResult.id}`}
+                    fixtureId={selectedResult.id}
+                    homeTeamId={selectedResult.home_team_id}
+                    homeName={selectedResult.home?.name ?? "Home"}
+                    awayName={selectedResult.away?.name ?? "Away"}
+                    myUserId={uid}
+                  />
+                </>
+              )}
+            </div>
+          )
         ) : upcoming.length === 0 ? (
           <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-mist">
             No upcoming fixtures. The organizer generates the schedule from the league console.
