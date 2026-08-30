@@ -9,6 +9,7 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { PublicClubPage } from "@/components/seo/PublicClubPage";
 import { getPublicClub } from "@/lib/seo-public.functions";
+import { clubSummaryParagraph } from "@/lib/club-summary";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { parseLocale, DEFAULT_LOCALE, ALL_LOCALES, type Locale } from "@/lib/locales";
 import { localizedPath } from "@/lib/seo-i18n";
@@ -47,8 +48,26 @@ export const Route = createFileRoute("/$locale/club/$slug")({
     const url = `${APP_ORIGIN}${localizedPath.club(locale, canonicalSlug)}`;
     const name = club?.name ?? "Club";
     const title = `${name} — ${APP_BRAND}`;
+    // Every hub without a description used to ship the SAME meta description
+    // with only the name swapped -- 113 near-duplicate snippets on the surface
+    // that exists to be indexed. The generated summary states real, differing
+    // facts (sport, place, size, what is on), so each page describes itself.
+    const summary = club
+      ? clubSummaryParagraph({
+          name: club.name,
+          sport: (club as any).sport ?? null,
+          city: club.city ?? null,
+          region: (club as any).region ?? null,
+          member_count: (club as any).member_count ?? null,
+          is_recruiting: (club as any).is_recruiting ?? null,
+          sessionCount: loaderData?.sessions?.length ?? 0,
+          tournamentCount: loaderData?.tournaments?.length ?? 0,
+        })
+      : "";
     const description =
-      club?.description ?? `${name} on ${APP_BRAND}. Sessions, tournaments and members.`;
+      (club?.description ?? "").trim() ||
+      summary ||
+      `${name} on ${APP_BRAND}. Sessions, tournaments and members.`;
     return {
       meta: [
         { title },
@@ -69,7 +88,9 @@ export const Route = createFileRoute("/$locale/club/$slug")({
                 "@context": "https://schema.org",
                 "@type": "SportsOrganization",
                 name: club.name,
-                ...(club.description ? { description: club.description } : {}),
+                ...((club.description ?? "").trim() || summary
+                  ? { description: (club.description ?? "").trim() || summary }
+                  : {}),
                 ...(club.logo_url ? { logo: club.logo_url } : {}),
                 ...(club.banner_url ? { image: club.banner_url } : {}),
                 ...(club.city

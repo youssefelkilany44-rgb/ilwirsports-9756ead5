@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Medal, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
@@ -11,6 +12,10 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { useOrganizerCapability } from "@/components/compete/OrganizerCta";
 import { CompeteGuide } from "@/components/compete/CompeteGuide";
+import { leagueTier, leagueFormatShort, tierLabel } from "@/lib/competition-format";
+
+/** All / Team / Flex. "all" first so the page opens showing everything. */
+const LEAGUE_TIER_TABS = ["all", "team", "flex"] as const;
 
 export const Route = createFileRoute("/leagues/")({
   head: () => ({ meta: [{ title: "Leagues — ILWIR" }] }),
@@ -20,12 +25,13 @@ export const Route = createFileRoute("/leagues/")({
 function LeaguesIndex() {
   const { t } = useI18n();
   const { canOrganize } = useOrganizerCapability();
+  const [tier, setTier] = useState<(typeof LEAGUE_TIER_TABS)[number]>("all");
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["leagues-list"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("leagues")
-        .select("id, slug, name, sport, city, status, logo_url")
+        .select("id, slug, name, sport, city, status, logo_url, format")
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -58,6 +64,42 @@ function LeaguesIndex() {
         )}
       </div>
 
+      {/* Two products have always shared this list: a Team League season with
+          fixtures and a division table, and a Flex ladder of 1v1/2v2 challenges.
+          The query did not even PROJECT `format`, so nothing on screen said
+          which row was which -- a captain hunting for a team season had to open
+          them one at a time. That is the real reason Team Leagues read as "not
+          open yet": they were listed all along, just not legible. */}
+      {!isLoading && !isError && (data?.length ?? 0) > 0 && (
+        <div className="mt-4 flex gap-2 px-4" role="tablist" aria-label="League type">
+          {LEAGUE_TIER_TABS.map((tab) => {
+            const count =
+              tab === "all"
+                ? (data?.length ?? 0)
+                : (data ?? []).filter((l) => leagueTier(l.format) === tab).length;
+            const active = tier === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTier(tab)}
+                className={
+                  "min-h-9 flex-1 rounded-full border px-3 text-[11px] font-bold uppercase tracking-[0.16em] transition " +
+                  (active
+                    ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow"
+                    : "border-white/10 bg-card/40 text-mist hover:border-emerald-core/30")
+                }
+              >
+                {tab === "all" ? "All" : tierLabel(tab)}
+                <span className="ml-1.5 font-mono text-[10px] opacity-60">{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="mt-5 space-y-3 px-4">
         {isLoading && (
           <>
@@ -87,7 +129,22 @@ function LeaguesIndex() {
             description={t("leagues.emptyBody")}
           />
         )}
-        {data?.map((l) => {
+        {/* Filtering to a tier with nothing in it left the page blank under a
+            live segment control, which reads as broken rather than as empty. */}
+        {!isLoading &&
+          !isError &&
+          (data?.length ?? 0) > 0 &&
+          (data ?? []).filter((l) => tier === "all" || leagueTier(l.format) === tier).length ===
+            0 && (
+            <EmptyState
+              icon={Medal}
+              title={`No ${tierLabel(tier as "team" | "flex")} is running yet`}
+              description="Nothing is live in this format right now. Switch tabs to see what else is on."
+            />
+          )}
+        {(data ?? [])
+          .filter((l) => tier === "all" || leagueTier(l.format) === tier)
+          .map((l) => {
           const status = (l.status ?? "").toLowerCase();
           const pillCls =
             status === "active"
@@ -113,6 +170,9 @@ function LeaguesIndex() {
                     {l.city ? ` · ${l.city}` : ""}
                     <span className="ml-1 text-mist/60">· {t("leagues.platform")}</span>
                   </div>
+                  <span className="mt-1.5 inline-flex rounded-full border border-gold/25 bg-gold/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-gold">
+                    {leagueFormatShort(l.format)}
+                  </span>
                 </div>
                 <span
                   className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] ${pillCls}`}

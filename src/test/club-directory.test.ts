@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   CLUB_TABS,
+  clubRoleLabel,
+  isDirectoryHub,
   cityFilters,
   clubActivity,
   clubLocationLabel,
@@ -64,6 +66,9 @@ describe("every segment has copy in every language", () => {
       for (const key of [
         `clubs.tab.${tab}`,
         `clubs.heading.${tab}`,
+        // The one-line explainer under each heading. A missing locale renders
+        // the literal key "clubs.blurb.hubs" where the explanation should be.
+        `clubs.blurb.${tab}`,
         `clubs.empty.${tab}.title`,
         `clubs.empty.${tab}.body`,
       ]) {
@@ -227,5 +232,71 @@ describe("filter rails", () => {
       club({ id: "5", city: "Bangsar" }),
     ];
     expect(cityFilters(rows)).toEqual(["Subang Jaya", "Bangsar"]);
+  });
+});
+
+describe("isDirectoryHub", () => {
+  it("treats a pre-migration NULL as a hub, matching the server filter", () => {
+    // Every row written before 20260828140000 is a seed hub. Reading NULL as
+    // "community" would put an OWNER badge back on all 113.
+    expect(isDirectoryHub({ listing_kind: null })).toBe(true);
+    expect(isDirectoryHub({})).toBe(true);
+  });
+
+  it("recognises a real community club", () => {
+    expect(isDirectoryHub({ listing_kind: "community" })).toBe(false);
+  });
+
+  it("recognises an explicit directory row", () => {
+    expect(isDirectoryHub({ listing_kind: "directory" })).toBe(true);
+  });
+});
+
+describe("clubRoleLabel", () => {
+  it("uses the same words the member list uses", () => {
+    expect(clubRoleLabel("owner")).toBe("Captain");
+    expect(clubRoleLabel("admin")).toBe("Vice-captain");
+    expect(clubRoleLabel("member")).toBe("Member");
+  });
+
+  it("returns null for a role with no member-facing name, rather than the raw enum", () => {
+    // The card used to print `club.role` directly, so a new enum value would
+    // land on screen as "PENDING_INVITE".
+    expect(clubRoleLabel("pending_invite")).toBeNull();
+    expect(clubRoleLabel(null)).toBeNull();
+    expect(clubRoleLabel(undefined)).toBeNull();
+  });
+});
+
+describe("the card never prints a raw role enum", () => {
+  it("routes club.role through clubRoleLabel", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const src = readFileSync(
+      resolve(process.cwd(), "src/components/clubs/ClubCard.tsx"),
+      "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(src).toContain("clubRoleLabel(club.role)");
+    expect(src).not.toMatch(/\{\s*club\.role\s*\}/);
+  });
+
+  it("hides the role badge on a directory hub", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const src = readFileSync(resolve(process.cwd(), "src/components/clubs/ClubCard.tsx"), "utf8");
+    expect(src).toContain("!isDirectoryHub(club)");
+  });
+});
+
+describe("both club lists project what the card reads", () => {
+  it("selects listing_kind, or every hub renders as somebody's club", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const src = readFileSync(resolve(process.cwd(), "src/lib/clubs.functions.ts"), "utf8");
+    // Both the browse list and the joined list -- the joined one is where the
+    // owner sees all 113.
+    const selects = src.match(/listing_kind/g) ?? [];
+    expect(selects.length).toBeGreaterThanOrEqual(2);
+    expect(src).toContain("reliability_pct, listing_kind, sport:sports");
   });
 });

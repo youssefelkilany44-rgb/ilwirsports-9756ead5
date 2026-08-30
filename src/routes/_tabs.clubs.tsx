@@ -280,6 +280,13 @@ function ClubsPage() {
             </p>
           ) : null}
         </div>
+        {/* One line saying what THIS segment is. Three segments that look
+            identical and are never explained is the maze the tab was: a player
+            had no way to know that "hubs" are open meeting places nobody owns,
+            while "explore" is somebody's actual chapter. */}
+        <p className="-mt-1.5 mb-4 text-[11px] leading-relaxed text-mist/70">
+          {t("clubs.blurb." + tab)}
+        </p>
 
         {isLoading ? (
           <div

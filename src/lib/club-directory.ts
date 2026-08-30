@@ -61,6 +61,7 @@ export type ClubCardData = {
   city?: string | null;
   member_count?: number | null;
   role?: string | null;
+  listing_kind?: string | null;
   current_division?: string | null;
   reliability_pct?: number | null;
   is_recruiting?: boolean | null;
@@ -182,4 +183,39 @@ export function cityFilters(clubs: readonly ClubCardData[], limit = 8): string[]
     if (city) seen.add(city);
   }
   return Array.from(seen).slice(0, limit);
+}
+
+/**
+ * A directory hub is a public meeting place, not somebody's club.
+ *
+ * `listing_kind` is NULL on every row written before migration 20260828140000,
+ * and every one of those rows is a seed hub — so NULL reads as "directory"
+ * here, exactly as the server-side filter treats it. Getting that backwards
+ * would put an OWNER badge back on all 113.
+ */
+export function isDirectoryHub(club: Pick<ClubCardData, "listing_kind">): boolean {
+  return (club.listing_kind ?? "directory") === "directory";
+}
+
+/**
+ * The member-facing name for a club role.
+ *
+ * The card rendered the raw enum, so the same person was "ADMIN" on the Clubs
+ * tab and "Vice-captain" in the member list — the same raw-enum leak that put
+ * "flex_singles" on screen. One vocabulary, defined once.
+ *
+ * Returns null for a role with no member-facing name rather than echoing the
+ * enum: a role nobody has labelled is not a label.
+ */
+export function clubRoleLabel(role: string | null | undefined): string | null {
+  switch (role) {
+    case "owner":
+      return "Captain";
+    case "admin":
+      return "Vice-captain";
+    case "member":
+      return "Member";
+    default:
+      return null;
+  }
 }

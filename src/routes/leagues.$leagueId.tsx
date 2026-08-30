@@ -14,6 +14,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Trophy, ChevronUp, ChevronDown, Info, Crown, X, BarChart3 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { ClubCrest } from "@/components/clubs/ClubCrest";
+import { leagueFormatLabel } from "@/lib/competition-format";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
@@ -77,7 +79,9 @@ function LeagueDetail() {
       const [{ data: league }, { data: seasons }] = await Promise.all([
         supabase
           .from("leagues")
-          .select("id, name, sport, city, status, description, sport_config, format, club_id")
+          .select(
+            "id, name, sport, city, status, description, sport_config, format, club_id, club:clubs(id, name, logo_url)",
+          )
           .eq("id", leagueId)
           .single(),
         supabase
@@ -214,7 +218,32 @@ function LeagueDetail() {
             <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 uppercase tracking-wider text-mist">
               {league.status}
             </span>
+            {/* The hero named the sport and the city but never the FORMAT, so a
+                player could read the whole page without learning whether this
+                was a squad season or a singles ladder -- the one fact that
+                decides whether they can enter at all. */}
+            <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 font-bold uppercase tracking-wider text-gold">
+              {leagueFormatLabel(league.format)}
+            </span>
           </div>
+          {/* The way back. A club page lists its leagues, but a league page had
+              no link home -- you could walk one direction only, which is what
+              made moving between clubs and competitions feel like a maze. */}
+          {(league as any).club?.id && (
+            <Link
+              to="/clubs/$clubId"
+              params={{ clubId: (league as any).club.id }}
+              className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-card/60 py-1 pl-1 pr-3 text-[11px] text-mist transition hover:border-emerald-core/40 hover:text-pearl"
+            >
+              <span className="grid size-6 shrink-0 place-items-center overflow-hidden rounded-full">
+                <ClubCrest club={(league as any).club} size={24} />
+              </span>
+              <span className="truncate">
+                Hosted by{" "}
+                <span className="font-semibold text-pearl">{(league as any).club.name}</span>
+              </span>
+            </Link>
+          )}
           {league.description && <p className="mt-3 text-sm text-mist">{league.description}</p>}
         </div>
       </header>

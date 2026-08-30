@@ -50,9 +50,21 @@ export function leagueTier(format: string | null | undefined): CompetitionTier {
   return format === "flex_singles" || format === "flex_doubles" ? "flex" : "team";
 }
 
+/**
+ * Label for a TIER value itself.
+ *
+ * Separate from `leagueTierLabel` because that one takes a raw `format` and
+ * funnels every unrecognised value to "team" -- passing it the string "flex"
+ * would return "Team League", which is the kind of quiet wrong answer a filter
+ * control renders straight onto the screen.
+ */
+export function tierLabel(tier: CompetitionTier): string {
+  return tier === "flex" ? "Flex Ladder" : "Team League";
+}
+
 /** Member-facing tier name. Use where the distinction matters more than the detail. */
 export function leagueTierLabel(format: string | null | undefined): string {
-  return leagueTier(format) === "flex" ? "Flex Ladder" : "Team League";
+  return tierLabel(leagueTier(format));
 }
 
 /**

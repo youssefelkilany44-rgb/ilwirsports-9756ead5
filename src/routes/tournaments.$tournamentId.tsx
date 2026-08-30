@@ -14,6 +14,7 @@ import {
   getLeaderboard,
 } from "@/lib/tournaments.functions";
 import { cancelTournamentRegistration } from "@/lib/tournament-registrations.functions";
+import { ClubCrest } from "@/components/clubs/ClubCrest";
 import { tournamentFormatLabel } from "@/lib/competition-format";
 import { Bracket } from "@/components/tournaments/Bracket";
 import { StandingsTable } from "@/components/tournaments/StandingsTable";
@@ -63,7 +64,7 @@ function TournamentDetail() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("tournaments")
-        .select("*")
+        .select("*, club:clubs(id, name, logo_url)")
         .eq("id", tournamentId)
         .single();
       if (error) throw error;
@@ -241,6 +242,23 @@ function TournamentDetail() {
             {tournamentFormatLabel(tournament.format)} ·{" "}
             <span className="uppercase">{tournament.status}</span>
           </div>
+          {/* The way back to the host club. Same one-way street the league page
+              had: a club lists its tournaments, a tournament named no club. */}
+          {(tournament as any).club?.id && (
+            <Link
+              to="/clubs/$clubId"
+              params={{ clubId: (tournament as any).club.id }}
+              className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-card/60 py-0.5 pl-0.5 pr-2.5 text-[11px] text-mist transition hover:border-gold/40 hover:text-pearl"
+            >
+              <span className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-full">
+                <ClubCrest club={(tournament as any).club} size={20} />
+              </span>
+              <span className="truncate">
+                Hosted by{" "}
+                <span className="font-semibold text-pearl">{(tournament as any).club.name}</span>
+              </span>
+            </Link>
+          )}
         </div>
       </div>
 

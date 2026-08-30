@@ -10,7 +10,7 @@ import { useState, useRef, useEffect } from "react";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Trophy, Users, ArrowRight, Plus, Swords, RefreshCw, Lock } from "lucide-react";
+import { Trophy, Users, ArrowRight, Plus, Swords, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { getMyCompeteSnapshot } from "@/lib/flex-leagues.functions";
@@ -150,7 +150,6 @@ function CompetePage() {
   });
   const canOrganize = !!(cap as any)?.canOrganize;
   const [createKind, setCreateKind] = useState<"league" | "tournament" | null>(null);
-  const [teamLeagueInfoOpen, setTeamLeagueInfoOpen] = useState(false);
 
   const { user } = useAuth();
   const snapshotFn = useServerFn(getMyCompeteSnapshot);
@@ -403,24 +402,26 @@ function CompetePage() {
                 <p className="text-[9px] text-mist/60">Tennis · padel · pickleball</p>
               </div>
             </a>
-            <button
-              type="button"
-              onClick={() => setTeamLeagueInfoOpen((open) => !open)}
-              aria-expanded={teamLeagueInfoOpen}
-              aria-controls="team-leagues-status"
-              className="relative flex flex-col items-center gap-2 rounded-2xl border border-border/60 bg-card/40 p-4 text-center transition hover:border-emerald-core/35 hover:bg-card/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+            {/* Team Leagues used to be a locked tile that opened a panel saying
+                the flow "is still being prepared". It was not: a season can be
+                created, teams register and pay, fixtures generate, the DB
+                trigger recomputes the division table, and closeLeagueSeason
+                cuts the playoff. What was missing was a way to SEE them --
+                /leagues did not project `format`, so a team season and a flex
+                ladder rendered as the same anonymous row. That is fixed, so the
+                lock has nothing left to protect. */}
+            <Link
+              to="/leagues"
+              className="group flex flex-col items-center gap-2 rounded-2xl border border-emerald-core/25 bg-emerald-core/8 p-4 text-center transition hover:border-emerald-core/50 hover:bg-emerald-core/15"
             >
-              <Lock className="absolute top-2 right-2 size-3 text-mist/50" aria-hidden />
               <span className="text-2xl" aria-hidden>
                 ⚽
               </span>
               <div>
                 <p className="font-display text-[12px] font-bold text-pearl">Team Leagues</p>
-                <p className="text-[9px] text-emerald-glow/70 font-semibold uppercase tracking-wider">
-                  Next season
-                </p>
+                <p className="text-[9px] text-mist/60">Squads · fixtures · table</p>
               </div>
-            </button>
+            </Link>
             <Link
               to="/tournaments"
               className="group flex flex-col items-center gap-2 rounded-2xl border border-gold/25 bg-gold/8 p-4 text-center transition hover:border-gold/50 hover:bg-gold/15"
@@ -434,25 +435,16 @@ function CompetePage() {
               </div>
             </Link>
           </div>
-          {teamLeagueInfoOpen && (
-            <div
-              id="team-leagues-status"
-              role="status"
-              className="mt-3 rounded-xl border border-emerald-core/25 bg-emerald-core/8 px-4 py-3 text-left"
-            >
-              <p className="text-xs font-bold text-pearl">Team Leagues are not open yet</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-mist">
-                The team-season flow is still being prepared. Flex Ladder is live now for rated
-                matches on your schedule.
-              </p>
-              <a
-                href="#ilwir-premier"
-                className="mt-2 inline-flex min-h-9 items-center text-xs font-bold text-emerald-glow underline-offset-4 hover:underline"
-              >
-                Explore the live Flex Ladder
-              </a>
-            </div>
-          )}
+          {/* One line that says what the three tiles above actually are. The
+              hub previously explained itself only when you tapped the locked
+              tile, so the single piece of orientation on the page was hidden
+              behind the one control that went nowhere. */}
+          <p className="mt-3 text-left text-[11px] leading-relaxed text-mist/70">
+            <span className="font-semibold text-pearl">Pick your format.</span> Flex is a rated
+            ladder you climb match by match, on your own schedule. A Team League is a fixed
+            season: you field a squad, play a fixture list, and the table decides the playoff.
+            A Tournament is one weekend, one bracket, one winner.
+          </p>
         </div>
 
         <LeagueSeasonExplainer />

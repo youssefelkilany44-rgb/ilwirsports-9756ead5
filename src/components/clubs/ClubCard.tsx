@@ -11,9 +11,12 @@
  * in a verification pass, which makes that non-negotiable.
  */
 import { Link } from "@tanstack/react-router";
-import { Crown, ChevronRight, CalendarClock, Sparkles } from "lucide-react";
+import { ChevronRight, CalendarClock, Sparkles } from "lucide-react";
+import { ClubCrest } from "@/components/clubs/ClubCrest";
 import {
   clubActivity,
+  clubRoleLabel,
+  isDirectoryHub,
   clubLocationLabel,
   nextSessionLabel,
   type ClubCardData,
@@ -61,11 +64,7 @@ export function ClubCard({ club, now, t }: Props) {
       className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-card/80"
     >
       <div className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-gold/25 bg-onyx">
-        {club.logo_url ? (
-          <img src={club.logo_url} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <Crown className="h-4 w-4 text-gold/70" />
-        )}
+        <ClubCrest club={club} size={40} />
       </div>
 
       <div className="min-w-0 flex-1">
@@ -82,9 +81,13 @@ export function ClubCard({ club, now, t }: Props) {
               {club.sport.name}
             </span>
           ) : null}
-          {club.role ? (
+          {/* A hub belongs to nobody, so it wears no role badge -- the owner saw
+              "OWNER" on all 113 simply because he created the seed rows. And the
+              label is the member-facing one, not the raw enum: the same person
+              used to read as ADMIN here and Vice-captain in the member list. */}
+          {!isDirectoryHub(club) && clubRoleLabel(club.role) ? (
             <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-gold">
-              {club.role}
+              {clubRoleLabel(club.role)}
             </span>
           ) : null}
           {club.current_division ? (

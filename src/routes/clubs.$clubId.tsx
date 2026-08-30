@@ -23,6 +23,8 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { ClubCrest } from "@/components/clubs/ClubCrest";
+import { clubBannerGradient } from "@/lib/club-crest";
 import { ClubShareSheet } from "@/components/clubs/ClubShareSheet";
 import { StaffClubChip } from "@/components/staff/StaffClubChip";
 import { ClubXpStandings } from "@/components/clubs/ClubXpStandings";
@@ -313,7 +315,7 @@ function ClubDetailPage() {
         style={
           c.banner_url
             ? { backgroundImage: `url(${c.banner_url})` }
-            : { background: "linear-gradient(135deg,#0e3a2c,#1c5b46)" }
+            : { background: clubBannerGradient(c) }
         }
       >
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background/80" />
@@ -323,11 +325,7 @@ function ClubDetailPage() {
       <div className="-mt-12 px-5">
         <div className="flex items-end gap-3">
           <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-3xl border-4 border-background bg-graphite shadow-elegant">
-            {c.logo_url ? (
-              <img src={c.logo_url} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <Trophy className="h-7 w-7 text-gold" />
-            )}
+            <ClubCrest club={c} size={80} />
           </div>
           <div className="flex-1 pb-1 min-w-0">
             <h1 className="font-display text-2xl font-bold text-pearl truncate">{c.name}</h1>

@@ -1,3 +1,4 @@
+import { clubRoleLabel } from "@/lib/club-directory";
 /**
  * Presentational roster row for the Club console Members tab. Renders a member
  * with their role badge (Captain / Vice-captain / Member) and — for club
@@ -19,10 +20,11 @@ export type ClubMemberRowData = {
   } | null;
 };
 
+// One vocabulary, defined once in club-directory. The Clubs tab used to render
+// the raw enum while this list said "Vice-captain", so the same person had two
+// different roles depending on the screen.
 function roleLabel(role: string): string {
-  if (role === "owner") return "Captain";
-  if (role === "admin") return "Vice-captain";
-  return "Member";
+  return clubRoleLabel(role) ?? "Member";
 }
 
 export function ClubMemberRow({

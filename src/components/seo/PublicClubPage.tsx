@@ -11,6 +11,9 @@ import type { PublicSessionLite, PublicTournamentLite } from "@/lib/seo-public.f
 import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 import { RelatedContent } from "@/components/seo/RelatedContent";
 import { UpdatedBadge } from "@/components/seo/UpdatedBadge";
+import { ClubCrest } from "@/components/clubs/ClubCrest";
+import { clubBannerGradient } from "@/lib/club-crest";
+import { clubSummaryParagraph } from "@/lib/club-summary";
 
 interface Props {
   club: {
@@ -74,7 +77,13 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
           <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/60 to-background" />
         </div>
       ) : (
-        <div className="h-32" aria-hidden />
+        <div
+          className="relative h-56 w-full overflow-hidden md:h-72"
+          style={{ background: clubBannerGradient(club) }}
+          aria-hidden
+        >
+          <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/60 to-background" />
+        </div>
       )}
 
       <main className="relative z-10 mx-auto -mt-24 max-w-3xl px-6 pb-24 md:-mt-32">
@@ -86,7 +95,9 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
               className="h-20 w-20 rounded-2xl border border-gold/40 bg-background object-cover shadow-xl md:h-24 md:w-24"
             />
           ) : (
-            <div className="h-20 w-20 rounded-2xl border border-gold/40 bg-card md:h-24 md:w-24" />
+            <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl border border-gold/40 bg-background shadow-xl md:h-24 md:w-24">
+              <ClubCrest club={club} size={96} />
+            </div>
           )}
           <div className="min-w-0 pb-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.4em] text-gold">
@@ -103,8 +114,26 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
           </div>
         </div>
 
-        {club.description && (
+        {/* A public hub with no description shipped a page whose entire body was
+            a name and a member count -- thin content on the one surface that
+            exists to be indexed and quoted. The fallback states only facts
+            already on this page; it never invents history the club does not
+            have. */}
+        {club.description ? (
           <p className="mt-6 text-sm leading-relaxed text-mist md:text-base">{club.description}</p>
+        ) : (
+          <p className="mt-6 text-sm leading-relaxed text-mist md:text-base">
+            {clubSummaryParagraph({
+              name: club.name,
+              sport: club.sport,
+              city: club.city,
+              region: club.region,
+              member_count: club.member_count,
+              is_recruiting: club.is_recruiting,
+              sessionCount: sessions.length,
+              tournamentCount: tournaments.length,
+            })}
+          </p>
         )}
 
         <div className="mt-7 flex flex-wrap gap-3">

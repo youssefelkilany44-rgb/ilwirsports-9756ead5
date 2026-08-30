@@ -67,8 +67,10 @@ export const getClubPublicPreview = createServerFn({ method: "GET" })
   });
 
 const slugRe = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/;
+// `listing_kind` is projected because the CARD needs it, not just the filter: a
+// directory hub is owned by nobody, so it must not wear an OWNER badge.
 const CLUB_LIST_COLUMNS =
-  "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, featured, description, reliability_pct, sport:sports(id, slug, name)";
+  "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, featured, description, reliability_pct, listing_kind, sport:sports(id, slug, name)";
 
 export const createClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -323,7 +325,7 @@ export const listMyClubs = createServerFn({ method: "GET" })
       // Explore — no sport badge, and a state name where the browse rail showed
       // a city. Every field the card reads is projected here.
       .select(
-        "role, club:clubs(id, name, slug, logo_url, banner_url, region, city, member_count, is_recruiting, featured, reliability_pct, sport:sports(id, slug, name))",
+        "role, club:clubs(id, name, slug, logo_url, banner_url, region, city, member_count, is_recruiting, featured, reliability_pct, listing_kind, sport:sports(id, slug, name))",
       )
       .eq("user_id", userId);
     if (error) throw new Error(error.message);
