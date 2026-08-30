@@ -152,9 +152,24 @@ function TournamentDetail() {
   }
 
   async function handleGenerate() {
+    // The console only shows this while status is 'open', but a bracket can
+    // still hold played matches — a Finals seeded from a season close, or a
+    // tournament reopened by staff. Never erase results without asking.
+    const playedMatches = (matches ?? []).filter(
+      (m: any) => m.completed_at || m.home_score != null,
+    ).length;
+    if (playedMatches > 0) {
+      const ok = window.confirm(
+        `${playedMatches} match${playedMatches === 1 ? "" : "es"} already played. ` +
+          "Regenerating erases them and restarts the tournament. This cannot be undone. Continue?",
+      );
+      if (!ok) return;
+    }
     setBusy(true);
     try {
-      await generate({ data: { tournament_id: tournamentId } });
+      await generate({
+        data: { tournament_id: tournamentId, replace_completed: playedMatches > 0 },
+      });
       toast.success("Bracket generated");
       qc.invalidateQueries({ queryKey: ["t", tournamentId] });
       qc.invalidateQueries({ queryKey: ["t-matches", tournamentId] });

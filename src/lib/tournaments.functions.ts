@@ -155,12 +155,22 @@ function nextPow2(n: number) {
 
 export const generateBracket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ tournament_id: z.string().uuid() }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        tournament_id: z.string().uuid(),
+        // Generating deletes every match in the tournament. Once results
+        // exist that is destroying the competition, so it takes a second,
+        // deliberate answer.
+        replace_completed: z.boolean().default(false),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: t } = await supabase
       .from("tournaments")
-      .select("id, format, created_by, club_id")
+      .select("id, format, status, created_by, club_id")
       .eq("id", data.tournament_id)
       .single();
     if (!t) throw new Error("Tournament not found");
@@ -185,6 +195,26 @@ export const generateBracket = createServerFn({ method: "POST" })
       .eq("tournament_id", data.tournament_id)
       .order("seed", { ascending: true });
     if (!teams || teams.length < 2) throw new Error("Need at least 2 teams");
+
+    // This delete takes the whole bracket — scores, MVP votes and the
+    // next_match_id progression chain included. The console only offers the
+    // button while status is 'open', but the button is not the boundary: this
+    // is a POST server fn any host can call, and generateBracket itself sets
+    // the tournament live. Count what would be lost, here, on the server.
+    const { count: completedCount } = await supabase
+      .from("tournament_matches")
+      .select("id", { count: "exact", head: true })
+      .eq("tournament_id", data.tournament_id)
+      // A score entered but not yet marked complete is still a result someone
+      // played for, so count those too.
+      .or("completed_at.not.is.null,home_score.not.is.null");
+    const completed = completedCount ?? 0;
+    if (completed > 0 && !data.replace_completed) {
+      throw new Error(
+        `${completed} match${completed === 1 ? " has" : "es have"} already been played. ` +
+          "Regenerating the bracket would erase them and restart the tournament.",
+      );
+    }
 
     await supabase.from("tournament_matches").delete().eq("tournament_id", data.tournament_id);
 
@@ -259,7 +289,7 @@ export const generateBracket = createServerFn({ method: "POST" })
     }
 
     await supabase.from("tournaments").update({ status: "live" }).eq("id", data.tournament_id);
-    return { ok: true };
+    return { ok: true, replacedCompleted: completed };
   });
 
 export const updateMatchScore = createServerFn({ method: "POST" })
