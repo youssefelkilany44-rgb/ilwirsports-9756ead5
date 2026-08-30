@@ -21,7 +21,7 @@
  */
 import { localDateInTz } from "@/lib/prayer-reference";
 
-export const CLUB_TABS = ["mine", "explore"] as const;
+export const CLUB_TABS = ["mine", "explore", "hubs"] as const;
 export type ClubTab = (typeof CLUB_TABS)[number];
 
 /** Malaysia-first: the app's sessions are scheduled and read in KL time. */
@@ -32,15 +32,19 @@ export type ClubListingKind = "community" | "directory" | "all";
 /**
  * Which `listClubs` slice a segment reads. "mine" has its own server fn.
  *
- * Always "community": no segment of the tab reads the directory slice any more.
- * The ~113 seed rows are landing pages for well-known clubs that nobody runs on
- * ILWIR — no members, no sessions, nothing to join — so putting them in front of
- * a player looking for a game is showing them 113 dead ends. Their pages keep
- * serving at /clubs/$slug and stay in the sitemap for crawlers; they are simply
- * not part of in-app browse.
+ *   explore — community chapters a real person founded and runs
+ *   hubs    — the ~113 public directory rows
+ *
+ * The hubs slice was previously folded away on the reasoning that those rows
+ * were dead ends with nobody behind them. The owner has since settled what they
+ * actually are: public meeting hubs for well-known clubs, owned by nobody,
+ * open for anyone to join, share and organise in. That makes them a THIRD kind
+ * of thing, not a worse version of explore — which is exactly why merging them
+ * into one list read as a maze. They keep their own segment, their own
+ * heading, and their own empty state.
  */
-export function clubTabKind(_tab: ClubTab): ClubListingKind {
-  return "community";
+export function clubTabKind(tab: ClubTab): ClubListingKind {
+  return tab === "hubs" ? "directory" : "community";
 }
 
 export function isClubTab(value: unknown): value is ClubTab {

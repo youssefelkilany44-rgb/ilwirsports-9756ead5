@@ -3,7 +3,7 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Search, Crown, KeyRound, Compass } from "lucide-react";
+import { Plus, Search, Crown, KeyRound, Compass, Globe } from "lucide-react";
 import { FloatingActionButton } from "@/components/layout/FloatingActionButton";
 import { listClubs, listMyClubs } from "@/lib/clubs.functions";
 import { withAuthFallbackArray } from "@/lib/query-client";
@@ -60,9 +60,13 @@ export const Route = createFileRoute("/_tabs/clubs")({
   ),
 });
 
+// Crown = you hold a place here. Compass = go and find one. Globe = open to
+// everyone, belonging to no one. The `satisfies` is load-bearing: adding a
+// segment without an icon is a type error rather than a blank tab.
 const TAB_ICON = {
   mine: Crown,
   explore: Compass,
+  hubs: Globe,
 } as const satisfies Record<ClubTab, unknown>;
 
 function ClubsPage() {
@@ -136,11 +140,17 @@ function ClubsPage() {
         <div className="mt-5 h-px w-full bg-gradient-to-r from-transparent via-gold/30 to-transparent" />
       </section>
 
-      {/* Two questions, two answers: clubs you are in, and clubs you could
-          join. The tab used to ask one ("what clubs exist?") and answer it with
-          113 SEO landing pages nobody runs, which is why it read as a dead
-          directory. Those pages still serve at /clubs/$slug and stay in the
-          sitemap — they are just not browse results. */}
+      {/* Three questions, three answers — because there are genuinely three
+          kinds of club here and collapsing them is what made this read as a
+          maze:
+            Mine    — chapters you belong to
+            Explore — chapters a real person founded and runs
+            Hubs    — the ~113 public directory clubs: owned by nobody, open to
+                      anyone, one per well-known club in the country
+          Hubs briefly had no segment at all, on the theory they were dead ends.
+          They are not: they are public meeting points, and they are also the
+          SEO/GEO surface, so they must be reachable in-app as well as at
+          /clubs/$slug. */}
       <section className="mt-5 px-5">
         <div
           role="tablist"

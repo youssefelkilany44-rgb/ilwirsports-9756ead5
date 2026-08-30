@@ -19,25 +19,58 @@ function club(over: Partial<ClubCardData> = {}): ClubCardData {
 }
 
 describe("clubTabKind", () => {
-  it("never lets any segment read the directory slice", () => {
-    // The ~113 seed rows are landing pages for clubs nobody runs on ILWIR. They
-    // are not browse results at all any more, so no segment may resolve to them
-    // -- including a future one added without thinking about it.
-    for (const tab of CLUB_TABS) {
-      expect(clubTabKind(tab), tab).toBe("community");
-    }
+  it("keeps the public directory in its own segment, not mixed into explore", () => {
+    // The ~113 rows are public meeting hubs: owned by nobody, open to anyone.
+    // They are a third KIND of club, so they get a third segment. Folding them
+    // into explore is what made the tab read as a maze; hiding them entirely
+    // made the in-app half of the SEO surface unreachable.
+    expect(clubTabKind("hubs")).toBe("directory");
+  });
+
+  it("keeps founder-led chapters out of the directory slice", () => {
+    expect(clubTabKind("mine")).toBe("community");
+    expect(clubTabKind("explore")).toBe("community");
   });
 
   it("exposes exactly the segments the tab renders", () => {
-    expect([...CLUB_TABS]).toEqual(["mine", "explore"]);
+    expect([...CLUB_TABS]).toEqual(["mine", "explore", "hubs"]);
+  });
+
+  it("gives every segment its own slice — no two segments answer the same question", () => {
+    const seen = new Set(CLUB_TABS.map((tab) => `${tab}:${clubTabKind(tab)}`));
+    expect(seen.size).toBe(CLUB_TABS.length);
   });
 
   it("rejects anything that is not a segment", () => {
     expect(isClubTab("explore")).toBe(true);
-    expect(isClubTab("hubs")).toBe(false);
+    expect(isClubTab("hubs")).toBe(true);
     expect(isClubTab("directory")).toBe(false);
     expect(isClubTab(undefined)).toBe(false);
     expect(isClubTab(3)).toBe(false);
+  });
+});
+
+describe("every segment has copy in every language", () => {
+  it("defines tab, heading and empty-state keys for all three segments", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const src = readFileSync(
+      resolve(process.cwd(), "src/lib/i18n-domain-resources.ts"),
+      "utf8",
+    );
+    // 7 locales. A missing key renders the raw key on screen -- the exact bug
+    // that put "chats.filter.all" in front of users.
+    for (const tab of CLUB_TABS) {
+      for (const key of [
+        `clubs.tab.${tab}`,
+        `clubs.heading.${tab}`,
+        `clubs.empty.${tab}.title`,
+        `clubs.empty.${tab}.body`,
+      ]) {
+        const count = src.split(`"${key}"`).length - 1;
+        expect(count, `${key} defined in ${count} locales`).toBe(7);
+      }
+    }
   });
 });
 

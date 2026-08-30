@@ -27,7 +27,16 @@
 -- =============================================================================
 
 -- 1) Deuce format as a real enum (result-level snapshot).
-CREATE TYPE public.flex_deuce_format AS ENUM ('itf_standard', 'three_point', 'sudden_death');
+--
+-- Idempotent: the guard in section 4 previously rejected this file at the very
+-- end, AFTER these statements had already committed, so a re-run must not trip
+-- over its own first attempt.
+DO $$
+BEGIN
+  CREATE TYPE public.flex_deuce_format AS ENUM ('itf_standard', 'three_point', 'sudden_death');
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
 
 ALTER TABLE public.flex_match_results
   ADD COLUMN IF NOT EXISTS result_deuce_format public.flex_deuce_format,
@@ -35,12 +44,17 @@ ALTER TABLE public.flex_match_results
   ADD COLUMN IF NOT EXISTS super_tiebreak_points_b integer;
 
 -- Super-tiebreak points only make sense as a pair.
-ALTER TABLE public.flex_match_results
-  ADD CONSTRAINT chk_flex_stb_pair
-  CHECK (
-    (super_tiebreak_points_a IS NULL AND super_tiebreak_points_b IS NULL)
-    OR (super_tiebreak_points_a IS NOT NULL AND super_tiebreak_points_b IS NOT NULL)
-  );
+DO $$
+BEGIN
+  ALTER TABLE public.flex_match_results
+    ADD CONSTRAINT chk_flex_stb_pair
+    CHECK (
+      (super_tiebreak_points_a IS NULL AND super_tiebreak_points_b IS NULL)
+      OR (super_tiebreak_points_a IS NOT NULL AND super_tiebreak_points_b IS NOT NULL)
+    );
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END $$;
 
 -- 2) Honours XP reason (idempotent enum extension, repo convention).
 ALTER TYPE public.xp_reason ADD VALUE IF NOT EXISTS 'flex_honours';
@@ -210,13 +224,30 @@ REVOKE ALL ON FUNCTION public.confirm_flex_match_result(uuid, boolean, text) FRO
 GRANT EXECUTE ON FUNCTION public.confirm_flex_match_result(uuid, boolean, text) TO authenticated;
 
 -- 4) Static guard: keep the RPC wired to the existing apply-trigger contract.
+--
+-- The contract this asserts is "a confirmed result still fires
+-- flex_apply_confirmed_result". It originally named ONE trigger,
+-- trg_flex_standings_glicko_on_confirm — but migration 20260618020945 had
+-- already dropped that trigger by name and split it in two:
+--
+--   DROP TRIGGER IF EXISTS trg_flex_standings_glicko_on_confirm ...
+--   CREATE TRIGGER trg_flex_standings_glicko_on_confirm_update AFTER UPDATE ...
+--   CREATE TRIGGER trg_flex_standings_glicko_on_confirm_insert AFTER INSERT ...
+--
+-- So the guard demanded a trigger that a correctly-migrated database is
+-- guaranteed NOT to have, and this file could never apply anywhere. Accept
+-- either the pre-split name or its UPDATE successor, which is the one that
+-- carries the status-transition path the RPC depends on.
 DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger t
     JOIN pg_class c ON c.oid = t.tgrelid
     WHERE c.relname = 'flex_match_results'
-      AND t.tgname = 'trg_flex_standings_glicko_on_confirm'
+      AND t.tgname IN (
+        'trg_flex_standings_glicko_on_confirm',
+        'trg_flex_standings_glicko_on_confirm_update'
+      )
       AND NOT t.tgisinternal
   ) THEN
     RAISE EXCEPTION 'missing_trigger_trg_flex_standings_glicko_on_confirm';
