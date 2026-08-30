@@ -15,6 +15,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { startEntryCheckout, entryTag, ENTRY_TAG_TOURNAMENT } from "@/lib/entry-checkout.server";
 import { MANUAL_RAIL_CLOSED_MESSAGE } from "@/lib/leagues.functions";
+import { matchWhenText } from "@/lib/tournament-schedule";
 
 const PaymentMethod = z.enum(["free", "hitpay", "duitnow_receipt"]);
 
@@ -211,11 +212,29 @@ export const scheduleMatchAsSession = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: m, error: mErr } = await supabase
       .from("tournament_matches")
-      .select("id, tournament_id, session_id")
+      .select("id, tournament_id, session_id, scheduled_at")
       .eq("id", data.match_id)
       .single();
     if (mErr || !m) throw new Error("Match not found");
-    if (m.session_id) return { session_id: m.session_id };
+    if (m.session_id) {
+      // Already scheduled. Backfill the kick-off onto the MATCH if an earlier
+      // call left it only on the private session -- otherwise every match
+      // scheduled before this fix stays invisible to players forever.
+      if (!(m as any).scheduled_at) {
+        const { data: prev } = await supabase
+          .from("sessions")
+          .select("start_at")
+          .eq("id", m.session_id)
+          .maybeSingle();
+        if (prev?.start_at) {
+          await supabase
+            .from("tournament_matches")
+            .update({ scheduled_at: prev.start_at })
+            .eq("id", data.match_id);
+        }
+      }
+      return { session_id: m.session_id };
+    }
 
     const { data: t } = await supabase
       .from("tournaments")
@@ -240,7 +259,56 @@ export const scheduleMatchAsSession = createServerFn({ method: "POST" })
       .single();
     if (sErr || !s) throw new Error(sErr?.message ?? "Session create failed");
 
-    await supabase.from("tournament_matches").update({ session_id: s.id }).eq("id", data.match_id);
+    // The kick-off goes on the MATCH, not only on the session. The session is
+    // created `visibility: "private"`, so a player in the bracket cannot read it
+    // -- which is why every card said "Scheduled" with no time under it.
+    await supabase
+      .from("tournament_matches")
+      .update({ session_id: s.id, scheduled_at: data.starts_at })
+      .eq("id", data.match_id);
+
+    // Tell the two captains. Scheduling a match previously changed the data and
+    // told nobody: the organizer picked a time and the players found out only if
+    // they happened to reopen the bracket. Best-effort — a notification failure
+    // must never roll back a scheduling that already succeeded.
+    try {
+      const { data: sides } = await supabase
+        .from("tournament_matches")
+        .select("home_team_id, away_team_id")
+        .eq("id", data.match_id)
+        .maybeSingle();
+      const teamIds = [sides?.home_team_id, sides?.away_team_id].filter(Boolean) as string[];
+      if (teamIds.length > 0) {
+        const { data: teams } = await supabase
+          .from("tournament_teams")
+          .select("captain_id")
+          .in("id", teamIds);
+        const captains = Array.from(
+          new Set((teams ?? []).map((t: any) => t.captain_id).filter(Boolean) as string[]),
+        ).filter((id) => id !== userId);
+        if (captains.length > 0) {
+          const { notifyUsers } = await import("@/lib/notify.server");
+          await notifyUsers({
+            userIds: captains,
+            // host_updates, not sessions: "sessions" is a CRITICAL category that
+            // bypasses quiet hours, and announcing a fixture days out does not
+            // earn waking someone at 3am. This is the organizer telling players
+            // about something they are in, which is exactly host_updates.
+            category: "host_updates",
+            title: `${t.name} — your match is scheduled`,
+            body: matchWhenText({ scheduled_at: data.starts_at }, new Date()),
+            url: `/tournaments/${m.tournament_id}/matches/${data.match_id}`,
+            source: "tournaments.scheduleMatchAsSession",
+            event: "tournament_match_scheduled",
+            // Keyed on the TIME as well as the match, so a reschedule notifies
+            // again while a repeated save of the same time stays silent.
+            dedupeKey: `tournament_match_scheduled:${data.match_id}:${data.starts_at}`,
+          });
+        }
+      }
+    } catch (e) {
+      console.warn("[scheduleMatchAsSession] notify failed", (e as Error).message);
+    }
     return { session_id: s.id };
   });
 

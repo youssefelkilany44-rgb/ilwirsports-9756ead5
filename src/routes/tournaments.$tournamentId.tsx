@@ -90,7 +90,10 @@ function TournamentDetail() {
       const { data } = await supabase
         .from("tournament_matches")
         .select(
-          "id, tournament_id, round, bracket_slot, home_team_id, away_team_id, home_score, away_score, completed_at",
+          // scheduled_at: the kick-off. It existed on this table from the first
+          // migration and was never projected, so a bracket could not show a
+          // player when their own match is.
+          "id, tournament_id, round, bracket_slot, home_team_id, away_team_id, home_score, away_score, completed_at, scheduled_at",
         )
         .eq("tournament_id", tournamentId)
         .order("round");

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { matchWhenText } from "@/lib/tournament-schedule";
 import { ArrowLeft, Loader2, Minus, Plus, Trophy, Check } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,7 +41,7 @@ function MatchPage() {
       const { data } = await supabase
         .from("tournament_matches")
         .select(
-          "id, tournament_id, round, home_team_id, away_team_id, home_score, away_score, completed_at, mvp_user_id, home_club, away_club",
+          "id, tournament_id, round, home_team_id, away_team_id, home_score, away_score, completed_at, scheduled_at, mvp_user_id, home_club, away_club",
         )
         .eq("id", matchId)
         .single();
@@ -158,7 +159,17 @@ function MatchPage() {
     <div className="min-h-screen pb-24">
       <div className="px-4 pt-6 flex items-center gap-3">
         <BackButton fallbackTo="/compete" />
-        <h1 className="text-xl font-semibold">Round {match.round}</h1>
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold">Round {match.round}</h1>
+          {/* The kick-off. The page named the round and the two teams and never
+              once said when the match was -- the organizer's time lived only on
+              a private session nobody in the bracket could read. */}
+          {!done ? (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {matchWhenText(match, new Date())}
+            </p>
+          ) : null}
+        </div>
         {done && (
           <span className="ml-auto text-[10px] uppercase tracking-wider px-2 py-1 rounded-full bg-primary/10 text-primary">
             Final

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { matchWhenText } from "@/lib/tournament-schedule";
 
 export type MatchRow = {
   id: string;
@@ -10,6 +11,7 @@ export type MatchRow = {
   home_score: number | null;
   away_score: number | null;
   completed_at: string | null;
+  scheduled_at?: string | null;
 };
 
 export function MatchCard({
@@ -42,8 +44,10 @@ export function MatchCard({
         </span>
         <span className="tabular-nums text-foreground">{match.away_score ?? "-"}</span>
       </div>
+      {/* Was the literal string "Scheduled" on every card -- including matches
+          nobody had scheduled, and never with a time. */}
       <div className="mt-2 text-[10px] uppercase tracking-wider text-muted-foreground">
-        {done ? "Final" : "Scheduled"}
+        {matchWhenText(match, new Date())}
       </div>
     </Link>
   );
