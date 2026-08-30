@@ -18,6 +18,7 @@ import { MatchdaySquadSheet } from "@/components/leagues/MatchdaySquadSheet";
 import { SquadLockChip, useSquadLock } from "@/components/leagues/SquadLockChip";
 import { ScoreSheet } from "@/components/leagues/ScoreSheet";
 import { MvpVote } from "@/components/leagues/MvpVote";
+import { PostponeRequest } from "@/components/leagues/PostponeRequest";
 
 export const Route = createFileRoute("/leagues_/$leagueId/team/$teamId")({
   head: () => ({ meta: [{ title: "Team HQ — ILWIR" }] }),
@@ -35,6 +36,9 @@ type Fixture = {
   away_squad_locked_at: string | null;
   home: { name: string } | null;
   away: { name: string } | null;
+  postpone_requested_at: string | null;
+  postpone_reason: string | null;
+  postpone_decision: string | null;
 };
 
 function TeamHq() {
@@ -70,7 +74,7 @@ function TeamHq() {
       const { data } = await (supabase as any)
         .from("league_fixtures")
         .select(
-          "id, round, status, scheduled_at, home_team_id, away_team_id, home_squad_locked_at, away_squad_locked_at, home:home_team_id(name), away:away_team_id(name)",
+          "id, round, status, scheduled_at, home_team_id, away_team_id, home_squad_locked_at, away_squad_locked_at, postpone_requested_at, postpone_reason, postpone_decision, home:home_team_id(name), away:away_team_id(name)",
         )
         .eq("season_id", team!.season_id)
         .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
@@ -230,6 +234,19 @@ function TeamHq() {
                 />
               ))}
             </div>
+
+            {selected && (
+              <PostponeRequest
+                key={`pp-${selected.id}`}
+                fixtureId={selected.id}
+                fixtureStatus={selected.status}
+                requestedAt={selected.postpone_requested_at}
+                reason={selected.postpone_reason}
+                decision={selected.postpone_decision}
+                canRequest={team.captain_user_id === uid}
+                canDecide={false}
+              />
+            )}
 
             {selected && (
               <MatchdaySquadSheet

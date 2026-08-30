@@ -39,6 +39,7 @@ import { useUserId } from "@/hooks/use-user-id";
 import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
 import { ScoreSheet } from "@/components/leagues/ScoreSheet";
+import { PostponeRequest } from "@/components/leagues/PostponeRequest";
 
 export const Route = createFileRoute("/leagues/$leagueId/console")({
   head: () => ({ meta: [{ title: "League Console — ILWIR" }] }),
@@ -464,7 +465,7 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
       const { data } = await supabase
         .from("league_fixtures")
         .select(
-          "id, round, status, home_score, away_score, session_id, scheduled_at, home_team_id, away_team_id, home:home_team_id(name), away:away_team_id(name)",
+          "id, round, status, home_score, away_score, session_id, scheduled_at, home_team_id, away_team_id, postpone_requested_at, postpone_reason, postpone_decision, home:home_team_id(name), away:away_team_id(name)",
         )
         .eq("season_id", seasonId)
         .order("round", { ascending: true });
@@ -603,6 +604,19 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
             </button>
           </div>
         </div>
+        {(f.postpone_requested_at || f.status === "postponed" || f.status === "void") && (
+          <div className="mt-3">
+            <PostponeRequest
+              fixtureId={f.id}
+              fixtureStatus={f.status}
+              requestedAt={f.postpone_requested_at}
+              reason={f.postpone_reason}
+              decision={f.postpone_decision}
+              canRequest={false}
+              canDecide
+            />
+          </div>
+        )}
         {sheetFor === f.id && (
           <div className="mt-3 border-t border-border/60 pt-3">
             <ScoreSheet
