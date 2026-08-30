@@ -12,7 +12,7 @@ import { seasonFinalsPath } from "@/lib/flex-links";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 import { notifyClubCompetitionPublished } from "./tournaments.functions";
-import { assertCanOrganize } from "@/lib/organizer-capability";
+import { assertCanOrganize, loadCanOrganize } from "@/lib/organizer-capability";
 import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 
 /**
@@ -102,22 +102,117 @@ export const createLeague = createServerFn({ method: "POST" })
         description: data.description ?? null,
         club_id: data.club_id ?? null,
         organizer_id: userId,
+        // The leagues UPDATE policy is `organizer_user_id = auth.uid()`. This
+        // door only ever set organizer_id, so a league created here could not
+        // be edited by the person who created it.
+        organizer_user_id: userId,
         sport_config: cfg,
         status: "draft",
       })
       .select("id, slug")
       .single();
     if (error) throw new Error(error.message);
-    if (data.club_id && row?.id) {
+    // No club fanout here. A league is created as a draft, and the leagues
+    // SELECT policy is `review_status = 'approved' AND status <> 'draft'` —
+    // announcing it now sends every club member to a page RLS hides from them.
+    // publishLeague() sends the announcement, at the moment it becomes true.
+    return row;
+  });
+
+// ─── publishLeague ──────────────────────────────────────────────────────────
+/**
+ * Draft → open, and back.
+ *
+ * Every league is born `draft`, and the SELECT policy on `leagues` is
+ * `review_status = 'approved' AND status <> 'draft'`. Until this runs, the
+ * league is readable by its organizer and by admins, and by nobody else — the
+ * organizer had no control anywhere outside the admin screen, so a league
+ * someone created stayed invisible forever with nothing telling them why.
+ *
+ * Publishing is also what the DB has always been waiting for:
+ * `trg_leagues_publish_notify` fires the club fanout on draft → open.
+ */
+export const publishLeague = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        league_id: z.string().uuid(),
+        publish: z.boolean().default(true),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: league, error: readErr } = await supabaseAdmin
+      .from("leagues")
+      .select("id, name, status, review_status, club_id, organizer_id, organizer_user_id")
+      .eq("id", data.league_id)
+      .maybeSingle();
+    if (readErr || !league) throw new Error("League not found");
+
+    const row = league as any;
+    const gate = await loadCanOrganize(supabase, supabaseAdmin, userId);
+    const isOwner = row.organizer_id === userId || row.organizer_user_id === userId;
+    if (!isOwner && !gate.isAdmin) throw new Error("Forbidden");
+
+    // A pending league that published itself would defeat the review queue.
+    if (data.publish && row.review_status !== "approved" && !gate.isAdmin) {
+      throw new Error(
+        "This league is still under review. You can publish it once ILWIR approves it.",
+      );
+    }
+
+    if (data.publish) {
+      // Only a draft is publishable. `active` and `completed` are past this.
+      if (row.status !== "draft") {
+        return { ok: true, status: row.status as string, changed: false };
+      }
+    } else if (row.status !== "open") {
+      // Unpublishing a league that has already kicked off would strand its
+      // teams on a page they can no longer read.
+      throw new Error(
+        row.status === "draft"
+          ? "This league is already a draft."
+          : "This league has already started — it can no longer be unpublished.",
+      );
+    }
+
+    const nextStatus = data.publish ? "open" : "draft";
+    const { error } = await supabaseAdmin
+      .from("leagues")
+      .update({ status: nextStatus })
+      .eq("id", data.league_id);
+    if (error) throw new Error(error.message);
+
+    // The club hears about it now — when the page it links to actually opens.
+    if (data.publish && row.club_id) {
       await notifyClubCompetitionPublished(supabase, {
-        clubId: data.club_id,
+        clubId: row.club_id as string,
         organizerId: userId,
-        compName: data.name,
+        compName: row.name as string,
         compKind: "league",
-        link: `/leagues/${row.id}`,
+        link: `/leagues/${data.league_id}`,
       });
     }
-    return row;
+
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: userId,
+        action: data.publish ? "league.published" : "league.unpublished",
+        targetTable: "leagues",
+        targetId: data.league_id,
+        before: { status: row.status },
+        after: { status: nextStatus },
+      });
+    } catch {
+      /* audit is best-effort; never block the publish */
+    }
+
+    return { ok: true, status: nextStatus, changed: true };
   });
 
 // ─── createSeason ───────────────────────────────────────────────────────────

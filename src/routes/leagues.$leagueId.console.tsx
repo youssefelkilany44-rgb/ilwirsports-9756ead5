@@ -18,6 +18,8 @@ import {
   ExternalLink,
   AlertTriangle,
   Gavel,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { toast } from "sonner";
@@ -30,6 +32,7 @@ import {
   enterResult,
   scheduleFixtureAsSession,
   closeLeagueSeason,
+  publishLeague,
 } from "@/lib/leagues.functions";
 import { organizerResolveDispute } from "@/lib/flex-leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
@@ -57,7 +60,7 @@ function Console() {
       const { data } = await supabase
         .from("leagues")
         .select(
-          "id, name, sport, organizer_id, review_status, review_note, league_seasons(id, name, status, entry_fee_cents, max_teams)",
+          "id, name, sport, status, organizer_id, organizer_user_id, review_status, review_note, league_seasons(id, name, status, entry_fee_cents, max_teams)",
         )
         .eq("id", leagueId)
         .single();
@@ -79,6 +82,7 @@ function Console() {
   const [playoffTopN, setPlayoffTopN] = useState(8);
   const createSeasonFn = useServerFn(createSeason);
   const closeSeasonFn = useServerFn(closeLeagueSeason);
+  const publishFn = useServerFn(publishLeague);
 
   if (!uid) {
     return (
@@ -96,7 +100,7 @@ function Console() {
       </div>
     );
   }
-  if (league.organizer_id !== uid) {
+  if (league.organizer_id !== uid && (league as any).organizer_user_id !== uid) {
     return <div className="p-8 text-center text-muted-foreground">Organizers only.</div>;
   }
   const seasons = (league.league_seasons ?? []) as Array<{
@@ -129,6 +133,21 @@ function Console() {
           : `Season closed · ${res.seeded} teams seeded`,
       );
       navigate({ to: "/tournaments/$tournamentId", params: { tournamentId: res.tournamentId } });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function togglePublish(publish: boolean) {
+    if (!publish && !window.confirm(`Take "${league?.name ?? "this league"}" back to draft? Nobody but you will be able to see it.`))
+      return;
+    setBusy(true);
+    try {
+      await publishFn({ data: { league_id: leagueId, publish } });
+      qc.invalidateQueries({ queryKey: ["league-console", leagueId] });
+      toast.success(publish ? "League published — it's live in Compete now" : "Back to draft");
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -183,6 +202,52 @@ function Console() {
           reviewNote={(league as any).review_note}
           invalidateKey={["league-console", leagueId]}
         />
+      </div>
+
+      {/* Draft leagues are hidden from everyone but their organizer, and there
+          was no control anywhere that said so. */}
+      <div className="px-4 mt-4">
+        {(league as any).status === "draft" ? (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
+            <div className="flex items-start gap-3">
+              <EyeOff className="size-4 text-amber-400 mt-0.5 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-amber-200">This league is a draft</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Nobody but you can see it yet. Publish it to put it in Compete, open registration,
+                  and tell your club.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={busy || (league as any).review_status !== "approved"}
+              onClick={() => togglePublish(true)}
+              className="mt-3 w-full rounded-xl bg-primary text-primary-foreground text-sm font-medium py-2.5 disabled:opacity-50"
+            >
+              {(league as any).review_status !== "approved"
+                ? "Waiting on ILWIR review"
+                : "Publish league"}
+            </button>
+          </div>
+        ) : (league as any).status === "open" ? (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/60 bg-card/40 px-4 py-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <Eye className="size-4 text-emerald-glow shrink-0" />
+              <p className="text-xs text-muted-foreground truncate">
+                Published — visible in Compete
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => togglePublish(false)}
+              className="text-xs text-muted-foreground underline underline-offset-4 disabled:opacity-50 shrink-0"
+            >
+              Unpublish
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {/* Seasons */}
