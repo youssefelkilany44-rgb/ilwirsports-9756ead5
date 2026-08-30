@@ -1350,18 +1350,36 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
 
     const now = new Date().toISOString();
     const patch = isA ? { side_a_scanned_at: now } : { side_b_scanned_at: now };
-    const { error: pErr } = await supabase
+    // Read the row back FROM THE WRITE, not from the snapshot taken above.
+    //
+    // Both players stand at the same court and scan within seconds of each
+    // other, so the two calls routinely overlap: each one loaded `m` before the
+    // other's UPDATE committed, and each therefore saw the opponent's
+    // scanned_at as null. Deciding from `m` meant both sides computed
+    // bothScanned = false, the match never flipped to "attended", no
+    // flex_match_attendance rows were written, and neither player could repair
+    // it — the `already_scanned` short-circuit above returns early on a retry.
+    // The mutual-scan case, which is the whole point of the feature, was the
+    // case most likely to break.
+    //
+    // Postgres serialises the two UPDATEs, so whichever commits second sees the
+    // first player's column and flips the match. The work below is idempotent
+    // (status set to the same value; attendance upserted on match_id,user_id),
+    // so a rare double-fire is harmless.
+    const { data: after, error: pErr } = await supabase
       .from("flex_matches")
       .update(patch)
-      .eq("id", data.match_id);
+      .eq("id", data.match_id)
+      .select("side_a_scanned_at, side_b_scanned_at")
+      .single();
     if (pErr) {
       await writeAudit(mySide, `update_error:${pErr.message}`);
       throw new Error(pErr.message);
     }
     await writeAudit(mySide, "scan_recorded");
 
-    const newA = isA ? now : (m.side_a_scanned_at ?? null);
-    const newB = isB ? now : (m.side_b_scanned_at ?? null);
+    const newA = (after as any)?.side_a_scanned_at ?? (isA ? now : (m.side_a_scanned_at ?? null));
+    const newB = (after as any)?.side_b_scanned_at ?? (isB ? now : (m.side_b_scanned_at ?? null));
     const bothScanned = !!(newA && newB);
 
     if (bothScanned) {
