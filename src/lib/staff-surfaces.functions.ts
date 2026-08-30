@@ -9,22 +9,34 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { derivePermissions, type StaffPermissions } from "@/lib/staff-lens.functions";
+import {
+  derivePermissions,
+  EXTRA_STAFF_ROLES,
+  type StaffPermissions,
+} from "@/lib/staff-lens.functions";
 
 async function getRoles(supabase: any, userId: string) {
-  const [a, m] = await Promise.all([
+  // The same four questions getMyStaffStatus asks. Asking only two here is
+  // what made a store_manager or tournament_manager a member of the public on
+  // every Staff Lens chip.
+  const [a, m, ...extra] = await Promise.all([
     supabase.rpc("has_role", { _user_id: userId, _role: "admin" }),
     supabase.rpc("has_role", { _user_id: userId, _role: "moderator" }),
+    ...EXTRA_STAFF_ROLES.map((role) => supabase.rpc("has_role", { _user_id: userId, _role: role })),
   ]);
+  const extraRoles = EXTRA_STAFF_ROLES.filter(
+    (_role, i) => !extra[i]?.error && extra[i]?.data === true,
+  );
   return {
-    isAdmin: !a.error && a.data === true,
+    isAdmin: (!a.error && a.data === true) || extraRoles.includes("super_admin"),
     isModerator: !m.error && m.data === true,
+    extraRoles,
   };
 }
 
 async function isStaff(supabase: any, userId: string): Promise<boolean> {
-  const { isAdmin, isModerator } = await getRoles(supabase, userId);
-  return isAdmin || isModerator;
+  const { isAdmin, isModerator, extraRoles } = await getRoles(supabase, userId);
+  return isAdmin || isModerator || extraRoles.length > 0;
 }
 
 /**
@@ -33,8 +45,8 @@ async function isStaff(supabase: any, userId: string): Promise<boolean> {
  * surfaced to the client toast.
  */
 async function assertPermission(supabase: any, userId: string, required: keyof StaffPermissions) {
-  const { isAdmin, isModerator } = await getRoles(supabase, userId);
-  const perms = derivePermissions(isAdmin, isModerator);
+  const { isAdmin, isModerator, extraRoles } = await getRoles(supabase, userId);
+  const perms = derivePermissions(isAdmin, isModerator, extraRoles);
   if (!perms[required]) {
     throw new Error("Your staff role can't do this — ask an admin");
   }
