@@ -219,3 +219,22 @@ export function clubRoleLabel(role: string | null | undefined): string | null {
       return null;
   }
 }
+
+/**
+ * Does this membership belong in the "Mine" segment?
+ *
+ * One case is excluded, and only one: the automatic 'owner' membership on a
+ * DIRECTORY hub. `trg_clubs_after_insert` writes the creator an owner row for
+ * every club, so seeding the ~113 hubs put all of them into their creator's
+ * "Mine" tagged OWNER — clubs he had never joined.
+ *
+ * A hub someone genuinely joined arrives with role 'member' and stays: a public
+ * meeting hub is joinable by anyone, and dropping every hub would have broken
+ * that while looking like it fixed something.
+ */
+export function belongsInMyClubs(membership: {
+  role?: string | null;
+  listing_kind?: string | null;
+}): boolean {
+  return !(isDirectoryHub(membership) && membership.role === "owner");
+}

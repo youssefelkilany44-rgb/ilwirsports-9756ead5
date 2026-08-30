@@ -321,23 +321,29 @@ function ClubsPage() {
               {t("clubs.empty." + tab + ".title")}
             </p>
             <p className="mt-1.5 text-xs text-mist">{t("clubs.empty." + tab + ".body")}</p>
-            {/* An empty state that only apologises is a dead end. Both empty
-                rails hand the user the next move. */}
-            {tab === "mine" ? (
-              <button
-                onClick={() => setTab("explore")}
-                className="mt-4 inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
-              >
-                {t("clubs.exploreCta")}
-              </button>
-            ) : (
+            {/* An empty state that only apologises is a dead end -- and "Mine
+                is empty, go to Explore" was a dead end of a worse kind, because
+                migration 20260828140000 backfilled every existing club to
+                'directory'. Until a real person founds a chapter, Explore is
+                empty too, so the one button on the empty screen led to another
+                empty screen. Hubs always has ~113 rows, so it is the move that
+                can never fail; founding a club is offered alongside it. */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              {tab !== "hubs" ? (
+                <button
+                  onClick={() => setTab("hubs")}
+                  className="inline-flex min-h-9 items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+                >
+                  {t("clubs.hubsCta")}
+                </button>
+              ) : null}
               <Link
                 to="/clubs/new"
-                className="mt-4 inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-gold"
+                className="inline-flex min-h-9 items-center rounded-full border border-emerald-core/40 bg-emerald-core/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-emerald-glow"
               >
                 {t("clubs.found")}
               </Link>
-            )}
+            </div>
           </div>
         ) : (
           <ul className="divide-y divide-gold/10 overflow-hidden rounded-2xl border border-gold/15 bg-card/40">

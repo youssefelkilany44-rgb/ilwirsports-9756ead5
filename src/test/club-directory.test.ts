@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CLUB_TABS,
+  belongsInMyClubs,
   clubRoleLabel,
   isDirectoryHub,
   cityFilters,
@@ -298,5 +299,58 @@ describe("both club lists project what the card reads", () => {
     const selects = src.match(/listing_kind/g) ?? [];
     expect(selects.length).toBeGreaterThanOrEqual(2);
     expect(src).toContain("reliability_pct, listing_kind, sport:sports");
+  });
+});
+
+describe("belongsInMyClubs", () => {
+  it("drops the automatic owner membership the seed created on every hub", () => {
+    // ~113 of these. They are why the tab opened on "MINE 112", all OWNER.
+    expect(belongsInMyClubs({ role: "owner", listing_kind: "directory" })).toBe(false);
+    expect(belongsInMyClubs({ role: "owner", listing_kind: null })).toBe(false);
+  });
+
+  it("KEEPS a hub someone actually joined", () => {
+    // A public meeting hub is joinable by anyone. Dropping every hub would have
+    // broken joining while looking like it fixed the badge.
+    expect(belongsInMyClubs({ role: "member", listing_kind: "directory" })).toBe(true);
+    expect(belongsInMyClubs({ role: "admin", listing_kind: "directory" })).toBe(true);
+  });
+
+  it("never touches a real community club", () => {
+    for (const role of ["owner", "admin", "member"]) {
+      expect(belongsInMyClubs({ role, listing_kind: "community" })).toBe(true);
+    }
+  });
+
+  it("keeps a membership with no role rather than guessing", () => {
+    expect(belongsInMyClubs({ listing_kind: "directory" })).toBe(true);
+  });
+});
+
+describe("my-clubs list applies that rule server-side", () => {
+  it("routes listMyClubs rows through belongsInMyClubs", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const src = readFileSync(resolve(process.cwd(), "src/lib/clubs.functions.ts"), "utf8");
+    expect(src).toContain("belongsInMyClubs({ role: m.role");
+  });
+});
+
+describe("the empty state is never a dead end", () => {
+  it("offers hubs, which always has rows, instead of chaining into an empty Explore", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const src = readFileSync(resolve(process.cwd(), "src/routes/_tabs.clubs.tsx"), "utf8");
+    expect(src).toContain('setTab("hubs")');
+    // Migration 20260828140000 backfilled every existing club to 'directory',
+    // so "go to Explore" led to a second empty screen.
+    expect(src).not.toContain('setTab("explore")');
+  });
+
+  it("has the hubs CTA in every language", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const src = readFileSync(resolve(process.cwd(), "src/lib/i18n-domain-resources.ts"), "utf8");
+    expect(src.split('"clubs.hubsCta"').length - 1).toBe(7);
   });
 });

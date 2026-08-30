@@ -96,3 +96,41 @@ describe("a public club page always has a body", () => {
     expect(idx).toBeGreaterThan(src.indexOf("summary ||"));
   });
 });
+
+describe("joining a public hub does not page its seeder", () => {
+  it("skips the owner/admin notification on a directory hub", () => {
+    const src = read("src/lib/clubs.functions.ts");
+    // Every hub's owner_id is the person who seeded all ~113 pages. Without
+    // this, each stranger joining any hub pushes him "tap to welcome them".
+    expect(src).toContain('.select("name, owner_id, listing_kind")');
+    expect(src).toMatch(/if \(isHub\) return \{ ok: true \};/);
+  });
+
+  it("still notifies a real club's captain", () => {
+    const src = read("src/lib/clubs.functions.ts");
+    expect(src).toContain("club_member_joined");
+  });
+});
+
+describe("the club directory is fully reachable", () => {
+  const src = read("src/lib/clubs.functions.ts");
+
+  it("does not cap the ~113 hubs below their own size", () => {
+    // A shared .limit(60) made 53 hubs unreachable, and the city/sport filter
+    // pills are derived from the rows that came back -- so whole cities
+    // vanished with no control left that could reach them.
+    expect(src).toContain('const limit = kind === "directory" ? 200 : 60;');
+    expect(src).toContain(".limit(limit)");
+  });
+
+  it("keeps the migration-absent fallback off the column it is recovering from", () => {
+    // CLUB_LIST_COLUMNS now contains `listing_kind`. Reusing it in the 42703
+    // handler would make the fallback fail with the same 42703.
+    expect(src).toContain(".select(CLUB_LIST_COLUMNS_PRE_LISTING_KIND)");
+    // Check the constant's own string literal, not a window of source after it:
+    // CLUB_LIST_COLUMNS sits right below and legitimately contains the column.
+    const pre = src.match(/CLUB_LIST_COLUMNS_PRE_LISTING_KIND\s*=\s*\n?\s*"([^"]+)"/)?.[1] ?? "";
+    expect(pre, "the fallback column list was not found").not.toBe("");
+    expect(pre.split(",").map((c) => c.trim())).not.toContain("listing_kind");
+  });
+});

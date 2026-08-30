@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { belongsInMyClubs } from "@/lib/club-directory";
 
 /**
  * Unauthenticated public preview for a club. Returns name, description, logo
@@ -67,8 +68,17 @@ export const getClubPublicPreview = createServerFn({ method: "GET" })
   });
 
 const slugRe = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])?$/;
+// The column list the browse rails read.
+//
 // `listing_kind` is projected because the CARD needs it, not just the filter: a
 // directory hub is owned by nobody, so it must not wear an OWNER badge.
+//
+// The PRE_LISTING_KIND twin exists for exactly one caller: the 42703 fallback,
+// which runs when `listing_kind` does not exist. Selecting the missing column
+// there would make the fallback fail with the same error it exists to survive.
+const CLUB_LIST_COLUMNS_PRE_LISTING_KIND =
+  "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, featured, description, reliability_pct, sport:sports(id, slug, name)";
+
 const CLUB_LIST_COLUMNS =
   "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, featured, description, reliability_pct, listing_kind, sport:sports(id, slug, name)";
 
@@ -145,11 +155,20 @@ export const joinClub = createServerFn({ method: "POST" })
 
     // Notify owner + admins of the new member (push + email fallback).
     try {
-      const { data: club } = await supabaseAdmin
-        .from("clubs")
-        .select("name, owner_id")
+      // Cast: the generated types are produced from a schema snapshot that
+      // predates migration 20260828140000, so `listing_kind` is not in them yet
+      // and the whole select resolves to SelectQueryError. Same cast the browse
+      // filters above already use.
+      const { data: club } = await (supabaseAdmin.from("clubs") as any)
+        .select("name, owner_id, listing_kind")
         .eq("id", data.clubId)
         .maybeSingle();
+      // A directory hub is nobody's club. Notifying its owner_id on every join
+      // would push "someone joined, tap to welcome them" to the person who
+      // merely seeded ~113 public pages -- for every stranger joining any of
+      // them, forever, with no action he could take. There is no one to tell.
+      const isHub = (((club as any)?.listing_kind ?? "directory") as string) !== "community";
+      if (isHub) return { ok: true };
       const { data: admins } = await supabaseAdmin
         .from("club_members")
         .select("user_id, role")
@@ -329,8 +348,28 @@ export const listMyClubs = createServerFn({ method: "GET" })
       )
       .eq("user_id", userId);
     if (error) throw new Error(error.message);
+    // "Mine" means the communities you are part of. The owner saw ~113 clubs
+    // here he had never joined: he created the seed rows, and
+    // `trg_clubs_after_insert` writes the creator a `club_members` row with
+    // role 'owner' for every club.
+    //
+    // So drop exactly that -- an 'owner' membership on a DIRECTORY hub -- and
+    // nothing else. A hub you genuinely joined arrives with role 'member' and
+    // stays in Mine, which is the whole point of a public meeting hub: anyone
+    // can join it. Filtering all hubs out would have quietly broken that.
+    //
+    // Fixing it in the DATA is not available: `clubs.owner_id` is
+    // `not null references auth.users(id)`, so a hub cannot be owned by nobody,
+    // and `is_club_admin` authorises on it.
+    //
+    // NULL counts as a hub, matching `isDirectoryHub` and the server-side
+    // filter in listClubs: every row written before migration 20260828140000
+    // is a seed hub.
     const rows = (mems ?? [])
       .filter((m) => m.club)
+      .filter((m) =>
+        belongsInMyClubs({ role: m.role, listing_kind: (m.club as any).listing_kind }),
+      )
       .map((m) => ({ ...(m.club as object), role: m.role })) as any[];
     return attachNextSession(supabase, await attachDivisions(supabase, rows));
   });
@@ -390,9 +429,19 @@ export const listClubs = createServerFn({ method: "GET" })
     if (data.region) q = q.eq("region", data.region);
     if (data.city) q = q.ilike("city", data.city);
 
+    // The directory is a bounded catalogue of ~113 seeded hubs; the browse rail
+    // is an open-ended list people keep adding to. One shared `.limit(60)`
+    // silently made 53 hubs unreachable -- and because the city and sport
+    // filter pills are derived from the rows that came back, whole cities
+    // disappeared with no control left that could reach them. The count line
+    // read "60 LISTED" while the database held 113.
+    //
+    // If the directory ever grows past this cap, the answer is paging, not a
+    // bigger number: raising it again would hide the problem for another year.
+    const limit = kind === "directory" ? 200 : 60;
     const { data: rows, error } = await q
       .order("member_count", { ascending: false })
-      .limit(60);
+      .limit(limit);
     if (error) {
       // Before the migration lands, `listing_kind` does not exist and the whole
       // query is rejected (42703). Fall back to an unfiltered browse rather
@@ -400,7 +449,10 @@ export const listClubs = createServerFn({ method: "GET" })
       if ((error as any).code === "42703") {
         const { data: fallback } = await supabase
           .from("clubs")
-          .select(CLUB_LIST_COLUMNS)
+          // NOT CLUB_LIST_COLUMNS: that list now contains `listing_kind`, which is
+          // the very column whose absence sent us here. Reusing it would make
+          // the fallback fail with the same 42703 it exists to survive.
+          .select(CLUB_LIST_COLUMNS_PRE_LISTING_KIND)
           .eq("is_public", true)
           .eq("suspended", false)
           .order("member_count", { ascending: false })
