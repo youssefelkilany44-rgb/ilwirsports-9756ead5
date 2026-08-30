@@ -224,3 +224,21 @@ describe("the console mounts it", () => {
     expect(console_).toContain("session_id, scheduled_at, home_team_id, away_team_id,");
   });
 });
+
+describe("the season scorers reach a screen", () => {
+  const page = read("src/routes/leagues.$leagueId.tsx");
+
+  it("Scorers is a tab on the league page, not an unreachable server fn", () => {
+    expect(page).toContain('["scorers", "Scorers"]');
+    expect(page).toContain("<ScorersTab");
+    expect(page).toContain("getSeasonScorers");
+  });
+
+  it("says what to do when nothing has been recorded yet", () => {
+    expect(page).toContain("No score sheets recorded yet");
+  });
+
+  it("declares how the ranking works rather than leaving it to guesswork", () => {
+    expect(page).toContain("Ranked by goals, then assists");
+  });
+});

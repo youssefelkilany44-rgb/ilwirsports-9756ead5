@@ -20,6 +20,8 @@ import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
+import { getSeasonScorers } from "@/lib/league-match-events.functions";
+import { playerLineLabel } from "@/lib/league-match-events";
 import { useMembership } from "@/hooks/use-membership";
 import { StandingsRankUp } from "@/components/leagues/StandingsRankUp";
 import { FlexLeagueShell } from "@/components/leagues/flex/FlexLeagueShell";
@@ -40,7 +42,7 @@ export const Route = createFileRoute("/leagues/$leagueId")({
   component: LeagueDetail,
 });
 
-type Tab = "overview" | "standings" | "fixtures" | "teams";
+type Tab = "overview" | "standings" | "fixtures" | "teams" | "scorers";
 
 type SeasonSummary = {
   id: string;
@@ -257,6 +259,7 @@ function LeagueDetail() {
               ["standings", "Honours"],
               ["fixtures", "Fixtures"],
               ["teams", "Teams"],
+              ["scorers", "Scorers"],
             ] as [Tab, string][]
           ).map(([k, l]) => (
             <button
@@ -305,6 +308,7 @@ function LeagueDetail() {
       {tab === "teams" && activeSeasonId && (
         <TeamsTab seasonId={activeSeasonId} leagueId={leagueId} />
       )}
+      {tab === "scorers" && activeSeasonId && <ScorersTab seasonId={activeSeasonId} />}
 
       {scoringOpen && (
         <ScoringSheet cfg={cfg} sport={league.sport} onClose={() => setScoringOpen(false)} />
@@ -787,6 +791,56 @@ function TeamsTab({ seasonId, leagueId }: { seasonId: string; leagueId: string }
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Season scorers — the golden boot, the assists chart, the discipline table.
+ * A league could not answer any of these until league_match_events existed
+ * (migration 20260831060000), because a fixture stored two integers and
+ * nothing about who put them there.
+ */
+function ScorersTab({ seasonId }: { seasonId: string }) {
+  const scorersFn = useServerFn(getSeasonScorers);
+  const { data, isLoading } = useQuery({
+    queryKey: ["league-scorers", seasonId],
+    queryFn: () => scorersFn({ data: { season_id: seasonId, limit: 25 } }),
+  });
+
+  if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
+  const scorers = data?.scorers ?? [];
+  if (scorers.length === 0)
+    return (
+      <div className="px-4 mt-6">
+        <div className="rounded-2xl border border-border bg-card/40 p-6 text-center text-sm text-muted-foreground">
+          No score sheets recorded yet. The organizer fills these in from the league console after
+          each match.
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="px-4 mt-5">
+      <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border">
+        {scorers.map((p, i) => (
+          <li key={`${p.teamId}:${p.userId}`} className="flex items-center gap-3 bg-card/60 px-3 py-3">
+            <span className="w-6 shrink-0 text-right font-mono text-[13px] tabular-nums text-mist">
+              {i + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm text-pearl">{p.displayName ?? "Player"}</p>
+              <p className="truncate font-mono text-[11px] text-mist">{playerLineLabel(p)}</p>
+            </div>
+            <span className="shrink-0 font-mono text-lg tabular-nums text-emerald-glow">
+              {p.goals}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-center text-[11px] text-muted-foreground">
+        Ranked by goals, then assists. Own goals are not counted against a player here.
+      </p>
     </div>
   );
 }
