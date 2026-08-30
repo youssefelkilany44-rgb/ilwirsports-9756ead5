@@ -342,3 +342,29 @@ describe("the surfaces", () => {
     expect(page).toContain("getSeasonMvps");
   });
 });
+
+describe("each recipient is sent to their own page", () => {
+  it("both captains get their own Team HQ, not the home side's", () => {
+    // A single shared url landed the away captain on the opponent's page to
+    // sign their own sheet — the wrong-destination fault this codebase has
+    // been cataloguing all session.
+    expect(fns).toContain("[fx.homeCaptain, fx.home_team_id]");
+    expect(fns).toContain("[fx.awayCaptain, fx.away_team_id]");
+  });
+
+  it("the last-signature nudge points at the captain who still owes it", () => {
+    expect(fns).toContain("const iAmHome = fx.homeCaptain === userId;");
+    expect(fns).toContain("const otherTeamId = iAmHome ? fx.away_team_id : fx.home_team_id;");
+  });
+
+  it("per-recipient notifications carry per-recipient dedupe keys", () => {
+    expect(fns).toContain("`league_sheet_submitted:${data.fixture_id}:${captain}`");
+    expect(fns).toContain("`league_sheet_confirmed:${data.fixture_id}:${who}`");
+  });
+
+  it("every player on a roster can open their Team HQ, not only the captain", () => {
+    const page = read("src/routes/leagues.$leagueId.tsx");
+    expect(page).toContain("t.captain_user_id === uid || myTeamIds?.has(t.id)");
+    expect(page).toContain('.from("league_team_players")');
+  });
+});

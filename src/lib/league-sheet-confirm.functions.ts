@@ -147,14 +147,22 @@ export const submitMatchSheet = createServerFn({ method: "POST" })
       .eq("id", data.fixture_id);
     if (error) throw new Error(error.message);
 
-    await notifySafe({
-      userIds: [fx.homeCaptain, fx.awayCaptain].filter(Boolean) as string[],
-      title: "Score sheet ready to sign",
-      body: "Check the scorers and cards for your match, then confirm or object.",
-      url: teamHqPath(fx.leagueId, fx.home_team_id),
-      event: "league_sheet_submitted",
-      dedupeKey: `league_sheet_submitted:${data.fixture_id}`,
-    });
+    // One link each, pointing at their OWN Team HQ. A single shared url would
+    // land the away captain on the opponent's page to sign their own sheet.
+    for (const [captain, teamId] of [
+      [fx.homeCaptain, fx.home_team_id],
+      [fx.awayCaptain, fx.away_team_id],
+    ] as const) {
+      if (!captain) continue;
+      await notifySafe({
+        userIds: [captain],
+        title: "Score sheet ready to sign",
+        body: "Check the scorers and cards for your match, then confirm or object.",
+        url: teamHqPath(fx.leagueId, teamId),
+        event: "league_sheet_submitted",
+        dedupeKey: `league_sheet_submitted:${data.fixture_id}:${captain}`,
+      });
+    }
     return { ok: true, sheetStatus: "pending_confirm" as LeagueSheetStatus };
   });
 
@@ -198,24 +206,33 @@ export const confirmMatchSheet = createServerFn({ method: "POST" })
 
     const sheetStatus = (status ?? "pending_confirm") as LeagueSheetStatus;
     if (sheetStatus === "confirmed") {
-      await notifySafe({
-        userIds: [fx.homeCaptain, fx.awayCaptain, fx.organizerId, fx.organizerUserId].filter(
-          Boolean,
-        ) as string[],
-        title: "Score sheet confirmed",
-        body: "Both captains signed off. Scorers, assists and cards are final.",
-        url: teamHqPath(fx.leagueId, fx.home_team_id),
-        event: "league_sheet_confirmed",
-        dedupeKey: `league_sheet_confirmed:${data.fixture_id}`,
-      });
+      for (const [who, teamId] of [
+        [fx.homeCaptain, fx.home_team_id],
+        [fx.awayCaptain, fx.away_team_id],
+        [fx.organizerId, fx.home_team_id],
+        [fx.organizerUserId, fx.home_team_id],
+      ] as const) {
+        if (!who) continue;
+        await notifySafe({
+          userIds: [who],
+          title: "Score sheet confirmed",
+          body: "Both captains signed off. Scorers, assists and cards are final.",
+          url: teamHqPath(fx.leagueId, teamId),
+          event: "league_sheet_confirmed",
+          dedupeKey: `league_sheet_confirmed:${data.fixture_id}:${who}`,
+        });
+      }
     } else {
-      // Tell the other captain they are the one still holding it up.
-      const other = fx.homeCaptain === userId ? fx.awayCaptain : fx.homeCaptain;
+      // Tell the other captain they are the one still holding it up — and send
+      // them to their own team, not to the side that just signed.
+      const iAmHome = fx.homeCaptain === userId;
+      const other = iAmHome ? fx.awayCaptain : fx.homeCaptain;
+      const otherTeamId = iAmHome ? fx.away_team_id : fx.home_team_id;
       await notifySafe({
         userIds: [other].filter(Boolean) as string[],
         title: "One signature to go",
         body: "The other captain signed the score sheet. Yours is the last one.",
-        url: teamHqPath(fx.leagueId, fx.away_team_id),
+        url: teamHqPath(fx.leagueId, otherTeamId),
         event: "league_sheet_half_confirmed",
         dedupeKey: `league_sheet_half_confirmed:${data.fixture_id}:${userId}`,
       });

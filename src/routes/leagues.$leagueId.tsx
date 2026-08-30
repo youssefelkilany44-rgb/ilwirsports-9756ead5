@@ -733,6 +733,20 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
 
 function TeamsTab({ seasonId, leagueId }: { seasonId: string; leagueId: string }) {
   const uid = useUserId();
+  // Team HQ is not the captain's private office — every player on a roster
+  // needs it to see whether they are named for the next fixture, and to vote
+  // for a player of the match. Read once for the whole tab.
+  const { data: myTeamIds } = useQuery({
+    enabled: !!uid,
+    queryKey: ["my-league-team-ids", uid],
+    queryFn: async () => {
+      const { data } = await (supabase as any)
+        .from("league_team_players")
+        .select("team_id")
+        .eq("user_id", uid);
+      return new Set<string>(((data ?? []) as Array<{ team_id: string }>).map((r) => r.team_id));
+    },
+  });
   const { data, isLoading } = useQuery({
     queryKey: ["league-public-teams", seasonId],
     queryFn: async () => {
@@ -779,7 +793,7 @@ function TeamsTab({ seasonId, leagueId }: { seasonId: string; leagueId: string }
           </div>
           {/* A captain gets into their own Team HQ from here — the roster and
               the matchday team sheet live there. */}
-          {t.captain_user_id === uid ? (
+          {t.captain_user_id === uid || myTeamIds?.has(t.id) ? (
             <Link
               to="/leagues/$leagueId/team/$teamId"
               params={{ leagueId, teamId: t.id }}
