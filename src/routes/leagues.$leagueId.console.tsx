@@ -38,6 +38,7 @@ import { organizerResolveDispute } from "@/lib/flex-leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
+import { ScoreSheet } from "@/components/leagues/ScoreSheet";
 
 export const Route = createFileRoute("/leagues/$leagueId/console")({
   head: () => ({ meta: [{ title: "League Console — ILWIR" }] }),
@@ -455,6 +456,7 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
   const generateFn = useServerFn(generateFixtures);
   const enterFn = useServerFn(enterResult);
   const scheduleFn = useServerFn(scheduleFixtureAsSession);
+  const [sheetFor, setSheetFor] = useState<string | null>(null);
 
   const { data: fixtures, isLoading } = useQuery({
     queryKey: ["league-fixtures", seasonId],
@@ -462,7 +464,7 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
       const { data } = await supabase
         .from("league_fixtures")
         .select(
-          "id, round, status, home_score, away_score, session_id, scheduled_at, home:home_team_id(name), away:away_team_id(name)",
+          "id, round, status, home_score, away_score, session_id, scheduled_at, home_team_id, away_team_id, home:home_team_id(name), away:away_team_id(name)",
         )
         .eq("season_id", seasonId)
         .order("round", { ascending: true });
@@ -545,10 +547,8 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
         </div>
       )}
       {fixtures?.map((f: any) => (
-        <div
-          key={f.id}
-          className="rounded-2xl border border-border bg-card/60 p-3 flex items-center justify-between gap-3"
-        >
+        <div key={f.id} className="rounded-2xl border border-border bg-card/60 p-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="text-sm min-w-0">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
               Round {f.round}
@@ -593,7 +593,27 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
                 Enter result
               </button>
             )}
+            {/* A fixture carried two integers and nothing else. The sheet is
+                where the scorers, assists and cards finally live. */}
+            <button
+              onClick={() => setSheetFor((cur) => (cur === f.id ? null : f.id))}
+              className="rounded-full border border-border px-3 py-1.5 text-[11px] font-semibold text-muted-foreground"
+            >
+              {sheetFor === f.id ? "Hide sheet" : "Score sheet"}
+            </button>
           </div>
+        </div>
+        {sheetFor === f.id && (
+          <div className="mt-3 border-t border-border/60 pt-3">
+            <ScoreSheet
+              fixtureId={f.id}
+              homeTeamId={f.home_team_id}
+              awayTeamId={f.away_team_id}
+              homeName={f.home?.name ?? "Home"}
+              awayName={f.away?.name ?? "Away"}
+            />
+          </div>
+        )}
         </div>
       ))}
     </div>
