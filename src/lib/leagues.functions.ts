@@ -414,11 +414,36 @@ export const approveRegistration = createServerFn({ method: "POST" })
 // ─── generateFixtures (double round-robin) ──────────────────────────────────
 export const generateFixtures = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ season_id: z.string().uuid() }).parse(d))
+  .inputValidator((d) =>
+    z
+      .object({
+        season_id: z.string().uuid(),
+        // Regenerating deletes the whole schedule. Once results exist that is
+        // destroying the season, so it takes a second, deliberate answer.
+        replace_played: z.boolean().default(false),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { organizerId } = await organizerOfSeason(supabase, data.season_id);
     if (organizerId !== userId) throw new Error("Forbidden");
+
+    // The delete below is unscoped, and recompute_league_standings counts only
+    // fixtures with status='played' — so wiping the schedule silently zeroes
+    // the table. One tap, no undo, every recorded score gone. Count first.
+    const { count: playedCount } = await supabase
+      .from("league_fixtures")
+      .select("id", { count: "exact", head: true })
+      .eq("season_id", data.season_id)
+      .eq("status", "played");
+    const played = playedCount ?? 0;
+    if (played > 0 && !data.replace_played) {
+      throw new Error(
+        `${played} result${played === 1 ? " has" : "s have"} already been recorded in this season. ` +
+          "Regenerating the schedule would erase them and reset the table.",
+      );
+    }
 
     const { data: teams } = await supabase
       .from("league_teams")
@@ -466,11 +491,15 @@ export const generateFixtures = createServerFn({ method: "POST" })
       });
     }
 
-    // Wipe existing scheduled fixtures (idempotent regenerate).
+    // Idempotent regenerate. Reached only when the season has no results, or
+    // when the organizer explicitly confirmed replacing them.
     await supabase.from("league_fixtures").delete().eq("season_id", data.season_id);
     const { error } = await supabase.from("league_fixtures").insert(rows);
     if (error) throw new Error(error.message);
-    return { count: rows.length };
+    // Standings need no touch here: the `league_fixtures_recompute` trigger
+    // (20260618005400) fires recompute_league_standings on every insert,
+    // update and delete of a fixture.
+    return { count: rows.length, replacedResults: played };
   });
 
 // ─── enterResult ────────────────────────────────────────────────────────────

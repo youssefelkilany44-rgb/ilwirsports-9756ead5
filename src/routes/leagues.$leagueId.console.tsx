@@ -460,11 +460,25 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
     },
   });
 
+  const playedCount = (fixtures ?? []).filter((f: any) => f.status === "played").length;
+
   async function generate() {
+    // Generating replaces the whole schedule. When results exist that erases
+    // them and resets the table, so it is never a single tap.
+    if (playedCount > 0) {
+      const ok = window.confirm(
+        `${playedCount} result${playedCount === 1 ? "" : "s"} already recorded. ` +
+          "Regenerating erases them and resets the standings. This cannot be undone. Continue?",
+      );
+      if (!ok) return;
+    }
     try {
-      const r = await generateFn({ data: { season_id: seasonId } });
+      const r = await generateFn({
+        data: { season_id: seasonId, replace_played: playedCount > 0 },
+      });
       toast.success(`Generated ${r.count} fixtures`);
       qc.invalidateQueries({ queryKey: ["league-fixtures", seasonId] });
+      qc.invalidateQueries({ queryKey: ["league-standings", seasonId] });
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -503,9 +517,16 @@ function FixturesTab({ seasonId }: { seasonId: string }) {
     <div className="px-4 mt-4 space-y-3">
       <button
         onClick={generate}
-        className="w-full rounded-xl border border-primary/40 bg-primary/10 text-primary py-2.5 text-sm font-semibold inline-flex items-center justify-center gap-2"
+        className={`w-full rounded-xl border py-2.5 text-sm font-semibold inline-flex items-center justify-center gap-2 ${
+          playedCount > 0
+            ? "border-destructive/40 bg-destructive/10 text-destructive"
+            : "border-primary/40 bg-primary/10 text-primary"
+        }`}
       >
-        <Calendar className="size-4" /> Generate fixtures (double round-robin)
+        <Calendar className="size-4" />
+        {playedCount > 0
+          ? `Regenerate — erases ${playedCount} result${playedCount === 1 ? "" : "s"}`
+          : "Generate fixtures (double round-robin)"}
       </button>
       {isLoading && <div className="text-sm text-muted-foreground">Loading…</div>}
       {!isLoading && !fixtures?.length && (
