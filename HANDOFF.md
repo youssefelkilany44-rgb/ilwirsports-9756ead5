@@ -1099,3 +1099,39 @@ modal (photo proof still honestly omitted — no backing column).
 **EVIDENCE:** tsc --noEmit 0 errors; focused club suites 117 passed; full unit
 **4532 passed / 0 failed / 180 skipped** (463 files); git diff --check clean.
 No remote/deployed verification — Publish remains owner-gated (GIT != LIVE).
+
+## 2026-09-01 Agent 2 — season close guard, club identity, flags, approval chain
+
+**DID (commits 71bd719ce..42b538e9f, pushed):**
+- TASK A: landed previously-uncommitted work (shimmer CTA, club-model spec,
+  TestSprite fixture plans, arch audit) in 71bd719ce. MatchExceptionsCenter was
+  already committed in 0d8cd3162 — the directive premise was stale.
+- TASK B: new src/lib/season-close-readiness.functions.ts — getSeasonCloseReadiness
+  (read-only: unplayed fixtures, disputed sheets w/ note, played-without-signoff,
+  unpaid teams via list_public_league_teams RPC per STEP 0, end-date check,
+  isReady) + recordSeasonCloseOverride (audit row with exact outstanding counts,
+  re-derived server-side). admin.leagues.$leagueId renders the checklist above
+  Close; control stays enabled; override demands typed season name.
+- TASK C: shared ClubAffiliationBadge (Independent literal for NULL; community-
+  only identity; RPC-sourced team club) mounted on league cards, team standings
+  (RPC-fed club lookup), tournament cards, bracket nodes, Team HQ (converted to
+  RPC read — direct league_teams read deleted), flex playoffs (flex_players.club_id,
+  live), club SEO Competing-in block w/ position from league_standings.
+- TASK D: DEFAULTS.tournaments.enabled = true (matches owner unlock + seed
+  migration 20260624045022). CLUBS LEFT FALSE — owner has not confirmed; last
+  migration touching it (20260603103532) is superseded by 20260624045022 which
+  says true, but only the owner can confirm the live row. Drift test added.
+- TASK E: 20260902010000_flex_club_representation_states.sql (file only, NOT run):
+  chain table (requested->club_approved->organizer_approved->active, frozen on
+  settled result), mirror column + backfill-to-active, state-keeper trigger,
+  RLS read-only for authenticated. tg_flex_players_club_affiliation untouched.
+
+**EVIDENCE (final gate):** vitest --project unit **4573 passed / 0 failed /
+180 skipped** (467 files; baseline 4532 beaten by 41, no tests deleted);
+tsc --noEmit exit 0; npm run build exit 0. Regenerated files checked out
+pre-commit. Pushed: 46db1923f..42b538e9f.
+
+**NOT DONE:** clubs flag needs owner confirmation (see TASK D); migration
+20260902010000 owner-gated; season-close readiness is read-only surface —
+closeLeagueSeason itself (Agent 1 file) does not yet hard-block on isReady,
+override enforcement lives in the UI prompt + audit.
