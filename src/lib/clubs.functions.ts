@@ -80,7 +80,7 @@ const CLUB_LIST_COLUMNS_PRE_LISTING_KIND =
   "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, featured, description, reliability_pct, sport:sports(id, slug, name)";
 
 const CLUB_LIST_COLUMNS =
-  "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, featured, description, reliability_pct, listing_kind, sport:sports(id, slug, name)";
+  "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, featured, description, reliability_pct, listing_kind, join_policy, sport:sports(id, slug, name)";
 
 export const createClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

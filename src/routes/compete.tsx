@@ -475,7 +475,7 @@ function CompetePage() {
                     Flex Ladder
                   </span>
                   <span className="block truncate text-[11px] text-mist/70">
-                    Tennis · Padel · Badminton · Pickleball
+                    Tennis · Padel · Badminton · Pickleball — singles & doubles
                   </span>
                 </span>
                 <ArrowRight className="size-4 shrink-0 text-emerald-glow/70 transition-transform group-hover:translate-x-0.5" />
@@ -506,7 +506,7 @@ function CompetePage() {
                     Team League
                   </span>
                   <span className="block truncate text-[11px] text-mist/70">
-                    Football 11v11 · Futsal 5v5 / 6v6
+                    Football 11v11 · Futsal 5v5
                   </span>
                 </span>
                 <ArrowRight className="size-4 shrink-0 text-gold/70 transition-transform group-hover:translate-x-0.5" />
@@ -529,7 +529,7 @@ function CompetePage() {
                     Tournaments
                   </span>
                   <span className="block truncate text-[11px] text-mist/70">
-                    Knockout brackets · Live scores · MVP voting
+                    Elimination brackets · Live scores · MVP voting
                   </span>
                 </span>
                 <ArrowRight className="size-4 shrink-0 text-gold/70 transition-transform group-hover:translate-x-0.5" />

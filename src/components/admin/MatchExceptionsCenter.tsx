@@ -132,6 +132,13 @@ export function MatchExceptionsCenter() {
     onError: (e: any) => toast.error(e?.message ?? "Could not publish"),
   });
 
+  const confirmPublish = (leagueId: string, name: string) => {
+    // Reversible (the league can go back to draft) but public the moment it
+    // lands — so it asks the same way unpublishing does.
+    if (window.confirm(`Publish "${name}"? It goes live in Compete immediately.`))
+      publish.mutate(leagueId);
+  };
+
   // Dispute modal state: one match at a time, sets edited as text rows.
   const [disputeId, setDisputeId] = useState<string | null>(null);
   const [winner, setWinner] = useState<"a" | "b">("a");
@@ -258,7 +265,7 @@ export function MatchExceptionsCenter() {
                 </div>
                 <motion.button
                   type="button"
-                  onClick={() => publish.mutate(l.id)}
+                  onClick={() => confirmPublish(l.id, l.name)}
                   disabled={publish.isPending}
                   whileTap={{ scale: 0.96 }}
                   transition={{ type: "spring", duration: 0.3, bounce: 0 }}
@@ -314,6 +321,46 @@ export function MatchExceptionsCenter() {
           </ul>
         )}
       </section>
+
+      {/* ── TEAM LEAGUE SHEET DISPUTES ── */}
+      {(data!.sheetDisputes as any[]).length > 0 && (
+        <section>
+          <h2 className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-mist/60">
+            Score-sheet objections
+          </h2>
+          <ul className="grid gap-2">
+            {(data!.sheetDisputes as any[]).map((f) => (
+              <li
+                key={f.id}
+                className="flex items-center gap-3 rounded-2xl border border-gold/25 bg-card/70 p-3"
+              >
+                <Scale className="size-4 shrink-0 text-gold" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm text-pearl">
+                    {(f.season as any)?.league?.name ?? "League"} ·{" "}
+                    {(f.season as any)?.name ?? "Season"}
+                  </p>
+                  <p className="truncate text-[11px] text-mist/70">
+                    {f.sheet_dispute_note ?? "Captain objected — no note."}
+                  </p>
+                </div>
+                <Link
+                  to="/leagues/$leagueId/console"
+                  search={{ tab: "disputes" }}
+                  params={{ leagueId: (f.season as any)?.league?.id ?? "" }}
+                  className="shrink-0 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
+                >
+                  Console →
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-[10px] text-mist/50">
+            Score-sheet objections are settled between the captains and the organizer — the
+            console shows the sign-off state.
+          </p>
+        </section>
+      )}
 
       {/* ── MISSING SCORES ── */}
       <section>
@@ -379,6 +426,37 @@ export function MatchExceptionsCenter() {
               {(dispute?.season as any)?.league?.name ?? "Flex ladder"} · manual override
             </DialogDescription>
           </DialogHeader>
+
+            {dispute && (
+              <div className="rounded-xl border border-border bg-card/50 p-3">
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[0.24em] text-mist/60">
+                  Reported result
+                </p>
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px]">
+                  <span className="min-w-0 flex-1 truncate text-pearl">
+                    {dispute.side_a?.profiles?.display_name ?? "Side A"}
+                  </span>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-mist/50">
+                    {winner === "a" ? "◀ winner" : "vs"}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-right text-pearl">
+                    {dispute.side_b?.profiles?.display_name ?? "Side B"}
+                  </span>
+                </div>
+                {dispute.result?.[0]?.sets && (
+                  <p className="mt-1.5 text-center font-mono text-sm font-bold tabular-nums text-pearl">
+                    {(dispute.result[0].sets as Array<{ a: number; b: number }>)
+                      .map((s) => `${s.a}–${s.b}`)
+                      .join("  ·  ")}
+                  </p>
+                )}
+                {dispute.result?.[0]?.reported_at && (
+                  <p className="mt-1 text-center font-mono text-[9px] uppercase tracking-[0.18em] text-mist/50">
+                    Reported {new Date(dispute.result[0].reported_at).toLocaleDateString()}
+                  </p>
+                )}
+              </div>
+            )}
 
             {dispute?.dispute_note && (
               <div className="flex items-start gap-2 rounded-xl border border-gold/30 bg-gold/8 p-3 text-[12px] text-gold">

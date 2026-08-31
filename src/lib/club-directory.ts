@@ -62,6 +62,8 @@ export type ClubCardData = {
   member_count?: number | null;
   role?: string | null;
   listing_kind?: string | null;
+  /** open | request | closed — drives the card's CTA pill. */
+  join_policy?: string | null;
   current_division?: string | null;
   reliability_pct?: number | null;
   is_recruiting?: boolean | null;

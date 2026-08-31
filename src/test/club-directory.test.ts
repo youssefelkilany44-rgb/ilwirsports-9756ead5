@@ -284,8 +284,14 @@ describe("the card never prints a raw role enum", () => {
   it("hides the role badge on a directory hub", async () => {
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");
-    const src = readFileSync(resolve(process.cwd(), "src/components/clubs/ClubCard.tsx"), "utf8");
-    expect(src).toContain("!isDirectoryHub(club)");
+    const src = readFileSync(
+      resolve(process.cwd(), "src/components/clubs/ClubCard.tsx"),
+      "utf8",
+    );
+    // The hub check is hoisted to a `hub` const the whole card shares (CTA
+    // pill, "Public Hub" tag, role badge gate all read it).
+    expect(src).toContain("const hub = isDirectoryHub(club);");
+    expect(src).toContain("!hub && clubRoleLabel(club.role)");
   });
 });
 

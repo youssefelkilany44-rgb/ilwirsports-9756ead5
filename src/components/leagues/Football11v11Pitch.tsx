@@ -129,6 +129,11 @@ export function Football11v11Pitch({
         >
           {p.display_name}
         </span>
+        {isStarter && p.position && (
+          <span className="font-mono text-[7px] font-bold uppercase tracking-[0.2em] text-emerald-glow/70">
+            {p.position}
+          </span>
+        )}
       </motion.button>
     );
   };
