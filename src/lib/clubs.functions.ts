@@ -107,10 +107,15 @@ export const createClub = createServerFn({ method: "POST" })
       _user_id: userId,
     });
     const tier = (tierData as "free" | "plus" | "pro" | "elite" | null) ?? "free";
-    const { count: ownedCount } = await supabase
+    // Only clubs you actually RUN count against the limit. The ~113 public
+    // directory hubs carry an owner_id too — whoever seeded them — and counting
+    // those locked that account out of creating a single real club forever.
+    // Same rule joinClub already uses: a directory hub is nobody's club.
+    const { count: ownedCount } = await (supabase as any)
       .from("clubs")
       .select("id", { count: "exact", head: true })
-      .eq("owner_id", userId);
+      .eq("owner_id", userId)
+      .eq("listing_kind", "community");
     const owned = ownedCount ?? 0;
     const limit = hasPerk(tier, "clubs.unlimited")
       ? Infinity

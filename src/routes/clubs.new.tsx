@@ -46,10 +46,13 @@ function NewClubPage() {
     queryKey: ["my-owned-clubs-count", uid],
     enabled: !!uid,
     queryFn: async () => {
-      const { count } = await supabase
+      // Mirrors createClub: directory hubs are not clubs you run, so they
+      // must not spend your allowance.
+      const { count } = await (supabase as any)
         .from("clubs")
         .select("id", { count: "exact", head: true })
-        .eq("owner_id", uid!);
+        .eq("owner_id", uid!)
+        .eq("listing_kind", "community");
       return count ?? 0;
     },
     staleTime: 30_000,
