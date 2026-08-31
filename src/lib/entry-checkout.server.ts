@@ -31,6 +31,7 @@
  * environment is configured for. It does not itself enable live payments.
  */
 import { hitpayPaymentRequestsUrl, resolveHitpayMode, type HitpayMode } from "@/lib/hitpay-mode";
+import { stampOrderPaymentMode } from "@/lib/payment-mode";
 
 export type EntryCheckoutInput = {
   userId: string;
@@ -98,6 +99,13 @@ export async function startEntryCheckout(
     .select("id")
     .single();
   if (oErr || !order) throw new Error(oErr?.message ?? "order_create_failed");
+
+  // Record which payment environment this entry was created in. The store
+  // checkouts have done this since 20260828120000; competition entry never
+  // did, so it fell through to the column default of 'sandbox'. Once live keys
+  // are enabled that means a real, paid league entry reads as TEST ORDER in
+  // the admin — the one label an operator acts on by cancelling.
+  await stampOrderPaymentMode(supabaseAdmin, order.id as string, mode);
 
   const origin = appOrigin();
   const body = new URLSearchParams({

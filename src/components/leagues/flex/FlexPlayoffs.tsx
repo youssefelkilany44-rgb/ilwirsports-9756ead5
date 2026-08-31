@@ -120,7 +120,11 @@ export function FlexPlayoffs({
             .from("flex_match_results")
             .select("match_id, winner_side, status, confirmed_at")
             .in("match_id", matchIds)
-            .eq("status", "confirmed")
+            // auto_confirmed is a settled result, not a pending one. Dropping
+            // it left a played knockout tie showing "TBD" and the bracket
+            // advancing nobody, while the standings the seeding came from had
+            // already counted that same match.
+            .in("status", ["confirmed", "auto_confirmed"])
             .order("confirmed_at", { ascending: false })
         : { data: [] as any[] };
 

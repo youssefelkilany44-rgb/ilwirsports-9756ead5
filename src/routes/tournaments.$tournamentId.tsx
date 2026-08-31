@@ -17,6 +17,7 @@ import { cancelTournamentRegistration } from "@/lib/tournament-registrations.fun
 import { ClubCrest } from "@/components/clubs/ClubCrest";
 import { tournamentFormatLabel } from "@/lib/competition-format";
 import { Bracket } from "@/components/tournaments/Bracket";
+import { MvpDrawer } from "@/components/tournaments/MvpDrawer";
 import { StandingsTable } from "@/components/tournaments/StandingsTable";
 import { LeaderboardList } from "@/components/tournaments/LeaderboardList";
 import type { MatchRow } from "@/components/tournaments/MatchCard";
@@ -402,7 +403,13 @@ function TournamentDetail() {
         )}
 
         {tab === "bracket" && (
-          <div>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-mist">
+                Knockout tree
+              </p>
+              <MvpDrawer mvps={leaderboard ?? []} />
+            </div>
             {(matches?.length ?? 0) === 0 ? (
               <p className="text-sm text-muted-foreground">Bracket not generated yet.</p>
             ) : (

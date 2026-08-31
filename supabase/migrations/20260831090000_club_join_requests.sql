@@ -18,9 +18,26 @@
 -- in step with the policy, so none of that code has to change and the pill
 -- keeps meaning exactly what a reader thinks it means: you can get in.
 
+-- Column and constraint added separately, and each guarded on its own. An
+-- `ADD COLUMN IF NOT EXISTS ... CHECK (...)` is one statement: if a prior run
+-- of this file stopped part-way, the column can exist with no constraint, and
+-- the re-run skips the whole statement — leaving the check permanently
+-- missing. Guarding them apart makes the re-run converge either way.
 ALTER TABLE public.clubs
-  ADD COLUMN IF NOT EXISTS join_policy text NOT NULL DEFAULT 'open'
-    CHECK (join_policy IN ('open','request','closed'));
+  ADD COLUMN IF NOT EXISTS join_policy text NOT NULL DEFAULT 'open';
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+     WHERE conname = 'clubs_join_policy_check'
+       AND conrelid = 'public.clubs'::regclass
+  ) THEN
+    ALTER TABLE public.clubs
+      ADD CONSTRAINT clubs_join_policy_check
+      CHECK (join_policy IN ('open','request','closed'));
+  END IF;
+END $$;
 
 COMMENT ON COLUMN public.clubs.join_policy IS
   'open = instant join; request = owner/admin approves a club_join_requests row; closed = nobody. is_recruiting is derived from this by trigger.';

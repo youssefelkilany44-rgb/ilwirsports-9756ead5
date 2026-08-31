@@ -968,3 +968,31 @@ and restored around the rebase. If you are that writer: your WIP is intact in th
 
 **NOT DONE (owner-gated):** apply migration 20260901010000 to prod (ADD VALUE usable after
 commit); Publish to make any of this live (GIT != LIVE).
+
+---
+
+## 2026-08-31 Agent 3 — concurrency and competition-integrity harness
+
+**DID (uncommitted):** Added four focused regression suites under
+`src/test/integration/`: league score-sheet concurrency, flex conflicting-score race,
+flex 48-hour auto-confirm lifecycle, and active-season entry-fee lock. Added forward-only
+`20260901020000_concurrency_and_season_integrity.sql`: `confirm_league_match_sheet` now
+locks the fixture row `FOR UPDATE` before reading signatures; a DB trigger rejects
+`entry_fee_cents` changes once a season is `active` or `completed`. Fixed
+`runAutoConfirmStaleFlexResults` so a successful `auto_confirmed` result also changes
+the parent `flex_matches` row from `reported` to `confirmed`. Updated stale request-join
+test wording from “Ask to join” to “Request to join”.
+
+**EVIDENCE:** RED first: migration-backed suites could not load and flex lifecycle assertion
+failed. GREEN after implementation: focused Vitest **116 passed / 0 failed** (9 files);
+`./node_modules/.bin/tsc --noEmit --pretty false` exit 0; `git diff --check` exit 0.
+TestSprite CLI 0.6.0 authenticated successfully; its security test dry-run accepted, but no
+real run was dispatched because this code/migration is uncommitted and unpublished — CLI would
+exercise the prior deployment, not this artifact.
+
+**NOT DONE (owner-gated):** Apply both `20260901010000` and
+`20260901020000_concurrency_and_season_integrity.sql`, regenerate Supabase types, then Publish.
+The DB-backed concurrent transaction and full player journey (club → QR → scores → signatures
+→ Glicko → playoff) remain unverified: this environment has neither `psql` nor `PGHOST`, and
+there is no matching deployed TestSprite flow/fixture contract. Git remains ahead only locally;
+GIT != LIVE.

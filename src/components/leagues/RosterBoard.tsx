@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Plus, Search, Shirt, Trash2, Crown } from "lucide-react";
+import { AlertTriangle, Loader2, Plus, Search, Shirt, Trash2, Crown } from "lucide-react";
 import { toast } from "sonner";
 import {
   addRosterPlayer,
@@ -17,6 +17,7 @@ import {
   updateRosterPlayer,
 } from "@/lib/league-roster.functions";
 import { SQUAD_POSITIONS, type SquadPosition } from "@/lib/league-roster";
+import { rosterDepthWarning } from "@/lib/play-format";
 
 type RosterPlayer = {
   id: string;
@@ -102,6 +103,10 @@ export function RosterBoard({ teamId }: { teamId: string }) {
   const players = (roster.data?.players ?? []) as RosterPlayer[];
   const canManage = roster.data?.canManage ?? false;
   const captainId = roster.data?.captainUserId;
+  // Silent until the league records a play_format — a Padel team has no
+  // starting XI to be short of.
+  const formatSpec = roster.data?.formatSpec ?? null;
+  const depth = rosterDepthWarning(formatSpec, players.length);
 
   return (
     <div className="space-y-3">
@@ -110,9 +115,17 @@ export function RosterBoard({ teamId }: { teamId: string }) {
           Season roster
         </h2>
         <span className="font-mono text-[11px] text-mist">
-          {players.length} registered
+          {formatSpec
+            ? `${players.length} registered · ${formatSpec.format}`
+            : `${players.length} registered`}
         </span>
       </div>
+
+      {depth ? (
+        <p className="flex items-center gap-1.5 rounded-2xl border border-gold/25 bg-gold/5 px-3 py-2 text-[12px] text-gold">
+          <AlertTriangle className="size-3.5 shrink-0" /> {depth}
+        </p>
+      ) : null}
 
       {canManage && (
         <div className="rounded-2xl border border-border bg-card/40 p-3">

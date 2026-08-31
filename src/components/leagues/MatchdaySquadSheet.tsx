@@ -18,7 +18,9 @@ import {
   setFixtureSquad,
 } from "@/lib/league-roster.functions";
 import { squadShape, squadShapeLabel, squadWarnings } from "@/lib/league-roster";
+import { playFormatSummary, squadSizeWarnings } from "@/lib/play-format";
 import { SquadLockChip, useSquadLock } from "@/components/leagues/SquadLockChip";
+import { Football11v11Pitch } from "@/components/leagues/Football11v11Pitch";
 
 type Selection = Map<string, boolean>; // user_id -> is_starter
 
@@ -68,7 +70,16 @@ export function MatchdaySquadSheet({
   );
   const shape = squadShape(named);
   const starters = named.filter((n) => n.isStarter).length;
-  const warnings = squadWarnings(shape, starters);
+  // Shape warnings (no goalkeeper) and size warnings (nine named for an
+  // eleven-a-side fixture) are different questions. The size half is silent
+  // until the league records a play_format, so a sport with no squad shape —
+  // and any league whose organizer has not chosen one — reads exactly as it
+  // did before.
+  const formatSpec = squad.data?.formatSpec ?? null;
+  const warnings = [
+    ...squadWarnings(shape, starters),
+    ...squadSizeWarnings(formatSpec, { starters, bench: named.length - starters }),
+  ];
 
   const save = useMutation({
     mutationFn: () =>
@@ -116,6 +127,29 @@ export function MatchdaySquadSheet({
     setSelection((prev) => new Map(prev).set(userId, isStarter));
   }
 
+  /** Exchange two players' sheet slots (start/bench/un-named) — the pitch's
+   *  tap-to-swap. An absent key means "not named", so the exchange is null
+   *  safe and works starter↔bench as well as starter↔not-named. */
+  function swapPlayers(a: string, b: string) {
+    if (!canEdit || a === b) return;
+    const stateOf = (id: string) => (selection.has(id) ? selection.get(id)! : null);
+    const sa = stateOf(a);
+    const sb = stateOf(b);
+    if (sa === null && sb === null) return;
+    setDirty(true);
+    setSelection((prev) => {
+      const next = new Map(prev);
+      for (const [id, state] of [
+        [a, sb] as const,
+        [b, sa] as const,
+      ]) {
+        if (state === null) next.delete(id);
+        else next.set(id, state);
+      }
+      return next;
+    });
+  }
+
   if (squad.isLoading || roster.isLoading) {
     return (
       <div className="grid place-items-center rounded-2xl border border-border bg-card/40 py-10">
@@ -137,10 +171,17 @@ export function MatchdaySquadSheet({
         <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-mist">
           <Users className="size-3.5 shrink-0" />
           <span className="truncate">
-            {starters} starting · {named.length - starters} bench
+            {formatSpec
+              ? `${starters}/${formatSpec.starters} starting · ${named.length - starters}/${formatSpec.maxBench} bench`
+              : `${starters} starting · ${named.length - starters} bench`}
           </span>
         </div>
         <p className="mt-1 font-mono text-[13px] tabular-nums text-pearl">{squadShapeLabel(shape)}</p>
+        {formatSpec ? (
+          <p className="mt-0.5 text-[11px] uppercase tracking-[0.14em] text-mist">
+            {formatSpec.format} · {playFormatSummary(formatSpec)}
+          </p>
+        ) : null}
         {warnings.map((w) => (
           <p key={w} className="mt-1.5 flex items-center gap-1.5 text-[12px] text-gold">
             <AlertTriangle className="size-3.5 shrink-0" /> {w}
@@ -153,7 +194,20 @@ export function MatchdaySquadSheet({
           Build the season roster first — a team sheet can only name registered players.
         </div>
       ) : (
-        <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border">
+        <>
+          <Football11v11Pitch
+            roster={players.map((p) => ({
+              user_id: p.user_id,
+              shirt_number: p.shirt_number ?? null,
+              position: p.position ?? null,
+              display_name: p.profiles?.display_name ?? "Player",
+              avatar_url: p.profiles?.avatar_url ?? null,
+            }))}
+            selection={selection}
+            canEdit={canEdit}
+            onSwap={swapPlayers}
+          />
+          <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border">
           {players.map((p) => {
             const isNamed = selection.has(p.user_id);
             const isStarter = selection.get(p.user_id) !== false;
@@ -211,7 +265,8 @@ export function MatchdaySquadSheet({
               </li>
             );
           })}
-        </ul>
+          </ul>
+        </>
       )}
 
       {squad.data?.canManage && (

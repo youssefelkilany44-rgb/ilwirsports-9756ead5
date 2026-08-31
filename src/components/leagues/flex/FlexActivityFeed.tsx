@@ -81,7 +81,12 @@ export function FlexActivityFeed({
         .from("flex_match_results")
         .select("id, match_id, winner_side, sets, confirmed_at, status")
         .in("match_id", matchIds)
-        .eq("status", "confirmed")
+        // Both settled states. A result the 48-hour runner auto-confirmed is
+        // already in the standings and already moved both players' ratings —
+        // filtering it out here meant the feed silently skipped every match
+        // whose opponent never answered, which is exactly the match a player
+        // goes looking for.
+        .in("status", ["confirmed", "auto_confirmed"])
         .not("confirmed_at", "is", null)
         .order("confirmed_at", { ascending: false })
         .limit(50);

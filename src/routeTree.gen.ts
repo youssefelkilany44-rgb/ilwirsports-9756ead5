@@ -219,6 +219,7 @@ import { Route as AdminDmSecurityRouteImport } from './routes/admin.dm-security'
 import { Route as AdminDiagnosticsRouteImport } from './routes/admin.diagnostics'
 import { Route as AdminDebugRouteImport } from './routes/admin.debug'
 import { Route as AdminCompetitionsQueueRouteImport } from './routes/admin.competitions-queue'
+import { Route as AdminCompetitionsRouteImport } from './routes/admin.competitions'
 import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
 import { Route as AdminAuthorizationOutcomesRouteImport } from './routes/admin.authorization-outcomes'
 import { Route as AdminAuthEmailsRouteImport } from './routes/admin.auth-emails'
@@ -1460,6 +1461,11 @@ const AdminCompetitionsQueueRoute = AdminCompetitionsQueueRouteImport.update({
   path: '/competitions-queue',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminCompetitionsRoute = AdminCompetitionsRouteImport.update({
+  id: '/competitions',
+  path: '/competitions',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminBrandingRoute = AdminBrandingRouteImport.update({
   id: '/branding',
   path: '/branding',
@@ -2475,6 +2481,7 @@ export interface FileRoutesByFullPath {
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
+  '/admin/competitions': typeof AdminCompetitionsRoute
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -2854,6 +2861,7 @@ export interface FileRoutesByTo {
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
+  '/admin/competitions': typeof AdminCompetitionsRoute
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -3235,6 +3243,7 @@ export interface FileRoutesById {
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
+  '/admin/competitions': typeof AdminCompetitionsRoute
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -3619,6 +3628,7 @@ export interface FileRouteTypes {
     | '/admin/auth-emails'
     | '/admin/authorization-outcomes'
     | '/admin/branding'
+    | '/admin/competitions'
     | '/admin/competitions-queue'
     | '/admin/debug'
     | '/admin/diagnostics'
@@ -3998,6 +4008,7 @@ export interface FileRouteTypes {
     | '/admin/auth-emails'
     | '/admin/authorization-outcomes'
     | '/admin/branding'
+    | '/admin/competitions'
     | '/admin/competitions-queue'
     | '/admin/debug'
     | '/admin/diagnostics'
@@ -4378,6 +4389,7 @@ export interface FileRouteTypes {
     | '/admin/auth-emails'
     | '/admin/authorization-outcomes'
     | '/admin/branding'
+    | '/admin/competitions'
     | '/admin/competitions-queue'
     | '/admin/debug'
     | '/admin/diagnostics'
@@ -6347,6 +6359,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCompetitionsQueueRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/competitions': {
+      id: '/admin/competitions'
+      path: '/competitions'
+      fullPath: '/admin/competitions'
+      preLoaderRoute: typeof AdminCompetitionsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/branding': {
       id: '/admin/branding'
       path: '/branding'
@@ -7806,6 +7825,7 @@ interface AdminRouteChildren {
   AdminAuthEmailsRoute: typeof AdminAuthEmailsRoute
   AdminAuthorizationOutcomesRoute: typeof AdminAuthorizationOutcomesRoute
   AdminBrandingRoute: typeof AdminBrandingRoute
+  AdminCompetitionsRoute: typeof AdminCompetitionsRoute
   AdminCompetitionsQueueRoute: typeof AdminCompetitionsQueueRoute
   AdminDebugRoute: typeof AdminDebugRoute
   AdminDiagnosticsRoute: typeof AdminDiagnosticsRoute
@@ -7888,6 +7908,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAuthEmailsRoute: AdminAuthEmailsRoute,
   AdminAuthorizationOutcomesRoute: AdminAuthorizationOutcomesRoute,
   AdminBrandingRoute: AdminBrandingRoute,
+  AdminCompetitionsRoute: AdminCompetitionsRoute,
   AdminCompetitionsQueueRoute: AdminCompetitionsQueueRoute,
   AdminDebugRoute: AdminDebugRoute,
   AdminDiagnosticsRoute: AdminDiagnosticsRoute,

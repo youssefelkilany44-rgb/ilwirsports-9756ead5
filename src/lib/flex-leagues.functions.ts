@@ -7,6 +7,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
+import { stampOrderPaymentMode } from "@/lib/payment-mode";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -389,6 +390,12 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (oErr || !order) throw new Error(oErr?.message ?? "order_create_failed");
+
+    // Record the payment environment. Without this the row keeps the column
+    // default of 'sandbox', so under live keys a real flex entry reads as
+    // TEST ORDER in the admin — the one label an operator acts on by
+    // cancelling. The store checkouts have stamped this since 20260828120000.
+    await stampOrderPaymentMode(supabaseAdmin, order.id as string, mode);
 
     // App origin (mirror startHitpayCheckout's resolver loosely).
     const origin =
@@ -855,6 +862,10 @@ export const confirmFlexResult = createServerFn({ method: "POST" })
       .update({ status: "confirmed", confirmed_by: userId, confirmed_at: new Date().toISOString() })
       .eq("id", result.id);
     if (error) throw new Error(error.message);
+    // The same gap the auto-confirm runner had: resolveFlexDispute moved the
+    // match to 'confirmed' and the ordinary confirm path never did, so a match
+    // both players had agreed on stayed labelled 'reported'.
+    await supabase.from("flex_matches").update({ status: "confirmed" }).eq("id", data.match_id);
 
     const leagueId = await leagueIdForSeason(supabase, match.season_id);
     await notifySafe({
@@ -1040,7 +1051,21 @@ export async function runAutoConfirmStaleFlexResults(): Promise<{ flipped: numbe
       .from("flex_match_results")
       .update({ status: "auto_confirmed", confirmed_at: new Date().toISOString() })
       .eq("id", (r as any).id);
-    if (!error) flipped += 1;
+    if (!error) {
+      // The result trigger applies standings/ratings, but the match lifecycle
+      // is a separate row. Keep both records final together so an auto-settled
+      // score cannot leave the match UI stuck on "reported" forever.
+      //
+      // Counted on the RESULT, not on this follow-up write: the result is
+      // already auto_confirmed and already counting towards the table, so
+      // reporting fewer than were settled because a secondary update failed
+      // would send the operator looking for results that are not stuck.
+      flipped += 1;
+      await supabaseAdmin
+        .from("flex_matches")
+        .update({ status: "confirmed" })
+        .eq("id", (r as any).match_id);
+    }
   }
   return { flipped };
 }

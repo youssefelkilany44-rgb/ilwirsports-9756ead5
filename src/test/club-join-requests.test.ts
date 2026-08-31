@@ -39,6 +39,13 @@ describe("three doors, one column", () => {
     expect(sql).toContain("join_policy text NOT NULL DEFAULT 'open'");
   });
 
+  it("the column and its constraint are guarded apart, so a re-run converges", () => {
+    // One combined ADD COLUMN ... CHECK is skipped whole on a re-run, so a
+    // half-applied first run would leave the check missing forever.
+    expect(sql).toContain("conname = 'clubs_join_policy_check'");
+    expect(sql).toContain("ADD CONSTRAINT clubs_join_policy_check");
+  });
+
   it("clubs that had already closed recruitment keep that meaning", () => {
     expect(sql).toContain("UPDATE public.clubs SET join_policy = 'closed'");
     expect(sql).toContain("WHERE is_recruiting = false AND join_policy = 'open'");

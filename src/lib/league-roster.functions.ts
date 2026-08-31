@@ -21,6 +21,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SQUAD_POSITIONS, squadLockState } from "@/lib/league-roster";
+import { playFormatSpec, type PlayFormatSpec } from "@/lib/play-format";
 
 const PositionSchema = z.enum(["GK", "DEF", "MID", "FWD"]);
 
@@ -33,13 +34,15 @@ type TeamContext = {
   captainUserId: string;
   organizerId: string | null;
   organizerUserId: string | null;
+  /** The league's squad rules, or null for a sport that has no squad shape. */
+  formatSpec: PlayFormatSpec | null;
 };
 
 async function loadTeamContext(supabase: any, teamId: string): Promise<TeamContext> {
   const { data } = await (supabase as any)
     .from("league_teams")
     .select(
-      "id, season_id, captain_user_id, league_seasons(league_id, leagues(organizer_id, organizer_user_id))",
+      "id, season_id, captain_user_id, league_seasons(league_id, leagues(organizer_id, organizer_user_id, sport, play_format))",
     )
     .eq("id", teamId)
     .maybeSingle();
@@ -51,6 +54,11 @@ async function loadTeamContext(supabase: any, teamId: string): Promise<TeamConte
     captainUserId: (data as any).captain_user_id,
     organizerId: league?.organizer_id ?? null,
     organizerUserId: league?.organizer_user_id ?? null,
+    // Null when 20260901020000 has not been applied yet, when the organizer
+    // never set a format, or when the sport simply has no squad shape. Every
+    // caller treats null as "say nothing about size", so the sheet degrades to
+    // exactly the behaviour it had before the column existed.
+    formatSpec: playFormatSpec(league?.sport ?? null, league?.play_format ?? null),
   };
 }
 
@@ -85,6 +93,7 @@ export const listTeamRoster = createServerFn({ method: "POST" })
         profiles: { display_name: string | null; avatar_url: string | null } | null;
       }>,
       captainUserId: ctx.captainUserId,
+      formatSpec: ctx.formatSpec,
       canManage:
         ctx.captainUserId === userId ||
         ctx.organizerId === userId ||
@@ -225,6 +234,7 @@ export const getFixtureSquad = createServerFn({ method: "POST" })
       scheduledAt: (fixture as any).scheduled_at as string | null,
       lockedAt: (lockedAt ?? null) as string | null,
       lock: squadLockState({ scheduledAt: (fixture as any).scheduled_at, lockedAt }),
+      formatSpec: ctx.formatSpec,
       squad: (squad ?? []) as Array<{ user_id: string; is_starter: boolean }>,
       canManage:
         ctx.captainUserId === userId ||
