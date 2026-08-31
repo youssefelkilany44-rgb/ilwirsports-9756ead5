@@ -15,7 +15,7 @@
  * dual-domain split.
  */
 
-export const MAIL_DOMAIN = "system.ilwirsports.app" as const;
+export const MAIL_DOMAIN = "updates.ilwirsports.app" as const;
 export const MAIL_FROM = `noreply@${MAIL_DOMAIN}` as const;
 
 export type EmailCategory = "auth" | "transactional";
