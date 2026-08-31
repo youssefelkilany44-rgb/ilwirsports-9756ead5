@@ -9,7 +9,6 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
 import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malaysia'
@@ -389,11 +388,6 @@ import { Route as ApiPublicOgBadgeCodeRouteImport } from './routes/api/public/og
 import { Route as AdminStorePreviewProductSlugRouteImport } from './routes/admin.store.preview.product.$slug'
 import { Route as AdminStorePreviewOrderIdRouteImport } from './routes/admin.store.preview.order.$id'
 
-const UnsubscribeRoute = UnsubscribeRouteImport.update({
-  id: '/unsubscribe',
-  path: '/unsubscribe',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -2436,7 +2430,6 @@ export interface FileRoutesByFullPath {
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/terms': typeof TermsRoute
-  '/unsubscribe': typeof UnsubscribeRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
@@ -2813,7 +2806,6 @@ export interface FileRoutesByTo {
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/terms': typeof TermsRoute
-  '/unsubscribe': typeof UnsubscribeRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
@@ -3192,7 +3184,6 @@ export interface FileRoutesById {
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
   '/terms': typeof TermsRoute
-  '/unsubscribe': typeof UnsubscribeRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
@@ -3574,7 +3565,6 @@ export interface FileRouteTypes {
     | '/sports-app-malaysia'
     | '/sports-malaysia'
     | '/terms'
-    | '/unsubscribe'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
     | '/.well-known/apple-app-site-association'
@@ -3951,7 +3941,6 @@ export interface FileRouteTypes {
     | '/sports-app-malaysia'
     | '/sports-malaysia'
     | '/terms'
-    | '/unsubscribe'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
     | '/.well-known/apple-app-site-association'
@@ -4329,7 +4318,6 @@ export interface FileRouteTypes {
     | '/sports-app-malaysia'
     | '/sports-malaysia'
     | '/terms'
-    | '/unsubscribe'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
     | '/.well-known/apple-app-site-association'
@@ -4711,7 +4699,6 @@ export interface RootRouteChildren {
   SportsAppMalaysiaRoute: typeof SportsAppMalaysiaRoute
   SportsMalaysiaRoute: typeof SportsMalaysiaRoute
   TermsRoute: typeof TermsRoute
-  UnsubscribeRoute: typeof UnsubscribeRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   DotwellKnownAssetlinksDotjsonRoute: typeof DotwellKnownAssetlinksDotjsonRoute
@@ -4848,13 +4835,6 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/unsubscribe': {
-      id: '/unsubscribe'
-      path: '/unsubscribe'
-      fullPath: '/unsubscribe'
-      preLoaderRoute: typeof UnsubscribeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -8217,7 +8197,6 @@ const rootRouteChildren: RootRouteChildren = {
   SportsAppMalaysiaRoute: SportsAppMalaysiaRoute,
   SportsMalaysiaRoute: SportsMalaysiaRoute,
   TermsRoute: TermsRoute,
-  UnsubscribeRoute: UnsubscribeRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
