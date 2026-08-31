@@ -239,6 +239,40 @@ async function pickSmartDivision(
   return (div?.id as string) ?? null;
 }
 
+export const FLEX_CLUB_NOT_MEMBER_MESSAGE =
+  "You can only represent a club you are a member of. Join the club first, or enter as an independent player.";
+
+/**
+ * The clubs this player may put their name to in a Flex season.
+ *
+ * Membership is the whole rule — a player cannot claim a club that has not
+ * accepted them. Returns an empty list for someone in no clubs, and the join
+ * sheet reads that as "Independent only", not as an error.
+ */
+export const listRepresentableClubs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(() => ({}))
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { data } = await supabase
+      .from("club_members")
+      .select("club_id, clubs:clubs(id, name, slug, logo_url, listing_kind)")
+      .eq("user_id", userId);
+    const clubs = ((data ?? []) as any[])
+      .map((r) => r.clubs)
+      .filter(Boolean)
+      // A directory hub is nobody's club — the same rule joinClub and the
+      // club-limit count already apply. You cannot represent a seeded page.
+      .filter((c: any) => (c.listing_kind ?? "directory") === "community")
+      .map((c: any) => ({
+        id: c.id as string,
+        name: (c.name ?? "Club") as string,
+        slug: (c.slug ?? null) as string | null,
+        logo_url: (c.logo_url ?? null) as string | null,
+      }));
+    return { clubs };
+  });
+
 export const joinFlexDivision = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -248,6 +282,9 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
         division_code: z.enum([...DIV_CODES, "smart_placement"] as [string, ...string[]]),
         payment_method: z.enum(["free", "hitpay", "duitnow_receipt"]).optional(),
         payment_ref: z.string().trim().min(1).max(500).optional(),
+        // Who the player represents. Omitted or null = Independent, which is
+        // the normal case and not a missing answer.
+        club_id: z.string().uuid().nullable().optional(),
       })
       .parse(d),
   )
@@ -295,6 +332,19 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
       .maybeSingle();
     if (existing?.id) throw new Error("already_joined");
 
+    // Verified here as well as by the trigger. The trigger is the boundary —
+    // this exists only so the player gets a sentence instead of a raw
+    // Postgres exception surfacing through the join sheet.
+    if (data.club_id) {
+      const { data: membership } = await supabase
+        .from("club_members")
+        .select("club_id")
+        .eq("club_id", data.club_id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!membership) throw new Error(FLEX_CLUB_NOT_MEMBER_MESSAGE);
+    }
+
     const { data: row, error } = await supabase
       .from("flex_players")
       .insert({
@@ -303,6 +353,7 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
         division_id: divisionId,
         rating: 1500,
         rating_deviation: 350,
+        club_id: data.club_id ?? null,
       })
       .select("*")
       .single();

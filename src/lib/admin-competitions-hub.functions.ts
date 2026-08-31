@@ -45,6 +45,7 @@ export const getMatchExceptionsHub = createServerFn({ method: "GET" })
       approvalsTournaments,
       pendingPayments,
       openDisputes,
+      openSheetDisputes,
       missingLeagueScores,
       missingTournamentScores,
       clientErrors24h,
@@ -53,6 +54,11 @@ export const getMatchExceptionsHub = createServerFn({ method: "GET" })
       count(sb, "tournaments", (q) => q.eq("review_status", "pending_review")),
       count(sb, "league_teams", (q) => q.eq("status", "pending_payment")),
       count(sb, "flex_matches", (q) => q.eq("status", "disputed")),
+      // A Team League dispute lives on a different column entirely. A captain
+      // objecting to a score sheet sets league_fixtures.sheet_status, and
+      // counting only flex_matches meant every one of those was invisible to
+      // the operator who is supposed to resolve them.
+      count(sb, "league_fixtures", (q) => q.eq("sheet_status", "disputed")),
       count(sb, "league_fixtures", (q) =>
         q.eq("status", "scheduled").lt("scheduled_at", new Date().toISOString()),
       ),
@@ -62,15 +68,31 @@ export const getMatchExceptionsHub = createServerFn({ method: "GET" })
       count(sb, "client_errors", (q) => q.gte("created_at", since24h)),
     ]);
 
-    // The actionable rows behind the counts — capped, newest first.
-    const [disputeRows, missingRows, draftLeagues] = await Promise.all([
+    // The actionable rows behind the counts — capped, newest first. Each
+    // dispute carries its reported sets + reporter so the override modal
+    // shows the EVIDENCE, not just the quarrel.
+    const [disputeRows, sheetDisputeRows, missingRows, draftLeagues] = await Promise.all([
       sb
         .from("flex_matches")
         .select(
-          "id, dispute_note, scheduled_at, season:league_seasons(id, name, league:leagues(id, name))",
+          "id, dispute_note, scheduled_at, " +
+            "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id, profiles(display_name)), " +
+            "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id, profiles(display_name)), " +
+            "season:league_seasons(id, name, league:leagues(id, name)), " +
+            "result:flex_match_results(sets, reported_at, status)",
         )
         .eq("status", "disputed")
         .order("scheduled_at", { ascending: false, nullsFirst: false })
+        .limit(10),
+      // sheet_status ships in migration 20260831070000 and is not in the
+      // generated types until the owner re-generates them — same cast window
+      // as the listing_kind reads in clubs.functions.ts.
+      (sb.from("league_fixtures") as any)
+        .select(
+          "id, round, scheduled_at, sheet_dispute_note, season:league_seasons(id, name, league:leagues(id, name))",
+        )
+        .eq("sheet_status", "disputed")
+        .order("sheet_disputed_at", { ascending: false, nullsFirst: false })
         .limit(10),
       sb
         .from("league_fixtures")
@@ -93,11 +115,12 @@ export const getMatchExceptionsHub = createServerFn({ method: "GET" })
       counts: {
         approvals: (approvalsLeagues ?? 0) + (approvalsTournaments ?? 0),
         pendingPayments: pendingPayments ?? 0,
-        openDisputes: openDisputes ?? 0,
+        openDisputes: (openDisputes ?? 0) + (openSheetDisputes ?? 0),
         missingScores: (missingLeagueScores ?? 0) + (missingTournamentScores ?? 0),
         clientErrors24h: clientErrors24h ?? 0,
       },
       disputes: (disputeRows.data ?? []) as any[],
+      sheetDisputes: (sheetDisputeRows.data ?? []) as any[],
       missing: (missingRows.data ?? []) as any[],
       draftLeagues: (draftLeagues.data ?? []) as any[],
     };
@@ -191,6 +214,24 @@ export const adminResolveFlexDispute = createServerFn({ method: "POST" })
       } as any);
     } catch {
       /* notify is best-effort; the resolution itself is committed */
+    }
+
+    // Audit trail: an admin override on a disputed result must say who did
+    // it, same surface convention as every other admin write.
+    try {
+      await sb.from("admin_audit_log").insert({
+        actor_id: userId,
+        action: "flex_dispute_resolved",
+        resource_type: "flex_match",
+        resource_id: data.match_id,
+        metadata: {
+          winner_side: data.winner_side,
+          sets: data.sets,
+          at: new Date().toISOString(),
+        },
+      } as any);
+    } catch {
+      /* audit insert must never block the resolution */
     }
     return { ok: true };
   });

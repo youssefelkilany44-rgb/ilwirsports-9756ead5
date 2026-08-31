@@ -1326,7 +1326,10 @@ export const ADMIN_OPERATIONS_REGISTRY: AdminRouteEntry[] = [
   entry({
     id: "competitions-queue",
     routePattern: "/admin/competitions-queue",
-    title: "Competitions Queue",
+    // "Competitions Queue" read as a generic inbox; the route has always been
+    // the approval gate for community-organized leagues and tournaments, so
+    // the label now says what clicking it does.
+    title: "Competition Approvals",
     category: "Competitions",
     classification: "primary_operational",
     visibility: {

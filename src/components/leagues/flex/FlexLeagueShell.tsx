@@ -710,6 +710,8 @@ type FlexStandingRow = {
   rating: number;
   rd: number;
   profile?: { display_name: string | null; avatar_url: string | null; display_tier: string | null };
+  /** The club this player represents this season. Null reads as Independent. */
+  club?: { id: string; name: string } | null;
 };
 
 function StandingsBody({
@@ -747,7 +749,7 @@ function StandingsBody({
       const [{ data: players }, { data: profs }] = await Promise.all([
         supabase
           .from("flex_players")
-          .select("user_id, rating, rating_deviation")
+          .select("user_id, rating, rating_deviation, club_id, clubs:clubs(id, name)")
           .eq("season_id", seasonId)
           .in("user_id", ids),
         supabase
@@ -780,6 +782,7 @@ function StandingsBody({
           prevRank,
           rating: pmap[r.user_id]?.rating ?? 1500,
           rd: pmap[r.user_id]?.rating_deviation ?? 350,
+          club: (pmap[r.user_id]?.clubs as { id: string; name: string } | null) ?? null,
           profile: profMap[r.user_id],
         } as FlexStandingRow;
       });
@@ -881,13 +884,19 @@ function StandingsBody({
                   tier={tier}
                   size={26}
                 />
-                <span className="truncate text-sm">
+                <span className="min-w-0 truncate text-sm">
                   {r.profile?.display_name ?? "Player"}
                   {isMe && (
                     <span className="ml-1.5 text-[10px] uppercase tracking-wider text-emerald-glow">
                       You
                     </span>
                   )}
+                  {/* Independent is the normal case on a ladder, so it is
+                      stated rather than left blank — a missing line would
+                      read as data that failed to load. */}
+                  <span className="block truncate text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                    {r.club?.name ?? "Independent"}
+                  </span>
                 </span>
                 {tier === "elite" && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-200">

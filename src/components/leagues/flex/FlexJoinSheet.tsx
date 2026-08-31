@@ -6,10 +6,14 @@
  */
 import { useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, X, ShieldCheck, CreditCard, Check } from "lucide-react";
 import { toast } from "sonner";
-import { joinFlexDivision, startFlexEntryCheckout } from "@/lib/flex-leagues.functions";
+import {
+  joinFlexDivision,
+  listRepresentableClubs,
+  startFlexEntryCheckout,
+} from "@/lib/flex-leagues.functions";
 import { markFlexOrderState } from "@/lib/flex-order-state.functions";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
@@ -54,10 +58,23 @@ export function FlexJoinSheet({
 }) {
   const qc = useQueryClient();
   const joinFn = useServerFn(joinFlexDivision);
+  const clubsFn = useServerFn(listRepresentableClubs);
   const startCheckout = useServerFn(startFlexEntryCheckout);
   const markOrder = useServerFn(markFlexOrderState);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [divisionCode, setDivisionCode] = useState<string>("smart_placement");
+  // Null is Independent, and that is the default. Most of a ladder is
+  // independent players; making a club the default would push people into
+  // claiming one they do not really play for.
+  const [clubId, setClubId] = useState<string | null>(null);
+
+  // Clubs this player actually belongs to. An empty list is a real answer —
+  // the picker then says Independent only, rather than showing an error.
+  const myClubs = useQuery({
+    queryKey: ["flex-representable-clubs"],
+    queryFn: () => clubsFn({ data: {} }),
+    staleTime: 60_000,
+  });
   const [conductOk, setConductOk] = useState(false);
   const [busy, setBusy] = useState(false);
   // Platform leagues: HitPay only. Non-platform: HitPay default, DuitNow optional.
@@ -117,6 +134,7 @@ export function FlexJoinSheet({
         data: {
           season_id: season.id,
           division_code: divisionCode,
+          club_id: clubId,
           payment_method: method,
           ...(method === "duitnow_receipt" ? { payment_ref: receiptRef.trim() } : {}),
         },
@@ -179,7 +197,7 @@ export function FlexJoinSheet({
               Pick the division that matches your level. If you're not sure, pick smart placement
               and we'll seed you fairly.
             </p>
-            <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+            <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
               {["smart_placement", ...divisions.map((d) => d.code)].map((code) => {
                 const div = divisions.find((d) => d.code === code);
                 const selected = divisionCode === code;
@@ -210,6 +228,45 @@ export function FlexJoinSheet({
                 );
               })}
             </div>
+
+            <div className="mt-3 border-t border-border pt-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Representing
+              </p>
+              <p className="mt-0.5 mb-2 text-[11px] text-muted-foreground">
+                {myClubs.data?.clubs.length
+                  ? "Your results this season carry this club. It is fixed once you play your first match."
+                  : "Join a club to represent one. Independent players compete on exactly the same terms."}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setClubId(null)}
+                  className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                    clubId === null
+                      ? "border-primary bg-primary/10 text-primary"
+                      : "border-border bg-card/40 hover:border-primary/40"
+                  }`}
+                >
+                  Independent
+                </button>
+                {(myClubs.data?.clubs ?? []).map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setClubId(c.id)}
+                    className={`max-w-full truncate rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                      clubId === c.id
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-card/40 hover:border-primary/40"
+                    }`}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <FooterRow>
               <PrimaryBtn onClick={() => setStep(2)}>Next</PrimaryBtn>
             </FooterRow>
