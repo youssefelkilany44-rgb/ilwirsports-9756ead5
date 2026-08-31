@@ -37,6 +37,7 @@ import {
   withCaptain,
   type PublicLeagueTeam,
 } from "@/lib/public-league-teams";
+import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
 
 export const Route = createFileRoute("/leagues/$leagueId")({
   head: () => ({ meta: [{ title: "League — ILWIR" }] }),
@@ -395,6 +396,7 @@ type StandingRow = {
     captain_user_id: string;
     captain?: PublicLeagueTeam["captain"];
   };
+  club?: { id: string; name: string; logo_url: string | null; listing_kind: string | null } | null;
 };
 
 function StandingsTab({
@@ -429,6 +431,20 @@ function StandingsTab({
       const teams = await listPublicLeagueTeams(supabase, {
         _team_ids: ids,
       });
+      // A team row carries club_id but not the club itself. One read fills
+      // every badge on the table — club identity is filtered to community
+      // clubs by the badge, and NULL club_id reads as Independent.
+      const clubIds = [...new Set(teams.map((t) => t.club_id).filter(Boolean))] as string[];
+      const clubById: Record<string, { id: string; name: string; logo_url: string | null; listing_kind: string | null }> = {};
+      if (clubIds.length) {
+        const { data: clubRows } = await supabase
+          .from("clubs")
+          .select("id, name, logo_url, listing_kind")
+          .in("id", clubIds);
+        (clubRows ?? []).forEach((c: any) => {
+          clubById[c.id] = c;
+        });
+      }
       const teamById: Record<string, PublicLeagueTeam> = {};
       teams.forEach((team) => {
         teamById[team.id] = withCaptain(team);
@@ -444,7 +460,7 @@ function StandingsTab({
         const prevRank = prevRanksRef.current[row.team_id] ?? null;
         const rank = i + 1;
         const team = teamById[row.team_id];
-        return { ...row, rank, prevRank, team };
+        return { ...row, rank, prevRank, team, club: team?.club_id ? clubById[team.club_id] ?? null : null };
       }) as StandingRow[];
     },
   });
@@ -543,6 +559,12 @@ function StandingsTab({
                   size={24}
                 />
                 <span className="truncate text-sm">{r.team?.name ?? "—"}</span>
+                <ClubAffiliationBadge
+                  clubId={r.club ? r.club.id : null}
+                  clubName={r.club ? r.club.name : null}
+                  logoUrl={r.club ? r.club.logo_url : null}
+                  size="xs"
+                />
               </div>
               <div className="grid grid-cols-7 gap-3 text-right text-xs tabular-nums text-muted-foreground">
                 <span>{r.played}</span>

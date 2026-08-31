@@ -1,4 +1,5 @@
 import { MatchCard, type MatchRow } from "./MatchCard";
+import { ClubAffiliationBadge, type AffiliationClub } from "@/components/clubs/ClubAffiliationBadge";
 
 /**
  * Bracket — premium responsive bracket.
@@ -24,9 +25,12 @@ function roundLabel(round: number, finalRound: number): string {
 export function Bracket({
   matches,
   teamNames,
+  teamClubs,
 }: {
   matches: MatchRow[];
   teamNames: Record<string, string>;
+  /** team_id -> the club that team represents (tournament_teams.club_id). */
+  teamClubs?: Record<string, AffiliationClub | null>;
 }) {
   const rounds = new Map<number, MatchRow[]>();
   for (const m of matches) {
@@ -64,6 +68,22 @@ export function Bracket({
                 homeName={m.home_team_id ? teamNames[m.home_team_id] : undefined}
                 awayName={m.away_team_id ? teamNames[m.away_team_id] : undefined}
               />
+              {teamClubs && (
+                <div className="mt-1.5 flex items-center justify-between gap-2 px-1">
+                  <ClubAffiliationBadge
+                    clubId={m.home_team_id ? teamClubs[m.home_team_id]?.id ?? null : null}
+                    clubName={m.home_team_id ? teamClubs[m.home_team_id]?.name ?? null : null}
+                    logoUrl={m.home_team_id ? teamClubs[m.home_team_id]?.logo_url ?? null : null}
+                    size="xs"
+                  />
+                  <ClubAffiliationBadge
+                    clubId={m.away_team_id ? teamClubs[m.away_team_id]?.id ?? null : null}
+                    clubName={m.away_team_id ? teamClubs[m.away_team_id]?.name ?? null : null}
+                    logoUrl={m.away_team_id ? teamClubs[m.away_team_id]?.logo_url ?? null : null}
+                    size="xs"
+                  />
+                </div>
+              )}
               {/* Connector stub: this match feeds the next round. A single
                   stub per card is robust at any round height; the merged
                   pair-bracket needs measured layout and would lie at every

@@ -85,6 +85,28 @@ function TournamentDetail() {
     },
   });
 
+  // Club identity for the bracket badges: one read for every club referenced
+  // by a team's club_id. NULL club_id renders as Independent on the node.
+  // listing_kind ships in 20260828140000 and is outside the generated types —
+  // same cast window as the other community-filter reads.
+  const clubIds = [...new Set((teams ?? []).map((t: any) => t.club_id).filter(Boolean))] as string[];
+  const { data: clubRows } = useQuery({
+    enabled: clubIds.length > 0,
+    queryKey: ["t-team-clubs", tournamentId, clubIds],
+    queryFn: async () => {
+      const { data } = await (supabase.from("clubs") as any)
+        .select("id, name, logo_url, listing_kind")
+        .in("id", clubIds);
+      return (data ?? []) as Array<{ id: string; name: string; logo_url: string | null; listing_kind: string | null }>;
+    },
+  });
+  const teamClubs: Record<string, { id: string; name: string; logo_url: string | null; listing_kind: string | null } | null> = {};
+  for (const t of (teams ?? []) as Array<{ id: string; club_id: string | null }>) {
+    teamClubs[t.id] = t.club_id
+      ? (clubRows ?? []).find((c: any) => c.id === t.club_id) ?? null
+      : null;
+  }
+
   const { data: matches } = useQuery({
     queryKey: ["t-matches", tournamentId],
     queryFn: async () => {
@@ -413,7 +435,7 @@ function TournamentDetail() {
             {(matches?.length ?? 0) === 0 ? (
               <p className="text-sm text-muted-foreground">Bracket not generated yet.</p>
             ) : (
-              <Bracket matches={matches ?? []} teamNames={teamNames} />
+              <Bracket matches={matches ?? []} teamNames={teamNames} teamClubs={teamClubs} />
             )}
           </div>
         )}

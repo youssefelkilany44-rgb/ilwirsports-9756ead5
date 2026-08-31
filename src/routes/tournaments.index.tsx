@@ -8,6 +8,7 @@ import { OrganizerCta, useOrganizerCapability } from "@/components/compete/Organ
 import { tournamentFormatLabel } from "@/lib/competition-format";
 import { CompeteGuide } from "@/components/compete/CompeteGuide";
 import { Shimmer } from "@/components/ui/Shimmer";
+import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
 
 export const Route = createFileRoute("/tournaments/")({
   head: () => ({ meta: [{ title: "Tournaments — ILWIR" }] }),
@@ -25,7 +26,7 @@ function TournamentsIndex() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("tournaments")
-        .select("id, name, status, format, starts_at, banner_url, max_teams")
+        .select("id, name, status, format, starts_at, banner_url, max_teams, club:clubs(id, name, logo_url, listing_kind)")
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -137,6 +138,12 @@ function TournamentsIndex() {
               <span className="text-[10px] uppercase tracking-wider px-2 py-1 rounded-full border border-border text-muted-foreground">
                 {t.status}
               </span>
+              <ClubAffiliationBadge
+                clubId={(t as any).club?.id ?? null}
+                clubName={(t as any).club?.name ?? null}
+                logoUrl={(t as any).club?.logo_url ?? null}
+                size="xs"
+              />
             </div>
           </Link>
         ))}

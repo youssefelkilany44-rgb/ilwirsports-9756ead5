@@ -13,6 +13,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { pickCanonicalClubs } from "@/lib/club-canonical";
+import { listPublicLeagueTeams } from "@/lib/public-league-teams";
 
 // ---------- shared shapes ----------
 
@@ -294,6 +295,72 @@ export const getPublicClub = createServerFn({ method: "GET" })
       ).find((c) => c.name.trim().toLowerCase() === club.name.trim().toLowerCase())?.slug ??
       club.slug;
 
+    // "Competing in" — the club's teams in live/open Team League seasons, with
+    // their current table position. Every team row comes from the
+    // list_public_league_teams RPC — never a direct league_teams read (that
+    // table's only SELECT policy is "captain reads own"; the RPC is the
+    // public projection). Position is derived from league_standings, which is
+    // readable by all, sorted by the same points/GD/GF order the table uses.
+    type CompetingIn = {
+      league_id: string;
+      league_name: string;
+      season_id: string;
+      season_name: string;
+      team_id: string;
+      team_name: string;
+      position: number | null;
+      played: number;
+      points: number;
+    };
+    const competingIn: CompetingIn[] = [];
+    {
+      const allTeams = await listPublicLeagueTeams(supabaseAdmin, {}).catch(
+        () => [] as Awaited<ReturnType<typeof listPublicLeagueTeams>>,
+      );
+      const clubTeams = allTeams.filter(
+        (t) => t.club_id === club.id && (t.status === "active" || t.status === "open"),
+      );
+      const seasonIds = [...new Set(clubTeams.map((t) => t.season_id))];
+      const seasonMeta = seasonIds.length
+        ? (
+            await supabaseAdmin
+              .from("league_seasons")
+              .select("id, name, status, league:leagues(id, name)")
+              .in("id", seasonIds)
+          ).data ?? []
+        : [];
+      for (const t of clubTeams) {
+        const s = (seasonMeta as any[]).find((row) => row.id === t.season_id);
+        const league = s?.league as { id: string; name: string } | null;
+        // Position within this season's table (points/GD/GF, as the standings
+        // tab sorts). No standings yet → position stays null and the row says
+        // so honestly instead of inventing a rank.
+        const { data: st } = await supabaseAdmin
+          .from("league_standings")
+          .select("team_id, played, won, drawn, lost, goals_for, goals_against, points")
+          .eq("season_id", t.season_id);
+        const sorted = [...(st ?? [])].sort((a: any, b: any) => {
+          if (b.points !== a.points) return b.points - a.points;
+          const gdA = a.goals_for - a.goals_against,
+            gdB = b.goals_for - b.goals_against;
+          if (gdB !== gdA) return gdB - gdA;
+          return b.goals_for - a.goals_for;
+        });
+        const mine = sorted.find((r: any) => r.team_id === t.id);
+        competingIn.push({
+          league_id: league?.id ?? "",
+          league_name: league?.name ?? "",
+          season_id: t.season_id,
+          season_name: s?.name ?? "",
+          team_id: t.id,
+          team_name: t.name,
+          position: mine ? sorted.findIndex((r: any) => r.team_id === t.id) + 1 : null,
+          played: mine?.played ?? 0,
+          points: mine?.points ?? 0,
+        });
+      }
+    }
+
     return {
       club: {
         ...club,
@@ -318,6 +385,7 @@ export const getPublicClub = createServerFn({ method: "GET" })
         }),
       ),
       tournaments: (tournaments ?? []) as PublicTournamentLite[],
+      competingIn,
     };
   });
 

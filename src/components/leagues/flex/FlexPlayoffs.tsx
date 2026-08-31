@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
 
 type Seed = {
   user_id: string;
@@ -23,6 +24,7 @@ type Seed = {
   rating: number;
   avatar_url: string | null;
   tier: string | null;
+  club: { id: string; name: string; logo_url: string | null; listing_kind: string | null } | null;
 };
 
 type Slot = {
@@ -33,6 +35,7 @@ type Slot = {
   decided: boolean; // true when this slot comes from a confirmed result
   avatar_url: string | null;
   tier: string | null;
+  club: Seed["club"];
 };
 
 type Pair = { a: Slot; b: Slot; winner: Slot | null };
@@ -69,10 +72,13 @@ export function FlexPlayoffs({
       if (!top.length) return { seeds: [] as Seed[], pairs: [] as Pair[][] };
 
       const ids = top.map((r: any) => r.user_id);
+      // flex_players.club_id (migration 20260901040000, live) says who each
+      // seed represents. One clubs read fills every badge; the badge itself
+      // filters directory hubs and spells Independent for NULL.
       const [{ data: players }, { data: profs }] = await Promise.all([
         supabase
           .from("flex_players")
-          .select("user_id, rating")
+          .select("user_id, rating, club_id")
           .eq("season_id", seasonId)
           .in("user_id", ids),
         supabase
@@ -81,9 +87,21 @@ export function FlexPlayoffs({
           .in("id", ids),
       ]);
       const pmap: Record<string, number> = {};
+      const pclub: Record<string, string | null> = {};
       (players ?? []).forEach((p: any) => {
         pmap[p.user_id] = Number(p.rating ?? 1500);
+        pclub[p.user_id] = p.club_id ?? null;
       });
+      const clubIds = [...new Set(Object.values(pclub).filter(Boolean))] as string[];
+      const clubById: Record<string, { id: string; name: string; logo_url: string | null; listing_kind: string | null }> = {};
+      if (clubIds.length) {
+        const { data: clubRows } = await (supabase.from("clubs") as any)
+          .select("id, name, logo_url, listing_kind")
+          .in("id", clubIds);
+        (clubRows ?? []).forEach((c: any) => {
+          clubById[c.id] = c;
+        });
+      }
       const profMap: Record<
         string,
         { name: string | null; avatar: string | null; tier: string | null }
@@ -99,6 +117,7 @@ export function FlexPlayoffs({
         rating: pmap[r.user_id] ?? 1500,
         avatar_url: profMap[r.user_id]?.avatar ?? null,
         tier: profMap[r.user_id]?.tier ?? null,
+        club: pclub[r.user_id] ? clubById[pclub[r.user_id]!] ?? null : null,
       }));
 
       // 2) confirmed head-to-head results in this season
@@ -146,6 +165,7 @@ export function FlexPlayoffs({
         decided: false,
         avatar_url: null,
         tier: null,
+        club: null,
       };
       const slotOf = (seed: Seed | null, decided = true): Slot => ({
         seed: seed?.rank ?? null,
@@ -155,6 +175,7 @@ export function FlexPlayoffs({
         decided,
         avatar_url: seed?.avatar_url ?? null,
         tier: seed?.tier ?? null,
+        club: seed?.club ?? null,
       });
       const winnerOf = (a: Seed, b: Seed): { winner: Slot | null; provisional: Slot } => {
         const key = pairKey(a.user_id, b.user_id);
@@ -173,6 +194,7 @@ export function FlexPlayoffs({
         rating: s.rating ?? 1500,
         avatar_url: s.avatar_url,
         tier: s.tier,
+        club: s.club,
       });
 
       // QF pairings 1v8, 4v5, 3v6, 2v7 (standard 8-seed)
@@ -318,6 +340,12 @@ function SlotRow({ slot, winner }: { slot: Slot; winner: boolean }) {
         >
           {slot.name}
         </span>
+        <ClubAffiliationBadge
+          clubId={slot.club?.id ?? null}
+          clubName={slot.club?.name ?? null}
+          logoUrl={slot.club?.logo_url ?? null}
+          size="xs"
+        />
       </div>
       {slot.rating != null && (
         <span className="text-[10px] tabular-nums text-muted-foreground shrink-0">

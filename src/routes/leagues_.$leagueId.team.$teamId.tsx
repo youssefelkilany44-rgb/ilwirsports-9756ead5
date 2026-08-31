@@ -19,6 +19,8 @@ import { SquadLockChip, useSquadLock } from "@/components/leagues/SquadLockChip"
 import { ScoreSheet } from "@/components/leagues/ScoreSheet";
 import { MvpVote } from "@/components/leagues/MvpVote";
 import { PostponeRequest } from "@/components/leagues/PostponeRequest";
+import { listPublicLeagueTeams } from "@/lib/public-league-teams";
+import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
 
 export const Route = createFileRoute("/leagues_/$leagueId/team/$teamId")({
   head: () => ({ meta: [{ title: "Team HQ — ILWIR" }] }),
@@ -52,19 +54,27 @@ function TeamHq() {
   const { data: team, isLoading } = useQuery({
     queryKey: ["league-team", teamId],
     queryFn: async () => {
-      const { data } = await (supabase as any)
-        .from("league_teams")
-        .select("id, name, season_id, captain_user_id, status, league_seasons(name)")
-        .eq("id", teamId)
+      // STEP 0: league_teams' only SELECT policy is "captain reads own" — a
+      // direct read returns zero rows for every squad player who is not the
+      // captain, and Team HQ would render "Team not found" for the whole
+      // roster. The SECURITY DEFINER RPC returns the row to everyone.
+      const rows = await listPublicLeagueTeams(supabase, { _team_ids: [teamId] });
+      const t = rows[0];
+      if (!t) return null;
+      const { data: seasonNameRow } = await supabase
+        .from("league_seasons")
+        .select("name")
+        .eq("id", t.season_id)
         .maybeSingle();
-      return data as {
-        id: string;
-        name: string;
-        season_id: string;
-        captain_user_id: string;
-        status: string;
-        league_seasons: { name: string } | null;
-      } | null;
+      return {
+        id: t.id,
+        name: t.name,
+        season_id: t.season_id,
+        captain_user_id: t.captain_user_id,
+        status: t.status,
+        club_id: t.club_id,
+        league_seasons: { name: (seasonNameRow as any)?.name ?? null },
+      };
     },
   });
 
@@ -81,6 +91,20 @@ function TeamHq() {
         .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
         .order("round", { ascending: true });
       return (data ?? []) as Fixture[];
+    },
+  });
+
+  // Team club identity, from the RPC's club_id — never from a direct
+  // league_teams read (STEP 0). The badge filters directory hubs itself.
+  const { data: teamClub } = useQuery({
+    enabled: !!team?.club_id,
+    queryKey: ["team-hq-club", team?.club_id],
+    queryFn: async () => {
+      const { data } = await (supabase.from("clubs") as any)
+        .select("id, name, logo_url, listing_kind")
+        .eq("id", team!.club_id)
+        .maybeSingle();
+      return (data ?? null) as { id: string; name: string; logo_url: string | null; listing_kind: string | null } | null;
     },
   });
 
@@ -123,6 +147,14 @@ function TeamHq() {
           <h1 className="inline-flex items-center gap-2 truncate text-xl font-semibold">
             <Shield className="size-5 shrink-0 text-primary" /> {team.name}
           </h1>
+          <div className="mt-1">
+            <ClubAffiliationBadge
+              clubId={team.club_id ?? null}
+              clubName={teamClub?.name ?? null}
+              logoUrl={teamClub?.logo_url ?? null}
+              size="sm"
+            />
+          </div>
           {team.league_seasons?.name && (
             <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-mist">
               {team.league_seasons.name}

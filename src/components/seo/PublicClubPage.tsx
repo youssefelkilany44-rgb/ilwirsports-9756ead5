@@ -32,6 +32,17 @@ interface Props {
   };
   sessions: PublicSessionLite[];
   tournaments: PublicTournamentLite[];
+  competingIn?: Array<{
+    league_id: string;
+    league_name: string;
+    season_id: string;
+    season_name: string;
+    team_id: string;
+    team_name: string;
+    position: number | null;
+    played: number;
+    points: number;
+  }>;
 }
 
 function fmtPrice(cents: number, currency: string) {
@@ -47,7 +58,7 @@ function fmtDate(iso: string) {
   });
 }
 
-export function PublicClubPage({ club, sessions, tournaments }: Props) {
+export function PublicClubPage({ club, sessions, tournaments, competingIn = [] }: Props) {
   const cityLabel = club.city ?? club.region ?? null;
   const sportSlug = club.sport ? club.sport.toLowerCase().replace(/\s+/g, "-") : null;
   const citySlug = cityLabel ? cityLabel.toLowerCase().replace(/\s+/g, "-") : null;
@@ -212,6 +223,43 @@ export function PublicClubPage({ club, sessions, tournaments }: Props) {
                     </div>
                     <p className="mt-1 text-[12px] text-mist">
                       {t.format.replace(/_/g, " ")} · up to {t.max_teams} teams
+                    </p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Competing in — real Team League entries with their live table
+            position. Rendered only from the server-provided competingIn list;
+            an empty list renders nothing rather than a stub, and a team with
+            no standings yet says "season starting" instead of a fake rank. */}
+        {competingIn.length > 0 && (
+          <section className="mt-12">
+            <h2 className="font-display text-xl font-bold md:text-2xl">Competing in</h2>
+            <ul className="mt-5 space-y-3">
+              {competingIn.map((c) => (
+                <li key={`${c.season_id}-${c.team_id}`}>
+                  <Link
+                    to="/leagues/$leagueId"
+                    params={{ leagueId: c.league_id || c.season_id }}
+                    className="block rounded-2xl border border-emerald-core/25 bg-card/40 p-4 backdrop-blur-md transition hover:border-emerald-core/50"
+                  >
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="truncate text-sm font-semibold text-pearl">
+                        {c.league_name || "Team League"}
+                      </span>
+                      <span className="shrink-0 text-[11px] uppercase tracking-wider text-emerald-glow">
+                        {c.position != null
+                          ? `${c.position}${c.position === 1 ? "st" : c.position === 2 ? "nd" : c.position === 3 ? "rd" : "th"} · ${c.points} pts`
+                          : "season starting"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[12px] text-mist">
+                      {c.team_name}
+                      {c.season_name ? ` · ${c.season_name}` : ""}
+                      {c.played > 0 ? ` · ${c.played} played` : ""}
                     </p>
                   </Link>
                 </li>

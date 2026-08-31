@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n";
 import { useOrganizerCapability } from "@/components/compete/OrganizerCta";
 import { CompeteGuide } from "@/components/compete/CompeteGuide";
 import { leagueTier, leagueFormatShort, tierLabel } from "@/lib/competition-format";
+import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
 
 /** All / Team / Flex. "all" first so the page opens showing everything. */
 const LEAGUE_TIER_TABS = ["all", "team", "flex"] as const;
@@ -31,7 +32,7 @@ function LeaguesIndex() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("leagues")
-        .select("id, slug, name, sport, city, status, logo_url, format")
+        .select("id, slug, name, sport, city, status, logo_url, format, club:clubs(id, name, logo_url, listing_kind)")
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -174,6 +175,12 @@ function LeaguesIndex() {
                     {leagueFormatShort(l.format)}
                   </span>
                 </div>
+                <ClubAffiliationBadge
+                  clubId={(l as any).club?.id ?? null}
+                  clubName={(l as any).club?.name ?? null}
+                  logoUrl={(l as any).club?.logo_url ?? null}
+                  size="xs"
+                />
                 <span
                   className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em] ${pillCls}`}
                 >
