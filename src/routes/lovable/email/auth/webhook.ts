@@ -10,9 +10,9 @@ import { ReauthenticationEmail } from '@/lib/email-templates/reauthentication'
 
 // Configuration
 const SITE_NAME = "ILWIRSPORTS.APP"
-const SENDER_DOMAIN = "system.ilwirsports.app"
+const SENDER_DOMAIN = "updates.ilwirsports.app"
 const ROOT_DOMAIN = "ilwirsports.app"
-const FROM_DOMAIN = "system.ilwirsports.app"
+const FROM_DOMAIN = "updates.ilwirsports.app"
 const SITE_URL = `https://${ROOT_DOMAIN}`
 
 // The SDK handler owns verification, dispatch, and retry semantics; this file

@@ -12,7 +12,7 @@ import {
   type RecentEmailFailure,
 } from "@/lib/admin/email-send-failures.functions";
 
-const SENDER_DOMAIN = "system.ilwirsports.app";
+const SENDER_DOMAIN = "updates.ilwirsports.app";
 
 export const Route = createFileRoute("/admin/email-health")({
   head: () => ({
