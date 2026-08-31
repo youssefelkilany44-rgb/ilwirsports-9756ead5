@@ -1,0 +1,15 @@
+{
+  "projectId": "889b0e3a-12c8-45c0-8df1-c92072318442",
+  "type": "frontend",
+  "name": "Fixture: flex ladder QR, score confirmation and rating update",
+  "description": "Requires isolated side-A/side-B fixture accounts, a disposable open flex season and a scoreable match. Do not use production player standings as test data.",
+  "priority": "p0",
+  "planSteps": [
+    { "type": "action", "description": "Sign in as fixture side A, open the fixture flex season and choose the seeded division." },
+    { "type": "action", "description": "Propose and accept the fixture match through the designated two-account flow." },
+    { "type": "action", "description": "Have both fixture players complete the mutual QR scan at the fixture venue session." },
+    { "type": "assertion", "description": "Assert match status becomes attended only after both scans, with no duplicate attendance acknowledgement on a retry." },
+    { "type": "action", "description": "As side A submit the approved fixture score; as side B confirm the result." },
+    { "type": "assertion", "description": "Assert one pending-confirm result becomes confirmed, the ladder updates once, and the fixture rating history changes from its captured pre-match value." }
+  ]
+}

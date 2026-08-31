@@ -1,0 +1,16 @@
+{
+  "projectId": "889b0e3a-12c8-45c0-8df1-c92072318442",
+  "type": "frontend",
+  "name": "Fixture: team league matchday sign-off and playoff qualification",
+  "description": "Requires disposable home/away captain accounts, a scheduled active team-league fixture, named squads and a playoff-eligible standings fixture. Never modifies a live competition.",
+  "priority": "p0",
+  "planSteps": [
+    { "type": "action", "description": "Sign in as each fixture captain and verify squad edits are blocked at the configured kickoff lock boundary." },
+    { "type": "action", "description": "Complete the fixture QR check-in with the designated matchday fixture accounts." },
+    { "type": "action", "description": "Organizer enters the fixture result and submits the score sheet to both captains." },
+    { "type": "action", "description": "Confirm the submitted sheet as home captain and away captain in separate browser sessions." },
+    { "type": "assertion", "description": "Assert both sign-off timestamps persist, the sheet status is confirmed, and table order follows PTS then GD then GS." },
+    { "type": "action", "description": "Close only the dedicated fixture season after its terminal standings are prepared." },
+    { "type": "assertion", "description": "Assert the seeded playoff bracket contains confirmed qualifying teams in standings order and a second close action returns the existing bracket rather than creating another." }
+  ]
+}

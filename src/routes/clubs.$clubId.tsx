@@ -471,7 +471,7 @@ function ClubDetailPage() {
               disabled={busy || isClosed || myRequest?.request?.status === "pending"}
               whileTap={{ scale: 0.96 }}
               transition={{ type: "spring", duration: 0.3, bounce: 0 }}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] disabled:opacity-50 ${
+              className={`inline-flex relative overflow-hidden shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] disabled:opacity-50 ${
                 myRequest?.request?.status === "pending" || isClosed
                   ? "border border-border bg-card text-mist"
                   : hasPaidPlans
@@ -487,7 +487,15 @@ function ClubDetailPage() {
                 "Requested"
               ) : hasPaidPlans ? (
                 <>
-                  <LogIn className="h-3.5 w-3.5" /> View membership
+                  {/* Gold shimmer sweep on the one CTA that carries a price —
+                      motion-safe only, hidden entirely under reduced motion
+                      (same discipline PremiumSurfaceKit's sweep uses). */}
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-gold/30 to-transparent motion-safe:animate-[ilwir-premium-shimmer_2.6s_ease-in-out_infinite] motion-reduce:hidden"
+                  />
+                  <LogIn className="relative h-3.5 w-3.5" />{" "}
+                  <span className="relative">View membership</span>
                 </>
               ) : needsRequest ? (
                 <>

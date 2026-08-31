@@ -1,0 +1,15 @@
+{
+  "projectId": "889b0e3a-12c8-45c0-8df1-c92072318442",
+  "type": "frontend",
+  "name": "Fixture: public hub free join and RSVP lifecycle",
+  "description": "Requires TESTSPRITE_CLUB_HUB_URL, a disposable member fixture, and a free RSVP-capable session. Never opens a paid membership or checkout rail.",
+  "priority": "p0",
+  "planSteps": [
+    { "type": "action", "description": "Navigate anonymously to the fixture public community hub at TESTSPRITE_CLUB_HUB_URL." },
+    { "type": "assertion", "description": "Assert hub discovery renders crest, name and free Join CTA; no membership payment modal, fee selector or checkout CTA is present." },
+    { "type": "action", "description": "Authenticate as the disposable Free-tier fixture user and choose Join free." },
+    { "type": "assertion", "description": "Assert entry succeeds, Club Room is reachable, and create-club allowance remains available when the fixture owns no community clubs." },
+    { "type": "action", "description": "Open the fixture free session from the hub and RSVP/join it once." },
+    { "type": "assertion", "description": "Assert the participant state becomes joined and open chat is reachable without a payment request." }
+  ]
+}

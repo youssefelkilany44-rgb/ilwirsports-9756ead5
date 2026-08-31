@@ -1080,3 +1080,22 @@ Apply/publish remains owner-gated; GIT != LIVE.
 photo column; a bucket+upload+RLS pipeline is a feature, deliberately not faked.
 
 **NOT DONE (owner-gated):** Publish (GIT != LIVE).
+
+### UI pass — gold shimmer on View Membership (2026-08-31, uncommitted)
+
+**DID:** The one remaining delta from the UI directive: the [VIEW MEMBERSHIP] CTA
+now carries the gold shimmer sweep (reuses the existing ilwir-premium-shimmer
+keyframe from styles.css, motion-safe only, hidden entirely under reduced motion —
+same discipline as PremiumSurfaceKit's sweep). Icon+label lifted to relative so
+they sit above the sweep. Everything else the directive named was already in HEAD
+from pass #2/#3: pitch + tap-to-swap + formation (MatchdaySquadSheet mounts it in
+leagues_.$leagueId.team.$teamId.tsx — the directive's "team.$teamId.tsx" path does
+not exist in this repo), directory MINE/EXPLORE/HUBS segments + card pills, club
+detail CTA ladder + hidden empty tabs + ClubSocialLinks rail (noopener noreferrer nofollow, safe order+dedupe, tested in
+honours-code-and-club-surfaces), compete
+status cards + three gateways, admin five strips + publish confirm + dispute
+modal (photo proof still honestly omitted — no backing column).
+
+**EVIDENCE:** tsc --noEmit 0 errors; focused club suites 117 passed; full unit
+**4532 passed / 0 failed / 180 skipped** (463 files); git diff --check clean.
+No remote/deployed verification — Publish remains owner-gated (GIT != LIVE).

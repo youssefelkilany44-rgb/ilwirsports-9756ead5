@@ -1,0 +1,15 @@
+{
+  "projectId": "889b0e3a-12c8-45c0-8df1-c92072318442",
+  "type": "frontend",
+  "name": "Fixture: HitPay sandbox checkout through tracked fulfilment",
+  "description": "Requires HITPAY_MODE=sandbox, a disposable in-stock physical product, sandbox buyer/admin fixtures and a test-only payment request. Never run with live HitPay keys or production stock.",
+  "priority": "p0",
+  "planSteps": [
+    { "type": "action", "description": "As the sandbox buyer, add the designated physical fixture product to cart and begin HitPay sandbox checkout." },
+    { "type": "assertion", "description": "Assert the checkout host is HitPay sandbox, no live-payment claim is displayed, and the resulting admin order is prominently labelled TEST ORDER." },
+    { "type": "action", "description": "Complete the designated sandbox payment and wait for the verified webhook fixture to settle the order." },
+    { "type": "assertion", "description": "Assert payment/order transition to succeeded/paid exactly once and fulfilment is available only to the sandbox admin fixture." },
+    { "type": "action", "description": "As sandbox admin assign J&T and then validate a PosLaju fixture tracking number through the carrier selector." },
+    { "type": "assertion", "description": "Assert the selected carrier, tracking number and generated tracking URL persist on the order without removing the TEST ORDER warning." }
+  ]
+}
