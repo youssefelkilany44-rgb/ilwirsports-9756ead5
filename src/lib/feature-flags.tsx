@@ -70,7 +70,10 @@ DEFAULTS.home_store_drops = {
 };
 DEFAULTS.tournaments = {
   key: "tournaments",
-  enabled: false,
+  // ON: the owner is unlocking tournaments in production. The code default
+  // must agree or a brand-new visitor's first paint flashes COMING SOON over
+  // a live feature. Mirrored by src/test/feature-flag-defaults.test.ts.
+  enabled: true,
   status: "coming_soon",
   title: "Tournaments",
   message: "Brackets and live scoring are being prepared.",

@@ -110,8 +110,9 @@ describe("provider wiring", () => {
   });
 
   it("defaults a feature that is off in production to off", () => {
-    // Tournaments is disabled in prod; a brand-new browser must not see it live.
-    expect(SRC).toMatch(/DEFAULTS\.tournaments\s*=\s*\{[^}]*enabled:\s*false/);
+    // Clubs is disabled in prod (owner has not flipped it); a brand-new
+    // browser must not see it live. Tournaments is now ON in prod — that
+    // direction is pinned by feature-flag-defaults.test.ts.
     expect(SRC).toMatch(/DEFAULTS\.clubs\s*=\s*\{[^}]*enabled:\s*false/);
   });
 });
