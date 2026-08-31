@@ -22,6 +22,7 @@ should never have to re-explain a decision or re-discover what an agent did.
    Mark owner-gated items clearly. Keep it terse; move stale detail into the dated sections below.
 
 **Append-only ledger (newest first — one line per meaningful change):**
+- `2026-09-01 Codex` DID: **Compete gateway icon semantics** — Flex Ladder now uses `Swords`, Team League uses `Goal`, and Tournaments retains `Trophy` in `src/routes/compete.tsx`; removes the abstract lightning/shield pairing in favour of literal competition cues. EVIDENCE: `npx tsc --noEmit` completed with no diagnostics; targeted Compete unit tests **53 passed / 0 failed**. NOT DONE: no rendered browser verification, no commit, no push, no publish; file-level ESLint still reports six pre-existing `no-explicit-any` errors in Compete data-loading code. STATE: local uncommitted change in `workspace-move-recovery`.
 - `2026-08-30 Claude` DID: **Session money rules** `2074b8405` — a paid session can no longer exist
   without a DuitNow QR (one rule in `src/lib/session-payment-rules.ts`, enforced at all THREE doors:
   `createSession`, `updateSessionPaymentQr`, `updateSessionFields`; edit doors check the patch merged

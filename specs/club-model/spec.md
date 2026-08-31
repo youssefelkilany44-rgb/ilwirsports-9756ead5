@@ -104,7 +104,7 @@ Anything outside that set is marked **NOT BUILT**. This spec does not imply a ne
 - Announcements
 - About
 
-Tabs with no real data may remain hidden using the existing visibility convention. Club owner/admin also has the existing management route; `Manage console` is an owner/admin control, not a member tab.
+Tabs with no real data may remain hidden using the existing visibility convention **for viewers who cannot create in them**. For an owner/admin the surface stays visible at zero — see `specs/club-page-rebuild/spec.md` §9.1 and Constitution v1.1.0 Principle IX, which supersede the blanket form of this sentence. Club owner/admin also has the existing management route; `Manage club` is an owner/admin control, not a member tab (renamed from `Manage console` on 2026-09-01 per `club-page-rebuild` §9.2).
 
 **Must NEVER appear:**
 - a price or payment CTA before a valid paid-plan disclosure is available;

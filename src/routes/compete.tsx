@@ -11,7 +11,7 @@ import { motion } from "framer-motion";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Trophy, Users, ArrowRight, Plus, Swords, RefreshCw, Zap, Shield } from "lucide-react";
+import { Trophy, Users, ArrowRight, Plus, Swords, RefreshCw, Goal, Shield } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { getMyCompeteSnapshot } from "@/lib/flex-leagues.functions";
@@ -559,7 +559,7 @@ function CompetePage() {
                   className="pointer-events-none absolute -right-8 -top-8 size-24 rounded-full bg-emerald-core/15 blur-2xl"
                 />
                 <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-core/15 outline outline-1 outline-emerald-core/25">
-                  <Zap className="size-5 text-emerald-glow" />
+                  <Swords className="size-5 text-emerald-glow" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-[14px] font-bold tracking-tight text-pearl">
@@ -594,7 +594,7 @@ function CompetePage() {
                   className="pointer-events-none absolute -right-8 -top-8 size-24 rounded-full bg-gold/10 blur-2xl"
                 />
                 <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gold/12 outline outline-1 outline-gold/25">
-                  <Shield className="size-5 text-gold" />
+                  <Goal className="size-5 text-gold" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-[14px] font-bold tracking-tight text-pearl">

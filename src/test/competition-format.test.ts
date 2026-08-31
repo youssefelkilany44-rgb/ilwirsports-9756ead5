@@ -114,7 +114,7 @@ describe("no label ever leaks a raw enum value", () => {
 
 describe("ratchet: every competition surface goes through this module", () => {
   const surfaces = [
-    "src/routes/clubs.$clubId.tsx",
+    "src/components/clubs/detail/Competitions.tsx",
     "src/routes/admin.leagues.index.tsx",
     "src/routes/admin.leagues.$leagueId.tsx",
     "src/routes/tournaments.index.tsx",

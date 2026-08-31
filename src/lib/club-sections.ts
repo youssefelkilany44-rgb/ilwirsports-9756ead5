@@ -1,0 +1,162 @@
+/**
+ * One three-way state per section of the club page.
+ *
+ * getClubDetail ran nine reads in parallel and destructured `{ data }` from
+ * every one of them, discarding the error, then rendered `data ?? []`. So an
+ * RLS rejection, a revoked column grant and a genuinely empty club all arrived
+ * at the UI as the same empty array — a truthful-looking zero that sends the
+ * reader off to debug missing data that in fact exists.
+ *
+ * Constitution Principle V: a failed read must not be rendered as absence.
+ * Empty and broken are different states and must reach the UI as different
+ * states.
+ *
+ * The split between "not shipped yet" and "actually rejected" is not a new
+ * idea here — `isMissingRelation` in clubs.functions.ts already draws it, and
+ * club-unshipped-migration-reads.test.ts already guards it. This module reuses
+ * that helper rather than inventing a second error taxonomy.
+ */
+import { isMissingRelation } from "@/lib/supabase-errors";
+import type { Authority } from "@/lib/club-authority";
+import { canCreateInClub } from "@/lib/club-authority";
+
+export type SectionState = "loading" | "ready" | "empty" | "unavailable";
+
+/** Why a section is unavailable. Drives copy, not just styling. */
+export type UnavailableReason = "unshipped" | "failed" | "restricted";
+
+export type Section<T> = {
+  data: T | null;
+  state: SectionState;
+  /** Present only when `state === "unavailable"`. */
+  reason?: UnavailableReason;
+};
+
+export type SectionOptions = {
+  /**
+   * Whether an empty result (`data: []`) is trustworthy for this viewer.
+   * Defaults to `true`.
+   *
+   * Row-level RLS policies return `{ data: [], error: null }` when a viewer
+   * is not permitted to see rows. A section whose underlying table is
+   * authority-gated must set `trustEmpty: false` for viewers who lack
+   * authority to read that table, so silent RLS filtering is classified as
+   * `"unavailable"` with `reason: "restricted"`, rather than as a truthful `"empty"`.
+   */
+  trustEmpty?: boolean;
+};
+
+type SupabaseResult<T> = { data: T | null; error: unknown };
+
+function isEmpty(data: unknown): boolean {
+  if (data == null) return true;
+  if (Array.isArray(data)) return data.length === 0;
+  return false;
+}
+
+/**
+ * Turn a captured Supabase result into a section.
+ *
+ * The caller must pass the whole result. Passing `data ?? []` here would defeat
+ * the entire point — the error is the information this module exists to keep.
+ */
+export function toSection<T>(
+  result: SupabaseResult<T>,
+  options?: SectionOptions,
+): Section<T> {
+  if (result.error) {
+    // A migration the owner has not applied yet is not a failure. The code
+    // routinely knows about a column the live database does not have, and to
+    // a viewer that must read as "not available yet", not as a broken page.
+    if (isMissingRelation(result.error)) {
+      return { data: null, state: "unavailable", reason: "unshipped" };
+    }
+    // Everything else — permission denied, constraint, network — is real.
+    return { data: null, state: "unavailable", reason: "failed" };
+  }
+  if (isEmpty(result.data)) {
+    if (options?.trustEmpty === false) {
+      return { data: null, state: "unavailable", reason: "restricted" };
+    }
+    return { data: result.data, state: "empty" };
+  }
+  return { data: result.data, state: "ready" };
+}
+
+/** A section whose data never loaded because an earlier step failed. */
+export function unavailableSection<T>(reason: UnavailableReason = "failed"): Section<T> {
+  return { data: null, state: "unavailable", reason };
+}
+
+export function sectionState<T>(
+  result: SupabaseResult<T>,
+  options?: SectionOptions,
+): SectionState {
+  return toSection(result, options).state;
+}
+
+/** Why a section is unavailable, or `null` when it is not. */
+export function sectionReason<T>(
+  result: SupabaseResult<T>,
+  options?: SectionOptions,
+): UnavailableReason | null {
+  return toSection(result, options).reason ?? null;
+}
+
+/** True when the section holds nothing and the reason is simply that. */
+export function isTrulyEmpty<T>(section: Section<T>): boolean {
+  return section.state === "empty";
+}
+
+/** True when we could not find out. Must never render as a zero. */
+export function isUnavailable<T>(section: Section<T>): boolean {
+  return section.state === "unavailable";
+}
+
+export type ClubSection =
+  | "sessions"
+  | "competitions"
+  | "teams"
+  | "roster"
+  | "announcements"
+  | "rankings";
+
+export type EmptyAction = { label: string; to: string };
+
+/**
+ * What the viewer of an empty section can do about it.
+ *
+ * Principle IX: an empty state on a surface its viewer can create in must name
+ * the next concrete action, and that action must link to a route that exists.
+ * Every path below was verified present at 09a65b33b; a link with no target is
+ * a defect, not a placeholder.
+ */
+export function emptyAction(
+  section: ClubSection,
+  authority: Authority,
+  clubId: string,
+): EmptyAction | null {
+  // A viewer who cannot create here gets an honest empty state with no action.
+  if (!canCreateInClub(authority)) return null;
+
+  switch (section) {
+    case "sessions":
+      return { label: "Schedule a session", to: `/clubs/${clubId}/manage` };
+    case "competitions":
+      return { label: "Run a league", to: "/leagues/new" };
+    case "teams":
+      // No standalone club-team creation route exists (FR-017a); entering a
+      // team goes through season registration.
+      return { label: "Enter a team", to: "/leagues" };
+    case "roster":
+      return { label: "Invite members", to: `/clubs/${clubId}/manage` };
+    case "announcements":
+      return { label: "Post an announcement", to: `/clubs/${clubId}/manage` };
+    case "rankings":
+      // Rankings are earned by playing, not created. club-model §6 asks for an
+      // honest empty state here rather than a call to action.
+      return null;
+    default:
+      return null;
+  }
+}

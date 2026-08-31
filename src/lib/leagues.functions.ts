@@ -332,6 +332,23 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     const payment_ref =
       payment_method === "duitnow_receipt" ? data.payment_ref?.trim() || null : null;
 
+    // Validate club_id if specified: captain must belong to community club
+    let verifiedClubId: string | null = null;
+    if (data.club_id) {
+      const { data: mem, error: memErr } = await supabase
+        .from("club_members")
+        .select("club_id, clubs:clubs(id, listing_kind)")
+        .eq("user_id", userId)
+        .eq("club_id", data.club_id)
+        .maybeSingle();
+
+      if (!memErr && mem?.clubs && ((mem.clubs as any).listing_kind ?? "directory") === "community") {
+        verifiedClubId = data.club_id;
+      } else {
+        throw new Error("You can only represent a community club you belong to");
+      }
+    }
+
     // SERVER-SIDE PERK GATE — team.featuredBadge (Elite). Fail-closed: only
     // captains who hold the perk at registration time get the Featured flag.
     const featured = hasPerk(tier, "team.featuredBadge");
@@ -341,7 +358,7 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
       .insert({
         season_id: data.season_id,
         name: data.team_name,
-        club_id: data.club_id ?? null,
+        club_id: verifiedClubId,
         captain_user_id: userId,
         discount_pct,
         discount_source_tier,

@@ -3,6 +3,9 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { belongsInMyClubs } from "@/lib/club-directory";
+import { clubAuthority } from "@/lib/club-authority";
+import { sectionState, sectionReason } from "@/lib/club-sections";
+import { isMissingRelation } from "@/lib/supabase-errors";
 
 /**
  * Unauthenticated public preview for a club. Returns name, description, logo
@@ -13,20 +16,12 @@ import { belongsInMyClubs } from "@/lib/club-directory";
 const UUID_RE_CLUB = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * True when Postgres rejected the query because the relation or column has not
- * shipped yet — 42P01 undefined_table, 42703 undefined_column.
- *
- * Migrations here are applied by hand by the owner after a deploy, so there is
- * always a window where the code knows about a table the database does not.
- * A read in that window should degrade to "nothing here", never to an error,
- * because to a visitor an empty sponsor board and an unshipped one look the
- * same. Writes must still fail loudly — silently discarding a save would be a
- * different and worse bug.
+ * Lives in supabase-errors.ts so club-sections.ts can use it without importing
+ * this module, which imports club-sections back. Re-exported here because
+ * every existing caller — and club-unshipped-migration-reads.test.ts — reads
+ * it from this path.
  */
-export function isMissingRelation(error: unknown): boolean {
-  const code = (error as { code?: string } | null)?.code;
-  return code === "42P01" || code === "42703";
-}
+export { isMissingRelation } from "@/lib/supabase-errors";
 
 export const getClubPublicPreview = createServerFn({ method: "GET" })
   // Accepts a UUID or a vanity slug, matching getClubDetail below. The public
@@ -514,23 +509,31 @@ export const getClubDetail = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     const isUuid = UUID_RE_CLUB.test(data.id);
     const lookupQuery = supabase.from("clubs").select("*, sport:sports(id, slug, name)");
-    const { data: club } = await (isUuid
+    const { data: club, error: clubErr } = await (isUuid
       ? lookupQuery.eq("id", data.id).maybeSingle()
       : lookupQuery.eq("slug", data.id).maybeSingle());
 
+    // A rejected club read is not a missing club. Throwing "Club not found" on
+    // an RLS rejection told the viewer the club does not exist, which is the
+    // Principle V failure at the top of the page rather than inside a section.
+    if (clubErr) throw new Error("Club could not be loaded");
     if (!club) throw new Error("Club not found");
     const clubUuid = (club as { id: string }).id;
 
+    // Every read below keeps its error. Destructuring `{ data }` and rendering
+    // `data ?? []` made an RLS rejection look like a club with nothing in it —
+    // see club-sections.ts and Constitution Principle V.
     const [
-      { data: members },
-      { data: announcements },
-      { data: sessions },
-      { data: rankings },
-      { data: sponsorRows },
-      { data: tournaments },
-      { data: leagues },
-      { data: whatsappRows },
-      { data: plansRows },
+      membersRes,
+      announcementsRes,
+      sessionsRes,
+      rankingsRes,
+      sponsorRowsRes,
+      tournamentsRes,
+      leaguesRes,
+      whatsappRowsRes,
+      plansRowsRes,
+      teamsRes,
     ] = await Promise.all([
       supabase
         .from("club_members")
@@ -589,11 +592,90 @@ export const getClubDetail = createServerFn({ method: "GET" })
         .eq("club_id", clubUuid)
         .eq("active", true)
         .order("fee_cents", { ascending: true }),
+      (async () => {
+        // Deliberately read through SECURITY DEFINER RPC `list_public_league_teams`.
+        // `league_teams` base table SELECT policy is `captain_user_id = auth.uid()`,
+        // so a direct query returns 0 rows for non-captains (including members,
+        // visitors, and the club owner).
+        const { data: teamRows, error: teamErr } = await (supabase as any).rpc(
+          "list_public_league_teams",
+          {},
+        );
+        if (teamErr) return { data: null, error: teamErr };
+        const matchingTeams = ((teamRows ?? []) as any[])
+          .filter((t) => t.club_id === clubUuid)
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+          .slice(0, 20);
+
+        if (matchingTeams.length === 0) {
+          return { data: [], error: null };
+        }
+
+        const seasonIds = Array.from(
+          new Set(matchingTeams.map((t) => t.season_id).filter(Boolean)),
+        );
+        let seasonsMap: Record<string, any> = {};
+        if (seasonIds.length > 0) {
+          const { data: seasonsData, error: seasonsErr } = await (supabase as any)
+            .from("league_seasons")
+            .select("id, name, league:leagues(id, name)")
+            .in("id", seasonIds);
+          if (!seasonsErr && seasonsData) {
+            for (const s of seasonsData as any[]) {
+              seasonsMap[s.id] = s;
+            }
+          }
+        }
+
+        const joinedTeams = matchingTeams.map((t) => {
+          const season = seasonsMap[t.season_id];
+          return {
+            id: t.id,
+            name: t.name,
+            status: t.status,
+            season_id: t.season_id,
+            season: season
+              ? {
+                  id: season.id,
+                  name: season.name,
+                  league: season.league
+                    ? { id: season.league.id, name: season.league.name }
+                    : null,
+                }
+              : null,
+          };
+        });
+
+        return { data: joinedTeams, error: null };
+      })(),
     ]);
+
+    const members = membersRes.data;
+    const announcements = announcementsRes.data;
+    const sessions = sessionsRes.data;
+    const rankings = rankingsRes.data;
+    const sponsorRows = sponsorRowsRes.data;
+    const tournaments = tournamentsRes.data;
+    const leagues = leaguesRes.data;
+    const whatsappRows = whatsappRowsRes.data;
+    const plansRows = plansRowsRes.data;
+    const teamsRows = teamsRes.data;
 
     const myMember = (members ?? []).find((m) => m.user_id === userId);
     const currentDivision =
       (rankings ?? []).find((r: any) => r?.current_division)?.current_division ?? null;
+
+    // Authority is decided once, from the owning record (Principle VIII). A
+    // rejected membership read yields "indeterminate" rather than quietly
+    // demoting the owner of the club to a stranger at its door.
+    const authority = clubAuthority({
+      club: club as { owner_id?: string | null; listing_kind?: string | null },
+      viewerId: userId ?? null,
+      meRole: (myMember?.role as string | null) ?? null,
+      clubReadOk: true,
+      membershipReadOk: !membersRes.error,
+    });
+
     return {
       club: { ...(club as object), current_division: currentDivision },
       members: members ?? [],
@@ -605,7 +687,46 @@ export const getClubDetail = createServerFn({ method: "GET" })
       leagues: leagues ?? [],
       whatsapp: whatsappRows ?? [],
       plans: plansRows ?? [],
+      teams: ((teamsRows ?? []) as any[]).map((t) => ({
+        id: t.id,
+        name: t.name,
+        status: t.status,
+        season_id: t.season_id,
+        season_name: t.season?.name ?? null,
+        league_name: t.season?.league?.name ?? null,
+        league_id: t.season?.league?.id ?? null,
+      })),
+      // Kept for the manage and room routes, which read it directly. New
+      // surfaces should read `authority` instead — it is the one that knows
+      // about owner_id and about a read that failed.
       meRole: myMember?.role ?? null,
+      authority,
+      // Per-section state, so the UI can tell "none yet" from "couldn't load".
+      // The arrays above stay exactly as they were for existing callers.
+      sections: {
+        members: sectionState(membersRes),
+        announcements: sectionState(announcementsRes),
+        sessions: sectionState(sessionsRes),
+        rankings: sectionState(rankingsRes),
+        sponsors: sectionState(sponsorRowsRes),
+        tournaments: sectionState(tournamentsRes),
+        leagues: sectionState(leaguesRes),
+        whatsapp: sectionState(whatsappRowsRes),
+        plans: sectionState(plansRowsRes),
+        teams: sectionState(teamsRes),
+      },
+      sectionReasons: {
+        members: sectionReason(membersRes),
+        announcements: sectionReason(announcementsRes),
+        sessions: sectionReason(sessionsRes),
+        rankings: sectionReason(rankingsRes),
+        sponsors: sectionReason(sponsorRowsRes),
+        tournaments: sectionReason(tournamentsRes),
+        leagues: sectionReason(leaguesRes),
+        whatsapp: sectionReason(whatsappRowsRes),
+        plans: sectionReason(plansRowsRes),
+        teams: sectionReason(teamsRes),
+      },
     };
   });
 

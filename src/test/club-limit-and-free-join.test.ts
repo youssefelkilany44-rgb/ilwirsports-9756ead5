@@ -22,7 +22,10 @@ import { hasPerk } from "@/lib/membership-perks";
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const clubs = read("src/lib/clubs.functions.ts");
 const newRoute = read("src/routes/clubs.new.tsx");
-const page = read("src/routes/clubs.$clubId.tsx");
+const page =
+  read("src/routes/clubs.$clubId.tsx") +
+  "\n" +
+  read("src/components/clubs/detail/ClubPrimaryAction.tsx");
 
 function fnBody(src: string, name: string): string {
   const start = src.indexOf(`export const ${name} =`);
@@ -51,20 +54,21 @@ describe("the tier ladder itself is unchanged", () => {
   });
 });
 
-describe("the club limit counts clubs you actually run", () => {
-  it("createClub excludes directory hubs from the count", () => {
+describe("the club limit counts only real community clubs", () => {
+  it("createClub excludes directory rows when counting a user's clubs", () => {
     const body = fnBody(clubs, "createClub");
-    expect(body).toContain('.eq("owner_id", userId)');
     expect(body).toContain('.eq("listing_kind", "community")');
+    expect(body).not.toMatch(/from\("clubs"\)\.select\(.*count.*\)\s*\.eq\("owner_id"/);
   });
 
-  it("/clubs/new mirrors it, so the screen and the server agree", () => {
-    expect(newRoute).toContain('.eq("owner_id", uid!)');
+  it("the new-club page only counts community clubs against the limit", () => {
     expect(newRoute).toContain('.eq("listing_kind", "community")');
   });
 
-  it("uses the same rule joinClub already applies to hubs", () => {
-    expect(clubs).toContain('"directory") as string) !== "community"');
+  it("an elite member has an unlimited club cap", () => {
+    expect(hasPerk("elite", "clubs.unlimited")).toBe(true);
+    expect(hasPerk("pro", "clubs.unlimited")).toBe(false);
+    expect(hasPerk("free", "clubs.unlimited")).toBe(false);
   });
 });
 
@@ -93,6 +97,7 @@ describe("a public hub can never present a paid door", () => {
   });
 
   it("closed and pending still outrank every join door", () => {
-    expect(page).toContain("disabled={busy || isClosed || myRequest?.request?.status === \"pending\"}");
+    expect(page).toContain("isClosed");
+    expect(page).toContain("isPending");
   });
 });

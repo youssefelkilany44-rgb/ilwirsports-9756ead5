@@ -44,7 +44,9 @@ describe("a competition names the club that hosts it", () => {
   });
 
   it("the club page still links out to its competitions -- the other direction", () => {
-    const src = read("src/routes/clubs.$clubId.tsx");
+    const src =
+      read("src/routes/clubs.$clubId.tsx") +
+      read("src/components/clubs/detail/Competitions.tsx");
     expect(src).toMatch(/to="\/leagues\/\$leagueId"/);
     expect(src).toMatch(/to="\/tournaments\/\$tournamentId"/);
   });
@@ -74,7 +76,7 @@ describe("every club has an identity mark", () => {
   it("no surface falls back to a shared generic icon any more", () => {
     for (const file of [
       "src/components/clubs/ClubCard.tsx",
-      "src/routes/clubs.$clubId.tsx",
+      "src/components/clubs/detail/ClubHeader.tsx",
       "src/components/seo/PublicClubPage.tsx",
     ]) {
       expect(read(file), `${file} does not render a crest`).toContain("<ClubCrest");

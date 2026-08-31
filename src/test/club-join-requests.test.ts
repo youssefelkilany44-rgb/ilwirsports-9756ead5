@@ -160,7 +160,10 @@ describe("the server functions", () => {
 });
 
 describe("the surfaces", () => {
-  const page = read("src/routes/clubs.$clubId.tsx");
+  const page =
+    read("src/routes/clubs.$clubId.tsx") +
+    "\n" +
+    read("src/components/clubs/detail/ClubPrimaryAction.tsx");
   const manage = read("src/routes/clubs_.$clubId.manage.tsx");
   const queue = read("src/components/clubs/ClubJoinRequests.tsx");
 

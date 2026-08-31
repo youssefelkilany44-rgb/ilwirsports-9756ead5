@@ -39,25 +39,27 @@ type TeamContext = {
 };
 
 async function loadTeamContext(supabase: any, teamId: string): Promise<TeamContext> {
-  const { data } = await (supabase as any)
-    .from("league_teams")
-    .select(
-      "id, season_id, captain_user_id, league_seasons(league_id, leagues(organizer_id, organizer_user_id, sport, play_format))",
-    )
-    .eq("id", teamId)
+  const { data: teamRows, error: teamErr } = await (supabase as any).rpc(
+    "list_public_league_teams",
+    { _team_ids: [teamId] },
+  );
+  if (teamErr) throw new Error(teamErr.message);
+  const team = (teamRows as any[])?.[0];
+  if (!team) throw new Error("Team not found");
+
+  const { data: seasonData } = await (supabase as any)
+    .from("league_seasons")
+    .select("league_id, leagues(organizer_id, organizer_user_id, sport, play_format)")
+    .eq("id", team.season_id)
     .maybeSingle();
-  if (!data) throw new Error("Team not found");
-  const league = (data as any)?.league_seasons?.leagues ?? null;
+
+  const league = (seasonData as any)?.leagues ?? null;
   return {
-    teamId: (data as any).id,
-    seasonId: (data as any).season_id,
-    captainUserId: (data as any).captain_user_id,
+    teamId: team.id,
+    seasonId: team.season_id,
+    captainUserId: team.captain_user_id,
     organizerId: league?.organizer_id ?? null,
     organizerUserId: league?.organizer_user_id ?? null,
-    // Null when 20260901020000 has not been applied yet, when the organizer
-    // never set a format, or when the sport simply has no squad shape. Every
-    // caller treats null as "say nothing about size", so the sheet degrades to
-    // exactly the behaviour it had before the column existed.
     formatSpec: playFormatSpec(league?.sport ?? null, league?.play_format ?? null),
   };
 }

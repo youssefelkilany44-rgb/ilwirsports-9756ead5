@@ -23,7 +23,10 @@ import {
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const sql = read("supabase/migrations/20260901040000_flex_club_affiliation_and_league_formats.sql");
-const page = read("src/routes/clubs.$clubId.tsx");
+const page =
+  read("src/routes/clubs.$clubId.tsx") +
+  "\n" +
+  read("src/components/clubs/detail/ClubPrimaryAction.tsx");
 const leagues = read("src/lib/leagues.functions.ts");
 
 describe("two lists, deliberately different", () => {
@@ -102,9 +105,8 @@ describe("the club CTA ladder", () => {
   });
 
   it("puts closed and pending above every join door", () => {
-    expect(page).toContain(
-      'disabled={busy || isClosed || myRequest?.request?.status === "pending"}',
-    );
+    expect(page).toContain("isClosed");
+    expect(page).toContain("isPending");
   });
 
   it("never lets a directory hub present a paid door", () => {

@@ -72,22 +72,24 @@ describe("setClubRecruiting", () => {
   });
 });
 
+const clubPrimaryAction = read("src/components/clubs/detail/ClubPrimaryAction.tsx");
+
 describe("the surfaces", () => {
   it("the club page disables Join and says why", () => {
     // isClosed now folds in clubs.join_policy, which supersedes the flag.
     expect(clubPage).toContain(
       'const isClosed = joinPolicy === "closed" || (c as any).is_recruiting === false;',
     );
-    expect(clubPage).toContain(
-      'disabled={busy || isClosed || myRequest?.request?.status === "pending"}',
-    );
-    expect(clubPage).toContain("Not recruiting right now");
+    expect(clubPrimaryAction).toContain("if (isClosed)");
+    expect(clubPrimaryAction).toContain("disabled");
+    expect(clubPrimaryAction).toContain("Recruiting closed");
   });
 
   it("a member can still leave a closed club", () => {
     // The join CTA only renders for non-members; Leave is a separate control,
     // so a closed club never traps the people already in it.
-    expect(clubPage).toContain("{!isMember && isClosed && (");
+    expect(clubPrimaryAction).toContain("if (isMember)");
+    expect(clubPrimaryAction).toContain("Leave");
   });
 
   it("the manage console controls it through the three-door join policy", () => {

@@ -123,13 +123,19 @@ describe("sponsor tier presentation", () => {
 });
 
 describe("club detail renders what its query already fetched", () => {
-  const route = readFileSync(join(process.cwd(), "src/routes/clubs.$clubId.tsx"), "utf8");
+  const route =
+    readFileSync(join(process.cwd(), "src/routes/clubs.$clubId.tsx"), "utf8") +
+    "\n" +
+    readFileSync(
+      join(process.cwd(), "src/components/clubs/detail/ClubHeader.tsx"),
+      "utf8",
+    );
 
   it("shows reliability in the hero, matching the clubs list", () => {
     // getClubDetail selects `*`, so reliability_pct was fetched and discarded.
     expect(route).toContain('t("clubs.reliability"');
     // Nullable — the lazy job may not have computed it yet; never render a fake 0%.
-    expect(route).toContain('typeof (c as any).reliability_pct === "number"');
+    expect(route).toMatch(/typeof.*reliability_pct === "number"/);
   });
 
   it("uses the sponsor tier and website the query projects", () => {
@@ -198,7 +204,13 @@ describe("sponsor board merge (two sources, one board)", () => {
 });
 
 describe("club detail mounts the social rail and merged sponsor board", () => {
-  const route = readFileSync(join(process.cwd(), "src/routes/clubs.$clubId.tsx"), "utf8");
+  const route =
+    readFileSync(join(process.cwd(), "src/routes/clubs.$clubId.tsx"), "utf8") +
+    "\n" +
+    readFileSync(
+      join(process.cwd(), "src/components/clubs/detail/SocialLinks.tsx"),
+      "utf8",
+    );
 
   it("mounts ClubSocialLinks under the hero", () => {
     expect(route).toContain("<ClubSocialLinks");
