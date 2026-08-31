@@ -31,7 +31,6 @@ const KNOWN_DEBT: string[] = [
   "src/lib/require-auth-client.ts",
   // Legitimate server-side / integration call sites:
   "src/lib/sessions.functions.ts", // server fn — runs server-side, no storage race
-  "src/routes/lovable/email/transactional/send.ts", // server route, verifies bearer token arg
   "src/routes/_authenticated/route.tsx", // auto-injected auth gate; refresh-check is the contract
   "src/lib/native-bridge.ts", // app-resume forced session refresh (Capacitor lifecycle)
   "src/lib/membership-lifecycle.functions.ts", // server fn — bearer in request, no storage race
