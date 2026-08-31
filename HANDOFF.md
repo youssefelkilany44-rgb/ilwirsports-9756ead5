@@ -996,3 +996,35 @@ The DB-backed concurrent transaction and full player journey (club → QR → sc
 → Glicko → playoff) remain unverified: this environment has neither `psql` nor `PGHOST`, and
 there is no matching deployed TestSprite flow/fixture contract. Git remains ahead only locally;
 GIT != LIVE.
+
+### Agent 2 UI pass #2 (2026-08-31, in HEAD via autopilot 0d8cd3162)
+
+**DID:** 11v11 pitch + SVG-style bracket polish + admin ops hub.
+- **Football11v11Pitch.tsx** (new): starters laid out in real position rows
+  (FWD/MID/DEF/GK), shirt-number badges (JetBrains Mono), tap-to-swap
+  starter<->bench before the roster lock (exchange of sheet slots, wired into
+  MatchdaySquadSheet save flow), derived formation label (4-3-3 when 11 named
+  with 1 GK; shape text otherwise), bench rail. NO formation data was
+  invented - the pitch visualizes the captain's actual selection.
+- **Bracket/MatchCard:** round names from data (Grand Final / Semi Finals /
+  Quarter Finals / Round N), gold final round, connector stubs + gold dots on
+  desktop, JetBrains Mono tabular score ticker, honest matchday pulse (same
+  calendar day as kick-off, not finished; no fake match clock exists).
+- **MvpDrawer** (new): MVP race bottom sheet (vaul) reusing LeaderboardList,
+  launched from the bracket tab.
+- **admin.competitions.tsx + MatchExceptionsCenter.tsx +
+  admin-competitions-hub.functions.ts** (new): five live-count strips
+  (approvals, pending_payment teams, flex disputes, missing scores =
+  kick-off passed with no result, client errors 24h). HONEST: no
+  failed-notifications table exists - the fifth strip is the client_errors
+  feed and says so. One-click Publish (reuses publishLeague, admin-gated);
+  dispute resolution modal reuses the organizer state machine via
+  supabaseAdmin (results row -> match flag -> notify, same dedupe key).
+
+**EVIDENCE:** vitest --project unit 4408 passed / 0 failed / 180 skipped;
+tsc --noEmit 0 errors; vite build exit 0 (after clearing stale
+node_modules/.nitro cache). All committed in 0d8cd3162 (autopilot swept the
+working tree and credited agent 2 in its message) and pushed to origin/main.
+
+**NOT DONE (owner-gated):** apply migrations 20260901030000 (play_format,
+autopilot's) to prod; Publish - all of this is in main, not live.
