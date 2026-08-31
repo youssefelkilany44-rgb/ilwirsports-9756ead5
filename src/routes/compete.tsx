@@ -11,16 +11,7 @@ import { motion } from "framer-motion";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  Trophy,
-  Users,
-  ArrowRight,
-  Plus,
-  Swords,
-  RefreshCw,
-  Zap,
-  Shield,
-} from "lucide-react";
+import { Trophy, Users, ArrowRight, Plus, Swords, RefreshCw, Zap, Shield } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { getMyCompeteSnapshot } from "@/lib/flex-leagues.functions";
@@ -35,6 +26,7 @@ import { reportClientError } from "@/lib/error-reporter";
 import { FivePillarsFooter } from "@/components/competitive/PremiumSurfaceKit";
 import { LeagueSeasonExplainer } from "@/components/compete/LeagueSeasonExplainer";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { leagueTier, leagueFormatShort } from "@/lib/competition-format";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
@@ -75,12 +67,14 @@ type Row = {
   currency: string | null;
   starts_at: string | null;
   ends_at: string | null;
-  player_count: number;
+  /** Players for a Flex ladder, TEAMS for a Team League season. The two
+   *  products count different things, so the card says which. */
+  entrant_count: number;
 };
 
 function CompetePage() {
   const { data, isLoading } = useQuery({
-    queryKey: ["compete-flex-hub"],
+    queryKey: ["compete-hub-v2"],
     queryFn: async (): Promise<Row[]> => {
       const { data: seasons, error } = await supabase
         .from("league_seasons")
@@ -94,24 +88,54 @@ function CompetePage() {
         .order("starts_at", { ascending: true });
       if (error) throw error;
 
-      const flexSeasons = (seasons ?? []).filter((s: any) =>
-        ["flex_singles", "flex_doubles"].includes(s.league?.format),
-      );
+      // Every season, not only the ladder. This filtered to
+      // `flex_singles`/`flex_doubles` and dropped the rest on the floor, so an
+      // ILWIR Team League season that was OPEN FOR REGISTRATION never appeared
+      // under "Open to join" on the one page named /compete. The gateway tile
+      // pointed at /leagues, but the hub's own listing behaved as though team
+      // seasons did not exist.
+      const rows = (seasons ?? []) as any[];
 
-      // Player counts
-      const ids = flexSeasons.map((s: any) => s.id);
+      // Entrants come from two different places. A flex season counts
+      // flex_players; a team season counts registered teams. Counting only the
+      // former would have rendered every team season as "0 players" — worse
+      // than no number, because it reads as nobody signed up.
+      const flexIds = rows.filter((s) => leagueTier(s.league?.format) === "flex").map((s) => s.id);
+      const teamIds = rows.filter((s) => leagueTier(s.league?.format) === "team").map((s) => s.id);
+      const teamSeasonIds = new Set(teamIds);
       const counts = new Map<string, number>();
-      if (ids.length) {
-        const { data: players } = await supabase
-          .from("flex_players")
-          .select("season_id")
-          .in("season_id", ids);
-        for (const p of (players ?? []) as Array<{ season_id: string }>) {
-          counts.set(p.season_id, (counts.get(p.season_id) ?? 0) + 1);
-        }
-      }
+      const tally = (list: Array<{ season_id: string }> | null) => {
+        for (const r of list ?? []) counts.set(r.season_id, (counts.get(r.season_id) ?? 0) + 1);
+      };
+      await Promise.all([
+        flexIds.length
+          ? supabase
+              .from("flex_players")
+              .select("season_id")
+              .in("season_id", flexIds)
+              .then(({ data }) => tally(data as any))
+          : Promise.resolve(),
+        // Deliberately not a direct read of the teams table. Since
+        // 20260720170000 its only SELECT policy is
+        // `captain_user_id = auth.uid()`, so a direct count would return the
+        // viewer's OWN teams and nothing else — a 12-team season rendering
+        // "0 teams" to everyone, and "1 team" to a captain. No unit test can
+        // see that; only the policy can. `list_public_league_teams` is the
+        // SECURITY DEFINER projection built for public surfaces.
+        teamIds.length
+          ? supabase
+              .rpc("list_public_league_teams", {})
+              .then(({ data }) =>
+                tally(
+                  ((data ?? []) as Array<{ season_id: string }>).filter((t) =>
+                    teamSeasonIds.has(t.season_id),
+                  ),
+                ),
+              )
+          : Promise.resolve(),
+      ]);
 
-      return flexSeasons.map((s: any) => ({
+      return rows.map((s: any) => ({
         league_id: s.league.id,
         league_name: s.league.name,
         league_format: s.league.format,
@@ -124,7 +148,7 @@ function CompetePage() {
         currency: s.currency,
         starts_at: s.starts_at,
         ends_at: s.ends_at,
-        player_count: counts.get(s.id) ?? 0,
+        entrant_count: counts.get(s.id) ?? 0,
       }));
     },
   });
@@ -308,7 +332,13 @@ function CompetePage() {
             <div className="h-[108px] animate-pulse rounded-2xl border border-emerald-core/20 bg-card/60" />
           </div>
         )}
-        {user && !isSnapLoading && !snapshot?.myPlayer && (
+        {/* `!snapshot?.myPlayer` alone was the gate here, and myPlayer only ever
+            described a FLEX division. A captain who had registered a squad,
+            paid the entry and had a fixture on Saturday opened /compete and
+            read "You're not in a division yet — Join a Flex Ladder season to
+            get matched". They were competing; the hub simply had not looked at
+            the roster table. */}
+        {user && !isSnapLoading && !snapshot?.myPlayer && !snapshot?.myTeam && (
           <div className="mb-6 rounded-2xl border border-dashed border-emerald-core/30 bg-card/50 p-5 text-center">
             <p className="font-display text-sm font-bold text-pearl">
               You're not in a division yet
@@ -369,6 +399,54 @@ function CompetePage() {
                 </span>
               </span>
               <ArrowRight className="size-4 shrink-0 text-mist/60" />
+            </Link>
+          </motion.div>
+        )}
+        {/* Your team — the Team League counterpart of the division card
+            below. It carries the next fixture with it, because a squad player's
+            first question on this page is "who do we play, and when". */}
+        {snapshot?.myTeam?.leagueId && (
+          <motion.div
+            whileTap={{ scale: 0.98 }}
+            transition={{ type: "spring", duration: 0.3, bounce: 0 }}
+            className="mb-6"
+          >
+            <Link
+              to="/leagues/$leagueId/team/$teamId"
+              params={{
+                leagueId: snapshot.myTeam.leagueId,
+                teamId: snapshot.myTeam.teamId,
+              }}
+              className="flex items-center gap-3.5 rounded-2xl border border-emerald-core/30 bg-gradient-to-r from-emerald-core/12 via-card/70 to-card/40 px-4 py-3.5"
+            >
+              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-core/15 outline outline-1 outline-emerald-core/25">
+                <Shield className="size-5 text-emerald-glow" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[9px] font-bold uppercase tracking-[0.28em] text-emerald-glow/70">
+                  Your team
+                </span>
+                <span className="block truncate font-display text-sm font-bold text-pearl">
+                  {snapshot.myTeam.teamName}
+                </span>
+                <span className="block truncate text-[11px] text-mist/70">
+                  {snapshot.nextFixture
+                    ? `vs ${snapshot.nextFixture.opponent_name ?? "TBC"}${
+                        snapshot.nextFixture.scheduled_at
+                          ? ` · ${new Date(snapshot.nextFixture.scheduled_at).toLocaleDateString(
+                              "en-MY",
+                              {
+                                weekday: "short",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              },
+                            )}`
+                          : " · time TBC"
+                      }`
+                    : `${snapshot.myTeam.leagueName} · no fixture scheduled yet`}
+                </span>
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-emerald-glow/70" />
             </Link>
           </motion.div>
         )}
@@ -563,9 +641,9 @@ function CompetePage() {
               behind the one control that went nowhere. */}
           <p className="mt-3 text-left text-[11px] leading-relaxed text-mist/70">
             <span className="font-semibold text-pearl">Pick your format.</span> Flex is a rated
-            ladder you climb match by match, on your own schedule. A Team League is a fixed
-            season: you field a squad, play a fixture list, and the table decides the playoff.
-            A Tournament is one weekend, one bracket, one winner.
+            ladder you climb match by match, on your own schedule. A Team League is a fixed season:
+            you field a squad, play a fixture list, and the table decides the playoff. A Tournament
+            is one weekend, one bracket, one winner.
           </p>
         </div>
 
@@ -576,7 +654,7 @@ function CompetePage() {
         <Section
           title="ILWIR Premier · Live now"
           icon={<DiamondIcon className="size-4 text-emerald-glow" />}
-          empty="No season is live this moment — the ladder is fed by your rated matches."
+          empty="Nothing is live this moment. Ladders are fed by your rated matches; team seasons open before they start."
           emptyCta={
             <Link
               to="/sessions"
@@ -678,6 +756,12 @@ function Section({
 }
 
 function LeagueCard({ r }: { r: Row }) {
+  // `league_format` was projected all along and read by exactly one ternary:
+  // `format === "flex_doubles" ? "Doubles" : "Singles"`. Every value that was
+  // not flex_doubles rendered as "Singles", so the moment a team season
+  // reached this card it would have announced itself as "Football · Singles".
+  const tier = leagueTier(r.league_format);
+  const entrantNoun = tier === "team" ? "team" : "player";
   const fee = r.entry_fee_cents
     ? new Intl.NumberFormat("en-MY", {
         style: "currency",
@@ -696,7 +780,7 @@ function LeagueCard({ r }: { r: Row }) {
           <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground">
             <span>{r.sport ?? "Sport"}</span>
             <span>·</span>
-            <span>{r.league_format === "flex_doubles" ? "Doubles" : "Singles"}</span>
+            <span>{leagueFormatShort(r.league_format)}</span>
             {r.status === "active" && (
               <span className="ml-1 rounded-full bg-emerald-glow/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-glow">
                 LIVE
@@ -712,7 +796,8 @@ function LeagueCard({ r }: { r: Row }) {
           <div className="mt-2 flex items-center gap-3 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <Users className="size-3" />
-              {r.player_count} player{r.player_count === 1 ? "" : "s"}
+              {r.entrant_count} {entrantNoun}
+              {r.entrant_count === 1 ? "" : "s"}
             </span>
             <span>·</span>
             <span className={r.entry_fee_cents ? "text-amber-300" : "text-emerald-glow"}>

@@ -1371,6 +1371,110 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
       }
     }
 
+    // ── The Team League arm ──────────────────────────────────────────────
+    // Everything above this point reads flex_players, and the hub renders
+    // "You're not in a division yet — Join a Flex Ladder season" whenever it
+    // comes back empty. A player on a Team League roster met exactly that
+    // message: a squad, a paid entry and a fixture on Saturday, and the hub
+    // told them they had not started competing.
+    //
+    // Read through `list_public_league_teams`, NOT `league_teams` directly.
+    // Since 20260720170000 the table's only SELECT policy is
+    // `captain_user_id = auth.uid()`, so a squad player who is not the captain
+    // — most of the squad — sees nothing at all through the table, and an
+    // `!inner` embed of it silently drops their row. That RPC is the
+    // SECURITY DEFINER projection built for exactly this, and it is why the
+    // opponent's name is resolved through it too rather than through an embed.
+    let myTeam: {
+      teamId: string;
+      teamName: string;
+      leagueId: string;
+      leagueName: string;
+      seasonName: string;
+      status: string;
+    } | null = null;
+    let nextFixture: {
+      id: string;
+      scheduled_at: string | null;
+      opponent_name: string | null;
+      teamId: string;
+      leagueId: string;
+    } | null = null;
+
+    // league_team_players is readable (USING true); league_teams is not.
+    const { data: rosterRows } = await supabase
+      .from("league_team_players")
+      .select("team_id")
+      .eq("user_id", userId);
+    const myTeamIds = Array.from(
+      new Set((rosterRows ?? []).map((r: any) => r.team_id).filter(Boolean)),
+    );
+
+    if (myTeamIds.length) {
+      const { data: teamRows } = await supabase.rpc("list_public_league_teams", {
+        _team_ids: myTeamIds as string[],
+      });
+      const seasonIds = Array.from(
+        new Set(((teamRows ?? []) as any[]).map((t) => t.season_id).filter(Boolean)),
+      );
+
+      // Same open/active window the flex arm uses, so both halves of the hub
+      // agree about which seasons are still a commitment rather than history.
+      const { data: seasonRows } = seasonIds.length
+        ? await supabase
+            .from("league_seasons")
+            .select("id, name, status, league:leagues!inner(id, name)")
+            .in("id", seasonIds as string[])
+            .in("status", ["open", "active"])
+        : { data: [] as any[] };
+
+      const season = ((seasonRows ?? []) as any[])[0];
+      const team = season
+        ? ((teamRows ?? []) as any[]).find((t) => t.season_id === season.id)
+        : null;
+
+      if (season && team) {
+        myTeam = {
+          teamId: team.id,
+          teamName: team.name ?? "My team",
+          leagueId: season.league?.id ?? "",
+          leagueName: season.league?.name ?? "",
+          seasonName: season.name ?? "",
+          status: team.status ?? "confirmed",
+        };
+
+        const { data: fixtureRows } = await supabase
+          .from("league_fixtures")
+          .select("id, scheduled_at, status, home_team_id, away_team_id")
+          .eq("season_id", season.id)
+          .or(`home_team_id.eq.${team.id},away_team_id.eq.${team.id}`)
+          .neq("status", "played")
+          .order("scheduled_at", { ascending: true, nullsFirst: false })
+          .limit(1);
+
+        const f = ((fixtureRows ?? []) as any[])[0];
+        if (f) {
+          const opponentTeamId = f.home_team_id === team.id ? f.away_team_id : f.home_team_id;
+          let opponentName: string | null = null;
+          if (opponentTeamId) {
+            const { data: oppRows } = await supabase.rpc("list_public_league_teams", {
+              _team_ids: [opponentTeamId] as string[],
+            });
+            opponentName = ((oppRows ?? []) as any[])[0]?.name ?? null;
+          }
+          nextFixture = {
+            id: f.id,
+            scheduled_at: f.scheduled_at ?? null,
+            // Null here is real: an unscheduled round has no opponent drawn
+            // yet. The screen writes "TBC" so it never reads as a failed load.
+            opponent_name: opponentName,
+            teamId: team.id,
+            leagueId: myTeam.leagueId,
+          };
+        }
+      }
+    }
+
     return {
       myPlayer: best
         ? {
@@ -1384,6 +1488,8 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
           }
         : null,
       nextMatch,
+      myTeam,
+      nextFixture,
     };
   });
 

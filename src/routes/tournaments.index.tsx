@@ -116,8 +116,22 @@ function TournamentsIndex() {
               <div>
                 <div className="font-semibold">{t.name}</div>
                 <div className="text-xs text-muted-foreground mt-0.5">
-                  {tournamentFormatLabel(t.format)} · max{" "}
-                  {t.max_teams}
+                  {tournamentFormatLabel(t.format)} · max {t.max_teams}
+                </div>
+                {/* `starts_at` was in the select all along and rendered
+                    nowhere, so the public tournament list said what format a
+                    cup is and how many teams it holds but never WHEN it is —
+                    the one fact that decides whether a player can enter. */}
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  {t.starts_at
+                    ? new Date(t.starts_at).toLocaleDateString("en-MY", {
+                        weekday: "short",
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "Date to be announced"}
                 </div>
               </div>
               <span className="text-[10px] uppercase tracking-wider px-2 py-1 rounded-full border border-border text-muted-foreground">

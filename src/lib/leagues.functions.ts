@@ -606,28 +606,45 @@ export const scheduleFixtureAsSession = createServerFn({ method: "POST" })
     return { session_id: session.id };
   });
 
-// ─── getHomeCompeteCounts ───────────────────────────────────────────────────
+// ─── getHomeCompeteCounts ─────────────────────────────────────────
 /**
  * Signed-in-only Home aggregate for HomeCompeteCard. Returns only integer
- * counts of live/open flex seasons — no row data leaks. Wrapping the query
- * in a bearer-authenticated server fn eliminates the raw
- * `/rest/v1/league_seasons` request from the client and guarantees the
- * signed-out fallback path never touches the table. Guests never call this.
+ * counts — no row data leaks. Wrapping the query in a bearer-authenticated
+ * server fn eliminates the raw `/rest/v1/league_seasons` request from the
+ * client and guarantees the signed-out fallback path never touches the table.
+ * Guests never call this.
+ *
+ * It used to count flex seasons ONLY, while the card it feeds advertises three
+ * products in its own footer — "Flex Ladder · Team Leagues · Tournaments" —
+ * under the title "Leagues · Tournaments · Ladder". So a member opening Home
+ * during a live Team League season, with a tournament open for registration,
+ * read "New ladders dropping soon": the card's zero-state fires on
+ * `total === 0`, and two thirds of what it names could never reach that total.
+ *
+ * Counted now: every league season regardless of `leagues.format`, plus every
+ * tournament. The two tables use different words for the same idea, so both
+ * are mapped onto one pair of numbers — a season is `active` where a
+ * tournament is `live`, and both call registration `open`.
  */
 export const getHomeCompeteCounts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase } = context as any;
-    const { data: seasons } = await supabase
-      .from("league_seasons")
-      .select("id, status, league:leagues!inner(format)")
-      .in("status", ["open", "active"]);
-    const flex = (seasons ?? []).filter((s: any) =>
-      ["flex_singles", "flex_doubles"].includes(s.league?.format),
-    );
-    const liveCount = flex.filter((s: any) => s.status === "active").length;
-    const openCount = flex.filter((s: any) => s.status !== "active").length;
-    return { liveCount, openCount, total: flex.length };
+    const [seasonsRes, tournamentsRes] = await Promise.all([
+      supabase.from("league_seasons").select("id, status").in("status", ["open", "active"]),
+      supabase.from("tournaments").select("id, status").in("status", ["open", "live"]),
+    ]);
+    const seasons = (seasonsRes?.data ?? []) as Array<{ status: string }>;
+    const tournaments = (tournamentsRes?.data ?? []) as Array<{ status: string }>;
+
+    const liveCount =
+      seasons.filter((s) => s.status === "active").length +
+      tournaments.filter((t) => t.status === "live").length;
+    const openCount =
+      seasons.filter((s) => s.status === "open").length +
+      tournaments.filter((t) => t.status === "open").length;
+
+    return { liveCount, openCount, total: liveCount + openCount };
   });
 
 // ─── startLeagueTeamCheckout ────────────────────────────────────────────────
