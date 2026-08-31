@@ -1028,3 +1028,55 @@ working tree and credited agent 2 in its message) and pushed to origin/main.
 
 **NOT DONE (owner-gated):** apply migrations 20260901030000 (play_format,
 autopilot's) to prod; Publish - all of this is in main, not live.
+
+---
+
+## 2026-08-31 Agent 3 — verified pricing, multi-sport rules and TestSprite fixtures
+
+**DID (uncommitted):** Centralised the public MYR membership price table in
+`membership-perks.ts` and made `/membership` consume it: Free 0; ILWIR+ 12/120;
+Pro 29/290; Elite 59/590. Added exact tier-entitlement tests for all named Plus,
+Pro and Elite gates. Added pure `competition-rules.ts` for Football 11v11, Futsal
+5v5/6v6 (rolling subs + 5-foul/10m rule), racket singles/doubles + canonical deuce
+mapping/super-tiebreak, and Basketball 5v5/3x3. `play-format.ts` now consumes the
+shared Futsal discipline/substitution rule. Added tactile 0.97 spring feedback to
+the club-directory card, and a static AMOLED interaction audit (mono/tabular score
+ticker; crest remains static, not fabricated as a verified/tier signal).
+
+**TESTSPRITE:** created four fixture-gated frontend plans in `.testsprite/`:
+club lifecycle, flex ladder, team-league matchday and sandbox store checkout. Each
+validates with `testsprite test create --plan-from <plan> --dry-run --output json`.
+No remote test/run was created: plans require disposable deployed fixtures and the
+current source is not published, so a real target URL would prove an older artifact.
+
+**EVIDENCE:** initial targeted RED: missing shared pricing source, missing rules module,
+and ClubCard tactile feedback. GREEN: targeted 50/50; full unit **4458 passed / 0
+failed / 180 skipped** (459 files); `./node_modules/.bin/tsc --noEmit --pretty false`
+exit 0; `git diff --check` exit 0. TestSprite CLI 0.6.0 auth is valid.
+
+**NOT DONE:** existing `flex_matches.deuce_format` persists legacy `itf` while the
+new canonical rule vocabulary maps it to `itf_standard`; normalisation is specified,
+but a DB/API vocabulary migration was deliberately not mixed into this UI/spec batch.
+Apply/publish remains owner-gated; GIT != LIVE.
+
+### Agent 2 UI pass #3 (2026-08-31, commit fa0459933, pushed)
+
+**DID — the deltas on top of the pass #2 surfaces:**
+- **Directory cards** (ClubCard.tsx): PUBLIC HUB tag + JOIN FREE pill on hub
+  cards; REQUEST TO JOIN / EXPLORE CLUB on community cards (span inside the
+  card's Link — detail page owns the action). join_policy added to the club
+  list projection + ClubCardData. 4 new i18n keys, all 7 locales.
+- **Pitch**: starter badges show position (GK/DEF/MID/FWD) under the name.
+- **Compete gateways**: copy to brief (singles & doubles; Football 11v11 ·
+  Futsal 5v5; elimination brackets).
+- **Admin hub**: publish confirmation; dispute modal shows reported sides,
+  set scores, report date; admin resolve writes admin_audit_log; Team League
+  score-sheet objections render as their own queue -> console disputes tab
+  (the autopilot's sheetDisputes fn data is now visible).
+
+**EVIDENCE:** tsc 0 errors, vite build exit 0, vitest 4487 passed / 0 failed.
+
+**HONEST OMISSION:** "uploaded score photo proof" — flex_match_results has no
+photo column; a bucket+upload+RLS pipeline is a feature, deliberately not faked.
+
+**NOT DONE (owner-gated):** Publish (GIT != LIVE).
