@@ -940,3 +940,31 @@ exist, wrapped in an exception handler for older schemas.
 3. **Confirm `20260823160000_reserve_order_stock_guest_fix` reached prod** —
    incident 2 (guest checkout `ORDER_NOT_FOUND`) is fixed in SQL, not TypeScript.
 4. **Publish** — every code fix listed here is *in main, not live*.
+
+## 2026-08-31 Agent 2 — UI screens: club CTA ladder, compete gateway, substitution events
+
+**DID (commit 871f5b1a0, pushed):** Skills applied: awwwards-ui + better-ui + ponytail.
+- **clubs.[clubId]:** dynamic CTA (ENTER CLUB ROOM / JOIN FREE / REQUEST TO JOIN / VIEW MEMBERSHIP /
+  REQUESTED / CLOSED), Leave demoted to quiet secondary; tab bar hides empty Crew/Competitions/
+  Announcements (admins keep create tabs); framer-motion spring taps.
+- **compete:** current-club rail (real club_members RLS read; renders only with a membership);
+  3 gateway tiles -> full-width premium cards (Flex emerald / Team emerald-gold / Tournaments gold)
+  with the sport lists from the brief; JetBrains Mono added to font stack + --font-mono token.
+- **Team HQ score sheet:** substitution event kind added (migration 20260901010000 ALTER TYPE ADD
+  VALUE; user_id = player on, note = player off; ScoreSheet note input + tone + "for X" line).
+  Dual-captain sign-off, MVP self-vote guard, postpone request were already built — verified, not
+  rewritten.
+- Tests updated to guard the new labels/kinds (club-join-requests, club-recruiting-gate,
+  league-match-events enum-union). EVIDENCE: vitest 4352 passed / 0 failed / 180 skipped,
+  tsc --noEmit 0 errors.
+
+**HONEST OMISSION:** the brief asked for a "Playoff Line" on the compete status card. No data
+source exists (flex_standings/divisions carry no playoff cutoff) and AGENTS.md forbids inventing
+numbers — skipped, not faked. Current Club / Division / Rating / Next Match all real.
+
+**CONCURRENCY NOTE:** another writer had uncommitted work in this worktree (club-creation limit
+by listing_kind + club-limit-and-free-join.test.ts). Preserved untouched, not committed; stashed
+and restored around the rebase. If you are that writer: your WIP is intact in the working tree.
+
+**NOT DONE (owner-gated):** apply migration 20260901010000 to prod (ADD VALUE usable after
+commit); Publish to make any of this live (GIT != LIVE).
