@@ -25,6 +25,18 @@ export const TIER_LABEL: Record<MembershipTier, string> = {
 };
 
 /**
+ * Public MYR pricing. The membership conversion page imports this table rather
+ * than maintaining a second copy, so an offer cannot drift from its entitlement
+ * source of truth.
+ */
+export const MEMBERSHIP_PRICING: Record<MembershipTier, { monthly: number; yearly: number }> = {
+  free: { monthly: 0, yearly: 0 },
+  plus: { monthly: 12, yearly: 120 },
+  pro: { monthly: 29, yearly: 290 },
+  elite: { monthly: 59, yearly: 590 },
+};
+
+/**
  * In-memory cache hydrated by `useMembership()` on auth-ready. Lets the
  * existing sync call sites (player card visuals, etc.) keep working.
  */

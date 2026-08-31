@@ -453,12 +453,25 @@ function CompetePage() {
             </p>
             <span className="text-[10px] text-mist/40">→</span>
           </div>
-          <div className="grid gap-2.5">
+          {/* grid-cols-1 + min-w-0 on every item, not just `grid`. A grid
+              item's default `min-width: auto` refuses to shrink below its
+              content's min-content width, and each card holds a nowrap
+              `truncate` line ("Tennis · Padel · Badminton · Pickleball —
+              singles & doubles"). The track grew to fit that string, so at
+              375px the cards measured 414px and the chevron on every one of
+              them was cut off the right edge. body has overflow-x:hidden, so
+              it clipped silently instead of scrolling — which is exactly why
+              this survived a visual pass. */}
+          <div className="grid grid-cols-1 gap-2.5">
             {/* Three gateways, one verb each. Emerald for the individual
                 grind, emerald-gold for the squad season, gold for the
                 single weekend. Full-width rows: at 375px a three-up tile
                 crushes "Football 11v11 · Futsal 5v5" into soup. */}
-            <motion.div whileTap={{ scale: 0.98 }} transition={{ type: "spring", duration: 0.3, bounce: 0 }}>
+            <motion.div
+              className="min-w-0"
+              whileTap={{ scale: 0.98 }}
+              transition={{ type: "spring", duration: 0.3, bounce: 0 }}
+            >
               <a
                 href="#ilwir-premier"
                 className="group flex items-center gap-3.5 overflow-hidden relative rounded-2xl border border-emerald-core/30 bg-gradient-to-br from-emerald-core/12 via-card/70 to-card/40 p-4 transition-colors hover:border-emerald-core/60"
@@ -489,7 +502,11 @@ function CompetePage() {
                 /leagues did not project `format`, so a team season and a flex
                 ladder rendered as the same anonymous row. That is fixed, so the
                 lock has nothing left to protect. */}
-            <motion.div whileTap={{ scale: 0.98 }} transition={{ type: "spring", duration: 0.3, bounce: 0 }}>
+            <motion.div
+              className="min-w-0"
+              whileTap={{ scale: 0.98 }}
+              transition={{ type: "spring", duration: 0.3, bounce: 0 }}
+            >
               <Link
                 to="/leagues"
                 className="group flex items-center gap-3.5 overflow-hidden relative rounded-2xl border border-emerald-core/30 bg-gradient-to-br from-emerald-core/12 via-gold/6 to-card/40 p-4 transition-colors hover:border-gold/50"
@@ -512,7 +529,11 @@ function CompetePage() {
                 <ArrowRight className="size-4 shrink-0 text-gold/70 transition-transform group-hover:translate-x-0.5" />
               </Link>
             </motion.div>
-            <motion.div whileTap={{ scale: 0.98 }} transition={{ type: "spring", duration: 0.3, bounce: 0 }}>
+            <motion.div
+              className="min-w-0"
+              whileTap={{ scale: 0.98 }}
+              transition={{ type: "spring", duration: 0.3, bounce: 0 }}
+            >
               <Link
                 to="/tournaments"
                 className="group flex items-center gap-3.5 overflow-hidden relative rounded-2xl border border-gold/30 bg-gradient-to-br from-gold/12 via-card/70 to-card/40 p-4 transition-colors hover:border-gold/60"
