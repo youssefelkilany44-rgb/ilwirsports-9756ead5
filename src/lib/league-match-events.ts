@@ -8,7 +8,14 @@
  * loud rather than quietly picking one.
  */
 
-export const MATCH_EVENT_KINDS = ["goal", "own_goal", "assist", "yellow", "red"] as const;
+export const MATCH_EVENT_KINDS = [
+  "goal",
+  "own_goal",
+  "assist",
+  "yellow",
+  "red",
+  "substitution",
+] as const;
 export type MatchEventKind = (typeof MATCH_EVENT_KINDS)[number];
 
 export type MatchEvent = {
@@ -17,6 +24,8 @@ export type MatchEvent = {
   user_id: string;
   kind: MatchEventKind;
   minute?: number | null;
+  /** Free text the scorer added — a substitution's "player going off", etc. */
+  note?: string | null;
 };
 
 export const MATCH_EVENT_LABEL: Record<MatchEventKind, string> = {
@@ -25,6 +34,7 @@ export const MATCH_EVENT_LABEL: Record<MatchEventKind, string> = {
   assist: "Assist",
   yellow: "Yellow card",
   red: "Red card",
+  substitution: "Substitution",
 };
 
 /**

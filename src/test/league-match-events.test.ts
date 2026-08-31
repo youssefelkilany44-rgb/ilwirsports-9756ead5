@@ -10,7 +10,7 @@
  * mis-attributed goal must never be able to move a table — so these events are
  * attribution only, and the sheet says so out loud when the two disagree.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -158,8 +158,21 @@ describe("disciplineWarnings", () => {
 
 describe("the database rules", () => {
   it("the enum matches the kinds the UI offers", () => {
-    for (const k of MATCH_EVENT_KINDS) expect(sql).toContain(`'${k}'`);
+    // The enum is created once and may be widened later by `ALTER TYPE ... ADD
+    // VALUE`, so the check is against the union of every migration — not just
+    // the one that created it. Offering a kind the database would reject is
+    // the failure this guards.
     expect(sql).toContain("CREATE TYPE public.league_match_event_kind AS ENUM");
+    const allMigrations = readdirSync(resolve(process.cwd(), "supabase/migrations"))
+      .filter((f) => f.endsWith(".sql"))
+      .map((f) => read(`supabase/migrations/${f}`))
+      .join("\n");
+    for (const k of MATCH_EVENT_KINDS) {
+      expect(
+        allMigrations.includes(`'${k}'`),
+        `league_match_event_kind has no value '${k}', but the UI offers it`,
+      ).toBe(true);
+    }
   });
 
   it("nobody can be credited for a match they were not named in", () => {

@@ -36,6 +36,7 @@ const KIND_TONE: Record<MatchEventKind, string> = {
   assist: "border-border bg-card text-mist",
   yellow: "border-gold/45 bg-gold/10 text-gold",
   red: "border-destructive/45 bg-destructive/15 text-destructive",
+  substitution: "border-primary/40 bg-primary/10 text-primary",
 };
 
 export function ScoreSheet({
@@ -61,6 +62,7 @@ export function ScoreSheet({
   const [kind, setKind] = useState<MatchEventKind>("goal");
   const [playerId, setPlayerId] = useState("");
   const [minute, setMinute] = useState("");
+  const [subNote, setSubNote] = useState("");
 
   const teamId = side === "home" ? homeTeamId : awayTeamId;
 
@@ -82,10 +84,12 @@ export function ScoreSheet({
           user_id: playerId,
           kind,
           minute: minute.trim() === "" ? null : Number(minute),
+          note: kind === "substitution" ? subNote.trim() || undefined : undefined,
         },
       }),
     onSuccess: () => {
       setMinute("");
+      setSubNote("");
       qc.invalidateQueries({ queryKey: ["league-events", fixtureId] });
       toast.success(`${MATCH_EVENT_LABEL[kind]} recorded`);
     },
@@ -210,14 +214,26 @@ export function ScoreSheet({
             ))}
           </div>
 
+          {kind === "substitution" && (
+            <input
+              value={subNote}
+              onChange={(e) => setSubNote(e.target.value.slice(0, 200))}
+              placeholder="Player going off (optional)"
+              aria-label="Player going off"
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist outline-none focus:border-primary/50"
+            />
+          )}
+
           <div className="flex gap-2">
             <select
               value={playerId}
               onChange={(e) => setPlayerId(e.target.value)}
               className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2.5 text-sm outline-none"
-              aria-label="Player"
+              aria-label={kind === "substitution" ? "Player coming on" : "Player"}
             >
-              <option value="">Choose a player…</option>
+              <option value="">
+                {kind === "substitution" ? "Player coming on…" : "Choose a player…"}
+              </option>
               {(roster.data?.players ?? []).map((p) => (
                 <option key={p.user_id} value={p.user_id}>
                   {p.shirt_number != null ? `${p.shirt_number} · ` : ""}
@@ -277,6 +293,7 @@ export function ScoreSheet({
                 </p>
                 <p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-mist">
                   {e.team_id === homeTeamId ? homeName : awayName}
+                  {e.kind === "substitution" && e.note ? ` · for ${e.note}` : ""}
                 </p>
               </div>
               {canEdit && (

@@ -78,13 +78,16 @@ describe("the surfaces", () => {
     expect(clubPage).toContain(
       'const isClosed = joinPolicy === "closed" || (c as any).is_recruiting === false;',
     );
-    expect(clubPage).toContain("disabled={busy || data.meRole === \"owner\" || (!isMember && isClosed)}");
+    expect(clubPage).toContain(
+      'disabled={busy || isClosed || myRequest?.request?.status === "pending"}',
+    );
     expect(clubPage).toContain("Not recruiting right now");
   });
 
   it("a member can still leave a closed club", () => {
-    // The gate is on joining only — `!isMember && isClosed`.
-    expect(clubPage).toContain("!isMember && isClosed");
+    // The join CTA only renders for non-members; Leave is a separate control,
+    // so a closed club never traps the people already in it.
+    expect(clubPage).toContain("{!isMember && isClosed && (");
   });
 
   it("the manage console controls it through the three-door join policy", () => {

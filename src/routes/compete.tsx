@@ -7,10 +7,20 @@
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useRef, useEffect } from "react";
+import { motion } from "framer-motion";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Trophy, Users, ArrowRight, Plus, Swords, RefreshCw } from "lucide-react";
+import {
+  Trophy,
+  Users,
+  ArrowRight,
+  Plus,
+  Swords,
+  RefreshCw,
+  Zap,
+  Shield,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { getMyCompeteSnapshot } from "@/lib/flex-leagues.functions";
@@ -152,6 +162,23 @@ function CompetePage() {
   const [createKind, setCreateKind] = useState<"league" | "tournament" | null>(null);
 
   const { user } = useAuth();
+  // The club a player calls home, shown as one rail on the gateway. Read
+  // straight from RLS ("club_members read" = authenticated), first membership
+  // wins — a player with several clubs still has one card to tap.
+  const { data: myClub } = useQuery({
+    enabled: !!user,
+    queryKey: ["my-club-brief", user?.id],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("club_members")
+        .select("club:clubs(id, name, logo_url)")
+        .eq("user_id", user!.id)
+        .limit(1)
+        .maybeSingle();
+      return ((data as any)?.club as { id: string; name: string; logo_url: string | null }) ?? null;
+    },
+    staleTime: 60_000,
+  });
   const snapshotFn = useServerFn(getMyCompeteSnapshot);
   const {
     data: snapshot,
@@ -308,6 +335,43 @@ function CompetePage() {
             </div>
           </div>
         )}
+        {/* Current club rail — the gateway answers "who am I playing for?"
+            before it answers "what can I join?". Renders only with a real
+            membership; a player between clubs simply sees no rail. */}
+        {user && myClub && (
+          <motion.div
+            whileTap={{ scale: 0.98 }}
+            transition={{ type: "spring", duration: 0.3, bounce: 0 }}
+            className="mb-3"
+          >
+            <Link
+              to="/clubs/$clubId"
+              params={{ clubId: myClub.id }}
+              className="flex items-center gap-3 rounded-2xl border border-gold/25 bg-gradient-to-r from-gold/10 via-card/60 to-card/40 px-4 py-3"
+            >
+              {myClub.logo_url ? (
+                <img
+                  src={myClub.logo_url}
+                  alt=""
+                  className="size-9 shrink-0 rounded-xl object-cover outline outline-1 outline-white/10"
+                />
+              ) : (
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gold/15 font-display text-sm font-bold text-gold outline outline-1 outline-white/10">
+                  {myClub.name.slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block text-[9px] font-bold uppercase tracking-[0.28em] text-gold/70">
+                  Your club
+                </span>
+                <span className="block truncate font-display text-sm font-bold text-pearl">
+                  {myClub.name}
+                </span>
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-mist/60" />
+            </Link>
+          </motion.div>
+        )}
         {snapshot?.myPlayer && (
           <div className="mb-6 grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-border bg-card/70 p-4">
@@ -389,19 +453,34 @@ function CompetePage() {
             </p>
             <span className="text-[10px] text-mist/40">→</span>
           </div>
-          <div className="grid grid-cols-3 gap-2.5">
-            <a
-              href="#ilwir-premier"
-              className="group flex flex-col items-center gap-2 rounded-2xl border border-emerald-core/25 bg-emerald-core/8 p-4 text-center transition hover:border-emerald-core/50 hover:bg-emerald-core/15"
-            >
-              <span className="text-2xl" aria-hidden>
-                🎾
-              </span>
-              <div>
-                <p className="font-display text-[12px] font-bold text-pearl">Flex Ladder</p>
-                <p className="text-[9px] text-mist/60">Tennis · padel · pickleball</p>
-              </div>
-            </a>
+          <div className="grid gap-2.5">
+            {/* Three gateways, one verb each. Emerald for the individual
+                grind, emerald-gold for the squad season, gold for the
+                single weekend. Full-width rows: at 375px a three-up tile
+                crushes "Football 11v11 · Futsal 5v5" into soup. */}
+            <motion.div whileTap={{ scale: 0.98 }} transition={{ type: "spring", duration: 0.3, bounce: 0 }}>
+              <a
+                href="#ilwir-premier"
+                className="group flex items-center gap-3.5 overflow-hidden relative rounded-2xl border border-emerald-core/30 bg-gradient-to-br from-emerald-core/12 via-card/70 to-card/40 p-4 transition-colors hover:border-emerald-core/60"
+              >
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -right-8 -top-8 size-24 rounded-full bg-emerald-core/15 blur-2xl"
+                />
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-core/15 outline outline-1 outline-emerald-core/25">
+                  <Zap className="size-5 text-emerald-glow" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-display text-[14px] font-bold tracking-tight text-pearl">
+                    Flex Ladder
+                  </span>
+                  <span className="block truncate text-[11px] text-mist/70">
+                    Tennis · Padel · Badminton · Pickleball
+                  </span>
+                </span>
+                <ArrowRight className="size-4 shrink-0 text-emerald-glow/70 transition-transform group-hover:translate-x-0.5" />
+              </a>
+            </motion.div>
             {/* Team Leagues used to be a locked tile that opened a panel saying
                 the flow "is still being prepared". It was not: a season can be
                 created, teams register and pay, fixtures generate, the DB
@@ -410,30 +489,52 @@ function CompetePage() {
                 /leagues did not project `format`, so a team season and a flex
                 ladder rendered as the same anonymous row. That is fixed, so the
                 lock has nothing left to protect. */}
-            <Link
-              to="/leagues"
-              className="group flex flex-col items-center gap-2 rounded-2xl border border-emerald-core/25 bg-emerald-core/8 p-4 text-center transition hover:border-emerald-core/50 hover:bg-emerald-core/15"
-            >
-              <span className="text-2xl" aria-hidden>
-                ⚽
-              </span>
-              <div>
-                <p className="font-display text-[12px] font-bold text-pearl">Team Leagues</p>
-                <p className="text-[9px] text-mist/60">Squads · fixtures · table</p>
-              </div>
-            </Link>
-            <Link
-              to="/tournaments"
-              className="group flex flex-col items-center gap-2 rounded-2xl border border-gold/25 bg-gold/8 p-4 text-center transition hover:border-gold/50 hover:bg-gold/15"
-            >
-              <span className="text-2xl" aria-hidden>
-                🏆
-              </span>
-              <div>
-                <p className="font-display text-[12px] font-bold text-pearl">Tournaments</p>
-                <p className="text-[9px] text-mist/60">Brackets · live scoring</p>
-              </div>
-            </Link>
+            <motion.div whileTap={{ scale: 0.98 }} transition={{ type: "spring", duration: 0.3, bounce: 0 }}>
+              <Link
+                to="/leagues"
+                className="group flex items-center gap-3.5 overflow-hidden relative rounded-2xl border border-emerald-core/30 bg-gradient-to-br from-emerald-core/12 via-gold/6 to-card/40 p-4 transition-colors hover:border-gold/50"
+              >
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -right-8 -top-8 size-24 rounded-full bg-gold/10 blur-2xl"
+                />
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gold/12 outline outline-1 outline-gold/25">
+                  <Shield className="size-5 text-gold" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-display text-[14px] font-bold tracking-tight text-pearl">
+                    Team League
+                  </span>
+                  <span className="block truncate text-[11px] text-mist/70">
+                    Football 11v11 · Futsal 5v5 / 6v6
+                  </span>
+                </span>
+                <ArrowRight className="size-4 shrink-0 text-gold/70 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </motion.div>
+            <motion.div whileTap={{ scale: 0.98 }} transition={{ type: "spring", duration: 0.3, bounce: 0 }}>
+              <Link
+                to="/tournaments"
+                className="group flex items-center gap-3.5 overflow-hidden relative rounded-2xl border border-gold/30 bg-gradient-to-br from-gold/12 via-card/70 to-card/40 p-4 transition-colors hover:border-gold/60"
+              >
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -right-8 -top-8 size-24 rounded-full bg-gold/15 blur-2xl"
+                />
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gold/15 outline outline-1 outline-gold/25">
+                  <Trophy className="size-5 text-gold" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-display text-[14px] font-bold tracking-tight text-pearl">
+                    Tournaments
+                  </span>
+                  <span className="block truncate text-[11px] text-mist/70">
+                    Knockout brackets · Live scores · MVP voting
+                  </span>
+                </span>
+                <ArrowRight className="size-4 shrink-0 text-gold/70 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </motion.div>
           </div>
           {/* One line that says what the three tiles above actually are. The
               hub previously explained itself only when you tapped the locked

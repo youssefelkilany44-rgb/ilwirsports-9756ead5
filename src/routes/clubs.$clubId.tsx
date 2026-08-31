@@ -1,4 +1,4 @@
-import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
 import {
   isOgCardPath,
   OG_CARD_HEIGHT,
@@ -6,7 +6,8 @@ import {
   OG_CARD_WIDTH,
   ogCardUrl,
 } from "@/lib/og-cards";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -19,6 +20,8 @@ import {
   Pin,
   Trash2,
   Share2,
+  LogIn,
+  DoorOpen,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -163,6 +166,7 @@ type Tab = (typeof TABS)[number];
 function ClubDetailPage() {
   const { clubId } = Route.useParams();
   const { t } = useI18n();
+  const nav = useNavigate();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("Overview");
   const [annTitle, setAnnTitle] = useState("");
@@ -249,6 +253,31 @@ function ClubDetailPage() {
     data,
   ]);
 
+  // Tabs earn their place: an empty Crew/Competitions/Announcements pill is
+  // clutter, not navigation. Admins keep Competitions and Announcements even
+  // at zero — those tabs are where they create. The active tab falls back to
+  // Overview if its section disappears from under it (e.g. after leaving).
+  const visibleTabs = useMemo(() => {
+    const admin = data?.meRole === "owner" || data?.meRole === "admin";
+    const tournaments = (((data as any)?.tournaments as any[]) ?? []).length;
+    const leagues = (((data as any)?.leagues as any[]) ?? []).length;
+    const counts: Record<Tab, number> = {
+      Overview: 1,
+      Crew: ((data?.members as any[]) ?? []).length,
+      Sessions: Math.max(((data?.sessions as any[]) ?? []).length, 1),
+      Competitions: admin ? Math.max(tournaments + leagues, 1) : tournaments + leagues,
+      Rankings: Math.max(((data?.rankings as any[]) ?? []).length, 1),
+      Announcements: admin
+        ? Math.max(((data?.announcements as any[]) ?? []).length, 1)
+        : ((data?.announcements as any[]) ?? []).length,
+      About: 1,
+    };
+    return TABS.filter((t) => counts[t] > 0);
+  }, [data]);
+  useEffect(() => {
+    if (!visibleTabs.includes(tab)) setTab("Overview");
+  }, [visibleTabs, tab]);
+
   if (isLoading) {
     return (
       <div className="min-h-screen px-5 pt-6 space-y-4">
@@ -305,13 +334,19 @@ function ClubDetailPage() {
   const c: any = data.club;
   const isAdmin = data.meRole === "owner" || data.meRole === "admin";
   const isMember = !!data.meRole;
-  const hasPaidPlans = (data.plans ?? []).length > 0;
+  // A directory hub is nobody's club — the same rule joinClub uses. It can
+  // never present a paid door, whatever rows happen to hang off it.
+  const isHub = (((c as any).listing_kind ?? "directory") as string) !== "community";
+  const hasPaidPlans = !isHub && (data.plans ?? []).length > 0;
   const joinPolicy = ((c as any).join_policy ?? "open") as "open" | "request" | "closed";
   const isClosed = joinPolicy === "closed" || (c as any).is_recruiting === false;
   const needsRequest = !isClosed && joinPolicy === "request";
 
   async function toggleMembership() {
     if (busy) return;
+    // Only a real club that sells a membership opens the payment sheet.
+    // hasPaidPlans is hub-guarded, so a seeded test plan sitting on a public
+    // directory hub can no longer replace Join with a paywall.
     if (!isMember && hasPaidPlans) {
       setFeeSheetOpen(true);
       return;
@@ -404,29 +439,65 @@ function ClubDetailPage() {
           >
             <Share2 className="h-4 w-4" />
           </button>
-          <button
-            onClick={toggleMembership}
-            disabled={busy || data.meRole === "owner" || (!isMember && isClosed)}
-            className={`rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] disabled:opacity-50 ${
-              isMember
-                ? "border border-border bg-card text-mist"
-                : "bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
-            }`}
-          >
-            {data.meRole === "owner"
-              ? "Owner"
-              : isMember
-                ? "Leave"
-                : isClosed
-                  ? "Closed"
-                  : myRequest?.request?.status === "pending"
-                    ? "Requested"
-                    : hasPaidPlans
-                      ? "Join · paid"
-                      : needsRequest
-                        ? "Ask to join"
-                        : "Join"}
-          </button>
+          {/* The CTA answers "what does THIS club want from me?" — one honest
+              verb per state. A member's door is the room, not a membership
+              toggle; leaving is a quiet secondary, because nobody joins a club
+              to leave it and the primary slot should not spend its one job on
+              an exit. */}
+          {isMember ? (
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              <motion.button
+                onClick={() => nav({ to: "/clubs/$clubId/room", params: { clubId } })}
+                whileTap={{ scale: 0.96 }}
+                transition={{ type: "spring", duration: 0.3, bounce: 0 }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-gradient-emerald px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
+              >
+                <DoorOpen className="h-3.5 w-3.5" />
+                Enter club room
+              </motion.button>
+              {data.meRole !== "owner" && (
+                <button
+                  onClick={toggleMembership}
+                  disabled={busy}
+                  className="text-[10px] uppercase tracking-[0.18em] text-mist/60 underline-offset-4 hover:text-mist hover:underline disabled:opacity-50"
+                >
+                  Leave
+                </button>
+              )}
+            </div>
+          ) : (
+            <motion.button
+              onClick={toggleMembership}
+              disabled={busy || isClosed || myRequest?.request?.status === "pending"}
+              whileTap={{ scale: 0.96 }}
+              transition={{ type: "spring", duration: 0.3, bounce: 0 }}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] disabled:opacity-50 ${
+                myRequest?.request?.status === "pending" || isClosed
+                  ? "border border-border bg-card text-mist"
+                  : hasPaidPlans
+                    ? "border border-gold/40 bg-gold/15 text-gold shadow-[0_0_24px_-8px_oklch(0.78_0.12_82/0.5)]"
+                    : "bg-gradient-emerald text-primary-foreground shadow-emerald-soft"
+              }`}
+            >
+              {isClosed ? (
+                "Closed"
+              ) : myRequest?.request?.status === "pending" ? (
+                "Requested"
+              ) : hasPaidPlans ? (
+                <>
+                  <LogIn className="h-3.5 w-3.5" /> View membership
+                </>
+              ) : needsRequest ? (
+                <>
+                  <LogIn className="h-3.5 w-3.5" /> Request to join
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-3.5 w-3.5" /> Join free
+                </>
+              )}
+            </motion.button>
+          )}
         </div>
 
         {!isMember && isClosed && (
@@ -507,11 +578,12 @@ function ClubDetailPage() {
       </div>
 
       <div className="mt-5 flex gap-2 overflow-x-auto px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {TABS.map((t) => (
+        {visibleTabs.map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] ${
+            aria-pressed={tab === t}
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] transition-colors ${
               tab === t ? "bg-pearl text-onyx" : "border border-border bg-card text-mist"
             }`}
           >

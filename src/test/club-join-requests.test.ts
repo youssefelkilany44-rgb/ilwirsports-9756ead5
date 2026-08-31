@@ -159,7 +159,8 @@ describe("the surfaces", () => {
 
   it("the club page asks rather than joining, when the club says so", () => {
     expect(page).toContain('const needsRequest = !isClosed && joinPolicy === "request";');
-    expect(page).toContain("Ask to join");
+    // The label reads "Request to join" since the CTA ladder was restyled.
+    expect(page).toContain("Request to join");
   });
 
   it("the button says Requested instead of offering to ask twice", () => {
