@@ -14,9 +14,13 @@ import {
   adminArchiveLeague,
 } from "@/lib/admin-leagues.functions";
 import { createFlexSeason, closeFlexSeason } from "@/lib/flex-leagues.functions";
+import {
+  getSeasonCloseReadiness,
+  recordSeasonCloseOverride,
+} from "@/lib/season-close-readiness.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import { leagueFormatLabel } from "@/lib/competition-format";
-import { ArrowLeft, Plus, Archive, RefreshCw, Save } from "lucide-react";
+import { ArrowLeft, Plus, Archive, RefreshCw, Save, CircleCheck, CircleAlert } from "lucide-react";
 
 export const Route = createFileRoute("/admin/leagues/$leagueId")({
   component: AdminLeagueDetail,
@@ -104,6 +108,7 @@ function AdminLeagueDetail() {
             <SeasonRow
               key={s.id}
               season={s}
+              leagueId={leagueId}
               onChanged={() => qc.invalidateQueries({ queryKey: ["admin", "league", leagueId] })}
             />
           ))}
@@ -155,13 +160,24 @@ function AdminLeagueDetail() {
   );
 }
 
-function SeasonRow({ season, onChanged }: { season: any; onChanged: () => void }) {
+function SeasonRow({ season, onChanged, leagueId }: { season: any; onChanged: () => void; leagueId: string }) {
   const update = useServerFn(adminUpdateSeason);
   const close = useServerFn(closeFlexSeason);
+  const readinessFn = useServerFn(getSeasonCloseReadiness);
+  const auditOverrideFn = useServerFn(recordSeasonCloseOverride);
   const [name, setName] = useState<string>(season.name);
   const [feeRm, setFeeRm] = useState<string>(rmFromCents(season.entry_fee_cents));
   const [status, setStatus] = useState<string>(season.status);
   const [maxTeams, setMaxTeams] = useState<string>(String(season.max_teams ?? 32));
+  // The checklist runs while a close is actually possible (active season) and
+  // re-reads after every mutation, so an overridden close can't hide behind a
+  // stale "ready".
+  const canClose = season.status === "active";
+  const { data: readiness } = useQuery({
+    queryKey: ["season-close-readiness", season.id],
+    queryFn: () => readinessFn({ data: { season_id: season.id } }),
+    enabled: canClose,
+  });
 
   const saveMut = useMutation({
     mutationFn: () =>
@@ -184,7 +200,30 @@ function SeasonRow({ season, onChanged }: { season: any; onChanged: () => void }
   });
 
   const closeMut = useMutation({
-    mutationFn: () => close({ data: { season_id: season.id } }),
+    // The close control STAYS ENABLED — the organiser may override. What an
+    // override costs is a typed reason and an audit row naming EXACTLY what
+    // was outstanding at the moment of override (the counts, not "forced").
+    mutationFn: async () => {
+      if (readiness && !readiness.isReady) {
+        const reason = (window.prompt ?? (() => null))(
+          `This season is not finished. Type the season name to confirm the override.\n` +
+            `Outstanding: ${readiness.unplayedFixtures} unplayed fixture(s), ` +
+            `${readiness.disputedSheets.length} disputed sheet(s), ` +
+            `${readiness.playedWithoutConfirmedSheet} played without sign-off, ` +
+            `${readiness.unpaidTeams} unpaid team(s)` +
+            (readiness.endDatePassed ? "" : ", end date not passed"),
+        );
+        if (reason == null) throw new Error("Close cancelled");
+        const typed = reason.trim();
+        if (typed !== season.name) throw new Error("The typed name did not match.");
+        await close({ data: { season_id: season.id } });
+        await auditOverrideFn({
+          data: { season_id: season.id, override_reason: typed },
+        });
+        return;
+      }
+      await close({ data: { season_id: season.id } });
+    },
     onSuccess: () => {
       toast.success("Season closed & playoffs generated");
       onChanged();
@@ -240,6 +279,13 @@ function SeasonRow({ season, onChanged }: { season: any; onChanged: () => void }
           </select>
         </label>
       </div>
+      {canClose && readiness && (
+        <SeasonCloseReadiness
+          readiness={readiness}
+          seasonName={season.name}
+          leagueId={leagueId}
+        />
+      )}
       <div className="mt-3 flex items-center justify-between">
         <div className="text-[11px] text-emerald-200/40">
           {season.playerCount} players · {season.starts_at?.slice(0, 10) ?? "—"} →{" "}
@@ -263,6 +309,112 @@ function SeasonRow({ season, onChanged }: { season: any; onChanged: () => void }
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The close checklist: one row per blocker, green tick at zero. Rendered
+ * directly above the Close control. The control stays enabled either way —
+ * the organiser may override, and the override path (typed season name +
+ * audited counts) lives in closeMut, not here.
+ */
+function SeasonCloseReadiness({
+  readiness,
+  seasonName,
+  leagueId,
+}: {
+  readiness: {
+    unplayedFixtures: number;
+    disputedSheets: Array<{ fixture_id: string; round: number | null; note: string | null }>;
+    playedWithoutConfirmedSheet: number;
+    unpaidTeams: number;
+    endDatePassed: boolean;
+    isReady: boolean;
+  };
+  seasonName: string;
+  leagueId: string;
+}) {
+  const rows: Array<{ label: string; ok: boolean; hint: React.ReactNode }> = [
+    {
+      label: "Unplayed fixtures",
+      ok: readiness.unplayedFixtures === 0,
+      hint:
+        readiness.unplayedFixtures === 0 ? null : (
+          <span>
+            {readiness.unplayedFixtures} still to play
+          </span>
+        ),
+    },
+    {
+      label: "Disputed score sheets",
+      ok: readiness.disputedSheets.length === 0,
+      hint:
+        readiness.disputedSheets.length === 0 ? null : (
+          <span>
+            {readiness.disputedSheets.length} objected:{" "}
+            {readiness.disputedSheets.slice(0, 3).map((d) => (
+              <Link
+                key={d.fixture_id}
+                to="/leagues/$leagueId/console"
+                search={{ tab: "fixtures" }}
+                params={{ leagueId }}
+                className="mr-1 underline decoration-dotted"
+              >
+                R{d.round ?? "?"}
+              </Link>
+            ))}
+            {readiness.disputedSheets.length > 3
+              ? `+${readiness.disputedSheets.length - 3} more`
+              : ""}
+          </span>
+        ),
+    },
+    {
+      label: "Played without both signatures",
+      ok: readiness.playedWithoutConfirmedSheet === 0,
+      hint:
+        readiness.playedWithoutConfirmedSheet === 0 ? null : (
+          <span>{readiness.playedWithoutConfirmedSheet} awaiting sign-off</span>
+        ),
+    },
+    {
+      label: "Unpaid teams",
+      ok: readiness.unpaidTeams === 0,
+      hint:
+        readiness.unpaidTeams === 0 ? null : (
+          <span>{readiness.unpaidTeams} holding at pending payment</span>
+        ),
+    },
+    {
+      label: "End date passed",
+      ok: readiness.endDatePassed,
+      hint: readiness.endDatePassed ? null : <span>not yet — closing early is an override</span>,
+    },
+  ];
+
+  return (
+    <ul
+      className="mb-2 space-y-1"
+      data-season-close-readiness={seasonName}
+      aria-label="Season close readiness"
+    >
+      {rows.map((r) => (
+        <li key={r.label} className="flex items-center gap-1.5 text-[11px]">
+          {r.ok ? (
+            <CircleCheck className="size-3.5 shrink-0 text-emerald-400" aria-hidden />
+          ) : (
+            <CircleAlert className="size-3.5 shrink-0 text-amber-300" aria-hidden />
+          )}
+          <span className={r.ok ? "text-emerald-200/60" : "text-amber-100"}>{r.label}</span>
+          {r.hint ? <span className="text-emerald-200/50">{r.hint}</span> : null}
+        </li>
+      ))}
+      {!readiness.isReady && (
+        <li className="text-[10px] text-emerald-200/40">
+          Closing now is allowed but audited as an override.
+        </li>
+    )}
+    </ul>
   );
 }
 

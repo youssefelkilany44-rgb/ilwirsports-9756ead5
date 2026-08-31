@@ -1,0 +1,155 @@
+/**
+ * Season-close readiness — the checklist between "the button exists" and
+ * "pressing it is sane".
+ *
+ * closeLeagueSeason sorts the standings and generates a knockout the instant an
+ * authorised actor calls it. It does not ask whether the season is actually
+ * over. This module is the ask: the counts that would make a bracket seeded
+ * from a wrong table, computed read-only so the organiser can render the
+ * checklist above the Close control and decide.
+ *
+ * STEP 0: league_teams has exactly one SELECT policy — "captain reads own" —
+ * so a direct read returns zero rows for everyone else. Unpaid teams are
+ * counted through the SECURITY DEFINER RPC list_public_league_teams, which is
+ * also where team club identity comes from.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { listPublicLeagueTeams } from "@/lib/public-league-teams";
+
+export type SeasonCloseReadiness = {
+  /** Fixtures in the season whose status is not 'played'. */
+  unplayedFixtures: number;
+  /** Fixtures a captain has objected to, with their note. */
+  disputedSheets: Array<{ fixture_id: string; round: number | null; note: string | null }>;
+  /** Fixtures that were played but never signed off by both captains. */
+  playedWithoutConfirmedSheet: number;
+  /** Teams still holding at pending_payment. Via RPC — see STEP 0. */
+  unpaidTeams: number;
+  endsAt: string | null;
+  endDatePassed: boolean;
+  isReady: boolean;
+};
+
+/**
+ * The shared read-only core. A plain function, defined before both server
+ * functions that use it, so the audit fn can re-derive the counts at write
+ * time without a nested server-function call (which carries no middleware
+ * context) and without depending on createServerFn proxy ordering.
+ */
+async function computeSeasonCloseReadiness(seasonId: string): Promise<SeasonCloseReadiness> {
+  const { supabaseAdmin: sb } = await import("@/integrations/supabase/client.server");
+
+  // The season row: ends_at is what "the season is over" means on the wire.
+  const { data: season, error: seasonErr } = await sb
+    .from("league_seasons")
+    .select("ends_at")
+    .eq("id", seasonId)
+    .maybeSingle();
+  if (seasonErr) throw new Error(seasonErr.message);
+  if (!season) throw new Error("season_not_found");
+
+  const now = new Date().toISOString();
+  const endsAt = (season as { ends_at: string | null }).ends_at ?? null;
+  const endDatePassed = endsAt != null && endsAt <= now;
+
+    // sheet_status / sheet_dispute_note ship in migration 20260831070000 and
+    // are not in the generated types until the owner re-generates them — same
+    // cast window as the admin hub's league_fixtures reads.
+    const { data: fixtures, error: fxErr } = await (sb.from("league_fixtures") as any)
+      .select("id, round, status, sheet_status, sheet_dispute_note")
+      .eq("season_id", seasonId);
+  if (fxErr) throw new Error(fxErr.message);
+  const rows = (fixtures ?? []) as Array<{
+    id: string;
+    round: number | null;
+    status: string | null;
+    sheet_status: string | null;
+    sheet_dispute_note: string | null;
+  }>;
+
+  const unplayedFixtures = rows.filter((f) => f.status !== "played").length;
+
+  // A disputed sheet is a captain's objection — the note is the objection.
+  const disputedSheets = rows
+    .filter((f) => f.sheet_status === "disputed")
+    .map((f) => ({ fixture_id: f.id, round: f.round, note: f.sheet_dispute_note ?? null }));
+
+  const playedWithoutConfirmedSheet = rows.filter(
+    (f) => f.status === "played" && f.sheet_status !== "confirmed",
+  ).length;
+
+  // STEP 0: never read league_teams directly here. The RPC returns every team
+  // in the season regardless of who is asking.
+  const teams = await listPublicLeagueTeams(sb, { _season_id: seasonId });
+  const unpaidTeams = teams.filter((t) => t.status === "pending_payment").length;
+
+  const isReady = unplayedFixtures === 0 && unpaidTeams === 0 && endDatePassed;
+
+  return {
+    unplayedFixtures,
+    disputedSheets,
+    playedWithoutConfirmedSheet,
+    unpaidTeams,
+    endsAt,
+    endDatePassed,
+    isReady,
+  };
+}
+
+export const getSeasonCloseReadiness = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({ season_id: z.string().uuid() })
+      .parse(d),
+  )
+  .handler(async ({ data }): Promise<SeasonCloseReadiness> => {
+    return computeSeasonCloseReadiness(data.season_id);
+  });
+
+/**
+ * Audit an override close. The actor comes from middleware; the outstanding
+ * counts are re-derived server-side at the moment of the write, so the audit
+ * row names what was actually outstanding rather than what the client remembered.
+ * Read-only over the season itself; the only write is the audit row, which is
+ * best-effort and never blocks the close it logs.
+ */
+export const recordSeasonCloseOverride = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        season_id: z.string().uuid(),
+        override_reason: z.string().min(1).max(200),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as { userId: string };
+    const readiness = await computeSeasonCloseReadiness(data.season_id);
+    try {
+      const { supabaseAdmin: sb } = await import("@/integrations/supabase/client.server");
+      const { error } = await sb.from("admin_audit_log").insert({
+        actor_id: userId,
+        action: "season_close_override",
+        resource_type: "league_season",
+        resource_id: data.season_id,
+        metadata: {
+          override_reason: data.override_reason,
+          unplayedFixtures: readiness.unplayedFixtures,
+          disputedSheets: readiness.disputedSheets.length,
+          playedWithoutConfirmedSheet: readiness.playedWithoutConfirmedSheet,
+          unpaidTeams: readiness.unpaidTeams,
+          endDatePassed: readiness.endDatePassed,
+          at: new Date().toISOString(),
+        },
+      } as never);
+      if (error) throw new Error(error.message);
+    } catch (e) {
+      // Audit must never block the close it is logging.
+      console.warn("[season-close] override audit failed", e);
+    }
+    return { ok: true };
+  });
