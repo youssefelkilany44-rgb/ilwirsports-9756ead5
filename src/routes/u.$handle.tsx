@@ -592,6 +592,42 @@ function ProfileView({
         </Section>
       )}
 
+      {/* Competing — who they represent, which is not the same as who they
+          have joined. Independent is spelled out rather than omitted. */}
+      {profile.competing.length > 0 && (
+        <Section title="Competing">
+          <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border">
+            {profile.competing.map((c) => (
+              <li
+                key={c.seasonId}
+                className="flex items-center justify-between gap-3 bg-card/60 px-3 py-2.5"
+              >
+                <span className="min-w-0 truncate text-sm">
+                  {c.leagueName ?? "League"}
+                  {c.sport && (
+                    <span className="ml-1.5 text-[11px] text-muted-foreground">{c.sport}</span>
+                  )}
+                </span>
+                {c.club ? (
+                  <Link
+                    to="/clubs/$clubId"
+                    params={{ clubId: c.club.id }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold text-pearl transition hover:border-gold/40"
+                  >
+                    <Shield className="h-3 w-3 text-gold" />
+                    {c.club.name}
+                  </Link>
+                ) : (
+                  <span className="shrink-0 text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                    Independent
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       {/* Clubs */}
       {profile.clubs.length > 0 && (
         <Section title={t("profile.public.section.clubs")}>

@@ -10,6 +10,8 @@
  * eleven-a-side fixture with nothing said. The specs below are what turns the
  * label into a rule the squad sheet can hold a captain to.
  */
+import { competitionRuleFor } from "@/lib/competition-rules";
+
 export const PLAY_FORMATS_BY_SPORT: Record<string, readonly string[]> = {
   Football: ["5v5", "7v7", "9v9", "11v11"],
   Futsal: ["4v4", "5v5", "6v6"],
@@ -39,6 +41,10 @@ export type PlayFormatSpec = {
   halfMinutes: number | null;
   /** Fewest players a squad must name to fulfil a fixture. */
   minSquad: number;
+  /** A shared matchday contract: football is limited; Futsal rolls changes. */
+  substitutions: "limited" | "rolling";
+  /** Futsal's accumulated-foul threshold; absent for sports without this rule. */
+  accumulatedFouls: { threshold: number; penaltyDistanceMetres: number } | null;
 };
 
 /**
@@ -88,6 +94,7 @@ export function playFormatSpec(
 
   const halfMinutes =
     sportName === "Futsal" ? FUTSAL_HALF_MINUTES : (HALF_MINUTES[format] ?? null);
+  const competitionRule = competitionRuleFor(sportName, format);
 
   return {
     format,
@@ -95,6 +102,8 @@ export function playFormatSpec(
     maxBench: format === "11v11" ? 7 : starters,
     halfMinutes,
     minSquad: starters,
+    substitutions: competitionRule?.substitutions === "rolling" ? "rolling" : "limited",
+    accumulatedFouls: competitionRule?.accumulatedFouls ?? null,
   };
 }
 
@@ -150,4 +159,52 @@ export function rosterDepthWarning(
   if (!spec) return null;
   if (rosterSize >= spec.minSquad) return null;
   return `${rosterSize} of ${spec.minSquad} players registered — a ${spec.format} team needs ${spec.minSquad} to field a side.`;
+}
+
+/**
+ * What a TEAM LEAGUE may run — deliberately narrower than the session list.
+ *
+ * A pickup session is still free to be 7v7, 9v9, 4v4 or 6v6, and real session
+ * rows carry those values, so PLAY_FORMATS_BY_SPORT above must not shrink. A
+ * league is the surface with rosters, squad locks, standings and a playoff,
+ * and the owner scoped those to the two formats ILWIR actually operates.
+ * Mirrors the CHECK on leagues.play_format in 20260901040000; if one changes
+ * the other must, and `flex-club-affiliation.test.ts` pins them together.
+ */
+export const LEAGUE_PLAY_FORMATS: Record<string, readonly string[]> = {
+  Football: ["11v11"],
+  Futsal: ["5v5"],
+};
+
+/**
+ * The league format for a sport, or null when that sport runs no team league.
+ *
+ * Sport names reach this from two places that disagree about case — the
+ * /leagues/new form writes "futsal", the seeded rows carry "Football" — so the
+ * lookup is case-insensitive rather than silently returning null for one of
+ * them.
+ */
+export function leagueFormatsForSport(sportName: string | null | undefined): readonly string[] {
+  if (!sportName) return [];
+  const key = Object.keys(LEAGUE_PLAY_FORMATS).find(
+    (k) => k.toLowerCase() === sportName.trim().toLowerCase(),
+  );
+  return key ? LEAGUE_PLAY_FORMATS[key] : [];
+}
+
+/**
+ * Null for a sport with no league format, and null for a value that sport does
+ * not run. Null is written to the column as-is: "this competition has no squad
+ * shape" is a real answer and must not be replaced with a guess.
+ */
+export function sanitizeLeaguePlayFormat(
+  sportName: string | null | undefined,
+  value?: string | null,
+): string | null {
+  const allowed = leagueFormatsForSport(sportName);
+  if (allowed.length === 0) return null;
+  // With one format per sport, an unspecified value resolves to it. An
+  // explicitly wrong one does not — that is a caller bug, not a default.
+  if (value == null) return allowed[0];
+  return allowed.includes(value) ? value : null;
 }

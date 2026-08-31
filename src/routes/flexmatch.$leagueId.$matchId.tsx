@@ -57,6 +57,8 @@ type Participant = {
   side: Side;
   isPartner: boolean;
   rating: number;
+  /** The club this player represents this season. Null reads as Independent. */
+  club: { id: string; name: string } | null;
   profile: {
     display_name: string | null;
     avatar_url: string | null;
@@ -77,10 +79,10 @@ function FlexMatchDetail() {
           .from("flex_matches")
           .select(
             "id, status, scheduled_at, deuce_format, session_id, season_id, division_id, qr_token, qr_token_expires_at, side_a_scanned_at, side_b_scanned_at, " +
-              "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id, rating), " +
-              "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id, rating), " +
-              "partner_a:flex_players!flex_matches_partner_a_id_fkey(user_id, rating), " +
-              "partner_b:flex_players!flex_matches_partner_b_id_fkey(user_id, rating)",
+              "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id, rating, clubs:clubs(id, name)), " +
+              "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id, rating, clubs:clubs(id, name)), " +
+              "partner_a:flex_players!flex_matches_partner_a_id_fkey(user_id, rating, clubs:clubs(id, name)), " +
+              "partner_b:flex_players!flex_matches_partner_b_id_fkey(user_id, rating, clubs:clubs(id, name))",
           )
           .eq("id", matchId)
           .maybeSingle(),
@@ -123,6 +125,7 @@ function FlexMatchDetail() {
         side: s.side,
         isPartner: s.isPartner,
         rating: s.rec.rating ?? 1500,
+        club: (s.rec.clubs as { id: string; name: string } | null) ?? null,
         profile: pm[s.rec.user_id] ?? null,
       }));
 
@@ -219,6 +222,12 @@ function FlexMatchDetail() {
                   Rating {Math.round(opponentMain.rating)} ·{" "}
                   {deuceFormatLabel(match.deuce_format) ?? "—"}
                 </div>
+                {/* Independent is stated, not left blank — most of a ladder
+                    is independent, and an empty line reads as a club name
+                    that failed to load. */}
+                <div className="truncate text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                  {opponentMain.club?.name ?? "Independent"}
+                </div>
               </div>
               <Link
                 to="/dm/$userId"
@@ -283,13 +292,16 @@ function FlexMatchDetail() {
                   size={22}
                   noOpen
                 />
-                <span className="text-sm flex-1 truncate">
+                <span className="min-w-0 flex-1 truncate text-sm">
                   {p.profile?.display_name ?? "Player"}
                   {isMe && (
                     <span className="ml-1.5 text-[10px] uppercase tracking-wider text-emerald-glow">
                       You
                     </span>
                   )}
+                  <span className="block truncate text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                    {p.club?.name ?? "Independent"}
+                  </span>
                 </span>
                 {here ? (
                   <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-emerald-glow font-semibold">

@@ -14,6 +14,7 @@ import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 import { notifyClubCompetitionPublished } from "./tournaments.functions";
 import { assertCanOrganize, loadCanOrganize } from "@/lib/organizer-capability";
 import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
+import { sanitizeLeaguePlayFormat } from "@/lib/play-format";
 
 /**
  * Why the manual receipt rail is closed on competition entry.
@@ -91,7 +92,10 @@ export const createLeague = createServerFn({ method: "POST" })
         : data.sport === "volleyball"
           ? { scoring: "sets", win_pts: 3, draw_pts: 1, loss_pts: 0 }
           : { scoring: "goals", win_pts: 3, draw_pts: 1, loss_pts: 0 };
-    const { data: row, error } = await supabase
+    // `as any` on the builder: the generated Supabase types are a snapshot
+    // that predates leagues.play_format (20260901040000), so naming the column
+    // resolves to `never`. Same cast the roster and listing_kind reads use.
+    const { data: row, error } = await (supabase as any)
       .from("leagues")
       .insert({
         name: data.name,
@@ -107,6 +111,11 @@ export const createLeague = createServerFn({ method: "POST" })
         // be edited by the person who created it.
         organizer_user_id: userId,
         sport_config: cfg,
+        // Football -> 11v11, Futsal -> 5v5, every other sport -> null. Null is
+        // the honest answer for a sport with no squad shape, and the team
+        // sheet reads it as "say nothing about size" rather than inventing a
+        // starting XI for a Padel league.
+        play_format: sanitizeLeaguePlayFormat(data.sport),
         status: "draft",
       })
       .select("id, slug")

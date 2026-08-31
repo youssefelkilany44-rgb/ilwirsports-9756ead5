@@ -480,7 +480,9 @@ function ClubDetailPage() {
               }`}
             >
               {isClosed ? (
-                "Closed"
+                // "Closed" alone read as an error state. The club is not gone,
+                // it is simply not taking members right now.
+                "Recruiting closed"
               ) : myRequest?.request?.status === "pending" ? (
                 "Requested"
               ) : hasPaidPlans ? (

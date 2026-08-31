@@ -22,6 +22,17 @@ export type PlayerQuickProfile = {
   can_organize: boolean;
   sports: Array<{ id: string; name: string; skill_level: string; positions: string[] | null }>;
   clubs: Array<{ id: string; name: string; avatar_url: string | null }>;
+  /**
+   * Active Flex seasons and who the player carries into each. `club: null`
+   * means Independent, which is a real answer and the common one.
+   */
+  competing: Array<{
+    seasonId: string;
+    leagueId: string | null;
+    leagueName: string | null;
+    sport: string | null;
+    club: { id: string; name: string } | null;
+  }>;
   mutual: {
     sessions_together: number;
     shared_clubs: Array<{ id: string; name: string }>;
@@ -105,6 +116,7 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       followedByRes,
       presenceRes,
       lbRes,
+      flexRes,
     ] = await Promise.all([
       supabase
         .from("profiles")
@@ -167,6 +179,18 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
         .select("board_type, period, scope_type, scope_value, score, rank")
         .eq("user_id", targetId)
         .limit(64),
+      // Who this player represents in each active Flex season. Distinct from
+      // `clubs` above: membership is who you belong to, affiliation is whose
+      // name is on your results. Someone can be in three clubs and represent
+      // one — or belong to three and enter as Independent.
+      supabase
+        .from("flex_players")
+        .select(
+          "season_id, status, clubs:clubs(id, name), league_seasons:league_seasons(name, leagues:leagues(id, name, sport))",
+        )
+        .eq("user_id", targetId)
+        .eq("status", "active")
+        .limit(8),
     ]);
 
     if (!profileRes.data) {
@@ -278,6 +302,13 @@ export const getPlayerQuickProfile = createServerFn({ method: "POST" })
       can_organize: !!profile.can_organize,
       sports,
       clubs,
+      competing: ((flexRes.data ?? []) as any[]).map((r) => ({
+        seasonId: r.season_id as string,
+        leagueId: (r.league_seasons?.leagues?.id ?? null) as string | null,
+        leagueName: (r.league_seasons?.leagues?.name ?? null) as string | null,
+        sport: (r.league_seasons?.leagues?.sport ?? null) as string | null,
+        club: r.clubs ? { id: r.clubs.id as string, name: (r.clubs.name ?? "Club") as string } : null,
+      })),
       mutual: {
         sessions_together: sessionsTogether,
         shared_clubs: sharedClubs,
