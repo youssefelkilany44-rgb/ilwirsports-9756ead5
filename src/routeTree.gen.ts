@@ -120,7 +120,6 @@ import { Route as LeaguesLeagueIdRouteImport } from './routes/leagues.$leagueId'
 import { Route as JoinSlugRouteImport } from './routes/join.$slug'
 import { Route as InviteCodeRouteImport } from './routes/invite.$code'
 import { Route as GalleryAlbumIdRouteImport } from './routes/gallery_.$albumId'
-import { Route as EmailUnsubscribeRouteImport } from './routes/email/unsubscribe'
 import { Route as DmUserIdRouteImport } from './routes/dm.$userId'
 import { Route as DevZoneVerifierRouteImport } from './routes/dev.zone-verifier'
 import { Route as DevProofTilesRouteImport } from './routes/dev.proof-tiles'
@@ -275,7 +274,7 @@ import { Route as SessionsSessionIdQrRouteImport } from './routes/sessions.$sess
 import { Route as SessionsSessionIdCheckinRouteImport } from './routes/sessions.$sessionId.checkin'
 import { Route as MatchMatchIdVerifyRouteImport } from './routes/match.$matchId.verify'
 import { Route as MatchMatchIdScanAuditRouteImport } from './routes/match.$matchId.scan-audit'
-import { Route as LovableEmailSuppressionRouteImport } from './routes/lovable/email/suppression'
+import { Route as LovableEmailEventsRouteImport } from './routes/lovable/email/events'
 import { Route as LeaguesLeagueIdConsoleRouteImport } from './routes/leagues.$leagueId.console'
 import { Route as FlexmatchLeagueIdMatchIdRouteImport } from './routes/flexmatch.$leagueId.$matchId'
 import { Route as DeepWalkthroughIdRouteImport } from './routes/deep.walkthrough.$id'
@@ -338,9 +337,7 @@ import { Route as LocaleClubSlugRouteImport } from './routes/$locale.club.$slug'
 import { Route as AdminStorePreviewIndexRouteImport } from './routes/admin.store.preview.index'
 import { Route as TournamentsTournamentIdMatchesMatchIdRouteImport } from './routes/tournaments.$tournamentId.matches.$matchId'
 import { Route as SessionsSessionIdDmParticipantUserIdRouteImport } from './routes/sessions_.$sessionId.dm.$participantUserId'
-import { Route as LovableEmailTransactionalSendRouteImport } from './routes/lovable/email/transactional/send'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
-import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LeaguesLeagueIdTeamTeamIdRouteImport } from './routes/leagues_.$leagueId.team.$teamId'
@@ -945,11 +942,6 @@ const InviteCodeRoute = InviteCodeRouteImport.update({
 const GalleryAlbumIdRoute = GalleryAlbumIdRouteImport.update({
   id: '/gallery_/$albumId',
   path: '/gallery/$albumId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EmailUnsubscribeRoute = EmailUnsubscribeRouteImport.update({
-  id: '/email/unsubscribe',
-  path: '/email/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DmUserIdRoute = DmUserIdRouteImport.update({
@@ -1758,9 +1750,9 @@ const MatchMatchIdScanAuditRoute = MatchMatchIdScanAuditRouteImport.update({
   path: '/match/$matchId/scan-audit',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LovableEmailSuppressionRoute = LovableEmailSuppressionRouteImport.update({
-  id: '/lovable/email/suppression',
-  path: '/lovable/email/suppression',
+const LovableEmailEventsRoute = LovableEmailEventsRouteImport.update({
+  id: '/lovable/email/events',
+  path: '/lovable/email/events',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LeaguesLeagueIdConsoleRoute = LeaguesLeagueIdConsoleRouteImport.update({
@@ -2087,22 +2079,10 @@ const SessionsSessionIdDmParticipantUserIdRoute =
     path: '/sessions/$sessionId/dm/$participantUserId',
     getParentRoute: () => rootRouteImport,
   } as any)
-const LovableEmailTransactionalSendRoute =
-  LovableEmailTransactionalSendRouteImport.update({
-    id: '/lovable/email/transactional/send',
-    path: '/lovable/email/transactional/send',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
     path: '/lovable/email/transactional/preview',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const LovableEmailQueueProcessRoute =
-  LovableEmailQueueProcessRouteImport.update({
-    id: '/lovable/email/queue/process',
-    path: '/lovable/email/queue/process',
     getParentRoute: () => rootRouteImport,
   } as any)
 const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
@@ -2580,7 +2560,6 @@ export interface FileRoutesByFullPath {
   '/dev/proof-tiles': typeof DevProofTilesRoute
   '/dev/zone-verifier': typeof DevZoneVerifierRoute
   '/dm/$userId': typeof DmUserIdRoute
-  '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
@@ -2687,7 +2666,7 @@ export interface FileRoutesByFullPath {
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
-  '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -2760,9 +2739,7 @@ export interface FileRoutesByFullPath {
   '/leagues/$leagueId/team/$teamId': typeof LeaguesLeagueIdTeamTeamIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
-  '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
   '/sessions/$sessionId/dm/$participantUserId': typeof SessionsSessionIdDmParticipantUserIdRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
@@ -2959,7 +2936,6 @@ export interface FileRoutesByTo {
   '/dev/proof-tiles': typeof DevProofTilesRoute
   '/dev/zone-verifier': typeof DevZoneVerifierRoute
   '/dm/$userId': typeof DmUserIdRoute
-  '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
@@ -3065,7 +3041,7 @@ export interface FileRoutesByTo {
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
-  '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -3138,9 +3114,7 @@ export interface FileRoutesByTo {
   '/leagues/$leagueId/team/$teamId': typeof LeaguesLeagueIdTeamTeamIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
-  '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
   '/sessions/$sessionId/dm/$participantUserId': typeof SessionsSessionIdDmParticipantUserIdRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview': typeof AdminStorePreviewIndexRoute
@@ -3342,7 +3316,6 @@ export interface FileRoutesById {
   '/dev/proof-tiles': typeof DevProofTilesRoute
   '/dev/zone-verifier': typeof DevZoneVerifierRoute
   '/dm/$userId': typeof DmUserIdRoute
-  '/email/unsubscribe': typeof EmailUnsubscribeRoute
   '/gallery_/$albumId': typeof GalleryAlbumIdRoute
   '/invite/$code': typeof InviteCodeRoute
   '/join/$slug': typeof JoinSlugRoute
@@ -3450,7 +3423,7 @@ export interface FileRoutesById {
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
   '/flexmatch/$leagueId/$matchId': typeof FlexmatchLeagueIdMatchIdRoute
   '/leagues/$leagueId/console': typeof LeaguesLeagueIdConsoleRoute
-  '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
+  '/lovable/email/events': typeof LovableEmailEventsRoute
   '/match/$matchId/scan-audit': typeof MatchMatchIdScanAuditRoute
   '/match/$matchId/verify': typeof MatchMatchIdVerifyRoute
   '/sessions/$sessionId/checkin': typeof SessionsSessionIdCheckinRoute
@@ -3523,9 +3496,7 @@ export interface FileRoutesById {
   '/leagues_/$leagueId/team/$teamId': typeof LeaguesLeagueIdTeamTeamIdRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
-  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
-  '/lovable/email/transactional/send': typeof LovableEmailTransactionalSendRoute
   '/sessions_/$sessionId/dm/$participantUserId': typeof SessionsSessionIdDmParticipantUserIdRoute
   '/tournaments/$tournamentId/matches/$matchId': typeof TournamentsTournamentIdMatchesMatchIdRoute
   '/admin/store/preview/': typeof AdminStorePreviewIndexRoute
@@ -3727,7 +3698,6 @@ export interface FileRouteTypes {
     | '/dev/proof-tiles'
     | '/dev/zone-verifier'
     | '/dm/$userId'
-    | '/email/unsubscribe'
     | '/gallery/$albumId'
     | '/invite/$code'
     | '/join/$slug'
@@ -3834,7 +3804,7 @@ export interface FileRouteTypes {
     | '/deep/walkthrough/$id'
     | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/console'
-    | '/lovable/email/suppression'
+    | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
     | '/sessions/$sessionId/checkin'
@@ -3907,9 +3877,7 @@ export interface FileRouteTypes {
     | '/leagues/$leagueId/team/$teamId'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
-    | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
-    | '/lovable/email/transactional/send'
     | '/sessions/$sessionId/dm/$participantUserId'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview/'
@@ -4106,7 +4074,6 @@ export interface FileRouteTypes {
     | '/dev/proof-tiles'
     | '/dev/zone-verifier'
     | '/dm/$userId'
-    | '/email/unsubscribe'
     | '/gallery/$albumId'
     | '/invite/$code'
     | '/join/$slug'
@@ -4212,7 +4179,7 @@ export interface FileRouteTypes {
     | '/deep/walkthrough/$id'
     | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/console'
-    | '/lovable/email/suppression'
+    | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
     | '/sessions/$sessionId/checkin'
@@ -4285,9 +4252,7 @@ export interface FileRouteTypes {
     | '/leagues/$leagueId/team/$teamId'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
-    | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
-    | '/lovable/email/transactional/send'
     | '/sessions/$sessionId/dm/$participantUserId'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview'
@@ -4488,7 +4453,6 @@ export interface FileRouteTypes {
     | '/dev/proof-tiles'
     | '/dev/zone-verifier'
     | '/dm/$userId'
-    | '/email/unsubscribe'
     | '/gallery_/$albumId'
     | '/invite/$code'
     | '/join/$slug'
@@ -4596,7 +4560,7 @@ export interface FileRouteTypes {
     | '/deep/walkthrough/$id'
     | '/flexmatch/$leagueId/$matchId'
     | '/leagues/$leagueId/console'
-    | '/lovable/email/suppression'
+    | '/lovable/email/events'
     | '/match/$matchId/scan-audit'
     | '/match/$matchId/verify'
     | '/sessions/$sessionId/checkin'
@@ -4669,9 +4633,7 @@ export interface FileRouteTypes {
     | '/leagues_/$leagueId/team/$teamId'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
-    | '/lovable/email/queue/process'
     | '/lovable/email/transactional/preview'
-    | '/lovable/email/transactional/send'
     | '/sessions_/$sessionId/dm/$participantUserId'
     | '/tournaments/$tournamentId/matches/$matchId'
     | '/admin/store/preview/'
@@ -4785,7 +4747,6 @@ export interface RootRouteChildren {
   DevProofTilesRoute: typeof DevProofTilesRoute
   DevZoneVerifierRoute: typeof DevZoneVerifierRoute
   DmUserIdRoute: typeof DmUserIdRoute
-  EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   GalleryAlbumIdRoute: typeof GalleryAlbumIdRoute
   InviteCodeRoute: typeof InviteCodeRoute
   JoinSlugRoute: typeof JoinSlugRoute
@@ -4830,7 +4791,7 @@ export interface RootRouteChildren {
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
   DeepWalkthroughIdRoute: typeof DeepWalkthroughIdRoute
   FlexmatchLeagueIdMatchIdRoute: typeof FlexmatchLeagueIdMatchIdRoute
-  LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
+  LovableEmailEventsRoute: typeof LovableEmailEventsRoute
   MatchMatchIdScanAuditRoute: typeof MatchMatchIdScanAuditRoute
   MatchMatchIdVerifyRoute: typeof MatchMatchIdVerifyRoute
   SessionsSessionIdArenaRoute: typeof SessionsSessionIdArenaRoute
@@ -4874,9 +4835,7 @@ export interface RootRouteChildren {
   LeaguesLeagueIdTeamTeamIdRoute: typeof LeaguesLeagueIdTeamTeamIdRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
-  LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
-  LovableEmailTransactionalSendRoute: typeof LovableEmailTransactionalSendRoute
   SessionsSessionIdDmParticipantUserIdRoute: typeof SessionsSessionIdDmParticipantUserIdRoute
   ApiPublicOgBadgeCodeRoute: typeof ApiPublicOgBadgeCodeRoute
   ApiPublicOgInviteCodeRoute: typeof ApiPublicOgInviteCodeRoute
@@ -5664,13 +5623,6 @@ declare module '@tanstack/react-router' {
       path: '/gallery/$albumId'
       fullPath: '/gallery/$albumId'
       preLoaderRoute: typeof GalleryAlbumIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/email/unsubscribe': {
-      id: '/email/unsubscribe'
-      path: '/email/unsubscribe'
-      fullPath: '/email/unsubscribe'
-      preLoaderRoute: typeof EmailUnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dm/$userId': {
@@ -6751,11 +6703,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MatchMatchIdScanAuditRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/lovable/email/suppression': {
-      id: '/lovable/email/suppression'
-      path: '/lovable/email/suppression'
-      fullPath: '/lovable/email/suppression'
-      preLoaderRoute: typeof LovableEmailSuppressionRouteImport
+    '/lovable/email/events': {
+      id: '/lovable/email/events'
+      path: '/lovable/email/events'
+      fullPath: '/lovable/email/events'
+      preLoaderRoute: typeof LovableEmailEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/leagues/$leagueId/console': {
@@ -7192,25 +7144,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsSessionIdDmParticipantUserIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/lovable/email/transactional/send': {
-      id: '/lovable/email/transactional/send'
-      path: '/lovable/email/transactional/send'
-      fullPath: '/lovable/email/transactional/send'
-      preLoaderRoute: typeof LovableEmailTransactionalSendRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
       path: '/lovable/email/transactional/preview'
       fullPath: '/lovable/email/transactional/preview'
       preLoaderRoute: typeof LovableEmailTransactionalPreviewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/lovable/email/queue/process': {
-      id: '/lovable/email/queue/process'
-      path: '/lovable/email/queue/process'
-      fullPath: '/lovable/email/queue/process'
-      preLoaderRoute: typeof LovableEmailQueueProcessRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/lovable/email/auth/webhook': {
@@ -8318,7 +8256,6 @@ const rootRouteChildren: RootRouteChildren = {
   DevProofTilesRoute: DevProofTilesRoute,
   DevZoneVerifierRoute: DevZoneVerifierRoute,
   DmUserIdRoute: DmUserIdRoute,
-  EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   GalleryAlbumIdRoute: GalleryAlbumIdRoute,
   InviteCodeRoute: InviteCodeRoute,
   JoinSlugRoute: JoinSlugRoute,
@@ -8363,7 +8300,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
   DeepWalkthroughIdRoute: DeepWalkthroughIdRoute,
   FlexmatchLeagueIdMatchIdRoute: FlexmatchLeagueIdMatchIdRoute,
-  LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
+  LovableEmailEventsRoute: LovableEmailEventsRoute,
   MatchMatchIdScanAuditRoute: MatchMatchIdScanAuditRoute,
   MatchMatchIdVerifyRoute: MatchMatchIdVerifyRoute,
   SessionsSessionIdArenaRoute: SessionsSessionIdArenaRoute,
@@ -8412,9 +8349,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeaguesLeagueIdTeamTeamIdRoute: LeaguesLeagueIdTeamTeamIdRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
-  LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
-  LovableEmailTransactionalSendRoute: LovableEmailTransactionalSendRoute,
   SessionsSessionIdDmParticipantUserIdRoute:
     SessionsSessionIdDmParticipantUserIdRoute,
   ApiPublicOgBadgeCodeRoute: ApiPublicOgBadgeCodeRoute,
