@@ -358,3 +358,21 @@ this codebase.
   annotated.** An agent reading that file alone will route `Create Team` to `/leagues`.
 - No migration written, applied, committed, or pushed by the session that produced this
   file. HitPay untouched.
+
+---
+
+## Phase 11: Convergence
+
+Appended by `/spec-converge` on 2026-09-02 against `5adb10aa3`. Read-only assessment
+of the code as it stands versus `spec.md`, `plan.md`, `tasks.md` and the constitution.
+Existing tasks were not modified, renumbered or reordered.
+
+- [ ] T158 Bring the remaining 311 alpha-faded text occurrences to WCAG AA per FR-155 (partial) — `text-mist/70` ×147 at 4.17:1, `text-mist/60` ×93 at 3.41:1, `text-mist/50` ×39 at 2.76:1, `text-mist/40` ×14 at 2.18:1, `text-gold/60` ×9 at 3.76:1, `text-pearl/40` ×3 at 3.61:1, `text-gold/40` ×3 at 2.34:1, `text-mist/55` ×1 at 3.07:1, `text-gold/55` ×1 at 3.34:1, `text-mist/25` ×1 at 1.57:1. Ratios computed over `--obsidian #141414`; the method is validated by a control (mist at full opacity = 7.30:1, matching `T033-contrast-proposal.md` exactly). 10 files were fixed; **186 files still contain them**. `text-mist/80`, `/85`, `/90`, `text-pearl/50`+ and `text-gold/70`+ already pass — do not change those
+- [ ] T159 Fix the 18 alpha-faded text classes still in `src/routes/compete.tsx` (partial) per FR-155 — this is the file T016 named, so it is the least defensible place for them to remain
+- [ ] T160 Add a lint rule or test that fails on any `text-{mist,pearl,gold}/{25..70}` class (missing) per FR-155 — 311 occurrences accumulated because nothing mechanically prevents them. Allow the alphas that measure ≥ 4.5:1 rather than banning the pattern outright
+- [ ] T161 Push `5adb10aa3` to `origin/feat/001-connected-competition-platform` (missing) per plan: branch discipline — the remote is still at `e770aa3f1`. Both agents reported this work as delivered; it exists only in the local working copy and is one disk failure from being lost
+- [ ] T162 Re-commit or document the 9 Agent-1-lane files that `git add -A` swept into `5adb10aa3` (contradicts) per plan: lane ownership — `ClubCard.tsx`, `ClubHeader.tsx`, `ClubPrimaryAction.tsx`, `Competitions.tsx`, `NextSession.tsx`, `Rankings.tsx`, `SectionStateView.tsx`, `SocialLinks.tsx`, `WeatherCompanion.tsx`, `clubs.$clubId.tsx`. The commit message describes only server-lane work, so the contrast change has no record in history. At minimum add a follow-up commit documenting what that commit actually contained
+- [ ] T163 Verify the T033 claim with a contrast measurement rather than an overflow measurement (partial) per FR-155 — the handoff cited `bodyW: 354px, 0 horizontal overflow` as evidence for "WCAG AA contrast". Those measure different things. The change itself is correct; only the evidence was mislabelled. Record a real ratio
+- [ ] T164 Confirm every one of the ~120 checkboxes ticked in `5adb10aa3` has code behind it (partial) per plan: tasks.md is the ledger — 001 moved 35 → 112 and 004 moved 24 → 67 in a single 50-file commit. Spot-check at least ten across both specs and un-tick any whose verification command does not pass
+- [ ] T165 Report the outcome of the 10 migrations still marked PENDING in `APPLY-ORDER-VERIFIED.md` (missing) per plan: owner-gated application — five were authored in this pass (`20260904020000`, `20260904030000`, `20260904030100`, `20260904030200`, `20260904030300`). Until the owner applies them, the season-close scheduler, the honours ledger and co-host authority are code without a schema
+- [ ] T166 Re-run the failing-node count from `T033-contrast-proposal.md` after T158 (partial) per FR-155 — the proposal observed 15 failing nodes with a 2.13:1 floor. Re-measure on the live obsidian ground and record the new floor, so the requirement closes on a number rather than an assertion
