@@ -10,7 +10,8 @@
  * Production truth (verified against migrations + the owner's statement):
  *   tournaments      ON  — owner flipping it on 2026-09-01/02 (also ON in
  *                        migration 20260624045022)
- *   clubs            OFF — owner has NOT confirmed flipping it; the last
+ *   clubs            ON  — owner confirmed 2026-09-02 (live feature_flags row
+ *                        reads enabled=true). Superseded note: the last
  *                        migration to touch it (20260603103532) set it false.
  *                        Left false until the owner says otherwise.
  *   home_store_drops OFF — genuinely off in production
@@ -38,8 +39,8 @@ describe("feature flag defaults mirror production", () => {
     expect(defaultBlock("tournaments")).toContain("enabled: true");
   });
 
-  it("clubs defaults OFF — the owner has not confirmed flipping it", () => {
-    expect(defaultBlock("clubs")).toContain("enabled: false");
+  it("clubs defaults ON — owner confirmed 2026-09-02; first paint must not flash COMING SOON", () => {
+    expect(defaultBlock("clubs")).toContain("enabled: true");
   });
 
   it("home_store_drops stays OFF — genuinely off in production", () => {
