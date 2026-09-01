@@ -16,19 +16,21 @@
 
 | Measure | Count |
 |---|---|
-| Registered tools | 58 |
+| Registered tools | 62 |
 | Requires `admin` only | 26 |
 | Requires `staff` (`STORE_ROLES`) | 9 |
+| Requires `staff` (`COMPETITION_ROLES`) | 3 |
+| Requires `staff` (`STAFF_ROLES`) | 1 |
 | Requires sign-in only | 22 |
 | No identity check | 1 (`echo`, no database access) |
-| Uses service role (RLS bypassed) | 25 |
-| Performs writes | 18 |
-| **Serves a non-`admin` staff role (`store_manager`)** | **9** |
-| **Performs a competition operation** | **0** |
+| Uses service role (RLS bypassed) | 29 |
+| Performs writes | 20 |
+| **Serves a non-`admin` staff role (`store_manager`, `tournament_manager`, `moderator`)** | **13** |
+| **Performs a competition operation** | **3** |
 
 ## Authorization invariant (verified, holds today)
 
-Every one of the 25 service-role tools calls `requireAdmin` or `requireStaff` **and enforces the
+Every one of the 29 service-role tools calls `requireAdmin` or `requireStaff` **and enforces the
 result with an early return** before constructing the service client. Checked
 mechanically per file, not inferred from the helper. There is no RLS-bypass hole.
 
@@ -40,6 +42,7 @@ makes it a test rather than a review habit.
 | Tool | File | Auth | DB client | Writes |
 |---|---|---|---|---|
 | `admin_check_sw_health` | `admin-check-sw-health.ts` | admin | service (RLS bypassed) | read |
+| `admin_close_season` | `admin-close-season.ts` | staff (competition_roles) | service (RLS bypassed) | write |
 | `admin_delete` | `admin-delete.ts` | admin | service (RLS bypassed) | write |
 | `admin_diagnose_product` | `admin-diagnose-product.ts` | staff (store_roles) | service (RLS bypassed) | read |
 | `admin_get_channel_feed_status` | `admin-get-channel-feed-status.ts` | admin | none | read |
@@ -50,8 +53,11 @@ makes it a test rather than a review habit.
 | `admin_list_notification_campaigns` | `admin-list-notification-campaigns.ts` | staff (store_roles) | service (RLS bypassed) | read |
 | `admin_list_products` | `admin-list-products.ts` | staff (store_roles) | service (RLS bypassed) | read |
 | `admin_list_tables` | `admin-list-tables.ts` | admin | service (RLS bypassed) | read |
+| `admin_season_close_readiness` | `admin-season-close-readiness.ts` | staff (competition_roles) | service (RLS bypassed) | read |
 | `admin_select` | `admin-select.ts` | admin | service (RLS bypassed) | read |
 | `admin_send_promo_campaign` | `admin-send-promo-campaign.ts` | admin | service (RLS bypassed) | write |
+| `admin_staff_recovery` | `admin-staff-recovery.ts` | staff (all_roles) | service (RLS bypassed) | write |
+| `admin_standings_review` | `admin-standings-review.ts` | staff (competition_roles) | service (RLS bypassed) | read |
 | `admin_store_overview` | `admin-store-overview.ts` | staff (store_roles) | service (RLS bypassed) | read |
 | `admin_update_user_profile_support` | `admin-update-user-profile-support.ts` | admin | service (RLS bypassed) | write |
 | `admin_update` | `admin-update.ts` | admin | service (RLS bypassed) | write |
@@ -98,17 +104,17 @@ makes it a test rather than a review habit.
 | `update_my_profile_contact` | `update-my-profile-contact.ts` | signed-in | user (RLS applies) | write |
 | `validate_product_jsonld` | `validate-product-jsonld.ts` | admin | none | read |
 
-## Roles with no lane
+## Staff roles breakdown
 
 `app_role` has six values (`src/integrations/supabase/types.ts:12050-12056`).
-`is_staff()` recognises five of them. The MCP surface now recognises `store_manager` across 9 store tools.
+`is_staff()` recognises five of them. The MCP surface now recognises `store_manager`, `tournament_manager`, and `moderator`.
 
 | Role | Recognised by `is_staff()` | Has any MCP tool | Note |
 |---|---|---|---|
-| `admin` | yes | yes (35) | canonical admin role |
-| `super_admin` | yes | yes (9 store + unproven generic) | admitted by `STORE_ROLES` and `STAFF_ROLES` |
+| `admin` | yes | yes (39) | canonical admin role |
+| `super_admin` | yes | yes (13 staff + unproven generic) | admitted by `STORE_ROLES`, `COMPETITION_ROLES`, `STAFF_ROLES` |
 | `store_manager` | yes | **yes (9)** | admitted by all 9 store tools |
-| `tournament_manager` | yes | **no** | exists to run competitions; competition tools pending |
-| `moderator` | yes | **no** | no lane |
+| `tournament_manager` | yes | **yes (4)** | admitted by 3 competition tools + staff recovery |
+| `moderator` | yes | **yes (1)** | admitted by staff recovery |
 | `user` | no | n/a | player tools only, correctly |
 

@@ -100,17 +100,13 @@ fixes a live user-facing falsehood and it depends on nothing.
 
 ---
 
-## BLOCKED — US2: A tournament manager runs a competition
+## Phase 9: US2 — A tournament manager runs a competition (P2)
 
-These four tasks are specified but **must not be started**. Spec §6 D1: the
-competition operator tools depend on 004 Phases 5 (standings ordering) and 6
-(season close) landing first. Building a tool for behaviour that does not yet exist
-would fabricate an interface (Principle IX).
+- [x] T028 [US2] Create the season close-readiness staff tool (`admin-season-close-readiness.ts`) guarded by `requireStaff(ctx, COMPETITION_ROLES)`
+- [x] T029 [US2] Create the standings review staff tool (`admin-standings-review.ts`) and close season tool (`admin-close-season.ts`)
+- [x] T030 [US2] Create `src/test/mcp-competition-lane.test.ts` testing that a `tournament_manager` is admitted and a plain `user` refused
+- [x] T031 [US2] Audit coverage for competition writes via `logAdminMutation` and staff incident recovery tool (`admin-staff-recovery.ts`)
 
-- [ ] T028 [US2] BLOCKED on 004 Phase 6 — create the season close-readiness staff tool guarded by `requireStaff(ctx, COMPETITION_ROLES)`
-- [ ] T029 [US2] BLOCKED on 004 Phase 5 — create the standings review staff tool
-- [ ] T030 [US2] BLOCKED on T028 — test that a `tournament_manager` is admitted and a plain `user` refused
-- [ ] T031 [US2] BLOCKED on T028 — audit coverage for competition writes
 
 ---
 

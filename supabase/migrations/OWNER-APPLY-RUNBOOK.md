@@ -18,15 +18,19 @@ Preflight
 4. Record the orphan counts from the M1 migration NOTICE output. A non-zero count
    aborts that migration by design; do not delete or rewrite those rows.
 
-Exact order for the files created by this lane
+Exact order for the pending migrations created by this lane
 
 1. 20260903020000_club_rankings_profiles_fk.sql
 2. 20260903020100_club_members_profiles_fk.sql — ONLY when §12 proves it is absent
 3. 20260903020200_membership_plan_disclosures.sql
-4. 20260903020300_wizard_drafts.sql
-5. 20260903020400_playbook_completion.sql
-6. 20260904000000_exclude_flex_honours_from_rewards_and_boosts.sql
-7. 20260904010000_profile_no_show_security_definer_rpc.sql
+4. 20260903020400_playbook_completion.sql
+5. 20260904020000_club_join_requests_profiles_fk.sql
+
+Already applied by owner in production:
+- 20260903020300_wizard_drafts.sql (M4) — APPLIED (LIVE)
+- 20260904000000_exclude_flex_honours_from_rewards_and_boosts.sql (M6) — APPLIED (Query succeeded)
+- 20260904010000_profile_no_show_security_definer_rpc.sql (M7) — APPLIED (Query succeeded)
+
 
 M3 ordering note
 

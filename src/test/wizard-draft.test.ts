@@ -4,8 +4,8 @@
  *
  * The hook's server calls go through useServerFn wrappers; the test mocks
  * that module boundary and asserts the three behavioural guarantees without
- * a server. M4 (wizard_drafts) is NOT applied — these tests prove the client
- * contract, not the persistence layer, which is exactly the BLOCKED line.
+ * a server. M4 (wizard_drafts) is LIVE in production — these tests verify the
+ * client contract independently.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";

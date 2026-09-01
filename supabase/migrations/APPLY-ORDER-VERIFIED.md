@@ -26,10 +26,11 @@ code as the test, the result is reported as UNDETERMINED rather than guessed.
 | `20260901030000_flex_doubles_rls_and_play_format.sql` | `leagues.play_format` | HTTP 200 — applied |
 | `20260901040000_flex_club_affiliation_and_league_formats.sql` | `flex_players.club_id` | 42501 — exists, RLS denies |
 | `20260903010000_league_teams_club_id.sql` | `league_teams.club_id` | 42501 — exists, RLS denies |
+| `20260903020300_wizard_drafts.sql` | `wizard_drafts?select=id&limit=0` | HTTP 42501 — table exists, RLS active (LIVE) |
+| `20260904000000_exclude_flex_honours_from_rewards_and_boosts.sql` | Trigger probe: insert `flex_honours` XP row | APPLIED (Query succeeded) — 0 reward points & 0 boost companion rows minted |
+| `20260904010000_profile_no_show_security_definer_rpc.sql` | `rpc/get_user_no_show_participant_ids` | APPLIED (Query succeeded) — HTTP 200 with participant ID array |
 
-**This resolves the M3 question in `OWNER-APPLY-RUNBOOK.md`.** That runbook said
-the file's header claims the backfill already ran but the repository could not
-substitute for live verification. It is now verified applied. Do not re-apply it.
+**This resolves the M3 and M4 questions in `OWNER-APPLY-RUNBOOK.md`.** Both `wizard_drafts` and the 20260904 migrations are confirmed applied in production. Do not re-apply them.
 
 ## 2. UNDETERMINED — probe could not distinguish
 
@@ -90,36 +91,19 @@ Guarded: 4 × `ADD COLUMN IF NOT EXISTS`.
 expiry claim while the source column is NULL. A disclosure that displays a
 default instead of the authored text is a fabrication (Principle V).
 
-### Step 5 — `20260903020300_wizard_drafts.sql`
-
-Creates `wizard_drafts` with a unique key per `(user_id, wizard_key)`, an expiry
-index, and four author-only RLS policies.
-**Verified absent**: table missing.
-⚠️ **Not re-runnable**: contains 4 × `CREATE POLICY`, which has no `IF NOT
-EXISTS` in Postgres. If this half-fails, drop the table before retrying rather
-than re-running the file.
-
-### Step 6 — `20260903020400_playbook_completion.sql`
+### Step 5 — `20260903020400_playbook_completion.sql`
 
 Creates `playbook_completion` with three self-only RLS policies.
 **Verified absent**: table missing.
 ⚠️ **Not re-runnable**: 3 × `CREATE POLICY`, same caveat as Step 5.
 
-### Step 7 — `20260904000000_exclude_flex_honours_from_rewards_and_boosts.sql`
+### Step 6 — `20260904020000_club_join_requests_profiles_fk.sql`
 
-Excludes `flex_honours` from `trg_xp_to_reward_points` and `xp_events_apply_boost`
-so flex honours points do not mint Reward Points or spawn XP boost companion rows.
-**Guards**: Replaces existing trigger functions; safe to re-run.
-**Non-retroactive**: Zero DELETE, zero debit, zero balance rewrite on historical rows.
-**Expect**: Trigger functions replaced cleanly.
-
-### Step 8 — `20260904010000_profile_no_show_security_definer_rpc.sql`
-
-Creates `SECURITY DEFINER` STABLE functions `get_user_no_show_participant_ids(_participant_ids uuid[])`
-and `get_player_no_show_count(_user_id uuid)` with fixed `search_path = public` and grants execute
-to `authenticated, anon`. Resolves public profile no-show count zeroing under RLS.
-**Guards**: `CREATE OR REPLACE FUNCTION`; safe to re-run.
-**Expect**: Functions created and execute permissions granted.
+Declares `club_join_requests.user_id → profiles.id` FK for the Join Requests
+`profiles:profiles(...)` embed.
+**Verified needed**: eliminates `PGRST200` relationship error on join requests queue.
+**Orphan guard**: preflight aborts if orphan `user_id` rows exist without deleting data.
+**Expect**: `NOTICE ... : 0`, then success.
 
 ---
 
@@ -127,16 +111,18 @@ to `authenticated, anon`. Resolves public profile no-show count zeroing under RL
 
 Re-run the probes. A migration is proven applied only when the probe flips:
 
-| After step | Probe | Must change to |
+| Step | File / Probe | Must change to / Verification |
 |---|---|---|
 | 1 | `flex_club_representation_requests?select=id&limit=0` | 200 or 42501 (not `PGRST205`) |
 | 2 | `club_rankings?select=user_id,profiles:profiles(id)&limit=1` | **not** `PGRST200` |
 | 3 | `club_members?select=user_id,profiles:profiles(id)&limit=1` | **not** `PGRST200` |
 | 4 | `club_membership_plans?select=recipient&limit=0` | 200 or 42501 (not `42703`) |
-| 5 | `wizard_drafts?select=id&limit=0` | 200 or 42501 (not `PGRST205`) |
-| 6 | `playbook_completion?select=id&limit=0` | 200 or 42501 (not `PGRST205`) |
-| 7 | Insert `flex_honours` event; verify 0 reward points and 0 boost companion rows minted | passed in T163 unit reconciliation |
-| 8 | `rpc/get_user_no_show_participant_ids` with anon/authenticated client | returns 200 array (not `42883` / `PGRST202`) |
+| 5 | `playbook_completion?select=id&limit=0` | 200 or 42501 (not `PGRST205`) |
+| 6 | `club_join_requests?select=id,profiles:profiles(display_name)&limit=0` | **not** `PGRST200` |
+| — | `wizard_drafts?select=id&limit=0` | **APPLIED (LIVE)** — returns 42501 |
+| — | `20260904000000` (rewards/boosts exclusion) | **APPLIED (LIVE)** — 0 reward points & 0 boost rows on flex honours |
+| — | `20260904010000` (profile no-show RPC) | **APPLIED (LIVE)** — `rpc/get_user_no_show_participant_ids` returns 200 |
+
 
 **A schema probe flipping is not proof the feature works.** It proves the object
 exists. RLS behaviour, the two-account isolation tests, and the cross-device
