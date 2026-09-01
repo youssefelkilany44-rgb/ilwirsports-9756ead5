@@ -33,8 +33,8 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-// Matches: <client>.from("profiles").select("<literal>")  — single line only.
-const RE = /(\w+)\.from\(["']profiles["']\)\s*\.select\(\s*["'`]([^"'`]+)["'`]/g;
+// Matches: <client>.from("profiles").select(...) — supporting multiline literals.
+const RE = /(\w+)\s*\.from\(["']profiles["']\)\s*\.select\(\s*["'`]([\s\S]*?)["'`]/g;
 
 describe("profiles column grants — authenticated selects stay within the grant", () => {
   it("no authenticated-client profiles.select reads a revoked column", () => {
@@ -46,10 +46,11 @@ describe("profiles column grants — authenticated selects stay within the grant
       for (const m of src.matchAll(RE)) {
         const client = m[1];
         // Skip service-role clients — they legitimately read every column.
-        if (/admin$/i.test(client) || /service/i.test(client)) continue;
-        const cols = m[2].split(",").map((c) => c.trim()).filter(Boolean);
+        if (/admin$/i.test(client) || /service/i.test(client) || /supabaseAdmin/i.test(client)) continue;
+        const rawCols = m[2].replace(/\s+/g, " ").trim();
+        const cols = rawCols.split(",").map((c) => c.trim()).filter(Boolean);
         for (const col of cols) {
-          const bare = col.replace(/\s+.*$/, ""); // drop aliases / count args
+          const bare = col.replace(/\s+.*$/, "").replace(/:.*$/, ""); // drop aliases / count args / joins
           if (bare === "*") {
             offenders.push(`${file}: select("*") on the authed client leaks revoked columns`);
           } else if (!GRANTED.has(bare)) {

@@ -15,6 +15,7 @@ export default defineTool({
   inputSchema: {
     action: z.enum([
       "force_confirm_match",
+      "override_match_result",
       "void_dispute",
       "reset_match_status",
       "reopen_season",
@@ -24,12 +25,12 @@ export default defineTool({
     payload: z.record(z.any()).optional().describe("Additional action payload"),
   },
   handler: async (input: any, ctx) => {
-    const g = await requireStaff(ctx, COMPETITION_ROLES);
+    const g = await requireStaff(ctx, [...COMPETITION_ROLES, "moderator"]);
     if (!g.ok) return guardStaffError(g);
 
     const sb = supabaseServiceRole();
 
-    if (input.action === "force_confirm_match") {
+    if (input.action === "force_confirm_match" || input.action === "override_match_result") {
       const { data: before } = await sb.from("league_matches").select("*").eq("id", input.target_id).single();
       const updates: any = { status: "completed", is_disputed: false, updated_at: new Date().toISOString() };
       if (input.payload?.home_score !== undefined) updates.home_score = input.payload.home_score;
@@ -53,7 +54,7 @@ export default defineTool({
       });
 
       return {
-        content: [{ type: "text", text: `Match ${input.target_id} force-confirmed with audited reason: ${input.reason}` }],
+        content: [{ type: "text", text: `Match ${input.target_id} overridden/force-confirmed with audited reason: ${input.reason}` }],
         structuredContent: { ok: true, match: after },
       };
     }

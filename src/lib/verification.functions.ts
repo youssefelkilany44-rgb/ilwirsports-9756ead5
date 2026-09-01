@@ -84,13 +84,13 @@ export const getMyVerificationCelebration = createServerFn({ method: "GET" })
     const { supabase, userId } = context as any;
     const { data } = await supabase
       .from("profiles")
-      .select("is_verified, verified_trigger, verification_celebrated_at")
+      .select("is_verified, verification_celebrated_at")
       .eq("id", userId)
       .maybeSingle();
     const shouldCelebrate = !!data?.is_verified && !data?.verification_celebrated_at;
     return {
       shouldCelebrate,
-      trigger: (data?.verified_trigger as VerificationTrigger | null) ?? "manual",
+      trigger: "manual" as VerificationTrigger,
     };
   });
 

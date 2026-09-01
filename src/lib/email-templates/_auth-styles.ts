@@ -7,13 +7,15 @@
  * is carried through ILWIR's emerald + gold accent system inside the card.
  */
 
+import { MAIL_DOMAIN } from "@/lib/email/router";
+
 export const BRAND = {
   name: "ILWIR SPORTS",
   shortName: "ILWIR",
   tagline: "Iman · Leadership · Workrate · Ikhlās · Respect",
   motto: "No Ego. Just ILWIR.",
   url: "https://ilwirsports.app",
-  supportEmail: "support@mail.ilwirsports.app",
+  supportEmail: `support@${MAIL_DOMAIN}`,
 };
 
 const fontStack =

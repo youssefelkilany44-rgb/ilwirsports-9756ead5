@@ -515,7 +515,13 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         _order_id: order.id,
       });
       if (reserveErr) {
-        await supabaseAdmin.from("orders").delete().eq("id", order.id);
+        await supabaseAdmin
+          .from("orders")
+          .update({
+            status: "failed",
+            notes: `Reservation failed: ${reserveErr.message}`,
+          } as any)
+          .eq("id", order.id);
         const soldOut = /INSUFFICIENT_STOCK/i.test(reserveErr.message);
         throw new Error(
           soldOut

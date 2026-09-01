@@ -25,11 +25,27 @@ Exact order for the pending migrations created by this lane
 3. 20260903020200_membership_plan_disclosures.sql
 4. 20260903020400_playbook_completion.sql
 5. 20260904020000_club_join_requests_profiles_fk.sql
+6. 20260904030000_honours_ledger.sql (N1)
+7. 20260904030100_backfill_flex_honours.sql (N2)
+8. 20260904030200_session_co_hosts.sql (N6)
+9. 20260904030300_season_close_cron.sql (Prerequisites: pg_cron, pg_net, and vault secret)
 
 Already applied by owner in production:
 - 20260903020300_wizard_drafts.sql (M4) — APPLIED (LIVE)
 - 20260904000000_exclude_flex_honours_from_rewards_and_boosts.sql (M6) — APPLIED (Query succeeded)
 - 20260904010000_profile_no_show_security_definer_rpc.sql (M7) — APPLIED (Query succeeded)
+
+### 004 Season Close Cron Prerequisites & Verification
+
+Before applying `20260904030300_season_close_cron.sql`:
+1. Ensure extensions `pg_cron` and `pg_net` are active:
+   `CREATE EXTENSION IF NOT EXISTS pg_cron; CREATE EXTENSION IF NOT EXISTS pg_net;`
+2. Insert the shared `cron_secret` into Supabase Vault:
+   `SELECT vault.create_secret('YOUR_PRODUCTION_CRON_SECRET', 'cron_secret');`
+3. Ensure the hosting environment (Cloudflare / Nitro) has the matching environment variable configured:
+   `CRON_SECRET=YOUR_PRODUCTION_CRON_SECRET`
+4. Post-application verification:
+   `SELECT jobid, schedule, command, nodename, nodeport, database, username, active, jobname FROM cron.job WHERE jobname = 'season-close-daily';`
 
 
 M3 ordering note

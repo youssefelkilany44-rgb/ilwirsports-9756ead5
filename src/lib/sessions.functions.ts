@@ -994,7 +994,8 @@ export const checkInWithQr = createServerFn({ method: "POST" })
           .eq("id", userId)
           .maybeSingle();
         if (!prof?.is_verified) {
-          await supabase
+          const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");
+          await sbAdmin
             .from("profiles")
             .update({
               is_verified: true,

@@ -2,7 +2,7 @@
  * ILWIR Email Router — single-domain policy.
  *
  * ARCHITECTURE
- *   ALL email (auth + transactional) → Lovable Emails on mail.ilwirsports.app
+ *   ALL email (auth + transactional) → Lovable Emails on updates.ilwirsports.app (MAIL_DOMAIN)
  *
  * Auth emails are delivered by Supabase Auth via the Lovable auth webhook
  * (`/lovable/email/auth/webhook`); transactional emails go through the
@@ -104,7 +104,7 @@ export function fromAddressFor(_category: EmailCategory): string {
 /**
  * Verifies that a (template, from, provider) tuple matches the single-domain
  * policy. Throws EmailRoutingError if a caller tries to send from any domain
- * other than mail.ilwirsports.app or via any provider other than "lovable".
+ * other than updates.ilwirsports.app or via any provider other than "lovable".
  */
 export function assertRouting(input: {
   templateName: string;

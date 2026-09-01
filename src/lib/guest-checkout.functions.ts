@@ -191,7 +191,15 @@ export const createGuestOrder = createServerFn({ method: "POST" })
         _order_id: order.id,
       });
       if (reserveErr) {
-        await supabaseAdmin.from("orders").delete().eq("id", order.id);
+        // T302: Do NOT delete the pending order — that destroys the audit evidence and cart.
+        // Update order status to 'failed' to preserve diagnostic history.
+        await supabaseAdmin
+          .from("orders")
+          .update({
+            status: "failed",
+            notes: `Reservation failed: ${reserveErr.message}`,
+          } as any)
+          .eq("id", order.id);
         const soldOut = /INSUFFICIENT_STOCK/i.test(reserveErr.message);
         throw new Error(
           soldOut
