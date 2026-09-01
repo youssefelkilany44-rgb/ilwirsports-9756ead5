@@ -69,7 +69,14 @@ own. Fixing only the mint trigger makes rule 1 half true.
 
 ## Still owner-gated
 
-- M4 (`wizard_drafts`) is **not applied** — verified absent. 001 Phase 8's
-  T123–T131 stay blocked, and `types.ts` regeneration is required after it lands.
+- ~~M4 (`wizard_drafts`) is not applied~~ — **CORRECTED 2026-09-02: it IS applied.**
+  It was Step 5 of the six files the owner ran. Re-probed with controls:
+  `wizard_drafts` returns `42501` (exists, anon denied) while a table that truly
+  does not exist returns `PGRST205`, and a missing *column* returns `42703`.
+  001 Phase 8's T123–T131 are therefore **UNBLOCKED**. `types.ts` regeneration is
+  still owed — it currently contains zero occurrences of `wizard_drafts`.
+- `20260902010000` (flex club representation) applied on the owner's re-run:
+  `flex_players.representation_status` resolves (`42501`, not `42703`) and
+  `flex_club_representation_requests` exists.
 - T032/T050 360px browser check — needs the owner's browser.
 - 004 N1–N9 migrations.
