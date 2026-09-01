@@ -16,7 +16,7 @@
  * club-unshipped-migration-reads.test.ts already guards it. This module reuses
  * that helper rather than inventing a second error taxonomy.
  */
-import { isMissingRelation } from "@/lib/supabase-errors";
+import { isMissingForeignKey, isMissingRelation } from "@/lib/supabase-errors";
 import type { Authority } from "@/lib/club-authority";
 import { canCreateInClub } from "@/lib/club-authority";
 
@@ -69,6 +69,14 @@ export function toSection<T>(
     // routinely knows about a column the live database does not have, and to
     // a viewer that must read as "not available yet", not as a broken page.
     if (isMissingRelation(result.error)) {
+      return { data: null, state: "unavailable", reason: "unshipped" };
+    }
+    // C2 row 4 — an FK-pending embed (PGRST200): the read embeds
+    // `profiles:profiles(...)` but the declared foreign key does not exist in
+    // the live database yet. Until the owner applies M1, this must render as
+    // "not available", never as a red error and never as an empty list.
+    // PGRST200 is not 42P01/42703, so it needs its own classification.
+    if (isMissingForeignKey(result.error)) {
       return { data: null, state: "unavailable", reason: "unshipped" };
     }
     // Everything else — permission denied, constraint, network — is real.

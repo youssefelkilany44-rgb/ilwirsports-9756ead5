@@ -25,7 +25,22 @@ import {
   pickAqi,
   toneAccent,
 } from "@/lib/weather";
+import { defaultUnitForLocale, formatTemp, formatWind, type UnitSystem } from "@/lib/weather-units";
+import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+
+/** Unit preference persists for the session (FR-076); defaults from locale. */
+const UNIT_PREF_KEY = "ilwir.weather.unit";
+
+function readUnitPref(locale: string): UnitSystem {
+  try {
+    const saved = localStorage.getItem(UNIT_PREF_KEY);
+    if (saved === "metric" || saved === "imperial") return saved;
+  } catch {
+    /* storage unavailable — locale default still applies */
+  }
+  return defaultUnitForLocale(locale);
+}
 
 type Props = {
   venueType: "indoor" | "outdoor" | string | null | undefined;
@@ -123,6 +138,22 @@ function OutdoorWeather({
   startAt: string;
   isRamadan: boolean;
 }) {
+  const { locale } = useI18n();
+  // Temperature unit: visible toggle at the point of use (FR-076), persisted
+  // per user, defaulting from locale. Local useState seed keeps SSR honest.
+  const [unit, setUnit] = useState<UnitSystem>(() => defaultUnitForLocale(locale));
+  // Hydrate the persisted preference after mount (client only).
+  useState(() => {
+    if (typeof window !== "undefined") setUnit(readUnitPref(locale));
+  });
+  const changeUnit = (u: UnitSystem) => {
+    setUnit(u);
+    try {
+      localStorage.setItem(UNIT_PREF_KEY, u);
+    } catch {
+      /* preference is best-effort; the toggle still works this session */
+    }
+  };
   const [scale, setScale] = useState<AqiScale>("eu");
 
   const { data, isLoading } = useQuery({
@@ -154,7 +185,7 @@ function OutdoorWeather({
         <div className="flex items-center gap-2">
           <span className={cn("h-1.5 w-1.5 rounded-full", accent.dot)} />
           <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
-            Conditions near kickoff
+            Forecast near kickoff
           </p>
         </div>
         <p className={cn("text-[10px] font-bold uppercase tracking-[0.22em]", accent.text)}>
@@ -165,7 +196,7 @@ function OutdoorWeather({
         <Cell
           icon={<Thermometer className="h-3.5 w-3.5" />}
           label="Temp"
-          value={data.tempC != null ? `${Math.round(data.tempC)}°` : "—"}
+          value={formatTemp(data.tempC, unit)}
         />
         <Cell
           icon={<CloudRain className="h-3.5 w-3.5" />}
@@ -175,7 +206,7 @@ function OutdoorWeather({
         <Cell
           icon={<Wind className="h-3.5 w-3.5" />}
           label="Wind"
-          value={data.windKph != null ? `${Math.round(data.windKph)} kph` : "—"}
+          value={formatWind(data.windKph, unit)}
         />
         <Cell
           icon={<Sun className="h-3.5 w-3.5" />}
@@ -186,7 +217,10 @@ function OutdoorWeather({
       </div>
       <p className={cn("px-4 py-2.5 text-[12px] leading-snug", accent.text)}>{copy}</p>
 
-      {/* Outdoor-only AQI footer: scale toggle + advisory (when air is moderate+). */}
+      {/* Outdoor-only AQI footer: unit toggle + AQI scale toggle + advisory.
+          The unit toggle sits beside the existing AQI toggle — the established
+          control pattern on this card (FR-076). The footer also carries the
+          forecast source and its update time (FR-077). */}
       <div className="flex items-center justify-between gap-3 border-t border-white/5 px-4 py-2">
         <div className="min-w-0 flex-1">
           {airLoading && !air ? (
@@ -199,8 +233,20 @@ function OutdoorWeather({
           ) : (
             <p className="text-[11px] text-mist/60">Air quality looks healthy near kickoff.</p>
           )}
+          <p className="mt-1 truncate text-[10px] text-mist/50">
+            Forecast · Open-Meteo · updated{" "}
+            {new Date(data.forecastFor).toLocaleString(undefined, {
+              hour: "2-digit",
+              minute: "2-digit",
+              day: "numeric",
+              month: "short",
+            })}
+          </p>
         </div>
-        <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <UnitToggle unit={unit} onChange={changeUnit} />
+          <AqiScaleToggle scale={scale} onChange={setScale} disabled={!air} />
+        </div>
       </div>
 
       {/* MEM-5 — Members-only hour-by-hour forecast teaser. Snapshot + alerts above stay free. */}
@@ -216,7 +262,9 @@ function OutdoorWeather({
                 className="rounded-lg border border-white/5 bg-white/[0.03] px-1 py-1.5 text-center"
               >
                 <div className="text-[9px] text-mist/60">+{i + 1}h</div>
-                <div className="font-display text-sm font-bold text-pearl">—°</div>
+                <div className="font-display text-sm font-bold text-pearl">
+                  {formatTemp(null, unit)}
+                </div>
                 <div className="text-[9px] text-mist/60">—%</div>
               </div>
             ))}
@@ -330,6 +378,41 @@ function AqiScaleToggle({
             )}
           >
             {s === "eu" ? "EU" : "US"}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function UnitToggle({
+  unit,
+  onChange,
+}: {
+  unit: UnitSystem;
+  onChange: (u: UnitSystem) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Temperature unit"
+      className="inline-flex shrink-0 rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[10px] font-bold uppercase tracking-[0.18em]"
+    >
+      {(["metric", "imperial"] as const).map((u) => {
+        const active = unit === u;
+        return (
+          <button
+            key={u}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(u)}
+            className={cn(
+              "rounded-full px-2.5 py-1 transition-colors",
+              active ? "bg-emerald-core/20 text-emerald-glow" : "text-mist/60 hover:text-pearl",
+            )}
+          >
+            {u === "metric" ? "°C" : "°F"}
           </button>
         );
       })}

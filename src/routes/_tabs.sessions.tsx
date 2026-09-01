@@ -824,6 +824,15 @@ function SessionsPage() {
         <SessionBadgeLegend className="mt-4" />
       </section>
 
+      {/* FR-079u — the map/list must state the origin it resolves distances
+          from. Uses the reverse-geocoded area when available; signed-out or
+          no-fix visitors get the honest default. */}
+      {!isMineTab && geo.area && (
+        <p className="mt-1 px-1 text-[10px] uppercase tracking-[0.18em] text-mist/60">
+          {t("sessions.results.origin", { origin: geo.area })}
+        </p>
+      )}
+
       {/* Screen-reader announcement of result counts and loading state */}
       <p className="sr-only" role="status" aria-live="polite">
         {isLoading

@@ -11,7 +11,7 @@ import { motion } from "framer-motion";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Trophy, Users, ArrowRight, Plus, Swords, RefreshCw, Goal, Shield } from "lucide-react";
+import { Trophy, Users, ArrowRight, Plus, RefreshCw, Shield, Swords } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
 import { getMyCompeteSnapshot } from "@/lib/flex-leagues.functions";
@@ -21,12 +21,14 @@ import { CommunityComingSoonCard } from "@/components/organizer/CommunityComingS
 import { isThirdPartyCompsVisible } from "@/lib/visibility.functions";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useAuth } from "@/lib/auth";
+import { useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
 import { FivePillarsFooter } from "@/components/competitive/PremiumSurfaceKit";
 import { LeagueSeasonExplainer } from "@/components/compete/LeagueSeasonExplainer";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { leagueTier, leagueFormatShort } from "@/lib/competition-format";
+import { sportIcon } from "@/lib/sport-icons";
 
 export const Route = createFileRoute("/compete")({
   head: () => ({
@@ -73,6 +75,7 @@ type Row = {
 };
 
 function CompetePage() {
+  const { t } = useI18n();
   const { data, isLoading } = useQuery({
     queryKey: ["compete-hub-v2"],
     queryFn: async (): Promise<Row[]> => {
@@ -335,16 +338,16 @@ function CompetePage() {
         {/* `!snapshot?.myPlayer` alone was the gate here, and myPlayer only ever
             described a FLEX division. A captain who had registered a squad,
             paid the entry and had a fixture on Saturday opened /compete and
-            read "You're not in a division yet — Join a Flex Ladder season to
+            read "You're not in a division yet — Join a Flex League season to
             get matched". They were competing; the hub simply had not looked at
             the roster table. */}
         {user && !isSnapLoading && !snapshot?.myPlayer && !snapshot?.myTeam && (
           <div className="mb-6 rounded-2xl border border-dashed border-emerald-core/30 bg-card/50 p-5 text-center">
             <p className="font-display text-sm font-bold text-pearl">
-              You're not in a division yet
+              {t("compete.notInDivision.title")}
             </p>
             <p className="mt-1 text-[12px] text-mist/70">
-              Join a Flex Ladder season to get matched, rated, and ranked.
+              {t("compete.notInDivision.subtitle")}
             </p>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               <Link
@@ -559,14 +562,14 @@ function CompetePage() {
                   className="pointer-events-none absolute -right-8 -top-8 size-24 rounded-full bg-emerald-core/15 blur-2xl"
                 />
                 <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-core/15 outline outline-1 outline-emerald-core/25">
-                  <Swords className="size-5 text-emerald-glow" />
+                  <span aria-hidden className="text-lg leading-none">{sportIcon("padel")}</span>
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-[14px] font-bold tracking-tight text-pearl">
-                    Flex Ladder
+                    {t("compete.gateway.flex.title")}
                   </span>
                   <span className="block truncate text-[11px] text-mist/70">
-                    Tennis · Padel · Badminton · Pickleball — singles & doubles
+                    {t("compete.gateway.flex.subtitle")}
                   </span>
                 </span>
                 <ArrowRight className="size-4 shrink-0 text-emerald-glow/70 transition-transform group-hover:translate-x-0.5" />
@@ -594,7 +597,7 @@ function CompetePage() {
                   className="pointer-events-none absolute -right-8 -top-8 size-24 rounded-full bg-gold/10 blur-2xl"
                 />
                 <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gold/12 outline outline-1 outline-gold/25">
-                  <Goal className="size-5 text-gold" />
+                  <span aria-hidden className="text-lg leading-none">{sportIcon("football")}</span>
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-display text-[14px] font-bold tracking-tight text-pearl">

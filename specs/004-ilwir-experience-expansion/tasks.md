@@ -1,0 +1,348 @@
+# Tasks: ILWIR Experience Expansion
+
+**Feature**: `004-ilwir-experience-expansion` · **Created**: 2026-09-01
+**Inputs**: `plan.md` · `spec.md` · `data-model.md` · `contracts/module-contracts.md` ·
+`scoring-audit.md` · `xp-read-path-trace.md` · `research.md`
+
+---
+
+## READ THIS BEFORE TASK T001
+
+### Hard stops — not style preferences
+
+1. **You never apply a migration.** You write `.sql` files. The owner applies them.
+   No `supabase db push`, no `supabase migration up`, no SQL against any database.
+2. **You never delete or rewrite a historical `xp_events` row.** They are real records of
+   real matches. Owner decision S-Q2. Renaming, deleting, or reinterpreting one is a
+   defect, not a cleanup.
+3. **You never touch HitPay keys or payment mode.** Sandbox stays sandbox.
+4. **You never commit or push.** The coordinator commits.
+5. **You never mark a task done without a verification command you actually ran.**
+   "Should work" is not a result.
+6. **A flow you did not read is `UNVERIFIED`, never `VERIFIED`.** Grep density is not
+   evidence — the two worst defects in this feature (club chat, the Reward Points leak)
+   were both invisible to grep.
+
+### The verification gate — after every phase, not at the end
+
+```bash
+npx vitest run --project unit
+```
+```bash
+./node_modules/.bin/tsc --noEmit --pretty false
+```
+```bash
+npm run build
+```
+
+Baseline is **4,672 passing**. Plain `npx vitest run` is hijacked by the storybook
+workspace — `--project unit` is required. If the count drops, you broke something: stop
+and fix before the next task.
+
+### ⛔ The one ordering that can destroy user data
+
+`xp-read-path-trace.md` Q6 and `scoring-audit.md` S10.
+
+- **Phase 4 (exclude `flex_honours` from reads) WITHOUT Phase 3 (backfill) ERASES every
+  player's Honours history.**
+- **Phase 3 without Phase 4 leaves the leak minting store currency.**
+
+Both are required and **the order is fixed**:
+
+> **T032** write the backfill → owner applies N1+N2 → **T033** reconciliation PASSES →
+> **T040–T048** exclusions → **T052** re-reconciliation
+
+Never reorder these. Never skip a reconciliation gate. T033 passing on the owner's
+database is a **hard precondition** for starting Phase 4 — not a formality.
+
+### Reuse before writing — these exist and are correct
+
+| Need | Use this | Never |
+|---|---|---|
+| Ledger shape | `reward_points_ledger` pattern | Invent a new one |
+| Balance projection | `reward_points_balance` view pattern | A materialised total column |
+| Team League points | `recompute_league_standings` | Recompute points in TypeScript |
+| Standings idempotency | Its full delete-and-rebuild | An incremental update |
+| Playoff idempotency | `alreadyClosed` guard, `leagues.functions.ts:780-782` | A new guard |
+| Write lockdown | `REVOKE INSERT,UPDATE,DELETE FROM anon,authenticated` as `20260606152810_…sql:18` | Client writes |
+| Section states | `src/lib/club-sections.ts` | A second taxonomy |
+
+### ⚠ Three traps that will cost you a day each
+
+1. **`flex_honours` cannot be removed from the enum.** PostgreSQL cannot drop an enum
+   value without a full type rebuild. It **stays**, and historical rows keep referencing
+   it. Do not try (S-Q4).
+2. **`get-my-progress.ts:17` selects `"xp"` — the column is `amount`.** The error is
+   swallowed by destructuring, so it silently returns 0 for everyone. Fixing the filter
+   without fixing the column name leaves it broken.
+3. **`trg_xp_to_reward_points` is `FOR EACH ROW` with no reason filter.** Excluding
+   `flex_honours` from the seven *reads* does nothing about it. The trigger is a separate
+   fix (T041) and it is the CRITICAL one.
+
+---
+
+## Phase 1: Setup
+
+- [ ] T001 Read `plan.md`, `data-model.md`, and `contracts/module-contracts.md` in full, then confirm the baseline by running all three gate commands and recording the vitest pass count in `specs/004-ilwir-experience-expansion/baseline.md`
+- [ ] T002 [P] Create `src/lib/scoring/` and `src/lib/leagues/` directories with an `index.ts` barrel in each
+- [ ] T003 Confirm `.specify/feature.json` still points at `specs/001-connected-competition-platform` and **do not change it** — another agent's tooling reads it. Record the check in `specs/004-ilwir-experience-expansion/baseline.md`
+
+---
+
+## Phase 2 (US1): Honest surfaces — ship this first, it depends on nothing
+
+**Goal**: stop destroying members' messages.
+**Independent test**: open a club room; no composer, no Send, no "Live" badge, and
+announcements still render.
+
+- [ ] T010 [US1] Remove the chat composer block from `src/routes/clubs_.$clubId.room.tsx:218-239` — the unbound `input` and the Send `motion.button` that has no `onClick`
+- [ ] T011 [US1] Replace the "Realtime club chat is warming up" block at `src/routes/clubs_.$clubId.room.tsx:205-216` with an honest unavailable state that does not claim Live, Realtime, or delivery
+- [ ] T012 [US1] Remove the pulsing dot and "Live" badge at `src/routes/clubs_.$clubId.room.tsx:196-204`
+- [ ] T013 [US1] Verify announcements and the pinned announcement at `src/routes/clubs_.$clubId.room.tsx:40-41,124-150` still render — the route is **not** gated off (spec §2.2)
+- [ ] T014 [P] [US1] Add the honest-state strings to all seven locales in `src/lib/i18n.tsx` (en, ms, ar, id, tr, ur, fr). **Edit bottom-up from the last locale to the first** so earlier line numbers stay valid
+- [ ] T015 [US1] Create `src/test/club-room-honest-state.test.tsx` asserting no Send control, no "Live" text, and no delivery-promising copy renders
+- [ ] T016 [P] [US1] Create `src/test/no-unbound-submit-controls.test.tsx` implementing contract C6 row 4: no submit-style control in the club or session surfaces has a `whileTap` animation without a bound handler (FR-E02)
+- [ ] T017 [US1] Add a note to `specs/002-club-chat/spec.md` recording that a misleading front end shipped before the backend and was removed here (FR-E03)
+- [ ] T018 [US1] Run the full verification gate
+
+---
+
+## Phase 3 (US2a): The Honours ledger — write and backfill
+
+**⛔ BLOCKED ON S-Q6** for T033 only. T030–T032 may proceed.
+**Goal**: Honours get their own home, without losing history.
+**Independent test**: the backfill runs twice and inserts nothing the second time.
+
+- [ ] T020 [P] [US2] Create `src/lib/scoring/xp-reasons.ts` per contract C1 — `NON_XP_REASONS`, `excludeNonXpReasons`, `isXpReason`
+- [ ] T021 [P] [US2] Create `src/test/xp-reasons.test.ts` asserting `flex_honours` is non-XP and an unknown reason defaults to XP
+- [ ] T022 [US2] Create `src/lib/scoring/honours.ts` per contract C2 — `honoursForResult`. Win 5, super-tie-break loss 3, normal loss 0, +1 per game won. **Read the numbers from `supabase/migrations/20260824160000_flex_match_deuce_and_verify.sql:153-172`; do not re-derive them**
+- [ ] T023 [US2] Create `src/test/honours-scoring.test.ts` asserting all four outcomes and that **no tier multiplier** is applied (S7 — none exists)
+- [ ] T030 [OWNER-GATED] [US2] Write migration N1 `supabase/migrations/<ts>_honours_ledger.sql` creating `honours_ledger` with every column in `data-model.md` N1, the `UNIQUE (user_id, ref_type, ref_id, reason)` key, the `honours_balance` view, RLS (read own or staff), and `REVOKE INSERT,UPDATE,DELETE FROM anon,authenticated`. **`user_id` FK uses ON DELETE CASCADE** — all 20 existing FKs to `profiles` use CASCADE or SET NULL, never RESTRICT
+- [ ] T031 [OWNER-GATED] [US2] In the same file, add the `SECURITY DEFINER` write function that is the only path into `honours_ledger`, keyed for idempotency on `(user_id, ref_type, ref_id, reason)`
+- [ ] T032 [OWNER-GATED] [US2] Write migration N2 `<ts>_backfill_flex_honours.sql` copying every `xp_events` row with `reason='flex_honours'` into `honours_ledger`, carrying `user_id`, `amount`→`delta`, `ref_id`, `created_at`, `metadata.outcome`, and setting `migrated_from_xp_event_id`. **Original rows are left untouched.** Idempotent via the unique key
+- [ ] T033 [US2] Write the read-only reconciliation query into `supabase/migrations/OWNER-APPLY-RUNBOOK-004.md`: per user, `SUM(honours_ledger.delta)` must equal `SUM(xp_events.amount WHERE reason='flex_honours')` and row counts must match. **A mismatch halts the cutover.** The owner runs this; you cannot — no database access
+- [ ] T034 [US2] Record in the runbook that the owner must run a read-only **count** of `flex_honours` rows before applying N1, because the backfill cannot be sized from this workspace (risk R-B)
+- [ ] T035 [US2] Run the full verification gate
+
+---
+
+## Phase 4 (US2b): Stop the leaks
+
+**⛔ DO NOT START until T033's reconciliation has passed on the owner's database.**
+Starting early erases player Honours.
+**Independent test**: a user's XP total drops by exactly their `flex_honours` sum, and
+their Honours balance equals that same figure.
+
+- [ ] T040 [US2] Stop the double write: in `supabase/migrations/<ts>_honours_cutover.sql`, redefine the Flex confirm function so it writes Honours through T031's function instead of `award_xp(..., 'flex_honours', ...)`. **Both definitions must be handled** — `20260824160000_…sql:155-172` and the live one at `20260830233000_fix_flex_notification_deep_links.sql:128,137`
+- [ ] T041 [OWNER-GATED] [US2] **CRITICAL.** Write migration N3 redefining `xp_to_reward_points()` (`20260512203234_…sql:86-101`) to skip `flex_honours`. Without this, historical Honours rows keep minting store currency on every insert. Blocked on S-Q6
+- [ ] T042 [US2] Apply `excludeNonXpReasons` to `src/hooks/use-my-total-xp.ts:29`
+- [ ] T043 [US2] Apply `excludeNonXpReasons` to `src/lib/profile.functions.ts:92`
+- [ ] T044 [US2] Apply `excludeNonXpReasons` to `src/lib/leaderboards.functions.ts:434` — this is the club XP standings aggregate documented at `:411`
+- [ ] T045 [US2] Apply `excludeNonXpReasons` to `src/lib/reputation-compute.server.ts:133`
+- [ ] T046 [US2] Apply `excludeNonXpReasons` to `src/lib/admin-users.functions.ts:63`
+- [ ] T047 [US2] Apply `excludeNonXpReasons` to `src/lib/store-rewards.functions.ts:30` — this is the store unlock-level total, so league wins currently unlock merchandise
+- [ ] T048 [US2] Fix `src/lib/mcp/tools/get-my-progress.ts:17`: change `.select("xp")` to `.select("amount")`, apply `excludeNonXpReasons`, and **stop discarding the error** — surface it instead of returning `xp_total: 0`. Then fix the `r.xp` reference at `:29` to `r.amount`
+- [ ] T049 [P] [US2] Create `src/test/xp-aggregation-excludes-honours.test.ts` asserting all seven call sites exclude `flex_honours`, and failing if a new `.from("xp_events")` sum appears without the filter
+- [ ] T050 [P] [US2] Create `src/test/score-separation.test.ts` proving the taxonomy: sharing awards XP only · streaks award XP only · weekly momentum awards XP only · confirmed Flex results award Honours only · Team League uses standings points · store activity changes Reward Points only · XP never determines league placement · Honours never become XP
+- [ ] T051 [P] [US2] Create `src/test/honours-idempotency.test.ts` asserting a retried confirmation awards once and a correction creates a **reversal row**, never an update
+- [ ] T052 [US2] Add the post-cutover reconciliation to the runbook: every user's XP total drops by exactly their `flex_honours` sum and their Honours balance equals it. Publish the before/after table
+- [ ] T053 [US2] Run the full verification gate
+
+---
+
+## Phase 5 (US3): One standings ordering
+
+**Goal**: one comparator decides who qualifies.
+**Independent test**: the standings table and playoff seeding produce an identical order
+for the same season.
+
+- [ ] T060 [P] [US3] Create `src/lib/leagues/standings-order.ts` per contract C3 — `compareStandings` ordering points → goal difference → goals scored → head-to-head → name, plus `ORDERING_VERSION`
+- [ ] T061 [US3] Replace the inline sort at `src/lib/leagues.functions.ts:798-806` with `compareStandings`. The comment at `:797` claims it matches the standings table — make that true by construction
+- [ ] T062 [US3] Point the standings table render at the same comparator so the two can no longer drift (T1)
+- [ ] T063 [P] [US3] Create `src/test/standings-order.test.ts` asserting deterministic ordering for teams level on points, goal difference and goals scored — **the tie must not depend on sort stability** (T2)
+- [ ] T064 [OWNER-GATED] [US3] Write migration N4 creating `league_standings_snapshot` per `data-model.md`, immutable, stamped with `ORDERING_VERSION`
+- [ ] T065 [OWNER-GATED] [US3] Write migration N5 narrowing `GRANT EXECUTE ON FUNCTION public.recompute_league_standings(uuid)` — it is currently granted to `authenticated` (`20260618005400_…sql:81`), letting any signed-in user trigger a season-wide recompute (T4, Principle XIII)
+- [ ] T066 [US3] Run the full verification gate
+
+---
+
+## Phase 6 (US4): Automated season close with a staff gate
+
+**⛔ Depends on Phases 3, 4 and 5.**
+**Goal**: season close is safe, idempotent, recoverable.
+**Independent test**: running close twice on the same season changes nothing the second
+time, and a season with one unresolved dispute refuses to publish.
+
+- [ ] T070 [US4] Create `src/lib/leagues/season-close.ts` implementing contract C4's thirteen ordered stages, halting on first failure
+- [ ] T071 [US4] Implement `dryRun: true` — every validation runs, nothing is written. This is the staff inspection path
+- [ ] T072 [US4] Stage 1–3 validation gates: all required fixtures confirmed, no unresolved disputes, tie-breakers valid. **An unresolved dispute halts the run; it never publishes partially**
+- [ ] T073 [US4] Stage 10: write the immutable snapshot **before** movement is derived (T3). Without it a relegated player has nothing to be shown
+- [ ] T074 [US4] Stage 6: compute promotion and relegation from the snapshot. `pickSmartDivision` (`src/lib/flex-leagues.functions.ts:315`) assigns at registration only and is **not** a movement engine — do not extend it
+- [ ] T075 [US4] Stage 11: staff approval gate. Movement is not final until an ILWIR staff member publishes it (E2)
+- [ ] T076 [US4] Stage 13: notifications fire **only after** publication succeeds, with quiet hours evaluated in Kuala Lumpur time, never UTC
+- [ ] T077 [US4] Reuse the existing `alreadyClosed` guard at `src/lib/leagues.functions.ts:780-782` for bracket generation. Do not write a second guard
+- [ ] T078 [P] [US4] Create `src/test/season-close-idempotent.test.ts` asserting a second run awards nothing, promotes nobody twice, and creates no duplicate bracket
+- [ ] T079 [P] [US4] Create `src/test/season-close-blocks-on-dispute.test.ts` asserting an unresolved dispute halts before publication and before notification
+- [ ] T080 [US4] Implement staff recovery controls — pause automation, inspect snapshot, correct source data, reverse movement, regenerate playoffs, resend notifications. **Each requires actor, reason, timestamp, audit row, and before/after history**
+- [ ] T081 [P] [US4] Create `src/test/staff-override-audited.test.ts` asserting no override path can execute without actor and reason
+- [ ] T082 [US4] Run the full verification gate
+
+---
+
+## Phase 7 (US5): One team identity
+
+**⛔ Depends on `001` migration M3 being applied by the owner.**
+**Goal**: a team survives its season.
+**Independent test**: a team is reachable at `/teams/:id` without knowing its league, and
+still exists after its season ends.
+
+- [ ] T090 [OWNER-GATED] [US5] Write migration N8 creating `teams` and `team_season_registrations` per `data-model.md`, with `UNIQUE (team_id, season_id)` and RLS on both
+- [ ] T091 [US5] Create `/teams` at `src/routes/teams.index.tsx` — search, sport and location filters
+- [ ] T092 [US5] Create `/teams/:teamId` at `src/routes/teams.$teamId.tsx` — crest, name, location, captain, manager, roster, history, statistics, upcoming and past matches
+- [ ] T093 [US5] Roster visibility follows the club roster rule: a visitor sees a count and leaders, a member sees the list
+- [ ] T094 [US5] **Use `trustEmpty: false`** on the roster read. An RLS-filtered empty returns `{data: [], error: null}` with no error, and an error-based taxonomy misreads it as "this team has no players" (`001` contract C2 row 1)
+- [ ] T095 [US5] Team creation still runs through open-season registration — season selection first, team record and registration record created together. **No orphan season-less teams** (`001` FR-118)
+- [ ] T096 [US5] A team may register for a later season keeping the same identity and history (E3)
+- [ ] T097 [P] [US5] Add all team directory and profile strings to the seven locales in `src/lib/i18n.tsx`, editing bottom-up
+- [ ] T098 [P] [US5] Create `src/test/team-identity.test.ts` asserting identity survives season end and no orphan team can be created
+- [ ] T099 [US5] Run the full verification gate
+
+---
+
+## Phase 8 (US6): Co-hosts
+
+**Goal**: delegate the workload without delegating the money or the kill switch.
+**Independent test**: a co-host can run the door; a co-host cannot reach refunds.
+
+- [ ] T110 [OWNER-GATED] [US6] Write migration N6 creating `session_co_hosts` per `data-model.md`, with `UNIQUE (session_id, user_id) WHERE revoked_at IS NULL` and RLS
+- [ ] T111 [US6] RLS must enforce that `granted_by` equals the session's `host_id` — a co-host cannot appoint another co-host
+- [ ] T112 [P] [US6] Create `src/lib/sessions/co-host-authority.ts` per contract C5 — `CO_HOST_ALLOWED`, `CO_HOST_FORBIDDEN`, `coHostCan`. **An unknown action returns false**
+- [ ] T113 [US6] Add grant and revoke UI to `src/routes/sessions_.$sessionId.settings.tsx`
+- [ ] T114 [US6] Enforce the boundary in the server functions, not only the UI. **A UI-only restriction is not a permission** (Principle III)
+- [ ] T115 [US6] Notify the invited member, quiet hours in Kuala Lumpur time
+- [ ] T116 [P] [US6] Create `src/test/co-host-authority.test.ts` asserting the two lists are disjoint, an unknown action fails closed, and a co-host cannot reach refunds, deletion, payment recipients, or competition results
+- [ ] T117 [US6] Run the full verification gate
+
+---
+
+## Phase 9 (US7): Verification and club history
+
+**Goal**: no fabricated status.
+**Independent test**: no verified badge renders anywhere until the whole workflow exists.
+
+- [ ] T120 [OWNER-GATED] [US7] Write migration N7 adding `clubs.verified boolean NOT NULL DEFAULT false` plus `club_verification_audit`, with RLS restricting writes to ILWIR staff
+- [ ] T121 [US7] Implement staff-only granting. **No self-verify path may exist** (E4)
+- [ ] T122 [US7] **`featured` must never be read as verification.** Add a test asserting no code path treats `clubs.featured` as a verification signal
+- [ ] T123 [US7] Render the verified badge in canonical club section 3 **only** when the column, rules, badge and audit workflow all exist
+- [ ] T124 [OWNER-GATED] [US7] Write migration N9 creating `club_honours` per `data-model.md`, writable only by system or staff
+- [ ] T125 [US7] Populate club honours **only** from verified ILWIR records — completed seasons, confirmed matches, tournament results, playoff qualification, awards (E5)
+- [ ] T126 [US7] Manual club stories render as clearly-labelled club content, visually and structurally separate from official honours. **Users cannot write official honours**
+- [ ] T127 [P] [US7] Create `src/test/club-honours-provenance.test.ts` asserting no user-writable path can create an official honour
+- [ ] T128 [US7] Run the full verification gate
+
+---
+
+## Phase 10 (US8): Read before building — start on day one, run in parallel
+
+**Goal**: know what actually works.
+**Independent test**: `flow-audit.md` classifies twelve areas with `file:line` citations
+and states its `UNVERIFIED` count rather than hiding it.
+
+Each task: read the flow end to end, classify **VERIFIED / PARTIAL / BROKEN / MISSING /
+UNVERIFIED**, cite `file:line`, record every empty, loading, failed and restricted state.
+**A defect found becomes its own new requirement — do not fix it inline.**
+
+- [ ] T130 [P] [US8] Audit waitlists → `specs/004-ilwir-experience-expansion/flow-audit.md`
+- [ ] T131 [P] [US8] Audit no-show handling → `flow-audit.md`
+- [ ] T132 [P] [US8] Audit recurring sessions → `flow-audit.md`
+- [ ] T133 [P] [US8] Audit session payment, receipt and refund → `flow-audit.md`
+- [ ] T134 [P] [US8] Audit tournament seeding and brackets → `flow-audit.md`
+- [ ] T135 [P] [US8] Audit score correction and disputes → `flow-audit.md`
+- [ ] T136 [P] [US8] Audit withdrawals and replacements → `flow-audit.md`
+- [ ] T137 [P] [US8] Audit referral and invite (`/invite/:code`, `/join/:slug`, `/ref/:handle`) → `flow-audit.md`
+- [ ] T138 [P] [US8] Audit trending and recommendations → `flow-audit.md`
+- [ ] T139 [P] [US8] Audit privacy, blocking, reporting and data export → `flow-audit.md`
+- [ ] T140 [P] [US8] Audit notification preferences and quiet hours — confirm Kuala Lumpur time, not UTC → `flow-audit.md`
+- [ ] T141 [P] [US8] Audit prayer, qibla and mosque information → `flow-audit.md`
+- [ ] T142 [US8] Write the summary table with the count of each verdict. **State the `UNVERIFIED` count explicitly** (Principle XV)
+
+---
+
+## Phase 11: Polish and live evidence
+
+- [ ] T150 [P] Verify RTL rendering for Arabic and Urdu on every surface this feature touched, in a browser (CC-6)
+- [ ] T151 [P] Verify every empty, loading, failed and restricted state added by this feature is translated in all seven locales
+- [ ] T152 [P] Verify reduced motion on any motion added — a **static fallback conveying the same information**, not the animation deleted (CC-7)
+- [ ] T153 Verify at 360 px: no horizontal page scroll on `/teams`, `/teams/:id`, or the club room
+- [ ] T154 [OWNER-GATED] The owner applies N1–N9 per `OWNER-APPLY-RUNBOOK-004.md` and records live evidence
+- [ ] T155 [OWNER-GATED] After N1 and N2, the owner runs the T033 reconciliation and publishes the before/after table
+- [ ] T156 Confirm which commit is actually published — `main` is not live (Principle I)
+- [ ] T157 Report as `DID:` / `EVIDENCE:` / `NOT DONE:` / `NEXT:`, labelling every claim VERIFIED, FIXED LOCALLY, UNVERIFIED, BLOCKED, or NOT DONE. **`NOT DONE:` must not be empty**
+
+---
+
+## Dependencies
+
+```
+Phase 1 Setup
+  ├─→ Phase 2  (US1 club chat)      ← no dependencies, SHIP FIRST
+  ├─→ Phase 10 (US8 audits)         ← no dependencies, START DAY ONE, runs throughout
+  ├─→ Phase 5  (US3 ordering)       ← no dependencies
+  ├─→ Phase 8  (US6 co-hosts)       ← no dependencies
+  └─→ Phase 3  (US2a ledger)
+        └─→ [OWNER: apply N1, N2 + reconcile T033]
+              └─→ Phase 4 (US2b leaks)   ⛔ NEVER before reconciliation
+                    └─→ Phase 6 (US4 season close)  ← also needs Phase 5
+Phase 7 (US5 teams)  ← needs `001` M3 applied
+Phase 9 (US7 verification/history)  ← independent
+Phase 11 Polish  ← last
+```
+
+## Parallel tracks
+
+Three agents could work without collision:
+
+- **Track A** — Phase 2, then Phase 5, then Phase 8 (`routes/`, `leagues/`, `sessions/`)
+- **Track B** — Phase 3, then Phase 4 (`scoring/`, `migrations/`)
+- **Track C** — Phase 10 throughout (read-only; writes one file nobody else touches)
+
+Collision risk: `src/lib/i18n.tsx` is touched by T014, T097 and T151. **One agent at a
+time**, editing bottom-up.
+
+## Suggested MVP
+
+**Phase 2 alone.** Nine tasks, no migration, no owner gate, and it stops the app lying to
+paying members. Everything else can follow.
+
+## Task count
+
+| Phase | Story | Tasks |
+|---|---|---|
+| 1 Setup | — | 3 |
+| 2 Club chat honesty | US1 | 9 |
+| 3 Honours ledger | US2 | 10 |
+| 4 Stop the leaks | US2 | 14 |
+| 5 Standings ordering | US3 | 7 |
+| 6 Season close | US4 | 13 |
+| 7 Team identity | US5 | 10 |
+| 8 Co-hosts | US6 | 8 |
+| 9 Verification and history | US7 | 9 |
+| 10 Flow audits | US8 | 13 |
+| 11 Polish | — | 8 |
+| **Total** | | **104** |
+
+Owner-gated: 12. Parallelisable `[P]`: 33. Duplicate IDs: 0. Malformed: 0.
+
+---
+
+## NOT DONE — carried into implementation
+
+- **S-Q6 is unanswered and blocks T041**, which is the CRITICAL Reward Points leak.
+- **S-Q7** (the `GREATEST(1,…)` reward floor) and **S-Q8** (hiding `flex_honours` from
+  displayed XP activity feeds) are open.
+- **No row counts** — N2's backfill cannot be sized or reconciled from this workspace.
+- `specs/005-mcp-staff-operations/` does not exist. T048 fixes the MCP defect; the wider
+  MCP capability matrix has no home yet.
+- `quickstart.md` for this feature is not written.
+- The 116 admin routes are unaudited and outside this feature.
+- No browser evidence exists for any statement in this file.

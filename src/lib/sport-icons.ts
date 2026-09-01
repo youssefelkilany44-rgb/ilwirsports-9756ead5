@@ -29,6 +29,7 @@ const ICONS: Record<string, string> = {
   skating: "🛼",
   climbing: "🧗",
   pickleball: "🏓",
+  padel: "🎾",
   squash: "🎾",
   esports: "🎮",
   fitness: "🏋️",

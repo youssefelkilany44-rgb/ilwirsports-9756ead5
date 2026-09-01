@@ -210,6 +210,15 @@ export function PlayerPrayerCard({
   const tzLabel = tzShortName(prayer?.tz ?? null);
   const timeLabel = prayer?.time ? to12h(prayer.time) : null;
 
+  // FR-079i/j — the location and timezone the values were computed for, plus
+  // a timestamp, so a reader can judge freshness. FR-079h/l — every calculated
+  // value is labelled approximate and never presented as authoritative.
+  const coordsLabel =
+    typeof lat === "number" && typeof lng === "number"
+      ? `${lat.toFixed(3)}, ${lng.toFixed(3)}`
+      : null;
+  const fetchedLabel = prayerAttemptAt ? formatAttempt(prayerAttemptAt) : null;
+
   return (
     <section
       aria-label="Prayer guidance for this session"
@@ -219,6 +228,12 @@ export function PlayerPrayerCard({
         <Moon className="h-4 w-4 text-indigo-200" aria-hidden />
         <h2 className="font-display text-sm font-bold text-pearl">Prayer &amp; nearest mosque</h2>
       </header>
+
+      <p className="mt-1 text-[10px] leading-relaxed text-indigo-200/80">
+        Approximate — calculated from venue coordinates{coordsLabel ? ` (${coordsLabel})` : ""}
+        {tzLabel ? ` · ${tzLabel}` : ""}
+        {fetchedLabel ? ` · fetched ${fetchedLabel}` : ""}. Verify with a local timetable.
+      </p>
 
       {/* Prayer near kickoff */}
       <section aria-labelledby="prayer-near-kickoff-heading" className="mt-3">

@@ -1373,7 +1373,7 @@ export const getMyCompeteSnapshot = createServerFn({ method: "GET" })
 
     // ── The Team League arm ──────────────────────────────────────────────
     // Everything above this point reads flex_players, and the hub renders
-    // "You're not in a division yet — Join a Flex Ladder season" whenever it
+    // "You're not in a division yet — Join a Flex League season" whenever it
     // comes back empty. A player on a Team League roster met exactly that
     // message: a squad, a paid entry and a fixture on Saturday, and the hub
     // told them they had not started competing.

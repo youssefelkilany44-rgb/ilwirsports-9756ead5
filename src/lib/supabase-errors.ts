@@ -24,10 +24,26 @@ export function isMissingRelation(error: unknown): boolean {
 }
 
 /**
+ * True when PostgREST rejected the read because a declared relationship is
+ * missing — PGRST200 (relationship error). This is the FK-pending window: the
+ * code embeds `profiles:profiles(...)` but the owner has not applied the
+ * migration that declares the foreign key yet. PostgREST resolves embeds
+ * through *declared* FKs, so until M1 lands the embed is rejected wholesale.
+ *
+ * PGRST200 is neither 42P01 nor 42703, so `isMissingRelation` returns false —
+ * without this classifier the section renders a red `failed` where an honest
+ * `unshipped` belongs (contracts C2 row 4, spec B1).
+ */
+export function isMissingForeignKey(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  return code === "PGRST200";
+}
+
+/**
  * True when the read was rejected for a reason that is NOT an unshipped
  * migration — permission denied, a constraint, the network. These must reach
  * the viewer as "couldn't load", never as an empty list (Principle V).
  */
 export function isRealReadFailure(error: unknown): boolean {
-  return !!error && !isMissingRelation(error);
+  return !!error && !isMissingRelation(error) && !isMissingForeignKey(error);
 }

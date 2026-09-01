@@ -72,8 +72,8 @@ describe("labels", () => {
   });
 
   it("names the tier rather than the variant", () => {
-    expect(leagueTierLabel("flex_singles")).toBe("Flex Ladder");
-    expect(leagueTierLabel("flex_doubles")).toBe("Flex Ladder");
+    expect(leagueTierLabel("flex_singles")).toBe("Flex League");
+    expect(leagueTierLabel("flex_doubles")).toBe("Flex League");
     expect(leagueTierLabel("team")).toBe("Team League");
   });
 
@@ -146,7 +146,7 @@ describe("ratchet: every competition surface goes through this module", () => {
       "Round Robin",
       "Flex Singles",
       "Flex Doubles",
-      "Flex Ladder",
+      "Flex League",
     ]) {
       expect(src).not.toContain(label);
     }

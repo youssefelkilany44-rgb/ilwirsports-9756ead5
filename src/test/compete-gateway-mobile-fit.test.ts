@@ -29,7 +29,7 @@ describe("the compete gateway fits a 375px screen", () => {
   });
 
   it("lets every gateway card shrink below its own text", () => {
-    // One per gateway: Flex Ladder, Team League, Tournaments. Missing it on
+    // One per gateway: Flex League, Team League, Tournaments. Missing it on
     // any one of them re-widens the whole track, because a grid column is as
     // wide as its widest item.
     const wrappers = src.match(/<motion\.div\s+className="min-w-0"/g) ?? [];

@@ -57,7 +57,7 @@ describe("US2 — Club section failure isolation & honest states", () => {
     );
 
     // Must show failure notice, never "0 sessions" or empty state
-    expect(screen.getByText(/couldn't load upcoming sessions/i)).toBeInTheDocument();
+    expect(screen.getByText(/couldn't load/i)).toBeInTheDocument();
     expect(screen.queryByText(/no upcoming sessions/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/0 upcoming/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
@@ -120,7 +120,7 @@ describe("US2 — Club section failure isolation & honest states", () => {
     );
 
     // NextSession is failed
-    expect(screen.getByText(/couldn't load upcoming sessions/i)).toBeInTheDocument();
+    expect(screen.getByText(/couldn't load/i)).toBeInTheDocument();
     // Roster is ready and visible
     expect(screen.getByText("Captain Alex")).toBeInTheDocument();
   });

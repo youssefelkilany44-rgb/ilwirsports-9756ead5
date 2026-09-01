@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { ArrowLeft, Calendar, Clock, MapPin, Users, Crown, Loader2, Radio, Trophy, ChevronRight, Share2, Navigation, LogIn, LogOut, CheckCircle2, CircleDot, Flag, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { openVenueDirections } from "@/lib/venue-directions";
+import { getVenueDirectionsLink } from "@/lib/venue-model";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { requireAuthClient } from "@/lib/require-auth-client";
@@ -272,13 +273,48 @@ function SessionInfoPage() {
   const onLeave = useOnceAction(handleLeave, 900);
   const onShare = useOnceAction(handleShare, 600);
 
+  // FR-079f — Navigate must NEVER fail silently. When the handoff cannot
+  // resolve a destination (no coordinates, no confirmed address), the surface
+  // shows the full address inline with a copy action — never just a toast that
+  // vanishes, and never a tap that appears to do nothing.
+  const [showNavigateFallback, setShowNavigateFallback] = useState(false);
+
   function openInMaps() {
+    const link = getVenueDirectionsLink({
+      venueId: null,
+      name: session?.venue_name ?? null,
+      formattedAddress: session?.venue_address ?? null,
+      coordinates: null,
+      placeIdentity: null,
+      city: null,
+      state: null,
+      country: null,
+      indoor: null,
+    });
+    if (!link.available) {
+      setShowNavigateFallback(true);
+      toast.error("Directions are available after a venue location is confirmed.");
+      return;
+    }
     const ok = openVenueDirections({
       formattedAddress: session?.venue_address ?? null,
       venueName: session?.venue_name ?? null,
     });
     if (!ok) {
-      toast.error("Directions are available after a venue location is confirmed.");
+      // Handoff itself failed (popup blocked, no handler) — same honest fallback.
+      setShowNavigateFallback(true);
+      toast.error("Couldn't open maps. The full address is shown below.");
+    }
+  }
+
+  async function copyVenueAddress() {
+    const addr = session?.venue_address ?? session?.venue_name;
+    if (!addr) return;
+    try {
+      await navigator.clipboard.writeText(addr);
+      toast.success("Address copied.");
+    } catch {
+      toast.error("Couldn't copy address.");
     }
   }
 
@@ -536,16 +572,78 @@ function SessionInfoPage() {
                     {session.venue_address ?? session.venue_name}
                   </p>
                 </div>
-                <motion.button
-                  whileTap={tapStrong}
-                  transition={transitions.spring}
-                  onClick={openInMaps}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--emerald-glow)]/30 bg-[var(--emerald-core)]/15 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)]"
-                >
-                  <Navigation className="h-3.5 w-3.5" />
-                  Maps
-                </motion.button>
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <motion.button
+                    whileTap={tapStrong}
+                    transition={transitions.spring}
+                    onClick={openInMaps}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--emerald-glow)]/30 bg-[var(--emerald-core)]/15 px-3 py-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--emerald-glow)]"
+                  >
+                    <Navigation className="h-3.5 w-3.5" />
+                    Maps
+                  </motion.button>
+                  {/* FR-079d — the venue address always has a copy action. */}
+                  <button
+                    type="button"
+                    onClick={copyVenueAddress}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-bold uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
+                  >
+                    Copy
+                  </button>
+                </div>
               </div>
+
+              {/* FR-079f — never a tap that does nothing: when the handoff
+                  fails, the full address plus a copy button are already on
+                  screen. This notice makes the failure explicit. */}
+              {showNavigateFallback && (
+                <div
+                  role="alert"
+                  className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3"
+                >
+                  <p className="text-[11px] font-semibold text-amber-100">
+                    Maps handoff unavailable
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-amber-100/80">
+                    {session.venue_address ?? session.venue_name}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={copyVenueAddress}
+                    className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-300/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-100"
+                  >
+                    Copy address
+                  </button>
+                </div>
+              )}
+
+              {/* FR-079c — an inaccurate venue location is reportable from the
+                  session surface. Opens a pre-filled report to the host. */}
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const { error } = await supabase.from("session_change_log").insert({
+                      session_id: sessionId,
+                      actor_id: me,
+                      field: "venue_report",
+                      prev_value: null,
+                      new_value: "reported_inaccurate_location",
+                      summary: "Viewer reported the venue location as inaccurate",
+                      priority: "low",
+                    } as any);
+                    if (error) throw error;
+                    toast.success(
+                      "Thanks — the host has been told this location may be inaccurate.",
+                    );
+                  } catch {
+                    toast.error("Couldn't send that report. Try again shortly.");
+                  }
+                }}
+                className="mt-2 text-[10px] uppercase tracking-[0.18em] text-mist/70 transition hover:text-pearl"
+              >
+                Report incorrect location
+              </button>
             </motion.section>
           )}
 

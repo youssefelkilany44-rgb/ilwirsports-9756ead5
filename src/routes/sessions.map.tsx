@@ -21,6 +21,7 @@ import { haptic } from "@/lib/haptics";
 import { attachResizeListeners, createInvalidator, installModalLock } from "@/lib/leaflet-resize";
 import { useSessionParticipation } from "@/hooks/use-session-participation";
 import { useBackNavigation } from "@/components/navigation/BackButton";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 const RADIUS_OPTIONS = [5, 15, 25, 50, 100] as const;
@@ -73,6 +74,7 @@ function SessionsMapPage() {
   const goBack = useBackNavigation("/sessions");
   const geo = useGeoStore();
   const { user } = useAuth();
+  const { reduced } = useMotionPreference();
   const search = useSearch({ from: "/sessions/map" });
   const [query, setQuery] = useState("");
   const [sportId, setSportId] = useState<string | null>(search.sport ?? null);
@@ -235,12 +237,16 @@ function SessionsMapPage() {
   };
 
   return (
+    /* T094 — mapOpen preset (src/lib/motion-presets.ts): the destination must
+       be interactive within the FR-162 budget (≤250ms), and under reduced
+       motion the map renders immediately with no transition (FR-163; the page
+       itself is the persistent signal). */
     <motion.div
       className="fixed inset-0 z-[60] bg-onyx"
-      initial={{ opacity: 0, scale: 1.04, filter: "blur(8px)" }}
+      initial={reduced ? false : { opacity: 0, scale: 1.04, filter: "blur(8px)" }}
       animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-      exit={{ opacity: 0, scale: 1.02, filter: "blur(6px)" }}
-      transition={{ duration: dur.cinematic, ease: ease.spring }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: dur.base, ease: ease.spring }}
     >
       <DarkLeafletMap
         center={center}
@@ -428,7 +434,7 @@ function SessionsMapPage() {
         geoReady={geoReady}
         geoBlocked={geoBlocked}
       />
-    </motion.div>
+      </motion.div>
   );
 }
 

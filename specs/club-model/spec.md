@@ -12,6 +12,28 @@
 
 Anything outside that set is marked **NOT BUILT**. This spec does not imply a new column, migration, fee, entitlement, verification flag, or payment destination.
 
+**Amendment 2026-09-01 — connected-platform carve-out (resolves conflict X2).**
+The rule above still stands for this document: nothing in the club model, on its own,
+implies an unrelated migration, payment, entitlement, or verification flag. It is a
+UI/product contract and it does not authorise schema work by implication.
+
+It does **not** bar `specs/001-connected-competition-platform/spec.md` from introducing
+documented fields and migrations where that specification requires them for:
+
+- club-to-team relationships;
+- optional club membership products;
+- payment recipient disclosure;
+- competition representation;
+- audit and approval workflows.
+
+Where the two specifications overlap on those five subjects,
+`specs/001-connected-competition-platform/spec.md` is **authoritative**. Every other
+rule in this document — in particular the hub/directory paid-door suppression and the
+prohibition on unsourced renewal, refund, payout, and platform-fee claims — remains in
+force and is not weakened by that carve-out. A disclosure still requires a stored
+source: the carve-out permits creating that source, it does not permit displaying a
+claim without one.
+
 ---
 
 ## 1. Non-negotiable model rules

@@ -6,6 +6,8 @@
  * truthful-looking zero. Constitution v1.1.0 Principle V.
  */
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   toSection,
   sectionState,
@@ -89,6 +91,101 @@ describe("toSection — an unshipped migration is not a failure", () => {
     const unshipped = toSection({ data: null, error: { code: "42703" } });
     const failed = toSection({ data: null, error: { code: "42501" } });
     expect(unshipped.reason).not.toBe(failed.reason);
+  });
+
+  // T102 — contract C2 row 4. PGRST200 (missing declared relationship) is the
+  // FK-pending window for the `profiles:profiles(...)` embeds in getClubDetail
+  // (club_rankings confirmed, club_members pending T005). It is neither 42P01
+  // nor 42703, so without its own classification it rendered a red `failed`
+  // where "not available yet" belongs. Must land BEFORE migration M1 — after
+  // the FK exists this state is unobservable.
+  it("maps PGRST200 (missing foreign key for an embed) to unavailable/unshipped", () => {
+    const s = toSection({
+      data: null,
+      error: {
+        code: "PGRST200",
+        message: "Could not find a relationship between 'club_rankings' and 'profiles' in the schema cache",
+        details: "Searched for a foreign key relationship between schemas.",
+        hint: "Perhaps you meant the table reference 'profiles' instead of 'profiles'.",
+      },
+    });
+    expect(s.state).toBe("unavailable");
+    expect(s.reason).toBe("unshipped");
+  });
+
+  it("does not let PGRST200 render as empty or as a red failure", () => {
+    const s = toSection({ data: null, error: { code: "PGRST200" } });
+    expect(s.reason).not.toBe("failed");
+    expect(isTrulyEmpty(s)).toBe(false);
+    expect(isUnavailable(s)).toBe(true);
+  });
+
+  it("isRealReadFailure excludes PGRST200 and isMissingForeignKey classifies it", async () => {
+    const { isMissingForeignKey, isRealReadFailure } = await import("@/lib/supabase-errors");
+    const pgrst = { code: "PGRST200" };
+    expect(isMissingForeignKey(pgrst)).toBe(true);
+    expect(isRealReadFailure(pgrst)).toBe(false);
+    // A genuinely real failure stays real.
+    expect(isRealReadFailure({ code: "42501" })).toBe(true);
+  });
+});
+
+// T152 — FR-156: empty/loading/failed/unavailable states translated in all
+// seven locales. SectionStateView routes its copy through `section.state.*`.
+describe("FR-156 — section state copy is translated in all seven locales", () => {
+  const LOCALES = ["en", "ms", "ar", "id", "tr", "ur", "fr"] as const;
+  const STATE_KEYS = [
+    "section.state.unshipped",
+    "section.state.unshipped.desc",
+    "section.state.restricted",
+    "section.state.restricted.desc",
+    "section.state.failed",
+    "section.state.failed.desc",
+    "section.state.emptyTitle",
+    "section.state.retry",
+  ];
+
+  function dictFor(locale: string): string {
+    const src = readFileSync(resolve(process.cwd(), "src/lib/i18n.tsx"), "utf8");
+    const m = src.match(new RegExp(`const ${locale}: Dict = \\{`));
+    expect(m, `dictionary for ${locale} not found`).toBeTruthy();
+    const start = m!.index! + m![0].length;
+    let depth = 1;
+    let i = start;
+    let inStr: string | null = null;
+    while (i < src.length && depth > 0) {
+      const c = src[i];
+      if (inStr) {
+        if (c === "\\") { i += 2; continue; }
+        if (c === inStr) inStr = null;
+      } else {
+        if (c === "'" || c === '"' || c === "`") inStr = c;
+        else if (c === "{") depth += 1;
+        else if (c === "}") depth -= 1;
+      }
+      i += 1;
+    }
+    return src.slice(start, i - 1);
+  }
+
+  it.each(STATE_KEYS)("every dictionary carries %s", (key) => {
+    for (const locale of LOCALES) {
+      expect(dictFor(locale), `${locale} missing ${key}`).toContain(`"${key}"`);
+    }
+  });
+
+  it("renders its copy through t(), not hardcoded strings", () => {
+    const src = readFileSync(
+      resolve(process.cwd(), "src/components/clubs/detail/SectionStateView.tsx"),
+      "utf8",
+    );
+    expect(src).toContain("useI18n");
+    for (const literal of ["Not available yet", "Restricted access", "Couldn't load this section", "Retry"]) {
+      // The English words may appear only inside the dictionary, never in the
+      // component's JSX.
+      expect(src).not.toContain(`>${literal}<`);
+      expect(src).not.toContain(`"${literal}"`);
+    }
   });
 });
 

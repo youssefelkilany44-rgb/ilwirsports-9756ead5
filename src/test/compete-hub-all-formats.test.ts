@@ -5,7 +5,7 @@
  * and three separate surfaces read it as though only the flex values existed:
  *
  *   · getHomeCompeteCounts counted flex seasons only, while the card it feeds
- *     names "Flex Ladder · Team Leagues · Tournaments" in its own footer. Its
+ *     names "Flex League · Team Leagues · Tournaments" in its own footer. Its
  *     zero-state fires on `total === 0`, so a member opening Home during a live
  *     Team League season read "New ladders dropping soon".
  *   · /compete filtered its season list to flex_singles/flex_doubles, so a team

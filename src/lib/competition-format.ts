@@ -59,7 +59,7 @@ export function leagueTier(format: string | null | undefined): CompetitionTier {
  * control renders straight onto the screen.
  */
 export function tierLabel(tier: CompetitionTier): string {
-  return tier === "flex" ? "Flex Ladder" : "Team League";
+  return tier === "flex" ? "Flex League" : "Team League";
 }
 
 /** Member-facing tier name. Use where the distinction matters more than the detail. */

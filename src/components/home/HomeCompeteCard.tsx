@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getHomeCompeteCounts } from "@/lib/leagues.functions";
+import { sportIcon } from "@/lib/sport-icons";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { useI18n } from "@/lib/i18n";
 
@@ -79,8 +80,10 @@ export function HomeCompeteCard() {
 
         <div className="mt-4 flex items-center gap-2 border-t border-emerald-core/15 pt-3">
           {[
-            { key: "home.compete.flexLadder", icon: "🎾" },
-            { key: "home.compete.teamLeagues", icon: "⚽" },
+            // Gateway icons resolve through sportIcon() (FR-062). Tournaments
+            // keeps a trophy literal — sport-icons.ts has no tournament key.
+            { key: "home.compete.flexLeague", icon: sportIcon("tennis") },
+            { key: "home.compete.teamLeagues", icon: sportIcon("football") },
             { key: "home.compete.tournaments", icon: "🏆" },
           ].map(({ key, icon }) => (
             <div
