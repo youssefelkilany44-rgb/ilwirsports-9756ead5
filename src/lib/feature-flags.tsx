@@ -56,7 +56,14 @@ const DEFAULTS: FlagMap = FEATURE_KEYS.reduce((acc, k) => {
 }, {} as FlagMap);
 DEFAULTS.clubs = {
   key: "clubs",
-  enabled: false,
+  // ON: the live feature_flags row reads enabled=true and the owner confirmed
+  // it 2026-09-02. DEFAULTS is the LAST resort in resolveFlags (live ?? fetched
+  // ?? cached ?? defaults), so it is what a brand-new browser - and Googlebot -
+  // paints before the fetch resolves. Leaving it false made ilwirsports.app
+  // /clubs render COMING SOON to every guest. Same defect, same fix, as
+  // tournaments. Fail-closed still holds for features genuinely off in prod
+  // (home_store_drops, ai_calls); it means "match production", not "always off".
+  enabled: true,
   status: "coming_soon",
   title: "Clubs",
   message: "Clubs are being refined.",

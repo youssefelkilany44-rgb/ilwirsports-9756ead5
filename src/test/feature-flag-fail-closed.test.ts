@@ -110,9 +110,19 @@ describe("provider wiring", () => {
   });
 
   it("defaults a feature that is off in production to off", () => {
-    // Clubs is disabled in prod (owner has not flipped it); a brand-new
-    // browser must not see it live. Tournaments is now ON in prod — that
-    // direction is pinned by feature-flag-defaults.test.ts.
-    expect(SRC).toMatch(/DEFAULTS\.clubs\s*=\s*\{[^}]*enabled:\s*false/);
+    // Fail-closed means "the default matches production", not "always off".
+    // home_store_drops and ai_calls are genuinely off in prod and stay off here
+    // — that is the kill-switch property this file exists to protect.
+    expect(SRC).toMatch(/DEFAULTS\.home_store_drops\s*=\s*\{[^}]*enabled:\s*false/);
+    expect(SRC).toMatch(/DEFAULTS\.ai_calls\s*=\s*\{[^}]*enabled:\s*false/);
+  });
+
+  it("defaults a feature that is ON in production to on", () => {
+    // Clubs and tournaments are both enabled in the live feature_flags table.
+    // DEFAULTS is the last resort in resolveFlags, so it is what a brand-new
+    // browser and Googlebot paint first. A false default here rendered
+    // COMING SOON over a live feature on ilwirsports.app/clubs.
+    expect(SRC).toMatch(/DEFAULTS\.clubs\s*=\s*\{[\s\S]*?enabled:\s*true/);
+    expect(SRC).toMatch(/DEFAULTS\.tournaments\s*=\s*\{[\s\S]*?enabled:\s*true/);
   });
 });
