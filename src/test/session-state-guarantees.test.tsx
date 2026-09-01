@@ -130,8 +130,7 @@ describe("T080 — timezone and distance origin are stated (FR-079u)", () => {
   it("KickoffHero renders the timezone suffix next to the kickoff time", () => {
     const src = readSrc("src/routes/sessions.$sessionId.tsx");
     expect(src).toContain("formatTimeZone(startIso");
-    // The tz is rendered into the visible date line, not only aria.
-    expect(src).toMatch(/\{tz \? <span className="text-mist\/70"> · \{tz\}<\/span> : null\}/);
+    expect(src).toMatch(/\{tz \? <span className="text-mist[^"]*"> · \{tz\}<\/span> : null\}/);
   });
 
   it("sessions list names the origin distances are measured from", () => {

@@ -258,7 +258,7 @@ export function DuaSheet({
             >
               <Icon className="h-3.5 w-3.5" />
               {categoryLabel(c.key)}
-              <span className="text-pearl/40">·{count}</span>
+              <span className="text-pearl">·{count}</span>
             </button>
           );
         })}

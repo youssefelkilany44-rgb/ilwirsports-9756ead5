@@ -50,12 +50,12 @@ function StoreSettingsPage() {
 
   return (
     <div className="mx-auto max-w-2xl p-6">
-      <h1 className="font-display text-2xl font-bold text-emerald-50">Store settings</h1>
-      <p className="mt-1 text-sm text-emerald-100/60">
+      <h1 className="font-display text-2xl font-bold text-foreground">Store settings</h1>
+      <p className="mt-1 text-sm text-foreground/60">
         Public contact details surfaced on checkout & orders.
       </p>
 
-      <div className="mt-6 rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
+      <div className="mt-6 rounded-2xl border border-border bg-card p-5">
         <Label htmlFor="wa">WhatsApp order number</Label>
         <Input
           id="wa"
@@ -65,7 +65,7 @@ function StoreSettingsPage() {
           inputMode="tel"
           className="mt-2"
         />
-        <p className="mt-2 text-xs text-emerald-100/50">
+        <p className="mt-2 text-xs text-foreground/50">
           E.164 format only (e.g. <code>+60179242617</code>). Leave blank to hide the WhatsApp
           button.
         </p>
@@ -110,30 +110,30 @@ function PaymentMethodsPanel() {
   };
 
   return (
-    <div className="mt-6 rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
-      <h2 className="font-display text-lg font-bold text-emerald-50">Payment methods</h2>
-      <p className="mt-1 text-xs text-emerald-100/60">
+    <div className="mt-6 rounded-2xl border border-border bg-card p-5">
+      <h2 className="font-display text-lg font-bold text-foreground">Payment methods</h2>
+      <p className="mt-1 text-xs text-foreground/60">
         Card / FPX / e-wallet (HitPay) is always on — it also carries buy-now-pay-later where
         HitPay enables it. DuitNow is a <b>manual</b> QR transfer that needs you to review an
         uploaded receipt, so it is off by default. Changes apply within seconds via realtime, and
         digital-only orders never show DuitNow regardless of this switch.
       </p>
       <div className="mt-4 space-y-3">
-        <div className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2">
+        <div className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-card px-3 py-2">
           <div>
-            <div className="text-sm font-semibold text-emerald-50">
+            <div className="text-sm font-semibold text-foreground">
               Card / FPX / e-wallet · HitPay
             </div>
-            <div className="text-[11px] text-emerald-100/50">
+            <div className="text-[11px] text-foreground/50">
               Always enabled · automated · instant confirmation
             </div>
           </div>
           <Switch checked disabled aria-label="HitPay always on" />
         </div>
-        <div className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2">
+        <div className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-card px-3 py-2">
           <div>
-            <div className="text-sm font-semibold text-emerald-50">DuitNow QR · manual transfer</div>
-            <div className="text-[11px] text-emerald-100/50">
+            <div className="text-sm font-semibold text-foreground">DuitNow QR · manual transfer</div>
+            <div className="text-[11px] text-foreground/50">
               Buyer uploads a receipt · you verify in Admin → Payments
             </div>
           </div>
@@ -168,15 +168,15 @@ function useFeedHead(url: string) {
 function FeedRow({ label, url }: { label: string; url: string }) {
   const head = useFeedHead(url);
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-2 rounded-lg border border-emerald-900/20 bg-card px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold text-emerald-50">{label}</div>
-        <div className="mt-0.5 break-all text-[11px] text-emerald-100/60">
-          <a href={url} target="_blank" rel="noreferrer" className="hover:text-emerald-200">
+        <div className="text-sm font-semibold text-foreground">{label}</div>
+        <div className="mt-0.5 break-all text-[11px] text-foreground/60">
+          <a href={url} target="_blank" rel="noreferrer" className="hover:text-muted-foreground">
             {url}
           </a>
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-emerald-100/50">
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-foreground/50">
           {head.isLoading ? (
             <span>Checking headers…</span>
           ) : head.error ? (
@@ -185,7 +185,7 @@ function FeedRow({ label, url }: { label: string; url: string }) {
             <>
               <span>
                 Last generated:{" "}
-                <b className="text-emerald-100/80">
+                <b className="text-foreground/80">
                   {head.data.lastModified ? new Date(head.data.lastModified).toLocaleString() : "—"}
                 </b>
               </span>
@@ -232,19 +232,19 @@ function ChannelFeedsPanel() {
     { label: "TikTok Catalog (CSV)", path: "/api/public/store-feed/tiktok.csv" },
   ];
   return (
-    <div className="mt-6 rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
-      <h2 className="font-display text-lg font-bold text-emerald-50">Channel feeds</h2>
-      <p className="mt-1 text-xs text-emerald-100/60">
+    <div className="mt-6 rounded-2xl border border-border bg-card p-5">
+      <h2 className="font-display text-lg font-bold text-foreground">Channel feeds</h2>
+      <p className="mt-1 text-xs text-foreground/60">
         Submit the <b>Production</b> URLs below to Google Merchant, Meta Catalog and TikTok Catalog.
         Only active products with real images and stock are included.
       </p>
 
       <div className="mt-4">
-        <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/70">
+        <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 ring-1 ring-emerald-400/30">
             Production · submit these
           </span>
-          <span className="text-emerald-100/50">ilwirsports.app</span>
+          <span className="text-foreground/50">ilwirsports.app</span>
         </div>
         <div className="space-y-2">
           {feeds.map((f) => (
@@ -411,16 +411,16 @@ function FeedPreview() {
   const busy = isFetching || regenerating;
 
   return (
-    <div className="mt-4 rounded-lg border border-emerald-900/20 bg-black/20 p-3">
+    <div className="mt-4 rounded-lg border border-emerald-900/20 bg-card p-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="text-xs font-semibold uppercase tracking-wide text-emerald-100/70">
+        <div className="text-xs font-semibold uppercase tracking-wide text-foreground/70">
           Feed preview
           {dataUpdatedAt ? (
-            <span className="ml-2 font-normal normal-case text-emerald-100/40">
+            <span className="ml-2 font-normal normal-case text-foreground/40">
               updated {new Date(dataUpdatedAt).toLocaleTimeString()}
             </span>
           ) : null}
-          <div className="mt-0.5 font-normal normal-case text-[10px] text-emerald-100/40">
+          <div className="mt-0.5 font-normal normal-case text-[10px] text-foreground/40">
             Endpoint: <code>{SERVER_ENDPOINT}</code>
           </div>
         </div>
@@ -440,7 +440,7 @@ function FeedPreview() {
         <div
           className={`mt-2 rounded border px-2 py-1 text-[11px] ${
             lastRun.status === "ok"
-              ? "border-emerald-900/40 bg-emerald-900/10 text-emerald-100/80"
+              ? "border-border bg-emerald-900/10 text-foreground/80"
               : "border-red-900/40 bg-red-900/10 text-red-200"
           }`}
         >
@@ -452,26 +452,26 @@ function FeedPreview() {
             </>
           ) : null}
           {lastRun.message ? <> — {lastRun.message}</> : null}
-          <span className="ml-2 text-emerald-100/40">
+          <span className="ml-2 text-foreground/40">
             {new Date(lastRun.at).toLocaleTimeString()}
           </span>
         </div>
       )}
 
       {isLoading ? (
-        <div className="mt-2 text-xs text-emerald-100/50">Loading…</div>
+        <div className="mt-2 text-xs text-foreground/50">Loading…</div>
       ) : error ? (
         <div className="mt-2 text-xs text-red-300">
           {SERVER_ENDPOINT} — {(error as any)?.message ?? "Could not load preview"}
         </div>
       ) : data ? (
         <>
-          <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-emerald-100/70">
+          <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-foreground/70">
             <span>
-              Included: <b className="text-emerald-50">{data.included}</b>
+              Included: <b className="text-foreground">{data.included}</b>
             </span>
             <span>
-              Skipped: <b className="text-emerald-50">{data.skipped}</b>
+              Skipped: <b className="text-foreground">{data.skipped}</b>
             </span>
             <span className="truncate">
               ETag: <code>{data.etag}</code>
@@ -480,8 +480,8 @@ function FeedPreview() {
           </div>
           {data.sample.length > 0 && (
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-[11px] text-emerald-100/80">
-                <thead className="text-emerald-100/50">
+              <table className="w-full text-[11px] text-foreground/80">
+                <thead className="text-foreground/50">
                   <tr>
                     <th className="pr-2 text-left">Title</th>
                     <th className="pr-2 text-left">Price</th>
@@ -517,14 +517,14 @@ function FeedPreview() {
           )}
           {data.skipped > 0 && (
             <div className="mt-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-100/60">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground/60">
                 Why products were skipped
               </div>
               {skipBreakdown.length > 0 && (
-                <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-emerald-100/70">
+                <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-foreground/70">
                   {skipBreakdown.map(([reason, count]) => (
                     <li key={reason} className="rounded bg-emerald-900/20 px-2 py-0.5">
-                      {labelForReason(reason)}: <b className="text-emerald-50">{count}</b>
+                      {labelForReason(reason)}: <b className="text-foreground">{count}</b>
                     </li>
                   ))}
                 </ul>
@@ -586,13 +586,13 @@ function FeedPreview() {
                           placeholder="Search slug, name, or reason…"
                           className="h-8 max-w-xs text-xs"
                         />
-                        <span className="text-[11px] text-emerald-100/50">
+                        <span className="text-[11px] text-foreground/50">
                           {filtered.length} / {skippedAll.length} matching
                         </span>
                       </div>
                       <div className="max-h-72 overflow-auto rounded border border-emerald-900/20">
-                        <table className="w-full text-[11px] text-emerald-100/80">
-                          <thead className="sticky top-0 bg-black/60 text-emerald-100/50">
+                        <table className="w-full text-[11px] text-foreground/80">
+                          <thead className="sticky top-0 bg-card text-foreground/50">
                             <tr>
                               <th className="px-2 py-1 text-left">Slug</th>
                               <th className="px-2 py-1 text-left">Name</th>
@@ -603,7 +603,7 @@ function FeedPreview() {
                           <tbody>
                             {pageRows.map((s) => (
                               <tr key={s.id} className="border-t border-emerald-900/20">
-                                <td className="px-2 py-1 font-mono text-emerald-100/70">
+                                <td className="px-2 py-1 font-mono text-foreground/70">
                                   {s.slug ?? "—"}
                                 </td>
                                 <td className="px-2 py-1">{s.title ?? "—"}</td>
@@ -624,7 +624,7 @@ function FeedPreview() {
                               <tr>
                                 <td
                                   colSpan={4}
-                                  className="px-2 py-3 text-center text-emerald-100/40"
+                                  className="px-2 py-3 text-center text-foreground/40"
                                 >
                                   No skipped products match.
                                 </td>
@@ -634,7 +634,7 @@ function FeedPreview() {
                         </table>
                       </div>
                       {pageCount > 1 && (
-                        <div className="mt-2 flex items-center justify-between text-[11px] text-emerald-100/60">
+                        <div className="mt-2 flex items-center justify-between text-[11px] text-foreground/60">
                           <span>
                             Page {page + 1} of {pageCount}
                           </span>
@@ -699,9 +699,9 @@ function BadgeSettingsPanel() {
   };
 
   return (
-    <div className="mt-6 rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
-      <h2 className="font-display text-lg font-bold text-emerald-50">Product badges</h2>
-      <p className="mt-1 text-xs text-emerald-100/60">
+    <div className="mt-6 rounded-2xl border border-border bg-card p-5">
+      <h2 className="font-display text-lg font-bold text-foreground">Product badges</h2>
+      <p className="mt-1 text-xs text-foreground/60">
         Toggle any badge off to hide it globally across the storefront and product pages. Changes
         apply within seconds via realtime.
       </p>
@@ -709,11 +709,11 @@ function BadgeSettingsPanel() {
         {BADGE_TYPES.map((b) => (
           <div
             key={b}
-            className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2"
+            className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-card px-3 py-2"
           >
             <div>
-              <div className="text-sm font-semibold text-emerald-50">{BADGE_LABEL[b]}</div>
-              <div className="text-[11px] text-emerald-100/50">
+              <div className="text-sm font-semibold text-foreground">{BADGE_LABEL[b]}</div>
+              <div className="text-[11px] text-foreground/50">
                 Rule key: <code>{b}</code>
               </div>
             </div>

@@ -233,9 +233,9 @@ export function Competitions({
 
         {teamsState === "unavailable" && teamsReason === "unshipped" ? (
           <div className="rounded-2xl border border-dashed border-border bg-card/30 p-4 text-center text-xs text-mist">
-            <Clock className="mx-auto mb-1 h-4 w-4 text-mist/60" />
+            <Clock className="mx-auto mb-1 h-4 w-4 text-mist" />
             <p className="font-semibold text-pearl/80">Not available yet</p>
-            <p className="mt-0.5 text-[10px] text-mist/70">
+            <p className="mt-0.5 text-[10px] text-mist">
               Teams tracking will appear once competition season syncs.
             </p>
           </div>
@@ -288,7 +288,7 @@ export function Competitions({
         <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
           <Trophy className="mx-auto mb-2 h-5 w-5 text-gold" />
           <p>No competitions yet.</p>
-          <p className="mt-1 text-[11px] text-mist/70">
+          <p className="mt-1 text-[11px] text-mist">
             The club hasn't organized or joined any competitions yet. Check back soon.
           </p>
         </div>

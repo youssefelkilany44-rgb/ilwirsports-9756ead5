@@ -205,9 +205,9 @@ export function createTeamWizardSteps({
                 onChange={(e) => update({ team_name: e.target.value })}
                 placeholder={`e.g. ${club.name} First XI`}
                 maxLength={60}
-                className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist/50 focus:border-emerald-core focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
               />
-              <p className="mt-1 text-[11px] text-mist/70">
+              <p className="mt-1 text-[11px] text-mist">
                 This name represents your team in fixture tables, score sheets, and leaderboards.
               </p>
             </div>
@@ -284,7 +284,7 @@ export function createTeamWizardSteps({
                 onChange={(e) => update({ manager_name: e.target.value })}
                 placeholder="e.g. Coach Tariq"
                 maxLength={60}
-                className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist/50 focus:border-emerald-core focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
               />
             </div>
           </div>
@@ -358,7 +358,7 @@ export function createTeamWizardSteps({
                     }
                   }}
                   placeholder="Player name or member handle"
-                  className="flex-1 rounded-2xl border border-border bg-card px-4 py-2.5 text-sm text-pearl placeholder:text-mist/50 focus:border-emerald-core focus:outline-none"
+                  className="flex-1 rounded-2xl border border-border bg-card px-4 py-2.5 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
                 />
                 <button
                   type="button"
@@ -431,7 +431,7 @@ export function createTeamWizardSteps({
             <div className="rounded-3xl border border-border bg-card p-5">
               <FeeBreakdown fee={fee} />
             </div>
-            <p className="text-[11px] text-mist/70 leading-relaxed text-center">
+            <p className="text-[11px] text-mist leading-relaxed text-center">
               Tier discounts are automatically computed from your active membership entitlement.
             </p>
           </div>

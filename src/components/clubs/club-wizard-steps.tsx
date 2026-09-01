@@ -112,7 +112,7 @@ export function createClubWizardSteps({
                 }}
                 placeholder="e.g. Al-Madinah FC"
                 maxLength={60}
-                className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist/50 focus:border-emerald-core focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
               />
             </div>
 
@@ -126,9 +126,9 @@ export function createClubWizardSteps({
                 onChange={(e) => update({ slug: autoSlug(e.target.value) })}
                 placeholder="al-madinah-fc"
                 maxLength={40}
-                className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 font-mono text-xs text-pearl placeholder:text-mist/50 focus:border-emerald-core focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 font-mono text-xs text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
               />
-              <p className="mt-1 text-[10px] text-mist/70">ilwir.com/clubs/{data.slug || "your-slug"}</p>
+              <p className="mt-1 text-[10px] text-mist">ilwir.com/clubs/{data.slug || "your-slug"}</p>
             </div>
 
             <div>
@@ -141,7 +141,7 @@ export function createClubWizardSteps({
                 placeholder="What does your club stand for? Values, motto, training philosophy..."
                 rows={3}
                 maxLength={1000}
-                className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist/50 focus:border-emerald-core focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
               />
             </div>
 
@@ -252,7 +252,7 @@ export function createClubWizardSteps({
                 value={data.region ?? ""}
                 onChange={(e) => update({ region: e.target.value })}
                 placeholder="e.g. Klang Valley / Bangsar"
-                className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist/50 focus:border-emerald-core focus:outline-none"
+                className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
               />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -263,7 +263,7 @@ export function createClubWizardSteps({
                   value={data.city ?? ""}
                   onChange={(e) => update({ city: e.target.value })}
                   placeholder="Kuala Lumpur"
-                  className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist/50 focus:border-emerald-core focus:outline-none"
+                  className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
                 />
               </div>
               <div>
@@ -273,7 +273,7 @@ export function createClubWizardSteps({
                   value={data.country ?? "Malaysia"}
                   onChange={(e) => update({ country: e.target.value })}
                   placeholder="Malaysia"
-                  className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist/50 focus:border-emerald-core focus:outline-none"
+                  className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
                 />
               </div>
             </div>
@@ -393,7 +393,7 @@ export function createClubWizardSteps({
                   value={data.whatsapp_link ?? ""}
                   onChange={(e) => update({ whatsapp_link: e.target.value })}
                   placeholder="https://chat.whatsapp.com/..."
-                  className="w-full bg-transparent text-sm text-pearl placeholder:text-mist/50 focus:outline-none"
+                  className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
                 />
               </div>
             </div>

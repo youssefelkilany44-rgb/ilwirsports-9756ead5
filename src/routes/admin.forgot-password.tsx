@@ -40,19 +40,19 @@ function AdminForgotPassword() {
 
   return (
     <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-background via-background to-background p-6">
-      <div className="w-full max-w-md rounded-3xl border border-emerald-900/40 bg-black/60 p-8 backdrop-blur">
+      <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 backdrop-blur">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 ring-1 ring-emerald-400/30">
             <Shield className="h-6 w-6 text-emerald-300" />
           </div>
           <div>
-            <h1 className="font-display text-2xl font-bold text-emerald-50">Reset password</h1>
-            <p className="text-xs text-emerald-200/60">Admin console recovery</p>
+            <h1 className="font-display text-2xl font-bold text-foreground">Reset password</h1>
+            <p className="text-xs text-muted-foreground">Admin console recovery</p>
           </div>
         </div>
 
         {sent ? (
-          <p className="mt-6 text-sm text-emerald-100/80">
+          <p className="mt-6 text-sm text-foreground/80">
             If an admin account exists for <span className="font-medium">{email}</span>, a
             password-reset link is on its way.
           </p>
@@ -64,7 +64,7 @@ function AdminForgotPassword() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="bg-black/40 border-emerald-900/40 text-emerald-50 placeholder:text-emerald-200/30"
+              className="bg-card border-border text-foreground placeholder:text-muted-foreground"
             />
             <Button
               type="submit"
@@ -76,8 +76,8 @@ function AdminForgotPassword() {
           </form>
         )}
 
-        <div className="mt-6 text-center text-xs text-emerald-200/50">
-          <Link to={"/admin/login" as never} className="hover:text-emerald-200">
+        <div className="mt-6 text-center text-xs text-muted-foreground">
+          <Link to={"/admin/login" as never} className="hover:text-muted-foreground">
             Back to admin sign-in
           </Link>
         </div>

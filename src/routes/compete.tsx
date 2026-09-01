@@ -346,7 +346,7 @@ function CompetePage() {
             <p className="font-display text-sm font-bold text-pearl">
               {t("compete.notInDivision.title")}
             </p>
-            <p className="mt-1 text-[12px] text-mist/70">
+            <p className="mt-1 text-[12px] text-mist">
               {t("compete.notInDivision.subtitle")}
             </p>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
@@ -401,7 +401,7 @@ function CompetePage() {
                   {myClub.name}
                 </span>
               </span>
-              <ArrowRight className="size-4 shrink-0 text-mist/60" />
+              <ArrowRight className="size-4 shrink-0 text-mist" />
             </Link>
           </motion.div>
         )}
@@ -432,7 +432,7 @@ function CompetePage() {
                 <span className="block truncate font-display text-sm font-bold text-pearl">
                   {snapshot.myTeam.teamName}
                 </span>
-                <span className="block truncate text-[11px] text-mist/70">
+                <span className="block truncate text-[11px] text-mist">
                   {snapshot.nextFixture
                     ? `vs ${snapshot.nextFixture.opponent_name ?? "TBC"}${
                         snapshot.nextFixture.scheduled_at
@@ -457,7 +457,7 @@ function CompetePage() {
           <div className="mb-6 grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-border bg-card/70 p-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
+                <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
                   Your next match
                 </p>
                 <button
@@ -465,7 +465,7 @@ function CompetePage() {
                   onClick={handleRefreshSnapshot}
                   disabled={isSnapFetching}
                   aria-label="Refresh next match"
-                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-mist/70 hover:text-pearl hover:bg-pearl/5 disabled:opacity-50 transition-colors"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full text-mist hover:text-pearl hover:bg-pearl/5 disabled:opacity-50 transition-colors"
                 >
                   <RefreshCw className={`size-3 ${isSnapFetching ? "animate-spin" : ""}`} />
                 </button>
@@ -485,7 +485,7 @@ function CompetePage() {
                       : "TBD"}
                   </p>
                   {snapshot.nextMatch.venue_name && (
-                    <p className="mt-0.5 text-[10px] text-mist/60 truncate">
+                    <p className="mt-0.5 text-[10px] text-mist truncate">
                       {snapshot.nextMatch.venue_name}
                     </p>
                   )}
@@ -495,7 +495,7 @@ function CompetePage() {
                   <p className="mt-1.5 font-display text-sm font-bold text-pearl">
                     No upcoming matches
                   </p>
-                  <p className="mt-0.5 text-[10px] text-mist/60">Propose one to a division rival</p>
+                  <p className="mt-0.5 text-[10px] text-mist">Propose one to a division rival</p>
                 </>
               )}
               {snapStatus && (
@@ -519,7 +519,7 @@ function CompetePage() {
                 )}
                 <span className="text-[11px] text-mist">Rating {snapshot.myPlayer.rating}</span>
               </div>
-              <p className="mt-0.5 text-[10px] text-mist/60 truncate">
+              <p className="mt-0.5 text-[10px] text-mist truncate">
                 {snapshot.myPlayer.leagueName}
               </p>
             </div>
@@ -529,10 +529,10 @@ function CompetePage() {
         {/* ── BENTO NAVIGATION HUB ── */}
         <div className="mb-6">
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-mist/60">
+            <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-mist">
               The /compete hub
             </p>
-            <span className="text-[10px] text-mist/40">→</span>
+            <span className="text-[10px] text-mist">→</span>
           </div>
           {/* grid-cols-1 + min-w-0 on every item, not just `grid`. A grid
               item's default `min-width: auto` refuses to shrink below its
@@ -568,7 +568,7 @@ function CompetePage() {
                   <span className="block font-display text-[14px] font-bold tracking-tight text-pearl">
                     {t("compete.gateway.flex.title")}
                   </span>
-                  <span className="block truncate text-[11px] text-mist/70">
+                  <span className="block truncate text-[11px] text-mist">
                     {t("compete.gateway.flex.subtitle")}
                   </span>
                 </span>
@@ -603,7 +603,7 @@ function CompetePage() {
                   <span className="block font-display text-[14px] font-bold tracking-tight text-pearl">
                     Team League
                   </span>
-                  <span className="block truncate text-[11px] text-mist/70">
+                  <span className="block truncate text-[11px] text-mist">
                     Football 11v11 · Futsal 5v5
                   </span>
                 </span>
@@ -630,7 +630,7 @@ function CompetePage() {
                   <span className="block font-display text-[14px] font-bold tracking-tight text-pearl">
                     Tournaments
                   </span>
-                  <span className="block truncate text-[11px] text-mist/70">
+                  <span className="block truncate text-[11px] text-mist">
                     Elimination brackets · Live scores · MVP voting
                   </span>
                 </span>
@@ -642,7 +642,7 @@ function CompetePage() {
               hub previously explained itself only when you tapped the locked
               tile, so the single piece of orientation on the page was hidden
               behind the one control that went nowhere. */}
-          <p className="mt-3 text-left text-[11px] leading-relaxed text-mist/70" dir="ltr">
+          <p className="mt-3 text-left text-[11px] leading-relaxed text-mist" dir="ltr">
             <span className="font-semibold text-pearl">Pick your format.</span> Flex is a rated
             ladder you climb match by match, on your own schedule. A Team League is a fixed season:
             you field a squad, play a fixture list, and the table decides the playoff. A Tournament

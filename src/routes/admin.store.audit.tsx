@@ -197,23 +197,23 @@ function AuditPage() {
     <div className="p-6 md:p-10">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <ScrollText className="h-6 w-6 text-emerald-300" />
-        <h1 className="font-display text-2xl font-bold text-emerald-50">Audit log</h1>
-        <span className="text-xs text-emerald-200/40">
+        <h1 className="font-display text-2xl font-bold text-foreground">Audit log</h1>
+        <span className="text-xs text-muted-foreground">
           {total} {total === 1 ? "entry" : "entries"} · page {page}/{totalPages}
           {isFetching && " · syncing…"}
         </span>
         <button
           onClick={exportCsv}
           disabled={!rows.length}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-emerald-500/10 disabled:opacity-40"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:bg-emerald-500/10 disabled:opacity-40"
         >
           <Download className="h-3.5 w-3.5" /> Export CSV
         </button>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-emerald-200/40" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <input
             value={search}
             onChange={(e) => {
@@ -221,7 +221,7 @@ function AuditPage() {
               setPage(1);
             }}
             placeholder="Search actor, label, entity id, payload…"
-            className="w-full rounded-lg border border-emerald-900/40 bg-black/40 py-1.5 pl-8 pr-3 text-xs text-emerald-50 outline-none focus:border-emerald-500/50"
+            className="w-full rounded-lg border border-border bg-card py-1.5 pl-8 pr-3 text-xs text-foreground outline-none focus:border-emerald-500/50"
           />
         </div>
         <select
@@ -230,7 +230,7 @@ function AuditPage() {
             setAction(e.target.value);
             setPage(1);
           }}
-          className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+          className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs text-foreground"
         >
           {ACTIONS.map((a) => (
             <option key={a} value={a}>
@@ -244,7 +244,7 @@ function AuditPage() {
             setEntity(e.target.value);
             setPage(1);
           }}
-          className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+          className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs text-foreground"
         >
           {ENTITIES.map((e) => (
             <option key={e} value={e}>
@@ -259,9 +259,9 @@ function AuditPage() {
             setFrom(e.target.value);
             setPage(1);
           }}
-          className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+          className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs text-foreground"
         />
-        <span className="text-xs text-emerald-200/40">→</span>
+        <span className="text-xs text-muted-foreground">→</span>
         <input
           type="date"
           value={to}
@@ -269,7 +269,7 @@ function AuditPage() {
             setTo(e.target.value);
             setPage(1);
           }}
-          className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+          className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs text-foreground"
         />
         <select
           value={pageSize}
@@ -277,7 +277,7 @@ function AuditPage() {
             setPageSize(Number(e.target.value));
             setPage(1);
           }}
-          className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+          className="rounded-lg border border-border bg-card px-2 py-1.5 text-xs text-foreground"
         >
           {[25, 50, 100, 200].map((n) => (
             <option key={n} value={n}>
@@ -288,18 +288,18 @@ function AuditPage() {
         {hasFilters && (
           <button
             onClick={clearFilters}
-            className="inline-flex items-center gap-1 rounded-full border border-emerald-900/40 px-2.5 py-1 text-[11px] text-emerald-200/70 hover:bg-emerald-500/10"
+            className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-emerald-500/10"
           >
             <X className="h-3 w-3" /> Clear
           </button>
         )}
       </div>
 
-      {isLoading && <div className="text-sm text-emerald-200/50">Loading…</div>}
+      {isLoading && <div className="text-sm text-muted-foreground">Loading…</div>}
 
-      <div className="overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/30">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card">
         <table className="w-full text-left text-sm">
-          <thead className="bg-emerald-950/40 text-[11px] uppercase tracking-widest text-emerald-200/60">
+          <thead className="bg-card text-[11px] uppercase tracking-widest text-muted-foreground">
             <tr>
               <th className="px-4 py-3">When</th>
               <th className="px-4 py-3">Action</th>
@@ -312,7 +312,7 @@ function AuditPage() {
           <tbody>
             {rows.map((row: any) => {
               const Icon = ICONS[row.action] ?? Pencil;
-              const color = COLORS[row.action] ?? "text-emerald-200";
+              const color = COLORS[row.action] ?? "text-muted-foreground";
               const isFailed = row.action === "scheduled_publish_failed";
               const errorMsg = isFailed ? row.after?.error : null;
               const label =
@@ -328,9 +328,9 @@ function AuditPage() {
               return (
                 <tr
                   key={row.id}
-                  className={`border-t border-emerald-900/30 hover:bg-emerald-500/5 ${isFailed ? "bg-rose-950/20" : ""}`}
+                  className={`border-t border-border hover:bg-emerald-500/5 ${isFailed ? "bg-rose-950/20" : ""}`}
                 >
-                  <td className="whitespace-nowrap px-4 py-3 text-xs text-emerald-200/60">
+                  <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
                     {new Date(row.created_at).toLocaleString()}
                   </td>
                   <td className="px-4 py-3">
@@ -339,12 +339,12 @@ function AuditPage() {
                       <span className="text-xs uppercase tracking-wider">{row.action}</span>
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-xs text-emerald-100/80">{row.entity}</td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-emerald-200/50">
+                  <td className="px-4 py-3 text-xs text-foreground/80">{row.entity}</td>
+                  <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
                     {row.actor ? row.actor.slice(0, 8) : "system"}
                   </td>
                   <td
-                    className={`px-4 py-3 text-xs ${isFailed ? "text-rose-200" : "text-emerald-100/70"}`}
+                    className={`px-4 py-3 text-xs ${isFailed ? "text-rose-200" : "text-foreground/70"}`}
                   >
                     {label}
                   </td>
@@ -363,7 +363,7 @@ function AuditPage() {
                       {(isVersionLink || isFailed) && (
                         <button
                           onClick={() => setDiffEntry(row)}
-                          className="inline-flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2.5 py-1 text-[11px] text-emerald-100 hover:bg-emerald-500/10"
+                          className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-foreground hover:bg-emerald-500/10"
                         >
                           <GitCompare className="h-3 w-3" /> Details
                         </button>
@@ -375,7 +375,7 @@ function AuditPage() {
             })}
             {!isLoading && rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-xs text-emerald-200/40">
+                <td colSpan={6} className="px-4 py-8 text-center text-xs text-muted-foreground">
                   No matching activity.
                 </td>
               </tr>
@@ -384,7 +384,7 @@ function AuditPage() {
         </table>
       </div>
 
-      <div className="mt-4 flex items-center justify-between text-xs text-emerald-200/60">
+      <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
         <span>
           Showing {rows.length ? (page - 1) * pageSize + 1 : 0}–
           {(page - 1) * pageSize + rows.length} of {total}
@@ -393,7 +393,7 @@ function AuditPage() {
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1 || isFetching}
-            className="inline-flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-emerald-100 hover:bg-emerald-500/10 disabled:opacity-30"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-foreground hover:bg-emerald-500/10 disabled:opacity-30"
           >
             <ChevronLeft className="h-3.5 w-3.5" /> Prev
           </button>
@@ -403,7 +403,7 @@ function AuditPage() {
           <button
             onClick={() => setPage((p) => p + 1)}
             disabled={!hasMore || isFetching}
-            className="inline-flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-emerald-100 hover:bg-emerald-500/10 disabled:opacity-30"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3 py-1.5 text-foreground hover:bg-emerald-500/10 disabled:opacity-30"
           >
             Next <ChevronRight className="h-3.5 w-3.5" />
           </button>
@@ -436,28 +436,28 @@ function DiffPeek({ entry, onClose }: { entry: any; onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
-      <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-emerald-900/50 bg-card p-6">
+      <div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6">
         <button
           onClick={onClose}
           aria-label="Close audit details"
-          className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100"
+          className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>
-        <h2 className="font-display text-xl font-bold text-emerald-50">
+        <h2 className="font-display text-xl font-bold text-foreground">
           {entry.action} · {entry.entity}
         </h2>
-        <p className="mt-1 text-xs text-emerald-200/60">
+        <p className="mt-1 text-xs text-muted-foreground">
           {new Date(entry.created_at).toLocaleString()} ·{" "}
           {entry.actor ? `by ${entry.actor.slice(0, 8)}` : "by system"}
         </p>
 
         {isVersion && (
           <>
-            {isLoading && <p className="mt-4 text-sm text-emerald-200/50">Loading snapshot…</p>}
+            {isLoading && <p className="mt-4 text-sm text-muted-foreground">Loading snapshot…</p>}
             {data?.target && (
-              <div className="mt-5 overflow-hidden rounded-xl border border-emerald-900/30">
-                <div className="grid grid-cols-3 border-b border-emerald-900/30 bg-emerald-950/30 px-3 py-2 text-[11px] uppercase tracking-wider text-emerald-200/60">
+              <div className="mt-5 overflow-hidden rounded-xl border border-border">
+                <div className="grid grid-cols-3 border-b border-border bg-emerald-950/30 px-3 py-2 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <span>Entity</span>
                   <span className="text-right">Before ({data.base?.label ?? "—"})</span>
                   <span className="text-right">After ({data.target.label})</span>
@@ -472,21 +472,21 @@ function DiffPeek({ entry, onClose }: { entry: any; onClose: () => void }) {
                       return (
                         <tr
                           key={key}
-                          className={`border-t border-emerald-900/30 first:border-t-0 ${changed ? "bg-amber-950/10" : ""}`}
+                          className={`border-t border-border first:border-t-0 ${changed ? "bg-amber-950/10" : ""}`}
                         >
-                          <td className="px-3 py-2 text-emerald-100/80">
+                          <td className="px-3 py-2 text-foreground/80">
                             {label}
                             {ch && (ch.added || ch.removed) ? (
-                              <span className="ml-2 text-[10px] text-emerald-200/50">
+                              <span className="ml-2 text-[10px] text-muted-foreground">
                                 {ch.added ? `+${ch.added}` : ""}
                                 {ch.added && ch.removed ? " " : ""}
                                 {ch.removed ? `−${ch.removed}` : ""}
                               </span>
                             ) : null}
                           </td>
-                          <td className="px-3 py-2 text-right text-emerald-200/60">{a}</td>
+                          <td className="px-3 py-2 text-right text-muted-foreground">{a}</td>
                           <td
-                            className={`px-3 py-2 text-right ${changed ? "text-amber-200" : "text-emerald-50"}`}
+                            className={`px-3 py-2 text-right ${changed ? "text-amber-200" : "text-foreground"}`}
                           >
                             {b}
                           </td>
@@ -502,16 +502,16 @@ function DiffPeek({ entry, onClose }: { entry: any; onClose: () => void }) {
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <div>
-            <h3 className="mb-2 text-[11px] uppercase tracking-wider text-emerald-200/50">
+            <h3 className="mb-2 text-[11px] uppercase tracking-wider text-muted-foreground">
               Before
             </h3>
-            <pre className="max-h-72 overflow-auto rounded-lg border border-emerald-900/30 bg-black/50 p-3 text-[11px] text-emerald-100/80">
+            <pre className="max-h-72 overflow-auto rounded-lg border border-border bg-card p-3 text-[11px] text-foreground/80">
               {entry.before ? JSON.stringify(entry.before, null, 2) : "—"}
             </pre>
           </div>
           <div>
-            <h3 className="mb-2 text-[11px] uppercase tracking-wider text-emerald-200/50">After</h3>
-            <pre className="max-h-72 overflow-auto rounded-lg border border-emerald-900/30 bg-black/50 p-3 text-[11px] text-emerald-100/80">
+            <h3 className="mb-2 text-[11px] uppercase tracking-wider text-muted-foreground">After</h3>
+            <pre className="max-h-72 overflow-auto rounded-lg border border-border bg-card p-3 text-[11px] text-foreground/80">
               {entry.after ? JSON.stringify(entry.after, null, 2) : "—"}
             </pre>
           </div>

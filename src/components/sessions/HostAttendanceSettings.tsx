@@ -131,7 +131,7 @@ export function HostAttendanceSettings({
             value={minStr}
             onChange={(e) => setMinStr(e.target.value)}
             placeholder={defaultMin != null ? `e.g. ${defaultMin}` : "Any"}
-            className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist/60 focus:border-emerald-glow focus:outline-none"
+            className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
             aria-describedby="min-confirmed-help"
           />
           <span

@@ -39,11 +39,11 @@ function HitpaySimulatorPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-background text-emerald-50">
+    <div className="min-h-dvh bg-background text-foreground">
       <div className="mx-auto max-w-3xl px-5 pb-24 pt-6 sm:pt-10">
         <Link
           to="/admin/notifications/monitoring"
-          className="mb-6 inline-flex items-center gap-2 text-sm text-emerald-200/70 hover:text-emerald-100"
+          className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" /> Back to monitoring
         </Link>
@@ -55,9 +55,9 @@ function HitpaySimulatorPage() {
               HitPay Webhook Simulator
             </h1>
           </div>
-          <p className="mt-2 text-sm text-emerald-100/60">
-            Replays an <code className="rounded bg-black/30 px-1">order_paid</code> or
-            <code className="ml-1 rounded bg-black/30 px-1">order_shipped</code> event against any
+          <p className="mt-2 text-sm text-foreground/60">
+            Replays an <code className="rounded bg-card px-1">order_paid</code> or
+            <code className="ml-1 rounded bg-card px-1">order_shipped</code> event against any
             order to verify dedupe and notification fallback. Re-run with the same order &amp;
             status to confirm dedupe (history rows should NOT grow).
           </p>
@@ -69,12 +69,12 @@ function HitpaySimulatorPage() {
               value={orderId}
               onChange={(e) => setOrderId(e.target.value.trim())}
               placeholder="Order UUID"
-              className="rounded-md border border-emerald-500/20 bg-black/30 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+              className="rounded-md border border-emerald-500/20 bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
             />
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as any)}
-              className="rounded-md border border-emerald-500/20 bg-black/30 px-3 py-2 text-sm text-emerald-50"
+              className="rounded-md border border-emerald-500/20 bg-card px-3 py-2 text-sm text-foreground"
             >
               <option value="paid">order_paid</option>
               <option value="shipped">order_shipped</option>
@@ -90,8 +90,8 @@ function HitpaySimulatorPage() {
         </section>
 
         <section className="mt-6">
-          <h2 className="mb-2 text-sm font-semibold text-emerald-50">Recent runs</h2>
-          {results.length === 0 && <p className="text-xs text-emerald-200/40">No runs yet.</p>}
+          <h2 className="mb-2 text-sm font-semibold text-foreground">Recent runs</h2>
+          {results.length === 0 && <p className="text-xs text-muted-foreground">No runs yet.</p>}
           <ul className="space-y-2">
             {results.map((r, idx) => (
               <li
@@ -99,18 +99,18 @@ function HitpaySimulatorPage() {
                 className="rounded-lg border border-emerald-500/10 bg-background p-3 text-xs"
               >
                 <div className="flex items-center justify-between">
-                  <code className="text-emerald-200/60">
+                  <code className="text-muted-foreground">
                     {new Date(r.at).toLocaleTimeString()} · {r.status} · order{" "}
                     {String(r.order.id).slice(0, 8)}…
                   </code>
-                  <span className="text-emerald-200/60">
+                  <span className="text-muted-foreground">
                     history={r.notify.history} · pushed={r.notify.pushed} · emailed=
                     {r.notify.emailed} · skipped={r.notify.skipped}
                   </span>
                 </div>
                 <details className="mt-2">
-                  <summary className="cursor-pointer text-emerald-200/50">Steps</summary>
-                  <pre className="mt-1 overflow-x-auto rounded bg-black/40 p-2 text-[10px] text-emerald-100/70">
+                  <summary className="cursor-pointer text-muted-foreground">Steps</summary>
+                  <pre className="mt-1 overflow-x-auto rounded bg-card p-2 text-[10px] text-foreground/70">
                     {JSON.stringify(r.notify.steps, null, 2)}
                   </pre>
                 </details>

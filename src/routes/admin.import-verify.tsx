@@ -80,31 +80,31 @@ function ImportVerifyPage() {
           <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">
             Verification
           </p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-emerald-50">
+          <h1 className="mt-1 font-display text-2xl font-bold text-foreground">
             Imported Analytics Events
           </h1>
-          <p className="mt-1 text-sm text-emerald-200/50">
+          <p className="mt-1 text-sm text-muted-foreground">
             Confirm imported rows and inspect recent events.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="text-xs text-emerald-200/60">From</label>
+          <label className="text-xs text-muted-foreground">From</label>
           <input
             type="date"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            className="rounded-md border border-emerald-900/50 bg-black/30 px-2 py-1.5 text-xs text-emerald-100"
+            className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
           />
-          <label className="text-xs text-emerald-200/60">To</label>
+          <label className="text-xs text-muted-foreground">To</label>
           <input
             type="date"
             value={to}
             onChange={(e) => setTo(e.target.value)}
-            className="rounded-md border border-emerald-900/50 bg-black/30 px-2 py-1.5 text-xs text-emerald-100"
+            className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
           />
           <button
             onClick={load}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-card"
           >
             <RefreshCcw className="h-3.5 w-3.5" /> Refresh
           </button>
@@ -118,24 +118,24 @@ function ImportVerifyPage() {
       )}
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
-          <div className="flex items-center gap-2 text-emerald-200/60 text-xs uppercase tracking-[0.18em]">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <div className="flex items-center gap-2 text-muted-foreground text-xs uppercase tracking-[0.18em]">
             <BarChart3 className="h-3.5 w-3.5" /> Total events in range
           </div>
-          <div className="mt-2 font-display text-3xl text-emerald-50">
+          <div className="mt-2 font-display text-3xl text-foreground">
             {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : (count ?? 0)}
           </div>
         </div>
-        <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-4 md:col-span-2">
-          <div className="text-xs uppercase tracking-[0.18em] text-emerald-200/60">
+        <div className="rounded-xl border border-border bg-card p-4 md:col-span-2">
+          <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
             Top event names (recent 200)
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {byName.length === 0 && <span className="text-xs text-emerald-200/40">No events.</span>}
+            {byName.length === 0 && <span className="text-xs text-muted-foreground">No events.</span>}
             {byName.map(([n, c]) => (
               <span
                 key={n}
-                className="rounded-full border border-emerald-900/50 bg-emerald-500/5 px-2 py-1 text-xs text-emerald-100"
+                className="rounded-full border border-border bg-emerald-500/5 px-2 py-1 text-xs text-foreground"
               >
                 {n} <span className="text-emerald-300/70">{c}</span>
               </span>
@@ -145,12 +145,12 @@ function ImportVerifyPage() {
       </section>
 
       <section>
-        <h2 className="mb-2 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+        <h2 className="mb-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">
           Recent events (latest 200)
         </h2>
-        <div className="overflow-hidden rounded-xl border border-emerald-900/40 bg-black/30">
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
           <table className="w-full text-xs">
-            <thead className="bg-emerald-950/40 text-emerald-200/60">
+            <thead className="bg-card text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 text-left font-medium">When</th>
                 <th className="px-3 py-2 text-left font-medium">Name</th>
@@ -161,23 +161,23 @@ function ImportVerifyPage() {
             </thead>
             <tbody>
               {(rows ?? []).map((r) => (
-                <tr key={r.id} className="border-t border-emerald-900/30 align-top">
-                  <td className="px-3 py-2 text-emerald-200/70 whitespace-nowrap">
+                <tr key={r.id} className="border-t border-border align-top">
+                  <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">
                     {new Date(r.created_at).toLocaleString()}
                   </td>
-                  <td className="px-3 py-2 text-emerald-50">{r.name}</td>
-                  <td className="px-3 py-2 text-emerald-200/60">{r.path ?? "—"}</td>
-                  <td className="px-3 py-2 font-mono text-emerald-200/50">
+                  <td className="px-3 py-2 text-foreground">{r.name}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{r.path ?? "—"}</td>
+                  <td className="px-3 py-2 font-mono text-muted-foreground">
                     {r.user_id ? r.user_id.slice(0, 8) : "anon"}
                   </td>
-                  <td className="px-3 py-2 font-mono text-emerald-200/60 max-w-md truncate">
+                  <td className="px-3 py-2 font-mono text-muted-foreground max-w-md truncate">
                     {r.props && Object.keys(r.props).length ? JSON.stringify(r.props) : "—"}
                   </td>
                 </tr>
               ))}
               {!loading && rows && rows.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-3 py-6 text-center text-emerald-200/40">
+                  <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
                     No events in this range.
                   </td>
                 </tr>

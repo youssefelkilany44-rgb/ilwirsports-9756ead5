@@ -166,8 +166,8 @@ function BoostsAdminPage() {
             <Zap className="h-5 w-5" />
           </span>
           <div>
-            <h1 className="font-display text-2xl font-bold text-emerald-50">XP Boosts</h1>
-            <p className="text-xs text-emerald-100/60">
+            <h1 className="font-display text-2xl font-bold text-foreground">XP Boosts</h1>
+            <p className="text-xs text-foreground/60">
               Support audit — active and expired Power-Ups linked to orders and users.
             </p>
           </div>
@@ -177,7 +177,7 @@ function BoostsAdminPage() {
             type="button"
             onClick={exportCsv}
             disabled={isLoading || filtered.length === 0}
-            className="inline-flex items-center gap-2 rounded-md border border-emerald-800/60 bg-black/30 px-3 py-1.5 text-sm text-emerald-100 hover:border-emerald-500/60 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-md border border-emerald-800/60 bg-card px-3 py-1.5 text-sm text-foreground hover:border-emerald-500/60 disabled:opacity-50"
           >
             <Download className="h-4 w-4" />
             Export CSV
@@ -186,7 +186,7 @@ function BoostsAdminPage() {
             type="button"
             onClick={() => refetch()}
             disabled={isFetching}
-            className="inline-flex items-center gap-2 rounded-md border border-emerald-800/60 bg-black/30 px-3 py-1.5 text-sm text-emerald-100 hover:border-emerald-500/60 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-md border border-emerald-800/60 bg-card px-3 py-1.5 text-sm text-foreground hover:border-emerald-500/60 disabled:opacity-50"
           >
             <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
             Refresh
@@ -206,12 +206,12 @@ function BoostsAdminPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-100/40" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/40" />
           <input
             value={q}
             onChange={(e) => setSearch({ q: e.target.value, page: 0 })}
             placeholder="Search user, order, boost id…"
-            className="w-72 rounded-md border border-emerald-900/50 bg-black/30 py-1.5 pl-8 pr-3 text-sm text-emerald-50 placeholder:text-emerald-100/40 focus:border-emerald-500/60 focus:outline-none"
+            className="w-72 rounded-md border border-border bg-card py-1.5 pl-8 pr-3 text-sm text-foreground placeholder:text-foreground/40 focus:border-emerald-500/60 focus:outline-none"
           />
         </div>
         <FilterPill
@@ -235,11 +235,11 @@ function BoostsAdminPage() {
           We couldn't load the boost history right now. Try refreshing the page in a moment.
         </div>
       ) : isLoading ? (
-        <div className="flex items-center gap-2 rounded-md border border-emerald-900/40 bg-black/20 p-6 text-sm text-emerald-100/70">
+        <div className="flex items-center gap-2 rounded-md border border-border bg-card p-6 text-sm text-foreground/70">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading boost history…
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-md border border-emerald-900/40 bg-black/20 p-6 text-sm text-emerald-100/70">
+        <div className="rounded-md border border-border bg-card p-6 text-sm text-foreground/70">
           {(data?.length ?? 0) === 0
             ? "No XP boosts have been activated yet. Once a player buys or unlocks one, it will show up here."
             : "Nothing matches your filters. Try clearing the search box or resetting Status / Source above."}
@@ -247,9 +247,9 @@ function BoostsAdminPage() {
       ) : (
         <>
           {/* Desktop / tablet: full sortable table */}
-          <div className="hidden overflow-x-auto rounded-lg border border-emerald-900/40 bg-black/20 md:block">
+          <div className="hidden overflow-x-auto rounded-lg border border-border bg-card md:block">
             <table className="min-w-full text-sm">
-              <thead className="bg-emerald-950/40 text-left text-[11px] uppercase tracking-wider text-emerald-100/60">
+              <thead className="bg-card text-left text-[11px] uppercase tracking-wider text-foreground/60">
                 <tr>
                   <SortableTh
                     label="Status"
@@ -291,7 +291,7 @@ function BoostsAdminPage() {
                   />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-emerald-900/30 text-emerald-50/90">
+              <tbody className="divide-y divide-emerald-900/30 text-foreground/90">
                 {paged.map((r) => (
                   <tr
                     key={r.id}
@@ -303,7 +303,7 @@ function BoostsAdminPage() {
                       <span
                         className={
                           r.active
-                            ? "rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-emerald-200"
+                            ? "rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground"
                             : "rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] uppercase tracking-wider text-white/50"
                         }
                       >
@@ -339,26 +339,26 @@ function BoostsAdminPage() {
               <li
                 key={r.id}
                 onClick={() => r.orderId && setSearch({ orderId: r.orderId })}
-                className={`rounded-xl border border-emerald-900/40 bg-black/30 p-3 ${r.orderId ? "cursor-pointer active:bg-emerald-900/20" : ""}`}
+                className={`rounded-xl border border-border bg-card p-3 ${r.orderId ? "cursor-pointer active:bg-emerald-900/20" : ""}`}
               >
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span
                     className={
                       r.active
-                        ? "rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-emerald-200"
+                        ? "rounded-full border border-emerald-400/40 bg-emerald-500/10 px-2 py-0.5 text-[10px] uppercase tracking-wider text-muted-foreground"
                         : "rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] uppercase tracking-wider text-white/50"
                     }
                   >
                     {r.active ? "Active" : "Expired"}
                   </span>
-                  <span className="font-mono text-sm text-emerald-100">x{r.multiplier}</span>
+                  <span className="font-mono text-sm text-foreground">x{r.multiplier}</span>
                 </div>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px] text-emerald-100/80">
-                  <dt className="text-emerald-200/50">Source</dt>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px] text-foreground/80">
+                  <dt className="text-muted-foreground">Source</dt>
                   <dd className="capitalize text-right">{r.source}</dd>
-                  <dt className="text-emerald-200/50">User</dt>
+                  <dt className="text-muted-foreground">User</dt>
                   <dd className="truncate text-right font-mono">{r.userId}</dd>
-                  <dt className="text-emerald-200/50">Order</dt>
+                  <dt className="text-muted-foreground">Order</dt>
                   <dd className="truncate text-right font-mono">
                     {r.orderId ? (
                       <span className="underline decoration-dotted underline-offset-2">
@@ -368,11 +368,11 @@ function BoostsAdminPage() {
                       "—"
                     )}
                   </dd>
-                  <dt className="text-emerald-200/50">Expires</dt>
+                  <dt className="text-muted-foreground">Expires</dt>
                   <dd className="text-right">{new Date(r.expiresAt).toLocaleString()}</dd>
-                  <dt className="text-emerald-200/50">Remaining</dt>
+                  <dt className="text-muted-foreground">Remaining</dt>
                   <dd className="text-right">{r.active ? fmtRemaining(r.expiresAt) : "—"}</dd>
-                  <dt className="text-emerald-200/50">Created</dt>
+                  <dt className="text-muted-foreground">Created</dt>
                   <dd className="text-right">{new Date(r.createdAt).toLocaleString()}</dd>
                 </dl>
                 {r.orderId && (
@@ -384,7 +384,7 @@ function BoostsAdminPage() {
             ))}
           </ul>
 
-          <div className="mt-3 flex items-center justify-between text-xs text-emerald-100/60">
+          <div className="mt-3 flex items-center justify-between text-xs text-foreground/60">
             <div>
               Showing {currentPage * PAGE_SIZE + 1}–
               {Math.min((currentPage + 1) * PAGE_SIZE, filtered.length)} of {filtered.length}
@@ -394,7 +394,7 @@ function BoostsAdminPage() {
                 type="button"
                 onClick={() => setSearch({ page: Math.max(0, currentPage - 1) })}
                 disabled={currentPage === 0}
-                className="rounded-md border border-emerald-900/50 bg-black/30 px-2.5 py-1 text-emerald-100 hover:border-emerald-500/60 disabled:opacity-40"
+                className="rounded-md border border-border bg-card px-2.5 py-1 text-foreground hover:border-emerald-500/60 disabled:opacity-40"
               >
                 Prev
               </button>
@@ -405,7 +405,7 @@ function BoostsAdminPage() {
                 type="button"
                 onClick={() => setSearch({ page: Math.min(pageCount - 1, currentPage + 1) })}
                 disabled={currentPage >= pageCount - 1}
-                className="rounded-md border border-emerald-900/50 bg-black/30 px-2.5 py-1 text-emerald-100 hover:border-emerald-500/60 disabled:opacity-40"
+                className="rounded-md border border-border bg-card px-2.5 py-1 text-foreground hover:border-emerald-500/60 disabled:opacity-40"
               >
                 Next
               </button>
@@ -440,7 +440,7 @@ function SortableTh({
       <button
         type="button"
         onClick={() => onClick(k)}
-        className={`inline-flex items-center gap-1 uppercase tracking-wider ${active ? "text-emerald-200" : "text-emerald-100/60"}`}
+        className={`inline-flex items-center gap-1 uppercase tracking-wider ${active ? "text-muted-foreground" : "text-foreground/60"}`}
       >
         {label}
         {active ? (
@@ -468,7 +468,7 @@ function OrderDetailsModal({ orderId, onClose }: { orderId: string; onClose: () 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4"
       onClick={onClose}
     >
       <div
@@ -477,21 +477,21 @@ function OrderDetailsModal({ orderId, onClose }: { orderId: string; onClose: () 
       >
         <header className="flex items-center justify-between border-b border-emerald-900/60 px-5 py-3">
           <div>
-            <h2 className="font-display text-lg font-semibold text-emerald-50">Order details</h2>
-            <p className="font-mono text-[11px] text-emerald-100/50">{orderId}</p>
+            <h2 className="font-display text-lg font-semibold text-foreground">Order details</h2>
+            <p className="font-mono text-[11px] text-foreground/50">{orderId}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-emerald-100/70 hover:bg-white/5 hover:text-emerald-50"
+            className="rounded-md p-1 text-foreground/70 hover:bg-white/5 hover:text-foreground"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
           </button>
         </header>
-        <div className="max-h-[70vh] overflow-y-auto p-5 text-sm text-emerald-50/90">
+        <div className="max-h-[70vh] overflow-y-auto p-5 text-sm text-foreground/90">
           {isLoading ? (
-            <p className="flex items-center gap-2 text-emerald-100/70">
+            <p className="flex items-center gap-2 text-foreground/70">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading order details…
             </p>
           ) : error ? (
@@ -500,7 +500,7 @@ function OrderDetailsModal({ orderId, onClose }: { orderId: string; onClose: () 
               close this and try again.
             </p>
           ) : !data ? (
-            <p className="text-emerald-100/70">This order is no longer available.</p>
+            <p className="text-foreground/70">This order is no longer available.</p>
           ) : (
             <>
               <dl className="grid grid-cols-2 gap-3">
@@ -522,12 +522,12 @@ function OrderDetailsModal({ orderId, onClose }: { orderId: string; onClose: () 
                 <Info label="Created" value={new Date(data.createdAt).toLocaleString()} />
               </dl>
 
-              <h3 className="mt-5 mb-2 font-display text-sm font-semibold text-emerald-100">
+              <h3 className="mt-5 mb-2 font-display text-sm font-semibold text-foreground">
                 Items ({data.items.length})
               </h3>
-              <div className="overflow-hidden rounded-lg border border-emerald-900/50">
+              <div className="overflow-hidden rounded-lg border border-border">
                 <table className="min-w-full text-xs">
-                  <thead className="bg-emerald-950/40 text-left text-[10px] uppercase tracking-wider text-emerald-100/60">
+                  <thead className="bg-card text-left text-[10px] uppercase tracking-wider text-foreground/60">
                     <tr>
                       <th className="px-3 py-2">Product</th>
                       <th className="px-3 py-2">Variant</th>
@@ -539,7 +539,7 @@ function OrderDetailsModal({ orderId, onClose }: { orderId: string; onClose: () 
                     {data.items.map((i: any) => (
                       <tr key={i.id}>
                         <td className="px-3 py-2">{i.productTitle ?? "—"}</td>
-                        <td className="px-3 py-2 text-emerald-100/70">{i.variantLabel ?? "—"}</td>
+                        <td className="px-3 py-2 text-foreground/70">{i.variantLabel ?? "—"}</td>
                         <td className="px-3 py-2">{i.quantity}</td>
                         <td className="px-3 py-2">{money(i.unitPriceCents, data.currency)}</td>
                       </tr>
@@ -558,8 +558,8 @@ function OrderDetailsModal({ orderId, onClose }: { orderId: string; onClose: () 
 function Info({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-[10px] uppercase tracking-wider text-emerald-100/50">{label}</dt>
-      <dd className="mt-0.5 text-sm text-emerald-50">{value}</dd>
+      <dt className="text-[10px] uppercase tracking-wider text-foreground/50">{label}</dt>
+      <dd className="mt-0.5 text-sm text-foreground">{value}</dd>
     </div>
   );
 }
@@ -578,11 +578,11 @@ function StatCard({
       ? "border-emerald-500/40 bg-emerald-500/5"
       : tone === "muted"
         ? "border-white/10 bg-white/5"
-        : "border-emerald-900/40 bg-black/20";
+        : "border-border bg-card";
   return (
     <div className={`rounded-lg border ${border} p-3`}>
-      <div className="text-[10px] uppercase tracking-wider text-emerald-100/60">{label}</div>
-      <div className="mt-1 font-display text-xl font-semibold text-emerald-50">{value}</div>
+      <div className="text-[10px] uppercase tracking-wider text-foreground/60">{label}</div>
+      <div className="mt-1 font-display text-xl font-semibold text-foreground">{value}</div>
     </div>
   );
 }
@@ -601,13 +601,13 @@ function FilterPill({
   options: string[];
 }) {
   return (
-    <label className="inline-flex items-center gap-2 rounded-md border border-emerald-900/50 bg-black/30 px-2 py-1 text-xs text-emerald-100/80">
-      <Icon className="h-3.5 w-3.5 text-emerald-100/50" />
-      <span className="uppercase tracking-wider text-emerald-100/50">{label}</span>
+    <label className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground/80">
+      <Icon className="h-3.5 w-3.5 text-foreground/50" />
+      <span className="uppercase tracking-wider text-foreground/50">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="bg-transparent text-emerald-50 focus:outline-none"
+        className="bg-transparent text-foreground focus:outline-none"
       >
         {options.map((o) => (
           <option key={o} value={o} className="bg-black">

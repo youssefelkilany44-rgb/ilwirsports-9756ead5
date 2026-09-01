@@ -194,7 +194,7 @@ export function WishlistButton({
               placeholder={t("store.wishlist.emailPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="min-w-0 flex-1 rounded-md border border-border bg-black/40 px-2 py-1.5 text-xs text-pearl placeholder:text-mist/50 focus:border-amber-300/60 focus:outline-none"
+              className="min-w-0 flex-1 rounded-md border border-border bg-black/40 px-2 py-1.5 text-xs text-pearl placeholder:text-mist focus:border-amber-300/60 focus:outline-none"
             />
             <button
               type="submit"

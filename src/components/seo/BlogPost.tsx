@@ -59,7 +59,7 @@ export function BlogPost({
             </span>
             {datePublished && (
               <>
-                <span aria-hidden className="text-mist/50">
+                <span aria-hidden className="text-mist">
                   ·
                 </span>
                 <time dateTime={datePublished} className="text-mist">

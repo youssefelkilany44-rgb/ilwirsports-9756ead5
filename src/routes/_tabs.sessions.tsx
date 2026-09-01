@@ -130,7 +130,7 @@ function SessionsErrorFallback({ error, reset }: { error: Error; reset: () => vo
     >
       <h2 className="text-lg font-semibold text-pearl">{t("sessions.errorTitle")}</h2>
       <p className="max-w-xs text-sm text-mist">{t("sessions.errorBody")}</p>
-      <pre className="max-w-full overflow-hidden text-[10px] text-mist/70">{error.message}</pre>
+      <pre className="max-w-full overflow-hidden text-[10px] text-mist">{error.message}</pre>
       <div className="flex gap-2">
         <button
           type="button"
@@ -810,7 +810,7 @@ function SessionsPage() {
                   <span className="relative">
                     {t(o.label)}
                     {typeof count === "number" && count > 0 && (
-                      <span className={cn("ml-1.5", active ? "text-onyx/70" : "text-mist/60")}>
+                      <span className={cn("ml-1.5", active ? "text-onyx/70" : "text-mist")}>
                         {count}
                       </span>
                     )}
@@ -828,7 +828,7 @@ function SessionsPage() {
           from. Uses the reverse-geocoded area when available; signed-out or
           no-fix visitors get the honest default. */}
       {!isMineTab && geo.area && (
-        <p className="mt-1 px-1 text-[10px] uppercase tracking-[0.18em] text-mist/60">
+        <p className="mt-1 px-1 text-[10px] uppercase tracking-[0.18em] text-mist">
           {t("sessions.results.origin", { origin: geo.area })}
         </p>
       )}

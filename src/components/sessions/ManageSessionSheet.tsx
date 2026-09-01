@@ -854,10 +854,10 @@ function UnifiedEditorView({
                 key={s.key}
                 role="note"
                 aria-disabled="true"
-                className="shrink-0 select-none rounded-lg border border-dashed border-border/50 px-3 py-2 text-left text-[12px] text-mist/60"
+                className="shrink-0 select-none rounded-lg border border-dashed border-border/50 px-3 py-2 text-left text-[12px] text-mist"
               >
                 <span className="block font-semibold text-mist/80">{s.label}</span>
-                <span className="mt-0.5 block text-[10px] leading-snug text-mist/60">
+                <span className="mt-0.5 block text-[10px] leading-snug text-mist">
                   {s.deferredCopy}
                 </span>
               </div>
@@ -1260,7 +1260,7 @@ function VenueView({
         persistedBaseline={persistedBaseline}
       />
       {!validity.ready && (
-        <p className="text-[11px] text-mist/70">Map initialising — hang tight…</p>
+        <p className="text-[11px] text-mist">Map initialising — hang tight…</p>
       )}
       {dirty && <p className="text-[11px] text-gold">Unsaved changes</p>}
       <div className="sticky bottom-0 -mx-1 border-t border-border bg-background/95 px-1 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md">
@@ -2423,7 +2423,7 @@ function AccessView({
                     </div>
                   )}
                   <span className="flex-1 truncate">{c.name}</span>
-                  <span className="text-[10px] uppercase tracking-wide text-mist/70">{c.role}</span>
+                  <span className="text-[10px] uppercase tracking-wide text-mist">{c.role}</span>
                 </button>
               ))}
             </div>
@@ -2587,7 +2587,7 @@ function AccessView({
             <span>{qrError}</span>
           </p>
         )}
-        <p className="mt-1 text-[10px] text-mist/70">PNG, JPG, HEIC, or WebP · up to 5&nbsp;MB</p>
+        <p className="mt-1 text-[10px] text-mist">PNG, JPG, HEIC, or WebP · up to 5&nbsp;MB</p>
       </Field>
 
       <p className="rounded-xl border border-border/60 bg-card/40 p-2.5 text-[11px] text-mist">

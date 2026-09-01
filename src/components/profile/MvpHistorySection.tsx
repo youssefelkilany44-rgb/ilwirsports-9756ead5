@@ -98,7 +98,7 @@ export function MvpHistorySection({ userId }: { userId: string | null | undefine
           </div>
         ) : awards.length === 0 ? (
           <div className="grid place-items-center py-6 text-center">
-            <Crown className="mb-2 h-6 w-6 text-gold/40" />
+            <Crown className="mb-2 h-6 w-6 text-gold" />
             <p className="text-sm text-pearl">{t("profile.mvp.noAwards")}</p>
             <p className="mt-1 text-xs text-mist">
               {t("profile.mvp.emptyBody")}

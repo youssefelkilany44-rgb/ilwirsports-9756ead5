@@ -125,7 +125,7 @@ export function PremiumSkeleton({ className = "" }: { className?: string }) {
 
 export function FivePillarsFooter() {
   return (
-    <p className="mt-8 mb-2 text-center text-[10px] font-bold uppercase tracking-[0.22em] text-mist/40">
+    <p className="mt-8 mb-2 text-center text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
       Iman · Leadership · Workrate · Ikhlas · Respect
     </p>
   );

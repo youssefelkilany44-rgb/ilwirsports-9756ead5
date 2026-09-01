@@ -47,7 +47,7 @@ export const Route = createFileRoute("/admin/venue-coverage-reports")({
 function statusClass(s: string) {
   switch (s) {
     case "completed":
-      return "bg-emerald-500/10 text-emerald-200 border-emerald-400/30";
+      return "bg-emerald-500/10 text-muted-foreground border-emerald-400/30";
     case "running":
       return "bg-blue-500/10 text-blue-200 border-blue-400/30";
     case "queued":

@@ -77,7 +77,7 @@ function Inner({ orderId }: { orderId: string }) {
           {open && (
             <div className="mt-1 max-h-40 overflow-auto rounded-md border border-gold/20 bg-black/40 p-2 font-mono text-[10px] text-mist">
               {events.length === 0 ? (
-                <div className="text-mist/60">No events recorded.</div>
+                <div className="text-mist">No events recorded.</div>
               ) : (
                 events.map((e) => (
                   <div key={e.id} className="border-b border-gold/10 py-1 last:border-0">

@@ -181,7 +181,7 @@ function GuestCheckoutPage() {
               <div className="min-w-0 flex-1 truncate">
                 {l.title ?? "Item"}
                 {l.variant_label ? ` · ${l.variant_label}` : ""}
-                <span className="ml-2 text-[11px] text-pearl/40">{l.variant_id.slice(0, 8)}</span>
+                <span className="ml-2 text-[11px] text-pearl">{l.variant_id.slice(0, 8)}</span>
               </div>
               <div className="flex items-center gap-1">
                 <button

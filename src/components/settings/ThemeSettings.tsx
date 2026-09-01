@@ -62,7 +62,7 @@ export function ThemeSettings() {
             >
               <Icon className={cn("h-3.5 w-3.5", active ? "text-emerald-glow" : "text-mist")} />
               <p className="mt-1 text-[11px] font-bold">{t(o.labelKey)}</p>
-              <p className="text-[10px] text-mist/70">{t(o.subKey)}</p>
+              <p className="text-[10px] text-mist">{t(o.subKey)}</p>
             </button>
           );
         })}

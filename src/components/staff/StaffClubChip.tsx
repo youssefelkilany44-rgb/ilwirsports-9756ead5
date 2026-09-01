@@ -110,7 +110,7 @@ function StaffClubChipInner({ clubId }: { clubId: string }) {
                     Suspended
                   </span>
                 )}
-                {!c.featured && !c.suspended && <span className="text-mist/60">active</span>}
+                {!c.featured && !c.suspended && <span className="text-mist">active</span>}
               </span>
             }
           />
@@ -157,7 +157,7 @@ function StaffClubChipInner({ clubId }: { clubId: string }) {
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Reason (required)"
-                className="min-w-0 flex-1 rounded-md border border-gold/30 bg-black/40 px-2 py-1 text-[12px] text-pearl placeholder:text-mist/40"
+                className="min-w-0 flex-1 rounded-md border border-gold/30 bg-black/40 px-2 py-1 text-[12px] text-pearl placeholder:text-mist"
               />
               <button
                 type="button"
@@ -188,14 +188,14 @@ function StaffClubChipInner({ clubId }: { clubId: string }) {
                 value={newOwnerId}
                 onChange={(e) => setNewOwnerId(e.target.value)}
                 placeholder="New owner user id (UUID)"
-                className="min-w-0 flex-[2] rounded-md border border-gold/30 bg-black/40 px-2 py-1 text-[12px] text-pearl placeholder:text-mist/40"
+                className="min-w-0 flex-[2] rounded-md border border-gold/30 bg-black/40 px-2 py-1 text-[12px] text-pearl placeholder:text-mist"
               />
               <input
                 type="text"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Reason"
-                className="min-w-0 flex-1 rounded-md border border-gold/30 bg-black/40 px-2 py-1 text-[12px] text-pearl placeholder:text-mist/40"
+                className="min-w-0 flex-1 rounded-md border border-gold/30 bg-black/40 px-2 py-1 text-[12px] text-pearl placeholder:text-mist"
               />
               <button
                 type="button"

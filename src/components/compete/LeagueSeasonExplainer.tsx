@@ -116,7 +116,7 @@ export function LeagueSeasonExplainer() {
                 >
                   <Icon className="size-4" aria-hidden />
                 </span>
-                <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-mist/70">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-mist">
                   {step.eyebrow}
                 </span>
               </div>
@@ -161,7 +161,7 @@ function LadderRail({ active, reduce }: { active: number; reduce: boolean }) {
   const pct = [18, 58, 100][active] ?? 18;
   return (
     <div className="mt-4">
-      <div className="mb-1 flex items-center justify-between text-[9px] font-semibold uppercase tracking-[0.18em] text-mist/60">
+      <div className="mb-1 flex items-center justify-between text-[9px] font-semibold uppercase tracking-[0.18em] text-mist">
         <span>Bronze</span>
         <span>Silver</span>
         <span>Gold division</span>

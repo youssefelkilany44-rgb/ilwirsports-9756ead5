@@ -101,15 +101,15 @@ function DeepLinkTester() {
       <header className="flex items-center gap-3">
         <Link
           to={"/admin/notifications" as never}
-          className="text-emerald-200/60 hover:text-emerald-200"
+          className="text-muted-foreground hover:text-muted-foreground"
         >
           <ChevronLeft className="h-5 w-5" />
         </Link>
         <div>
-          <h1 className="font-display text-2xl font-black text-emerald-50">
+          <h1 className="font-display text-2xl font-black text-foreground">
             Deep-Link Testing Center
           </h1>
-          <p className="text-sm text-emerald-100/60">
+          <p className="text-sm text-foreground/60">
             Device:{" "}
             <span className="font-mono text-emerald-300">
               {installed === null ? "…" : installed ? "installed PWA / native" : "browser"}
@@ -121,14 +121,14 @@ function DeepLinkTester() {
       <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-card p-6">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-xs uppercase tracking-wider text-emerald-200/60">Target</p>
+            <p className="mb-1.5 text-xs uppercase tracking-wider text-muted-foreground">Target</p>
             <select
               value={type}
               onChange={(e) => {
                 setType(e.target.value as DeepLinkTargetType);
                 setId("");
               }}
-              className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50"
+              className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-foreground"
             >
               {ALL_DEEP_LINK_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -138,12 +138,12 @@ function DeepLinkTester() {
             </select>
           </div>
           <div>
-            <p className="mb-1.5 text-xs uppercase tracking-wider text-emerald-200/60">ID / slug</p>
+            <p className="mb-1.5 text-xs uppercase tracking-wider text-muted-foreground">ID / slug</p>
             {targets && targets.length > 0 ? (
               <select
                 value={id}
                 onChange={(e) => setId(e.target.value)}
-                className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50"
+                className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-foreground"
               >
                 <option value="">— pick one —</option>
                 {targets.map((t) => (
@@ -162,7 +162,7 @@ function DeepLinkTester() {
           </div>
         </div>
 
-        <p className="text-xs text-emerald-200/60">
+        <p className="text-xs text-muted-foreground">
           Resolves to: <code className="text-emerald-300">{resolved}</code>
         </p>
 
@@ -171,7 +171,7 @@ function DeepLinkTester() {
           value={token}
           onChange={(e) => setToken(e.target.value)}
           rows={3}
-          className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 font-mono text-[11px] text-emerald-100"
+          className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 font-mono text-[11px] text-foreground"
         />
 
         <button
@@ -185,10 +185,10 @@ function DeepLinkTester() {
       </section>
 
       <section className="rounded-2xl border border-emerald-500/15 bg-card p-6">
-        <h2 className="font-display text-lg font-bold text-emerald-50">Recent test events</h2>
+        <h2 className="font-display text-lg font-bold text-foreground">Recent test events</h2>
         <div className="mt-3 overflow-hidden rounded-xl border border-emerald-500/10">
           <table className="w-full text-left text-xs">
-            <thead className="bg-emerald-500/5 text-emerald-200/60">
+            <thead className="bg-emerald-500/5 text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">When</th>
                 <th className="px-3 py-2">Target</th>
@@ -197,7 +197,7 @@ function DeepLinkTester() {
                 <th className="px-3 py-2">Installed</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-emerald-500/10 text-emerald-100/80">
+            <tbody className="divide-y divide-emerald-500/10 text-foreground/80">
               {(events?.rows ?? []).map((row) => {
                 const r = row as {
                   id: string;
@@ -225,7 +225,7 @@ function DeepLinkTester() {
               })}
               {(!events || events.rows.length === 0) && (
                 <tr>
-                  <td colSpan={5} className="px-3 py-4 text-center text-emerald-200/40">
+                  <td colSpan={5} className="px-3 py-4 text-center text-muted-foreground">
                     No events yet — send a test push.
                   </td>
                 </tr>

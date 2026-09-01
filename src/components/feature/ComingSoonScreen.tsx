@@ -56,7 +56,7 @@ export function ComingSoonScreen({ flag }: { flag: FeatureFlag }) {
           </motion.div>
         </motion.div>
 
-        <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.32em] text-mist/70">
+        <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.32em] text-mist">
           {c.eyebrow}
         </p>
         <h1 className="font-display text-3xl font-bold leading-tight text-pearl">{title}</h1>
@@ -73,7 +73,7 @@ export function ComingSoonScreen({ flag }: { flag: FeatureFlag }) {
         </div>
 
         {/* Subtle live dot */}
-        <div className="mt-8 inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-mist/50">
+        <div className="mt-8 inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-mist">
           <span className="relative flex h-1.5 w-1.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--tab-accent)] opacity-60" />
             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--tab-accent)]" />

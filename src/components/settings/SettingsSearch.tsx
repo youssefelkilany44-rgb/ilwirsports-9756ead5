@@ -247,7 +247,7 @@ export function SettingsSearch() {
           {results.length === 0 ? (
             <div className="px-5 py-6 text-center">
               <p className="text-sm text-mist">No matching settings</p>
-              <p className="mt-1 text-[11px] text-mist/70">
+              <p className="mt-1 text-[11px] text-mist">
                 Try "password", "ramadan", "notifications"…
               </p>
             </div>

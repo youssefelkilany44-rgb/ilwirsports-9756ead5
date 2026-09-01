@@ -687,7 +687,7 @@ function NewSessionPage() {
                     isInvalidPast && "border-amber-400/60 bg-amber-400/15 text-amber-300",
                     isCurrent &&
                       "border-emerald-glow bg-background text-emerald-glow shadow-[0_0_0_3px_rgba(16,185,129,0.18),0_0_18px_-4px_rgba(16,185,129,0.65)] scale-110",
-                    isUpcoming && "border-border/70 bg-card/60 text-mist/70",
+                    isUpcoming && "border-border/70 bg-card/60 text-mist",
                   )}
                   aria-label={`${label} — ${
                     isComplete
@@ -713,7 +713,7 @@ function NewSessionPage() {
                     isCurrent && "text-emerald-glow",
                     isComplete && "text-pearl",
                     isInvalidPast && "text-amber-300",
-                    isUpcoming && "text-mist/60",
+                    isUpcoming && "text-mist",
                   )}
                 >
                   {label}
@@ -1757,7 +1757,7 @@ function Field({
     <label className="block">
       <div className="mb-1.5 flex items-baseline justify-between">
         <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">{label}</span>
-        {hint && !error && <span className="text-[10px] text-mist/70">{hint}</span>}
+        {hint && !error && <span className="text-[10px] text-mist">{hint}</span>}
       </div>
       {children}
       {error && (
@@ -2092,7 +2092,7 @@ function QrRejectionCard({
       </div>
       <ul className="space-y-1.5 pl-10">
         {meta.tips.map((tip, i) => (
-          <li key={i} className="flex items-start gap-2 text-[11px] text-mist/70">
+          <li key={i} className="flex items-start gap-2 text-[11px] text-mist">
             <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-red-400/60" />
             {tip}
           </li>

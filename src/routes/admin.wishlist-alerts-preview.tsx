@@ -112,10 +112,10 @@ function WishlistAlertsPreviewPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-background text-emerald-50">
-      <header className="border-b border-emerald-900/30 px-6 py-5">
+    <div className="min-h-dvh bg-background text-foreground">
+      <header className="border-b border-border px-6 py-5">
         <h1 className="text-xl font-semibold">Wishlist Alerts Preview</h1>
-        <p className="mt-1 text-sm text-emerald-200/70">
+        <p className="mt-1 text-sm text-muted-foreground">
           Render and resend sample stock/price alert emails. Every rendered product link is
           validated to use <code>/product/{`{slug}`}</code>.
         </p>
@@ -123,30 +123,30 @@ function WishlistAlertsPreviewPage() {
 
       <section className="grid gap-4 px-6 py-6 md:grid-cols-3">
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-emerald-200/70">Product slug</span>
+          <span className="text-muted-foreground">Product slug</span>
           <input
             value={slug}
             onChange={(e) => setSlug(e.target.value)}
-            className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm"
+            className="rounded-md border border-border bg-card px-3 py-2 text-sm"
             placeholder="sample-product"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-emerald-200/70">Product title</span>
+          <span className="text-muted-foreground">Product title</span>
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm"
+            className="rounded-md border border-border bg-card px-3 py-2 text-sm"
             placeholder="Sample product"
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-emerald-200/70">Recipient (for resend)</span>
+          <span className="text-muted-foreground">Recipient (for resend)</span>
           <input
             type="email"
             value={recipient}
             onChange={(e) => setRecipient(e.target.value)}
-            className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm"
+            className="rounded-md border border-border bg-card px-3 py-2 text-sm"
             placeholder="you@example.com"
           />
         </label>
@@ -167,13 +167,13 @@ function WishlistAlertsPreviewPage() {
         {KINDS.map(({ value, label }) => {
           const preview = previews[value];
           return (
-            <article key={value} className="rounded-2xl border border-emerald-900/30 bg-black/30">
-              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-900/30 px-4 py-3">
+            <article key={value} className="rounded-2xl border border-border bg-card">
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
                 <div>
                   <h2 className="text-base font-semibold">{label}</h2>
                   {preview && (
-                    <p className="mt-0.5 text-xs text-emerald-200/70">
-                      Subject: <span className="text-emerald-100">{preview.subject}</span>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Subject: <span className="text-foreground">{preview.subject}</span>
                       {" · "}
                       Link:{" "}
                       <a
@@ -192,7 +192,7 @@ function WishlistAlertsPreviewPage() {
                     type="button"
                     onClick={() => loadPreview(value)}
                     disabled={busy !== null}
-                    className="rounded-md border border-emerald-500/40 px-3 py-1.5 text-xs font-medium text-emerald-100 disabled:opacity-60"
+                    className="rounded-md border border-emerald-500/40 px-3 py-1.5 text-xs font-medium text-foreground disabled:opacity-60"
                   >
                     {busy === value ? "Working…" : "Render"}
                   </button>
@@ -211,10 +211,10 @@ function WishlistAlertsPreviewPage() {
                   <iframe
                     title={`${label} preview`}
                     srcDoc={preview.html}
-                    className="h-[520px] w-full rounded-md border border-emerald-900/30 bg-white"
+                    className="h-[520px] w-full rounded-md border border-border bg-white"
                   />
                 ) : (
-                  <p className="text-sm text-emerald-200/60">Click Render to load a preview.</p>
+                  <p className="text-sm text-muted-foreground">Click Render to load a preview.</p>
                 )}
               </div>
             </article>
@@ -222,23 +222,23 @@ function WishlistAlertsPreviewPage() {
         })}
       </div>
 
-      <section className="border-t border-emerald-900/30 px-6 py-6">
+      <section className="border-t border-border px-6 py-6">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-base font-semibold">Blocked sends (invalid product URL)</h2>
           <button
             type="button"
             onClick={() => void refreshLogs()}
-            className="rounded-md border border-emerald-500/40 px-3 py-1 text-xs text-emerald-100"
+            className="rounded-md border border-emerald-500/40 px-3 py-1 text-xs text-foreground"
           >
             Refresh
           </button>
         </div>
         {blocks.length === 0 ? (
-          <p className="text-sm text-emerald-200/60">No blocked sends. ✅</p>
+          <p className="text-sm text-muted-foreground">No blocked sends. ✅</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-emerald-900/30">
+          <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-left text-xs">
-              <thead className="bg-black/40 text-emerald-200/70">
+              <thead className="bg-card text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2">When</th>
                   <th className="px-3 py-2">Template</th>
@@ -265,14 +265,14 @@ function WishlistAlertsPreviewPage() {
         )}
       </section>
 
-      <section className="border-t border-emerald-900/30 px-6 py-6">
+      <section className="border-t border-border px-6 py-6">
         <h2 className="mb-3 text-base font-semibold">Preview / resend audit trail</h2>
         {audit.length === 0 ? (
-          <p className="text-sm text-emerald-200/60">No audit entries yet.</p>
+          <p className="text-sm text-muted-foreground">No audit entries yet.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-emerald-900/30">
+          <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-left text-xs">
-              <thead className="bg-black/40 text-emerald-200/70">
+              <thead className="bg-card text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2">When</th>
                   <th className="px-3 py-2">Action</th>
@@ -314,7 +314,7 @@ function WishlistAlertsPreviewPage() {
                         {a.result}
                       </span>
                       {a.reason ? (
-                        <span className="ml-1 text-emerald-200/60">({a.reason})</span>
+                        <span className="ml-1 text-muted-foreground">({a.reason})</span>
                       ) : null}
                     </td>
                   </tr>

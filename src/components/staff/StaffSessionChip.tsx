@@ -91,7 +91,7 @@ function StaffSessionChipInner({ sessionId }: { sessionId: string }) {
               <span className="inline-flex items-center gap-1">
                 {data.host?.display_name ?? data.host?.username ?? "—"}
                 {(data.host as any)?.is_verified ? <VerifiedTick size="xs" /> : null}
-                <span className="ml-2 text-mist/60">({data.hostTier})</span>
+                <span className="ml-2 text-mist">({data.hostTier})</span>
               </span>
             }
           />
@@ -124,7 +124,7 @@ function StaffSessionChipInner({ sessionId }: { sessionId: string }) {
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Reason (required)"
-                className="min-w-0 flex-1 rounded-md border border-gold/30 bg-black/40 px-2 py-1 text-[12px] text-pearl placeholder:text-mist/40"
+                className="min-w-0 flex-1 rounded-md border border-gold/30 bg-black/40 px-2 py-1 text-[12px] text-pearl placeholder:text-mist"
               />
               <button
                 type="button"
@@ -151,7 +151,7 @@ function StaffSessionChipInner({ sessionId }: { sessionId: string }) {
     >
       {data.roster.length > 0 && (
         <div className="mt-2 border-t border-gold/15 pt-2">
-          <div className="mb-1 text-[10px] uppercase tracking-wider text-mist/60">
+          <div className="mb-1 text-[10px] uppercase tracking-wider text-mist">
             Roster ({data.roster.length})
           </div>
           <ul className="grid gap-1">
@@ -165,7 +165,7 @@ function StaffSessionChipInner({ sessionId }: { sessionId: string }) {
                   {(r as any).isVerified ? (
                     <VerifiedTick size="xs" className="ml-0.5 inline-block align-[-2px]" />
                   ) : null}
-                  {r.username && <span className="ml-1 text-mist/50">@{r.username}</span>}
+                  {r.username && <span className="ml-1 text-mist">@{r.username}</span>}
                 </span>
                 <button
                   type="button"

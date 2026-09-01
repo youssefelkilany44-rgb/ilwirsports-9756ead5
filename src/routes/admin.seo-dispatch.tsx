@@ -184,7 +184,7 @@ function SeoDispatchPage() {
         </Button>
       </header>
 
-      <section className="rounded-xl border border-gold/20 bg-black/60 p-4 shadow-lg">
+      <section className="rounded-xl border border-gold/20 bg-card p-4 shadow-lg">
         <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-gold mb-2">
           Secrets &amp; Workflow
         </h2>
@@ -227,7 +227,7 @@ function SeoDispatchPage() {
 
       <section
         data-testid="dispatch-section"
-        className="rounded-xl border border-emerald-500/20 bg-black/60 p-4 shadow-lg space-y-3"
+        className="rounded-xl border border-emerald-500/20 bg-card p-4 shadow-lg space-y-3"
       >
         <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-emerald-400">
           Test dispatch
@@ -261,7 +261,7 @@ function SeoDispatchPage() {
                   {s.type === "choice" && s.options ? (
                     <select
                       data-testid={`input-${s.name}`}
-                      className="w-full rounded border border-white/10 bg-black/60 p-2 text-sm text-pearl"
+                      className="w-full rounded border border-white/10 bg-card p-2 text-sm text-pearl"
                       value={values[s.name] ?? ""}
                       onChange={(e) => setValues((v) => ({ ...v, [s.name]: e.target.value }))}
                     >
@@ -306,7 +306,7 @@ function SeoDispatchPage() {
           <div
             data-testid="dispatch-result"
             data-ok={result.ok ? "true" : "false"}
-            className="rounded-lg border border-white/10 bg-black/40 p-3 text-xs"
+            className="rounded-lg border border-white/10 bg-card p-3 text-xs"
           >
             {result.ok ? (
               <div data-testid="dispatch-success" className="text-emerald-400 font-medium">
@@ -345,7 +345,7 @@ function SeoDispatchPage() {
             {showDebug && (
               <pre
                 data-testid="debug-json"
-                className="mt-2 overflow-auto rounded bg-black/60 p-2 text-[10px] text-mist"
+                className="mt-2 overflow-auto rounded bg-card p-2 text-[10px] text-mist"
               >
                 {JSON.stringify(result, null, 2)}
               </pre>

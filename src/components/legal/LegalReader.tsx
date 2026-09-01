@@ -201,7 +201,7 @@ export function LegalReader({
             <p className="mt-4 text-[10px] uppercase tracking-[0.3em] text-mist">
               Official Sponsors · {COMPANY.sponsors.join(" · ")}
             </p>
-            <p className="mt-3 text-[10px] uppercase tracking-[0.3em] text-mist/70">
+            <p className="mt-3 text-[10px] uppercase tracking-[0.3em] text-mist">
               {COMPANY.copyright}
             </p>
           </div>

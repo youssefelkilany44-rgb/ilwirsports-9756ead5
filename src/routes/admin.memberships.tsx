@@ -260,7 +260,7 @@ function AdminMembershipsRoute() {
                       const eff = r.effective_status ?? r.status;
                       const cls =
                         eff === "active"
-                          ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-200"
+                          ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-muted-foreground"
                           : eff === "past_due"
                             ? "rounded-full bg-rose-500/15 px-2 py-0.5 text-xs text-rose-200"
                             : eff === "cancelled"

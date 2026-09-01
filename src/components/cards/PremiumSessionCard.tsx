@@ -674,9 +674,9 @@ function PremiumSessionCardImpl({
                 <Clock className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
                 {fmtTime(s.start_at)}
                 {s.end_at ? ` – ${fmtTime(s.end_at)}` : ""}
-                <span className="ml-1 text-[10px] text-mist/60">{formatTimeZone(s.start_at)}</span>
+                <span className="ml-1 text-[10px] text-mist">{formatTimeZone(s.start_at)}</span>
               </span>
-              <span className="text-[10px] uppercase tracking-[0.2em] text-mist/70">
+              <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
                 {relativeStart(s.start_at)}
               </span>
             </p>
@@ -731,12 +731,12 @@ function PremiumSessionCardImpl({
               <span
                 className={cn(
                   "min-w-0 line-clamp-2 break-words font-medium",
-                  hasAnyLocation ? "text-pearl/90" : "italic text-mist/70",
+                  hasAnyLocation ? "text-pearl/90" : "italic text-mist",
                 )}
               >
                 {venueName}
                 {secondaryLocation ? (
-                  <span className="text-mist/70"> · {secondaryLocation}</span>
+                  <span className="text-mist"> · {secondaryLocation}</span>
                 ) : null}
               </span>
               {s.venue_badge ? (
@@ -837,7 +837,7 @@ function PremiumSessionCardImpl({
               <span className="inline-flex items-center gap-1.5 text-mist">
                 <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
                 <span className="inline-block h-3 w-10 animate-pulse rounded bg-muted" />
-                <span className="text-mist/70">/ {hasCapacity ? total : "—"} joined</span>
+                <span className="text-mist">/ {hasCapacity ? total : "—"} joined</span>
               </span>
             ) : capError && liveCount === null ? (
               <span
@@ -870,7 +870,7 @@ function PremiumSessionCardImpl({
               >
                 <Users className="h-3 w-3" style={{ color: "var(--card-glow)" }} />
                 <span className="font-semibold text-pearl">{taken}</span>
-                <span className="text-mist/70">
+                <span className="text-mist">
                   {t("sessions.card.joinedCount", { total: hasCapacity ? total : "∞" })}
                   {oversold && <span className="ml-1 text-gold">(+{rawTaken - total})</span>}
                 </span>
@@ -885,7 +885,7 @@ function PremiumSessionCardImpl({
                         ? t("sessions.card.reconnect")
                         : t("sessions.card.refresh")
                   }
-                  className="ml-1 grid h-5 w-5 place-items-center rounded-full text-mist/60 hover:bg-muted hover:text-pearl"
+                  className="ml-1 grid h-5 w-5 place-items-center rounded-full text-mist hover:bg-muted hover:text-pearl"
                 >
                   <RefreshCw
                     className={cn("h-2.5 w-2.5", subStatus === "joining" && "animate-spin")}

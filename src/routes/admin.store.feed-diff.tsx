@@ -56,7 +56,7 @@ function FeedDiffPage() {
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl text-pearl">Feed vs Storefront</h1>
-          <p className="mt-1 text-sm text-emerald-200/70">
+          <p className="mt-1 text-sm text-muted-foreground">
             Side-by-side view of every product row shipping to Google Merchant, Meta Catalog, and
             TikTok Shop — with mismatches vs the live storefront highlighted.
           </p>
@@ -64,14 +64,14 @@ function FeedDiffPage() {
         <button
           onClick={() => refetch()}
           disabled={isFetching}
-          className="rounded-full bg-emerald-500/15 px-4 py-1.5 text-sm text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25 disabled:opacity-50"
+          className="rounded-full bg-emerald-500/15 px-4 py-1.5 text-sm text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25 disabled:opacity-50"
         >
           {isFetching ? "Refreshing…" : "Refresh"}
         </button>
       </header>
 
       {isLoading && (
-        <div className="flex items-center gap-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-6 text-emerald-200/80">
+        <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-6 text-muted-foreground/80">
           <Loader2 className="h-4 w-4 animate-spin" />
           Loading the live feed rows…
         </div>
@@ -98,13 +98,13 @@ function FeedDiffPage() {
 
       {data && data.rows.length > 0 && (
         <>
-          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-2 text-[11px]">
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2 text-[11px]">
             <span className="text-emerald-300/70">Show:</span>
             {(["all", "mismatches", "errors"] as const).map((m) => (
               <button
                 key={m}
                 onClick={() => setMode(m)}
-                className={`rounded-full px-2.5 py-1 ring-1 ${mode === m ? "bg-emerald-500/25 text-emerald-50 ring-emerald-400/40" : "bg-black/40 text-emerald-200/70 ring-emerald-900/40 hover:bg-emerald-500/10"}`}
+                className={`rounded-full px-2.5 py-1 ring-1 ${mode === m ? "bg-emerald-500/25 text-foreground ring-emerald-400/40" : "bg-card text-muted-foreground ring-emerald-900/40 hover:bg-emerald-500/10"}`}
               >
                 {m === "all" ? "All rows" : m === "mismatches" ? "Mismatches only" : "Errors only"}
               </button>
@@ -114,12 +114,12 @@ function FeedDiffPage() {
               <button
                 key={f}
                 onClick={() => setField(f)}
-                className={`rounded-full px-2.5 py-1 ring-1 ${field === f ? "bg-emerald-500/25 text-emerald-50 ring-emerald-400/40" : "bg-black/40 text-emerald-200/70 ring-emerald-900/40 hover:bg-emerald-500/10"}`}
+                className={`rounded-full px-2.5 py-1 ring-1 ${field === f ? "bg-emerald-500/25 text-foreground ring-emerald-400/40" : "bg-card text-muted-foreground ring-emerald-900/40 hover:bg-emerald-500/10"}`}
               >
                 {f === "all" ? "Any" : f[0].toUpperCase() + f.slice(1)}
               </button>
             ))}
-            <label className="ml-3 inline-flex items-center gap-1.5 text-emerald-200/80">
+            <label className="ml-3 inline-flex items-center gap-1.5 text-muted-foreground/80">
               <input
                 type="checkbox"
                 checked={groupByChannel}
@@ -134,7 +134,7 @@ function FeedDiffPage() {
           </div>
 
           {filteredRows.length === 0 && (
-            <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4 text-sm text-emerald-200/70">
+            <div className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
               Nothing matches these filters. Try switching back to <b>All rows</b>.
             </div>
           )}
@@ -153,7 +153,7 @@ function FeedDiffPage() {
                 );
                 return (
                   <section key={channel}>
-                    <h2 className="mb-2 font-display text-sm text-emerald-100">
+                    <h2 className="mb-2 font-display text-sm text-foreground">
                       {label} · {rowsForChannel.length} row(s)
                     </h2>
                     <div className="space-y-3">
@@ -176,11 +176,11 @@ function FeedDiffPage() {
       )}
 
       {data && data.skipped.length > 0 && (
-        <details className="mt-4 rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
-          <summary className="cursor-pointer text-xs text-emerald-200/80">
+        <details className="mt-4 rounded-2xl border border-border bg-card p-3">
+          <summary className="cursor-pointer text-xs text-muted-foreground/80">
             {data.skipped.length} product(s) skipped from feeds — click to audit reasons
           </summary>
-          <ul className="mt-2 space-y-1 text-[11px] text-emerald-200/70">
+          <ul className="mt-2 space-y-1 text-[11px] text-muted-foreground">
             {data.skipped.map((s) => (
               <li key={s.id}>
                 <b>{s.title ?? s.slug ?? s.id}</b> — {s.reason}
@@ -195,9 +195,9 @@ function FeedDiffPage() {
 
 function Col({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl bg-black/40 p-2 ring-1 ring-emerald-900/40">
+    <div className="rounded-xl bg-card p-2 ring-1 ring-emerald-900/40">
       <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-300/70">{label}</div>
-      <div className="space-y-0.5 text-emerald-50/90">{children}</div>
+      <div className="space-y-0.5 text-foreground/90">{children}</div>
     </div>
   );
 }
@@ -231,7 +231,7 @@ function RowCard({ r, onlyChannel }: { r: any; onlyChannel?: "google" | "meta" |
       className={`rounded-2xl border p-3 ${
         r.warnings.length
           ? "border-amber-500/40 bg-amber-500/5"
-          : "border-emerald-900/40 bg-black/30"
+          : "border-border bg-card"
       }`}
     >
       <div className="mb-2 flex items-center justify-between gap-2">

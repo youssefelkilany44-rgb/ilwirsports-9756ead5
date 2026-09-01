@@ -50,7 +50,7 @@ export function SystemRow({ body, createdAt }: { body: string | null; createdAt?
         )}
         {stamp && (
           <p
-            className="mt-1.5 text-[10px] uppercase tracking-[0.18em] text-mist/70"
+            className="mt-1.5 text-[10px] uppercase tracking-[0.18em] text-mist"
             title={createdAt ?? undefined}
           >
             {stamp}

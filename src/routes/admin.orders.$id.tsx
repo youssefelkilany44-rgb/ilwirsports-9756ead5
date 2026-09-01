@@ -145,7 +145,7 @@ function OrderDetailPage() {
     onError: (e: any) => toast.error(e?.message ?? "Could not update payment"),
   });
 
-  if (isLoading) return <p className="p-10 text-emerald-200/50">Loading…</p>;
+  if (isLoading) return <p className="p-10 text-muted-foreground">Loading…</p>;
   const d = data as any;
   if (!d?.order) return <p className="p-10 text-rose-300">Order not found</p>;
 
@@ -159,7 +159,7 @@ function OrderDetailPage() {
         <div className="mb-6 flex items-center gap-3">
           <Link
             to="/admin/orders"
-            className="inline-flex items-center gap-1 text-emerald-200/60 hover:text-emerald-100"
+            className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
             <span className="text-xs">Orders</span>
@@ -168,7 +168,7 @@ function OrderDetailPage() {
 
         <div className="flex items-center gap-3">
           <Package className="h-6 w-6 text-emerald-300" />
-          <h1 className="font-display text-2xl font-bold text-emerald-50">
+          <h1 className="font-display text-2xl font-bold text-foreground">
             Order #{o.id.slice(0, 8).toUpperCase()}
           </h1>
           <span
@@ -177,7 +177,7 @@ function OrderDetailPage() {
             {status}
           </span>
         </div>
-        <p className="mt-1 text-xs text-emerald-200/40">
+        <p className="mt-1 text-xs text-muted-foreground">
           {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
         </p>
 
@@ -197,7 +197,7 @@ function OrderDetailPage() {
           <Link
             to="/admin/orders/$id/slip"
             params={{ id: o.id }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
           >
             <Printer className="h-3.5 w-3.5" />
             Packing slip
@@ -210,13 +210,13 @@ function OrderDetailPage() {
                 href={shipment.trackingUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
               >
                 <Truck className="h-3.5 w-3.5" />
                 {shipment.label}
               </a>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/5 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-200/70 ring-1 ring-emerald-900/40">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/5 px-3 py-1.5 text-[10px] uppercase tracking-widest text-muted-foreground ring-1 ring-emerald-900/40">
                 <Truck className="h-3.5 w-3.5" />
                 {shipment.label}
               </span>
@@ -252,13 +252,13 @@ function OrderDetailPage() {
 
         {/* Customer */}
         <Section icon={<User className="h-4 w-4" />} title="Customer">
-          <div className="space-y-1 text-sm text-emerald-100/80">
+          <div className="space-y-1 text-sm text-foreground/80">
             <p>{o.shipping_name}</p>
-            <p className="text-emerald-200/50">{o.shipping_phone}</p>
+            <p className="text-muted-foreground">{o.shipping_phone}</p>
             {o.guest_email && (
-              <p className="text-emerald-200/50">{o.guest_email} (guest)</p>
+              <p className="text-muted-foreground">{o.guest_email} (guest)</p>
             )}
-            <p className="text-xs text-emerald-200/40">
+            <p className="text-xs text-muted-foreground">
               {[o.shipping_address, o.shipping_city, o.shipping_postcode, o.shipping_country]
                 .filter(Boolean)
                 .join(", ")}
@@ -268,7 +268,7 @@ function OrderDetailPage() {
                 <Link
                   to="/dm/$userId"
                   params={{ userId: o.user_id }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
                 >
                   <MessageSquare className="h-3.5 w-3.5" />
                   In-app message
@@ -277,7 +277,7 @@ function OrderDetailPage() {
               {mailtoLink(o.guest_email, o.id) && (
                 <a
                   href={mailtoLink(o.guest_email, o.id) as string}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
                 >
                   <Mail className="h-3.5 w-3.5" />
                   Email customer
@@ -293,7 +293,7 @@ function OrderDetailPage() {
             {(o.order_items ?? []).map((it: any) => (
               <li
                 key={it.id}
-                className="flex items-center justify-between rounded-lg bg-emerald-500/5 p-3 text-sm text-emerald-100/80"
+                className="flex items-center justify-between rounded-lg bg-emerald-500/5 p-3 text-sm text-foreground/80"
               >
                 <span>
                   {it.quantity}× {it.product_title}
@@ -303,7 +303,7 @@ function OrderDetailPage() {
               </li>
             ))}
           </ul>
-          <div className="mt-3 space-y-1 text-xs text-emerald-200/50">
+          <div className="mt-3 space-y-1 text-xs text-muted-foreground">
             <div className="flex justify-between">
               <span>Subtotal</span>
               <span>{money(o.subtotal_cents, o.currency)}</span>
@@ -324,7 +324,7 @@ function OrderDetailPage() {
                 <span>-{money(o.reward_amount_cents, o.currency)}</span>
               </div>
             )}
-            <div className="flex justify-between border-t border-emerald-900/30 pt-1 text-sm text-emerald-100">
+            <div className="flex justify-between border-t border-border pt-1 text-sm text-foreground">
               <span className="font-display">Total</span>
               <span className="font-display">{money(o.total_cents, o.currency)}</span>
             </div>
@@ -334,19 +334,19 @@ function OrderDetailPage() {
         {/* Payment */}
         <Section icon={<CreditCard className="h-4 w-4" />} title="Payment">
           {payments.length === 0 ? (
-            <p className="text-xs text-emerald-200/50">No payments recorded.</p>
+            <p className="text-xs text-muted-foreground">No payments recorded.</p>
           ) : (
             <ul className="space-y-2">
               {payments.map((p: any) => (
                 <li
                   key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-emerald-500/5 p-3 text-xs text-emerald-100/80"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-emerald-500/5 p-3 text-xs text-foreground/80"
                 >
                   <div>
-                    <p className="font-display tracking-widest text-emerald-200">
+                    <p className="font-display tracking-widest text-muted-foreground">
                       {p.provider} · {money(p.amount_cents, p.currency)}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-emerald-200/40">
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
                       {(p.provider === "duitnow" && p.receipt_url ? "receipt attached" : p.provider_ref) ??
                         "no ref"}{" "}
                       · {new Date(p.created_at).toLocaleString()}
@@ -357,7 +357,7 @@ function OrderDetailPage() {
                         target="_blank"
                         rel="noreferrer"
                         aria-label="Open full DuitNow receipt"
-                        className="group mt-2 inline-flex items-center gap-2 rounded-lg border border-emerald-900/40 bg-black/40 p-1.5 ring-1 ring-emerald-900/40 hover:ring-emerald-400/40"
+                        className="group mt-2 inline-flex items-center gap-2 rounded-lg border border-border bg-card p-1.5 ring-1 ring-emerald-900/40 hover:ring-emerald-400/40"
                       >
                         <img
                           src={p.receipt_url}
@@ -365,7 +365,7 @@ function OrderDetailPage() {
                           loading="lazy"
                           className="h-16 w-16 rounded-md object-cover"
                         />
-                        <span className="inline-flex items-center gap-1 pr-2 text-[10px] uppercase tracking-widest text-emerald-200/70 group-hover:text-emerald-100">
+                        <span className="inline-flex items-center gap-1 pr-2 text-[10px] uppercase tracking-widest text-muted-foreground group-hover:text-foreground">
                           <ExternalLink className="h-3 w-3" />
                           View proof
                         </span>
@@ -402,7 +402,7 @@ function OrderDetailPage() {
                         })
                       }
                       disabled={paymentMut.isPending}
-                      className="rounded-lg border border-emerald-900/40 bg-black/60 px-2 py-1 text-xs text-emerald-50"
+                      className="rounded-lg border border-border bg-card px-2 py-1 text-xs text-foreground"
                     >
                       {PAYMENT_STATUSES.map((s) => (
                         <option key={s} value={s}>
@@ -411,14 +411,14 @@ function OrderDetailPage() {
                       ))}
                     </select>
                     <label
-                      className="inline-flex items-center gap-1.5 text-[11px] text-emerald-200/70"
+                      className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground"
                       title="Return this order's units to sellable stock. Leave off if the goods have not physically come back."
                     >
                       <input
                         type="checkbox"
                         checked={restockOnReverse}
                         onChange={(e) => setRestockOnReverse(e.target.checked)}
-                        className="h-3.5 w-3.5 rounded border-emerald-900/40 bg-black/60"
+                        className="h-3.5 w-3.5 rounded border-border bg-card"
                       />
                       Restock items on cancel / refund
                     </label>
@@ -454,8 +454,8 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mt-6 rounded-2xl border border-emerald-900/40 bg-black/40 p-5">
-      <div className="mb-3 flex items-center gap-2 text-emerald-200/70">
+    <div className="mt-6 rounded-2xl border border-border bg-card p-5">
+      <div className="mb-3 flex items-center gap-2 text-muted-foreground">
         {icon}
         <h2 className="font-display text-xs uppercase tracking-widest">{title}</h2>
       </div>
@@ -477,11 +477,11 @@ function TimelineEntry({
     <div className="flex items-start gap-3 text-xs">
       <div className="mt-1 h-2 w-2 flex-shrink-0 rounded-full bg-emerald-500/60" />
       <div>
-        <p className="text-emerald-100/80">
+        <p className="text-foreground/80">
           {status}
           {tracking ? ` — Tracking: ${tracking}` : ""}
         </p>
-        <p className="text-[11px] text-emerald-200/40">{new Date(at).toLocaleString()}</p>
+        <p className="text-[11px] text-muted-foreground">{new Date(at).toLocaleString()}</p>
       </div>
     </div>
   );
@@ -529,7 +529,7 @@ function OrderActions({
               });
             }}
             disabled={pending}
-            className="flex-1 rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50"
+            className="flex-1 rounded-xl border border-border bg-card px-3 py-1.5 text-xs text-foreground"
           >
             <option value="">— no shipping method —</option>
             {rates.map((r: any) => (
@@ -548,8 +548,8 @@ function OrderActions({
           couriers publish no stable deep-link format, and a guessed one 404s
           for someone already anxious about their parcel. */}
       {(status === "packed" || status === "paid" || status === "shipped") && (
-        <div className="space-y-2 rounded-xl border border-emerald-900/40 bg-black/30 p-3">
-          <div className="flex items-center gap-2 text-emerald-200/70">
+        <div className="space-y-2 rounded-xl border border-border bg-card p-3">
+          <div className="flex items-center gap-2 text-muted-foreground">
             <Truck className="h-3.5 w-3.5 text-emerald-300" />
             <span className="font-display text-[10px] uppercase tracking-widest">Fulfilment</span>
           </div>
@@ -557,7 +557,7 @@ function OrderActions({
             <select
               value={carrier}
               onChange={(e) => setCarrier(e.target.value)}
-              className="rounded-lg border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50"
+              className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground"
             >
               <option value="">— courier —</option>
               {CARRIERS.map((c) => (
@@ -570,14 +570,14 @@ function OrderActions({
               value={trackingNumber}
               onChange={(e) => setTrackingNumber(e.target.value)}
               placeholder="Tracking number"
-              className="rounded-lg border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50 outline-none focus:border-emerald-500/50"
+              className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500/50"
             />
           </div>
           <input
             value={trackingUrl}
             onChange={(e) => setTrackingUrl(e.target.value)}
             placeholder="Tracking link (paste from the courier's site)"
-            className="w-full rounded-lg border border-emerald-900/40 bg-black/60 px-3 py-1.5 text-xs text-emerald-50 outline-none focus:border-emerald-500/50"
+            className="w-full rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500/50"
           />
           {shipmentDirty && (
             <button
@@ -593,7 +593,7 @@ function OrderActions({
                 })
               }
               disabled={pending}
-              className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-100 ring-1 ring-emerald-400/30 disabled:opacity-40"
+              className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-foreground ring-1 ring-emerald-400/30 disabled:opacity-40"
             >
               Save fulfilment
             </button>
@@ -668,7 +668,7 @@ function OrderActions({
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 placeholder="Reason (optional)"
-                className="w-full rounded-lg border border-red-500/30 bg-black/60 px-3 py-1.5 text-xs text-emerald-50 outline-none"
+                className="w-full rounded-lg border border-red-500/30 bg-card px-3 py-1.5 text-xs text-foreground outline-none"
               />
               <div className="flex gap-2">
                 <button
@@ -690,7 +690,7 @@ function OrderActions({
                     setShowCancel(false);
                     setCancelReason("");
                   }}
-                  className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-200 ring-1 ring-emerald-400/30"
+                  className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-muted-foreground ring-1 ring-emerald-400/30"
                 >
                   Keep Order
                 </button>
@@ -701,7 +701,7 @@ function OrderActions({
       )}
 
       {isTerminal && (
-        <p className="text-xs text-emerald-200/40">
+        <p className="text-xs text-muted-foreground">
           This order is {status}. No further actions available.
         </p>
       )}
@@ -726,7 +726,7 @@ function ActionBtn({
     green: "bg-green-500/20 text-green-200 ring-green-400/30 hover:bg-green-500/30",
     blue: "bg-blue-500/20 text-blue-200 ring-blue-400/30 hover:bg-blue-500/30",
     purple: "bg-purple-500/20 text-purple-200 ring-purple-400/30 hover:bg-purple-500/30",
-    emerald: "bg-emerald-500/20 text-emerald-200 ring-emerald-400/30 hover:bg-emerald-500/30",
+    emerald: "bg-emerald-500/20 text-muted-foreground ring-emerald-400/30 hover:bg-emerald-500/30",
     red: "bg-red-500/20 text-red-200 ring-red-400/30 hover:bg-red-500/30",
   };
   return (
@@ -760,15 +760,15 @@ function OrderNotes({
           onChange={(e) => setBody(e.target.value)}
           placeholder="Add a note…"
           rows={3}
-          className="w-full rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-2 text-xs text-emerald-50 outline-none focus:border-emerald-500/50"
+          className="w-full rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground outline-none focus:border-emerald-500/50"
         />
         <div className="flex items-center justify-between">
-          <label className="flex items-center gap-2 text-[11px] text-emerald-200/50">
+          <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
             <input
               type="checkbox"
               checked={isInternal}
               onChange={(e) => setIsInternal(e.target.checked)}
-              className="rounded border-emerald-900/40 bg-black/60"
+              className="rounded border-border bg-card"
             />
             Internal only
           </label>
@@ -780,7 +780,7 @@ function OrderNotes({
               }
             }}
             disabled={!body.trim() || pending}
-            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-emerald-100 ring-1 ring-emerald-400/30 disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-foreground ring-1 ring-emerald-400/30 disabled:opacity-40"
           >
             <Send className="h-3 w-3" />
             Add Note
@@ -789,17 +789,17 @@ function OrderNotes({
       </div>
 
       {notes.length === 0 ? (
-        <p className="text-xs text-emerald-200/50">No notes yet.</p>
+        <p className="text-xs text-muted-foreground">No notes yet.</p>
       ) : (
         <ul className="space-y-2">
           {notes.map((n: any) => (
             <li
               key={n.id}
-              className="rounded-lg bg-emerald-500/5 p-3 text-xs text-emerald-100/80"
+              className="rounded-lg bg-emerald-500/5 p-3 text-xs text-foreground/80"
             >
               <div className="flex items-center justify-between">
-                <span className="font-display text-emerald-200">{n.author_name}</span>
-                <span className="text-[10px] text-emerald-200/40">
+                <span className="font-display text-muted-foreground">{n.author_name}</span>
+                <span className="text-[10px] text-muted-foreground">
                   {new Date(n.created_at).toLocaleString()}
                   {n.is_internal && " · internal"}
                 </span>

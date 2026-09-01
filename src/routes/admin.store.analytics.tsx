@@ -142,14 +142,14 @@ function AnalyticsPage() {
         <div className="flex items-center gap-3">
           <LineChart className="h-6 w-6 text-emerald-300" />
           <div>
-            <h1 className="font-display text-2xl font-bold text-emerald-50">Store analytics</h1>
-            <p className="text-xs text-emerald-200/50">
+            <h1 className="font-display text-2xl font-bold text-foreground">Store analytics</h1>
+            <p className="text-xs text-muted-foreground">
               Live vs preview funnel · cart, checkout, payment outcomes per version
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 p-1">
+          <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1">
             {(["live", "preview"] as Mode[]).map((m) => (
               <button
                 key={m}
@@ -159,7 +159,7 @@ function AnalyticsPage() {
                     ? m === "live"
                       ? "bg-emerald-500 text-emerald-950"
                       : "bg-amber-500 text-amber-950"
-                    : "text-emerald-200/70 hover:text-emerald-50"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {m}
@@ -169,7 +169,7 @@ function AnalyticsPage() {
           <select
             value={versionId}
             onChange={(e) => setVersionId(e.target.value)}
-            className="rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1 text-xs text-emerald-100"
+            className="rounded-full border border-border bg-card px-3 py-1 text-xs text-foreground"
           >
             <option value="">All versions</option>
             {(data?.versions ?? []).map((v: any) => (
@@ -178,7 +178,7 @@ function AnalyticsPage() {
               </option>
             ))}
           </select>
-          <div className="flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 p-1">
+          <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1">
             {([7, 30, 90] as const).map((d) => (
               <button
                 key={d}
@@ -186,7 +186,7 @@ function AnalyticsPage() {
                 className={`rounded-full px-3 py-1 text-xs ${
                   days === d
                     ? "bg-emerald-500 text-emerald-950"
-                    : "text-emerald-200/70 hover:text-emerald-50"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {d}d
@@ -196,7 +196,7 @@ function AnalyticsPage() {
           <button
             onClick={exportCsv}
             disabled={!data || exporting}
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-100 hover:bg-emerald-500/20 disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs text-foreground hover:bg-emerald-500/20 disabled:opacity-40"
           >
             {exporting ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -208,7 +208,7 @@ function AnalyticsPage() {
         </div>
       </div>
 
-      {isLoading && <p className="text-sm text-emerald-200/50">Loading…</p>}
+      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
 
       {isError && (
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-rose-900/40 bg-rose-500/5 p-4 text-sm text-rose-100">
@@ -262,19 +262,19 @@ function AnalyticsPage() {
             </div>
           )}
 
-          <div className="mt-8 overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/30">
-            <div className="border-b border-emerald-900/40 px-5 py-3">
-              <h2 className="font-display text-sm font-semibold text-emerald-50">
+          <div className="mt-8 overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="border-b border-border px-5 py-3">
+              <h2 className="font-display text-sm font-semibold text-foreground">
                 Per-version funnel · {mode}
               </h2>
-              <p className="text-[11px] text-emerald-200/50">
-                store_events tagged with mode=<code className="text-emerald-200">{mode}</code> and
+              <p className="text-[11px] text-muted-foreground">
+                store_events tagged with mode=<code className="text-muted-foreground">{mode}</code> and
                 version_id.
               </p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-sm">
-                <thead className="bg-emerald-950/40 text-[11px] uppercase tracking-widest text-emerald-200/60">
+                <thead className="bg-card text-[11px] uppercase tracking-widest text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2 text-left">Version</th>
                     <th className="px-4 py-2 text-right">Cart add</th>
@@ -287,21 +287,21 @@ function AnalyticsPage() {
                 <tbody>
                   {filteredRows.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-xs text-emerald-200/40">
+                      <td colSpan={6} className="px-4 py-8 text-center text-xs text-muted-foreground">
                         No tagged {mode} events yet.
                       </td>
                     </tr>
                   )}
                   {filteredRows.map((v: any) => (
-                    <tr key={v.id} className="border-t border-emerald-900/30">
-                      <td className="px-4 py-2 text-emerald-100">{v.label ?? v.id.slice(0, 8)}</td>
-                      <td className="px-4 py-2 text-right text-emerald-200/80">{v.cart_add}</td>
-                      <td className="px-4 py-2 text-right text-emerald-200/80">
+                    <tr key={v.id} className="border-t border-border">
+                      <td className="px-4 py-2 text-foreground">{v.label ?? v.id.slice(0, 8)}</td>
+                      <td className="px-4 py-2 text-right text-muted-foreground/80">{v.cart_add}</td>
+                      <td className="px-4 py-2 text-right text-muted-foreground/80">
                         {v.checkout_start}
                       </td>
                       <td className="px-4 py-2 text-right text-emerald-300">{v.payment_success}</td>
                       <td className="px-4 py-2 text-right text-rose-300">{v.payment_failure}</td>
-                      <td className="px-4 py-2 text-right font-mono text-emerald-50">
+                      <td className="px-4 py-2 text-right font-mono text-foreground">
                         {v.conversion_pct}%
                       </td>
                     </tr>
@@ -309,7 +309,7 @@ function AnalyticsPage() {
                 </tbody>
               </table>
             </div>
-            <p className="border-t border-emerald-900/30 px-4 py-2 text-[10px] text-emerald-200/40 sm:hidden">
+            <p className="border-t border-border px-4 py-2 text-[10px] text-muted-foreground sm:hidden">
               Swipe sideways to see all columns.
             </p>
           </div>
@@ -336,12 +336,12 @@ function FunnelCard({
       : "border-amber-400/30 shadow-[0_0_30px_rgba(251,191,36,0.12)]";
   const accent = tone === "emerald" ? "text-emerald-300" : "text-amber-300";
   return (
-    <div className={`rounded-3xl border bg-black/40 p-5 ${ring}`}>
+    <div className={`rounded-3xl border bg-card p-5 ${ring}`}>
       <div className="flex items-center justify-between">
         <h3 className={`font-display text-sm font-bold uppercase tracking-widest ${accent}`}>
           {title}
         </h3>
-        <span className="text-[11px] text-emerald-200/50">last {funnel.views} views</span>
+        <span className="text-[11px] text-muted-foreground">last {funnel.views} views</span>
       </div>
 
       <div className="mt-4 space-y-2.5">
@@ -376,7 +376,7 @@ function FunnelCard({
         />
       </div>
 
-      <div className="mt-5 grid grid-cols-3 gap-3 border-t border-emerald-900/30 pt-4 text-center">
+      <div className="mt-5 grid grid-cols-3 gap-3 border-t border-border pt-4 text-center">
         <Metric label="Conversion" value={`${funnel.conversion_pct}%`} icon={TrendingUp} />
         <Metric
           label="Checkout→Paid"
@@ -409,11 +409,11 @@ function Stage({
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
     <div>
-      <div className="flex items-center justify-between text-[11px] text-emerald-200/70">
+      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <Icon className={`h-3.5 w-3.5 ${accent}`} /> {label}
         </span>
-        <span className="font-mono text-emerald-50">{value}</span>
+        <span className="font-mono text-foreground">{value}</span>
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-emerald-950/60">
         <div className={`h-full ${accent.replace("text-", "bg-")}`} style={{ width: `${pct}%` }} />
@@ -426,8 +426,8 @@ function Metric({ label, value, icon: Icon }: { label: string; value: string; ic
   return (
     <div>
       <Icon className="mx-auto h-3.5 w-3.5 text-emerald-300/70" />
-      <div className="mt-1 font-display text-sm text-emerald-50">{value}</div>
-      <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">{label}</div>
+      <div className="mt-1 font-display text-sm text-foreground">{value}</div>
+      <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -446,29 +446,29 @@ function GvaCard({
   const accent = tone === "emerald" ? "text-emerald-300" : "text-amber-300";
   const ring = tone === "emerald" ? "border-emerald-400/30" : "border-amber-400/30";
   return (
-    <div className={`rounded-2xl border bg-black/30 p-4 ${ring}`}>
+    <div className={`rounded-2xl border bg-card p-4 ${ring}`}>
       <h3 className={`font-display text-xs uppercase tracking-widest ${accent}`}>{label}</h3>
       <div className="mt-3 grid grid-cols-4 gap-2 text-center">
         <div>
-          <div className="font-mono text-sm text-emerald-50">{row.checkout_start}</div>
-          <div className="text-[10px] text-emerald-200/50">Start</div>
+          <div className="font-mono text-sm text-foreground">{row.checkout_start}</div>
+          <div className="text-[10px] text-muted-foreground">Start</div>
         </div>
         <div>
           <div className="font-mono text-sm text-emerald-300">{row.payment_success}</div>
-          <div className="text-[10px] text-emerald-200/50">Paid</div>
+          <div className="text-[10px] text-muted-foreground">Paid</div>
         </div>
         <div>
           <div className="font-mono text-sm text-rose-300">{row.payment_failure}</div>
-          <div className="text-[10px] text-emerald-200/50">Failed</div>
+          <div className="text-[10px] text-muted-foreground">Failed</div>
         </div>
         <div>
-          <div className="font-mono text-sm text-emerald-50">{conv}%</div>
-          <div className="text-[10px] text-emerald-200/50">Conv</div>
+          <div className="font-mono text-sm text-foreground">{conv}%</div>
+          <div className="text-[10px] text-muted-foreground">Conv</div>
         </div>
       </div>
-      <div className="mt-3 border-t border-emerald-900/30 pt-2 text-center text-xs text-emerald-200/70">
+      <div className="mt-3 border-t border-border pt-2 text-center text-xs text-muted-foreground">
         Revenue{" "}
-        <span className="font-mono text-emerald-50">{fmtMoney(row.revenue_cents ?? 0)}</span>
+        <span className="font-mono text-foreground">{fmtMoney(row.revenue_cents ?? 0)}</span>
       </div>
     </div>
   );

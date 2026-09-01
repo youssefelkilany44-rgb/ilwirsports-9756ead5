@@ -95,7 +95,7 @@ function BlockedPage() {
           </div>
         ) : rows.length === 0 ? (
           <div className="rounded-2xl border border-border bg-card/50 px-5 py-10 text-center">
-            <Ban className="mx-auto h-8 w-8 text-mist/60" />
+            <Ban className="mx-auto h-8 w-8 text-mist" />
             <p className="mt-3 font-display text-base text-pearl">No one is blocked</p>
             <p className="mt-1 text-[12px] text-mist">
               The list stays clean. Block a player from their profile to add them here.

@@ -423,10 +423,10 @@ function SponsorsPage() {
             <Building2 className="h-5 w-5 text-emerald-300" />
           </div>
           <div>
-            <h1 className="font-display text-2xl font-bold text-emerald-50 sm:text-3xl">
+            <h1 className="font-display text-2xl font-bold text-foreground sm:text-3xl">
               Sponsors
             </h1>
-            <p className="text-xs text-emerald-200/50">
+            <p className="text-xs text-muted-foreground">
               Manage partners, tiers, and homepage visibility.
             </p>
           </div>
@@ -440,14 +440,14 @@ function SponsorsPage() {
       </div>
 
       {/* Tab nav: All Sponsors / Play Page */}
-      <div className="mt-6 inline-flex rounded-xl border border-emerald-900/40 bg-black/40 p-1">
+      <div className="mt-6 inline-flex rounded-xl border border-border bg-card p-1">
         {(["all", "play"] as const).map((t) => (
           <button
             key={t}
             type="button"
             onClick={() => setActiveTab(t)}
             data-active={activeTab === t}
-            className="rounded-lg px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-200/60 transition data-[active=true]:bg-emerald-500 data-[active=true]:text-emerald-950"
+            className="rounded-lg px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground transition data-[active=true]:bg-emerald-500 data-[active=true]:text-emerald-950"
           >
             {t === "all" ? "All Sponsors" : "Play Page"}
           </button>
@@ -457,24 +457,24 @@ function SponsorsPage() {
       {activeTab === "all" && (
         <>
           {/* Toolbar */}
-          <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-emerald-900/40 bg-black/40 p-3 backdrop-blur-sm sm:flex-row sm:items-center">
+          <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-border bg-card p-3 backdrop-blur-sm sm:flex-row sm:items-center">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-200/40" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search sponsors by name, tier, website…"
-                className="h-9 w-full rounded-lg border border-emerald-900/40 bg-black/40 pl-9 pr-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none focus:ring-1 focus:ring-emerald-400/30"
+                className="h-9 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-emerald-400/40 focus:outline-none focus:ring-1 focus:ring-emerald-400/30"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <div className="hidden items-center gap-1 text-[11px] uppercase tracking-wider text-emerald-200/40 sm:flex">
+              <div className="hidden items-center gap-1 text-[11px] uppercase tracking-wider text-muted-foreground sm:flex">
                 <Filter className="h-3.5 w-3.5" /> Filter
               </div>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as any)}
-                className="h-9 rounded-lg border border-emerald-900/40 bg-black/40 px-2 text-xs text-emerald-100 focus:border-emerald-400/40 focus:outline-none"
+                className="h-9 rounded-lg border border-border bg-card px-2 text-xs text-foreground focus:border-emerald-400/40 focus:outline-none"
               >
                 <option value="all">All status</option>
                 <option value="active">Active</option>
@@ -485,7 +485,7 @@ function SponsorsPage() {
               <select
                 value={tierFilter}
                 onChange={(e) => setTierFilter(e.target.value)}
-                className="h-9 rounded-lg border border-emerald-900/40 bg-black/40 px-2 text-xs text-emerald-100 focus:border-emerald-400/40 focus:outline-none"
+                className="h-9 rounded-lg border border-border bg-card px-2 text-xs text-foreground focus:border-emerald-400/40 focus:outline-none"
               >
                 {tiers.map((t) => (
                   <option key={t} value={t}>
@@ -497,7 +497,7 @@ function SponsorsPage() {
           </div>
 
           {/* Table */}
-          <div className="mt-4 overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/30 backdrop-blur-sm animate-fade-in">
+          <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card backdrop-blur-sm animate-fade-in">
             {isLoading ? (
               <div className="divide-y divide-emerald-900/30">
                 {Array.from({ length: 5 }).map((_, i) => (
@@ -514,20 +514,20 @@ function SponsorsPage() {
             ) : rows.length === 0 ? (
               <div className="grid place-items-center gap-2 p-12 text-center">
                 <Building2 className="h-8 w-8 text-emerald-300/50" />
-                <p className="text-sm text-emerald-100">No sponsors match your filters</p>
-                <p className="text-xs text-emerald-200/40">
+                <p className="text-sm text-foreground">No sponsors match your filters</p>
+                <p className="text-xs text-muted-foreground">
                   Try clearing search or filters, or create a new sponsor.
                 </p>
               </div>
             ) : (
               <div className="w-full overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="border-b border-emerald-900/40 bg-black/40 text-[10px] uppercase tracking-[0.18em] text-emerald-200/50">
+                  <thead className="border-b border-border bg-card text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
                     <tr>
                       <th className="p-3 text-left font-semibold">
                         <button
                           onClick={() => toggleSort("name")}
-                          className="inline-flex items-center gap-1.5 hover:text-emerald-100"
+                          className="inline-flex items-center gap-1.5 hover:text-foreground"
                         >
                           Sponsor <SortIcon k="name" />
                         </button>
@@ -535,7 +535,7 @@ function SponsorsPage() {
                       <th className="hidden p-3 text-left font-semibold sm:table-cell">
                         <button
                           onClick={() => toggleSort("tier")}
-                          className="inline-flex items-center gap-1.5 hover:text-emerald-100"
+                          className="inline-flex items-center gap-1.5 hover:text-foreground"
                         >
                           Tier <SortIcon k="tier" />
                         </button>
@@ -543,7 +543,7 @@ function SponsorsPage() {
                       <th className="hidden p-3 text-left font-semibold md:table-cell">
                         <button
                           onClick={() => toggleSort("status")}
-                          className="inline-flex items-center gap-1.5 hover:text-emerald-100"
+                          className="inline-flex items-center gap-1.5 hover:text-foreground"
                         >
                           Status <SortIcon k="status" />
                         </button>
@@ -551,7 +551,7 @@ function SponsorsPage() {
                       <th className="hidden p-3 text-left font-semibold md:table-cell">
                         <button
                           onClick={() => toggleSort("sort_order")}
-                          className="inline-flex items-center gap-1.5 hover:text-emerald-100"
+                          className="inline-flex items-center gap-1.5 hover:text-foreground"
                         >
                           Order <SortIcon k="sort_order" />
                         </button>
@@ -564,7 +564,7 @@ function SponsorsPage() {
                       <tr key={s.id} className="group transition hover:bg-emerald-500/[0.03]">
                         <td className="p-3">
                           <div className="flex min-w-0 items-center gap-3">
-                            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-emerald-950/40 ring-1 ring-emerald-900/40">
+                            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-card ring-1 ring-emerald-900/40">
                               {s.logo_url && (
                                 <img
                                   src={s.logo_url}
@@ -574,9 +574,9 @@ function SponsorsPage() {
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="truncate font-medium text-emerald-50">{s.name}</p>
+                              <p className="truncate font-medium text-foreground">{s.name}</p>
                               {s.website && (
-                                <p className="truncate text-[11px] text-emerald-200/40">
+                                <p className="truncate text-[11px] text-muted-foreground">
                                   {s.website.replace(/^https?:\/\//, "")}
                                 </p>
                               )}
@@ -589,18 +589,18 @@ function SponsorsPage() {
                               {s.tier}
                             </span>
                           ) : (
-                            <span className="text-xs text-emerald-200/30">—</span>
+                            <span className="text-xs text-muted-foreground">—</span>
                           )}
                         </td>
                         <td className="hidden p-3 md:table-cell">
                           <div className="flex flex-wrap gap-1 text-[10px] uppercase tracking-wider">
                             <span
-                              className={`rounded-full px-2 py-0.5 ring-1 ${s.active ? "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30" : "bg-rose-500/15 text-rose-200 ring-rose-400/30"}`}
+                              className={`rounded-full px-2 py-0.5 ring-1 ${s.active ? "bg-emerald-500/15 text-muted-foreground ring-emerald-400/30" : "bg-rose-500/15 text-rose-200 ring-rose-400/30"}`}
                             >
                               {s.active ? "active" : "inactive"}
                             </span>
                             {s.featured && (
-                              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-emerald-200 ring-1 ring-emerald-400/30">
+                              <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-muted-foreground ring-1 ring-emerald-400/30">
                                 featured
                               </span>
                             )}
@@ -611,14 +611,14 @@ function SponsorsPage() {
                             )}
                           </div>
                         </td>
-                        <td className="hidden p-3 text-emerald-200/60 md:table-cell">
+                        <td className="hidden p-3 text-muted-foreground md:table-cell">
                           {s.sort_order ?? 0}
                         </td>
                         <td className="p-3">
                           <div className="flex justify-end gap-2">
                             <button
                               onClick={() => setEditing({ ...blank, ...s })}
-                              className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 ring-1 ring-emerald-400/20 transition hover:bg-emerald-500/20"
+                              className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-foreground ring-1 ring-emerald-400/20 transition hover:bg-emerald-500/20"
                             >
                               Edit
                             </button>
@@ -640,7 +640,7 @@ function SponsorsPage() {
           </div>
 
           {!isLoading && (data ?? []).length > 0 && (
-            <p className="mt-3 text-[11px] text-emerald-200/40">
+            <p className="mt-3 text-[11px] text-muted-foreground">
               Showing {rows.length} of {(data ?? []).length} sponsors
             </p>
           )}
@@ -650,12 +650,12 @@ function SponsorsPage() {
       {activeTab === "play" && <PlayPageTab sponsors={(data ?? []) as any[]} />}
 
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4">
           <div
             ref={modalScrollRef}
-            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-emerald-900/50 bg-card p-6 shadow-2xl"
+            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 shadow-2xl"
           >
-            <h2 className="font-display text-xl font-bold text-emerald-50">
+            <h2 className="font-display text-xl font-bold text-foreground">
               {editing.id ? "Edit sponsor" : "New sponsor"}
             </h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -715,7 +715,7 @@ function SponsorsPage() {
                         : "#10b981"
                     }
                     onChange={(e) => setEditing({ ...editing, glow_color: e.target.value })}
-                    className="h-9 w-12 cursor-pointer rounded border border-emerald-900/40 bg-black/40"
+                    className="h-9 w-12 cursor-pointer rounded border border-border bg-card"
                   />
                   <input
                     value={editing.glow_color ?? ""}
@@ -792,7 +792,7 @@ function SponsorsPage() {
             <div className="mt-6 flex justify-end gap-2">
               <button
                 onClick={() => setEditing(null)}
-                className="rounded-full px-4 py-2 text-sm text-emerald-200/60"
+                className="rounded-full px-4 py-2 text-sm text-muted-foreground"
               >
                 Cancel
               </button>
@@ -818,7 +818,7 @@ function SponsorsPage() {
 }
 
 const inputCls =
-  "w-full rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-500/50";
+  "w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-emerald-500/50";
 
 function Field({
   label,
@@ -831,7 +831,7 @@ function Field({
 }) {
   return (
     <label className={`block ${full ? "sm:col-span-2" : ""}`}>
-      <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+      <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
         {label}
       </span>
       {children}
@@ -849,8 +849,8 @@ function Toggle({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2">
-      <span className="text-sm text-emerald-100">{label}</span>
+    <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border bg-card px-3 py-2">
+      <span className="text-sm text-foreground">{label}</span>
       <input
         type="checkbox"
         checked={value}
@@ -930,10 +930,10 @@ function ImageUploader({
   };
   const statusCls: Record<UploadStatus, string> = {
     queued: "bg-amber-500/20 text-amber-200 ring-amber-400/30",
-    uploading: "bg-emerald-500/20 text-emerald-100 ring-emerald-400/30",
+    uploading: "bg-emerald-500/20 text-foreground ring-emerald-400/30",
     cancelled: "bg-stone-500/20 text-stone-200 ring-stone-400/30",
     failed: "bg-rose-500/20 text-rose-100 ring-rose-400/30",
-    succeeded: "bg-emerald-500/30 text-emerald-50 ring-emerald-400/40",
+    succeeded: "bg-emerald-500/30 text-foreground ring-emerald-400/40",
   };
   const showStatusPill = uploading || !!pending || succeeded || !!serverError || !!url;
 
@@ -959,7 +959,7 @@ function ImageUploader({
               ? "border-rose-500/70 bg-rose-500/10"
               : showRetry
                 ? "border-rose-500/60 bg-rose-500/5"
-                : "border-emerald-900/50 bg-black/30 hover:border-emerald-700/60"
+                : "border-border bg-card hover:border-emerald-700/60"
         }`}
       >
         {showStatusPill && (
@@ -1029,20 +1029,20 @@ function ImageUploader({
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
-            className="flex h-full w-full flex-col items-center justify-center gap-1 text-emerald-200/60 hover:text-emerald-200"
+            className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground hover:text-muted-foreground"
           >
             <ImageIcon className="h-5 w-5" />
             <span className="text-[11px] uppercase tracking-widest">
               {uploading ? "Uploading…" : "Click or drop image"}
             </span>
-            <span className="text-[10px] text-emerald-200/40">
+            <span className="text-[10px] text-muted-foreground">
               PNG · JPG · WEBP · SVG · auto-compressed
             </span>
           </button>
         )}
 
         {uploading && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 px-4 text-xs text-emerald-100">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-card px-4 text-xs text-foreground">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent" />
             <div className="w-full max-w-[180px]">
               <div
@@ -1059,7 +1059,7 @@ function ImageUploader({
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <div className="mt-1 flex justify-between text-[10px] text-emerald-200/70">
+              <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
                 <span aria-hidden="true">{pct}%</span>
                 <button
                   type="button"
@@ -1390,17 +1390,17 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
       />
 
       {/* SECTION A — Sponsors on /play */}
-      <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 backdrop-blur-sm">
-        <h2 className="font-display text-lg font-bold text-emerald-50">Sponsors on /play</h2>
+      <div className="rounded-2xl border border-border bg-card p-4 backdrop-blur-sm">
+        <h2 className="font-display text-lg font-bold text-foreground">Sponsors on /play</h2>
 
-        <p className="mt-1 text-xs text-emerald-200/50">
+        <p className="mt-1 text-xs text-muted-foreground">
           Toggle visibility and order of sponsors shown on the public /play landing page.
         </p>
 
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-sm text-emerald-100">
+          <table className="w-full text-sm text-foreground">
             <thead>
-              <tr className="border-b border-emerald-900/40 text-left text-[11px] uppercase tracking-wider text-emerald-200/50">
+              <tr className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
                 <th className="py-2 pr-3">Logo</th>
                 <th className="py-2 pr-3">Name</th>
                 <th className="py-2 pr-3">Show on /play</th>
@@ -1411,7 +1411,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             <tbody>
               {sortedSponsors.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-xs text-emerald-200/40">
+                  <td colSpan={5} className="py-6 text-center text-xs text-muted-foreground">
                     No sponsors yet. Add one from the “All Sponsors” tab.
                   </td>
                 </tr>
@@ -1427,7 +1427,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                           loading="lazy"
                         />
                       ) : (
-                        <div className="grid h-8 w-8 place-items-center rounded bg-emerald-900/30 text-[10px] text-emerald-200/60">
+                        <div className="grid h-8 w-8 place-items-center rounded bg-emerald-900/30 text-[10px] text-muted-foreground">
                           —
                         </div>
                       )}
@@ -1444,7 +1444,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                             show_on_play_page: e.target.checked,
                           })
                         }
-                        className="h-4 w-4 rounded border-emerald-900/40 bg-black/40 accent-emerald-500"
+                        className="h-4 w-4 rounded border-border bg-card accent-emerald-500"
                       />
                     </td>
                     <td className="py-2 pr-3">
@@ -1460,7 +1460,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                             sponsorMutation.mutate({ id: s.id, play_page_order: v });
                           }
                         }}
-                        className="h-8 w-16 rounded border border-emerald-900/40 bg-black/40 px-2 text-xs text-emerald-50 focus:border-emerald-400/40 focus:outline-none"
+                        className="h-8 w-16 rounded border border-border bg-card px-2 text-xs text-foreground focus:border-emerald-400/40 focus:outline-none"
                       />
                     </td>
                     <td className="py-2 pr-3">
@@ -1493,17 +1493,17 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
 
       {/* SECTION — Google AdSense (renders ABOVE Adsterra on /play) */}
 
-      <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
+      <div className="rounded-2xl border border-border bg-card p-4 space-y-4">
         <div>
-          <h2 className="font-display text-lg font-bold text-emerald-50">Google AdSense</h2>
-          <p className="mt-1 text-xs text-emerald-200/50">
+          <h2 className="font-display text-lg font-bold text-foreground">Google AdSense</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
             Renders directly above the Adsterra sponsor block on /play. If left disabled or without
             a slot ID, a premium placeholder card is shown instead.
           </p>
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <label htmlFor="gad-enabled-toggle" className="text-sm text-emerald-100">
+          <label htmlFor="gad-enabled-toggle" className="text-sm text-foreground">
             Enable Google AdSense
           </label>
           <input
@@ -1512,7 +1512,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             checked={gAdEnabled}
             disabled={cfg.isLoading}
             onChange={(e) => saveKey("google_ad_enabled", e.target.checked)}
-            className="h-5 w-5 rounded border-emerald-900/40 bg-black/40 accent-emerald-500"
+            className="h-5 w-5 rounded border-border bg-card accent-emerald-500"
           />
         </div>
 
@@ -1542,7 +1542,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               {/* Live AdSlot status pill */}
               <div
                 aria-live="polite"
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${liveReal ? "border-emerald-400/50 bg-emerald-500/10 text-emerald-200" : "border-amber-400/50 bg-amber-500/10 text-amber-100"}`}
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${liveReal ? "border-emerald-400/50 bg-emerald-500/10 text-muted-foreground" : "border-amber-400/50 bg-amber-500/10 text-amber-100"}`}
               >
                 <span
                   className={`h-2 w-2 rounded-full ${liveReal ? "bg-emerald-400" : "bg-amber-400"}`}
@@ -1554,7 +1554,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                 <div>
                   <label
                     htmlFor="gad-slot-id-input"
-                    className="block text-[11px] uppercase tracking-wider text-emerald-200/60"
+                    className="block text-[11px] uppercase tracking-wider text-muted-foreground"
                   >
                     Google AdSense Slot ID
                   </label>
@@ -1568,13 +1568,13 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                       aria-invalid={showErr}
                       aria-describedby={showErr ? "gad-slot-id-error" : undefined}
                       onChange={(e) => setGAdSlotDraft(e.target.value)}
-                      className={`h-9 flex-1 rounded-lg border bg-black/40 px-3 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none ${showErr ? "border-amber-400/60 focus:border-amber-400/80" : "border-emerald-900/40 focus:border-emerald-400/40"}`}
+                      className={`h-9 flex-1 rounded-lg border bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none ${showErr ? "border-amber-400/60 focus:border-amber-400/80" : "border-border focus:border-emerald-400/40"}`}
                     />
                     <button
                       type="button"
                       disabled={!valid || !dirty || cfg.isLoading || configMutation.isPending}
                       onClick={() => saveKey("google_ad_slot_id", trimmed)}
-                      className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-foreground transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {configMutation.isPending ? "Saving…" : "Save"}
                     </button>
@@ -1595,8 +1595,8 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               )}
 
               {/* Current AdSense configuration summary */}
-              <div className="rounded-xl border border-emerald-900/40 bg-black/60 p-3 text-[11px] text-emerald-100">
-                <div className="mb-1 text-[10px] uppercase tracking-wider text-emerald-200/60">
+              <div className="rounded-xl border border-border bg-card p-3 text-[11px] text-foreground">
+                <div className="mb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
                   Current AdSense configuration
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -1607,7 +1607,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                     </b>
                   </span>
                   <span>
-                    Saved slot ID: <b className="font-mono text-emerald-50">{gAdSlotId || "—"}</b>
+                    Saved slot ID: <b className="font-mono text-foreground">{gAdSlotId || "—"}</b>
                   </span>
                   <span>
                     Status:{" "}
@@ -1616,7 +1616,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                     </b>
                   </span>
                 </div>
-                <div className="mt-1 text-emerald-200/50">
+                <div className="mt-1 text-muted-foreground">
                   {gAdEnabled && savedValid
                     ? "Real AdSense will render on /play."
                     : "Premium fallback placeholder renders on /play."}
@@ -1624,12 +1624,12 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               </div>
 
               {/* Live /play AdSlot preview */}
-              <details className="rounded-xl border border-emerald-900/40 bg-black/60 p-3">
-                <summary className="cursor-pointer text-[11px] uppercase tracking-wider text-emerald-200/60">
+              <details className="rounded-xl border border-border bg-card p-3">
+                <summary className="cursor-pointer text-[11px] uppercase tracking-wider text-muted-foreground">
                   Live /play AdSlot preview
                 </summary>
                 <div className="mt-3 space-y-2">
-                  <label className="flex items-center gap-2 text-[11px] text-emerald-100">
+                  <label className="flex items-center gap-2 text-[11px] text-foreground">
                     <input
                       type="checkbox"
                       checked={gAdEnabled}
@@ -1641,7 +1641,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                   <div className="rounded-lg border border-white/10 bg-white/[0.02] p-2">
                     <AdSlot slotId={gAdEnabled && savedValid ? gAdSlotId : undefined} />
                   </div>
-                  <p className="text-[10px] text-emerald-200/40">
+                  <p className="text-[10px] text-muted-foreground">
                     {gAdEnabled && savedValid
                       ? "Rendering the real AdSense unit (may show blank until Google fills it)."
                       : "Rendering the premium fallback placeholder — same card /play shows today."}
@@ -1670,16 +1670,16 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
 
       {/* SECTION B — Adsterra Ad Slot */}
 
-      <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
+      <div className="rounded-2xl border border-border bg-card p-4 space-y-4">
         <div>
-          <h2 className="font-display text-lg font-bold text-emerald-50">Adsterra Native Banner</h2>
-          <p className="mt-1 text-xs text-emerald-200/50">
+          <h2 className="font-display text-lg font-bold text-foreground">Adsterra Native Banner</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
             Appears as a sponsor card — non-intrusive
           </p>
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <label htmlFor="ad-enabled-toggle" className="text-sm text-emerald-100">
+          <label htmlFor="ad-enabled-toggle" className="text-sm text-foreground">
             Enable Ad Slot
           </label>
           <input
@@ -1688,7 +1688,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
             checked={adEnabled}
             disabled={cfg.isLoading}
             onChange={(e) => saveKey("ad_enabled", e.target.checked)}
-            className="h-5 w-5 rounded border-emerald-900/40 bg-black/40 accent-emerald-500"
+            className="h-5 w-5 rounded border-border bg-card accent-emerald-500"
           />
         </div>
 
@@ -1696,7 +1696,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
           <div className="space-y-2">
             <label
               htmlFor="ad-snippet-input"
-              className="block text-[11px] uppercase tracking-wider text-emerald-200/60"
+              className="block text-[11px] uppercase tracking-wider text-muted-foreground"
             >
               Full Adsterra Native Banner code
             </label>
@@ -1709,7 +1709,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
               rows={6}
               aria-invalid={snippetDraft.trim().length > 0 && !snippetParsed}
               onChange={(e) => setSnippetDraft(e.target.value)}
-              className="w-full rounded-lg border border-emerald-900/40 bg-black/40 px-3 py-2 font-mono text-[11px] leading-relaxed text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none aria-invalid:border-amber-400/60"
+              className="w-full rounded-lg border border-border bg-card px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground placeholder:text-muted-foreground focus:border-emerald-400/40 focus:outline-none aria-invalid:border-amber-400/60"
             />
             {/* LEGACY MIGRATION BANNER — old numeric ad_script_id present, but
                 new script_url + container_id pair missing. Prompt the operator
@@ -1741,7 +1741,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                 data-testid="ad-snippet-parsed-preview"
                 className={`rounded-md border px-3 py-2 text-[11px] ${
                   snippetParsed
-                    ? "border-emerald-400/40 bg-emerald-500/[0.06] text-emerald-100"
+                    ? "border-emerald-400/40 bg-emerald-500/[0.06] text-foreground"
                     : "border-amber-400/50 bg-amber-500/10 text-amber-100"
                 }`}
               >
@@ -1782,7 +1782,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                     ? "Paste a valid Adsterra snippet — parsed pair must match"
                     : "Save snippet"
                 }
-                className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-foreground transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {snippetMutation.isPending ? "Saving…" : "Save snippet"}
               </button>
@@ -1796,16 +1796,16 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
                 {snippetError}
               </p>
             )}
-            <div className="rounded-md border border-emerald-900/30 bg-black/40 px-3 py-2 text-[11px] text-emerald-100/80">
-              <div className="mb-1 uppercase tracking-wider text-emerald-200/50 text-[10px]">
+            <div className="rounded-md border border-border bg-card px-3 py-2 text-[11px] text-foreground/80">
+              <div className="mb-1 uppercase tracking-wider text-muted-foreground text-[10px]">
                 Currently saved
               </div>
               <div className="break-all">
-                <span className="text-emerald-200/50">script_url:</span>{" "}
+                <span className="text-muted-foreground">script_url:</span>{" "}
                 {adsterraScriptUrl || <em className="opacity-60">— none —</em>}
               </div>
               <div className="break-all">
-                <span className="text-emerald-200/50">container_id:</span>{" "}
+                <span className="text-muted-foreground">container_id:</span>{" "}
                 {adsterraContainerId || <em className="opacity-60">— none —</em>}
               </div>
               {legacyAdScriptId && (
@@ -1821,15 +1821,15 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
              Ad networks refuse to render inside admin/dashboard/iframe contexts
              and doing so would count as an invalid impression. Verify on the
              live published /play instead. */}
-        <details className="rounded-xl border border-emerald-900/40 bg-black/60 p-3">
-          <summary className="cursor-pointer text-[11px] uppercase tracking-wider text-emerald-200/60">
+        <details className="rounded-xl border border-border bg-card p-3">
+          <summary className="cursor-pointer text-[11px] uppercase tracking-wider text-muted-foreground">
             Test Slot (static mock — does NOT load real ad)
           </summary>
           <div className="mt-3 space-y-2">
             <div className="rounded-lg border border-white/10 bg-white/[0.02] p-2">
               <AdSlot paddingX={12} />
             </div>
-            <div className="rounded-md bg-black/40 px-3 py-2 font-mono text-[10px] leading-relaxed text-emerald-100/70">
+            <div className="rounded-md bg-card px-3 py-2 font-mono text-[10px] leading-relaxed text-foreground/70">
               <div>
                 state:{" "}
                 {adEnabled && adsterraScriptUrl && adsterraContainerId
@@ -1850,7 +1850,7 @@ function PlayPageTab({ sponsors }: { sponsors: PlaySponsor[] }) {
         <button
           type="button"
           onClick={() => window.open("/play", "_blank")}
-          className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20"
+          className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-foreground transition hover:bg-emerald-500/20"
         >
           <ExternalLink className="h-3.5 w-3.5" /> Preview /play page
         </button>
@@ -1909,11 +1909,11 @@ function PlayLinksAdminSection({
   const deleteRow = (idx: number) => commit(rows.filter((_, i) => i !== idx));
 
   return (
-    <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4 space-y-4">
+    <div className="rounded-2xl border border-border bg-card p-4 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold text-emerald-50">/play Links</h2>
-          <p className="mt-1 text-xs text-emerald-200/50">
+          <h2 className="font-display text-lg font-bold text-foreground">/play Links</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
             Manage the action-grid cards on /play. Reorder with the numeric field, toggle enabled,
             or delete.
           </p>
@@ -1941,7 +1941,7 @@ function PlayLinksAdminSection({
             type="button"
             onClick={addRow}
             disabled={loading}
-            className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-emerald-100 transition hover:bg-emerald-500/20"
+            className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-foreground transition hover:bg-emerald-500/20"
           >
             + Add link
           </button>
@@ -1949,9 +1949,9 @@ function PlayLinksAdminSection({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-xs text-emerald-100">
+        <table className="w-full text-xs text-foreground">
           <thead>
-            <tr className="border-b border-emerald-900/40 text-left text-[10px] uppercase tracking-wider text-emerald-200/50">
+            <tr className="border-b border-border text-left text-[10px] uppercase tracking-wider text-muted-foreground">
               <th className="py-2 pr-2">On</th>
               <th className="py-2 pr-2">Order</th>
               <th className="py-2 pr-2">Label</th>
@@ -1986,7 +1986,7 @@ function PlayLinksAdminSection({
                     value={r.order}
                     onChange={(e) => patch(idx, { order: Number(e.target.value) || 0 })}
                     onBlur={() => commit(rows)}
-                    className="h-8 w-16 rounded border border-emerald-900/40 bg-black/40 px-2"
+                    className="h-8 w-16 rounded border border-border bg-card px-2"
                   />
                 </td>
                 <td className="py-2 pr-2">
@@ -1994,7 +1994,7 @@ function PlayLinksAdminSection({
                     value={r.label}
                     onChange={(e) => patch(idx, { label: e.target.value })}
                     onBlur={() => commit(rows)}
-                    className="h-8 w-32 rounded border border-emerald-900/40 bg-black/40 px-2"
+                    className="h-8 w-32 rounded border border-border bg-card px-2"
                   />
                 </td>
                 <td className="py-2 pr-2">
@@ -2002,7 +2002,7 @@ function PlayLinksAdminSection({
                     value={r.subtitle}
                     onChange={(e) => patch(idx, { subtitle: e.target.value })}
                     onBlur={() => commit(rows)}
-                    className="h-8 w-40 rounded border border-emerald-900/40 bg-black/40 px-2"
+                    className="h-8 w-40 rounded border border-border bg-card px-2"
                   />
                 </td>
                 <td className="py-2 pr-2">
@@ -2010,7 +2010,7 @@ function PlayLinksAdminSection({
                     value={r.href}
                     onChange={(e) => patch(idx, { href: e.target.value })}
                     onBlur={() => commit(rows)}
-                    className="h-8 w-56 rounded border border-emerald-900/40 bg-black/40 px-2"
+                    className="h-8 w-56 rounded border border-border bg-card px-2"
                   />
                 </td>
                 <td className="py-2 pr-2">
@@ -2033,7 +2033,7 @@ function PlayLinksAdminSection({
                         rows.map((x, i) => (i === idx ? { ...x, icon_key: e.target.value } : x)),
                       )
                     }
-                    className="h-8 rounded border border-emerald-900/40 bg-black/40 px-2"
+                    className="h-8 rounded border border-border bg-card px-2"
                   >
                     {PLAY_ICON_KEYS.map((k) => (
                       <option key={k} value={k}>
@@ -2047,7 +2047,7 @@ function PlayLinksAdminSection({
                     value={r.stripe_color}
                     onChange={(e) => patch(idx, { stripe_color: e.target.value })}
                     onBlur={() => commit(rows)}
-                    className="h-8 w-40 rounded border border-emerald-900/40 bg-black/40 px-2"
+                    className="h-8 w-40 rounded border border-border bg-card px-2"
                   />
                 </td>
                 <td className="py-2 pr-2">
@@ -2063,7 +2063,7 @@ function PlayLinksAdminSection({
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={9} className="py-6 text-center text-emerald-200/40">
+                <td colSpan={9} className="py-6 text-center text-muted-foreground">
                   No links yet. Click “Add link”.
                 </td>
               </tr>
@@ -2073,12 +2073,12 @@ function PlayLinksAdminSection({
       </div>
 
       {/* Live preview — reflects reorder / enable / label edits immediately */}
-      <div className="rounded-xl border border-emerald-900/40 bg-black/60 p-4">
+      <div className="rounded-xl border border-border bg-card p-4">
         <div className="mb-3 flex items-center justify-between">
-          <div className="text-[11px] uppercase tracking-wider text-emerald-200/60">
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
             Live preview — /play action grid
           </div>
-          <div className="text-[10px] text-emerald-200/40">reflects current edits</div>
+          <div className="text-[10px] text-muted-foreground">reflects current edits</div>
         </div>
         {(() => {
           const visible = [...rows]
@@ -2086,7 +2086,7 @@ function PlayLinksAdminSection({
             .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
           if (visible.length === 0) {
             return (
-              <div className="py-6 text-center text-xs text-emerald-200/40">
+              <div className="py-6 text-center text-xs text-muted-foreground">
                 No enabled links — /play grid would be empty.
               </div>
             );
@@ -2104,11 +2104,11 @@ function PlayLinksAdminSection({
                     style={{ background: l.stripe_color }}
                   />
                   <div className="pl-2">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-50">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-foreground">
                       {l.label || "(no label)"}
                     </div>
-                    <div className="text-[10px] text-emerald-200/50">{l.subtitle || "\u00A0"}</div>
-                    <div className="mt-1 truncate text-[9px] text-emerald-200/30">{l.href}</div>
+                    <div className="text-[10px] text-muted-foreground">{l.subtitle || "\u00A0"}</div>
+                    <div className="mt-1 truncate text-[9px] text-muted-foreground">{l.href}</div>
                   </div>
                 </div>
               ))}

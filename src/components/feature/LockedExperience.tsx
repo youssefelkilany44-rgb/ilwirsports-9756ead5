@@ -269,7 +269,7 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
               <span className="text-mist/80 normal-case tracking-normal">
                 · ~{etaDays}d
                 {lowDays != null && highDays != null && highDays > lowDays && (
-                  <span className="text-mist/60">
+                  <span className="text-mist">
                     {" "}
                     ±{Math.max(1, Math.round((highDays - lowDays) / 2))}d
                   </span>
@@ -306,7 +306,7 @@ export function LockedExperience({ flag }: { flag: FeatureFlag }) {
 
         <BackToTabButton featureKey={flag.key} />
 
-        <div className="mt-6 inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-mist/60">
+        <div className="mt-6 inline-flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-mist">
           <span className="relative flex h-1.5 w-1.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--emerald-glow)] opacity-60" />
             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[var(--emerald-glow)]" />
@@ -408,7 +408,7 @@ function XpProgress({
       className="mt-7 w-full max-w-sm rounded-2xl border border-border/60 bg-card/40 p-4 backdrop-blur-xl"
     >
       <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.18em]">
-        <span className="text-mist/70">
+        <span className="text-mist">
           Lv {level} · {xp.toLocaleString()} XP
         </span>
         <span className="text-[var(--gold-soft)]">
@@ -499,7 +499,7 @@ function TeaserGrid({ items, level }: { items: TeaserItem[]; level: number }) {
                 {unlocked ? (
                   <DiamondIcon className="h-3 w-3 text-[var(--gold-soft)]" />
                 ) : (
-                  <Lock className="h-3 w-3 text-mist/60" />
+                  <Lock className="h-3 w-3 text-mist" />
                 )}
               </div>
               <div className="mt-auto">
@@ -606,7 +606,7 @@ function EtaBreakdown({
           <Info className="h-3.5 w-3.5 text-[var(--gold-soft)]" />
           How is ~{etaDays}d calculated?
         </span>
-        <span className="text-[10px] font-medium text-mist/70">{open ? "Hide" : "Show"}</span>
+        <span className="text-[10px] font-medium text-mist">{open ? "Hide" : "Show"}</span>
       </button>
       <AnimatePresence initial={false}>
         {open && (
@@ -657,13 +657,13 @@ function EtaBreakdown({
               {" = "}
               <span className="font-semibold text-[var(--gold-soft)]">~{etaDays} days</span>
               {range && (
-                <span className="text-mist/70">
+                <span className="text-mist">
                   {" "}
                   · range widens with day-to-day variability (±{range}d).
                 </span>
               )}
             </p>
-            <p className="mt-2 text-[10px] uppercase tracking-[0.18em] text-mist/60">
+            <p className="mt-2 text-[10px] uppercase tracking-[0.18em] text-mist">
               Earn more on consecutive days to tighten the window.
             </p>
           </motion.div>
@@ -686,12 +686,12 @@ function Stat({
 }) {
   return (
     <div className="rounded-xl border border-border/40 bg-onyx/30 px-3 py-2">
-      <p className="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-mist/70">
+      <p className="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-mist">
         {Icon ? <Icon className="h-3 w-3 text-[var(--gold-soft)]" /> : null}
         {label}
       </p>
       <p className="mt-0.5 text-[12.5px] font-bold text-pearl">{value}</p>
-      {sub && <p className="text-[10px] text-mist/60">{sub}</p>}
+      {sub && <p className="text-[10px] text-mist">{sub}</p>}
     </div>
   );
 }
@@ -729,7 +729,7 @@ function BackToTabButton({ featureKey }: { featureKey: FeatureKey }) {
         <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
         Back to {label}
       </Link>
-      <p className="text-[10px] uppercase tracking-[0.22em] text-mist/50">
+      <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
         Restores your previous tab
       </p>
     </motion.div>
@@ -1006,7 +1006,7 @@ function SuppressionChip({
     >
       <Icon className="h-3 w-3 text-mist" />
       <span className="font-bold uppercase tracking-[0.18em] text-pearl/90">{label}</span>
-      <span className="text-mist/70 normal-case tracking-normal">· {sub}</span>
+      <span className="text-mist normal-case tracking-normal">· {sub}</span>
     </Link>
   );
 }

@@ -190,7 +190,7 @@ export function PlayerCard({
                 <span className="font-mono uppercase tracking-[0.2em] text-mist">
                   ID · ILW-{s?.ilwirId ?? "•••••"}
                 </span>
-                <span className="text-gold/60">·</span>
+                <span className="text-gold">·</span>
                 <span
                   className="font-display font-bold uppercase tracking-[0.18em] text-gold"
                   style={{ textShadow: "0 0 12px oklch(0.86 0.08 84 / 0.4)" }}

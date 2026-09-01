@@ -716,7 +716,7 @@ function Summary({
                   <p className="truncate text-[11px] text-mist">{it.variant_label}</p>
                 )}
                 {it.quantity > 1 && (
-                  <p className="text-[10px] text-mist/70">
+                  <p className="text-[10px] text-mist">
                     {fmt(it.unit_cents, cart.currency)} × {it.quantity}
                   </p>
                 )}

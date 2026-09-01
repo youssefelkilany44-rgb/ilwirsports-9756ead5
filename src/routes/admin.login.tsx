@@ -140,14 +140,14 @@ function AdminLoginPage() {
 
   return (
     <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-background via-background to-background p-6">
-      <div className="w-full max-w-md rounded-3xl border border-emerald-900/40 bg-black/60 p-8 shadow-[0_0_60px_-20px_rgba(16,185,129,0.4)] backdrop-blur">
+      <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 shadow-[0_0_60px_-20px_rgba(16,185,129,0.4)] backdrop-blur">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 ring-1 ring-emerald-400/30">
             <Shield className="h-6 w-6 text-emerald-300" />
           </div>
           <div>
-            <h1 className="font-display text-2xl font-bold text-emerald-50">Admin console</h1>
-            <p className="text-xs text-emerald-200/60">Restricted area · staff only</p>
+            <h1 className="font-display text-2xl font-bold text-foreground">Admin console</h1>
+            <p className="text-xs text-muted-foreground">Restricted area · staff only</p>
           </div>
         </div>
 
@@ -157,7 +157,7 @@ function AdminLoginPage() {
             placeholder="Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="bg-black/40 border-emerald-900/40 text-emerald-50 placeholder:text-emerald-200/30"
+            className="bg-card border-border text-foreground placeholder:text-muted-foreground"
             required
           />
           <Input
@@ -165,7 +165,7 @@ function AdminLoginPage() {
             placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="bg-black/40 border-emerald-900/40 text-emerald-50 placeholder:text-emerald-200/30"
+            className="bg-card border-border text-foreground placeholder:text-muted-foreground"
             required
           />
           <Button
@@ -179,7 +179,7 @@ function AdminLoginPage() {
 
         <div className="my-5 flex items-center gap-3">
           <div className="h-px flex-1 bg-emerald-900/40" />
-          <span className="text-[11px] uppercase tracking-widest text-emerald-200/40">or</span>
+          <span className="text-[11px] uppercase tracking-widest text-muted-foreground">or</span>
           <div className="h-px flex-1 bg-emerald-900/40" />
         </div>
 
@@ -187,12 +187,12 @@ function AdminLoginPage() {
           type="button"
           variant="outline"
           onClick={google}
-          className="w-full border-emerald-900/40 bg-black/30 text-emerald-50 hover:bg-emerald-500/10"
+          className="w-full border-border bg-card text-foreground hover:bg-emerald-500/10"
         >
           Continue with Google
         </Button>
 
-        <p className="mt-6 text-center text-[11px] text-emerald-200/40">
+        <p className="mt-6 text-center text-[11px] text-muted-foreground">
           Unauthorized access is prohibited.
         </p>
       </div>

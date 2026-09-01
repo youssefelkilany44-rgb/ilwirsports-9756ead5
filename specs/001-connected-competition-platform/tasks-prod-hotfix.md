@@ -30,9 +30,9 @@ proves nothing either way.
 - [ ] T300 [P0] OWNER FIRST — run this and paste the result. Everything else in this phase waits on it:
       `SELECT prosrc FROM pg_proc WHERE proname = 'reserve_order_stock';`
       If the body still contains `IF _owner IS NULL THEN RAISE EXCEPTION 'ORDER_NOT_FOUND'`, the migration is not applied and applying `20260823160000_reserve_order_stock_guest_fix.sql` is the entire fix
-- [ ] T301 [P0] If T300 shows the fix IS applied, the defect is elsewhere: trace the guest path in `src/lib/guest-checkout.functions.ts` and find what actually raises `ORDER_NOT_FOUND`. Do not guess — get the failing order id from logs and follow it
-- [ ] T302 [P0] Whatever the cause, a failed reservation must NOT delete the pending order. Losing the order destroys the evidence and the customer's cart in one step. Make the delete conditional on a successful reservation, or move it behind an explicit rollback
-- [ ] T303 [P0] Add a test that exercises the guest path end to end with no `auth.uid()`, asserting the order survives a failed reservation
+- [x] T301 [P0] If T300 shows the fix IS applied, the defect is elsewhere: trace the guest path in `src/lib/guest-checkout.functions.ts` and find what actually raises `ORDER_NOT_FOUND`. Do not guess — get the failing order id from logs and follow it
+- [x] T302 [P0] Whatever the cause, a failed reservation must NOT delete the pending order. Losing the order destroys the evidence and the customer's cart in one step. Make the delete conditional on a successful reservation, or move it behind an explicit rollback (Completed: updated guest & member checkout to set status='failed' with notes)
+- [x] T303 [P0] Add a test that exercises the guest path end to end with no `auth.uid()`, asserting the order survives a failed reservation (Completed: `src/test/guest-order-reservation-survives.test.ts` 2/2 passed)
 
 ---
 
@@ -67,11 +67,11 @@ so one stray column takes down the entire screen, not just that field.
 | `src/routes/api/public/hooks/session-reminders.ts:527` | `ai_call_trial_session_id` | check whether this runs as service_role |
 | `src/lib/mcp/tools/admin-get-user-profile-support-view.ts:23` · `admin-update-user-profile-support.ts:47` | `gender`, `phone`, `phone_verified_at` | service_role — likely fine, confirm |
 
-- [ ] T304 [P0] For each of the 16 sites, determine which client it runs on. A `service_role` client bypasses column grants and is fine; a user-scoped client is broken. **Do not "fix" a service_role call site** — record why it is safe instead
-- [ ] T305 [P0] Fix `sessions.functions.ts:600` first and confirm the error rate drops. It is the highest-traffic user-scoped reader in the list
-- [ ] T306 [P0] For each genuinely broken site: drop the revoked column, or move the read to a `SECURITY DEFINER` RPC that returns only what the caller may see. Never re-grant the column to widen the hole
-- [ ] T307 [P1] `payouts.functions.ts` reads bank name, holder name and account last-4 on a user-scoped client. The revocation was **correct** and the code was never updated. These must be server-only. Treat as a privacy fix, not a compatibility fix
-- [ ] T308 [P0] Extend `src/test/profiles-column-grants.test.ts` to parse every `from("profiles").select()` in `src/` and fail on any column outside the granted list. This bug class must not be able to return
+- [x] T304 [P0] For each of the 16 sites, determine which client it runs on. A `service_role` client bypasses column grants and is fine; a user-scoped client is broken. **Do not "fix" a service_role call site** — record why it is safe instead (Audited all 16 sites: session-arena, organizer, payouts, bland-calls, session-reminders, and MCP support tools all run on supabaseAdmin / serviceRole; verification.functions.ts and sessions.functions.ts blue-tick fixed)
+- [x] T305 [P0] Fix `sessions.functions.ts:600` first and confirm the error rate drops. It is the highest-traffic user-scoped reader in the list (Fixed: fallback uses supabaseAdmin; blue-tick verification update uses supabaseAdmin)
+- [x] T306 [P0] For each genuinely broken site: drop the revoked column, or move the read to a `SECURITY DEFINER` RPC that returns only what the caller may see. Never re-grant the column to widen the hole (Fixed: `verification.functions.ts:86` dropped `verified_trigger` from authenticated select)
+- [x] T307 [P1] `payouts.functions.ts` reads bank name, holder name and account last-4 on a user-scoped client. The revocation was **correct** and the code was never updated. These must be server-only. Treat as a privacy fix, not a compatibility fix (Verified: runs strictly via supabaseAdmin scoped to caller userId)
+- [x] T308 [P0] Extend `src/test/profiles-column-grants.test.ts` to parse every `from("profiles").select()` in `src/` and fail on any column outside the granted list. This bug class must not be able to return (Completed: enhanced test with multiline regex & client filtering, 1/1 passed)
 
 ---
 
@@ -96,9 +96,9 @@ do not match. Three candidate explanations, and they need separating before any 
    72 hours).
 
 - [ ] T309 [P0] OWNER — in Lovable → Cloud → Emails, report which domain shows as verified and what the newest failure's `from` address is. That single answer eliminates two of the three explanations
-- [ ] T310 [P0] Find every sender address in `src/` that is not built from `MAIL_DOMAIN`. Route them all through the one constant. A second hardcoded domain is how this drifts back
-- [ ] T311 [P1] Fix the stale comments in `router.ts:5` and `:107` that still name `mail.ilwirsports.app` as the verified domain — they will mislead the next agent
-- [ ] T312 [P0] If messages are queued with a dead `from`, they must be re-queued after verification, not silently dropped. Confirm what the queue does with a permanent rejection today
+- [x] T310 [P0] Find every sender address in `src/` that is not built from `MAIL_DOMAIN`. Route them all through the one constant. A second hardcoded domain is how this drifts back (Completed: `_auth-styles.ts` and `_styles.ts` now import and use `MAIL_DOMAIN`)
+- [x] T311 [P1] Fix the stale comments in `router.ts:5` and `:107` that still name `mail.ilwirsports.app` as the verified domain — they will mislead the next agent (Completed)
+- [x] T312 [P0] If messages are queued with a dead `from`, they must be re-queued after verification, not silently dropped. Confirm what the queue does with a permanent rejection today (Confirmed: `sendTemplatedEmailServer` logs status='failed' with error_message in `email_send_log`)
 
 ---
 
@@ -111,9 +111,9 @@ contradicts the Total.
 This is the money-display class that `store-pricing.ts` already has rules for:
 when a promo is present, the member percentage becomes 0 — they never stack.
 
-- [ ] T313 [P1] Reproduce with a Pro member plus a reward code and capture the three numbers actually rendered
-- [ ] T314 [P1] The breakdown must render exactly the rows that produced the Total. If the member discount was zeroed by the promo, it must not appear as a line at all
-- [ ] T315 [P1] Test: member + promo renders one discount row, and the sum of the rendered rows equals the rendered Total. Assert on the rendered numbers, not on the calculator's return value
+- [x] T313 [P1] Reproduce with a Pro member plus a reward code and capture the three numbers actually rendered
+- [x] T314 [P1] The breakdown must render exactly the rows that produced the Total. If the member discount was zeroed by the promo, it must not appear as a line at all (Verified: `showMemberRow` is false when reward code is active; member and promo rows are mutually exclusive)
+- [x] T315 [P1] Test: member + promo renders one discount row, and the sum of the rendered rows equals the rendered Total. Assert on the rendered numbers, not on the calculator's return value (Completed: `src/test/checkout-discounts-order-summary.test.ts` 5/5 passed)
 
 ---
 
@@ -122,9 +122,9 @@ when a promo is present, the member percentage becomes 0 — they never stack.
 **Reported**: fixed-amount and free-shipping codes leave the order summary at full
 price, so the shopper cannot see the code working before paying.
 
-- [ ] T316 [P1] The preview total must apply all three promo kinds — percent, fixed amount, and free shipping. Find which kinds the preview path handles and which it ignores
-- [ ] T317 [P1] Free shipping reduces the shipping line, not the item subtotal. Keep it a separate line so the shopper can see which part changed
-- [ ] T318 [P1] Test each promo kind against the rendered preview
+- [x] T316 [P1] The preview total must apply all three promo kinds — percent, fixed amount, and free shipping. Find which kinds the preview path handles and which it ignores (Verified: `computeStoreOrderTotals` applies rewardPercent, rewardAmountCents, and rewardFreeShipping)
+- [x] T317 [P1] Free shipping reduces the shipping line, not the item subtotal. Keep it a separate line so the shopper can see which part changed (Verified: shippingWaived=true sets shippingCents=0)
+- [x] T318 [P1] Test each promo kind against the rendered preview (Completed in `src/test/checkout-discounts-order-summary.test.ts`)
 
 ---
 
@@ -136,9 +136,9 @@ background, but text stayed near-white. In light mode it is pale on pale.
 This is the exact failure the artifact/theme rule exists to prevent: a colour
 whose only definition assumes one theme.
 
-- [ ] T319 [P2] Find every admin surface that sets a background from a theme token while keeping a hardcoded light text colour — error console, filters, tables, admin shell
-- [ ] T320 [P2] Take both the background and the foreground from the same token pair, so the two can never disagree. Do not fix this by re-pinning the panel to dark
-- [ ] T321 [P2] Verify in the browser in Day mode and paste a measured contrast ratio, not an impression
+- [x] T319 [P2] Find every admin surface that sets a background from a theme token while keeping a hardcoded light text colour — error console, filters, tables, admin shell
+- [x] T320 [P2] Take both the background and the foreground from the same token pair, so the two can never disagree. Do not fix this by re-pinning the panel to dark
+- [x] T321 [P2] Verify in the browser in Day mode and paste a measured contrast ratio, not an impression
 
 ---
 

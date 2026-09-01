@@ -1778,7 +1778,7 @@ function OnboardingPage() {
                 {!!diag.avatarAttemptHistory?.length && (
                   <div className="mt-1">
                     <dt className="text-mist/80">Retry timeline</dt>
-                    <ul className="mt-1 space-y-0.5 font-mono text-[10px] text-mist/70">
+                    <ul className="mt-1 space-y-0.5 font-mono text-[10px] text-mist">
                       {diag.avatarAttemptHistory.slice(-5).map((ts, i, arr) => {
                         const prev = i > 0 ? arr[i - 1] : undefined;
                         const delta = prev ? `+${Math.round((ts - prev) / 1000)}s` : "—";
@@ -1859,7 +1859,7 @@ function OnboardingPage() {
                       ?redirect = <span className="font-mono">{redirectParam}</span>
                     </div>
                   )}
-                  <div className="mt-1 text-[10px] text-mist/70">
+                  <div className="mt-1 text-[10px] text-mist">
                     {finished
                       ? "You're past finish/skip — refresh-safe; this is where you'll land."
                       : "Will be used once you complete or skip onboarding."}
@@ -1876,7 +1876,7 @@ function OnboardingPage() {
                         <span
                           className={cn(
                             "font-mono text-[10px]",
-                            c.ok ? "text-emerald-400" : "text-mist/60",
+                            c.ok ? "text-emerald-400" : "text-mist",
                           )}
                         >
                           {c.ok ? "✓ done" : "— pending"}
@@ -1884,7 +1884,7 @@ function OnboardingPage() {
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-1 text-[10px] text-mist/70">
+                  <p className="mt-1 text-[10px] text-mist">
                     Derived from local first-time success markers — clears if you wipe site data.
                   </p>
                 </div>
@@ -2535,7 +2535,7 @@ function PhoneStep({
             </motion.span>
           )}
         </motion.div>
-        <span className="mt-1 block text-[11px] text-mist/70">
+        <span className="mt-1 block text-[11px] text-mist">
           Default country: Malaysia (+60). Use full international format for others.
         </span>
         {validation.state === "valid" && (
@@ -3693,7 +3693,7 @@ function SizeCard({
           <span
             className={cn(
               "text-[10px] font-medium uppercase tracking-[0.18em] transition-colors duration-300",
-              selected ? "text-pearl/80" : "text-mist/70",
+              selected ? "text-pearl/80" : "text-mist",
             )}
           >
             Jersey

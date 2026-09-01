@@ -117,8 +117,8 @@ function BrandingPage() {
         <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300/60">
           Branding · App Identity
         </p>
-        <h1 className="mt-1 font-display text-3xl font-black text-emerald-50">App Icon</h1>
-        <p className="mt-2 max-w-2xl text-sm text-emerald-100/60">
+        <h1 className="mt-1 font-display text-3xl font-black text-foreground">App Icon</h1>
+        <p className="mt-2 max-w-2xl text-sm text-foreground/60">
           Upload one master icon (PNG, ≥512×512). All PWA, iOS, Android, favicon, and maskable
           variants are generated automatically and published immediately.
         </p>
@@ -129,15 +129,15 @@ function BrandingPage() {
           <label
             className={`relative grid cursor-pointer place-items-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
               busy
-                ? "border-emerald-500/20 bg-emerald-500/5 text-emerald-200/40"
-                : "border-emerald-400/30 bg-emerald-500/5 text-emerald-100 hover:border-emerald-400/60 hover:bg-emerald-500/10"
+                ? "border-emerald-500/20 bg-emerald-500/5 text-muted-foreground"
+                : "border-emerald-400/30 bg-emerald-500/5 text-foreground hover:border-emerald-400/60 hover:bg-emerald-500/10"
             }`}
           >
             <Upload className="h-6 w-6" />
             <span className="text-sm font-semibold">
               {busy ? "Processing…" : "Upload master icon"}
             </span>
-            <span className="text-[11px] text-emerald-200/50">PNG · 512×512 or larger</span>
+            <span className="text-[11px] text-muted-foreground">PNG · 512×512 or larger</span>
             <input
               ref={fileRef}
               type="file"
@@ -152,13 +152,13 @@ function BrandingPage() {
           </label>
 
           {busy && (
-            <div className="flex items-center gap-2 text-sm text-emerald-100/70">
+            <div className="flex items-center gap-2 text-sm text-foreground/70">
               <Loader2 className="h-4 w-4 animate-spin" />
               <span>{progress}</span>
             </div>
           )}
           {!busy && active && (
-            <div className="flex items-center gap-2 text-sm text-emerald-200/80">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground/80">
               <CheckCircle2 className="h-4 w-4 text-emerald-300" />
               <span>
                 Active version <code className="font-mono text-xs">{active.version_hash}</code>
@@ -169,13 +169,13 @@ function BrandingPage() {
       </section>
 
       <section>
-        <h2 className="mb-3 font-display text-lg font-bold text-emerald-50">Live preview</h2>
+        <h2 className="mb-3 font-display text-lg font-bold text-foreground">Live preview</h2>
         {loading ? (
-          <div className="flex items-center gap-2 text-emerald-200/60">
+          <div className="flex items-center gap-2 text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading…
           </div>
         ) : !active ? (
-          <p className="text-sm text-emerald-200/50">
+          <p className="text-sm text-muted-foreground">
             No icon set published yet. Upload a master icon above to get started.
           </p>
         ) : (
@@ -212,7 +212,7 @@ function BrandingPage() {
 
       {active && (
         <section>
-          <h2 className="mb-3 font-display text-lg font-bold text-emerald-50">Generated set</h2>
+          <h2 className="mb-3 font-display text-lg font-bold text-foreground">Generated set</h2>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
             {ICON_SET.map((spec) => {
               const path = active.generated_paths[spec.filename];
@@ -229,10 +229,10 @@ function BrandingPage() {
                       className="h-full w-full object-contain"
                     />
                   </div>
-                  <p className="mt-2 truncate text-[10px] uppercase tracking-wider text-emerald-200/50">
+                  <p className="mt-2 truncate text-[10px] uppercase tracking-wider text-muted-foreground">
                     {spec.size}×{spec.size}
                   </p>
-                  <p className="truncate text-[10px] text-emerald-200/40">{spec.purpose}</p>
+                  <p className="truncate text-[10px] text-muted-foreground">{spec.purpose}</p>
                 </div>
               );
             })}
@@ -254,7 +254,7 @@ function PreviewFrame({
 }) {
   return (
     <div className="rounded-2xl border border-emerald-500/15 bg-card p-4">
-      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-200/60">
+      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         <Icon className="h-3.5 w-3.5" />
         {title}
       </div>

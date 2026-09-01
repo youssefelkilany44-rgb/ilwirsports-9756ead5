@@ -51,7 +51,7 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
 
 const inputCls =
-  "w-full rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-500/50";
+  "w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-emerald-500/50";
 
 /**
  * "Generate SEO Article" — drafts a 1,000-word product marketing article via the
@@ -253,8 +253,8 @@ function ProductsPage() {
     <div className="p-6 md:p-10">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold text-emerald-50">Products</h1>
-          <p className="text-xs text-emerald-200/50">Drafts stay private until you deploy live.</p>
+          <h1 className="font-display text-2xl font-bold text-foreground">Products</h1>
+          <p className="text-xs text-muted-foreground">Drafts stay private until you deploy live.</p>
         </div>
         <button
           onClick={() =>
@@ -267,7 +267,7 @@ function ProductsPage() {
               is_active: false,
             })
           }
-          className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-emerald-50 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+          className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
         >
           <Plus className="h-4 w-4" /> New product
         </button>
@@ -282,12 +282,12 @@ function ProductsPage() {
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={`rounded-full px-3 py-1.5 text-xs ring-1 ${filter === f ? "bg-emerald-500/25 text-emerald-50 ring-emerald-400/50" : "bg-black/40 text-emerald-200/70 ring-emerald-900/50 hover:bg-emerald-500/10"}`}
+            className={`rounded-full px-3 py-1.5 text-xs ring-1 ${filter === f ? "bg-emerald-500/25 text-foreground ring-emerald-400/50" : "bg-card text-muted-foreground ring-emerald-900/50 hover:bg-emerald-500/10"}`}
           >
             {f === "all" ? `All (${rawProducts.length})` : `Pending drafts (${draftSet.size})`}
           </button>
         ))}
-        <div className="ml-auto flex items-center gap-2 text-[11px] text-emerald-200/60">
+        <div className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground">
           {selected.size > 0 && <span>{selected.size} selected</span>}
           <button
             onClick={() => exportAudit("csv")}
@@ -309,16 +309,16 @@ function ProductsPage() {
       <ReadyChecklist products={rawProducts} pendingCount={draftSet.size} />
 
       <div className="mt-4 space-y-3">
-        {isLoading && <p className="text-emerald-200/70">Loading your products…</p>}
+        {isLoading && <p className="text-muted-foreground">Loading your products…</p>}
         {filter === "pending" && filtered.length === 0 && !isLoading && (
-          <p className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4 text-sm text-emerald-200/70">
+          <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
             You're all caught up — every product's SEO draft is already live. Nothing to review
             here.
           </p>
         )}
 
         {filtered.map((p: any) => (
-          <div key={p.id} className="rounded-2xl border border-emerald-900/40 bg-black/40">
+          <div key={p.id} className="rounded-2xl border border-border bg-card">
             <div className="flex w-full items-start gap-2 p-4">
               <input
                 type="checkbox"
@@ -339,8 +339,8 @@ function ProductsPage() {
                     <ChevronRight className="h-4 w-4" />
                   )}
                   <div>
-                    <p className="font-display text-base text-emerald-50">{p.title}</p>
-                    <p className="text-xs text-emerald-200/50">
+                    <p className="font-display text-base text-foreground">{p.title}</p>
+                    <p className="text-xs text-muted-foreground">
                       {p.currency} {(p.price_cents / 100).toFixed(2)} ·{" "}
                       {p.product_variants?.length ?? 0} variants ·{" "}
                       <span
@@ -349,7 +349,7 @@ function ProductsPage() {
                             ? "text-emerald-300"
                             : p.status === "draft"
                               ? "text-amber-300"
-                              : "text-emerald-200/40"
+                              : "text-muted-foreground"
                         }
                       >
                         {p.status ?? (p.is_active ? "active" : "inactive")}
@@ -396,7 +396,7 @@ function ProductsPage() {
                       e.stopPropagation();
                       setEditing(p);
                     }}
-                    className="cursor-pointer rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
+                    className="cursor-pointer rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
                   >
                     Edit
                   </span>
@@ -747,9 +747,9 @@ function ProductDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4">
-      <div className="max-h-[95dvh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-3xl border border-emerald-900/50 bg-card p-4 sm:p-6 [&_input]:min-w-0 [&_textarea]:min-w-0 [&_select]:min-w-0">
-        <h2 className="font-display text-xl font-bold text-emerald-50">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-2 sm:p-4">
+      <div className="max-h-[95dvh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-3xl border border-border bg-card p-4 sm:p-6 [&_input]:min-w-0 [&_textarea]:min-w-0 [&_select]:min-w-0">
+        <h2 className="font-display text-xl font-bold text-foreground">
           {v.id ? "Edit product" : "New product"}
         </h2>
 
@@ -770,8 +770,8 @@ function ProductDialog({
               <span
                 className={`flex items-center gap-1.5 rounded-full px-2 py-0.5 ring-1 ${
                   done
-                    ? "bg-emerald-500/15 text-emerald-100 ring-emerald-400/40"
-                    : "bg-black/30 text-emerald-200/60 ring-emerald-800/60"
+                    ? "bg-emerald-500/15 text-foreground ring-emerald-400/40"
+                    : "bg-card text-muted-foreground ring-emerald-800/60"
                 }`}
               >
                 <span
@@ -811,7 +811,7 @@ function ProductDialog({
               type="button"
               onClick={runPolish}
               disabled={polishing || (!v.title && !v.description)}
-              className="flex items-center gap-1 rounded-full bg-emerald-500/20 px-4 py-2 text-xs text-emerald-100 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
+              className="flex items-center gap-1 rounded-full bg-emerald-500/20 px-4 py-2 text-xs text-foreground ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
               title="Rewrite title + description with AI"
             >
               <DiamondIcon className="h-3.5 w-3.5" />
@@ -886,7 +886,7 @@ function ProductDialog({
             </div>
           )}
           <div className="mt-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3">
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-emerald-200/70">
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
               Product media
             </p>
             <StoreImageDrop
@@ -897,7 +897,7 @@ function ProductDialog({
                 setImportedImages((current) => Array.from(new Set([...current, publicUrl])))
               }
             />
-            <p className="mt-2 text-[10px] leading-relaxed text-emerald-100/55">
+            <p className="mt-2 text-[10px] leading-relaxed text-foreground/55">
               Use this when a marketplace blocks automated image access. The source link stays in
               the audit trail; only photos you upload or verify are used.
             </p>
@@ -906,7 +906,7 @@ function ProductDialog({
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
               Title
             </span>
             <input
@@ -916,7 +916,7 @@ function ProductDialog({
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
               Slug
             </span>
             <input
@@ -926,7 +926,7 @@ function ProductDialog({
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
               Price (cents)
             </span>
             <input
@@ -937,7 +937,7 @@ function ProductDialog({
             />
           </label>
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
               Description
             </span>
             <textarea
@@ -957,7 +957,7 @@ function ProductDialog({
               an internal SKU is not an MPN.
             </p>
             <label className="block">
-              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-muted-foreground">
                 ILWIR product type
               </span>
               <input
@@ -968,7 +968,7 @@ function ProductDialog({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-muted-foreground">
                 Google product category
               </span>
               <input
@@ -979,7 +979,7 @@ function ProductDialog({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-muted-foreground">
                 Gender
               </span>
               <select
@@ -994,7 +994,7 @@ function ProductDialog({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-muted-foreground">
                 Age group
               </span>
               <select
@@ -1011,7 +1011,7 @@ function ProductDialog({
               </select>
             </label>
             <label className="block">
-              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-muted-foreground">
                 Material
               </span>
               <input
@@ -1022,7 +1022,7 @@ function ProductDialog({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-muted-foreground">
                 Size system / type
               </span>
               <div className="grid grid-cols-2 gap-2">
@@ -1043,7 +1043,7 @@ function ProductDialog({
             {(editing.product_variants?.length ?? 0) === 0 && (
               <>
                 <label className="block">
-                  <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                  <span className="mb-1 block text-[10px] uppercase tracking-widest text-muted-foreground">
                     GTIN
                   </span>
                   <input
@@ -1055,7 +1055,7 @@ function ProductDialog({
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                  <span className="mb-1 block text-[10px] uppercase tracking-widest text-muted-foreground">
                     Manufacturer MPN
                   </span>
                   <input
@@ -1068,7 +1068,7 @@ function ProductDialog({
               </>
             )}
             <label className="block sm:col-span-2">
-              <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+              <span className="mb-1 block text-[10px] uppercase tracking-widest text-muted-foreground">
                 Identifier status
               </span>
               <select
@@ -1082,7 +1082,7 @@ function ProductDialog({
               </select>
             </label>
             {(editing.product_variants?.length ?? 0) > 0 && (
-              <p className="text-[11px] text-emerald-200/60 sm:col-span-2">
+              <p className="text-[11px] text-muted-foreground sm:col-span-2">
                 This product has variants. Add each variant's real GTIN/MPN in Variants & Inventory
                 below; identifiers must be unique to that variant.
               </p>
@@ -1090,7 +1090,7 @@ function ProductDialog({
           </fieldset>
 
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
               Collection
             </span>
             <select
@@ -1108,7 +1108,7 @@ function ProductDialog({
           </label>
 
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
               Benefits (comma-separated — e.g. Lightweight, Breathable, Quick Dry)
             </span>
             <input
@@ -1135,7 +1135,7 @@ function ProductDialog({
                   className={`rounded-lg border px-3 py-2 text-sm transition ${
                     v.product_kind === k
                       ? "border-amber-400/70 bg-amber-500/15 text-amber-100"
-                      : "border-emerald-900/40 bg-black/30 text-emerald-100/60 hover:text-emerald-100"
+                      : "border-border bg-card text-foreground/60 hover:text-foreground"
                   }`}
                 >
                   {k === "physical" ? "Physical — ships" : "⚡ XP Power-Up — digital"}
@@ -1214,8 +1214,8 @@ function ProductDialog({
             )}
           </div>
 
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2">
-            <span className="text-sm text-emerald-100">Limited edition badge</span>
+          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border bg-card px-3 py-2">
+            <span className="text-sm text-foreground">Limited edition badge</span>
             <input
               type="checkbox"
               checked={v.limited}
@@ -1223,8 +1223,8 @@ function ProductDialog({
               className="accent-emerald-500"
             />
           </label>
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2">
-            <span className="text-sm text-emerald-100">Active</span>
+          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-border bg-card px-3 py-2">
+            <span className="text-sm text-foreground">Active</span>
             <input
               type="checkbox"
               checked={v.is_active}
@@ -1234,7 +1234,7 @@ function ProductDialog({
           </label>
 
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
               SEO meta title
             </span>
             <input
@@ -1245,7 +1245,7 @@ function ProductDialog({
             />
           </label>
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
               SEO meta description
             </span>
             <textarea
@@ -1257,7 +1257,7 @@ function ProductDialog({
             />
           </label>
           <label className="block sm:col-span-2">
-            <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
               SEO keywords (comma-separated)
             </span>
             <input
@@ -1268,7 +1268,7 @@ function ProductDialog({
             />
           </label>
 
-          <div className="sm:col-span-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
+          <div className="sm:col-span-2 rounded-2xl border border-border bg-card p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-[11px] uppercase tracking-widest text-amber-300/80">
                 FAQ (rich-result eligible)
@@ -1276,7 +1276,7 @@ function ProductDialog({
               <button
                 type="button"
                 onClick={() => setV({ ...v, faq: [...v.faq, { q: "", a: "" }] })}
-                className="text-[11px] text-emerald-200 hover:text-emerald-100"
+                className="text-[11px] text-muted-foreground hover:text-foreground"
               >
                 + Add
               </button>
@@ -1297,7 +1297,7 @@ function ProductDialog({
 
             <div className="space-y-2">
               {v.faq.map((row, idx) => (
-                <div key={idx} className="rounded-xl border border-emerald-900/40 bg-black/40 p-2">
+                <div key={idx} className="rounded-xl border border-border bg-card p-2">
                   <div className="flex items-center gap-2">
                     <input
                       value={row.q}
@@ -1334,13 +1334,13 @@ function ProductDialog({
             </div>
           </div>
 
-          <div className="sm:col-span-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
+          <div className="sm:col-span-2 rounded-2xl border border-border bg-card p-3">
             <div className="mb-2 text-[11px] uppercase tracking-widest text-amber-300/80">
               ILWIR pillars · canonical 5 (Iman · Leadership · Workrate · Ikhlas · Respect)
             </div>
             {(["iman", "leadership", "workrate", "ikhlas", "respect"] as const).map((k) => (
               <label key={k} className="mb-2 block">
-                <span className="mb-1 block text-[10px] uppercase tracking-widest text-emerald-200/60">
+                <span className="mb-1 block text-[10px] uppercase tracking-widest text-muted-foreground">
                   {k}
                 </span>
                 <textarea
@@ -1358,7 +1358,7 @@ function ProductDialog({
             <button
               type="button"
               onClick={() => setV({ ...v, showSpinAdvanced: !v.showSpinAdvanced })}
-              className="text-[11px] uppercase tracking-widest text-emerald-300/70 hover:text-emerald-200"
+              className="text-[11px] uppercase tracking-widest text-emerald-300/70 hover:text-muted-foreground"
             >
               {v.showSpinAdvanced ? "▾" : "▸"} 360° spin frames — advanced URL fallback
             </button>
@@ -1371,7 +1371,7 @@ function ProductDialog({
                 className={`${inputCls} mt-2`}
               />
             )}
-            <p className="mt-1 text-[10px] text-emerald-200/40">
+            <p className="mt-1 text-[10px] text-muted-foreground">
               Prefer the drag-drop spin uploader in the product detail view below the list.
             </p>
           </div>
@@ -1461,11 +1461,11 @@ function ProductDialog({
                               <div className="uppercase tracking-wider text-rose-200/60">
                                 {label}
                               </div>
-                              <div className="text-emerald-100/80">
+                              <div className="text-foreground/80">
                                 <span className="opacity-60">expected:</span>{" "}
                                 {String(expected ?? "—")}
                               </div>
-                              <div className={mismatch ? "text-rose-100" : "text-emerald-100/80"}>
+                              <div className={mismatch ? "text-rose-100" : "text-foreground/80"}>
                                 <span className="opacity-60">{ch}:</span> {String(actual ?? "—")}
                               </div>
                             </div>
@@ -1474,13 +1474,13 @@ function ProductDialog({
                         return (
                           <div
                             key={ch}
-                            className="rounded-lg border border-rose-500/30 bg-black/30 p-2"
+                            className="rounded-lg border border-rose-500/30 bg-card p-2"
                           >
                             <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-rose-200/80">
                               {ch}
                             </div>
                             {w.length === 0 ? (
-                              <div className="text-[11px] text-emerald-200/70">✓ No issues</div>
+                              <div className="text-[11px] text-muted-foreground">✓ No issues</div>
                             ) : (
                               <ul className="list-disc pl-4 text-[11px]">
                                 {w.map((msg, i) => (
@@ -1507,7 +1507,7 @@ function ProductDialog({
           return null;
         })()}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
-          <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">
+          <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-muted-foreground">
             Cancel
           </button>
           {editing.id && (
@@ -1517,7 +1517,7 @@ function ProductDialog({
                 setHistoryOpen(true);
                 refetchHistory();
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-black/40 px-4 py-2 text-sm text-emerald-100 ring-1 ring-emerald-800/60 hover:bg-black/60"
+              className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-2 text-sm text-foreground ring-1 ring-emerald-800/60 hover:bg-card"
               title="View timestamped AI draft snapshots and restore any of them"
             >
               <HistoryIcon className="h-3.5 w-3.5" /> History
@@ -1903,7 +1903,7 @@ function ProductDialog({
               className={
                 mode === "publish"
                   ? "rounded-full bg-emerald-500 px-5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
-                  : "rounded-full bg-emerald-500/15 px-5 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25 disabled:opacity-50"
+                  : "rounded-full bg-emerald-500/15 px-5 py-2 text-sm font-semibold text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25 disabled:opacity-50"
               }
               title={
                 mode === "publish"
@@ -1924,30 +1924,30 @@ function ProductDialog({
       </div>
       {historyOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-stretch justify-end bg-black/70 p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-stretch justify-end bg-card p-0 sm:p-4"
           onClick={() => setHistoryOpen(false)}
         >
           <div
             className="ml-auto flex h-full w-full max-w-md flex-col overflow-hidden rounded-none border border-emerald-800/40 bg-card sm:rounded-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-emerald-900/40 p-4">
-              <h4 className="text-sm font-semibold text-emerald-100">Draft history</h4>
+            <div className="flex items-center justify-between border-b border-border p-4">
+              <h4 className="text-sm font-semibold text-foreground">Draft history</h4>
               <button
                 onClick={() => setHistoryOpen(false)}
-                className="text-xs text-emerald-200/60 hover:text-emerald-100"
+                className="text-xs text-muted-foreground hover:text-foreground"
               >
                 Close
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-4 text-xs text-emerald-100/80">
+            <div className="flex-1 overflow-y-auto p-4 text-xs text-foreground/80">
               {!historyRows || historyRows.length === 0 ? (
-                <p className="text-emerald-200/50">
+                <p className="text-muted-foreground">
                   No draft snapshots yet — each save records a timestamped version here.
                 </p>
               ) : (
                 <>
-                  <div className="mb-3 rounded-lg border border-emerald-900/40 bg-black/30 p-2 text-[11px] text-emerald-200/70">
+                  <div className="mb-3 rounded-lg border border-border bg-card p-2 text-[11px] text-muted-foreground">
                     Tick two snapshots below to compare their differences side by side.
                   </div>
                   <ul className="space-y-2">
@@ -1957,7 +1957,7 @@ function ProductDialog({
                       return (
                         <li
                           key={row.id}
-                          className="rounded-xl border border-emerald-900/40 bg-black/30 p-3"
+                          className="rounded-xl border border-border bg-card p-3"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <label className="flex flex-1 items-start gap-2 cursor-pointer">
@@ -1979,8 +1979,8 @@ function ProductDialog({
                                 className="mt-1"
                               />
                               <div>
-                                <div className="text-emerald-100">{row.label ?? "Snapshot"}</div>
-                                <div className="text-[10px] text-emerald-200/50">
+                                <div className="text-foreground">{row.label ?? "Snapshot"}</div>
+                                <div className="text-[10px] text-muted-foreground">
                                   {new Date(row.created_at).toLocaleString()}
                                 </div>
                               </div>
@@ -1989,7 +1989,7 @@ function ProductDialog({
                               <button
                                 type="button"
                                 onClick={() => setRestoreConfirm(row)}
-                                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-1 text-[11px] text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+                                className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-1 text-[11px] text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
                               >
                                 <RotateCcw className="h-3 w-3" /> Restore
                               </button>
@@ -2022,8 +2022,8 @@ function ProductDialog({
                           JSON.stringify((b.snapshot as any)?.[k]),
                       );
                       return (
-                        <div className="mt-4 rounded-xl border border-emerald-800/40 bg-black/50 p-3">
-                          <div className="mb-2 text-[11px] font-semibold text-emerald-200">
+                        <div className="mt-4 rounded-xl border border-emerald-800/40 bg-card p-3">
+                          <div className="mb-2 text-[11px] font-semibold text-muted-foreground">
                             Diff: {new Date(a.created_at).toLocaleString()} →{" "}
                             {new Date(b.created_at).toLocaleString()}
                           </div>
@@ -2042,8 +2042,8 @@ function ProductDialog({
                                     </pre>
                                   </div>
                                   <div className="rounded bg-emerald-500/10 p-2 ring-1 ring-emerald-500/30">
-                                    <div className="mb-1 text-emerald-200/80">{k} — after</div>
-                                    <pre className="whitespace-pre-wrap break-words text-emerald-100/90">
+                                    <div className="mb-1 text-muted-foreground/80">{k} — after</div>
+                                    <pre className="whitespace-pre-wrap break-words text-foreground/90">
                                       {JSON.stringify((b.snapshot as any)?.[k] ?? null, null, 2)}
                                     </pre>
                                   </div>
@@ -2058,7 +2058,7 @@ function ProductDialog({
               )}
             </div>
             {preRestoreV && (
-              <div className="border-t border-emerald-900/40 bg-emerald-950/60 p-3 text-[11px] text-emerald-100">
+              <div className="border-t border-border bg-emerald-950/60 p-3 text-[11px] text-foreground">
                 Restored a previous snapshot.{" "}
                 <button
                   onClick={() => {
@@ -2081,14 +2081,14 @@ function ProductDialog({
           onClick={() => setRestoreConfirm(null)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-emerald-800/40 bg-card p-5 text-sm text-emerald-100"
+            className="w-full max-w-sm rounded-2xl border border-emerald-800/40 bg-card p-5 text-sm text-foreground"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-2 text-base font-semibold">Restore this snapshot?</div>
-            <div className="mb-4 text-xs text-emerald-200/70">
+            <div className="mb-4 text-xs text-muted-foreground">
               This will replace your current edits (title, description, price, FAQ, pillars) with
               the snapshot from{" "}
-              <span className="text-emerald-100">
+              <span className="text-foreground">
                 {new Date(restoreConfirm.created_at).toLocaleString()}
               </span>
               . You can undo right after.
@@ -2096,7 +2096,7 @@ function ProductDialog({
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setRestoreConfirm(null)}
-                className="rounded-full px-3 py-1.5 text-xs text-emerald-200/70 hover:text-emerald-100"
+                className="rounded-full px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
               >
                 Cancel
               </button>
@@ -2127,7 +2127,7 @@ function ProductDialog({
                   }
                   setRestoreConfirm(null);
                 }}
-                className="rounded-full bg-emerald-500/30 px-3 py-1.5 text-xs text-emerald-50 ring-1 ring-emerald-400/40 hover:bg-emerald-500/40"
+                className="rounded-full bg-emerald-500/30 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/40 hover:bg-emerald-500/40"
               >
                 Restore
               </button>
@@ -2410,9 +2410,9 @@ function ProductDetails({ product }: { product: any }) {
   }
 
   return (
-    <div className="space-y-6 border-t border-emerald-900/30 p-4">
+    <div className="space-y-6 border-t border-border p-4">
       <section>
-        <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+        <h3 className="text-[11px] uppercase tracking-widest text-muted-foreground">
           Variants & Inventory
         </h3>
         <div className="mt-3 space-y-2">
@@ -2505,7 +2505,7 @@ function ProductDetails({ product }: { product: any }) {
               </button>
             </div>
           ))}
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-emerald-900/40 p-2">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border p-2">
             <input
               value={nv.size}
               onChange={(e) => setNv({ ...nv, size: e.target.value })}
@@ -2556,7 +2556,7 @@ function ProductDetails({ product }: { product: any }) {
             <button
               onClick={() => saveVariant.mutate(nv)}
               disabled={saveVariant.isPending}
-              className="rounded-full bg-emerald-500/20 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30"
+              className="rounded-full bg-emerald-500/20 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30"
             >
               Add
             </button>
@@ -2565,10 +2565,10 @@ function ProductDetails({ product }: { product: any }) {
       </section>
 
       <section>
-        <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+        <h3 className="text-[11px] uppercase tracking-widest text-muted-foreground">
           Gallery images
         </h3>
-        <p className="mt-1 text-[10px] text-emerald-200/40">
+        <p className="mt-1 text-[10px] text-muted-foreground">
           First image is the primary — used as cover.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -2583,11 +2583,11 @@ function ProductDetails({ product }: { product: any }) {
                   Primary
                 </span>
               )}
-              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/60 px-1 py-0.5">
+              <div className="absolute inset-x-0 bottom-0 flex justify-between bg-card px-1 py-0.5">
                 <button
                   onClick={() => moveImage(img.id, -1)}
                   disabled={idx === 0}
-                  className="text-emerald-100 disabled:opacity-30"
+                  className="text-foreground disabled:opacity-30"
                   title="Move earlier"
                 >
                   <ArrowLeft className="h-3 w-3" />
@@ -2604,7 +2604,7 @@ function ProductDetails({ product }: { product: any }) {
                 <button
                   onClick={() => moveImage(img.id, 1)}
                   disabled={idx === sortedImages.length - 1}
-                  className="text-emerald-100 disabled:opacity-30"
+                  className="text-foreground disabled:opacity-30"
                   title="Move later"
                 >
                   <ArrowRight className="h-3 w-3" />
@@ -2639,10 +2639,10 @@ function ProductDetails({ product }: { product: any }) {
       </section>
 
       <section>
-        <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+        <h3 className="text-[11px] uppercase tracking-widest text-muted-foreground">
           Product video {product.video_url ? "· uploaded" : ""}
         </h3>
-        <p className="mt-1 text-[10px] text-emerald-200/40">
+        <p className="mt-1 text-[10px] text-muted-foreground">
           Autoplays muted on the product page (blends into the gallery). MP4 or WEBM, max 50MB.
         </p>
         {saveMedia.isError && !saveMedia.isPending && (
@@ -2704,14 +2704,14 @@ function ProductDetails({ product }: { product: any }) {
                 {/* Set-as-cover toggle — mirrors "primary image" behavior
                     but for the video. When ON, storefront card + PDP hero
                     autoplay this looping video instead of the first image. */}
-                <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-emerald-950/40 px-3 py-2 text-[11px]">
+                <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-card px-3 py-2 text-[11px]">
                   <div className="min-w-0">
-                    <p className="font-medium text-emerald-100">
+                    <p className="font-medium text-foreground">
                       {product.primary_media === "video"
                         ? "Video is the cover"
                         : "Set video as cover"}
                     </p>
-                    <p className="text-[10px] text-emerald-200/60">
+                    <p className="text-[10px] text-muted-foreground">
                       Shows the looping video on the storefront card + PDP hero.
                     </p>
                   </div>
@@ -2727,7 +2727,7 @@ function ProductDetails({ product }: { product: any }) {
                     className={`shrink-0 rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-widest ring-1 transition ${
                       product.primary_media === "video"
                         ? "bg-amber-400 text-amber-950 ring-amber-300"
-                        : "bg-transparent text-emerald-100 ring-emerald-700 hover:bg-emerald-900/40"
+                        : "bg-transparent text-foreground ring-emerald-700 hover:bg-emerald-900/40"
                     }`}
                   >
                     {product.primary_media === "video" ? "Cover" : "Set as cover"}
@@ -2785,7 +2785,7 @@ function ProductDetails({ product }: { product: any }) {
             )}
           </div>
           <div>
-            <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">
+            <p className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
               Poster frame (shown before the video plays)
             </p>
             {product.video_poster_url ? (
@@ -2824,7 +2824,7 @@ function ProductDetails({ product }: { product: any }) {
           </div>
           {saveMedia.isPending && (
             <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-xl bg-onyx/40 backdrop-blur-sm">
-              <div className="flex items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-[11px] text-emerald-100 ring-1 ring-emerald-400/30">
+              <div className="flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-[11px] text-foreground ring-1 ring-emerald-400/30">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 Refreshing preview…
               </div>
@@ -2835,16 +2835,16 @@ function ProductDetails({ product }: { product: any }) {
 
       {product.video_url && (
         <section>
-          <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+          <h3 className="text-[11px] uppercase tracking-widest text-muted-foreground">
             Video cover preview — mobile & desktop
           </h3>
-          <p className="mt-1 text-[10px] text-emerald-200/40">
+          <p className="mt-1 text-[10px] text-muted-foreground">
             Exactly what shoppers see: 375px iPhone width and a full desktop card. Poster fallback
             shown for reduced-motion users; tap the toggle to hear sound.
           </p>
           <div className="mt-3 grid gap-4 md:grid-cols-[375px_1fr]">
             <div>
-              <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">
+              <p className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
                 Mobile · 375px
               </p>
               <div className="w-[375px] max-w-full overflow-hidden rounded-2xl ring-1 ring-emerald-900/40">
@@ -2858,7 +2858,7 @@ function ProductDetails({ product }: { product: any }) {
               </div>
             </div>
             <div>
-              <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/40">
+              <p className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
                 Desktop
               </p>
               <div className="w-full overflow-hidden rounded-2xl ring-1 ring-emerald-900/40">
@@ -2876,11 +2876,11 @@ function ProductDetails({ product }: { product: any }) {
           {/* Social re-scrape trigger — publish updates take ~24h to reach
               FB/Twitter caches on their own; this forces a refresh so the
               new poster shows up in shares within seconds. */}
-          <div className="mt-4 rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+          <div className="mt-4 rounded-xl border border-border bg-card p-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[11px] font-medium text-emerald-100">Refresh social preview</p>
-                <p className="text-[10px] text-emerald-200/50">
+                <p className="text-[11px] font-medium text-foreground">Refresh social preview</p>
+                <p className="text-[10px] text-muted-foreground">
                   Forces Facebook to re-scrape the poster/OG tags; opens the Twitter Card Validator
                   (X has no public API).
                 </p>
@@ -2909,13 +2909,13 @@ function ProductDetails({ product }: { product: any }) {
                     toast.error(`Rescrape failed: ${(e as Error).message}`);
                   }
                 }}
-                className="shrink-0 rounded-full bg-emerald-500/20 px-3 py-1.5 text-[11px] font-medium text-emerald-100 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
+                className="shrink-0 rounded-full bg-emerald-500/20 px-3 py-1.5 text-[11px] font-medium text-foreground ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
               >
                 {rescrapeState.status === "loading" ? "Refreshing…" : "Refresh preview"}
               </button>
             </div>
             {rescrapeState.status === "done" && (
-              <p className="mt-2 text-[10px] text-emerald-200/60">{rescrapeState.fb}</p>
+              <p className="mt-2 text-[10px] text-muted-foreground">{rescrapeState.fb}</p>
             )}
           </div>
 
@@ -2924,10 +2924,10 @@ function ProductDetails({ product }: { product: any }) {
       )}
 
       <section>
-        <h3 className="text-[11px] uppercase tracking-widest text-emerald-200/50">
+        <h3 className="text-[11px] uppercase tracking-widest text-muted-foreground">
           360° Spin frames ({spinFrames.length})
         </h3>
-        <p className="mt-1 text-[10px] text-emerald-200/40">
+        <p className="mt-1 text-[10px] text-muted-foreground">
           Drop frames in order. They'll be appended in the order you drop them.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -2937,7 +2937,7 @@ function ProductDetails({ product }: { product: any }) {
               className="relative h-16 w-16 overflow-hidden rounded ring-1 ring-emerald-900/40"
             >
               <img src={url} alt={`frame ${idx + 1}`} className="h-full w-full object-cover" />
-              <span className="absolute left-0 top-0 bg-black/60 px-1 text-[9px] text-emerald-100">
+              <span className="absolute left-0 top-0 bg-card px-1 text-[9px] text-foreground">
                 {idx + 1}
               </span>
               <button
@@ -3024,7 +3024,7 @@ function AutoplayDiagnostics() {
       ]
     : [];
   return (
-    <div className="mt-4 rounded-xl border border-emerald-900/40 bg-black/30 p-3 text-[11px] text-emerald-100">
+    <div className="mt-4 rounded-xl border border-border bg-card p-3 text-[11px] text-foreground">
       <p className="font-medium">Autoplay test checklist (this browser)</p>
       <ul className="mt-2 space-y-1">
         {items.map((i) => (
@@ -3032,12 +3032,12 @@ function AutoplayDiagnostics() {
             <span className={i.ok ? "text-emerald-300" : "text-amber-300"}>{i.ok ? "✓" : "•"}</span>
             <span>
               {i.label}
-              {i.hint ? <span className="ml-1 text-emerald-200/50">— {i.hint}</span> : null}
+              {i.hint ? <span className="ml-1 text-muted-foreground">— {i.hint}</span> : null}
             </span>
           </li>
         ))}
       </ul>
-      <details className="mt-2 text-[10px] text-emerald-200/50">
+      <details className="mt-2 text-[10px] text-muted-foreground">
         <summary className="cursor-pointer">Manual test steps</summary>
         <ol className="mt-1 list-decimal space-y-0.5 pl-4">
           <li>Scroll cover into view → video plays muted, poster fades.</li>
@@ -3379,7 +3379,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         </div>
 
         {items && (
-          <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-amber-500/20 bg-black/30 p-2">
+          <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-amber-500/20 bg-card p-2">
             {items.length === 0 && <p className="p-2 text-xs text-amber-200/60">No items.</p>}
             {items.map((it: any, i: number) => (
               <label
@@ -3468,10 +3468,10 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
 
       {/* B — Single URL */}
       <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
-        <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-emerald-200/80">
+        <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-muted-foreground/80">
           <Download className="h-3.5 w-3.5" /> Import from any website URL
         </div>
-        <p className="mt-1 text-[11px] text-emerald-200/60">
+        <p className="mt-1 text-[11px] text-muted-foreground">
           URL → extract → ILWIR polish → media protection → editable draft. Nothing publishes
           automatically.
         </p>
@@ -3489,12 +3489,12 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
             type="button"
             onClick={fetchSingle}
             disabled={singleLoading || singleSaving || !singleUrl}
-            className="min-h-11 shrink-0 rounded-full bg-emerald-500/20 px-4 py-2 text-xs text-emerald-100 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
+            className="min-h-11 shrink-0 rounded-full bg-emerald-500/20 px-4 py-2 text-xs text-foreground ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
           >
             {singleLoading ? "Building preview…" : "Fetch preview"}
           </button>
         </div>
-        <p className="mt-2 text-[10px] text-emerald-200/50">
+        <p className="mt-2 text-[10px] text-muted-foreground">
           Public pages use direct HTML or a public reader. Login/CAPTCHA marketplaces switch to a
           guided dataset or media fallback without inventing facts.
         </p>
@@ -3503,15 +3503,15 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           <div className="mt-4 min-w-0 border-t border-emerald-500/20 pt-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-emerald-50">Review imported draft</p>
-                <p className="mt-0.5 break-all text-[10px] text-emerald-200/50">
+                <p className="text-xs font-semibold text-foreground">Review imported draft</p>
+                <p className="mt-0.5 break-all text-[10px] text-muted-foreground">
                   Source: {singlePreview.source_url}
                 </p>
                 <p className="mt-1 text-[9px] uppercase tracking-widest text-emerald-300/70">
                   {singlePreview.provider} pipeline
                 </p>
               </div>
-              <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-widest text-emerald-200">
+              <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-widest text-muted-foreground">
                 Draft only
               </span>
             </div>
@@ -3525,7 +3525,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
 
             {singlePreview.attempts.length > 0 && (
               <div className="mt-3 rounded-xl border border-emerald-500/15 bg-black/25 p-3">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-emerald-200/60">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   Import report
                 </p>
                 <div className="mt-2 grid gap-2">
@@ -3544,8 +3544,8 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                         }`}
                         aria-hidden
                       />
-                      <p className="min-w-0 text-[10px] leading-relaxed text-emerald-50/70">
-                        <span className="font-semibold capitalize text-emerald-100">
+                      <p className="min-w-0 text-[10px] leading-relaxed text-foreground/70">
+                        <span className="font-semibold capitalize text-foreground">
                           {attempt.stage.replaceAll("_", " ")}
                         </span>{" "}
                         · {attempt.detail}
@@ -3573,7 +3573,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
             )}
 
             <div className="mt-3 grid min-w-0 gap-3">
-              <label className="min-w-0 text-[10px] uppercase tracking-widest text-emerald-200/60">
+              <label className="min-w-0 text-[10px] uppercase tracking-widest text-muted-foreground">
                 Product title
                 <input
                   value={singlePreview.title}
@@ -3583,7 +3583,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                   className={`${inputCls} mt-1 w-full min-w-0 normal-case tracking-normal`}
                 />
               </label>
-              <label className="min-w-0 text-[10px] uppercase tracking-widest text-emerald-200/60">
+              <label className="min-w-0 text-[10px] uppercase tracking-widest text-muted-foreground">
                 Description
                 <textarea
                   value={singlePreview.description}
@@ -3597,7 +3597,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                 />
               </label>
               <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
-                <label className="min-w-0 text-[10px] uppercase tracking-widest text-emerald-200/60">
+                <label className="min-w-0 text-[10px] uppercase tracking-widest text-muted-foreground">
                   Price
                   <input
                     type="number"
@@ -3620,7 +3620,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                     className={`${inputCls} mt-1 w-full min-w-0 normal-case tracking-normal`}
                   />
                 </label>
-                <label className="min-w-0 text-[10px] uppercase tracking-widest text-emerald-200/60">
+                <label className="min-w-0 text-[10px] uppercase tracking-widest text-muted-foreground">
                   Currency
                   <input
                     value={singlePreview.currency}
@@ -3644,7 +3644,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                 ).map(([label, key]) => (
                   <label
                     key={key}
-                    className="min-w-0 text-[10px] uppercase tracking-widest text-emerald-200/60"
+                    className="min-w-0 text-[10px] uppercase tracking-widest text-muted-foreground"
                   >
                     {label}
                     <input
@@ -3663,10 +3663,10 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
 
             <div className="mt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[10px] uppercase tracking-widest text-emerald-200/60">
+                <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
                   Selected media
                 </p>
-                <span className="text-[10px] text-emerald-200/50">
+                <span className="text-[10px] text-muted-foreground">
                   {singlePreview.images.length} source image
                   {singlePreview.images.length === 1 ? "" : "s"}
                 </span>
@@ -3676,7 +3676,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                   {singlePreview.images.map((url, index) => (
                     <div
                       key={`${url}-${index}`}
-                      className="group relative aspect-square min-w-0 overflow-hidden rounded-lg border border-emerald-400/20 bg-black/30"
+                      className="group relative aspect-square min-w-0 overflow-hidden rounded-lg border border-emerald-400/20 bg-card"
                     >
                       <img
                         src={url}
@@ -3708,11 +3708,11 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                   photos below; ILWIR keeps the draft inactive until its media and price are ready.
                 </p>
               )}
-              <div className="mt-3 rounded-xl border border-emerald-400/20 bg-black/20 p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-100">
+              <div className="mt-3 rounded-xl border border-emerald-400/20 bg-card p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-foreground">
                   Add real product photos
                 </p>
-                <p className="mt-1 text-[10px] leading-relaxed text-emerald-100/55">
+                <p className="mt-1 text-[10px] leading-relaxed text-foreground/55">
                   Fast recovery for Shopee, AliExpress, and other login-protected pages. Images are
                   compressed, stored in ILWIR, and remain draft-only.
                 </p>
@@ -3733,7 +3733,7 @@ function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
               </div>
             </div>
 
-            <div className="mt-4 grid gap-1 text-[10px] text-emerald-100/60">
+            <div className="mt-4 grid gap-1 text-[10px] text-foreground/60">
               <p>
                 Saving stores a plain source copy plus an ILWIR-framed catalog variation when the
                 source image can be safely fetched.
@@ -3823,7 +3823,7 @@ function SeoPreviewPanel({ v, hasImage }: { v: any; hasImage: boolean }) {
   const descLen = metaDesc.length;
   return (
     <div className="mt-4 rounded-2xl border border-sky-500/30 bg-sky-500/5 p-3 sm:col-span-2">
-      <div className="mb-2 text-[11px] uppercase tracking-widest text-sky-200/80">
+      <div className="mb-2 text-[11px] uppercase tracking-widest text-foreground/80">
         SEO preview — exactly what search engines & social share cards will see
       </div>
       {!hasImage && (
@@ -3832,8 +3832,8 @@ function SeoPreviewPanel({ v, hasImage }: { v: any; hasImage: boolean }) {
           image below.
         </div>
       )}
-      <div className="rounded-lg bg-black/40 p-3">
-        <p className="text-[11px] text-emerald-200/50">Google result</p>
+      <div className="rounded-lg bg-card p-3">
+        <p className="text-[11px] text-muted-foreground">Google result</p>
         <p className="mt-1 truncate text-sm text-sky-300">
           {metaTitle}
           <span
@@ -3842,8 +3842,8 @@ function SeoPreviewPanel({ v, hasImage }: { v: any; hasImage: boolean }) {
             {titleLen}/60
           </span>
         </p>
-        <p className="text-[11px] text-emerald-200/40">{url}</p>
-        <p className="mt-1 text-xs text-emerald-100/80">
+        <p className="text-[11px] text-muted-foreground">{url}</p>
+        <p className="mt-1 text-xs text-foreground/80">
           {metaDesc}
           <span
             className={`ml-2 text-[10px] ${descLen > 160 ? "text-rose-300" : "text-emerald-300/60"}`}
@@ -3852,14 +3852,14 @@ function SeoPreviewPanel({ v, hasImage }: { v: any; hasImage: boolean }) {
           </span>
         </p>
         {keywords.length > 0 && (
-          <p className="mt-1 text-[10px] text-emerald-200/50">keywords: {keywords.join(", ")}</p>
+          <p className="mt-1 text-[10px] text-muted-foreground">keywords: {keywords.join(", ")}</p>
         )}
       </div>
       <details className="mt-2">
-        <summary className="cursor-pointer text-[11px] text-sky-200/80 hover:text-sky-100">
+        <summary className="cursor-pointer text-[11px] text-foreground/80 hover:text-sky-100">
           View JSON-LD (Product{cleanFaq.length > 0 ? " + FAQPage" : ""})
         </summary>
-        <pre className="mt-1 max-h-56 overflow-auto rounded-lg bg-black/60 p-2 text-[10px] text-emerald-100/70">
+        <pre className="mt-1 max-h-56 overflow-auto rounded-lg bg-card p-2 text-[10px] text-foreground/70">
           {JSON.stringify(graph, null, 2)}
         </pre>
       </details>
@@ -3885,28 +3885,28 @@ function AuditModal({
   });
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-card p-2 sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[95dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-emerald-900/50 bg-card p-4 sm:p-6"
+        className="max-h-[95dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-border bg-card p-4 sm:p-6"
       >
-        <h3 className="font-display text-lg font-bold text-emerald-50">
+        <h3 className="font-display text-lg font-bold text-foreground">
           SEO audit — {productTitle}
         </h3>
-        {isLoading && <p className="mt-3 text-xs text-emerald-200/60">Auditing…</p>}
+        {isLoading && <p className="mt-3 text-xs text-muted-foreground">Auditing…</p>}
         {error && (
           <p className="mt-3 text-xs text-rose-300">{(error as any)?.message ?? "Audit failed"}</p>
         )}
         {data && (
           <>
-            <p className="mt-2 text-[11px] text-emerald-200/70">
+            <p className="mt-2 text-[11px] text-muted-foreground">
               {data.counts.errors} error{data.counts.errors === 1 ? "" : "s"} ·{" "}
               {data.counts.warnings} warning{data.counts.warnings === 1 ? "" : "s"}
             </p>
             {data.issues.length === 0 ? (
-              <p className="mt-3 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-100">
+              <p className="mt-3 rounded-xl bg-emerald-500/10 p-3 text-sm text-foreground">
                 ✓ All checks passed — this product is SEO-ready.
               </p>
             ) : (
@@ -3929,7 +3929,7 @@ function AuditModal({
         <div className="mt-4 flex justify-end">
           <button
             onClick={onClose}
-            className="rounded-full bg-emerald-500/20 px-4 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30"
+            className="rounded-full bg-emerald-500/20 px-4 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30"
           >
             Close
           </button>
@@ -3971,7 +3971,7 @@ function PublishDiffModal({
   const pillarKeys = ["iman", "leadership", "workrate", "ikhlas", "respect"] as const;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-card p-2 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -3984,38 +3984,38 @@ function PublishDiffModal({
         <p className="mt-1 text-[11px] text-amber-200/70">
           Confirm the diff below. Publish rewrites the live storefront copy.
         </p>
-        {isLoading && <p className="mt-4 text-sm text-emerald-200/60">Loading draft…</p>}
+        {isLoading && <p className="mt-4 text-sm text-muted-foreground">Loading draft…</p>}
         {!isLoading && !draft && (
           <p className="mt-4 text-sm text-rose-300">No draft found — close and refresh.</p>
         )}
         {draft && (
           <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-3">
-              <p className="text-[10px] uppercase tracking-widest text-emerald-200/60">
+            <div className="rounded-2xl border border-border bg-card p-3">
+              <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
                 Live (current public page)
               </p>
-              <p className="mt-2 text-[11px] font-semibold text-emerald-200">
+              <p className="mt-2 text-[11px] font-semibold text-muted-foreground">
                 FAQ ({liveFaq.length})
               </p>
               {liveFaq.length === 0 ? (
-                <p className="text-[11px] text-emerald-200/40">— none —</p>
+                <p className="text-[11px] text-muted-foreground">— none —</p>
               ) : (
-                <ul className="mt-1 space-y-1.5 text-[11px] text-emerald-100/80">
+                <ul className="mt-1 space-y-1.5 text-[11px] text-foreground/80">
                   {liveFaq.map((f, i) => (
                     <li key={i}>
-                      <b className="text-emerald-200">Q:</b> {f.q}
+                      <b className="text-muted-foreground">Q:</b> {f.q}
                       <br />
-                      <b className="text-emerald-200">A:</b> {f.a}
+                      <b className="text-muted-foreground">A:</b> {f.a}
                     </li>
                   ))}
                 </ul>
               )}
-              <p className="mt-3 text-[11px] font-semibold text-emerald-200">Pillars</p>
+              <p className="mt-3 text-[11px] font-semibold text-muted-foreground">Pillars</p>
               {pillarKeys.map((k) => (
-                <p key={k} className="mt-1 text-[11px] text-emerald-100/80">
-                  <b className="uppercase text-emerald-200/70">{k}:</b>{" "}
+                <p key={k} className="mt-1 text-[11px] text-foreground/80">
+                  <b className="uppercase text-muted-foreground">{k}:</b>{" "}
                   {(livePillars as any)?.[k] || (
-                    <span className="italic text-emerald-200/40">— empty —</span>
+                    <span className="italic text-muted-foreground">— empty —</span>
                   )}
                 </p>
               ))}
@@ -4065,7 +4065,7 @@ function PublishDiffModal({
           </div>
         )}
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onClose} className="rounded-full px-4 py-2 text-xs text-emerald-200/60">
+          <button onClick={onClose} className="rounded-full px-4 py-2 text-xs text-muted-foreground">
             Cancel
           </button>
           <button
@@ -4144,15 +4144,15 @@ function ReadyChecklist({ products, pendingCount }: { products: any[]; pendingCo
   const doneCount = items.filter((i) => i.ok).length;
 
   return (
-    <section className="mt-6 rounded-2xl border border-emerald-900/40 bg-black/30 p-4">
+    <section className="mt-6 rounded-2xl border border-border bg-card p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-sm font-semibold text-emerald-50">Ready checklist</h2>
-          <p className="text-[11px] text-emerald-200/60">
+          <h2 className="font-display text-sm font-semibold text-foreground">Ready checklist</h2>
+          <p className="text-[11px] text-muted-foreground">
             Read-only summary of your catalogue — nothing here publishes anything.
           </p>
         </div>
-        <div className="rounded-full border border-emerald-900/50 bg-black/40 px-2.5 py-1 text-[11px] text-emerald-100">
+        <div className="rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-foreground">
           {doneCount} / {items.length} looking good
         </div>
       </div>
@@ -4162,7 +4162,7 @@ function ReadyChecklist({ products, pendingCount }: { products: any[]; pendingCo
             key={i}
             className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
               it.ok
-                ? "border-emerald-900/40 bg-emerald-500/5 text-emerald-100"
+                ? "border-border bg-emerald-500/5 text-foreground"
                 : "border-amber-900/40 bg-amber-500/5 text-amber-100"
             }`}
           >
@@ -4174,7 +4174,7 @@ function ReadyChecklist({ products, pendingCount }: { products: any[]; pendingCo
             />
             <span className="min-w-0">
               <span className="block">{it.label}</span>
-              {it.hint && <span className="block text-[11px] text-emerald-200/60">{it.hint}</span>}
+              {it.hint && <span className="block text-[11px] text-muted-foreground">{it.hint}</span>}
             </span>
           </li>
         ))}

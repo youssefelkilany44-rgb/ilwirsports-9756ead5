@@ -1011,7 +1011,7 @@ export function StorefrontProductCard({
             </p>
           )}
           {purchasableVariants.length === 0 && (
-            <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-mist/70">
+            <p className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-mist">
               {t("store.quickAdd.soldOut")}
             </p>
           )}

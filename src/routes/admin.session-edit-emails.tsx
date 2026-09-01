@@ -166,7 +166,7 @@ function SessionEditEmailsPage() {
             setSessionId(e.target.value);
           }}
           placeholder="Session ID (uuid)"
-          className="rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-xs"
+          className="rounded-md border border-white/10 bg-card px-2 py-1.5 text-xs"
         />
         <select
           value={eventType}
@@ -174,7 +174,7 @@ function SessionEditEmailsPage() {
             setPage(1);
             setEventType(e.target.value as EventType);
           }}
-          className="rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-xs"
+          className="rounded-md border border-white/10 bg-card px-2 py-1.5 text-xs"
         >
           <option value="">All event types</option>
           <option value="reschedule">Reschedule</option>
@@ -187,7 +187,7 @@ function SessionEditEmailsPage() {
             setPage(1);
             setTemplate(e.target.value as Template);
           }}
-          className="rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-xs"
+          className="rounded-md border border-white/10 bg-card px-2 py-1.5 text-xs"
         >
           <option value="">All templates</option>
           <option value="session-rescheduled">session-rescheduled</option>
@@ -201,7 +201,7 @@ function SessionEditEmailsPage() {
             setPlayer(e.target.value);
           }}
           placeholder="Player email or UUID"
-          className="rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-xs"
+          className="rounded-md border border-white/10 bg-card px-2 py-1.5 text-xs"
         />
         <input
           type="datetime-local"
@@ -210,7 +210,7 @@ function SessionEditEmailsPage() {
             setPage(1);
             setSinceIso(e.target.value);
           }}
-          className="rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-xs"
+          className="rounded-md border border-white/10 bg-card px-2 py-1.5 text-xs"
         />
         <input
           type="datetime-local"
@@ -219,7 +219,7 @@ function SessionEditEmailsPage() {
             setPage(1);
             setUntilIso(e.target.value);
           }}
-          className="rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-xs"
+          className="rounded-md border border-white/10 bg-card px-2 py-1.5 text-xs"
         />
       </div>
 
@@ -236,7 +236,7 @@ function SessionEditEmailsPage() {
               <div>
                 <p className="text-sm font-semibold">{ev.session_title ?? ev.session_id}</p>
                 <p className="text-xs text-mist">{ev.summary}</p>
-                <p className="mt-1 text-[11px] uppercase tracking-widest text-mist/70">
+                <p className="mt-1 text-[11px] uppercase tracking-widest text-mist">
                   {ev.field} · {new Date(ev.created_at).toLocaleString()}
                 </p>
               </div>
@@ -288,7 +288,7 @@ function SessionEditEmailsPage() {
                           {d.status}
                         </td>
                         <td className="px-2 py-1 text-mist">{d.reason ?? "—"}</td>
-                        <td className="px-2 py-1 font-mono text-[10px] text-mist/70">
+                        <td className="px-2 py-1 font-mono text-[10px] text-mist">
                           {d.idempotency_key ?? "—"}
                         </td>
                       </tr>

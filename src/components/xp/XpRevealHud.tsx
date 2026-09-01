@@ -109,7 +109,7 @@ export function XpRevealHud() {
             />
             <span>Force reduced motion</span>
           </label>
-          <div className="px-2 text-mist/70">
+          <div className="px-2 text-mist">
             queue: {depth} · blocked: {String(blocked)} · reduced: {String(reduced)}
           </div>
         </div>

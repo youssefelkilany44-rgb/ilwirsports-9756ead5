@@ -409,19 +409,19 @@ function ImportAuditPage() {
           <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">
             Migration
           </p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-emerald-50">
+          <h1 className="mt-1 font-display text-2xl font-bold text-foreground">
             Import Audit Report
           </h1>
-          <p className="mt-1 text-sm text-emerald-200/50">
+          <p className="mt-1 text-sm text-muted-foreground">
             Per-table row counts, conflict handling, and discrepancies vs. the imported CSVs.
-            {ranAt && <span className="ml-2 text-emerald-200/40">Last run: {ranAt}</span>}
+            {ranAt && <span className="ml-2 text-muted-foreground">Last run: {ranAt}</span>}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             onClick={load}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-card"
           >
             {loading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -433,7 +433,7 @@ function ImportAuditPage() {
           <button
             onClick={autoDetectBatch}
             disabled={autoDetecting}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-card"
             title="Probe each imported table for its latest created_at and prefill the batch range"
           >
             {autoDetecting ? (
@@ -445,13 +445,13 @@ function ImportAuditPage() {
           </button>
           <button
             onClick={exportCSV}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-500/20"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-emerald-500/20"
           >
             <Download className="h-3.5 w-3.5" /> Export CSV
           </button>
           <button
             onClick={exportPDF}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-500/20"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-emerald-500/20"
           >
             <FileText className="h-3.5 w-3.5" /> Export PDF
           </button>
@@ -459,37 +459,37 @@ function ImportAuditPage() {
       </header>
 
       {/* Export metadata controls */}
-      <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4 grid gap-3 md:grid-cols-3">
+      <section className="rounded-xl border border-border bg-card p-4 grid gap-3 md:grid-cols-3">
         <div className="md:col-span-1">
-          <label className="block text-[10px] uppercase tracking-[0.18em] text-emerald-200/60">
+          <label className="block text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
             Batch label
           </label>
           <input
             value={batchLabel}
             onChange={(e) => setBatchLabel(e.target.value)}
-            className="mt-1 w-full rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-sm text-emerald-100"
+            className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground"
           />
         </div>
         <div>
-          <label className="block text-[10px] uppercase tracking-[0.18em] text-emerald-200/60">
+          <label className="block text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
             From
           </label>
           <input
             type="date"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            className="mt-1 w-full rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-sm text-emerald-100"
+            className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground"
           />
         </div>
         <div>
-          <label className="block text-[10px] uppercase tracking-[0.18em] text-emerald-200/60">
+          <label className="block text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
             To
           </label>
           <input
             type="date"
             value={to}
             onChange={(e) => setTo(e.target.value)}
-            className="mt-1 w-full rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-sm text-emerald-100"
+            className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground"
           />
         </div>
         {detectedNote && (
@@ -538,9 +538,9 @@ function ImportAuditPage() {
         </section>
       )}
 
-      <section className="overflow-hidden rounded-xl border border-emerald-900/40 bg-black/30">
+      <section className="overflow-hidden rounded-xl border border-border bg-card">
         <table className="w-full text-xs">
-          <thead className="bg-emerald-950/40 text-emerald-200/60">
+          <thead className="bg-card text-muted-foreground">
             <tr>
               <th className="w-6"></th>
               <th className="px-3 py-2 text-left font-medium">Table</th>
@@ -559,10 +559,10 @@ function ImportAuditPage() {
               return (
                 <Fragment key={r.table}>
                   <tr
-                    className={`border-t border-emerald-900/30 ${canDrill ? "cursor-pointer hover:bg-emerald-500/[0.03]" : ""}`}
+                    className={`border-t border-border ${canDrill ? "cursor-pointer hover:bg-emerald-500/[0.03]" : ""}`}
                     onClick={() => canDrill && toggleDrill(r.table)}
                   >
-                    <td className="px-2 text-emerald-200/40">
+                    <td className="px-2 text-muted-foreground">
                       {canDrill ? (
                         isOpen ? (
                           <ChevronDown className="h-3 w-3" />
@@ -571,15 +571,15 @@ function ImportAuditPage() {
                         )
                       ) : null}
                     </td>
-                    <td className="px-3 py-2 font-mono text-emerald-50">{r.table}</td>
-                    <td className="px-3 py-2 text-right text-emerald-100">{r.expected}</td>
-                    <td className="px-3 py-2 text-right text-emerald-100">
+                    <td className="px-3 py-2 font-mono text-foreground">{r.table}</td>
+                    <td className="px-3 py-2 text-right text-foreground">{r.expected}</td>
+                    <td className="px-3 py-2 text-right text-foreground">
                       {r.actual ?? <Loader2 className="ml-auto h-3 w-3 animate-spin" />}
                     </td>
                     <td
                       className={`px-3 py-2 text-right ${
                         r.actual == null
-                          ? "text-emerald-200/40"
+                          ? "text-muted-foreground"
                           : r.actual - r.expected === 0
                             ? "text-emerald-300"
                             : "text-amber-300"
@@ -587,29 +587,29 @@ function ImportAuditPage() {
                     >
                       {r.actual == null ? "—" : r.actual - r.expected}
                     </td>
-                    <td className="px-3 py-2 text-emerald-200/70">{r.conflict}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{r.conflict}</td>
                     <td className="px-3 py-2">
                       <span
                         className={`rounded-full px-2 py-0.5 text-[11px] ${
                           r.status === "match"
-                            ? "bg-emerald-500/10 text-emerald-200 ring-1 ring-emerald-400/30"
+                            ? "bg-emerald-500/10 text-muted-foreground ring-1 ring-emerald-400/30"
                             : r.status === "diff"
                               ? "bg-amber-500/10 text-amber-200 ring-1 ring-amber-400/30"
                               : r.status === "error"
                                 ? "bg-rose-500/10 text-rose-200 ring-1 ring-rose-400/30"
-                                : "bg-emerald-900/30 text-emerald-200/50"
+                                : "bg-emerald-900/30 text-muted-foreground"
                         }`}
                       >
                         {r.status}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-emerald-200/60">
+                    <td className="px-3 py-2 text-muted-foreground">
                       {r.notes}
                       {r.error && <div className="mt-0.5 text-rose-300/80">{r.error}</div>}
                     </td>
                   </tr>
                   {isOpen && (
-                    <tr key={r.table + ":drill"} className="bg-black/40">
+                    <tr key={r.table + ":drill"} className="bg-card">
                       <td></td>
                       <td colSpan={7} className="px-3 py-3">
                         <Drilldown
@@ -627,16 +627,16 @@ function ImportAuditPage() {
             })}
           </tbody>
           <tfoot>
-            <tr className="border-t border-emerald-900/40 bg-emerald-950/30">
+            <tr className="border-t border-border bg-emerald-950/30">
               <td></td>
-              <td className="px-3 py-2 font-semibold text-emerald-100">TOTAL</td>
-              <td className="px-3 py-2 text-right font-semibold text-emerald-100">
+              <td className="px-3 py-2 font-semibold text-foreground">TOTAL</td>
+              <td className="px-3 py-2 text-right font-semibold text-foreground">
                 {totals.expected}
               </td>
-              <td className="px-3 py-2 text-right font-semibold text-emerald-100">
+              <td className="px-3 py-2 text-right font-semibold text-foreground">
                 {totals.actual}
               </td>
-              <td className="px-3 py-2 text-right font-semibold text-emerald-100">
+              <td className="px-3 py-2 text-right font-semibold text-foreground">
                 {totals.actual - totals.expected}
               </td>
               <td colSpan={3} />
@@ -668,10 +668,10 @@ function Drilldown({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-[11px] text-emerald-200/70">
-          <span className="font-mono text-emerald-100">{table}</span> · expected{" "}
-          <strong className="text-emerald-100">{expected}</strong>, actual{" "}
-          <strong className="text-emerald-100">{actual ?? "—"}</strong>
+        <div className="text-[11px] text-muted-foreground">
+          <span className="font-mono text-foreground">{table}</span> · expected{" "}
+          <strong className="text-foreground">{expected}</strong>, actual{" "}
+          <strong className="text-foreground">{actual ?? "—"}</strong>
           {delta != null && delta !== 0 && (
             <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-200">
               delta {delta > 0 ? "+" : ""}
@@ -685,14 +685,14 @@ function Drilldown({
             className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] ${
               debugOpen
                 ? "border-sky-400/40 bg-sky-500/15 text-sky-100"
-                : "border-emerald-900/50 bg-black/30 text-emerald-200/70 hover:bg-emerald-950/30"
+                : "border-border bg-card text-muted-foreground hover:bg-emerald-950/30"
             }`}
           >
             <Bug className="h-3 w-3" /> {debugOpen ? "Hide debug" : "Debug queries"}
           </button>
           <button
             onClick={onReload}
-            className="inline-flex items-center gap-1 rounded-md border border-emerald-900/50 bg-black/30 px-2 py-0.5 text-[10px] text-emerald-200/70 hover:bg-emerald-950/30"
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-[10px] text-muted-foreground hover:bg-emerald-950/30"
           >
             <RefreshCcw className="h-3 w-3" /> Reload sample
           </button>
@@ -719,20 +719,20 @@ function Drilldown({
 
       {debugOpen && (
         <div className="rounded-md border border-sky-400/20 bg-sky-500/[0.04] p-3">
-          <div className="mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-sky-200/80">
+          <div className="mb-2 flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-foreground/80">
             <Bug className="h-3 w-3" /> Reconciliation queries used for {table}
           </div>
           <div className="space-y-2">
             {queries.map((q) => (
-              <div key={q.label} className="rounded border border-sky-400/10 bg-black/40 p-2">
+              <div key={q.label} className="rounded border border-sky-400/10 bg-card p-2">
                 <div className="text-[10px] font-semibold text-sky-100">{q.label}</div>
-                <pre className="mt-1 overflow-x-auto whitespace-pre-wrap text-[11px] text-emerald-100/85">
+                <pre className="mt-1 overflow-x-auto whitespace-pre-wrap text-[11px] text-foreground/85">
                   {q.sql}
                 </pre>
-                <div className="mt-1 text-[10px] text-emerald-200/50">{q.rest}</div>
+                <div className="mt-1 text-[10px] text-muted-foreground">{q.rest}</div>
               </div>
             ))}
-            <div className="text-[10px] text-emerald-200/50">
+            <div className="text-[10px] text-muted-foreground">
               Counts come from PostgREST <code>HEAD</code> with <code>Prefer: count=exact</code>;
               RLS applies, so the “actual” reflects what the current admin session can see.
             </div>
@@ -741,17 +741,17 @@ function Drilldown({
       )}
 
       {!state || state.loading ? (
-        <div className="flex items-center gap-2 text-xs text-emerald-200/50">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="h-3 w-3 animate-spin" /> Loading sample rows…
         </div>
       ) : state.error ? (
         <p className="text-xs text-rose-300">{state.error}</p>
       ) : state.rows.length === 0 ? (
-        <p className="text-xs text-emerald-200/40">No rows visible.</p>
+        <p className="text-xs text-muted-foreground">No rows visible.</p>
       ) : (
         <SampleTable rows={state.rows} />
       )}
-      <p className="text-[10px] text-emerald-200/40">
+      <p className="text-[10px] text-muted-foreground">
         Showing up to 50 rows visible to the current admin session. Conflict-handled inserts (DO
         NOTHING / DO UPDATE) typically explain {delta != null && delta < 0 ? "missing" : "extra"}{" "}
         rows — auto-created rows from triggers (e.g. <code>handle_new_user</code>,
@@ -774,15 +774,15 @@ function BdStat({
 }) {
   const cls =
     tone === "ok"
-      ? "text-emerald-200"
+      ? "text-muted-foreground"
       : tone === "warn"
         ? "text-amber-200"
         : tone === "err"
           ? "text-rose-200"
-          : "text-emerald-100/80";
+          : "text-foreground/80";
   return (
-    <div className="rounded-md border border-emerald-900/40 bg-black/30 px-2 py-1.5" title={hint}>
-      <div className="text-[9px] uppercase tracking-[0.16em] text-emerald-200/60">{label}</div>
+    <div className="rounded-md border border-border bg-card px-2 py-1.5" title={hint}>
+      <div className="text-[9px] uppercase tracking-[0.16em] text-muted-foreground">{label}</div>
       <div className={`mt-0.5 font-display text-base ${cls}`}>{value}</div>
     </div>
   );
@@ -800,9 +800,9 @@ function SampleTable({ rows }: { rows: any[] }) {
     return arr.slice(0, 6);
   }, [rows]);
   return (
-    <div className="overflow-x-auto rounded-md border border-emerald-900/40">
+    <div className="overflow-x-auto rounded-md border border-border">
       <table className="w-full text-[11px]">
-        <thead className="bg-emerald-950/40 text-emerald-200/60">
+        <thead className="bg-card text-muted-foreground">
           <tr>
             {cols.map((c) => (
               <th key={c} className="px-2 py-1.5 text-left font-medium">
@@ -813,14 +813,14 @@ function SampleTable({ rows }: { rows: any[] }) {
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} className="border-t border-emerald-900/30">
+            <tr key={i} className="border-t border-border">
               {cols.map((c) => {
                 const v = r[c];
                 const s = v == null ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
                 return (
                   <td
                     key={c}
-                    className="max-w-[18rem] truncate px-2 py-1 font-mono text-emerald-100/80"
+                    className="max-w-[18rem] truncate px-2 py-1 font-mono text-foreground/80"
                     title={s}
                   >
                     {s}
@@ -846,15 +846,15 @@ function Stat({
 }) {
   const cls =
     tone === "ok"
-      ? "text-emerald-200"
+      ? "text-muted-foreground"
       : tone === "warn"
         ? "text-amber-200"
         : tone === "err"
           ? "text-rose-200"
-          : "text-emerald-100";
+          : "text-foreground";
   return (
-    <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
-      <div className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/60">{label}</div>
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{label}</div>
       <div className={`mt-1 font-display text-2xl ${cls}`}>{value}</div>
     </div>
   );

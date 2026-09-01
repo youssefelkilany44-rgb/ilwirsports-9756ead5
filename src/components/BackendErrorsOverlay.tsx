@@ -296,7 +296,7 @@ export function BackendErrorsOverlay() {
                           {it.code && <div>code: {it.code}</div>}
                         </div>
                       )}
-                      <div className="mt-0.5 truncate text-mist/70" title={it.url}>
+                      <div className="mt-0.5 truncate text-mist" title={it.url}>
                         {shortUrl(it.url)}
                       </div>
                       {it.hint && <div className="mt-0.5 text-amber-200/90">hint: {it.hint}</div>}

@@ -104,7 +104,7 @@ export function Roster({
                           </span>
                         )}
                         {!isOwnerOrCaptain && !isViceCaptain && !isAdmin && (
-                          <span className="text-[10px] uppercase tracking-[0.2em] text-mist/60">
+                          <span className="text-[10px] uppercase tracking-[0.2em] text-mist">
                             {m.role ?? "Member"}
                           </span>
                         )}

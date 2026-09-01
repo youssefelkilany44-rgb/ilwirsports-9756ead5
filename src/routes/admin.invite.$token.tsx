@@ -63,25 +63,25 @@ function AcceptInvitePage() {
 
   return (
     <div className="min-h-dvh flex items-center justify-center bg-gradient-to-br from-background via-background to-background p-6">
-      <div className="w-full max-w-md rounded-3xl border border-emerald-900/40 bg-black/60 p-8 shadow-[0_0_60px_-20px_rgba(16,185,129,0.4)] backdrop-blur">
+      <div className="w-full max-w-md rounded-3xl border border-border bg-card p-8 shadow-[0_0_60px_-20px_rgba(16,185,129,0.4)] backdrop-blur">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 ring-1 ring-emerald-400/30">
             <Shield className="h-6 w-6 text-emerald-300" />
           </div>
           <div>
-            <h1 className="font-display text-2xl font-bold text-emerald-50">Admin invite</h1>
-            <p className="text-xs text-emerald-200/60">Restricted · staff only</p>
+            <h1 className="font-display text-2xl font-bold text-foreground">Admin invite</h1>
+            <p className="text-xs text-muted-foreground">Restricted · staff only</p>
           </div>
         </div>
 
         <div className="mt-7 space-y-4">
           {status === "checking" && (
-            <p className="text-sm text-emerald-200/60">Checking your session…</p>
+            <p className="text-sm text-muted-foreground">Checking your session…</p>
           )}
 
           {status === "need-auth" && (
             <>
-              <p className="text-sm text-emerald-200/70">
+              <p className="text-sm text-muted-foreground">
                 Sign in with the email this invite was sent to, then return here to accept.
               </p>
               <Link to={"/admin/login" as any} search={{ return: `/admin/invite/${token}` } as any}>
@@ -94,8 +94,8 @@ function AcceptInvitePage() {
 
           {status === "ready" && (
             <>
-              <p className="text-sm text-emerald-200/70">
-                Signed in as <span className="text-emerald-50">{email}</span>. Accept this invite to
+              <p className="text-sm text-muted-foreground">
+                Signed in as <span className="text-foreground">{email}</span>. Accept this invite to
                 grant your account admin access.
               </p>
               <Button
@@ -107,7 +107,7 @@ function AcceptInvitePage() {
             </>
           )}
 
-          {status === "accepting" && <p className="text-sm text-emerald-200/60">Accepting…</p>}
+          {status === "accepting" && <p className="text-sm text-muted-foreground">Accepting…</p>}
 
           {status === "done" && (
             <p className="text-sm text-emerald-300">
@@ -138,7 +138,7 @@ function AcceptInvitePage() {
                       setErrorCode(null);
                       setStatus("ready");
                     }}
-                    className="w-full border-emerald-900/40 bg-black/30 text-emerald-50 hover:bg-emerald-500/10"
+                    className="w-full border-border bg-card text-foreground hover:bg-emerald-500/10"
                   >
                     Try again
                   </Button>

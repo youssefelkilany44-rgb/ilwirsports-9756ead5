@@ -118,7 +118,7 @@ export function VenueConfirmationCard({
               {draft.formattedAddress}
             </p>
           ) : (
-            <p className="mt-0.5 text-[12px] italic text-mist/70">
+            <p className="mt-0.5 text-[12px] italic text-mist">
               Custom venue address not provided.
             </p>
           )}
@@ -155,7 +155,7 @@ export function VenueConfirmationCard({
           <span
             aria-disabled="true"
             title={VENUE_DIRECTIONS_UNAVAILABLE_COPY}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-[12px] font-medium text-mist/60"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 text-[12px] font-medium text-mist"
           >
             <Navigation className="h-4 w-4" /> Directions unavailable
           </span>

@@ -65,7 +65,7 @@ function InstallAnalyticsPage() {
 
   if (events === null) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center text-emerald-200/60">
+      <div className="flex min-h-[50vh] items-center justify-center text-muted-foreground">
         <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Loading analytics…
       </div>
     );
@@ -75,12 +75,12 @@ function InstallAnalyticsPage() {
     <div className="mx-auto max-w-6xl space-y-8 p-6 pb-24">
       <header className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-sky-500/15 text-sky-200 ring-1 ring-sky-400/30">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-sky-500/15 text-foreground ring-1 ring-sky-400/30">
             <BarChart3 className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="font-display text-2xl font-black text-emerald-50">Install Analytics</h1>
-            <p className="text-sm text-emerald-100/60">
+            <h1 className="font-display text-2xl font-black text-foreground">Install Analytics</h1>
+            <p className="text-sm text-foreground/60">
               Last {WINDOW_DAYS} days · {events.length.toLocaleString()} events
             </p>
           </div>
@@ -116,10 +116,10 @@ function InstallAnalyticsPage() {
           </div>
 
           <section>
-            <h2 className="mb-3 font-display text-lg font-bold text-emerald-50">Recent events</h2>
+            <h2 className="mb-3 font-display text-lg font-bold text-foreground">Recent events</h2>
             <div className="overflow-hidden rounded-2xl border border-emerald-500/15">
               <table className="w-full text-left text-sm">
-                <thead className="bg-emerald-500/5 text-xs uppercase tracking-wider text-emerald-200/60">
+                <thead className="bg-emerald-500/5 text-xs uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2">When</th>
                     <th className="px-4 py-2">Event</th>
@@ -127,10 +127,10 @@ function InstallAnalyticsPage() {
                     <th className="px-4 py-2">Browser</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-emerald-500/10 text-emerald-100/80">
+                <tbody className="divide-y divide-emerald-500/10 text-foreground/80">
                   {events.slice(0, 50).map((e, i) => (
                     <tr key={i}>
-                      <td className="whitespace-nowrap px-4 py-2 text-emerald-200/70">
+                      <td className="whitespace-nowrap px-4 py-2 text-muted-foreground">
                         {new Date(e.created_at).toLocaleString()}
                       </td>
                       <td className="px-4 py-2 font-medium">{e.event}</td>
@@ -140,7 +140,7 @@ function InstallAnalyticsPage() {
                   ))}
                   {events.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="px-4 py-6 text-center text-emerald-200/40">
+                      <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">
                         No install events yet.
                       </td>
                     </tr>
@@ -169,13 +169,13 @@ function Stat({
   return (
     <div className="rounded-2xl border border-emerald-500/15 bg-card p-4">
       <div className="flex items-center justify-between">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/60">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {label}
         </p>
         {Icon && <Icon className="h-4 w-4 text-emerald-300/50" />}
       </div>
-      <p className="mt-2 font-display text-2xl font-black text-emerald-50">{value}</p>
-      {hint && <p className="text-[10px] text-emerald-200/40">{hint}</p>}
+      <p className="mt-2 font-display text-2xl font-black text-foreground">{value}</p>
+      {hint && <p className="text-[10px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }

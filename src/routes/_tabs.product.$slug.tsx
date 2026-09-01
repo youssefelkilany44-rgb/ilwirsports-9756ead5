@@ -333,7 +333,7 @@ function ProductErrorCard({ reset, error }: { reset: () => void; error: Error })
         </Link>
       </div>
       {error?.message && (
-        <pre className="mt-6 max-h-24 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/40 p-3 text-left text-[10px] leading-snug text-mist/50">
+        <pre className="mt-6 max-h-24 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/40 p-3 text-left text-[10px] leading-snug text-mist">
           {error.message}
         </pre>
       )}

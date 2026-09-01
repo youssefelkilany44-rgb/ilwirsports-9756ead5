@@ -76,21 +76,21 @@ function DiagnosticsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-6 text-emerald-50">
+    <div className="mx-auto max-w-4xl space-y-6 p-6 text-foreground">
       <AdminSurfaceGuide routePattern="/admin/diagnostics" />
       <header className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold flex items-center gap-2">
             <ShieldCheck className="h-6 w-6 text-emerald-300" /> Admin Diagnostics
           </h1>
-          <p className="text-sm text-emerald-200/60 mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             Live snapshot of the signed-in admin session. Database is the source of truth.
           </p>
         </div>
         <button
           onClick={load}
           disabled={loading}
-          className="flex items-center gap-2 rounded-lg border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-sm text-emerald-200 hover:bg-emerald-500/10 disabled:opacity-50"
+          className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-sm text-muted-foreground hover:bg-emerald-500/10 disabled:opacity-50"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Force refresh
         </button>
@@ -116,7 +116,7 @@ function DiagnosticsPage() {
       )}
 
       {diag && (
-        <section className="rounded-xl border border-emerald-900/30 bg-black/40 p-5">
+        <section className="rounded-xl border border-border bg-card p-5">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80 mb-4">
             Current session
           </h2>
@@ -140,12 +140,12 @@ function DiagnosticsPage() {
             </p>
             <div className="flex flex-wrap gap-1.5">
               {diag.permissions.length === 0 ? (
-                <span className="text-xs text-emerald-200/40">No permissions resolved</span>
+                <span className="text-xs text-muted-foreground">No permissions resolved</span>
               ) : (
                 diag.permissions.map((p) => (
                   <span
                     key={p}
-                    className="rounded border border-emerald-900/40 bg-emerald-500/5 px-2 py-0.5 text-[11px] font-mono text-emerald-200"
+                    className="rounded border border-border bg-emerald-500/5 px-2 py-0.5 text-[11px] font-mono text-muted-foreground"
                   >
                     {p}
                   </span>
@@ -156,7 +156,7 @@ function DiagnosticsPage() {
         </section>
       )}
 
-      <section className="rounded-xl border border-emerald-900/30 bg-black/40 p-5">
+      <section className="rounded-xl border border-border bg-card p-5">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">
             Admin access verification
@@ -164,7 +164,7 @@ function DiagnosticsPage() {
           <button
             onClick={runVerify}
             disabled={verifying}
-            className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-sm text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+            className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-sm text-foreground hover:bg-emerald-500/30 disabled:opacity-50"
           >
             {verifying ? "Running…" : "Run verification"}
           </button>
@@ -174,7 +174,7 @@ function DiagnosticsPage() {
             {verify.steps.map((s, i) => (
               <li
                 key={i}
-                className="flex items-start gap-3 rounded-lg border border-emerald-900/30 bg-black/30 p-3 text-sm"
+                className="flex items-start gap-3 rounded-lg border border-border bg-card p-3 text-sm"
               >
                 {s.pass ? (
                   <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
@@ -182,15 +182,15 @@ function DiagnosticsPage() {
                   <XCircle className="h-5 w-5 shrink-0 text-rose-400" />
                 )}
                 <div className="min-w-0">
-                  <p className="font-medium text-emerald-50">{s.name}</p>
-                  <p className="mt-0.5 text-xs text-emerald-200/60 break-words">{s.detail}</p>
+                  <p className="font-medium text-foreground">{s.name}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground break-words">{s.detail}</p>
                 </div>
               </li>
             ))}
             <li
               className={`rounded-lg p-3 text-sm font-semibold ${
                 verify.allPassed
-                  ? "border border-emerald-400/40 bg-emerald-500/10 text-emerald-200"
+                  ? "border border-emerald-400/40 bg-emerald-500/10 text-muted-foreground"
                   : "border border-rose-400/40 bg-rose-500/10 text-rose-200"
               }`}
             >
@@ -198,15 +198,15 @@ function DiagnosticsPage() {
             </li>
           </ul>
         ) : (
-          <p className="text-sm text-emerald-200/50">
-            Click <span className="text-emerald-200">Run verification</span> to walk through each
+          <p className="text-sm text-muted-foreground">
+            Click <span className="text-muted-foreground">Run verification</span> to walk through each
             access check.
           </p>
         )}
       </section>
 
       <section
-        className="rounded-xl border border-emerald-900/30 bg-black/40 p-5"
+        className="rounded-xl border border-border bg-card p-5"
         data-testid="data-access-checks"
       >
         <div className="flex items-center justify-between mb-4">
@@ -216,13 +216,13 @@ function DiagnosticsPage() {
           <button
             onClick={rerunDataChecks}
             disabled={probing}
-            className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-sm text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+            className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-sm text-foreground hover:bg-emerald-500/30 disabled:opacity-50"
           >
             {probing ? "Probing…" : "Re-run probes"}
           </button>
         </div>
         {!dataChecks ? (
-          <p className="text-sm text-emerald-200/50">Loading resource probes…</p>
+          <p className="text-sm text-muted-foreground">Loading resource probes…</p>
         ) : (
           <ul className="space-y-3">
             {dataChecks.probes.map((p) => (
@@ -231,7 +231,7 @@ function DiagnosticsPage() {
                 data-testid={`probe-${p.resource}`}
                 data-pass={p.pass ? "true" : "false"}
                 data-code={p.code}
-                className="rounded-lg border border-emerald-900/30 bg-black/30 p-3 text-sm"
+                className="rounded-lg border border-border bg-card p-3 text-sm"
               >
                 <div className="flex items-center gap-2">
                   {p.pass ? (
@@ -239,17 +239,17 @@ function DiagnosticsPage() {
                   ) : (
                     <XCircle className="h-4 w-4 text-rose-400" />
                   )}
-                  <code className="font-mono text-emerald-100">{p.resource}</code>
+                  <code className="font-mono text-foreground">{p.resource}</code>
                   <span
                     className={`ml-auto rounded px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider ${
-                      p.pass ? "bg-emerald-500/15 text-emerald-200" : "bg-rose-500/15 text-rose-200"
+                      p.pass ? "bg-emerald-500/15 text-muted-foreground" : "bg-rose-500/15 text-rose-200"
                     }`}
                   >
                     {p.code}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-emerald-200/60 break-words">{p.detail}</p>
-                <pre className="mt-2 overflow-x-auto rounded bg-black/50 p-2 text-[11px] font-mono text-emerald-200/80">
+                <p className="mt-1 text-xs text-muted-foreground break-words">{p.detail}</p>
+                <pre className="mt-2 overflow-x-auto rounded bg-card p-2 text-[11px] font-mono text-muted-foreground/80">
                   {p.sampleQuery}
                 </pre>
                 <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -258,12 +258,12 @@ function DiagnosticsPage() {
                     return (
                       <div
                         key={role}
-                        className="rounded border border-emerald-900/30 bg-black/40 p-2"
+                        className="rounded border border-border bg-card p-2"
                       >
                         <p className="text-[10px] uppercase tracking-wider text-emerald-300/60">
                           {role}
                         </p>
-                        <p className="mt-0.5 text-xs font-mono text-emerald-100">
+                        <p className="mt-0.5 text-xs font-mono text-foreground">
                           {privs.length ? privs.sort().join(", ") : "—"}
                         </p>
                       </div>
@@ -375,7 +375,7 @@ function AdminRoutePings() {
   const failing = results.filter((r) => !r.ok || r.redirected);
 
   return (
-    <section className="rounded-xl border border-emerald-900/30 bg-black/40 p-5">
+    <section className="rounded-xl border border-border bg-card p-5">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-emerald-300/80">
           Admin route registry ({results.length})
@@ -383,7 +383,7 @@ function AdminRoutePings() {
         <button
           onClick={runPings}
           disabled={running}
-          className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-sm text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+          className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-sm text-foreground hover:bg-emerald-500/30 disabled:opacity-50"
         >
           {running ? "Pinging…" : "Re-ping all"}
         </button>
@@ -402,7 +402,7 @@ function AdminRoutePings() {
               key={r.path}
               data-testid={`route-ping-${r.path}`}
               data-ok={okGreen ? "true" : "false"}
-              className="flex items-center gap-3 rounded-lg border border-emerald-900/30 bg-black/30 p-2.5 text-sm"
+              className="flex items-center gap-3 rounded-lg border border-border bg-card p-2.5 text-sm"
             >
               {okGreen ? (
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
@@ -411,10 +411,10 @@ function AdminRoutePings() {
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="font-medium text-emerald-50">{r.label}</span>
-                  <code className="font-mono text-[11px] text-emerald-200/70">{r.path}</code>
+                  <span className="font-medium text-foreground">{r.label}</span>
+                  <code className="font-mono text-[11px] text-muted-foreground">{r.path}</code>
                 </div>
-                <div className="text-[11px] text-emerald-200/60 mt-0.5 break-all">
+                <div className="text-[11px] text-muted-foreground mt-0.5 break-all">
                   {r.error
                     ? `Error: ${r.error}`
                     : r.redirected && r.finalUrl
@@ -430,12 +430,12 @@ function AdminRoutePings() {
               </div>
               <span
                 className={`rounded px-1.5 py-0.5 text-[10px] font-mono ${
-                  okGreen ? "bg-emerald-500/15 text-emerald-200" : "bg-rose-500/15 text-rose-200"
+                  okGreen ? "bg-emerald-500/15 text-muted-foreground" : "bg-rose-500/15 text-rose-200"
                 }`}
               >
                 {r.status || "ERR"}
               </span>
-              <span className="rounded px-1.5 py-0.5 text-[10px] font-mono bg-black/40 text-emerald-200/70">
+              <span className="rounded px-1.5 py-0.5 text-[10px] font-mono bg-card text-muted-foreground">
                 {r.ms} ms
               </span>
             </li>
@@ -452,7 +452,7 @@ function Row({ k, v, mono, tone }: { k: string; v: string; mono?: boolean; tone?
       <dt className="text-xs uppercase tracking-wider text-emerald-300/60">{k}</dt>
       <dd
         className={`text-sm text-right break-all ${mono ? "font-mono text-xs" : ""} ${
-          tone === "ok" ? "text-emerald-300" : tone === "bad" ? "text-rose-300" : "text-emerald-50"
+          tone === "ok" ? "text-emerald-300" : tone === "bad" ? "text-rose-300" : "text-foreground"
         }`}
       >
         {v}

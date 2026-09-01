@@ -666,7 +666,7 @@ function PositionPicker({
                 active
                   ? "border-emerald-glow/60 bg-emerald-glow/15 text-emerald-glow"
                   : isDisabled
-                    ? "border-border bg-card/30 text-mist/50"
+                    ? "border-border bg-card/30 text-mist"
                     : "border-border bg-card/50 text-pearl hover:border-emerald-glow/40"
               }`}
               title={isDisabled ? "Already chosen as the other position" : ""}
@@ -1112,7 +1112,7 @@ function AddAchievementForm({
         onBlur={() => setTouched(true)}
         placeholder="Title (e.g. State Championship MVP)"
         maxLength={120}
-        className="w-full rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-pearl placeholder:text-mist/60 focus:border-emerald-glow/60 focus:outline-none"
+        className="w-full rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-glow/60 focus:outline-none"
       />
       {titleError && <p className="text-[10px] text-rose-300">{titleError}</p>}
       <input
@@ -1120,7 +1120,7 @@ function AddAchievementForm({
         onChange={(e) => setStatValue(e.target.value)}
         placeholder="Stat / score (optional, e.g. 5 goals)"
         maxLength={60}
-        className="w-full rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-pearl placeholder:text-mist/60 focus:border-emerald-glow/60 focus:outline-none"
+        className="w-full rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-glow/60 focus:outline-none"
       />
       <textarea
         value={description}
@@ -1128,7 +1128,7 @@ function AddAchievementForm({
         placeholder="Notes (optional)"
         rows={2}
         maxLength={500}
-        className="w-full resize-none rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-pearl placeholder:text-mist/60 focus:border-emerald-glow/60 focus:outline-none"
+        className="w-full resize-none rounded-xl border border-border bg-card/60 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-glow/60 focus:outline-none"
       />
       <div className="flex items-center gap-2">
         <input

@@ -819,7 +819,7 @@ function QrTrustGate({
           <p id="qr-trust-gate-title" className="font-display text-sm font-bold text-pearl">
             QR Trust Gate
           </p>
-          <p className="text-[11px] text-mist/70">
+          <p className="text-[11px] text-mist">
             {expired
               ? "QR expired — re-accept the match to issue a new one"
               : hoursLeft !== null
@@ -835,7 +835,7 @@ function QrTrustGate({
       </div>
       <div className="mb-4 grid grid-cols-2 gap-2">
         <div
-          className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold transition-colors ${aScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50 motion-safe:animate-pulse motion-reduce:animate-none"}`}
+          className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold transition-colors ${aScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist motion-safe:animate-pulse motion-reduce:animate-none"}`}
         >
           {aScannedAt ? (
             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -845,7 +845,7 @@ function QrTrustGate({
           <span className="truncate max-w-[8rem]">{aName}</span>
         </div>
         <div
-          className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold transition-colors ${bScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist/50 motion-safe:animate-pulse motion-reduce:animate-none"}`}
+          className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[11px] font-semibold transition-colors ${bScannedAt ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border/60 bg-card/40 text-mist motion-safe:animate-pulse motion-reduce:animate-none"}`}
         >
           {bScannedAt ? (
             <CheckCircle2 className="h-3.5 w-3.5" />
@@ -869,7 +869,7 @@ function QrTrustGate({
             </div>
           )}
         </div>
-        <p className="text-center text-[11px] text-mist/70 leading-relaxed">
+        <p className="text-center text-[11px] text-mist leading-relaxed">
           Show this to your opponent. They scan. Then they show you theirs. Both verified = score
           unlocked.
         </p>

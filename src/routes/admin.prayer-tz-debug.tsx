@@ -184,7 +184,7 @@ function PrayerTzDebug() {
           <input
             value={tz}
             onChange={(e) => setTz(e.target.value)}
-            className="w-full rounded-lg border border-white/15 bg-black/40 px-2 py-1.5 text-sm"
+            className="w-full rounded-lg border border-white/15 bg-card px-2 py-1.5 text-sm"
             placeholder="Asia/Kuala_Lumpur"
           />
           <span className="mt-1 block text-[10px] text-mist">Short: {tzShortName(tz) || "—"}</span>
@@ -195,7 +195,7 @@ function PrayerTzDebug() {
             type="datetime-local"
             value={kickoffLocal}
             onChange={(e) => setKickoffLocal(e.target.value)}
-            className="w-full rounded-lg border border-white/15 bg-black/40 px-2 py-1.5 text-sm"
+            className="w-full rounded-lg border border-white/15 bg-card px-2 py-1.5 text-sm"
           />
           <span className="mt-1 block text-[10px] text-mist">
             UTC: {kickoffValid ? kickoff.toISOString() : "—"}
@@ -218,7 +218,7 @@ function PrayerTzDebug() {
                       value={state[p] ?? ""}
                       onChange={(e) => setter({ ...state, [p]: e.target.value })}
                       placeholder="HH:mm"
-                      className="w-full rounded-lg border border-white/15 bg-black/40 px-2 py-1.5 text-center text-sm tabular-nums"
+                      className="w-full rounded-lg border border-white/15 bg-card px-2 py-1.5 text-center text-sm tabular-nums"
                     />
                   </label>
                 ))}

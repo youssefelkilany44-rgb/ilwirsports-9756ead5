@@ -114,7 +114,7 @@ function IndoorWeather({
       {showAir ? (
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/30 px-3.5 py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Leaf className="h-3.5 w-3.5 text-mist/70 shrink-0" />
+            <Leaf className="h-3.5 w-3.5 text-mist shrink-0" />
             <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-mist">
               Air near venue
             </span>
@@ -261,11 +261,11 @@ function OutdoorWeather({
                 key={i}
                 className="rounded-lg border border-white/5 bg-white/[0.03] px-1 py-1.5 text-center"
               >
-                <div className="text-[9px] text-mist/60">+{i + 1}h</div>
+                <div className="text-[9px] text-mist">+{i + 1}h</div>
                 <div className="font-display text-sm font-bold text-pearl">
                   {formatTemp(null, unit)}
                 </div>
-                <div className="text-[9px] text-mist/60">—%</div>
+                <div className="text-[9px] text-mist">—%</div>
               </div>
             ))}
           </div>
@@ -289,7 +289,7 @@ function AirCell({
   const picked = air ? pickAqi(air, scale) : null;
   return (
     <div className="flex flex-col items-center gap-0.5 px-2 py-3">
-      <span className="text-mist/70">
+      <span className="text-mist">
         <Leaf className="h-3.5 w-3.5" />
       </span>
       {isLoading && !picked ? (
@@ -299,7 +299,7 @@ function AirCell({
           {picked ? aqiLabel(picked.band) : "—"}
         </span>
       )}
-      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist/60">Air</span>
+      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">Air</span>
     </div>
   );
 }
@@ -328,7 +328,7 @@ function AirReadout({
   }
 
   if (!picked) {
-    return <span className="text-[12px] text-mist/60">Unavailable</span>;
+    return <span className="text-[12px] text-mist">Unavailable</span>;
   }
 
   return (
@@ -338,7 +338,7 @@ function AirReadout({
         {aqiLabel(picked.band)}
       </span>
       {picked.value != null ? (
-        <span className="text-[11px] text-mist/60">{Math.round(picked.value)}</span>
+        <span className="text-[11px] text-mist">{Math.round(picked.value)}</span>
       ) : null}
     </span>
   );
@@ -374,7 +374,7 @@ function AqiScaleToggle({
             onClick={() => onChange(s)}
             className={cn(
               "rounded-full px-2.5 py-1 transition-colors",
-              active ? "bg-emerald-core/20 text-emerald-glow" : "text-mist/60 hover:text-pearl",
+              active ? "bg-emerald-core/20 text-emerald-glow" : "text-mist hover:text-pearl",
             )}
           >
             {s === "eu" ? "EU" : "US"}
@@ -409,7 +409,7 @@ function UnitToggle({
             onClick={() => onChange(u)}
             className={cn(
               "rounded-full px-2.5 py-1 transition-colors",
-              active ? "bg-emerald-core/20 text-emerald-glow" : "text-mist/60 hover:text-pearl",
+              active ? "bg-emerald-core/20 text-emerald-glow" : "text-mist hover:text-pearl",
             )}
           >
             {u === "metric" ? "°C" : "°F"}
@@ -442,9 +442,9 @@ function Cell({
 }) {
   return (
     <div className="flex flex-col items-center gap-0.5 px-2 py-3">
-      <span className="text-mist/70">{icon}</span>
+      <span className="text-mist">{icon}</span>
       <span className={cn("font-display text-base font-bold text-pearl", valueClass)}>{value}</span>
-      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist/60">{label}</span>
+      <span className="text-[9px] font-bold uppercase tracking-[0.22em] text-mist">{label}</span>
     </div>
   );
 }

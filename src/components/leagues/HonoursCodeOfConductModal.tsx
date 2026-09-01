@@ -72,7 +72,7 @@ export function HonoursCodeOfConductModal({
         </button>
         <button
           onClick={onDecline}
-          className="w-full py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-mist/70"
+          className="w-full py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-mist"
         >
           Not now
         </button>

@@ -312,7 +312,7 @@ export function QiblaCompass({
         )}
       </p>
 
-      <p className="mt-3 text-center text-[10px] leading-relaxed text-mist/70">
+      <p className="mt-3 text-center text-[10px] leading-relaxed text-mist">
         {t("deen.qibla.privacy")}
       </p>
     </div>

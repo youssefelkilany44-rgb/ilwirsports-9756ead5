@@ -143,7 +143,7 @@ export function PartnerWall({
       {animate && <Particles />}
 
       <div className="relative px-6 pb-6 pt-5">
-        <p className="mb-1 text-center text-[9px] font-semibold uppercase tracking-[0.42em] text-mist/70">
+        <p className="mb-1 text-center text-[9px] font-semibold uppercase tracking-[0.42em] text-mist">
           Trusted partners
         </p>
         <div className="mb-4 flex items-center justify-center gap-3">

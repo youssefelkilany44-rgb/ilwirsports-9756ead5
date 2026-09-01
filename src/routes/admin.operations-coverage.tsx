@@ -205,11 +205,11 @@ function OperationsCoveragePage() {
       </section>
 
       <section className="mt-10 rounded-xl border border-sky-500/25 bg-sky-950/20 p-4">
-        <div className="flex items-center gap-2 text-sky-200">
+        <div className="flex items-center gap-2 text-foreground">
           <Info className="h-4 w-4" />
           <h2 className="font-display text-lg font-bold">Host Operations (scope: host_operator)</h2>
         </div>
-        <p className="mt-1 text-xs text-sky-200/80">
+        <p className="mt-1 text-xs text-foreground/80">
           Separate from /admin totals. Host-side session tools under{" "}
           <code className="font-mono">sessions_.$sessionId.*</code>. Entries are honest —{" "}
           <code className="font-mono">needs_live_proof</code> stays amber until each surface is
@@ -235,7 +235,7 @@ function OperationsCoveragePage() {
         </div>
         <div className="mt-4 overflow-x-auto rounded-lg border border-sky-500/20">
           <table className="w-full text-left text-[11px]">
-            <thead className="bg-sky-950/40 font-mono uppercase tracking-widest text-sky-200/80">
+            <thead className="bg-sky-950/40 font-mono uppercase tracking-widest text-foreground/80">
               <tr>
                 <th className="px-2 py-1.5">Route</th>
                 <th className="px-2 py-1.5">Title</th>

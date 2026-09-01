@@ -1712,7 +1712,7 @@ function ChatPage() {
                     }}
                     placeholder={isLive ? "Talk to the squad — they're live" : "Send a message…"}
                     maxLength={2000}
-                    className="flex-1 bg-transparent px-2 py-2.5 text-sm text-pearl placeholder:text-mist/70 focus:outline-none"
+                    className="flex-1 bg-transparent px-2 py-2.5 text-sm text-pearl placeholder:text-mist focus:outline-none"
                   />
                   {text.trim() ? (
                     <motion.button

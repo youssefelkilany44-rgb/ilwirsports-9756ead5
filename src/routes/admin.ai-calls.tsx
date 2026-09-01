@@ -395,7 +395,7 @@ function AiCallHistoryPanel() {
                       <span
                         className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                           r.status === "answered"
-                            ? "bg-emerald-500/15 text-emerald-200"
+                            ? "bg-emerald-500/15 text-muted-foreground"
                             : r.status === "failed"
                               ? "bg-rose-500/15 text-rose-200"
                               : "bg-pearl/10 text-mist"
@@ -700,7 +700,7 @@ function ScriptPreviewBlock({ config }: { config: AiCallConfig }) {
   return (
     <div className="space-y-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.04] p-3">
       <div className="flex items-center justify-between">
-        <Label className="text-emerald-200">Live script preview</Label>
+        <Label className="text-muted-foreground">Live script preview</Label>
         <Button variant="outline" size="sm" onClick={copy}>
           <Copy className="mr-1 h-3 w-3" /> Copy
         </Button>
@@ -720,7 +720,7 @@ function ScriptPreviewBlock({ config }: { config: AiCallConfig }) {
           </pre>
         </div>
         <div>
-          <div className="mb-1 text-[10px] uppercase tracking-[0.15em] text-emerald-200">
+          <div className="mb-1 text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
             What Bland will speak
           </div>
           <pre className="max-h-40 overflow-auto rounded bg-onyx/60 p-2 text-[11px] text-pearl whitespace-pre-wrap">
@@ -1418,7 +1418,7 @@ function AuditPanel() {
                         </span>
                       ) : null}
                       {blandId ? (
-                        <span className="font-mono text-[10px] text-mist/70">
+                        <span className="font-mono text-[10px] text-mist">
                           bland:{blandId.slice(0, 10)}
                         </span>
                       ) : null}
@@ -1522,8 +1522,8 @@ function DT({ label, children }: { label: string; children: React.ReactNode }) {
 function ActionBadge({ action, status }: { action: string; status: string | null }) {
   const map: Record<string, string> = {
     "ai_call.trigger.manual": "bg-amber-500/15 text-amber-200",
-    "ai_call.trigger.auto": "bg-sky-500/15 text-sky-200",
-    "ai_call.placed": "bg-emerald-500/15 text-emerald-200",
+    "ai_call.trigger.auto": "bg-sky-500/15 text-foreground",
+    "ai_call.placed": "bg-emerald-500/15 text-muted-foreground",
     "ai_call.skipped": "bg-mist/15 text-mist",
     "ai_call.webhook": "bg-purple-500/15 text-purple-200",
     "ai_call.toggle": "bg-pearl/10 text-pearl",

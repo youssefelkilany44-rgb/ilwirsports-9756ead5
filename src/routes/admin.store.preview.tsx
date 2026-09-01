@@ -67,13 +67,13 @@ function PreviewShell() {
           </span>
 
           {/* Version selector */}
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-900/40 bg-black/40 px-1 py-0.5 text-emerald-100">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-1 py-0.5 text-foreground">
             <GitBranch className="ml-2 h-3.5 w-3.5 text-emerald-300" />
             <select
               value={pinnedId}
               onChange={(e) => pinMut.mutate(e.target.value || null)}
               disabled={pinMut.isPending}
-              className="bg-transparent py-1 pr-2 text-xs text-emerald-50 outline-none [&>option]:bg-popover"
+              className="bg-transparent py-1 pr-2 text-xs text-foreground outline-none [&>option]:bg-popover"
             >
               <option value="">Live drafts (default)</option>
               {versions.map((v: any) => (
@@ -86,12 +86,12 @@ function PreviewShell() {
               <button
                 onClick={() => pinMut.mutate(null)}
                 title="Unpin"
-                className="rounded-full p-1 text-emerald-200/70 hover:bg-emerald-500/10 hover:text-emerald-100"
+                className="rounded-full p-1 text-muted-foreground hover:bg-emerald-500/10 hover:text-foreground"
               >
                 <PinOff className="h-3 w-3" />
               </button>
             ) : (
-              <span className="px-1 text-emerald-200/40" title="No version pinned">
+              <span className="px-1 text-muted-foreground" title="No version pinned">
                 <Pin className="h-3 w-3" />
               </span>
             )}
@@ -100,7 +100,7 @@ function PreviewShell() {
           {pref?.pinned && (
             <span className="text-amber-100/80">
               Sandbox is reading from{" "}
-              <strong className="text-emerald-200">{pref.pinned.label}</strong> — switching does not
+              <strong className="text-muted-foreground">{pref.pinned.label}</strong> — switching does not
               redeploy live.
             </span>
           )}
@@ -114,7 +114,7 @@ function PreviewShell() {
             <div
               role="group"
               aria-label="Preview frame size"
-              className="inline-flex items-center rounded-full border border-emerald-900/50 bg-black/40 p-0.5 text-[11px] text-emerald-100"
+              className="inline-flex items-center rounded-full border border-border bg-card p-0.5 text-[11px] text-foreground"
             >
               <button
                 type="button"
@@ -122,8 +122,8 @@ function PreviewShell() {
                 aria-pressed={frame === "full"}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${
                   frame === "full"
-                    ? "bg-emerald-500/20 text-emerald-50"
-                    : "text-emerald-200/60 hover:text-emerald-100"
+                    ? "bg-emerald-500/20 text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <Monitor className="h-3 w-3" /> Full
@@ -134,8 +134,8 @@ function PreviewShell() {
                 aria-pressed={frame === "phone"}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${
                   frame === "phone"
-                    ? "bg-emerald-500/20 text-emerald-50"
-                    : "text-emerald-200/60 hover:text-emerald-100"
+                    ? "bg-emerald-500/20 text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
                 title="Constrain preview to a 375px phone frame"
               >
@@ -145,7 +145,7 @@ function PreviewShell() {
 
             <Link
               to={"/admin/store/preview/cart" as any}
-              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
             >
               <ShoppingBag className="h-3.5 w-3.5" /> Preview cart
               {itemCount > 0 && (
@@ -162,7 +162,7 @@ function PreviewShell() {
         <div className="px-4 pt-4 md:px-10">
           <Link
             to={"/admin/store/preview" as any}
-            className="inline-flex items-center gap-1.5 text-xs text-emerald-200/60 hover:text-emerald-100"
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Back to storefront
           </Link>
@@ -172,19 +172,19 @@ function PreviewShell() {
       {frame === "phone" ? (
         <div className="flex justify-center px-4 py-6">
           <div className="w-full max-w-[390px]">
-            <div className="mb-2 flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.18em] text-emerald-200/60">
+            <div className="mb-2 flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
               <span>Phone frame · 375px preview</span>
               <span className="rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 text-amber-100/90">
                 Sandbox — not the live store
               </span>
             </div>
             <PreviewScopeChecklist />
-            <div className="overflow-hidden rounded-[2rem] border border-emerald-900/50 bg-black shadow-[0_20px_60px_-20px_rgba(16,185,129,0.35)]">
+            <div className="overflow-hidden rounded-[2rem] border border-border bg-black shadow-[0_20px_60px_-20px_rgba(16,185,129,0.35)]">
               <div className="max-h-[calc(100dvh-14rem)] overflow-y-auto">
                 <Outlet />
               </div>
             </div>
-            <p className="mt-2 text-center text-[10px] text-emerald-200/40">
+            <p className="mt-2 text-center text-[10px] text-muted-foreground">
               Switch to Full to preview desktop layout · nothing here charges a real card.
             </p>
           </div>
@@ -223,10 +223,10 @@ function PreviewScopeChecklist() {
     },
   ];
   return (
-    <details className="mb-3 rounded-xl border border-emerald-900/40 bg-black/30 text-[11px] text-emerald-100/80 open:pb-2">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-emerald-100">
+    <details className="mb-3 rounded-xl border border-border bg-card text-[11px] text-foreground/80 open:pb-2">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-foreground">
         <span className="font-semibold">What's preview-only vs live?</span>
-        <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] uppercase tracking-widest text-emerald-200/70">
+        <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] uppercase tracking-widest text-muted-foreground">
           {items.filter((i) => i.ok).length} of {items.length} opened here
         </span>
       </summary>
@@ -237,15 +237,15 @@ function PreviewScopeChecklist() {
               aria-hidden
               className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] font-bold ${
                 i.ok
-                  ? "bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/30"
+                  ? "bg-emerald-500/20 text-muted-foreground ring-1 ring-emerald-400/30"
                   : "bg-amber-500/15 text-amber-200 ring-1 ring-amber-400/30"
               }`}
             >
               {i.ok ? "✓" : "—"}
             </span>
             <span>
-              <span className="text-emerald-100">{i.label}</span>
-              <span className="text-emerald-200/60"> · {i.note}</span>
+              <span className="text-foreground">{i.label}</span>
+              <span className="text-muted-foreground"> · {i.note}</span>
             </span>
           </li>
         ))}

@@ -361,7 +361,7 @@ function AskIlwirPage() {
         </p>
       </section>
 
-      <footer className="mx-auto mt-8 max-w-3xl px-5 text-xs text-pearl/40">
+      <footer className="mx-auto mt-8 max-w-3xl px-5 text-xs text-pearl">
         Powered by the ILWIR MCP · connect from Claude, ChatGPT, Cursor.
       </footer>
     </main>

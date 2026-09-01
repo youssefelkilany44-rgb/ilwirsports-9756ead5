@@ -189,7 +189,7 @@ function PowerUpCard({
       <div className="relative mt-3 flex items-center justify-between gap-2">
         <MemberPrice priceCents={p.price_cents} currency={p.currency} compact />
         {soldOut ? (
-          <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-mist/70">
+          <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-mist">
             {t("store.quickAdd.soldOut")}
           </span>
         ) : (

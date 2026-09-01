@@ -235,7 +235,7 @@ function MatchVerifyPage() {
         aria-label={`Verification progress: ${aName} ${aScanned ? "verified" : "waiting"}, ${bName} ${bScanned ? "verified" : "waiting"}`}
       >
         <div
-          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${aScanned ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border bg-card/60 text-mist/50"}`}
+          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${aScanned ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border bg-card/60 text-mist"}`}
         >
           {aScanned ? (
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -244,11 +244,11 @@ function MatchVerifyPage() {
           )}
           {aName}
         </div>
-        <span className="text-mist/40" aria-hidden="true">
+        <span className="text-mist" aria-hidden="true">
           ·
         </span>
         <div
-          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${bScanned ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border bg-card/60 text-mist/50"}`}
+          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${bScanned ? "border-emerald-core/50 bg-emerald-core/15 text-emerald-glow" : "border-border bg-card/60 text-mist"}`}
         >
           {bScanned ? (
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -336,7 +336,7 @@ function MatchVerifyPage() {
               </span>
               .
             </p>
-            <p className="mt-2 text-[11px] text-mist/70">
+            <p className="mt-2 text-[11px] text-mist">
               If this keeps happening, ask your opponent to re-accept the match to issue a fresh QR
               code.
             </p>
@@ -415,7 +415,7 @@ function MatchVerifyPage() {
           <HelpCircle className="h-3 w-3" aria-hidden="true" /> Why did my scan fail?
         </button>
       </div>
-      <p className="mt-4 text-[10px] uppercase tracking-[0.2em] text-mist/40">
+      <p className="mt-4 text-[10px] uppercase tracking-[0.2em] text-mist">
         ILWIR · No Ego. Just ILWIR.
       </p>
 
@@ -529,7 +529,7 @@ function ScanHelpModal({
           <p className="mt-1 text-sm text-pearl">{reason.next}</p>
         </div>
         {lastError && (
-          <p className="mt-3 font-mono text-[10px] text-mist/50 break-all">
+          <p className="mt-3 font-mono text-[10px] text-mist break-all">
             code: {lastError.code}
             {lastError.retry_after_seconds
               ? ` · retry_after_seconds=${lastError.retry_after_seconds}`

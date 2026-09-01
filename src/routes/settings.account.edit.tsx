@@ -504,7 +504,7 @@ function EditProfilePage() {
                     </button>
                   ))}
                 </div>
-                <p className="mt-1.5 text-[11px] text-mist/70">
+                <p className="mt-1.5 text-[11px] text-mist">
                   We use this to match you to men's and women's sessions. Editable anytime.
                 </p>
               </Field>
@@ -520,7 +520,7 @@ function EditProfilePage() {
               />
               <div className="rounded-2xl border border-white/10 bg-card/40 p-4">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-mist/70">
+                  <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-mist">
                     <Phone className="h-4 w-4" />
                     <span>Phone</span>
                   </div>
@@ -549,7 +549,7 @@ function EditProfilePage() {
                   )}
                   aria-invalid={phone !== "" && !phoneValid}
                 />
-                <p className="mt-1.5 text-[11px] text-mist/70">
+                <p className="mt-1.5 text-[11px] text-mist">
                   Include country code (e.g. +60 for Malaysia, +44 UK, +1 US). Leave blank to
                   remove.
                 </p>
@@ -621,7 +621,7 @@ function Field({
         <label className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist">
           {label}
         </label>
-        {hint && <span className="text-[10px] text-mist/70">{hint}</span>}
+        {hint && <span className="text-[10px] text-mist">{hint}</span>}
       </div>
       {children}
       {error && <p className="mt-1.5 text-[11px] text-rose-400">{error}</p>}

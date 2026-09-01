@@ -179,12 +179,12 @@ function FunnelPage() {
       />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-200/40">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
             Session lifecycle · unique (user, session) journeys
           </p>
-          <h1 className="font-display text-2xl font-bold text-emerald-50">Join Funnel</h1>
+          <h1 className="font-display text-2xl font-bold text-foreground">Join Funnel</h1>
           {data && (
-            <p className="mt-1 text-[11px] text-emerald-200/50">
+            <p className="mt-1 text-[11px] text-muted-foreground">
               {data.totals.unique_journeys.toLocaleString()} unique journeys ·{" "}
               {data.totals.raw_participant_rows.toLocaleString()} raw participant rows in range
               {data.generated_at
@@ -194,15 +194,15 @@ function FunnelPage() {
           )}
         </div>
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-emerald-900/40 bg-black/40 p-1">
+          <div className="inline-flex rounded-lg border border-border bg-card p-1">
             {RANGES.map((r) => (
               <button
                 key={r.key}
                 onClick={() => setRange(r.key)}
                 className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
                   range === r.key
-                    ? "bg-emerald-500/20 text-emerald-50"
-                    : "text-emerald-200/50 hover:text-emerald-100"
+                    ? "bg-emerald-500/20 text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {r.label}
@@ -211,7 +211,7 @@ function FunnelPage() {
           </div>
           <button
             onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20"
+            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-foreground hover:bg-emerald-300/20"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
           </button>
@@ -238,7 +238,7 @@ function FunnelPage() {
               );
             }}
             disabled={!data}
-            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20 disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-foreground hover:bg-emerald-300/20 disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" /> Export CSV
           </button>
@@ -275,20 +275,20 @@ function FunnelPage() {
       )}
 
       {data && (
-        <section className="rounded-xl border border-emerald-900/40 bg-black/20 p-3 text-[11px] text-emerald-200/70">
-          <p className="mb-1 font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+        <section className="rounded-xl border border-border bg-card p-3 text-[11px] text-muted-foreground">
+          <p className="mb-1 font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Supporting diagnostics (advisory, not funnel stages)
           </p>
           <ul className="space-y-0.5">
             <li>
               Observed browser join taps in range:{" "}
-              <span className="tabular-nums text-emerald-100">
+              <span className="tabular-nums text-foreground">
                 {data.supporting.browser_join_taps.toLocaleString()}
               </span>
             </li>
             <li>
               attendance_audit_log server-confirmed check-ins:{" "}
-              <span className="tabular-nums text-emerald-100">
+              <span className="tabular-nums text-foreground">
                 {data.supporting.attendance_audit_checkins.toLocaleString()}
               </span>
             </li>
@@ -298,7 +298,7 @@ function FunnelPage() {
               </li>
             )}
           </ul>
-          <p className="mt-1 text-[10px] text-emerald-200/40">{data.supporting.note}</p>
+          <p className="mt-1 text-[10px] text-muted-foreground">{data.supporting.note}</p>
         </section>
       )}
     </div>
@@ -319,21 +319,21 @@ function FunnelColumn({
   const top = counts[STAGES[0].key] || 0;
   const accent =
     tone === "emerald"
-      ? "from-emerald-500/30 to-emerald-500/5 text-emerald-200 border-emerald-400/20"
+      ? "from-emerald-500/30 to-emerald-500/5 text-muted-foreground border-emerald-400/20"
       : tone === "cyan"
         ? "from-cyan-500/30 to-cyan-500/5 text-cyan-200 border-cyan-400/20"
         : "from-amber-500/30 to-amber-500/5 text-amber-200 border-amber-400/20";
 
   return (
-    <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4">
+    <div className="rounded-2xl border border-border bg-card p-4">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           {icon}
-          <h2 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-emerald-100">
+          <h2 className="font-display text-sm font-bold uppercase tracking-[0.2em] text-foreground">
             {title}
           </h2>
         </div>
-        <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">
+        <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
           n = {top}
         </span>
       </div>

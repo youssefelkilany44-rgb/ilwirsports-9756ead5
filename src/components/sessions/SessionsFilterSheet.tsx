@@ -203,7 +203,7 @@ export function SessionsFilterSheet({ open, onOpenChange, values, onChange }: Pr
 
           <Group label={t("sessions.filter.distanceDisplay")}>
             <div className="space-y-2">
-              <p className="text-[11px] uppercase tracking-[0.18em] text-mist/70">
+              <p className="text-[11px] uppercase tracking-[0.18em] text-mist">
                 {t("sessions.filter.kilometers")}
               </p>
               <SegmentRow>
@@ -280,7 +280,7 @@ function Group({
           {label}
         </p>
         {hint && (
-          <span className="text-[10px] text-mist/70" aria-live="polite">
+          <span className="text-[10px] text-mist" aria-live="polite">
             {hint}
           </span>
         )}

@@ -35,7 +35,7 @@ type LogRow = {
 };
 
 const STATUS_COLOR: Record<string, string> = {
-  sent: "bg-emerald-500/20 text-emerald-100 ring-emerald-400/30",
+  sent: "bg-emerald-500/20 text-foreground ring-emerald-400/30",
   pending: "bg-sky-500/20 text-sky-100 ring-sky-400/30",
   failed: "bg-rose-500/20 text-rose-100 ring-rose-400/30",
   dlq: "bg-rose-500/20 text-rose-100 ring-rose-400/30",
@@ -105,7 +105,7 @@ function ForgotPasswordHint() {
     <div className="mb-4 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-100">
       <strong className="font-semibold">Hook health check:</strong> trigger a “Forgot password” from
       the login page, then click Refresh. A row with{" "}
-      <code className="rounded bg-black/40 px-1">template_name=recovery</code> should appear in
+      <code className="rounded bg-card px-1">template_name=recovery</code> should appear in
       seconds — first as <code>pending</code>, then <code>sent</code>. If nothing appears, the
       Supabase Send Email Hook is not registered (Cloud → Emails → Rerun Setup is still blocked by
       the pending database ownership fix).
@@ -175,8 +175,8 @@ function AuthEmailsPage() {
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-emerald-300/60">
             Email delivery
           </p>
-          <h1 className="font-display text-2xl font-bold text-emerald-100">Auth Emails</h1>
-          <p className="mt-1 max-w-2xl text-sm text-emerald-200/60">
+          <h1 className="font-display text-2xl font-bold text-foreground">Auth Emails</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             Monitor password reset, signup verification, and OTP entries from email_send_log.
           </p>
         </div>
@@ -184,14 +184,14 @@ function AuthEmailsPage() {
           <button
             onClick={() => downloadCsv(rows)}
             disabled={rows.length === 0}
-            className="rounded-md bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20 disabled:opacity-50"
+            className="rounded-md bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/20 disabled:opacity-50"
           >
             Export CSV ({rows.length})
           </button>
           <button
             onClick={load}
             disabled={loading}
-            className="rounded-md bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
+            className="rounded-md bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
           >
             {loading ? "Refreshing…" : "Refresh"}
           </button>
@@ -211,7 +211,7 @@ function AuthEmailsPage() {
         <select
           value={filters.template}
           onChange={(e) => setFilters({ ...filters, template: e.target.value as AuthTemplate })}
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50"
+          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
         >
           <option value="all">All templates</option>
           <option value="recovery">Recovery</option>
@@ -221,7 +221,7 @@ function AuthEmailsPage() {
         <select
           value={filters.status}
           onChange={(e) => setFilters({ ...filters, status: e.target.value as AuthStatus })}
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50"
+          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
         >
           <option value="all">All statuses</option>
           <option value="pending">Pending</option>
@@ -236,24 +236,24 @@ function AuthEmailsPage() {
           value={filters.recipient}
           onChange={(e) => setFilters({ ...filters, recipient: e.target.value })}
           placeholder="Search recipient email"
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
         />
         <input
           value={filters.sender}
           onChange={(e) => setFilters({ ...filters, sender: e.target.value })}
           placeholder="Sender (from)"
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
         />
         <input
           value={filters.subject}
           onChange={(e) => setFilters({ ...filters, subject: e.target.value })}
           placeholder="Subject contains"
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
         />
         <select
           value={filters.since_hours}
           onChange={(e) => setFilters({ ...filters, since_hours: Number(e.target.value) })}
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50"
+          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
         >
           <option value={1}>Last hour</option>
           <option value={24}>24 hours</option>
@@ -262,7 +262,7 @@ function AuthEmailsPage() {
         </select>
         <button
           onClick={load}
-          className="rounded-md bg-emerald-500/20 px-3 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+          className="rounded-md bg-emerald-500/20 px-3 py-2 text-sm font-semibold text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
         >
           Apply filters
         </button>
@@ -274,9 +274,9 @@ function AuthEmailsPage() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-emerald-900/30 bg-black/40">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="min-w-full text-left text-xs">
-          <thead className="text-emerald-200/50">
+          <thead className="text-muted-foreground">
             <tr>
               <th className="px-3 py-2 font-medium">Time</th>
               <th className="px-3 py-2 font-medium">Template</th>
@@ -286,36 +286,36 @@ function AuthEmailsPage() {
               <th className="px-3 py-2 font-medium">Error</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-emerald-900/20 text-emerald-100/90">
+          <tbody className="divide-y divide-emerald-900/20 text-foreground/90">
             {loading && (
               <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-emerald-200/50">
+                <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">
                   Loading…
                 </td>
               </tr>
             )}
             {!loading && rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-emerald-200/40">
+                <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">
                   No auth email entries in this window.
                 </td>
               </tr>
             )}
             {rows.map((row) => (
               <tr key={row.id} className="hover:bg-emerald-500/5">
-                <td className="whitespace-nowrap px-3 py-2 text-emerald-200/70">
+                <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
                   {new Date(row.created_at).toLocaleString()}
                 </td>
                 <td className="px-3 py-2 font-mono text-[11px]">{row.template_name}</td>
                 <td className="px-3 py-2">
                   <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] ring-1 ring-inset ${STATUS_COLOR[row.status] ?? "bg-emerald-500/10 text-emerald-100/80 ring-emerald-400/20"}`}
+                    className={`rounded px-1.5 py-0.5 text-[10px] ring-1 ring-inset ${STATUS_COLOR[row.status] ?? "bg-emerald-500/10 text-foreground/80 ring-emerald-400/20"}`}
                   >
                     {row.status}
                   </span>
                 </td>
                 <td className="px-3 py-2 font-mono text-[11px]">{redact(row.recipient_email)}</td>
-                <td className="px-3 py-2 font-mono text-[10px] text-emerald-200/50">
+                <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">
                   {row.message_id ?? "—"}
                 </td>
                 <td className="max-w-xs px-3 py-2 text-rose-100/80">{row.error_message ?? "—"}</td>
@@ -330,10 +330,10 @@ function AuthEmailsPage() {
 
 function Stat({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
   return (
-    <div className="rounded-xl border border-emerald-900/30 bg-black/40 p-4">
-      <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/40">{label}</p>
-      <p className="mt-1 text-3xl font-bold text-emerald-50">{value}</p>
-      {hint && <p className="mt-1 text-xs text-emerald-200/40">{hint}</p>}
+    <div className="rounded-xl border border-border bg-card p-4">
+      <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{label}</p>
+      <p className="mt-1 text-3xl font-bold text-foreground">{value}</p>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }

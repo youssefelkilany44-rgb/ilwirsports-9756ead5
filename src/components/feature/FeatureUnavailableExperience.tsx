@@ -177,7 +177,7 @@ export function FeatureUnavailableExperience({ flag }: { flag: FeatureFlag }) {
           <ChevronRight className="h-4 w-4 text-emerald-glow" aria-hidden />
         </Link>
 
-        <p className="mt-5 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-mist/55">
+        <p className="mt-5 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
           No Ego. Just ILWIR SPORTS.
         </p>
       </div>

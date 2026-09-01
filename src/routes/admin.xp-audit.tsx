@@ -130,7 +130,7 @@ function AdminXpAuditPage() {
   };
 
   return (
-    <div className="p-5 md:p-8 space-y-6 text-emerald-50">
+    <div className="p-5 md:p-8 space-y-6 text-foreground">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">
@@ -139,7 +139,7 @@ function AdminXpAuditPage() {
           <h1 className="mt-1 flex items-center gap-2 font-display text-2xl font-bold">
             <Activity className="h-5 w-5" /> XP audit
           </h1>
-          <p className="mt-1 text-sm text-emerald-200/60">
+          <p className="mt-1 text-sm text-muted-foreground">
             Compare <code>xp_events</code> totals, computed level, and surface counts for any user.
           </p>
         </div>
@@ -147,7 +147,7 @@ function AdminXpAuditPage() {
           <button
             onClick={() => dryRun.mutate()}
             disabled={dryRun.isPending}
-            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs hover:border-emerald-400/40 disabled:opacity-50"
           >
             <Search className="h-3.5 w-3.5" /> Dry-run backfill{" "}
             {audit.data ? "(this user)" : "(all users)"}
@@ -175,7 +175,7 @@ function AdminXpAuditPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="user UUID, username, or email"
-          className="flex-1 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm placeholder:text-emerald-200/30 focus:border-emerald-400/40 focus:outline-none"
+          className="flex-1 rounded-md border border-border bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus:border-emerald-400/40 focus:outline-none"
         />
         <button
           type="submit"
@@ -185,7 +185,7 @@ function AdminXpAuditPage() {
         </button>
       </form>
 
-      {audit.isFetching && <p className="text-xs text-emerald-200/50">Loading…</p>}
+      {audit.isFetching && <p className="text-xs text-muted-foreground">Loading…</p>}
       {audit.error && (
         <p className="text-xs text-rose-300">Failed: {(audit.error as any)?.message}</p>
       )}
@@ -195,9 +195,9 @@ function AdminXpAuditPage() {
           <Section title="User">
             <p className="text-sm">
               {audit.data.user.display_name ?? "—"}{" "}
-              <span className="text-emerald-200/40">@{audit.data.user.username ?? "—"}</span>
+              <span className="text-muted-foreground">@{audit.data.user.username ?? "—"}</span>
             </p>
-            <p className="font-mono text-[11px] text-emerald-200/40">{audit.data.user.id}</p>
+            <p className="font-mono text-[11px] text-muted-foreground">{audit.data.user.id}</p>
           </Section>
 
           <Section title="Canonical (matches /profile · /rewards · /admin)">
@@ -207,7 +207,7 @@ function AdminXpAuditPage() {
               <Stat label="XP into level" value={audit.data.canonical.xpIntoLevel} />
               <Stat label="XP for next" value={audit.data.canonical.xpForNext} />
             </div>
-            <p className="mt-2 text-[11px] text-emerald-200/40">
+            <p className="mt-2 text-[11px] text-muted-foreground">
               {audit.data.xpEventsCount} xp_events rows · {audit.data.planCompletions} plan
               completions · {audit.data.milestoneUnlocksRecorded} milestone unlocks recorded ·{" "}
               {audit.data.milestoneWeeksEarned} milestone weeks earned
@@ -252,11 +252,11 @@ function AdminXpAuditPage() {
                 .map(([reason, v]) => (
                   <div
                     key={reason}
-                    className="flex items-center justify-between rounded-md border border-emerald-900/40 bg-black/30 px-3 py-1.5"
+                    className="flex items-center justify-between rounded-md border border-border bg-card px-3 py-1.5"
                   >
                     <span className="font-mono text-xs">{reason}</span>
-                    <span className="text-emerald-200/70">
-                      {v.count} × → <b className="text-emerald-100">{v.sum} XP</b>
+                    <span className="text-muted-foreground">
+                      {v.count} × → <b className="text-foreground">{v.sum} XP</b>
                     </span>
                   </div>
                 ))}
@@ -267,9 +267,9 @@ function AdminXpAuditPage() {
             <ul className="divide-y divide-emerald-900/30 text-xs">
               {audit.data.recent.map((r: any, i: number) => (
                 <li key={i} className="grid grid-cols-[80px_140px_1fr] gap-3 py-1.5">
-                  <span className="font-mono text-emerald-200">+{r.amount}</span>
-                  <span className="font-mono text-emerald-200/60">{r.reason}</span>
-                  <span className="text-emerald-200/50 truncate">
+                  <span className="font-mono text-muted-foreground">+{r.amount}</span>
+                  <span className="font-mono text-muted-foreground">{r.reason}</span>
+                  <span className="text-muted-foreground truncate">
                     {new Date(r.created_at).toLocaleString()} · {JSON.stringify(r.meta ?? {})}
                   </span>
                 </li>
@@ -280,20 +280,20 @@ function AdminXpAuditPage() {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => audit.refetch()}
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs hover:border-emerald-400/40"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${audit.isFetching ? "animate-spin" : ""}`} />{" "}
               Refresh
             </button>
             <button
               onClick={exportCsv}
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs hover:border-emerald-400/40"
             >
               <Download className="h-3.5 w-3.5" /> Export CSV
             </button>
             <button
               onClick={exportJson}
-              className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs hover:border-emerald-400/40"
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs hover:border-emerald-400/40"
             >
               <Download className="h-3.5 w-3.5" /> Export JSON
             </button>
@@ -306,7 +306,7 @@ function AdminXpAuditPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-lg border border-emerald-900/40 bg-black/30 p-4">
+    <section className="rounded-lg border border-border bg-card p-4">
       <h2 className="mb-3 text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">
         {title}
       </h2>
@@ -317,9 +317,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2">
-      <p className="text-[10px] uppercase tracking-wider text-emerald-200/40">{label}</p>
-      <p className="mt-1 font-display text-xl font-bold text-emerald-100">{value}</p>
+    <div className="rounded-md border border-border bg-card px-3 py-2">
+      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className="mt-1 font-display text-xl font-bold text-foreground">{value}</p>
     </div>
   );
 }

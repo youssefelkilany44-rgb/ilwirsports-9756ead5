@@ -208,7 +208,7 @@ function DropoutsAudit() {
                   </span>
                 </div>
                 <div className="mt-2 rounded-xl border border-mist/15 bg-background/60 p-2">
-                  <p className="text-[10px] uppercase tracking-widest text-mist/70">
+                  <p className="text-[10px] uppercase tracking-widest text-mist">
                     Banner preview
                   </p>
                   <p className="mt-1 text-sm font-semibold text-pearl">{banner.title}</p>

@@ -337,7 +337,7 @@ export function AiConfirmCallsPanel({
           Auto every 10s
         </label>
         {lastRefreshedAt && (
-          <span className="text-[10px] text-mist/70">
+          <span className="text-[10px] text-mist">
             updated {new Date(lastRefreshedAt).toLocaleTimeString()}
           </span>
         )}
@@ -397,7 +397,7 @@ export function AiConfirmCallsPanel({
                   )}
                   {p.skip_reason && <span className="text-rose-300">skip: {p.skip_reason}</span>}
                   {p.bland_call_id && (
-                    <span className="font-mono text-mist/60">
+                    <span className="font-mono text-mist">
                       bland:{p.bland_call_id.slice(0, 10)}
                     </span>
                   )}
@@ -417,7 +417,7 @@ export function AiConfirmCallsPanel({
         </p>
       )}
 
-      <p className="mt-4 text-[10px] text-mist/70">
+      <p className="mt-4 text-[10px] text-mist">
         Max 3 tries per player · 8 calls per session. We never call confirmed players.
       </p>
     </div>

@@ -327,7 +327,7 @@ export function AlbumGridInfinite({
         </div>
       )}
       {done && items.length >= PAGE_SIZE && (
-        <p className="py-4 text-center text-[10px] font-semibold uppercase tracking-[0.18em] text-mist/60">
+        <p className="py-4 text-center text-[10px] font-semibold uppercase tracking-[0.18em] text-mist">
           End of memories
         </p>
       )}

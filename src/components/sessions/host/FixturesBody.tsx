@@ -608,7 +608,7 @@ function AuditPanel({ entries }: { entries: any[] }) {
                 <span className="font-semibold">{r.actor?.display_name ?? "Someone"}</span>{" "}
                 <span className="text-mist">— {r.summary}</span>
               </p>
-              <p className="text-[10px] uppercase tracking-[0.18em] text-mist/70">
+              <p className="text-[10px] uppercase tracking-[0.18em] text-mist">
                 {new Date(r.created_at).toLocaleString()}
               </p>
             </div>

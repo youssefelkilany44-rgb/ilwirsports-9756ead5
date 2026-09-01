@@ -29,7 +29,7 @@ export function AchievementBadges({ items }: { items: AthleteAchievement[] }) {
           <p className="font-display text-[11px] font-bold uppercase tracking-[0.28em] text-gold">
             {t("profile.section.achievements")}
           </p>
-          <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-mist/70">
+          <span className="text-[9px] font-semibold uppercase tracking-[0.16em] text-mist">
             {t("profile.section.tapForDetails")}
           </span>
         </div>

@@ -99,12 +99,12 @@ function SessionCardImpl({ s, compact = false }: { s: Session; compact?: boolean
             <span
               className={cn(
                 "min-w-0 line-clamp-2 break-words",
-                location.hasLocation ? "" : "italic text-mist/70",
+                location.hasLocation ? "" : "italic text-mist",
               )}
             >
               {location.primary}
               {location.secondary ? (
-                <span className="text-mist/70"> · {location.secondary}</span>
+                <span className="text-mist"> · {location.secondary}</span>
               ) : null}
             </span>
             <VenueMeta

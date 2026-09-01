@@ -48,13 +48,13 @@ export function MotionPreferenceSettings() {
             >
               <Icon className={cn("h-3.5 w-3.5", active ? "text-emerald-glow" : "text-mist")} />
               <p className="mt-1 text-[11px] font-bold">{o.label}</p>
-              <p className="text-[10px] text-mist/70">{o.sub}</p>
+              <p className="text-[10px] text-mist">{o.sub}</p>
             </button>
           );
         })}
       </div>
 
-      <p className="mt-3 text-[10px] text-mist/60">
+      <p className="mt-3 text-[10px] text-mist">
         OS setting:{" "}
         <span className="text-pearl/80">{osPrefersReduced ? "Reduce motion" : "Full motion"}</span>
         {" · "}

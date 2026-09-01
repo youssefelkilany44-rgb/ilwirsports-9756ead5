@@ -169,7 +169,7 @@ function LeaguesIndex() {
                   <div className="mt-0.5 truncate text-[11px] text-mist">
                     {l.sport}
                     {l.city ? ` · ${l.city}` : ""}
-                    <span className="ml-1 text-mist/60">· {t("leagues.platform")}</span>
+                    <span className="ml-1 text-mist">· {t("leagues.platform")}</span>
                   </div>
                   <span className="mt-1.5 inline-flex rounded-full border border-gold/25 bg-gold/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-gold">
                     {leagueFormatShort(l.format)}

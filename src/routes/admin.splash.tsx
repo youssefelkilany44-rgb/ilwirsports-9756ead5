@@ -53,7 +53,7 @@ function SplashPage() {
 
   if (loading || !cfg) {
     return (
-      <div className="flex min-h-[50vh] items-center justify-center text-emerald-200/60">
+      <div className="flex min-h-[50vh] items-center justify-center text-muted-foreground">
         <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Loading…
       </div>
     );
@@ -69,8 +69,8 @@ function SplashPage() {
           <DiamondIcon className="h-5 w-5" />
         </div>
         <div>
-          <h1 className="font-display text-2xl font-black text-emerald-50">Splash Screen</h1>
-          <p className="text-sm text-emerald-100/60">
+          <h1 className="font-display text-2xl font-black text-foreground">Splash Screen</h1>
+          <p className="text-sm text-foreground/60">
             Static, premium first impression. Motion is one-shot only.
           </p>
         </div>
@@ -122,7 +122,7 @@ function SplashPage() {
         </section>
 
         <aside>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-emerald-200/50">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Live preview
           </p>
           <div
@@ -131,12 +131,12 @@ function SplashPage() {
           >
             <div className="flex h-full flex-col items-center justify-center px-6 text-center">
               <div className="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-emerald-400/30 to-emerald-700/20 ring-1 ring-emerald-400/30">
-                <span className="font-display text-lg font-black text-emerald-200">IL</span>
+                <span className="font-display text-lg font-black text-muted-foreground">IL</span>
               </div>
-              <h2 className="mt-6 font-display text-xl font-black tracking-wide text-emerald-50">
+              <h2 className="mt-6 font-display text-xl font-black tracking-wide text-foreground">
                 {cfg.welcome_message}
               </h2>
-              <p className="mt-2 text-[11px] uppercase tracking-[0.22em] text-emerald-200/60">
+              <p className="mt-2 text-[11px] uppercase tracking-[0.22em] text-muted-foreground">
                 {cfg.tagline}
               </p>
             </div>
@@ -151,8 +151,8 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   return (
     <div className="grid gap-2 sm:grid-cols-[200px_1fr] sm:items-center sm:gap-6">
       <div>
-        <p className="text-sm font-medium text-emerald-50">{label}</p>
-        {hint && <p className="text-xs text-emerald-200/50">{hint}</p>}
+        <p className="text-sm font-medium text-foreground">{label}</p>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       </div>
       <div>{children}</div>
     </div>

@@ -1905,7 +1905,7 @@ function RatingSummary({
         {[1, 2, 3, 4, 5].map((n) => (
           <Star
             key={n}
-            className={`h-3 w-3 ${n <= Math.round(avg) ? "fill-amber-300 text-amber-300" : "text-mist/40"}`}
+            className={`h-3 w-3 ${n <= Math.round(avg) ? "fill-amber-300 text-amber-300" : "text-mist"}`}
           />
         ))}
         <span className="ml-1 font-mono text-[11px] font-semibold text-amber-200">
@@ -2001,7 +2001,7 @@ function ReviewComposer({
           >
             <Star
               className={`h-6 w-6 ${
-                n <= rating ? "fill-amber-400 text-amber-400" : "text-mist/40"
+                n <= rating ? "fill-amber-400 text-amber-400" : "text-mist"
               }`}
             />
           </button>
@@ -2013,7 +2013,7 @@ function ReviewComposer({
         maxLength={1000}
         rows={3}
          placeholder={t("store.product.reviewPlaceholder")}
-        className="mt-3 w-full resize-none rounded-xl border border-border bg-onyx/60 px-3 py-2 text-sm text-pearl placeholder:text-mist/50 focus:border-amber-400/40 focus:outline-none"
+        className="mt-3 w-full resize-none rounded-xl border border-border bg-onyx/60 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-amber-400/40 focus:outline-none"
       />
       {submit.error && (
         <p className="mt-2 text-xs text-rose-400">{(submit.error as Error).message}</p>

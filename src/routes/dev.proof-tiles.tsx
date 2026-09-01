@@ -31,7 +31,7 @@ const CINEMATIC: Partial<ProofMotionTokens> = {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
-      <h2 className="px-5 text-[11px] font-bold uppercase tracking-[0.2em] text-mist/70">
+      <h2 className="px-5 text-[11px] font-bold uppercase tracking-[0.2em] text-mist">
         {title}
       </h2>
       {children}
@@ -46,7 +46,7 @@ function Harness() {
         <h1 className="font-display text-2xl font-black text-pearl">
           GlobalProofTiles — motion harness
         </h1>
-        <p className="mt-1 text-xs text-mist/70">
+        <p className="mt-1 text-xs text-mist">
           Compare motionMode + motionTokens presets. Respect OS reduced-motion.
         </p>
       </header>

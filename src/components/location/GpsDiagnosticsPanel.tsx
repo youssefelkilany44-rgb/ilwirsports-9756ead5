@@ -162,7 +162,7 @@ export function GpsDiagnosticsPanel({ open, onClose }: { open: boolean; onClose:
                 <>Locating you — this should take under a few seconds.</>
               )}
               {lat != null && lng != null && (
-                <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-mist/70">
+                <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-mist">
                   {lat.toFixed(4)}, {lng.toFixed(4)}
                 </p>
               )}

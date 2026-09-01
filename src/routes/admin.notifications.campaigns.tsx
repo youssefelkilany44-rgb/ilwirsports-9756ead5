@@ -126,7 +126,7 @@ function FcmBanner() {
     .map(([k]) => k);
   if (missing.length === 0)
     return (
-      <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-4 text-sm text-emerald-100">
+      <div className="flex items-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-4 text-sm text-foreground">
         <CheckCircle2 className="h-4 w-4 text-emerald-400" />
         Firebase Cloud Messaging is fully configured.
       </div>
@@ -438,28 +438,28 @@ function CampaignCenter() {
       />
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-black text-emerald-50">
+          <h1 className="font-display text-2xl font-black text-foreground">
             Campaign Center{" "}
             {editingId && (
-              <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-200">
+              <span className="ml-2 rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-muted-foreground">
                 Editing
               </span>
             )}
           </h1>
-          <p className="text-sm text-emerald-100/60">
+          <p className="text-sm text-foreground/60">
             Audience targeting · scheduling · templates · delivery tracking
           </p>
         </div>
         <div className="flex gap-2 text-xs">
           <Link
             to={"/admin/notifications/monitoring" as never}
-            className="rounded-lg border border-emerald-500/30 px-3 py-1.5 text-emerald-200 hover:bg-emerald-500/10"
+            className="rounded-lg border border-emerald-500/30 px-3 py-1.5 text-muted-foreground hover:bg-emerald-500/10"
           >
             Monitoring
           </Link>
           <Link
             to={"/admin/notifications/deep-link-tester" as never}
-            className="rounded-lg border border-emerald-500/30 px-3 py-1.5 text-emerald-200 hover:bg-emerald-500/10"
+            className="rounded-lg border border-emerald-500/30 px-3 py-1.5 text-muted-foreground hover:bg-emerald-500/10"
           >
             Deep-Link Tester
           </Link>
@@ -470,15 +470,15 @@ function CampaignCenter() {
 
       <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-bold text-emerald-50">Message</h2>
+          <h2 className="font-display text-lg font-bold text-foreground">Message</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-emerald-200/60">Templates:</span>
+            <span className="text-xs text-muted-foreground">Templates:</span>
             {TEMPLATES.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => applyTemplate(t.id)}
-                className="rounded-full border border-emerald-500/30 px-3 py-1 text-xs text-emerald-100 hover:bg-emerald-500/10"
+                className="rounded-full border border-emerald-500/30 px-3 py-1 text-xs text-foreground hover:bg-emerald-500/10"
               >
                 {t.label}
               </button>
@@ -497,15 +497,15 @@ function CampaignCenter() {
           onChange={(e) => setBody(e.target.value)}
           maxLength={240}
           rows={3}
-          className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+          className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
         />
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-xs uppercase tracking-wider text-emerald-200/60">Category</p>
+            <p className="mb-1.5 text-xs uppercase tracking-wider text-muted-foreground">Category</p>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as (typeof CATEGORIES)[number])}
-              className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50"
+              className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-foreground"
             >
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
@@ -515,7 +515,7 @@ function CampaignCenter() {
             </select>
           </div>
           <div>
-            <p className="mb-1.5 text-xs uppercase tracking-wider text-emerald-200/60">
+            <p className="mb-1.5 text-xs uppercase tracking-wider text-muted-foreground">
               Schedule (optional)
             </p>
             <Input
@@ -528,12 +528,12 @@ function CampaignCenter() {
       </section>
 
       <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-card p-6">
-        <h2 className="font-display text-lg font-bold text-emerald-50">Deep link target</h2>
+        <h2 className="font-display text-lg font-bold text-foreground">Deep link target</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <select
             value={deepLinkType}
             onChange={(e) => setDeepLinkType(e.target.value as DeepLinkTargetType)}
-            className="rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50"
+            className="rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-foreground"
           >
             {ALL_DEEP_LINK_TYPES.map((t) => (
               <option key={t} value={t}>
@@ -547,20 +547,20 @@ function CampaignCenter() {
             onChange={(e) => setDeepLinkId(e.target.value)}
           />
         </div>
-        <p className="text-xs text-emerald-200/60">
+        <p className="text-xs text-muted-foreground">
           Resolved URL: <code className="text-emerald-300">{resolvedUrl ?? "— invalid —"}</code>
         </p>
       </section>
 
       <section className="space-y-4 rounded-2xl border border-emerald-500/15 bg-card p-6">
-        <h2 className="font-display text-lg font-bold text-emerald-50">Audience</h2>
+        <h2 className="font-display text-lg font-bold text-foreground">Audience</h2>
         <select
           value={audienceType}
           onChange={(e) => {
             setAudienceType(e.target.value as AudienceType);
             setPreview(null);
           }}
-          className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50 sm:max-w-xs"
+          className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-foreground sm:max-w-xs"
         >
           {AUDIENCE_TYPES.map((a) => (
             <option key={a.value} value={a.value}>
@@ -617,19 +617,19 @@ function CampaignCenter() {
             value={raw.tokens}
             onChange={(e) => setRaw({ ...raw, tokens: e.target.value })}
             rows={3}
-            className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-emerald-50"
+            className="w-full rounded-md border border-emerald-500/20 bg-background px-3 py-2 text-sm text-foreground"
           />
         )}
 
         <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={runPreview}
-            className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 px-4 py-2 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/10"
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 px-4 py-2 text-sm font-semibold text-foreground hover:bg-emerald-500/10"
           >
             <Users className="h-4 w-4" /> Preview reach
           </button>
           {preview && (
-            <p className="text-sm text-emerald-200/80">
+            <p className="text-sm text-muted-foreground/80">
               {preview.users === null ? "All" : preview.users.toLocaleString()} users ·{" "}
               {preview.devices.toLocaleString()} devices
             </p>
@@ -649,21 +649,21 @@ function CampaignCenter() {
         <button
           onClick={() => save("schedule")}
           disabled={busy || !scheduledAt}
-          className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 px-5 py-2.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/10 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-emerald-500/10 disabled:opacity-60"
         >
           <Calendar className="h-4 w-4" /> {editingId ? "Update & reschedule" : "Schedule"}
         </button>
         <button
           onClick={() => save("draft")}
           disabled={busy}
-          className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 px-5 py-2.5 text-sm font-semibold text-emerald-100 hover:bg-emerald-500/10 disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-emerald-500/10 disabled:opacity-60"
         >
           <Save className="h-4 w-4" /> {editingId ? "Save draft" : "Save as draft"}
         </button>
         {editingId && (
           <button
             onClick={resetForm}
-            className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/20 px-5 py-2.5 text-sm text-emerald-200/70 hover:bg-emerald-500/10"
+            className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/20 px-5 py-2.5 text-sm text-muted-foreground hover:bg-emerald-500/10"
           >
             <XCircle className="h-4 w-4" /> Cancel edit
           </button>
@@ -672,7 +672,7 @@ function CampaignCenter() {
 
       <section className="space-y-3 rounded-2xl border border-emerald-500/15 bg-card p-6">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold text-emerald-50">
+          <h2 className="font-display text-lg font-bold text-foreground">
             Drafts & scheduled ({draftRows.length})
           </h2>
         </div>
@@ -691,8 +691,8 @@ function CampaignCenter() {
             return (
               <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-emerald-50">{row.title}</p>
-                  <p className="text-[11px] uppercase tracking-wider text-emerald-200/50">
+                  <p className="truncate text-sm font-medium text-foreground">{row.title}</p>
+                  <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
                     {row.status} · {row.category ?? "general"} ·{" "}
                     {row.scheduled_at
                       ? `for ${new Date(row.scheduled_at).toLocaleString()}`
@@ -717,7 +717,7 @@ function CampaignCenter() {
                         },
                       })
                     }
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 px-2.5 py-1 text-xs text-emerald-200 hover:bg-emerald-500/10"
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 px-2.5 py-1 text-xs text-muted-foreground hover:bg-emerald-500/10"
                   >
                     <Pencil className="h-3 w-3" /> Edit
                   </button>
@@ -732,7 +732,7 @@ function CampaignCenter() {
             );
           })}
           {draftRows.length === 0 && (
-            <p className="py-4 text-center text-xs text-emerald-200/40">
+            <p className="py-4 text-center text-xs text-muted-foreground">
               No drafts or scheduled campaigns yet.
             </p>
           )}

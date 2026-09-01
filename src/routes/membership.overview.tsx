@@ -266,7 +266,7 @@ function OverviewPage() {
         >
           Host or join a session
         </PremiumButton>
-        <p className="mt-3 text-center text-[10px] uppercase tracking-[0.24em] text-mist/70">
+        <p className="mt-3 text-center text-[10px] uppercase tracking-[0.24em] text-mist">
           You can revisit this from Membership any time.
         </p>
       </div>

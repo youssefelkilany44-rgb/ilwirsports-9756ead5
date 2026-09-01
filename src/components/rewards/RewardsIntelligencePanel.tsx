@@ -192,7 +192,7 @@ function MomentumCard({
           </h3>
           <p className="mt-1 text-[12px] leading-relaxed text-mist">{m.sub}</p>
           {errored && (
-            <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist/60">
+            <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">
               Cached signal · refreshing in background
             </p>
           )}
@@ -230,7 +230,7 @@ function MomentumCard({
           }}
         />
       </div>
-      <p className="relative mt-2 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-mist/70">
+      <p className="relative mt-2 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-mist">
         <span>Last active {fmtRelative(m.lastActiveAt)}</span>
         <span>Prev 7d · {m.prev7Xp} XP</span>
       </p>
@@ -472,7 +472,7 @@ function TimelineCard({ timeline }: { timeline: RewardsIntelligence["timeline"] 
                     </span>
                   )}
                   {e.kind === "expired" && e.expiresAt && (
-                    <span className="ml-2 text-mist/70 line-through">
+                    <span className="ml-2 text-mist line-through">
                       expired {fmtDate(e.expiresAt)}
                     </span>
                   )}

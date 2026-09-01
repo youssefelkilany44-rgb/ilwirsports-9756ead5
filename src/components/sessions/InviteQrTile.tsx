@@ -90,14 +90,14 @@ export function InviteQrTile({ url, state, size = 132, label }: Props) {
       {label && (
         <p
           className={`mt-1.5 text-center text-[8.5px] font-bold uppercase tracking-[0.22em] ${
-            inactive ? "text-mist/60" : "text-emerald-glow/80"
+            inactive ? "text-mist" : "text-emerald-glow/80"
           }`}
         >
           {label}
         </p>
       )}
       {inactive && (
-        <p className="mt-1 text-center text-[9px] leading-tight text-mist/70">
+        <p className="mt-1 text-center text-[9px] leading-tight text-mist">
           Disabled — server enforces validity at redeem time
         </p>
       )}

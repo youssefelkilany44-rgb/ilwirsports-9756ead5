@@ -45,7 +45,7 @@ function JsonLdCheckPage() {
     <div className="mx-auto max-w-3xl p-4 sm:p-6">
       <header className="mb-4">
         <h1 className="font-display text-2xl text-pearl">JSON-LD validator</h1>
-        <p className="mt-1 text-sm text-emerald-200/70">
+        <p className="mt-1 text-sm text-muted-foreground">
           Same rules as the <code>validate_product_jsonld</code> MCP tool. Errors block. Warnings
           require acknowledgement.
         </p>
@@ -58,8 +58,8 @@ function JsonLdCheckPage() {
             onClick={() => setMode(k)}
             className={`rounded-full px-3 py-1 ring-1 ${
               mode === k
-                ? "bg-emerald-500/20 text-emerald-100 ring-emerald-400/40"
-                : "bg-black/30 text-emerald-200/70 ring-emerald-900/40 hover:bg-black/50"
+                ? "bg-emerald-500/20 text-foreground ring-emerald-400/40"
+                : "bg-card text-muted-foreground ring-emerald-900/40 hover:bg-card"
             }`}
           >
             {k === "json" ? "Paste JSON-LD" : "Paste HTML"}
@@ -75,7 +75,7 @@ function JsonLdCheckPage() {
             ? '{ "@context": "https://schema.org", "@type": "FAQPage", ... }'
             : '<html>…<script type="application/ld+json">…</script>…</html>'
         }
-        className="min-h-[220px] w-full rounded-2xl border border-emerald-900/40 bg-black/40 p-3 font-mono text-xs text-emerald-100"
+        className="min-h-[220px] w-full rounded-2xl border border-border bg-card p-3 font-mono text-xs text-foreground"
       />
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -92,7 +92,7 @@ function JsonLdCheckPage() {
           Validate
         </button>
         {result && (
-          <span className="text-xs text-emerald-200/70">
+          <span className="text-xs text-muted-foreground">
             Validated types: {result.validatedTypes.length ? result.validatedTypes.join(", ") : "—"}
           </span>
         )}
@@ -115,7 +115,7 @@ function JsonLdCheckPage() {
               </ul>
             </div>
           ) : (
-            <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-emerald-100">
+            <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-foreground">
               <div className="flex items-center gap-1.5 text-xs">
                 <CheckCircle2 className="h-4 w-4" /> No blocking errors.
               </div>
@@ -144,7 +144,7 @@ function JsonLdCheckPage() {
             </div>
           )}
 
-          <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-3 text-xs text-emerald-200/80">
+          <div className="rounded-2xl border border-border bg-card p-3 text-xs text-muted-foreground/80">
             {canProceed
               ? "✓ Safe to proceed."
               : "Fix errors" +

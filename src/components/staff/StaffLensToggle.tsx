@@ -30,7 +30,7 @@ export function StaffLensToggle({ className }: { className?: string }) {
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] transition",
         disabled
-          ? "cursor-not-allowed border-gold/15 bg-black/30 text-gold/40"
+          ? "cursor-not-allowed border-gold/15 bg-black/30 text-gold"
           : enabled
             ? "border-gold/60 bg-gold/15 text-gold shadow-[0_0_0_1px_oklch(0.78_0.12_82/0.30)]"
             : "border-gold/25 bg-black/40 text-gold/70 hover:border-gold/45 hover:text-gold",

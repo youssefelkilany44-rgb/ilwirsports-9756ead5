@@ -162,13 +162,13 @@ function AdminPerfPage() {
       />
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-emerald-50">Performance</h1>
-          <p className="mt-1 text-sm text-emerald-200/50">
+          <h1 className="font-display text-2xl font-bold text-foreground">Performance</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             Real-user image, scroll and tab-switch metrics. Compare release-over-release.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex overflow-hidden rounded-lg border border-emerald-900/40 bg-black/40">
+          <div className="flex overflow-hidden rounded-lg border border-border bg-card">
             {RANGES.map((r) => (
               <button
                 key={r.id}
@@ -176,8 +176,8 @@ function AdminPerfPage() {
                 className={
                   "px-3 py-1.5 text-xs font-medium transition " +
                   (range === r.id
-                    ? "bg-emerald-500/15 text-emerald-100"
-                    : "text-emerald-200/60 hover:text-emerald-100")
+                    ? "bg-emerald-500/15 text-foreground"
+                    : "text-muted-foreground hover:text-foreground")
                 }
               >
                 {r.label}
@@ -187,7 +187,7 @@ function AdminPerfPage() {
           <button
             onClick={load}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-emerald-500/10 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:bg-emerald-500/10 disabled:opacity-50"
           >
             <RefreshCw className={loading ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} />
             Refresh
@@ -202,7 +202,7 @@ function AdminPerfPage() {
       )}
 
       {!rows ? (
-        <div className="flex items-center gap-2 text-emerald-200/60">
+        <div className="flex items-center gap-2 text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading metrics…
         </div>
       ) : (
@@ -216,7 +216,7 @@ function AdminPerfPage() {
               empty="No image_load events in this range."
               rows={buckets.imageRows}
               columns={[
-                { key: "surface", label: "Surface", className: "text-emerald-50" },
+                { key: "surface", label: "Surface", className: "text-foreground" },
                 { key: "count", label: "n", numeric: true },
                 {
                   key: "p50",
@@ -239,7 +239,7 @@ function AdminPerfPage() {
                 {
                   key: "formats",
                   label: "Format mix",
-                  className: "text-emerald-200/60 text-[11px]",
+                  className: "text-muted-foreground text-[11px]",
                 },
               ]}
             />
@@ -261,7 +261,7 @@ function AdminPerfPage() {
                 virtRatio: r.virtRatio ?? "—",
               }))}
               columns={[
-                { key: "surface", label: "Surface", className: "text-emerald-50" },
+                { key: "surface", label: "Surface", className: "text-foreground" },
                 { key: "count", label: "n", numeric: true },
                 {
                   key: "avgP50",
@@ -290,7 +290,7 @@ function AdminPerfPage() {
               empty="No tab_switch_tti events in this range."
               rows={buckets.tabRows}
               columns={[
-                { key: "route", label: "Route", className: "text-emerald-50" },
+                { key: "route", label: "Route", className: "text-foreground" },
                 { key: "count", label: "n", numeric: true },
                 {
                   key: "p50",
@@ -333,9 +333,9 @@ function Section({
     <section>
       <div className="mb-3 flex items-center gap-2">
         <Icon className="h-4 w-4 text-emerald-300/80" />
-        <h2 className="font-display text-base font-semibold text-emerald-50">{title}</h2>
+        <h2 className="font-display text-base font-semibold text-foreground">{title}</h2>
       </div>
-      <p className="mb-3 text-xs text-emerald-200/50">{subtitle}</p>
+      <p className="mb-3 text-xs text-muted-foreground">{subtitle}</p>
       {children}
     </section>
   );
@@ -353,15 +353,15 @@ type Column = {
 function BarTable({ rows, columns, empty }: { rows: any[]; columns: Column[]; empty: string }) {
   if (!rows.length) {
     return (
-      <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-4 text-center text-sm text-emerald-200/40">
+      <div className="rounded-xl border border-border bg-card p-4 text-center text-sm text-muted-foreground">
         {empty}
       </div>
     );
   }
   return (
-    <div className="overflow-hidden rounded-xl border border-emerald-900/40 bg-black/30">
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
       <table className="w-full text-sm">
-        <thead className="bg-emerald-950/40 text-emerald-200/60">
+        <thead className="bg-card text-muted-foreground">
           <tr>
             {columns.map((c) => (
               <th
@@ -375,7 +375,7 @@ function BarTable({ rows, columns, empty }: { rows: any[]; columns: Column[]; em
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={i} className="border-t border-emerald-900/30">
+            <tr key={i} className="border-t border-border">
               {columns.map((c) => {
                 const raw = row[c.key];
                 const display = c.format ? c.format(raw) : String(raw ?? "—");
@@ -385,7 +385,7 @@ function BarTable({ rows, columns, empty }: { rows: any[]; columns: Column[]; em
                   return (
                     <td key={c.key} className="px-3 py-2 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <span className="text-emerald-100">{display}</span>
+                        <span className="text-foreground">{display}</span>
                         <div className="h-1.5 w-16 overflow-hidden rounded-full bg-emerald-950/60">
                           <div className={`h-full ${color}`} style={{ width: `${pct}%` }} />
                         </div>
@@ -398,7 +398,7 @@ function BarTable({ rows, columns, empty }: { rows: any[]; columns: Column[]; em
                     key={c.key}
                     className={
                       "px-3 py-2 " +
-                      (c.numeric ? "text-right text-emerald-100 " : "") +
+                      (c.numeric ? "text-right text-foreground " : "") +
                       (c.className ?? "")
                     }
                   >

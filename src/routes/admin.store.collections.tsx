@@ -10,12 +10,12 @@ import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
 export const Route = createFileRoute("/admin/store/collections")({ component: CollectionsPage });
 
 const inputCls =
-  "w-full rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-500/50";
+  "w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-emerald-500/50";
 
 const STATUS_BADGE: Record<string, string> = {
   draft: "bg-amber-500/15 text-amber-200 ring-amber-400/30",
-  scheduled: "bg-sky-500/15 text-sky-200 ring-sky-400/30",
-  published: "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30",
+  scheduled: "bg-sky-500/15 text-foreground ring-sky-400/30",
+  published: "bg-emerald-500/15 text-muted-foreground ring-emerald-400/30",
   archived: "bg-zinc-500/15 text-zinc-300 ring-zinc-400/30",
 };
 
@@ -45,8 +45,8 @@ function CollectionsPage() {
     <div className="p-6 md:p-10">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold text-emerald-50">Collections</h1>
-          <p className="text-xs text-emerald-200/50">Group drops, capsules, and themes.</p>
+          <h1 className="font-display text-2xl font-bold text-foreground">Collections</h1>
+          <p className="text-xs text-muted-foreground">Group drops, capsules, and themes.</p>
         </div>
         <button
           onClick={() =>
@@ -59,18 +59,18 @@ function CollectionsPage() {
               status: "draft",
             })
           }
-          className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-emerald-50 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+          className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
         >
           <Plus className="h-4 w-4" /> New collection
         </button>
       </div>
 
       <div className="mt-8 grid gap-3 md:grid-cols-2">
-        {isLoading && <p className="text-emerald-200/50">Loading…</p>}
+        {isLoading && <p className="text-muted-foreground">Loading…</p>}
         {!isLoading && (data ?? []).length === 0 && (
-          <div className="col-span-full rounded-3xl border border-dashed border-emerald-900/40 p-10 text-center">
+          <div className="col-span-full rounded-3xl border border-dashed border-border p-10 text-center">
             <LayoutGrid className="mx-auto h-8 w-8 text-emerald-300/50" />
-            <p className="mt-3 text-sm text-emerald-200/60">
+            <p className="mt-3 text-sm text-muted-foreground">
               No collections yet — create your first capsule.
             </p>
           </div>
@@ -78,7 +78,7 @@ function CollectionsPage() {
         {(data ?? []).map((c: any) => (
           <div
             key={c.id}
-            className="group relative overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/40"
+            className="group relative overflow-hidden rounded-2xl border border-border bg-card"
           >
             {c.hero_url && (
               <div
@@ -89,8 +89,8 @@ function CollectionsPage() {
             <div className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="font-display text-base text-emerald-50">{c.title}</p>
-                  <p className="text-xs text-emerald-200/50">/{c.slug}</p>
+                  <p className="font-display text-base text-foreground">{c.title}</p>
+                  <p className="text-xs text-muted-foreground">/{c.slug}</p>
                 </div>
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ring-1 ${
@@ -101,12 +101,12 @@ function CollectionsPage() {
                 </span>
               </div>
               {c.subtitle && (
-                <p className="mt-2 line-clamp-2 text-xs text-emerald-200/60">{c.subtitle}</p>
+                <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{c.subtitle}</p>
               )}
               <div className="mt-3 flex gap-2">
                 <button
                   onClick={() => setEditing(c)}
-                  className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
+                  className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
                 >
                   Edit
                 </button>
@@ -159,12 +159,12 @@ function CollectionDialog({
     status: editing.status || "draft",
   });
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="relative w-full max-w-lg rounded-3xl border border-emerald-900/50 bg-card p-6">
-        <button onClick={onCancel} aria-label="Close collection editor" className="absolute right-4 top-4 text-emerald-200/60">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4">
+      <div className="relative w-full max-w-lg rounded-3xl border border-border bg-card p-6">
+        <button onClick={onCancel} aria-label="Close collection editor" className="absolute right-4 top-4 text-muted-foreground">
           <X className="h-4 w-4" aria-hidden />
         </button>
-        <h2 className="font-display text-xl font-bold text-emerald-50">
+        <h2 className="font-display text-xl font-bold text-foreground">
           {v.id ? "Edit collection" : "New collection"}
         </h2>
         <div className="mt-4 grid gap-3">
@@ -235,7 +235,7 @@ function CollectionDialog({
         </div>
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">
+          <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-muted-foreground">
             Cancel
           </button>
           <button
@@ -260,7 +260,7 @@ function CollectionDialog({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+      <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
         {label}
       </span>
       {children}

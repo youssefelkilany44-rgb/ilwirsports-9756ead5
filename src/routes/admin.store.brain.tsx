@@ -231,9 +231,9 @@ function StoreBrainPanel() {
         <div>
           <div className="flex items-center gap-2">
             <Brain className="h-5 w-5 text-emerald-300" />
-            <h1 className="font-display text-2xl font-bold text-emerald-50">Store Brain</h1>
+            <h1 className="font-display text-2xl font-bold text-foreground">Store Brain</h1>
           </div>
-          <p className="mt-1 text-sm text-emerald-100/60">
+          <p className="mt-1 text-sm text-foreground/60">
             Plain-language weekly read of your store from real first-party data. Suggestions are
             drafts only — nothing publishes automatically.
           </p>
@@ -243,7 +243,7 @@ function StoreBrainPanel() {
             value={weeksAgo}
             onChange={(e) => setWeeksAgo(Number(e.target.value))}
             disabled={isFetching}
-            className="rounded-full border border-emerald-900/40 bg-black/40 px-3 py-2 text-xs text-emerald-100 disabled:opacity-50"
+            className="rounded-full border border-border bg-card px-3 py-2 text-xs text-foreground disabled:opacity-50"
             aria-label="Select week"
           >
             {WEEK_OPTIONS.map((w) => (
@@ -255,7 +255,7 @@ function StoreBrainPanel() {
           <button
             onClick={() => setPreviewOpen(true)}
             disabled={!data || isFetching}
-            className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50"
           >
             <Eye className="h-3.5 w-3.5" />
             Preview
@@ -263,7 +263,7 @@ function StoreBrainPanel() {
           <button
             onClick={exportJson}
             disabled={!data || isFetching || exporting !== null}
-            className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50"
           >
             {exporting === "json" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -275,7 +275,7 @@ function StoreBrainPanel() {
           <button
             onClick={exportPdf}
             disabled={!data || isFetching || exporting !== null}
-            className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50"
           >
             {exporting === "pdf" ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -287,7 +287,7 @@ function StoreBrainPanel() {
           <button
             onClick={copySummary}
             disabled={!data || isFetching}
-            className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-4 py-2 text-xs font-semibold text-emerald-100 hover:bg-black/60 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold text-foreground hover:bg-card disabled:opacity-50"
           >
             <Copy className="h-3.5 w-3.5" />
             Copy summary
@@ -326,14 +326,14 @@ function StoreBrainPanel() {
       )}
 
       {isLoading && !data && (
-        <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-6 text-sm text-emerald-100/70">
+        <div className="rounded-2xl border border-border bg-card p-6 text-sm text-foreground/70">
           Reading your store activity for {weekLabel}…
         </div>
       )}
 
       {!isLoading && !data && !error && (
-        <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-6 text-sm text-emerald-100/70">
-          <strong className="text-emerald-100">Export not available for {weekLabel}.</strong>{" "}
+        <div className="rounded-2xl border border-border bg-card p-6 text-sm text-foreground/70">
+          <strong className="text-foreground">Export not available for {weekLabel}.</strong>{" "}
           Generate an improvement plan first — Preview, Copy summary, Export JSON and Export PDF all
           need Store Brain data for the selected week.
         </div>
@@ -356,7 +356,7 @@ function StoreBrainPanel() {
 
           {/* KPI grid */}
           <section>
-            <h2 className="mb-3 text-xs uppercase tracking-widest text-emerald-200/60">
+            <h2 className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">
               {weeksAgo === 0
                 ? "Last 7 days"
                 : `${WEEK_OPTIONS.find((w) => w.value === weeksAgo)?.label} · 7 days`}
@@ -400,7 +400,7 @@ function StoreBrainPanel() {
               {data.topProducts.length === 0 ? (
                 <Empty>No paid orders in the last 7 days.</Empty>
               ) : (
-                <ul className="space-y-2 text-sm text-emerald-100">
+                <ul className="space-y-2 text-sm text-foreground">
                   {data.topProducts.map((p) => (
                     <li key={p.id} className="flex items-center justify-between gap-3">
                       <span className="truncate">{p.title}</span>
@@ -417,7 +417,7 @@ function StoreBrainPanel() {
               {data.lowPerformers.length === 0 ? (
                 <Empty>Every active product had at least one sale — nice.</Empty>
               ) : (
-                <ul className="space-y-2 text-sm text-emerald-100">
+                <ul className="space-y-2 text-sm text-foreground">
                   {data.lowPerformers.map((p) => (
                     <li key={p.id} className="flex items-center justify-between gap-3">
                       <span className="truncate">{p.title}</span>
@@ -441,7 +441,7 @@ function StoreBrainPanel() {
               {data.wishlistDemand.length === 0 ? (
                 <Empty>No wishlist saves yet.</Empty>
               ) : (
-                <ul className="space-y-2 text-sm text-emerald-100">
+                <ul className="space-y-2 text-sm text-foreground">
                   {data.wishlistDemand.map((p) => (
                     <li key={p.id} className="flex items-center justify-between gap-3">
                       <span className="truncate">{p.title}</span>
@@ -455,13 +455,13 @@ function StoreBrainPanel() {
             </Panel>
 
             <Panel title="Ad-feed issues" icon={<AlertCircle className="h-4 w-4" />}>
-              <div className="mb-2 text-xs text-emerald-100/60">
+              <div className="mb-2 text-xs text-foreground/60">
                 {data.feed.included} products included in Google / Meta / TikTok feeds.
               </div>
               {data.feed.skipped.length === 0 ? (
                 <Empty>No products are being skipped.</Empty>
               ) : (
-                <ul className="space-y-2 text-sm text-emerald-100">
+                <ul className="space-y-2 text-sm text-foreground">
                   {data.feed.skipped.map((s, i) => (
                     <li key={i} className="flex items-center justify-between gap-3">
                       <span className="truncate">{s.title ?? s.slug ?? "Untitled"}</span>
@@ -476,18 +476,18 @@ function StoreBrainPanel() {
           {/* Experiments */}
           <section>
             <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-xs uppercase tracking-widest text-emerald-200/60">
+              <h2 className="text-xs uppercase tracking-widest text-muted-foreground">
                 Suggested experiments · drafts for human review
               </h2>
               <button
                 onClick={copyExperiments}
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1 text-[11px] text-emerald-100 hover:bg-black/60"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-[11px] text-foreground hover:bg-card"
               >
                 <Copy className="h-3 w-3" /> Copy all
               </button>
             </div>
             {data.experiments.length === 0 ? (
-              <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-4 text-sm text-emerald-100/60">
+              <div className="rounded-2xl border border-border bg-card p-4 text-sm text-foreground/60">
                 No experiments generated for {weekLabel} — data was too sparse to make a confident
                 suggestion. Try a more recent week.
               </div>
@@ -496,16 +496,16 @@ function StoreBrainPanel() {
                 {data.experiments.map((x, i) => (
                   <div
                     key={i}
-                    className="rounded-2xl border border-emerald-900/40 bg-gradient-to-b from-emerald-500/5 to-black/40 p-4"
+                    className="rounded-2xl border border-border bg-gradient-to-b from-emerald-500/5 to-black/40 p-4"
                   >
                     <div className="mb-2 flex items-center justify-between gap-2">
-                      <h3 className="font-display text-sm font-semibold text-emerald-50">
+                      <h3 className="font-display text-sm font-semibold text-foreground">
                         {x.title}
                       </h3>
                       <span
                         className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ${
                           x.risk === "low"
-                            ? "bg-emerald-500/15 text-emerald-200"
+                            ? "bg-emerald-500/15 text-muted-foreground"
                             : x.risk === "medium"
                               ? "bg-amber-500/15 text-amber-200"
                               : "bg-rose-500/15 text-rose-200"
@@ -514,18 +514,18 @@ function StoreBrainPanel() {
                         {x.risk} risk
                       </span>
                     </div>
-                    <p className="text-xs text-emerald-100/70">{x.reason}</p>
-                    <p className="mt-2 text-xs text-emerald-100/90">
-                      <span className="text-emerald-200/50">Expected impact:</span>{" "}
+                    <p className="text-xs text-foreground/70">{x.reason}</p>
+                    <p className="mt-2 text-xs text-foreground/90">
+                      <span className="text-muted-foreground">Expected impact:</span>{" "}
                       {x.expectedImpact}
                     </p>
                     <div className="mt-3 flex items-center justify-between gap-2">
-                      <div className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1 font-mono text-[11px] text-emerald-300">
+                      <div className="rounded-lg border border-border bg-card px-2 py-1 font-mono text-[11px] text-emerald-300">
                         flag: {x.featureFlagKey}
                       </div>
                       <button
                         onClick={() => copyOneExperiment(i)}
-                        className="inline-flex items-center gap-1 rounded-full border border-emerald-900/40 bg-black/40 px-2 py-1 text-[11px] text-emerald-100 hover:bg-black/60"
+                        className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-1 text-[11px] text-foreground hover:bg-card"
                         aria-label="Copy this experiment"
                       >
                         <Copy className="h-3 w-3" /> Copy
@@ -535,12 +535,12 @@ function StoreBrainPanel() {
                 ))}
               </div>
             )}
-            <p className="mt-3 text-[11px] text-emerald-100/40">
+            <p className="mt-3 text-[11px] text-foreground/40">
               These are drafts. Nothing is enabled until you review and act.
             </p>
           </section>
 
-          <footer className="text-[11px] text-emerald-100/40">
+          <footer className="text-[11px] text-foreground/40">
             Sources: {data.dataSources.join(" · ")} · generated{" "}
             {new Date(data.generatedAt).toLocaleString()}
           </footer>
@@ -549,7 +549,7 @@ function StoreBrainPanel() {
 
       {previewOpen && data && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Store Brain preview"
@@ -559,39 +559,39 @@ function StoreBrainPanel() {
             className="relative max-h-[85vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-emerald-900/60 bg-card shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-emerald-900/40 px-5 py-3">
+            <div className="flex items-center justify-between border-b border-border px-5 py-3">
               <div>
-                <div className="text-[10px] uppercase tracking-widest text-emerald-200/60">
+                <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
                   Preview · {weekLabel}
                 </div>
-                <div className="font-display text-sm font-semibold text-emerald-50">
+                <div className="font-display text-sm font-semibold text-foreground">
                   Store Brain summary & experiments
                 </div>
               </div>
               <button
                 onClick={() => setPreviewOpen(false)}
                 aria-label="Close preview"
-                className="rounded-full p-1.5 text-emerald-100/70 hover:bg-emerald-900/30 hover:text-emerald-50"
+                className="rounded-full p-1.5 text-foreground/70 hover:bg-emerald-900/30 hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="max-h-[60vh] overflow-y-auto px-5 py-4">
-              <pre className="whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-emerald-100/90">
+              <pre className="whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-foreground/90">
                 {buildSummaryText()}
               </pre>
             </div>
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-emerald-900/40 bg-black/40 px-5 py-3">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-card px-5 py-3">
               <button
                 onClick={copySummary}
-                className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-black/60"
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:bg-card"
               >
                 <Copy className="h-3.5 w-3.5" /> Copy summary
               </button>
               <button
                 onClick={exportJson}
                 disabled={exporting !== null}
-                className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-black/60 disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:bg-card disabled:opacity-50"
               >
                 {exporting === "json" ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -622,9 +622,9 @@ function StoreBrainPanel() {
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4">
-      <div className="text-[11px] uppercase tracking-widest text-emerald-200/60">{label}</div>
-      <div className="mt-1 font-display text-xl font-bold text-emerald-50">{value}</div>
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="text-[11px] uppercase tracking-widest text-muted-foreground">{label}</div>
+      <div className="mt-1 font-display text-xl font-bold text-foreground">{value}</div>
       {hint && <div className="mt-1 text-[11px]">{hint}</div>}
     </div>
   );
@@ -640,8 +640,8 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-4">
-      <div className="mb-3 flex items-center gap-2 text-xs uppercase tracking-widest text-emerald-200/70">
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="mb-3 flex items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground">
         {icon} {title}
       </div>
       {children}
@@ -650,5 +650,5 @@ function Panel({
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs text-emerald-100/50">{children}</p>;
+  return <p className="text-xs text-foreground/50">{children}</p>;
 }

@@ -87,15 +87,15 @@ function Strip({
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist/70">
+        <span className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
           {label}
         </span>
-        <span className="block truncate text-[11px] text-mist/50">{hint}</span>
+        <span className="block truncate text-[11px] text-mist">{hint}</span>
       </span>
       <span className={`shrink-0 font-mono text-2xl font-black tabular-nums ${t.value}`}>
         {value}
       </span>
-      {to ? <ChevronRight className="size-4 shrink-0 text-mist/40" /> : null}
+      {to ? <ChevronRight className="size-4 shrink-0 text-mist" /> : null}
     </>
   );
   const cls = `flex items-center gap-3 rounded-2xl border p-3 ${t.row}`;
@@ -243,7 +243,7 @@ export function MatchExceptionsCenter() {
 
       {/* ── ONE-CLICK PUBLISH ── */}
       <section>
-        <h2 className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-mist/60">
+        <h2 className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
           Draft leagues · publish
         </h2>
         {(data!.draftLeagues as any[]).length === 0 ? (
@@ -259,7 +259,7 @@ export function MatchExceptionsCenter() {
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-display text-sm font-bold text-pearl">{l.name}</p>
-                  <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-mist/60">
+                  <p className="font-mono text-[9px] uppercase tracking-[0.2em] text-mist">
                     review: {l.review_status ?? "none"}
                   </p>
                 </div>
@@ -286,7 +286,7 @@ export function MatchExceptionsCenter() {
 
       {/* ── OPEN DISPUTES ── */}
       <section>
-        <h2 className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-mist/60">
+        <h2 className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
           Dispute queue
         </h2>
         {(data!.disputes as any[]).length === 0 ? (
@@ -310,11 +310,11 @@ export function MatchExceptionsCenter() {
                       {(d.season as any)?.league?.name ?? "Flex ladder"} ·{" "}
                       {(d.season as any)?.name ?? "Season"}
                     </span>
-                    <span className="block truncate text-[11px] text-mist/70">
+                    <span className="block truncate text-[11px] text-mist">
                       {d.dispute_note ?? "No note attached."}
                     </span>
                   </span>
-                  <ChevronRight className="size-4 shrink-0 text-mist/40" />
+                  <ChevronRight className="size-4 shrink-0 text-mist" />
                 </motion.button>
               </li>
             ))}
@@ -325,7 +325,7 @@ export function MatchExceptionsCenter() {
       {/* ── TEAM LEAGUE SHEET DISPUTES ── */}
       {(data!.sheetDisputes as any[]).length > 0 && (
         <section>
-          <h2 className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-mist/60">
+          <h2 className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
             Score-sheet objections
           </h2>
           <ul className="grid gap-2">
@@ -340,7 +340,7 @@ export function MatchExceptionsCenter() {
                     {(f.season as any)?.league?.name ?? "League"} ·{" "}
                     {(f.season as any)?.name ?? "Season"}
                   </p>
-                  <p className="truncate text-[11px] text-mist/70">
+                  <p className="truncate text-[11px] text-mist">
                     {f.sheet_dispute_note ?? "Captain objected — no note."}
                   </p>
                 </div>
@@ -355,7 +355,7 @@ export function MatchExceptionsCenter() {
               </li>
             ))}
           </ul>
-          <p className="mt-1.5 text-[10px] text-mist/50">
+          <p className="mt-1.5 text-[10px] text-mist">
             Score-sheet objections are settled between the captains and the organizer — the
             console shows the sign-off state.
           </p>
@@ -364,7 +364,7 @@ export function MatchExceptionsCenter() {
 
       {/* ── MISSING SCORES ── */}
       <section>
-        <h2 className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-mist/60">
+        <h2 className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.28em] text-mist">
           Missing scores · league fixtures
         </h2>
         {(data!.missing as any[]).length === 0 ? (
@@ -384,7 +384,7 @@ export function MatchExceptionsCenter() {
                     {(f.season as any)?.league?.name ?? "League"} ·{" "}
                     {(f.season as any)?.name ?? "Season"}
                   </p>
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-mist/60">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-mist">
                     Round {f.round} ·{" "}
                     {f.scheduled_at
                       ? new Date(f.scheduled_at).toLocaleDateString(undefined, {
@@ -429,14 +429,14 @@ export function MatchExceptionsCenter() {
 
             {dispute && (
               <div className="rounded-xl border border-border bg-card/50 p-3">
-                <p className="font-mono text-[9px] font-bold uppercase tracking-[0.24em] text-mist/60">
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[0.24em] text-mist">
                   Reported result
                 </p>
                 <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px]">
                   <span className="min-w-0 flex-1 truncate text-pearl">
                     {dispute.side_a?.profiles?.display_name ?? "Side A"}
                   </span>
-                  <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-mist/50">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-mist">
                     {winner === "a" ? "◀ winner" : "vs"}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-right text-pearl">
@@ -451,7 +451,7 @@ export function MatchExceptionsCenter() {
                   </p>
                 )}
                 {dispute.result?.[0]?.reported_at && (
-                  <p className="mt-1 text-center font-mono text-[9px] uppercase tracking-[0.18em] text-mist/50">
+                  <p className="mt-1 text-center font-mono text-[9px] uppercase tracking-[0.18em] text-mist">
                     Reported {new Date(dispute.result[0].reported_at).toLocaleDateString()}
                   </p>
                 )}
@@ -487,7 +487,7 @@ export function MatchExceptionsCenter() {
             </div>
 
             <div className="space-y-1.5">
-              <p className="font-mono text-[9px] font-bold uppercase tracking-[0.24em] text-mist/60">
+              <p className="font-mono text-[9px] font-bold uppercase tracking-[0.24em] text-mist">
                 Set scores
               </p>
               {sets.map((s, i) => (

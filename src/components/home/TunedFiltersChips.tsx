@@ -109,9 +109,9 @@ export function TunedFiltersChips({
       </div>
       <p className="mt-1 text-[11px] text-mist">
         <span className="capitalize text-pearl">{sportSummary}</span>
-        <span className="mx-1.5 text-mist/60">·</span>
+        <span className="mx-1.5 text-mist">·</span>
         <span className="capitalize text-pearl">{timeSummary}</span>
-        <span className="mx-1.5 text-mist/60">·</span>
+        <span className="mx-1.5 text-mist">·</span>
         <span className="capitalize text-pearl">{skillSummary}</span>
       </p>
       <div className="mt-2 flex flex-wrap gap-1.5">

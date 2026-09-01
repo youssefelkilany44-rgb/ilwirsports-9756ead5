@@ -48,7 +48,7 @@ export function EtaToastSettings() {
             >
               <Icon className={cn("h-3.5 w-3.5", active ? "text-gold" : "text-mist")} />
               <p className="mt-1 text-[11px] font-bold">{o.label}</p>
-              <p className="text-[10px] text-mist/70">{o.sub}</p>
+              <p className="text-[10px] text-mist">{o.sub}</p>
             </button>
           );
         })}
@@ -74,7 +74,7 @@ export function EtaToastSettings() {
             <HourSelect label="Until" value={quietEnd} onChange={(v) => set({ quietEnd: v })} />
           </div>
         )}
-        <p className="mt-2 text-[10px] text-mist/60">
+        <p className="mt-2 text-[10px] text-mist">
           During quiet hours, ETA toasts are silenced (your XP keeps tracking).
         </p>
       </div>
@@ -93,7 +93,7 @@ function HourSelect({
 }) {
   return (
     <label className="block">
-      <span className="text-[10px] uppercase tracking-[0.2em] text-mist/70">{label}</span>
+      <span className="text-[10px] uppercase tracking-[0.2em] text-mist">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}

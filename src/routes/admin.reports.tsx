@@ -50,7 +50,7 @@ const TYPE_FILTERS = [
 type Severity = "Low" | "Medium" | "High" | "Critical";
 
 const SEV_STYLES: Record<Severity, string> = {
-  Low: "bg-emerald-900/40 text-emerald-200 ring-emerald-700/40",
+  Low: "bg-emerald-900/40 text-muted-foreground ring-emerald-700/40",
   Medium: "bg-amber-900/40 text-amber-200 ring-amber-700/40",
   High: "bg-orange-900/40 text-orange-200 ring-orange-700/40",
   Critical: "bg-red-900/50 text-red-200 ring-red-700/50",
@@ -127,9 +127,9 @@ function ReportsPage() {
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:px-8">
       <div className="flex items-center gap-3">
         <Flag className="h-6 w-6 text-emerald-300" />
-        <h1 className="font-display text-2xl font-bold text-emerald-50">Reports</h1>
+        <h1 className="font-display text-2xl font-bold text-foreground">Reports</h1>
       </div>
-      <p className="-mt-2 text-xs text-emerald-200/60">
+      <p className="-mt-2 text-xs text-muted-foreground">
         Triage flagged content: review the reported item, mark Reviewing while you investigate, then
         Resolve (action taken) or Dismiss (no violation) with a moderator note. Bulk-actions apply
         the same decision to every selected row.
@@ -137,7 +137,7 @@ function ReportsPage() {
 
       <TabGuide tab="reports" />
 
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-900/40 bg-emerald-950/30 p-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-emerald-950/30 p-3">
         <div className="flex flex-wrap gap-1">
           {(["all", ...STATUSES] as const).map((s) => (
             <button
@@ -148,8 +148,8 @@ function ReportsPage() {
               }}
               className={`rounded-full px-3 py-1 text-[11px] uppercase tracking-wider ${
                 status === s
-                  ? "bg-emerald-500/20 text-emerald-100 ring-1 ring-emerald-400/40"
-                  : "bg-black/30 text-emerald-200/60 ring-1 ring-emerald-900/40"
+                  ? "bg-emerald-500/20 text-foreground ring-1 ring-emerald-400/40"
+                  : "bg-card text-muted-foreground ring-1 ring-emerald-900/40"
               }`}
             >
               {s}
@@ -174,7 +174,7 @@ function ReportsPage() {
 
       {selectedIds.length > 0 && (
         <div className="flex items-center justify-between rounded-lg border border-emerald-700/40 bg-emerald-900/20 px-3 py-2 text-xs">
-          <span className="text-emerald-100">{selectedIds.length} selected</span>
+          <span className="text-foreground">{selectedIds.length} selected</span>
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => openDialog(selectedIds, "resolved")}>
               Bulk Resolve
@@ -190,7 +190,7 @@ function ReportsPage() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-emerald-900/40 bg-emerald-950/20">
+      <div className="overflow-x-auto rounded-lg border border-border bg-emerald-950/20">
         <Table>
           <TableHeader>
             <TableRow>
@@ -218,14 +218,14 @@ function ReportsPage() {
           <TableBody>
             {isLoading && (
               <TableRow>
-                <TableCell colSpan={8} className="py-8 text-center text-emerald-200/50">
+                <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
                   Loading…
                 </TableCell>
               </TableRow>
             )}
             {!isLoading && pageRows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="py-8 text-center text-emerald-200/50">
+                <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
                   No reports.
                 </TableCell>
               </TableRow>
@@ -248,7 +248,7 @@ function ReportsPage() {
                       <button
                         type="button"
                         onClick={() => setExpanded((s) => ({ ...s, [r.id]: !s[r.id] }))}
-                        className="text-emerald-200/70 hover:text-emerald-100"
+                        className="text-muted-foreground hover:text-foreground"
                         aria-label={isOpen ? "Collapse" : "Expand"}
                       >
                         {isOpen ? (
@@ -266,22 +266,22 @@ function ReportsPage() {
                       </span>
                     </TableCell>
                     <TableCell>
-                      <div className="text-sm text-emerald-50">
+                      <div className="text-sm text-foreground">
                         <span className="text-amber-300/80">{r.target_type}</span>
-                        <span className="text-emerald-200/40"> · </span>
+                        <span className="text-muted-foreground"> · </span>
                         {r.reason}
                       </div>
-                      <div className="text-[11px] text-emerald-200/40">
+                      <div className="text-[11px] text-muted-foreground">
                         target {String(r.target_id).slice(0, 8)}…
                       </div>
                     </TableCell>
-                    <TableCell className="text-xs text-emerald-200/70">
+                    <TableCell className="text-xs text-muted-foreground">
                       {r.reporter?.display_name ||
                         r.reporter?.username ||
                         String(r.reporter_id).slice(0, 8)}
                     </TableCell>
                     <TableCell className="text-xs">{r.status}</TableCell>
-                    <TableCell className="text-xs text-emerald-200/60">
+                    <TableCell className="text-xs text-muted-foreground">
                       {new Date(r.created_at).toLocaleString()}
                     </TableCell>
                     <TableCell className="text-right">
@@ -308,23 +308,23 @@ function ReportsPage() {
                   </TableRow>
                   {isOpen && (
                     <TableRow key={`${r.id}-exp`}>
-                      <TableCell colSpan={8} className="bg-black/30">
-                        <div className="space-y-2 px-2 py-3 text-xs text-emerald-100/80">
+                      <TableCell colSpan={8} className="bg-card">
+                        <div className="space-y-2 px-2 py-3 text-xs text-foreground/80">
                           <div>
-                            <span className="font-semibold text-emerald-200/80">
+                            <span className="font-semibold text-muted-foreground/80">
                               Reporter note:
                             </span>{" "}
-                            {r.details || <span className="text-emerald-200/40">(none)</span>}
+                            {r.details || <span className="text-muted-foreground">(none)</span>}
                           </div>
                           <div>
-                            <span className="font-semibold text-emerald-200/80">Target:</span>{" "}
+                            <span className="font-semibold text-muted-foreground/80">Target:</span>{" "}
                             <code className="rounded bg-emerald-950/60 px-1 py-0.5">
                               {r.target_type}:{r.target_id}
                             </code>
                           </div>
                           {r.resolution_note && (
                             <div>
-                              <span className="font-semibold text-emerald-200/80">
+                              <span className="font-semibold text-muted-foreground/80">
                                 Moderator note:
                               </span>{" "}
                               {r.resolution_note}
@@ -341,7 +341,7 @@ function ReportsPage() {
         </Table>
       </div>
 
-      <div className="flex items-center justify-between text-xs text-emerald-200/60">
+      <div className="flex items-center justify-between text-xs text-muted-foreground">
         <div>
           {filtered.length > 0
             ? `Showing ${page * PAGE_SIZE + 1}–${Math.min(

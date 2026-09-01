@@ -29,7 +29,7 @@ function PdpCheckPage() {
     <div className="mx-auto max-w-7xl p-4 sm:p-6">
       <header className="mb-4">
         <h1 className="font-display text-2xl text-pearl">Mobile PDP layout checklist</h1>
-        <p className="mt-1 text-sm text-emerald-200/70">
+        <p className="mt-1 text-sm text-muted-foreground">
           Preview the live public product page at the four most common phone widths. Scroll each
           frame end-to-end and verify reviews, FAQ, and trust badges never clip, overlap, or cause
           horizontal scroll.
@@ -50,7 +50,7 @@ function PdpCheckPage() {
           value={pending}
           onChange={(e) => setPending(e.target.value)}
           placeholder="e.g. ilwir-training-tee"
-          className="min-w-[220px] flex-1 rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-500/50"
+          className="min-w-[220px] flex-1 rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-emerald-500/50"
         />
         <button
           type="submit"
@@ -60,7 +60,7 @@ function PdpCheckPage() {
         </button>
       </form>
 
-      <ul className="mb-4 rounded-2xl border border-emerald-900/40 bg-black/30 p-3 text-xs text-emerald-100">
+      <ul className="mb-4 rounded-2xl border border-border bg-card p-3 text-xs text-foreground">
         <li>• Reviews avatar + verified badge fits on one row without truncating oddly.</li>
         <li>• FAQ question wraps to two lines instead of clipping the chevron.</li>
         <li>• Trust badges stack cleanly — no icon overlap.</li>
@@ -120,8 +120,8 @@ function PdpFrame({ width, slug }: { width: number; slug: string }) {
   };
 
   return (
-    <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-2">
-      <div className="mb-2 flex items-center justify-between text-xs text-emerald-200/80">
+    <div className="rounded-2xl border border-border bg-card p-2">
+      <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground/80">
         <span>{width}px</span>
         <div className="flex items-center gap-2">
           {status === "pass" && (

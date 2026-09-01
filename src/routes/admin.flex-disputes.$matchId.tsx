@@ -54,7 +54,7 @@ function DisputePage() {
         <Shield className="h-6 w-6 text-emerald-glow" aria-hidden="true" />
         <h1 className="font-display text-2xl font-black text-pearl">Flex Match Dispute Timeline</h1>
       </div>
-      <p className="mt-1 text-xs font-mono text-mist/60">match_id: {matchId}</p>
+      <p className="mt-1 text-xs font-mono text-mist">match_id: {matchId}</p>
 
       <AdminSurfaceGuide entryId="flex-disputes" className="mt-4" />
 
@@ -71,7 +71,7 @@ function DisputePage() {
         <>
           <section className="mt-6 grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-border bg-card/60 p-4">
-              <p className="text-[10px] uppercase tracking-wider text-mist/60">Side A</p>
+              <p className="text-[10px] uppercase tracking-wider text-mist">Side A</p>
               <p className="mt-1 font-mono text-xs text-pearl break-all">
                 {data.match.side_a_user_id ?? "—"}
               </p>
@@ -84,12 +84,12 @@ function DisputePage() {
                     </span>
                   </>
                 ) : (
-                  <span className="text-mist/60">Not yet scanned</span>
+                  <span className="text-mist">Not yet scanned</span>
                 )}
               </p>
             </div>
             <div className="rounded-2xl border border-border bg-card/60 p-4">
-              <p className="text-[10px] uppercase tracking-wider text-mist/60">Side B</p>
+              <p className="text-[10px] uppercase tracking-wider text-mist">Side B</p>
               <p className="mt-1 font-mono text-xs text-pearl break-all">
                 {data.match.side_b_user_id ?? "—"}
               </p>
@@ -102,7 +102,7 @@ function DisputePage() {
                     </span>
                   </>
                 ) : (
-                  <span className="text-mist/60">Not yet scanned</span>
+                  <span className="text-mist">Not yet scanned</span>
                 )}
               </p>
             </div>
@@ -172,7 +172,7 @@ function DisputeEventList({ events }: { events: any[] }) {
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <div className="relative flex-1 min-w-[180px]">
           <Search
-            className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-mist/60"
+            className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-mist"
             aria-hidden="true"
           />
           <input
@@ -184,7 +184,7 @@ function DisputeEventList({ events }: { events: any[] }) {
             }}
             placeholder="Search user, IP, UA…"
             aria-label="Search dispute events"
-            className="w-full rounded-full border border-border bg-card/60 py-1.5 pl-9 pr-3 text-[12px] text-pearl placeholder:text-mist/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+            className="w-full rounded-full border border-border bg-card/60 py-1.5 pl-9 pr-3 text-[12px] text-pearl placeholder:text-mist focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
           />
         </div>
         <select
@@ -233,26 +233,26 @@ function DisputeEventList({ events }: { events: any[] }) {
                   >
                     {e.outcome}
                   </span>
-                  <span className="text-[11px] uppercase tracking-wider text-mist/60">
+                  <span className="text-[11px] uppercase tracking-wider text-mist">
                     side {e.side}
                   </span>
                 </div>
-                <time className="text-[11px] text-mist/70" dateTime={e.created_at}>
+                <time className="text-[11px] text-mist" dateTime={e.created_at}>
                   {new Date(e.created_at).toLocaleString()}
                 </time>
               </div>
               <div className="mt-2 grid gap-1 text-[11px] text-mist/80 sm:grid-cols-2">
                 <div>
-                  <span className="text-mist/50">user:</span>{" "}
+                  <span className="text-mist">user:</span>{" "}
                   <span className="font-mono text-pearl">
                     {e.profile?.display_name ?? e.profile?.username ?? e.user_id}
                   </span>
                 </div>
                 <div className="font-mono break-all">
-                  <span className="text-mist/50">ip:</span> {e.ip_address ?? "—"}
+                  <span className="text-mist">ip:</span> {e.ip_address ?? "—"}
                 </div>
                 <div className="sm:col-span-2 break-all">
-                  <span className="text-mist/50">ua:</span>{" "}
+                  <span className="text-mist">ua:</span>{" "}
                   <span className="font-mono">{e.user_agent ?? "—"}</span>
                 </div>
               </div>
@@ -272,7 +272,7 @@ function DisputeEventList({ events }: { events: any[] }) {
           >
             <ChevronLeft className="h-3 w-3" aria-hidden="true" /> Prev
           </button>
-          <span className="text-[11px] text-mist/70">
+          <span className="text-[11px] text-mist">
             Page {safePage + 1} of {pageCount}
           </span>
           <button

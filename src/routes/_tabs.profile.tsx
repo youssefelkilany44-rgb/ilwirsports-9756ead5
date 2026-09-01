@@ -962,7 +962,7 @@ function AiPlanCardFallback({ reset }: { error: Error; reset: () => void }) {
     <section className="mx-5 mt-6">
       <div className="rounded-2xl border border-emerald-core/25 bg-card/60 p-5 text-center backdrop-blur-md">
         <p className="font-display text-base font-bold text-pearl">Weekly plan unavailable</p>
-        <p className="mx-auto mt-1.5 max-w-xs text-[12px] leading-snug text-mist/70">
+        <p className="mx-auto mt-1.5 max-w-xs text-[12px] leading-snug text-mist">
           Something went wrong rendering this card. The rest of your profile still works.
         </p>
         <button
@@ -1264,7 +1264,7 @@ function AiPlanCardInner({ whyDeen, profile }: { whyDeen: string | null; profile
           <p className="font-display text-base font-bold text-pearl">
             Sign in to unlock your weekly plan
           </p>
-          <p className="mx-auto mt-1.5 max-w-xs text-[12px] leading-snug text-mist/70">
+          <p className="mx-auto mt-1.5 max-w-xs text-[12px] leading-snug text-mist">
             {(data as any)?.error ??
               "Six guided missions across sport and deen, refreshed every week."}
           </p>
@@ -1617,7 +1617,7 @@ function PlanColumn({
                     <span
                       className={cn(
                         "shrink-0 font-mono text-[10px]",
-                        done ? "text-mist/60" : tone === "gold" ? "text-gold" : "text-emerald-glow",
+                        done ? "text-mist" : tone === "gold" ? "text-gold" : "text-emerald-glow",
                       )}
                     >
                       {done ? <Lock className="h-3 w-3 inline" /> : `+${xp}`}
@@ -1626,7 +1626,7 @@ function PlanColumn({
                   <p
                     className={cn(
                       "text-[11px] leading-relaxed",
-                      done ? "text-mist/60" : "text-mist",
+                      done ? "text-mist" : "text-mist",
                     )}
                   >
                     {it.detail}
@@ -1636,7 +1636,7 @@ function PlanColumn({
                       className={cn(
                         "mt-1 text-[9px] font-bold uppercase tracking-[0.22em]",
                         done
-                          ? "text-mist/50"
+                          ? "text-mist"
                           : tone === "gold"
                             ? "text-gold/80"
                             : "text-emerald-glow/80",

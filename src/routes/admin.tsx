@@ -85,27 +85,27 @@ export const Route = createFileRoute("/admin")({
   errorComponent: ({ error }) => {
     const isLoop = /redirect loop/i.test(error.message);
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-background text-emerald-50 p-6">
+      <div className="min-h-dvh flex items-center justify-center bg-background text-foreground p-6">
         <div className="max-w-md text-center space-y-3">
           <h1 className="text-xl font-semibold">Admin unavailable</h1>
           {isLoop ? (
             <>
-              <p className="text-sm text-emerald-200/70">
+              <p className="text-sm text-muted-foreground">
                 You're viewing the admin area without an admin session. The preview iframe doesn't
                 share cookies with your main browser tab, so you need to sign in here as a staff
                 user to access
-                <code className="mx-1 rounded bg-emerald-950/60 px-1 py-0.5 text-emerald-200">
+                <code className="mx-1 rounded bg-emerald-950/60 px-1 py-0.5 text-muted-foreground">
                   /admin/*
                 </code>
                 pages (including SEO Findings).
               </p>
-              <p className="text-xs text-emerald-200/50">
+              <p className="text-xs text-muted-foreground">
                 Tip: opening the preview in a new tab usually fixes third-party-cookie issues with
                 Google sign-in.
               </p>
             </>
           ) : (
-            <p className="text-sm text-emerald-200/60">{error.message}</p>
+            <p className="text-sm text-muted-foreground">{error.message}</p>
           )}
           <Link to={"/admin/login" as any} className="inline-block text-emerald-300 underline">
             Go to admin sign-in
@@ -394,13 +394,13 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 px-5 pb-4 pt-5">
         <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-emerald-400/30 to-emerald-700/20 ring-1 ring-emerald-400/30">
-          <span className="font-display text-sm font-black text-emerald-200">IL</span>
+          <span className="font-display text-sm font-black text-muted-foreground">IL</span>
         </div>
         <div className="min-w-0">
-          <p className="font-display text-sm font-bold tracking-wide text-emerald-100">
+          <p className="font-display text-sm font-bold tracking-wide text-foreground">
             ILWIR Admin
           </p>
-          <p className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">Operations</p>
+          <p className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Operations</p>
         </div>
       </div>
 
@@ -411,13 +411,13 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search admin…"
           aria-label="Search admin sections"
-          className="w-full rounded-lg border border-emerald-900/40 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:border-emerald-400/50 focus:outline-none"
+          className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-emerald-400/50 focus:outline-none"
         />
       </div>
 
       {pinnedItems.length > 0 && !q && (
         <div className="px-3 pb-3">
-          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/30">
+          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Pinned
           </p>
           <div className="flex flex-wrap gap-1.5 px-1">
@@ -427,9 +427,9 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
                 to={n.to as any}
                 onClick={onNavigate}
                 activeOptions={{ exact: !!n.exact }}
-                className="group inline-flex items-center gap-1.5 rounded-full border border-emerald-900/40 bg-emerald-950/40 px-2.5 py-1 text-[11px] font-medium text-emerald-100/70 hover:border-emerald-400/30 hover:text-emerald-50"
+                className="group inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground/70 hover:border-emerald-400/30 hover:text-foreground"
                 activeProps={{
-                  className: "border-emerald-400/40 bg-emerald-500/15 text-emerald-50",
+                  className: "border-emerald-400/40 bg-emerald-500/15 text-foreground",
                 }}
               >
                 <n.icon className="h-3 w-3" />
@@ -442,7 +442,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-4">
         {filtered.length === 0 && (
-          <p className="px-3 py-6 text-center text-xs text-emerald-200/40">
+          <p className="px-3 py-6 text-center text-xs text-muted-foreground">
             No matches for "{query}".
           </p>
         )}
@@ -455,7 +455,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
                 <button
                   type="button"
                   onClick={toggleDiag}
-                  className="flex w-full items-center justify-between px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/40 hover:text-emerald-200/70"
+                  className="flex w-full items-center justify-between px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground hover:text-muted-foreground"
                   aria-expanded={showItems}
                 >
                   <span>{section.label}</span>
@@ -464,7 +464,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
                   />
                 </button>
               ) : (
-                <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/30">
+                <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   {section.label}
                 </p>
               )}
@@ -478,13 +478,13 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
                           to={n.to as any}
                           onClick={onNavigate}
                           activeOptions={{ exact: !!n.exact }}
-                          className="group relative flex flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-emerald-100/60 transition-colors hover:bg-emerald-500/5 hover:text-emerald-50"
+                          className="group relative flex flex-1 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-foreground/60 transition-colors hover:bg-emerald-500/5 hover:text-foreground"
                           activeProps={{
                             className:
-                              "bg-emerald-500/10 text-emerald-50 ring-1 ring-inset ring-emerald-400/20 shadow-[inset_2px_0_0_0_rgb(52,211,153)]",
+                              "bg-emerald-500/10 text-foreground ring-1 ring-inset ring-emerald-400/20 shadow-[inset_2px_0_0_0_rgb(52,211,153)]",
                           }}
                         >
-                          <n.icon className="h-4 w-4 text-emerald-300/70 transition group-hover:text-emerald-200" />
+                          <n.icon className="h-4 w-4 text-emerald-300/70 transition group-hover:text-muted-foreground" />
                           <span className="truncate">{n.label}</span>
                         </Link>
                         <button
@@ -496,7 +496,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
                           }}
                           aria-label={pinnedNow ? `Unpin ${n.label}` : `Pin ${n.label}`}
                           title={pinnedNow ? "Unpin from top" : "Pin to top"}
-                          className={`mr-1 grid h-6 w-6 place-items-center rounded text-emerald-200/30 transition hover:bg-emerald-500/10 hover:text-emerald-200 ${
+                          className={`mr-1 grid h-6 w-6 place-items-center rounded text-muted-foreground transition hover:bg-emerald-500/10 hover:text-muted-foreground ${
                             pinnedNow
                               ? "text-emerald-300"
                               : "opacity-0 group-hover/row:opacity-100 focus:opacity-100"
@@ -514,7 +514,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
         })}
       </nav>
 
-      <div className="border-t border-emerald-900/30 px-3 py-3 space-y-1">
+      <div className="border-t border-border px-3 py-3 space-y-1">
         <button
           type="button"
           data-testid="admin-sidebar-back-to-app"
@@ -524,7 +524,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
             onNavigate?.();
             window.location.assign(dest);
           }}
-          className="flex w-full min-h-11 items-center gap-3 rounded-lg px-3 py-3 text-sm text-emerald-200/80 transition hover:bg-emerald-500/10 hover:text-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
+          className="flex w-full min-h-11 items-center gap-3 rounded-lg px-3 py-3 text-sm text-muted-foreground/80 transition hover:bg-emerald-500/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70"
         >
           <LayoutDashboard className="h-4 w-4" aria-hidden /> Back to app
         </button>
@@ -532,7 +532,7 @@ function SidebarBody({ onNavigate, onLogout }: { onNavigate?: () => void; onLogo
           type="button"
           aria-label="Sign out of admin"
           onClick={onLogout}
-          className="flex w-full min-h-11 items-center gap-3 rounded-lg px-3 py-3 text-sm text-emerald-200/60 transition hover:bg-rose-500/10 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
+          className="flex w-full min-h-11 items-center gap-3 rounded-lg px-3 py-3 text-sm text-muted-foreground transition hover:bg-rose-500/10 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/70"
         >
           <LogOut className="h-4 w-4" aria-hidden /> Sign out
         </button>
@@ -583,21 +583,21 @@ function AdminShell() {
     <div
       data-protected-shell="admin"
       data-tab-accent="admin"
-      className="admin-shell min-h-dvh bg-background text-emerald-50 [background-image:radial-gradient(60rem_40rem_at_-10%_-10%,rgba(16,185,129,0.06),transparent_60%),radial-gradient(50rem_30rem_at_110%_10%,rgba(16,185,129,0.04),transparent_60%)]"
+      className="admin-shell min-h-dvh bg-background text-foreground [background-image:radial-gradient(60rem_40rem_at_-10%_-10%,rgba(16,185,129,0.06),transparent_60%),radial-gradient(50rem_30rem_at_110%_10%,rgba(16,185,129,0.04),transparent_60%)]"
     >
       <div className="flex">
         {/* Desktop sidebar */}
-        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-emerald-900/30 bg-black/50 backdrop-blur-xl md:flex md:flex-col">
+        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-border bg-card backdrop-blur-xl md:flex md:flex-col">
           <SidebarBody onLogout={logout} />
         </aside>
 
         <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
           {/* Top header */}
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-emerald-900/30 bg-background/80 px-4 backdrop-blur-xl md:px-6">
+          <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-xl md:px-6">
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
                 <button
-                  className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-emerald-900/40 bg-black/40 text-emerald-200 transition hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 md:hidden"
+                  className="grid min-h-11 min-w-11 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 md:hidden"
                   aria-label="Open admin navigation menu"
                   aria-haspopup="dialog"
                   aria-expanded={mobileOpen}
@@ -607,7 +607,7 @@ function AdminShell() {
               </SheetTrigger>
               <SheetContent
                 side="left"
-                className="w-72 overflow-y-auto border-emerald-900/40 bg-background p-0 text-emerald-50"
+                className="w-72 overflow-y-auto border-border bg-background p-0 text-foreground"
               >
                 <VisuallyHidden>
                   <SheetTitle>Admin navigation</SheetTitle>
@@ -627,7 +627,7 @@ function AdminShell() {
               type="button"
               data-testid="admin-back-to-app"
               onClick={() => navigate({ to: getLastAppPath() as any })}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               aria-label="Back to app — return to your last visited page"
               title="Back to app"
             >
@@ -638,12 +638,12 @@ function AdminShell() {
             {/* Command palette trigger */}
             <button
               onClick={() => setPaletteOpen(true)}
-              className="group relative flex h-9 max-w-md flex-1 items-center gap-2 rounded-lg border border-emerald-900/40 bg-black/40 px-3 text-left text-sm text-emerald-200/40 transition hover:border-emerald-500/30 hover:text-emerald-200/70"
+              className="group relative flex h-9 max-w-md flex-1 items-center gap-2 rounded-lg border border-border bg-card px-3 text-left text-sm text-muted-foreground transition hover:border-emerald-500/30 hover:text-muted-foreground"
               aria-label="Open command palette"
             >
               <Search className="h-4 w-4 shrink-0" />
               <span className="truncate">Search or jump to…</span>
-              <kbd className="pointer-events-none ml-auto hidden items-center gap-1 rounded border border-emerald-900/40 bg-black/40 px-1.5 py-0.5 text-[10px] text-emerald-200/40 sm:inline-flex">
+              <kbd className="pointer-events-none ml-auto hidden items-center gap-1 rounded border border-border bg-card px-1.5 py-0.5 text-[10px] text-muted-foreground sm:inline-flex">
                 <CommandIcon className="h-3 w-3" />K
               </kbd>
             </button>
@@ -653,15 +653,15 @@ function AdminShell() {
                 to="/admin/notifications"
                 aria-label="Open notification center"
                 title="Notification center"
-                className="relative grid h-9 w-9 place-items-center rounded-lg border border-emerald-900/40 bg-black/40 text-emerald-200 transition hover:bg-emerald-500/10"
+                className="relative grid h-9 w-9 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition hover:bg-emerald-500/10"
               >
                 <Bell className="h-4 w-4" />
               </Link>
-              <div className="hidden h-9 items-center gap-2 rounded-lg border border-emerald-900/40 bg-black/40 px-2.5 sm:flex">
-                <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-500/20 text-[11px] font-bold text-emerald-200">
+              <div className="hidden h-9 items-center gap-2 rounded-lg border border-border bg-card px-2.5 sm:flex">
+                <div className="grid h-6 w-6 place-items-center rounded-full bg-emerald-500/20 text-[11px] font-bold text-muted-foreground">
                   A
                 </div>
-                <span className="text-xs text-emerald-200/70">Staff</span>
+                <span className="text-xs text-muted-foreground">Staff</span>
               </div>
             </div>
           </header>

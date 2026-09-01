@@ -80,15 +80,15 @@ function McpAuditPage() {
     <div className="mx-auto max-w-6xl p-4 sm:p-6">
       <header className="mb-4">
         <h1 className="font-display text-2xl text-pearl">MCP admin tool audit</h1>
-        <p className="mt-1 text-sm text-emerald-200/70">
+        <p className="mt-1 text-sm text-muted-foreground">
           Every god-mode MCP call: tool, table, filters, row count, dry-run, and trace ID.
         </p>
       </header>
-      <div className="mb-3 flex flex-wrap gap-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-3 text-xs">
+      <div className="mb-3 flex flex-wrap gap-2 rounded-2xl border border-border bg-card p-3 text-xs">
         <select
           value={tool}
           onChange={(e) => setTool(e.target.value)}
-          className="rounded-md bg-black/40 px-2 py-1 text-pearl ring-1 ring-emerald-900/50"
+          className="rounded-md bg-card px-2 py-1 text-pearl ring-1 ring-emerald-900/50"
         >
           <option value="">All tools</option>
           {[
@@ -109,19 +109,19 @@ function McpAuditPage() {
           value={traceId}
           onChange={(e) => setTraceId(e.target.value)}
           placeholder="trace_id"
-          className="rounded-md bg-black/40 px-2 py-1 text-pearl ring-1 ring-emerald-900/50"
+          className="rounded-md bg-card px-2 py-1 text-pearl ring-1 ring-emerald-900/50"
         />
       </div>
       {isLoading ? (
-        <div className="flex items-center gap-2 text-sm text-emerald-200/70">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading…
         </div>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-emerald-200/60">No MCP admin actions logged yet.</p>
+        <p className="text-sm text-muted-foreground">No MCP admin actions logged yet.</p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-emerald-900/40 bg-black/30">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full text-xs text-pearl">
-            <thead className="bg-emerald-500/10 text-emerald-100/80">
+            <thead className="bg-emerald-500/10 text-foreground/80">
               <tr>
                 <th className="px-2 py-2 text-left">When</th>
                 <th className="px-2 py-2 text-left">Tool</th>
@@ -136,21 +136,21 @@ function McpAuditPage() {
               {rows.map((r) => {
                 const a = auditPayload(r.after);
                 return (
-                  <tr key={r.id} className="border-t border-emerald-900/30 align-top">
-                    <td className="px-2 py-2 whitespace-nowrap text-emerald-200/70">
+                  <tr key={r.id} className="border-t border-border align-top">
+                    <td className="px-2 py-2 whitespace-nowrap text-muted-foreground">
                       {new Date(r.created_at).toLocaleString()}
                     </td>
                     <td className="px-2 py-2 whitespace-nowrap">{r.action}</td>
                     <td className="px-2 py-2 whitespace-nowrap">{a.table ?? r.entity}</td>
                     <td className="px-2 py-2 text-right">{a.row_count ?? 0}</td>
                     <td className="px-2 py-2">{a.dry_run ? "yes" : "no"}</td>
-                    <td className="px-2 py-2 font-mono text-[10px] text-emerald-200/70">
+                    <td className="px-2 py-2 font-mono text-[10px] text-muted-foreground">
                       {a.trace_id ?? "—"}
                     </td>
                     <td className="px-2 py-2 max-w-md">
                       <details>
-                        <summary className="cursor-pointer text-emerald-200/70">view</summary>
-                        <pre className="mt-1 max-h-64 overflow-auto rounded bg-black/50 p-2 text-[10px]">
+                        <summary className="cursor-pointer text-muted-foreground">view</summary>
+                        <pre className="mt-1 max-h-64 overflow-auto rounded bg-card p-2 text-[10px]">
                           {JSON.stringify({ filters: a.filters, patch: a.patch }, null, 2)}
                         </pre>
                       </details>

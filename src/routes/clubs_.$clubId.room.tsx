@@ -190,7 +190,7 @@ function ClubRoomPage() {
         </h2>
         <div className="rounded-3xl border border-dashed border-white/10 bg-white/[0.03] p-6 text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.04]">
-            <Clock className="h-5 w-5 text-mist/60" />
+            <Clock className="h-5 w-5 text-mist" />
           </div>
           <h3 className="mt-3 font-display text-base text-pearl/80">
             {t("club.room.chat.unavailableTitle")}

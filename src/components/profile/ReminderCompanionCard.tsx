@@ -558,7 +558,7 @@ export function ReminderCompanionCard({
             <span className="font-display text-[10px] uppercase tracking-[0.28em] text-mist">
               Reminder personality
             </span>
-            <span className="text-[10px] text-mist/70">{activePersonality.blurb}</span>
+            <span className="text-[10px] text-mist">{activePersonality.blurb}</span>
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {PERSONALITIES.map((p) => {
@@ -705,7 +705,7 @@ export function ReminderCompanionCard({
                       />
                       <span className="text-[11px] text-mist whitespace-nowrap">{t("profile.reminder.daysQuiet")}</span>
                     </div>
-                    <p className="mt-1 text-[10px] text-mist/70">
+                    <p className="mt-1 text-[10px] text-mist">
                       After this many days without activity, nudges become calmer — no streak
                       pressure.
                     </p>
@@ -798,7 +798,7 @@ export function ReminderCompanionCard({
             </motion.div>
           </AnimatePresence>
           <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-mist">
-            <span className="uppercase tracking-[0.18em] text-mist/70">{t("profile.reminder.nextScheduled")}</span>
+            <span className="uppercase tracking-[0.18em] text-mist">{t("profile.reminder.nextScheduled")}</span>
             <span className="font-mono text-pearl">
               {!enabled ? "Paused" : mounted && nextReminder ? nextReminder.dateStr : "—"}
             </span>
@@ -1023,7 +1023,7 @@ function AuditList({
   }
   if (!events.length) {
     return (
-      <p className="px-1 py-3 text-[11px] text-mist/70">
+      <p className="px-1 py-3 text-[11px] text-mist">
         No reminder events logged yet. As soon as your Companion runs, you'll see sends and skipped
         reasons here.
       </p>
@@ -1052,14 +1052,14 @@ function AuditList({
                 <p className="truncate font-display text-[12px] font-semibold text-pearl">
                   {sent ? (e.title ?? "Reminder sent") : (REASON_LABELS[e.reason] ?? "Skipped")}
                 </p>
-                <span className="shrink-0 text-[10px] uppercase tracking-[0.18em] text-mist/70">
+                <span className="shrink-0 text-[10px] uppercase tracking-[0.18em] text-mist">
                   {fmtWhen(e.evaluated_at)}
                 </span>
               </div>
               {sent && e.body && (
                 <p className="mt-0.5 line-clamp-2 text-[11px] text-mist">{e.body}</p>
               )}
-              <div className="mt-1 flex items-center gap-2 text-[10px] text-mist/70">
+              <div className="mt-1 flex items-center gap-2 text-[10px] text-mist">
                 {e.personality && (
                   <span className="rounded-full border border-border/60 bg-background/40 px-2 py-0.5 uppercase tracking-[0.18em]">
                     {e.personality}

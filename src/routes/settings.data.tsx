@@ -260,7 +260,7 @@ function DataSettingsPage() {
               <p className="mt-0.5 text-[11px] leading-snug text-mist">
                 Profile, chats, sessions, purchases, and settings — bundled and downloaded securely.
               </p>
-              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist/70">
+              <p className="mt-1 text-[10px] uppercase tracking-[0.18em] text-mist">
                 Last export · {lastExportLabel}
               </p>
             </div>

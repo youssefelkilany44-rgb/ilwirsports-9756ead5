@@ -257,7 +257,7 @@ function GlobalProofTilesImpl({
               <p
                 className={
                   "mt-0.5 text-[9px] leading-tight " +
-                  (s.tone === "gold" ? "text-gold/55" : "text-emerald-glow/55")
+                  (s.tone === "gold" ? "text-gold" : "text-emerald-glow/55")
                 }
               >
                 {s.guide}

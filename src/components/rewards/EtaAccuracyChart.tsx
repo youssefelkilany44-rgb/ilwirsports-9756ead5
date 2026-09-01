@@ -223,7 +223,7 @@ export function EtaAccuracyChart() {
         </div>
       )}
 
-      <p className="relative mt-3 text-[10px] uppercase tracking-[0.18em] text-mist/60">
+      <p className="relative mt-3 text-[10px] uppercase tracking-[0.18em] text-mist">
         green ≤ 1d · gold ≤ 3d · red &gt; 3d off
       </p>
     </motion.section>

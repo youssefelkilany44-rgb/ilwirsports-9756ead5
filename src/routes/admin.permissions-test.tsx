@@ -325,10 +325,10 @@ function PermissionsTestPage() {
           <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">
             Diagnostics
           </p>
-          <h1 className="mt-1 font-display text-2xl font-bold text-emerald-50">
+          <h1 className="mt-1 font-display text-2xl font-bold text-foreground">
             Permissions Self-Test
           </h1>
-          <p className="mt-1 text-sm text-emerald-200/50">
+          <p className="mt-1 text-sm text-muted-foreground">
             Run RLS and role checks under two accounts side-by-side without signing out of admin.
           </p>
         </div>
@@ -336,7 +336,7 @@ function PermissionsTestPage() {
           <button
             onClick={runBoth}
             disabled={!identityA || !identityB}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-500/20 disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-emerald-500/20 disabled:opacity-40"
           >
             <Play className="h-3.5 w-3.5" /> Run both
           </button>
@@ -384,7 +384,7 @@ function PermissionsTestPage() {
               ) : (
                 <button
                   onClick={() => setShowLoginB((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-emerald-100 hover:bg-emerald-500/20"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] text-foreground hover:bg-emerald-500/20"
                 >
                   <UserPlus className="h-3 w-3" /> Sign in as second account
                 </button>
@@ -394,9 +394,9 @@ function PermissionsTestPage() {
           {showLoginB && !identityB && (
             <form
               onSubmit={loginB}
-              className="mt-2 rounded-xl border border-emerald-900/40 bg-black/30 p-3 space-y-2"
+              className="mt-2 rounded-xl border border-border bg-card p-3 space-y-2"
             >
-              <p className="text-[11px] uppercase tracking-[0.18em] text-emerald-200/60">
+              <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
                 Sign in (isolated, won't disturb your admin session)
               </p>
               <input
@@ -405,7 +405,7 @@ function PermissionsTestPage() {
                 value={emailB}
                 onChange={(e) => setEmailB(e.target.value)}
                 required
-                className="w-full rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-sm text-emerald-100"
+                className="w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground"
               />
               <input
                 type="password"
@@ -413,13 +413,13 @@ function PermissionsTestPage() {
                 value={passwordB}
                 onChange={(e) => setPasswordB(e.target.value)}
                 required
-                className="w-full rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-sm text-emerald-100"
+                className="w-full rounded-md border border-border bg-card px-2 py-1.5 text-sm text-foreground"
               />
               {loginErr && <p className="text-xs text-rose-300">{loginErr}</p>}
               <button
                 type="submit"
                 disabled={loggingIn}
-                className="w-full rounded-md border border-emerald-400/30 bg-emerald-500/10 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-500/20 disabled:opacity-40"
+                className="w-full rounded-md border border-emerald-400/30 bg-emerald-500/10 py-1.5 text-xs font-medium text-foreground hover:bg-emerald-500/20 disabled:opacity-40"
               >
                 {loggingIn ? "Signing in…" : "Sign in to slot B"}
               </button>
@@ -430,7 +430,7 @@ function PermissionsTestPage() {
 
       {(identityA || identityB) && (
         <section>
-          <h2 className="mb-2 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+          <h2 className="mb-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">
             Side-by-side comparison
           </h2>
           <ComparisonTable a={resultsA} b={resultsB} />
@@ -439,7 +439,7 @@ function PermissionsTestPage() {
 
       {history.length > 0 && (
         <section>
-          <h2 className="mb-2 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+          <h2 className="mb-2 text-xs uppercase tracking-[0.2em] text-muted-foreground">
             Previous attempts (last {history.length})
           </h2>
           <div className="space-y-2">
@@ -479,17 +479,17 @@ function SlotPanel({
   const failedCount = STEPS.filter((s) => results[s.key]?.status === "fail").length;
   const ranCount = STEPS.filter((s) => results[s.key]).length;
   return (
-    <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-4 space-y-3">
+    <div className="rounded-xl border border-border bg-card p-4 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-xs uppercase tracking-[0.18em] text-emerald-200/60">Slot {slot}</div>
-          <div className="font-display text-lg text-emerald-50">{title}</div>
+          <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Slot {slot}</div>
+          <div className="font-display text-lg text-foreground">{title}</div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {extraActions}
           <button
             onClick={onSwap}
-            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/50 bg-black/30 px-2 py-1 text-[11px] text-emerald-200/70 hover:bg-emerald-950/30"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-[11px] text-muted-foreground hover:bg-emerald-950/30"
             title="Refresh identity"
           >
             <RotateCcw className="h-3 w-3" />
@@ -498,18 +498,18 @@ function SlotPanel({
       </div>
 
       {identity ? (
-        <div className="rounded-lg border border-emerald-900/40 bg-black/30 px-3 py-2 text-xs">
-          <div className="text-emerald-100">{identity.email}</div>
-          <div className="font-mono text-[10px] text-emerald-200/50">{identity.uid}</div>
+        <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs">
+          <div className="text-foreground">{identity.email}</div>
+          <div className="font-mono text-[10px] text-muted-foreground">{identity.uid}</div>
           <div className="mt-1 flex flex-wrap gap-1">
-            {identity.roles.length === 0 && <span className="text-emerald-200/40">no roles</span>}
+            {identity.roles.length === 0 && <span className="text-muted-foreground">no roles</span>}
             {identity.roles.map((r) => (
               <span
                 key={r}
                 className={`rounded-full px-1.5 py-0.5 text-[10px] ${
                   r === "admin"
                     ? "bg-amber-500/15 text-amber-200 ring-1 ring-amber-400/30"
-                    : "bg-emerald-500/10 text-emerald-200 ring-1 ring-emerald-400/20"
+                    : "bg-emerald-500/10 text-muted-foreground ring-1 ring-emerald-400/20"
                 }`}
               >
                 {r}
@@ -518,7 +518,7 @@ function SlotPanel({
           </div>
         </div>
       ) : (
-        <p className="rounded-lg border border-dashed border-emerald-900/40 px-3 py-3 text-xs text-emerald-200/40">
+        <p className="rounded-lg border border-dashed border-border px-3 py-3 text-xs text-muted-foreground">
           No active session.
         </p>
       )}
@@ -527,7 +527,7 @@ function SlotPanel({
         <button
           onClick={onRunAll}
           disabled={!identity || running.size > 0}
-          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/30 bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-100 hover:bg-emerald-500/20 disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/30 bg-emerald-500/10 px-2 py-1 text-[11px] text-foreground hover:bg-emerald-500/20 disabled:opacity-40"
         >
           <Play className="h-3 w-3" /> Run all
         </button>
@@ -538,7 +538,7 @@ function SlotPanel({
         >
           <RotateCcw className="h-3 w-3" /> Rerun failed ({failedCount})
         </button>
-        <span className="ml-auto text-[10px] uppercase tracking-widest text-emerald-200/40">
+        <span className="ml-auto text-[10px] uppercase tracking-widest text-muted-foreground">
           {ranCount}/{STEPS.length}
         </span>
       </div>
@@ -550,7 +550,7 @@ function SlotPanel({
           return (
             <div
               key={s.key}
-              className="flex items-start gap-2 rounded-lg border border-emerald-900/30 bg-black/20 px-2.5 py-2"
+              className="flex items-start gap-2 rounded-lg border border-border bg-card px-2.5 py-2"
             >
               <div className="mt-0.5">
                 {isRunning ? (
@@ -564,9 +564,9 @@ function SlotPanel({
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs text-emerald-50">{s.label}</div>
+                <div className="text-xs text-foreground">{s.label}</div>
                 {r?.detail && (
-                  <div className="mt-0.5 break-words text-[11px] text-emerald-200/60">
+                  <div className="mt-0.5 break-words text-[11px] text-muted-foreground">
                     {r.detail}
                   </div>
                 )}
@@ -574,7 +574,7 @@ function SlotPanel({
               <button
                 onClick={() => onRunOne(s.key)}
                 disabled={!identity || isRunning}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-900/50 bg-black/30 px-1.5 py-0.5 text-[10px] text-emerald-200/70 hover:bg-emerald-950/30 disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-emerald-950/30 disabled:opacity-40"
                 title="Retry this step"
               >
                 <RotateCcw className="h-3 w-3" />
@@ -602,9 +602,9 @@ function ComparisonTable({
   b: Record<StepKey, StepResult | undefined>;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-emerald-900/40 bg-black/30">
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
       <table className="w-full text-xs">
-        <thead className="bg-emerald-950/40 text-emerald-200/60">
+        <thead className="bg-card text-muted-foreground">
           <tr>
             <th className="px-3 py-2 text-left font-medium">Step</th>
             <th className="px-3 py-2 text-center font-medium w-16">A</th>
@@ -620,23 +620,23 @@ function ComparisonTable({
             const rb = b[s.key];
             const same = ra && rb && ra.status === rb.status;
             return (
-              <tr key={s.key} className="border-t border-emerald-900/30">
-                <td className="px-3 py-2 text-emerald-100">{s.label}</td>
+              <tr key={s.key} className="border-t border-border">
+                <td className="px-3 py-2 text-foreground">{s.label}</td>
                 <td
-                  className={`px-3 py-2 text-center ${ra?.status === "ok" ? "text-emerald-300" : ra?.status === "fail" ? "text-rose-300" : "text-emerald-200/40"}`}
+                  className={`px-3 py-2 text-center ${ra?.status === "ok" ? "text-emerald-300" : ra?.status === "fail" ? "text-rose-300" : "text-muted-foreground"}`}
                 >
                   {dot(ra?.status)}
                 </td>
                 <td
-                  className={`px-3 py-2 text-center ${rb?.status === "ok" ? "text-emerald-300" : rb?.status === "fail" ? "text-rose-300" : "text-emerald-200/40"}`}
+                  className={`px-3 py-2 text-center ${rb?.status === "ok" ? "text-emerald-300" : rb?.status === "fail" ? "text-rose-300" : "text-muted-foreground"}`}
                 >
                   {dot(rb?.status)}
                 </td>
-                <td className="px-3 py-2 text-emerald-200/60">{ra?.detail ?? "—"}</td>
-                <td className="px-3 py-2 text-emerald-200/60">{rb?.detail ?? "—"}</td>
+                <td className="px-3 py-2 text-muted-foreground">{ra?.detail ?? "—"}</td>
+                <td className="px-3 py-2 text-muted-foreground">{rb?.detail ?? "—"}</td>
                 <td className="px-3 py-2 text-center">
                   {!ra || !rb ? (
-                    <span className="text-emerald-200/30">—</span>
+                    <span className="text-muted-foreground">—</span>
                   ) : same ? (
                     <span className="text-emerald-300">same</span>
                   ) : (
@@ -660,20 +660,20 @@ function HistoryRow({ entry, index }: { entry: HistoryEntry; index: number }) {
     return `${slot.id?.email ?? "?"} · ${ok} ok / ${fail} fail`;
   };
   return (
-    <details className="rounded-lg border border-emerald-900/40 bg-black/30 px-3 py-2 text-xs">
-      <summary className="cursor-pointer text-emerald-100">
-        <span className="text-emerald-200/60">#{index + 1}</span>{" "}
+    <details className="rounded-lg border border-border bg-card px-3 py-2 text-xs">
+      <summary className="cursor-pointer text-foreground">
+        <span className="text-muted-foreground">#{index + 1}</span>{" "}
         {new Date(entry.ts).toLocaleString()} ·{" "}
-        <span className="text-emerald-200/70">A: {summarize(entry.A)}</span> ·{" "}
-        <span className="text-emerald-200/70">B: {summarize(entry.B)}</span>
+        <span className="text-muted-foreground">A: {summarize(entry.A)}</span> ·{" "}
+        <span className="text-muted-foreground">B: {summarize(entry.B)}</span>
       </summary>
       <div className="mt-2 grid gap-1 sm:grid-cols-2">
         {(["A", "B"] as Slot[]).map((slot) => {
           const s = slot === "A" ? entry.A : entry.B;
           if (!s) return <div key={slot} />;
           return (
-            <div key={slot} className="rounded-md border border-emerald-900/30 p-2">
-              <div className="mb-1 text-emerald-200/60">Slot {slot}</div>
+            <div key={slot} className="rounded-md border border-border p-2">
+              <div className="mb-1 text-muted-foreground">Slot {slot}</div>
               <ul className="space-y-0.5">
                 {s.results.map((r) => (
                   <li key={r.key} className="flex items-start gap-2">
@@ -683,12 +683,12 @@ function HistoryRow({ entry, index }: { entry: HistoryEntry; index: number }) {
                           ? "text-emerald-300"
                           : r.status === "fail"
                             ? "text-rose-300"
-                            : "text-emerald-200/40"
+                            : "text-muted-foreground"
                       }
                     >
                       {dot(r.status)}
                     </span>
-                    <span className="flex-1 text-emerald-100/80">{r.label}</span>
+                    <span className="flex-1 text-foreground/80">{r.label}</span>
                   </li>
                 ))}
               </ul>

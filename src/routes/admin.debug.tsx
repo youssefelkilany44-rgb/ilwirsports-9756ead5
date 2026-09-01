@@ -42,10 +42,10 @@ function AdminDebugPage() {
           <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">
             Diagnostics
           </p>
-          <h1 className="mt-1 flex items-center gap-2 font-display text-2xl font-bold text-emerald-50">
+          <h1 className="mt-1 flex items-center gap-2 font-display text-2xl font-bold text-foreground">
             <Bug className="h-5 w-5" /> Admin debug
           </h1>
-          <p className="mt-1 text-sm text-emerald-200/50">
+          <p className="mt-1 text-sm text-muted-foreground">
             Live view of <code>getStaffRole</code> and session flags used by the /admin guard.
           </p>
         </div>
@@ -54,7 +54,7 @@ function AdminDebugPage() {
             snap.refetch();
             staff.refetch();
           }}
-          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:border-emerald-400/40"
+          className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:border-emerald-400/40"
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${snap.isFetching || staff.isFetching ? "animate-spin" : ""}`}
@@ -94,7 +94,7 @@ function AdminDebugPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4">
+    <div className="rounded-2xl border border-border bg-card p-4">
       <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-300/60">{title}</p>
       <div className="mt-2">{children}</div>
     </div>
@@ -103,7 +103,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function Json({ value }: { value: unknown }) {
   return (
-    <pre className="overflow-x-auto rounded-lg bg-black/60 p-3 text-[11px] leading-relaxed text-emerald-100/80">
+    <pre className="overflow-x-auto rounded-lg bg-card p-3 text-[11px] leading-relaxed text-foreground/80">
       {typeof value === "string" ? value : JSON.stringify(value, null, 2)}
     </pre>
   );

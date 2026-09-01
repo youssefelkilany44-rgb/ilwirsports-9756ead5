@@ -61,7 +61,7 @@ export function ThirdPartyVisibilityCard() {
       </p>
 
       {data?.updatedAt && (
-        <p className="mb-3 text-[10px] uppercase tracking-widest text-mist/60">
+        <p className="mb-3 text-[10px] uppercase tracking-widest text-mist">
           Last changed: {new Date(data.updatedAt).toLocaleString()}
         </p>
       )}

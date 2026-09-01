@@ -242,7 +242,7 @@ function MarketsPage() {
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Country, sport or city…"
               aria-label="Search markets"
-              className="w-full rounded-lg border border-mist/20 bg-background/50 px-3 py-2 text-sm text-pearl placeholder:text-mist/50 focus:border-gold focus:outline-none"
+              className="w-full rounded-lg border border-mist/20 bg-background/50 px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-gold focus:outline-none"
             />
           </label>
           <label>
@@ -380,7 +380,7 @@ function MarketsPage() {
                           className="text-mist hover:text-gold"
                         >
                           {primary ? localizedCityName(ci, primary.lang) : ci}
-                          <span className="ml-2 text-xs text-mist/60">
+                          <span className="ml-2 text-xs text-mist">
                             · {primary ? localizedSportName(s, primary.lang) : s}
                           </span>
                         </Link>
@@ -392,7 +392,7 @@ function MarketsPage() {
 
               {locales.length > 1 ? (
                 <div className="mt-4 border-t border-mist/10 pt-3">
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-mist/60">Languages</p>
+                  <p className="text-[10px] uppercase tracking-[0.2em] text-mist">Languages</p>
                   <div className="mt-1 flex flex-wrap gap-2 text-xs">
                     {locales.map((l) => (
                       <Link

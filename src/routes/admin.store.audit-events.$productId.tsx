@@ -63,54 +63,54 @@ function ProductAuditEventsPage() {
     <div className="mx-auto max-w-4xl p-4 sm:p-6">
       <Link
         to="/admin/store/audit-trail"
-        className="mb-3 inline-flex items-center gap-1 text-xs text-emerald-300/70 hover:text-emerald-200"
+        className="mb-3 inline-flex items-center gap-1 text-xs text-emerald-300/70 hover:text-muted-foreground"
       >
         <ArrowLeft className="h-3 w-3" /> All products
       </Link>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl text-pearl">{productTitle}</h1>
-          <p className="mt-1 font-mono text-[11px] text-emerald-200/50">{productId}</p>
-          <p className="mt-1 text-sm text-emerald-200/70">
+          <p className="mt-1 font-mono text-[11px] text-muted-foreground">{productId}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
             Every draft restore and publish for this product — including timestamps and actor.
           </p>
         </div>
         <button
           onClick={onExport}
           disabled={!rows.length}
-          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-4 py-1.5 text-sm text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25 disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-4 py-1.5 text-sm text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25 disabled:opacity-40"
           title="Export events for this product in the selected date range as CSV"
         >
           <Download className="h-3.5 w-3.5" /> Export CSV
         </button>
       </header>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-3 text-xs">
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3 text-xs">
         <label className="text-emerald-300/70">From</label>
         <input
           type="date"
           value={from}
           onChange={(e) => setFrom(e.target.value)}
-          className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-emerald-50"
+          className="rounded-lg border border-border bg-card px-2 py-1.5 text-foreground"
         />
         <label className="text-emerald-300/70">To</label>
         <input
           type="date"
           value={to}
           onChange={(e) => setTo(e.target.value)}
-          className="rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-emerald-50"
+          className="rounded-lg border border-border bg-card px-2 py-1.5 text-foreground"
         />
         <button
           onClick={() => refetch()}
           disabled={isFetching}
-          className="ml-auto rounded-full bg-emerald-500/15 px-3 py-1 text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/25 disabled:opacity-50"
+          className="ml-auto rounded-full bg-emerald-500/15 px-3 py-1 text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25 disabled:opacity-50"
         >
           {isFetching ? "Refreshing…" : "Refresh"}
         </button>
       </div>
 
       {isLoading ? (
-        <div className="flex items-center gap-2 rounded-2xl border border-emerald-900/40 bg-black/30 p-6 text-emerald-200/80">
+        <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-6 text-muted-foreground/80">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading events…
         </div>
       ) : rows.length === 0 ? (
@@ -122,27 +122,27 @@ function ProductAuditEventsPage() {
           {rows.map((r) => (
             <li
               key={r.id}
-              className="rounded-2xl border border-emerald-900/40 bg-black/30 p-3 text-sm"
+              className="rounded-2xl border border-border bg-card p-3 text-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span
                   className={`inline-flex rounded-full px-2 py-0.5 text-[11px] ring-1 ${
                     r.action === "product_published"
-                      ? "bg-emerald-500/15 text-emerald-100 ring-emerald-400/30"
+                      ? "bg-emerald-500/15 text-foreground ring-emerald-400/30"
                       : "bg-amber-500/15 text-amber-100 ring-amber-400/30"
                   }`}
                 >
                   {r.action === "product_published" ? "Published" : "Draft restored"}
                 </span>
-                <time className="text-xs text-emerald-200/70">
+                <time className="text-xs text-muted-foreground">
                   {new Date(r.created_at).toLocaleString()}
                 </time>
               </div>
-              <div className="mt-1 font-mono text-[11px] text-emerald-200/50">
+              <div className="mt-1 font-mono text-[11px] text-muted-foreground">
                 actor: {r.actor ? r.actor.slice(0, 8) : "system"}
               </div>
               {r.after && (
-                <pre className="mt-2 overflow-x-auto rounded-lg bg-black/40 p-2 text-[10px] text-emerald-100/70">
+                <pre className="mt-2 overflow-x-auto rounded-lg bg-card p-2 text-[10px] text-foreground/70">
                   {JSON.stringify(r.after, null, 2)}
                 </pre>
               )}

@@ -142,7 +142,7 @@ export function HostMvpPicker({
   if (!isReady) {
     return (
       <div className="rounded-3xl border border-border bg-card/60 p-5 text-center text-sm text-mist">
-        <Crown className="mx-auto mb-2 h-6 w-6 text-gold/60" />
+        <Crown className="mx-auto mb-2 h-6 w-6 text-gold" />
         MVP selection unlocks once the session is complete.
       </div>
     );

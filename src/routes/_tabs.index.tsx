@@ -990,11 +990,11 @@ function HomePage() {
                   <div className="lux-marquee-track lux-marquee-rtl">
                     {Array.from({ length: 4 }).map((_, i) => (
                       <span key={`b${i}`} className="lux-marquee-item lux-marquee-item--gold">
-                        {t("home.pillar.respect")} <span className="text-gold/60">·</span>{" "}{t("home.pillar.ikhlas")}{" "}
-                        <span className="text-gold/60">·</span>{" "}{t("home.pillar.workrate")}{" "}
-                        <span className="text-gold/60">·</span>{" "}{t("home.pillar.leadership")}{" "}
-                        <span className="text-gold/60">·</span>{" "}{t("home.pillar.iman")}{" "}
-                        <span className="text-gold/60">·</span>
+                        {t("home.pillar.respect")} <span className="text-gold">·</span>{" "}{t("home.pillar.ikhlas")}{" "}
+                        <span className="text-gold">·</span>{" "}{t("home.pillar.workrate")}{" "}
+                        <span className="text-gold">·</span>{" "}{t("home.pillar.leadership")}{" "}
+                        <span className="text-gold">·</span>{" "}{t("home.pillar.iman")}{" "}
+                        <span className="text-gold">·</span>
                       </span>
                     ))}
                   </div>
@@ -1076,7 +1076,7 @@ function HomePage() {
             </span>
           ))}
         </div>
-        <p className="mt-3 text-center text-[10px] font-semibold uppercase tracking-[0.32em] text-mist/70">
+        <p className="mt-3 text-center text-[10px] font-semibold uppercase tracking-[0.32em] text-mist">
           {t("home.noEgo")}
         </p>
         {/* Decorative bottom border */}

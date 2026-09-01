@@ -41,9 +41,9 @@ function Step({ done, children }: { done: boolean; children: React.ReactNode }) 
       {done ? (
         <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
       ) : (
-        <Circle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-100/30" />
+        <Circle className="mt-0.5 h-5 w-5 shrink-0 text-foreground/30" />
       )}
-      <div className="text-sm text-emerald-100">{children}</div>
+      <div className="text-sm text-foreground">{children}</div>
     </li>
   );
 }
@@ -154,24 +154,24 @@ function SandboxChecklist() {
     <div className="mx-auto max-w-3xl space-y-8 p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-emerald-50">
+          <h1 className="font-display text-2xl font-bold text-foreground">
             Sandbox Test Checklist
           </h1>
-          <p className="text-sm text-emerald-100/60">
+          <p className="text-sm text-foreground/60">
             Polls your most recent orders every 4s. Each step ticks itself when the corresponding DB
             row appears.
           </p>
         </div>
         <button
           onClick={() => downloadChecklistCsv(checklistRows)}
-          className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-xs text-emerald-200 hover:bg-emerald-600/30"
+          className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-xs text-muted-foreground hover:bg-emerald-600/30"
         >
           <Download className="h-3 w-3" /> Export CSV
         </button>
       </header>
 
-      <section className="rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
-        <h2 className="font-semibold text-emerald-100">Rail 1 · HitPay (card/FPX/e-wallet)</h2>
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <h2 className="font-semibold text-foreground">Rail 1 · HitPay (card/FPX/e-wallet)</h2>
         <ol className="mt-3 space-y-0">
           <Step done={!!latestHitpay}>
             Go to{" "}
@@ -193,7 +193,7 @@ function SandboxChecklist() {
             <code> {latestHitpay?.status ?? "—"}</code>
           </Step>
         </ol>
-        <p className="mt-3 text-xs text-emerald-100/50">
+        <p className="mt-3 text-xs text-foreground/50">
           Inspect HMAC + payload at{" "}
           <Link
             to="/admin/webhook-logs"
@@ -204,8 +204,8 @@ function SandboxChecklist() {
         </p>
       </section>
 
-      <section className="rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
-        <h2 className="font-semibold text-emerald-100">Rail 2 · DuitNow (manual receipt)</h2>
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <h2 className="font-semibold text-foreground">Rail 2 · DuitNow (manual receipt)</h2>
         <ol className="mt-3 space-y-0">
           <Step done={!!latestDuitnow}>
             /checkout → DuitNow QR → upload PNG/JPG receipt → Submit for review.
@@ -230,7 +230,7 @@ function SandboxChecklist() {
         </ol>
       </section>
 
-      <p className="text-xs text-emerald-100/40">
+      <p className="text-xs text-foreground/40">
         Tip: both rails share the same <b>order.id</b> as the receipt reference — see{" "}
         <code>provider_ref</code> on each payment row.
       </p>

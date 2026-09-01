@@ -153,7 +153,7 @@ export function Announcements({
                       {a.body}
                     </p>
                   )}
-                  <p className="mt-2 text-[10px] uppercase tracking-[0.18em] text-mist/60">
+                  <p className="mt-2 text-[10px] uppercase tracking-[0.18em] text-mist">
                     {new Date(a.created_at).toLocaleDateString(undefined, {
                       month: "short",
                       day: "numeric",
@@ -168,7 +168,7 @@ export function Announcements({
                     onClick={() => onDeleteAnnouncement(a.id)}
                     disabled={busy}
                     aria-label="Delete announcement"
-                    className="grid h-7 w-7 place-items-center rounded-lg text-mist/50 hover:bg-red-500/10 hover:text-red-400 transition-colors"
+                    className="grid h-7 w-7 place-items-center rounded-lg text-mist hover:bg-red-500/10 hover:text-red-400 transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

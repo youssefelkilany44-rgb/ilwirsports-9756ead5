@@ -139,7 +139,7 @@ function OrdersPage() {
       <TabGuide tab="orders" />
       <div className="flex items-center gap-3">
         <Receipt className="h-6 w-6 text-emerald-300" />
-        <h1 className="font-display text-3xl font-bold text-emerald-50">Orders</h1>
+        <h1 className="font-display text-3xl font-bold text-foreground">Orders</h1>
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2">
@@ -149,8 +149,8 @@ function OrdersPage() {
             onClick={() => setStatus(s)}
             className={`rounded-full px-3 py-1.5 text-[11px] uppercase tracking-wider ${
               status === s
-                ? "bg-emerald-500/20 text-emerald-100 ring-1 ring-emerald-400/40"
-                : "bg-black/40 text-emerald-200/60 ring-1 ring-emerald-900/40"
+                ? "bg-emerald-500/20 text-foreground ring-1 ring-emerald-400/40"
+                : "bg-card text-muted-foreground ring-1 ring-emerald-900/40"
             }`}
           >
             {s}
@@ -160,25 +160,25 @@ function OrdersPage() {
       </div>
 
       <div className="relative mt-3 max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-200/40" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search order ID, name, email, phone, city…"
           aria-label="Search orders"
-          className="w-full rounded-full bg-black/40 py-2 pl-9 pr-3 text-sm text-emerald-50 ring-1 ring-emerald-900/50 placeholder:text-emerald-200/30 focus:outline-none focus:ring-emerald-400/40"
+          className="w-full rounded-full bg-card py-2 pl-9 pr-3 text-sm text-foreground ring-1 ring-emerald-900/50 placeholder:text-muted-foreground focus:outline-none focus:ring-emerald-400/40"
         />
       </div>
 
       {!isLoading && shown.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-emerald-900/40 bg-black/30 px-5 py-3 text-sm">
-          <span className="text-emerald-100">
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-border bg-card px-5 py-3 text-sm">
+          <span className="text-foreground">
             <b className="font-semibold">{shown.length}</b>{" "}
             {status === "all" ? "orders" : `${status} orders`}
           </span>
-          <span className="text-emerald-200/70">
-            Revenue shown: <b className="text-emerald-100">{money(shownRevenue)}</b>
+          <span className="text-muted-foreground">
+            Revenue shown: <b className="text-foreground">{money(shownRevenue)}</b>
           </span>
           {needsAction > 0 && (
             <span className="rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-200 ring-1 ring-amber-400/30">
@@ -194,20 +194,20 @@ function OrdersPage() {
       )}
 
       <div className="mt-6 space-y-3">
-        {isLoading && <p className="text-emerald-200/50">Loading…</p>}
+        {isLoading && <p className="text-muted-foreground">Loading…</p>}
         {shown.map((o: any) => {
           const action = nextOrderAction(o.status);
           return (
             <div
               key={o.id}
-              className="rounded-2xl border border-emerald-900/40 bg-black/40 p-5 transition-colors hover:border-emerald-500/30"
+              className="rounded-2xl border border-border bg-card p-5 transition-colors hover:border-emerald-500/30"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <a
                       href={`/admin/orders/${o.id}`}
-                      className="font-display text-sm uppercase tracking-widest text-emerald-200/80 hover:text-emerald-100"
+                      className="font-display text-sm uppercase tracking-widest text-muted-foreground/80 hover:text-foreground"
                     >
                       #{o.id.slice(0, 8)}
                     </a>
@@ -227,7 +227,7 @@ function OrdersPage() {
                           ? "bg-red-500/20 text-red-100 ring-red-400/40"
                           : u.state === "due_soon"
                             ? "bg-amber-500/20 text-amber-100 ring-amber-400/40"
-                            : "bg-emerald-500/10 text-emerald-200/70 ring-emerald-400/20";
+                            : "bg-emerald-500/10 text-muted-foreground ring-emerald-400/20";
                       return (
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${tone}`}
@@ -237,7 +237,7 @@ function OrdersPage() {
                       );
                     })()}
                   </div>
-                  <p className="mt-1 text-xs text-emerald-200/40">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
                   </p>
                   <div className="mt-2 flex items-center gap-2">
@@ -249,16 +249,16 @@ function OrdersPage() {
                       size={28}
                       noOpen
                     />
-                    <span className="text-sm text-emerald-100/80">
+                    <span className="text-sm text-foreground/80">
                       {o.shipping_name} · {o.shipping_phone}
                     </span>
                   </div>
-                  <p className="text-xs text-emerald-200/50">
+                  <p className="text-xs text-muted-foreground">
                     {[o.shipping_address, o.shipping_city, o.shipping_postcode, o.shipping_country]
                       .filter(Boolean)
                       .join(", ")}
                   </p>
-                  <ul className="mt-3 space-y-1 text-xs text-emerald-100/70">
+                  <ul className="mt-3 space-y-1 text-xs text-foreground/70">
                     {(o.order_items ?? []).map((it: any) => (
                       <li key={it.id}>
                         {it.quantity}× {it.product_title}
@@ -272,7 +272,7 @@ function OrdersPage() {
                   <a
                     href={`/admin/orders/${o.id}`}
                     aria-label={`Open order ${o.id.slice(0, 8)}`}
-                    className="inline-flex items-center gap-1 text-xs text-emerald-200/50 hover:text-emerald-100"
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
                   >
                     View <ExternalLink className="h-3.5 w-3.5" />
                   </a>
@@ -280,7 +280,7 @@ function OrdersPage() {
                     <a
                       href={mailtoLink(o.guest_email, o.id) as string}
                       aria-label={`Email ${o.shipping_name ?? "customer"} about order ${o.id.slice(0, 8)}`}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
                     >
                       <Mail className="h-3.5 w-3.5" />
                     </a>
@@ -290,7 +290,7 @@ function OrdersPage() {
                       type="button"
                       disabled={mutation.isPending}
                       onClick={() => advance(o)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-50 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-foreground ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
                     >
                       {action.needsTracking ? (
                         <Truck className="h-3.5 w-3.5" />
@@ -301,7 +301,7 @@ function OrdersPage() {
                     </button>
                   )}
                   {!action && orderWaitingReason(o.status) && (
-                    <p className="max-w-xs text-right text-[11px] leading-snug text-emerald-200/50">
+                    <p className="max-w-xs text-right text-[11px] leading-snug text-muted-foreground">
                       {orderWaitingReason(o.status)}
                     </p>
                   )}
@@ -321,16 +321,16 @@ function OrdersPage() {
           );
         })}
         {!isLoading && shown.length === 0 && (
-          <div className="rounded-2xl border border-emerald-900/40 bg-black/30 p-8 text-center">
+          <div className="rounded-2xl border border-border bg-card p-8 text-center">
             <Receipt className="mx-auto h-8 w-8 text-emerald-300/40" />
-            <p className="mt-3 text-emerald-100">
+            <p className="mt-3 text-foreground">
               {query.trim()
                 ? `No orders match “${query.trim()}”.`
                 : status === "all"
                   ? "No orders yet."
                   : `No ${status} orders.`}
             </p>
-            <p className="mt-1 text-xs text-emerald-200/50">
+            <p className="mt-1 text-xs text-muted-foreground">
               {query.trim()
                 ? "Try a different name, email, city, or order ID."
                 : status === "all"
@@ -343,44 +343,44 @@ function OrdersPage() {
 
       {shipFor && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Ship order"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-emerald-900/50 bg-zinc-950 p-6">
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-zinc-950 p-6">
             <div className="flex items-center gap-2">
               <Truck className="h-5 w-5 text-emerald-300" />
-              <h2 className="font-display text-lg text-emerald-50">
+              <h2 className="font-display text-lg text-foreground">
                 Ship order #{shipFor.slice(0, 8).toUpperCase()}
               </h2>
             </div>
-            <p className="mt-1 text-xs text-emerald-200/50">
+            <p className="mt-1 text-xs text-muted-foreground">
               The customer gets an email and push with the tracking number.
             </p>
-            <label className="mt-4 block text-xs uppercase tracking-wider text-emerald-200/60">
+            <label className="mt-4 block text-xs uppercase tracking-wider text-muted-foreground">
               Courier
             </label>
             <input
               value={courier}
               onChange={(e) => setCourier(e.target.value)}
               placeholder="e.g. J&T, Pos Laju"
-              className="mt-1 w-full rounded-lg bg-black/50 px-3 py-2 text-sm text-emerald-50 ring-1 ring-emerald-900/50 focus:ring-emerald-400/40 focus:outline-none"
+              className="mt-1 w-full rounded-lg bg-card px-3 py-2 text-sm text-foreground ring-1 ring-emerald-900/50 focus:ring-emerald-400/40 focus:outline-none"
             />
-            <label className="mt-3 block text-xs uppercase tracking-wider text-emerald-200/60">
+            <label className="mt-3 block text-xs uppercase tracking-wider text-muted-foreground">
               Tracking number
             </label>
             <input
               value={tracking}
               onChange={(e) => setTracking(e.target.value)}
               placeholder="Tracking #"
-              className="mt-1 w-full rounded-lg bg-black/50 px-3 py-2 text-sm text-emerald-50 ring-1 ring-emerald-900/50 focus:ring-emerald-400/40 focus:outline-none"
+              className="mt-1 w-full rounded-lg bg-card px-3 py-2 text-sm text-foreground ring-1 ring-emerald-900/50 focus:ring-emerald-400/40 focus:outline-none"
             />
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShipFor(null)}
-                className="rounded-lg px-3 py-1.5 text-xs text-emerald-200/60 hover:text-emerald-100"
+                className="rounded-lg px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
               >
                 Cancel
               </button>
@@ -388,7 +388,7 @@ function OrdersPage() {
                 type="button"
                 disabled={!tracking.trim() || mutation.isPending}
                 onClick={confirmShip}
-                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/25 px-3 py-1.5 text-xs font-semibold text-emerald-50 ring-1 ring-emerald-400/40 hover:bg-emerald-500/35 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/25 px-3 py-1.5 text-xs font-semibold text-foreground ring-1 ring-emerald-400/40 hover:bg-emerald-500/35 disabled:opacity-50"
               >
                 <Truck className="h-3.5 w-3.5" /> Mark shipped
               </button>

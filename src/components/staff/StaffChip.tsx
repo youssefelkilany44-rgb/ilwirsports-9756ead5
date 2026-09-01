@@ -98,7 +98,7 @@ export function StaffChip({
 export function StaffChipMetaRow({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-[10px] uppercase tracking-wider text-mist/70">{k}</span>
+      <span className="text-[10px] uppercase tracking-wider text-mist">{k}</span>
       <span className="font-medium text-pearl">{v}</span>
     </div>
   );

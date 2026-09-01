@@ -113,15 +113,15 @@ function AdminRolesPage() {
           <Shield className="h-5 w-5 text-emerald-300" />
         </div>
         <div>
-          <h1 className="font-display text-2xl font-bold text-emerald-50">Admin role management</h1>
-          <p className="text-xs text-emerald-200/60">
+          <h1 className="font-display text-2xl font-bold text-foreground">Admin role management</h1>
+          <p className="text-xs text-muted-foreground">
             Grant or revoke admin access. Invites generate a one-time link valid for 7 days.
           </p>
         </div>
       </header>
 
-      <section className="rounded-2xl border border-emerald-900/40 bg-black/40 p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-emerald-200/70">
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           Invite new admin
         </h2>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
@@ -130,12 +130,12 @@ function AdminRolesPage() {
             placeholder="email@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="bg-black/40 border-emerald-900/40 text-emerald-50 placeholder:text-emerald-200/30"
+            className="bg-card border-border text-foreground placeholder:text-muted-foreground"
           />
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as any)}
-            className="rounded-md border border-emerald-900/40 bg-black/40 px-3 text-sm text-emerald-50"
+            className="rounded-md border border-border bg-card px-3 text-sm text-foreground"
           >
             <option value="admin">admin</option>
             <option value="store_manager">store_manager</option>
@@ -151,14 +151,14 @@ function AdminRolesPage() {
             {grantMut.isPending || createMut.isPending ? "Working…" : "Grant or invite"}
           </Button>
         </div>
-        <p className="mt-2 text-[11px] text-emerald-200/40">
+        <p className="mt-2 text-[11px] text-muted-foreground">
           If an account already exists for this email, the role is granted instantly. Otherwise an
           invite link is generated and copied to your clipboard — share it with the recipient.
         </p>
       </section>
 
-      <section className="rounded-2xl border border-emerald-900/40 bg-black/40 p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-emerald-200/70">
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           Pending invites
         </h2>
         <div className="mt-3 overflow-x-auto">
@@ -178,9 +178,9 @@ function AdminRolesPage() {
                 const status = inv.used_at ? "used" : expired ? "expired" : "pending";
                 return (
                   <TableRow key={inv.id}>
-                    <TableCell className="text-emerald-50">{inv.email}</TableCell>
-                    <TableCell className="text-emerald-200/80">{inv.role}</TableCell>
-                    <TableCell className="text-emerald-200/60 text-xs">
+                    <TableCell className="text-foreground">{inv.email}</TableCell>
+                    <TableCell className="text-muted-foreground/80">{inv.role}</TableCell>
+                    <TableCell className="text-muted-foreground text-xs">
                       {new Date(inv.expires_at).toLocaleString()}
                     </TableCell>
                     <TableCell>
@@ -189,7 +189,7 @@ function AdminRolesPage() {
                           status === "pending"
                             ? "text-emerald-300"
                             : status === "used"
-                              ? "text-emerald-200/40"
+                              ? "text-muted-foreground"
                               : "text-rose-300"
                         }
                       >
@@ -203,7 +203,7 @@ function AdminRolesPage() {
                             size="sm"
                             variant="outline"
                             onClick={() => copyLink(inv.token)}
-                            className="border-emerald-900/40 bg-black/30 text-emerald-100 hover:bg-emerald-500/10"
+                            className="border-border bg-card text-foreground hover:bg-emerald-500/10"
                           >
                             <Copy className="h-3.5 w-3.5" /> Copy link
                           </Button>
@@ -211,7 +211,7 @@ function AdminRolesPage() {
                             size="sm"
                             variant="outline"
                             onClick={() => revokeInviteMut.mutate(inv.id)}
-                            className="border-rose-900/40 bg-black/30 text-rose-200 hover:bg-rose-500/10"
+                            className="border-rose-900/40 bg-card text-rose-200 hover:bg-rose-500/10"
                           >
                             <X className="h-3.5 w-3.5" /> Revoke
                           </Button>
@@ -223,7 +223,7 @@ function AdminRolesPage() {
               })}
               {!invites.data?.length && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-emerald-200/40 py-6">
+                  <TableCell colSpan={5} className="text-center text-muted-foreground py-6">
                     No invites yet.
                   </TableCell>
                 </TableRow>
@@ -233,8 +233,8 @@ function AdminRolesPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-emerald-900/40 bg-black/40 p-5">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-emerald-200/70">
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           Current admins
         </h2>
         <div className="mt-3 overflow-x-auto">
@@ -251,12 +251,12 @@ function AdminRolesPage() {
             <TableBody>
               {(admins.data ?? []).map((a: any) => (
                 <TableRow key={a.id}>
-                  <TableCell className="text-emerald-50">
+                  <TableCell className="text-foreground">
                     {a.profile?.display_name ?? a.profile?.username ?? a.user_id.slice(0, 8)}
                   </TableCell>
-                  <TableCell className="text-emerald-200/70">{a.email ?? "—"}</TableCell>
-                  <TableCell className="text-emerald-200/80">{a.role}</TableCell>
-                  <TableCell className="text-emerald-200/60 text-xs">
+                  <TableCell className="text-muted-foreground">{a.email ?? "—"}</TableCell>
+                  <TableCell className="text-muted-foreground/80">{a.role}</TableCell>
+                  <TableCell className="text-muted-foreground text-xs">
                     {new Date(a.created_at).toLocaleDateString()}
                   </TableCell>
                   <TableCell className="text-right">
@@ -264,7 +264,7 @@ function AdminRolesPage() {
                       size="sm"
                       variant="outline"
                       onClick={() => revokeMut.mutate({ user_id: a.user_id, role: a.role })}
-                      className="border-rose-900/40 bg-black/30 text-rose-200 hover:bg-rose-500/10"
+                      className="border-rose-900/40 bg-card text-rose-200 hover:bg-rose-500/10"
                     >
                       <Trash2 className="h-3.5 w-3.5" /> Revoke
                     </Button>
@@ -273,7 +273,7 @@ function AdminRolesPage() {
               ))}
               {!admins.data?.length && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-emerald-200/40 py-6">
+                  <TableCell colSpan={5} className="text-center text-muted-foreground py-6">
                     No admins yet.
                   </TableCell>
                 </TableRow>

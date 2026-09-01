@@ -425,7 +425,7 @@ export function VenueLiveMapCard({
               <span
                 aria-disabled="true"
                 title={VENUE_DIRECTIONS_UNAVAILABLE_COPY}
-                className="grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-white/5 text-mist/50"
+                className="grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-white/5 text-mist"
               >
                 <Navigation className="h-4 w-4" />
               </span>
@@ -459,7 +459,7 @@ export function VenueLiveMapCard({
               <span className="text-[11px] font-semibold text-pearl">
                 {formatDistance(distanceKm) ?? "—"}
               </span>
-              <span className="ml-1 text-[10px] uppercase tracking-[0.18em] text-mist/70">
+              <span className="ml-1 text-[10px] uppercase tracking-[0.18em] text-mist">
                 straight-line
               </span>
             </motion.div>

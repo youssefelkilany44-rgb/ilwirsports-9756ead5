@@ -298,7 +298,7 @@ function ClubsPage() {
             {t("clubs.heading." + tab)}
           </h2>
           {!isLoading && shown.length > 0 ? (
-            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-mist/70">
+            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-mist">
               {t("clubs.count.listed", { count: shown.length })}
             </p>
           ) : null}
@@ -307,7 +307,7 @@ function ClubsPage() {
             identical and are never explained is the maze the tab was: a player
             had no way to know that "hubs" are open meeting places nobody owns,
             while "explore" is somebody's actual chapter. */}
-        <p className="-mt-1.5 mb-4 text-[11px] leading-relaxed text-mist/70">
+        <p className="-mt-1.5 mb-4 text-[11px] leading-relaxed text-mist">
           {t("clubs.blurb." + tab)}
         </p>
 
@@ -378,7 +378,7 @@ function ClubsPage() {
           </ul>
         )}
 
-        <p className="mt-5 text-center text-[10px] uppercase tracking-[0.3em] text-mist/60">
+        <p className="mt-5 text-center text-[10px] uppercase tracking-[0.3em] text-mist">
           {t("clubs.standard")}
         </p>
       </section>

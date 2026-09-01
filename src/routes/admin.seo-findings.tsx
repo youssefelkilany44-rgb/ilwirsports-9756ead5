@@ -40,10 +40,10 @@ function CiRunPill({ run }: { run: CiRunStatus | null }) {
     },
     none: { label: "CI: no runs yet", cls: "bg-slate-800 text-slate-300 border-slate-600" },
     queued: { label: "CI: queued", cls: "bg-amber-900/50 text-amber-200 border-amber-700" },
-    in_progress: { label: "CI: running", cls: "bg-sky-900/50 text-sky-200 border-sky-700" },
+    in_progress: { label: "CI: running", cls: "bg-sky-900/50 text-foreground border-sky-700" },
     completed:
       run.conclusion === "success"
-        ? { label: "CI: succeeded", cls: "bg-emerald-900/50 text-emerald-200 border-emerald-700" }
+        ? { label: "CI: succeeded", cls: "bg-emerald-900/50 text-muted-foreground border-emerald-700" }
         : run.conclusion === "failure"
           ? { label: "CI: failed", cls: "bg-rose-900/50 text-rose-200 border-rose-700" }
           : {
@@ -89,9 +89,9 @@ const severityColor: Record<string, string> = {
   critical: "bg-rose-900/60 text-rose-200",
 };
 const statusColor: Record<string, string> = {
-  fixed: "bg-emerald-900/60 text-emerald-200",
+  fixed: "bg-emerald-900/60 text-muted-foreground",
   failing: "bg-rose-900/60 text-rose-200",
-  pending: "bg-sky-900/60 text-sky-200",
+  pending: "bg-sky-900/60 text-foreground",
   ignored: "bg-slate-700 text-slate-300",
 };
 
@@ -380,7 +380,7 @@ function SeoFindingsAdmin() {
           <button
             onClick={onTriggerAudit}
             disabled={busy !== null}
-            className="rounded-full border border-sky-700 bg-sky-900/40 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-sky-200 disabled:opacity-50"
+            className="rounded-full border border-sky-700 bg-sky-900/40 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-foreground disabled:opacity-50"
           >
             {busy === "audit" ? "Dispatching…" : "Trigger CI audit"}
           </button>
@@ -389,7 +389,7 @@ function SeoFindingsAdmin() {
           <button
             onClick={onRefresh}
             disabled={busy !== null}
-            className="rounded-full border border-emerald-700 bg-emerald-900/40 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-200 disabled:opacity-50"
+            className="rounded-full border border-emerald-700 bg-emerald-900/40 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground disabled:opacity-50"
           >
             {busy === "refresh" ? "Refreshing…" : "Refresh"}
           </button>
@@ -465,7 +465,7 @@ function SeoFindingsAdmin() {
         </div>
       )}
       {notice && (
-        <div className="mb-3 mt-3 rounded-lg border border-emerald-700 bg-emerald-900/30 px-4 py-2 text-sm text-emerald-200">
+        <div className="mb-3 mt-3 rounded-lg border border-emerald-700 bg-emerald-900/30 px-4 py-2 text-sm text-muted-foreground">
           {notice}
         </div>
       )}
@@ -511,7 +511,7 @@ function SeoFindingsAdmin() {
               setFFrom("");
               setFTo("");
             }}
-            className="ml-1 text-sky-300 underline hover:text-sky-200"
+            className="ml-1 text-sky-300 underline hover:text-foreground"
           >
             Clear all filters ({findings.length} total)
           </button>
@@ -519,7 +519,7 @@ function SeoFindingsAdmin() {
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full text-left text-sm">
-            <thead className="bg-black/30 text-xs uppercase tracking-wide text-mist">
+            <thead className="bg-card text-xs uppercase tracking-wide text-mist">
               <tr>
                 <th className="px-3 py-2">Finding</th>
                 <th className="px-3 py-2">Category</th>
@@ -582,7 +582,7 @@ function SeoFindingsAdmin() {
                           setApproverLabel("");
                           setApproverNotes("");
                         }}
-                        className="rounded-md border border-emerald-700 bg-emerald-900/30 px-2 py-1 text-[11px] text-emerald-200"
+                        className="rounded-md border border-emerald-700 bg-emerald-900/30 px-2 py-1 text-[11px] text-muted-foreground"
                       >
                         Approve
                       </button>
@@ -689,7 +689,7 @@ function SeoFindingsAdmin() {
               <button
                 onClick={submitApproval}
                 disabled={!approverLabel.trim() || busy === "approve"}
-                className="rounded-md border border-emerald-700 bg-emerald-900/40 px-3 py-1.5 text-xs font-semibold text-emerald-200 disabled:opacity-50"
+                className="rounded-md border border-emerald-700 bg-emerald-900/40 px-3 py-1.5 text-xs font-semibold text-muted-foreground disabled:opacity-50"
               >
                 {busy === "approve" ? "Saving…" : "Save approval"}
               </button>

@@ -198,12 +198,12 @@ function PhoneSettingsPage() {
           )}
         </section>
 
-        <p className="px-1 text-[11px] text-mist/70">
+        <p className="px-1 text-[11px] text-mist">
           Only your captain and ILWIR see it. Never shared. Used by ILWIR's assistant to confirm
           your spot for matches — turn AI calls off anytime in Settings → Notifications.
         </p>
 
-        <p className="px-1 text-[11px] text-mist/60">
+        <p className="px-1 text-[11px] text-mist">
           <Link to={"/settings/account/edit" as any} className="underline-offset-4 hover:underline">
             ← Back to profile
           </Link>

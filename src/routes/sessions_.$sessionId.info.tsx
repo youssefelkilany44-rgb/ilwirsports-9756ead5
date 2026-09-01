@@ -640,7 +640,7 @@ function SessionInfoPage() {
                     toast.error("Couldn't send that report. Try again shortly.");
                   }
                 }}
-                className="mt-2 text-[10px] uppercase tracking-[0.18em] text-mist/70 transition hover:text-pearl"
+                className="mt-2 text-[10px] uppercase tracking-[0.18em] text-mist transition hover:text-pearl"
               >
                 Report incorrect location
               </button>

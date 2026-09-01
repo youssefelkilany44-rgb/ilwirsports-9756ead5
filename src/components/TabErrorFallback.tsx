@@ -26,7 +26,7 @@ export function TabErrorFallback({
         The screen hit an unexpected error. Your other tabs are still working — try again, or jump
         home.
       </p>
-      <pre className="max-w-full overflow-hidden text-[10px] text-mist/70">{error.message}</pre>
+      <pre className="max-w-full overflow-hidden text-[10px] text-mist">{error.message}</pre>
       <div className="flex gap-2">
         <button
           type="button"

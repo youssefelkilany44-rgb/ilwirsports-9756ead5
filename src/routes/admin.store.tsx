@@ -72,7 +72,7 @@ function StoreShell() {
     <div className="flex min-h-dvh flex-col">
       <StagingBar />
 
-      <div className="border-b border-emerald-900/30 bg-black/30 px-4 md:px-10">
+      <div className="border-b border-border bg-card px-4 md:px-10">
         <div className="pt-4">
           <TabGuide tab="store" />
         </div>
@@ -83,12 +83,12 @@ function StoreShell() {
             activeOptions={{ exact: true }}
           >
             <ShoppingBag className="h-5 w-5 text-emerald-300" />
-            <span className="font-display text-lg font-bold text-emerald-50">Store</span>
+            <span className="font-display text-lg font-bold text-foreground">Store</span>
           </Link>
           {TAB_GROUPS.map((grp) => (
             <div
               key={grp.group}
-              className="relative flex shrink-0 items-end gap-1 border-l border-emerald-900/40 pl-2"
+              className="relative flex shrink-0 items-end gap-1 border-l border-border pl-2"
             >
               <span className="pointer-events-none absolute left-2 top-0 select-none text-[9px] font-semibold uppercase tracking-[0.18em] text-emerald-300/40">
                 {grp.group}
@@ -97,10 +97,10 @@ function StoreShell() {
                 <Link
                   key={t.to}
                   to={t.to as any}
-                  className="group relative flex shrink-0 items-center gap-2 px-3 pb-3 pt-1 text-sm text-emerald-100/50 transition hover:text-emerald-100"
+                  className="group relative flex shrink-0 items-center gap-2 px-3 pb-3 pt-1 text-sm text-foreground/50 transition hover:text-foreground"
                   activeProps={{
                     className:
-                      "text-emerald-50 after:absolute after:bottom-0 after:left-2 after:right-2 after:h-[2px] after:rounded-full after:bg-emerald-400 after:shadow-[0_0_12px_rgba(52,211,153,0.7)]",
+                      "text-foreground after:absolute after:bottom-0 after:left-2 after:right-2 after:h-[2px] after:rounded-full after:bg-emerald-400 after:shadow-[0_0_12px_rgba(52,211,153,0.7)]",
                   }}
                 >
                   <t.icon className="h-4 w-4" />
@@ -157,7 +157,7 @@ function SubTabGuidance({ pathname }: { pathname: string }) {
   const key = Object.keys(SUB_TAB_NOTE).find((k) => pathname.startsWith(k));
   if (!key) return null;
   return (
-    <div className="mx-4 mt-4 rounded-xl border border-emerald-900/30 bg-emerald-500/5 px-4 py-2 text-[11px] text-emerald-100/80 md:mx-10">
+    <div className="mx-4 mt-4 rounded-xl border border-border bg-emerald-500/5 px-4 py-2 text-[11px] text-foreground/80 md:mx-10">
       {SUB_TAB_NOTE[key]}
     </div>
   );
@@ -249,20 +249,20 @@ function StagingBar() {
 
   return (
     <>
-      <div className="sticky top-14 z-20 flex flex-wrap items-center gap-3 border-b border-emerald-900/40 bg-gradient-to-r from-emerald-950/60 via-black/60 to-emerald-950/60 px-4 py-2.5 backdrop-blur-xl md:px-10">
+      <div className="sticky top-14 z-20 flex flex-wrap items-center gap-3 border-b border-border bg-gradient-to-r from-emerald-950/60 via-black/60 to-emerald-950/60 px-4 py-2.5 backdrop-blur-xl md:px-10">
         <div className="flex items-center gap-2">
           <CircleDot
             className={`h-3.5 w-3.5 ${hasDrafts ? "text-amber-400 animate-pulse" : "text-emerald-400"}`}
           />
-          <span className="font-display text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/80">
+          <span className="font-display text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground/80">
             {hasDrafts ? "Staging · changes ready" : "Live · in sync"}
           </span>
         </div>
 
-        <div className="hidden items-center gap-3 text-[11px] text-emerald-200/50 sm:flex">
+        <div className="hidden items-center gap-3 text-[11px] text-muted-foreground sm:flex">
           {active ? (
             <span>
-              Active: <span className="text-emerald-100">{active.label}</span> ·{" "}
+              Active: <span className="text-foreground">{active.label}</span> ·{" "}
               {new Date(active.created_at).toLocaleDateString()}
             </span>
           ) : (
@@ -292,7 +292,7 @@ function StagingBar() {
         <div className="ml-auto flex items-center gap-2">
           <Link
             to={"/admin/store/preview" as any}
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-900/50 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-emerald-500/10"
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:bg-emerald-500/10"
           >
             <Eye className="h-3.5 w-3.5" /> Preview
           </Link>
@@ -324,7 +324,7 @@ function StagingBar() {
               <Rocket className="h-3.5 w-3.5" /> Deploy live
             </button>
           ) : (
-            <span className="rounded-full border border-emerald-900/40 px-3 py-1.5 text-[11px] text-emerald-200/40">
+            <span className="rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground">
               Read-only
             </span>
           )}
@@ -332,39 +332,39 @@ function StagingBar() {
       </div>
 
       {showDeploy && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="relative w-full max-w-md rounded-3xl border border-emerald-900/50 bg-card p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4">
+          <div className="relative w-full max-w-md rounded-3xl border border-border bg-card p-6">
             <button
               onClick={() => setShowDeploy(false)}
-              className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100"
+              className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>
-            <h2 className="font-display text-xl font-bold text-emerald-50">Deploy live</h2>
-            <p className="mt-1 text-xs text-emerald-200/60">
+            <h2 className="font-display text-xl font-bold text-foreground">Deploy live</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
               This snapshots all draft content, promotes it to published, and points the active
               deployment to the new version.
             </p>
             <label className="mt-4 block">
-              <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+              <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
                 Version label
               </span>
               <input
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="e.g. Spring Drop v1"
-                className="w-full rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-500/50"
+                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-emerald-500/50"
               />
             </label>
             <label className="mt-3 block">
-              <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+              <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
                 Release notes (optional)
               </span>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 rows={3}
-                className="w-full rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-500/50"
+                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-emerald-500/50"
               />
             </label>
             {deployMut.error && (
@@ -373,7 +373,7 @@ function StagingBar() {
             <div className="mt-5 flex justify-end gap-2">
               <button
                 onClick={() => setShowDeploy(false)}
-                className="rounded-full px-4 py-2 text-sm text-emerald-200/60"
+                className="rounded-full px-4 py-2 text-sm text-muted-foreground"
               >
                 Cancel
               </button>
@@ -390,30 +390,30 @@ function StagingBar() {
       )}
 
       {rollbackTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4">
           <div className="relative w-full max-w-md rounded-3xl border border-amber-900/50 bg-card p-6">
             <button
               onClick={() => setRollbackTarget(null)}
-              className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100"
+              className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>
             <h2 className="font-display text-xl font-bold text-amber-100">Preview rollback</h2>
-            <p className="mt-1 text-xs text-emerald-200/60">
+            <p className="mt-1 text-xs text-muted-foreground">
               This will restore the full catalog snapshot from{" "}
-              <span className="text-emerald-100">{rollbackPreview?.version?.label ?? "…"}</span> to
+              <span className="text-foreground">{rollbackPreview?.version?.label ?? "…"}</span> to
               the live store. Records not in the snapshot will be archived.
             </p>
 
-            {rbLoading && <p className="mt-4 text-xs text-emerald-200/50">Loading snapshot…</p>}
+            {rbLoading && <p className="mt-4 text-xs text-muted-foreground">Loading snapshot…</p>}
 
             {rollbackPreview && (
               <div className="mt-4 space-y-3">
-                <div className="rounded-2xl border border-emerald-900/40 bg-black/40 p-4">
-                  <div className="mb-2 text-[11px] uppercase tracking-widest text-emerald-200/60">
+                <div className="rounded-2xl border border-border bg-card p-4">
+                  <div className="mb-2 text-[11px] uppercase tracking-widest text-muted-foreground">
                     Will be restored from snapshot
                   </div>
-                  <ul className="grid grid-cols-2 gap-2 text-xs text-emerald-100">
+                  <ul className="grid grid-cols-2 gap-2 text-xs text-foreground">
                     <li>
                       Products{" "}
                       <span className="float-right font-mono text-emerald-300">
@@ -481,7 +481,7 @@ function StagingBar() {
                   <div className="mt-5 flex justify-end gap-2">
                     <button
                       onClick={() => setRollbackTarget(null)}
-                      className="rounded-full px-4 py-2 text-sm text-emerald-200/60"
+                      className="rounded-full px-4 py-2 text-sm text-muted-foreground"
                     >
                       Cancel
                     </button>
@@ -510,11 +510,11 @@ const INVENTORY_CARDS: {
   label: string;
   tone: string;
 }[] = [
-  { key: "totalProducts", label: "Total Products", tone: "text-emerald-50" },
-  { key: "activeProducts", label: "Active Drops", tone: "text-emerald-50" },
-  { key: "physicalStock", label: "Physical Stock", tone: "text-emerald-50" },
+  { key: "totalProducts", label: "Total Products", tone: "text-foreground" },
+  { key: "activeProducts", label: "Active Drops", tone: "text-foreground" },
+  { key: "physicalStock", label: "Physical Stock", tone: "text-foreground" },
   { key: "reservedHeld", label: "Reserved (held)", tone: "text-amber-200" },
-  { key: "netAvailable", label: "Net Available", tone: "text-emerald-200" },
+  { key: "netAvailable", label: "Net Available", tone: "text-muted-foreground" },
   { key: "lowStockProducts", label: "Low-Stock Alerts", tone: "text-red-300" },
 ];
 
@@ -530,7 +530,7 @@ function InventoryMatrix() {
       {INVENTORY_CARDS.map((c) => (
         <div
           key={c.key}
-          className="min-h-[72px] rounded-2xl border border-emerald-900/40 bg-gradient-to-br from-black/60 to-emerald-950/30 p-4"
+          className="min-h-[72px] rounded-2xl border border-border bg-gradient-to-br from-black/60 to-emerald-950/30 p-4"
         >
           <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300/50">
             {c.label}
@@ -553,11 +553,11 @@ function StoreOverview() {
         <Link
           key={t.to}
           to={t.to as any}
-          className="group relative overflow-hidden rounded-3xl border border-emerald-900/40 bg-gradient-to-br from-black/60 to-emerald-950/30 p-6 transition hover:border-emerald-400/40 hover:shadow-[0_0_40px_rgba(52,211,153,0.15)]"
+          className="group relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-black/60 to-emerald-950/30 p-6 transition hover:border-emerald-400/40 hover:shadow-[0_0_40px_rgba(52,211,153,0.15)]"
         >
           <t.icon className="h-7 w-7 text-emerald-300" />
-          <h3 className="mt-4 font-display text-xl font-bold text-emerald-50">{t.label}</h3>
-          <p className="mt-1 text-xs text-emerald-200/50">
+          <h3 className="mt-4 font-display text-xl font-bold text-foreground">{t.label}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
             Open the {t.label.toLowerCase()} workspace
           </p>
         </Link>

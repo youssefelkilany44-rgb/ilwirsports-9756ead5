@@ -475,7 +475,7 @@ export function AvatarCropModal({
             >
               Only the <span className="font-semibold text-emerald-glow">bright circle</span>{" "}
               becomes your avatar.
-              <span className="mt-0.5 block text-mist/70">
+              <span className="mt-0.5 block text-mist">
                 Drag · slider to zoom · arrow keys to nudge · + / − to zoom
               </span>
             </p>
@@ -509,7 +509,7 @@ export function AvatarCropModal({
                             }}
                           />
                         </div>
-                        <span className="text-[9px] uppercase tracking-[0.16em] text-mist/70">
+                        <span className="text-[9px] uppercase tracking-[0.16em] text-mist">
                           {label}
                         </span>
                       </div>

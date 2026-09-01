@@ -425,7 +425,7 @@ function ArticleEditor() {
       <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold text-emerald-200">AI Draft Generator</div>
+            <div className="text-sm font-semibold text-muted-foreground">AI Draft Generator</div>
             <div className="text-xs text-muted-foreground">
               Pick sport + country + city below, then generate. Edit anything before publishing.
             </div>
@@ -434,7 +434,7 @@ function ArticleEditor() {
             type="button"
             onClick={aiGenerate}
             disabled={aiBusy}
-            className="rounded-md bg-emerald-500/20 px-4 py-2 text-sm font-medium text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-50"
+            className="rounded-md bg-emerald-500/20 px-4 py-2 text-sm font-medium text-foreground hover:bg-emerald-500/30 disabled:opacity-50"
           >
             {aiBusy ? "Generating…" : "Generate with AI"}
           </button>
@@ -490,7 +490,7 @@ function ArticleEditor() {
               className={
                 "mt-2 rounded-md border px-2.5 py-1.5 text-[11px] " +
                 (heroJob.status === "completed"
-                  ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-100"
+                  ? "border-emerald-500/30 bg-emerald-500/5 text-foreground"
                   : heroJob.status === "failed"
                     ? "border-rose-500/40 bg-rose-500/10 text-rose-100"
                     : heroJob.status === "processing"
@@ -640,14 +640,14 @@ function ArticleEditor() {
         <button
           onClick={runPreview}
           disabled={previewBusy}
-          className="rounded-md border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-sm text-sky-200 disabled:opacity-50"
+          className="rounded-md border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-sm text-foreground disabled:opacity-50"
         >
           {previewBusy ? "Checking…" : "Preview JSON-LD"}
         </button>
         <button
           onClick={checkLinks}
           disabled={linksBusy}
-          className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-200 disabled:opacity-50"
+          className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-muted-foreground disabled:opacity-50"
         >
           {linksBusy ? "Scoring…" : "SEO Readiness"}
         </button>
@@ -697,7 +697,7 @@ function ArticleEditor() {
             <div className="text-sm font-semibold">
               JSON-LD preview{" "}
               {preview.ok ? (
-                <span className="ml-2 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs text-emerald-200">
+                <span className="ml-2 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs text-muted-foreground">
                   VALID
                 </span>
               ) : (
@@ -717,7 +717,7 @@ function ArticleEditor() {
               ))}
             </ul>
           )}
-          <pre className="mt-3 max-h-[400px] overflow-auto rounded-md bg-black/30 p-3 text-[11px] leading-snug text-emerald-100">
+          <pre className="mt-3 max-h-[400px] overflow-auto rounded-md bg-card p-3 text-[11px] leading-snug text-foreground">
             {JSON.stringify(preview.graph, null, 2)}
           </pre>
         </div>
@@ -730,7 +730,7 @@ function ArticleEditor() {
                 className={
                   "flex h-14 w-14 items-center justify-center rounded-full text-lg font-bold " +
                   (linkReport.verdict === "ok"
-                    ? "bg-emerald-500/20 text-emerald-200"
+                    ? "bg-emerald-500/20 text-muted-foreground"
                     : linkReport.verdict === "warn"
                       ? "bg-amber-500/20 text-amber-200"
                       : "bg-rose-500/20 text-rose-200")
@@ -762,7 +762,7 @@ function ArticleEditor() {
                     className={
                       "rounded-md border px-2 py-1 " +
                       (n.ok
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-100"
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-foreground"
                         : "border-rose-500/40 bg-rose-500/10 text-rose-100")
                     }
                   >
@@ -797,7 +797,7 @@ function ArticleEditor() {
                       className={
                         "rounded-md border p-2 " +
                         (c.ok
-                          ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-100"
+                          ? "border-emerald-500/30 bg-emerald-500/5 text-foreground"
                           : "border-rose-500/30 bg-rose-500/10 text-rose-100")
                       }
                     >

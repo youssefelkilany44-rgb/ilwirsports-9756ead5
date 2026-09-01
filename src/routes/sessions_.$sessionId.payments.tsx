@@ -1206,7 +1206,7 @@ function PaymentRow({
       </div>
 
       <div className="mt-2 flex flex-wrap gap-2 border-t border-border/40 pt-2.5">
-        <p className="w-full text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
+        <p className="w-full text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
           Moderation
         </p>
         {isVenue && row.status === "pending" && (
@@ -1280,7 +1280,7 @@ function PaymentRow({
 
       {(row.moderated_at || row.moderation_reason) && (
         <div className="mt-2 rounded-xl border border-border/40 bg-background/40 p-2.5">
-          <p className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
+          <p className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
             <ScrollText className="h-2.5 w-2.5" /> Moderation activity
           </p>
           <p className="mt-1 text-[11px] text-pearl">
@@ -1567,17 +1567,17 @@ function ReceiptPreviewModal({
       <div className="border-t border-white/10 bg-black/60 p-4">
         <div className="mb-3 grid grid-cols-3 gap-2 text-[10px] uppercase tracking-[0.2em] text-mist">
           <div>
-            <p className="text-mist/70">Amount</p>
+            <p className="text-mist">Amount</p>
             <p className="mt-0.5 font-display text-sm text-pearl">
               {amount ? `${currency} ${amount}` : "—"}
             </p>
           </div>
           <div>
-            <p className="text-mist/70">Submitted</p>
+            <p className="text-mist">Submitted</p>
             <p className="mt-0.5 text-[11px] text-pearl">{formatTime(row.created_at)}</p>
           </div>
           <div>
-            <p className="text-mist/70">Status</p>
+            <p className="text-mist">Status</p>
             <div className="mt-0.5">
               <StatusBadge status={row.status} />
             </div>
@@ -2103,7 +2103,7 @@ function ModerationConfirmDialog({
             />
             <p className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-[0.28em] text-mist/80">
               Notes{" "}
-              <span className="text-mist/50 normal-case tracking-normal font-normal">
+              <span className="text-mist normal-case tracking-normal font-normal">
                 (optional)
               </span>
             </p>

@@ -30,18 +30,18 @@ function VersionsPage() {
       <div className="flex items-center gap-3">
         <History className="h-5 w-5 text-emerald-300" />
         <div>
-          <h1 className="font-display text-2xl font-bold text-emerald-50">Version history</h1>
-          <p className="text-xs text-emerald-200/50">
+          <h1 className="font-display text-2xl font-bold text-foreground">Version history</h1>
+          <p className="text-xs text-muted-foreground">
             Every Deploy Live snapshots the catalog. Rollback flips the active deployment instantly.
           </p>
         </div>
       </div>
 
       <div className="mt-8 space-y-3">
-        {isLoading && <p className="text-emerald-200/50">Loading…</p>}
+        {isLoading && <p className="text-muted-foreground">Loading…</p>}
         {!isLoading && versions.length === 0 && (
-          <div className="rounded-3xl border border-dashed border-emerald-900/40 p-10 text-center">
-            <p className="text-sm text-emerald-200/60">
+          <div className="rounded-3xl border border-dashed border-border p-10 text-center">
+            <p className="text-sm text-muted-foreground">
               No deployments yet. Use the staging bar to deploy your first version.
             </p>
           </div>
@@ -52,10 +52,10 @@ function VersionsPage() {
           return (
             <div
               key={v.id}
-              className={`flex items-center gap-4 rounded-2xl border bg-black/40 p-4 ${
+              className={`flex items-center gap-4 rounded-2xl border bg-card p-4 ${
                 active
                   ? "border-emerald-400/40 shadow-[0_0_30px_rgba(52,211,153,0.15)]"
-                  : "border-emerald-900/40"
+                  : "border-border"
               }`}
             >
               <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 ring-1 ring-emerald-400/20">
@@ -67,21 +67,21 @@ function VersionsPage() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="font-display text-sm text-emerald-50">{v.label}</span>
+                  <span className="font-display text-sm text-foreground">{v.label}</span>
                   {active && (
-                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] uppercase tracking-widest text-emerald-200 ring-1 ring-emerald-400/30">
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] uppercase tracking-widest text-muted-foreground ring-1 ring-emerald-400/30">
                       Live
                     </span>
                   )}
                 </div>
-                <p className="truncate text-xs text-emerald-200/50">
+                <p className="truncate text-xs text-muted-foreground">
                   {new Date(v.created_at).toLocaleString()}
                   {v.notes ? ` · ${v.notes}` : ""}
                 </p>
               </div>
               <button
                 onClick={() => setDiffOpen({ id: v.id, compareTo: previous?.id })}
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:bg-emerald-500/10"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:bg-emerald-500/10"
               >
                 <GitCompare className="h-3.5 w-3.5" /> Diff
               </button>
@@ -136,27 +136,27 @@ function DiffModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div className="relative w-full max-w-lg rounded-3xl border border-emerald-900/50 bg-card p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4">
+      <div className="relative w-full max-w-lg rounded-3xl border border-border bg-card p-6">
         <button
           onClick={onClose}
           aria-label="Close version diff"
-          className="absolute right-4 top-4 text-emerald-200/60 hover:text-emerald-100"
+          className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>
-        <h2 className="font-display text-xl font-bold text-emerald-50">Version diff</h2>
-        <p className="mt-1 text-xs text-emerald-200/60">
+        <h2 className="font-display text-xl font-bold text-foreground">Version diff</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
           {data?.target?.label ?? "—"}{" "}
           {data?.base ? `vs ${data.base.label}` : "(no previous version)"}
         </p>
 
-        {isLoading && <p className="mt-4 text-sm text-emerald-200/50">Loading…</p>}
+        {isLoading && <p className="mt-4 text-sm text-muted-foreground">Loading…</p>}
 
         {data && (
-          <div className="mt-5 overflow-hidden rounded-xl border border-emerald-900/30">
+          <div className="mt-5 overflow-hidden rounded-xl border border-border">
             <table className="w-full text-sm">
-              <thead className="bg-emerald-950/40 text-[11px] uppercase tracking-widest text-emerald-200/60">
+              <thead className="bg-card text-[11px] uppercase tracking-widest text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 text-left">Entity</th>
                   <th className="px-3 py-2 text-right">{data.base?.label ?? "—"}</th>
@@ -170,17 +170,17 @@ function DiffModal({
                   const b = (data.base?.summary as any)?.[key] ?? 0;
                   const delta = t - b;
                   return (
-                    <tr key={key} className="border-t border-emerald-900/30">
-                      <td className="px-3 py-2 text-emerald-100/80">{label}</td>
-                      <td className="px-3 py-2 text-right text-emerald-200/60">{b}</td>
-                      <td className="px-3 py-2 text-right text-emerald-50">{t}</td>
+                    <tr key={key} className="border-t border-border">
+                      <td className="px-3 py-2 text-foreground/80">{label}</td>
+                      <td className="px-3 py-2 text-right text-muted-foreground">{b}</td>
+                      <td className="px-3 py-2 text-right text-foreground">{t}</td>
                       <td
                         className={`px-3 py-2 text-right font-mono text-xs ${
                           delta > 0
                             ? "text-emerald-300"
                             : delta < 0
                               ? "text-rose-300"
-                              : "text-emerald-200/40"
+                              : "text-muted-foreground"
                         }`}
                       >
                         {delta > 0 ? `+${delta}` : delta}

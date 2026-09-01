@@ -145,7 +145,7 @@ function PromoCodesSection() {
   const codes: any[] = q.data?.codes ?? [];
 
   return (
-    <section className="rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
+    <section className="rounded-2xl border border-border bg-card p-5">
       <div className="flex items-center justify-between">
         <h2 className="font-display text-lg font-bold">Promo codes</h2>
         <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
@@ -169,7 +169,7 @@ function PromoCodesSection() {
           return (
             <div
               key={c.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2 text-sm"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-900/20 bg-card px-3 py-2 text-sm"
             >
               <span className="font-mono">
                 {c.code} ·{" "}
@@ -219,7 +219,7 @@ function PromoCodesSection() {
                 kind: e.target.value as "percent" | "amount" | "free_shipping",
               })
             }
-            className="h-10 w-full rounded-md border border-emerald-900/30 bg-black/40 px-3 text-sm text-pearl"
+            className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-pearl"
           >
             <option value="percent">Percent off</option>
             <option value="amount">Fixed amount off</option>
@@ -228,7 +228,7 @@ function PromoCodesSection() {
         </Field>
         {form.kind === "free_shipping" ? (
           <Field label="Value">
-            <div className="flex h-10 items-center rounded-md border border-emerald-900/30 bg-black/20 px-3 text-sm text-mist">
+            <div className="flex h-10 items-center rounded-md border border-border bg-card px-3 text-sm text-mist">
               Waives shipping — no value needed
             </div>
           </Field>
@@ -308,13 +308,13 @@ function PromoCodesSection() {
 function PerformanceCard({ data, loading }: { data: any; loading: boolean }) {
   if (loading || !data) {
     return (
-      <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-5 text-sm text-mist">
+      <div className="rounded-2xl border border-border bg-card p-5 text-sm text-mist">
         Loading real performance…
       </div>
     );
   }
   return (
-    <div className="rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
+    <div className="rounded-2xl border border-border bg-card p-5">
       <h2 className="font-display text-lg font-bold">
         Real performance · last {data.window_days}d
       </h2>
@@ -400,7 +400,7 @@ function PerformanceCard({ data, loading }: { data: any; loading: boolean }) {
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-emerald-900/30 bg-black/40 p-3">
+    <div className="rounded-lg border border-border bg-card p-3">
       <p className="text-[10px] uppercase tracking-[0.2em] text-mist">{label}</p>
       <p className="mt-1 font-display text-lg font-semibold">{value}</p>
     </div>
@@ -478,7 +478,7 @@ function GwpSection({
   });
 
   return (
-    <section className="rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
+    <section className="rounded-2xl border border-border bg-card p-5">
       <div className="flex items-center justify-between">
         <h2 className="font-display text-lg font-bold">Gift with purchase</h2>
         <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
@@ -493,7 +493,7 @@ function GwpSection({
         </Field>
         <Field label="Reward type">
           <select
-            className="w-full rounded-md border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-pearl"
+            className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-pearl"
             value={form.reward_type}
             onChange={(e) => setForm({ ...form, reward_type: e.target.value })}
           >
@@ -527,7 +527,7 @@ function GwpSection({
             </Field>
             <Field label="Pin specific variant (optional)">
               <select
-                className="w-full rounded-md border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-pearl disabled:opacity-50"
+                className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-pearl disabled:opacity-50"
                 value={form.gift_variant_id ?? ""}
                 onChange={(e) => setForm({ ...form, gift_variant_id: e.target.value || null })}
                 disabled={variants.length === 0}
@@ -544,7 +544,7 @@ function GwpSection({
             <Field label="Rotation pool (hold ⌘/Ctrl to multi-select)">
               <select
                 multiple
-                className="h-28 w-full rounded-md border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-pearl disabled:opacity-50"
+                className="h-28 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-pearl disabled:opacity-50"
                 value={form.gift_variant_rotation ?? []}
                 onChange={(e) => {
                   const picks = Array.from(e.target.selectedOptions).map((o) => o.value);
@@ -689,7 +689,7 @@ function TiersSection({ tiers, onChanged }: { tiers: any[]; onChanged: () => voi
   });
 
   return (
-    <section className="rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
+    <section className="rounded-2xl border border-border bg-card p-5">
       <h2 className="font-display text-lg font-bold">Volume tiers</h2>
       <p className="mt-1 text-xs text-mist">
         Leave Product ID blank for a store-wide tier that applies to overall quantity across the
@@ -701,7 +701,7 @@ function TiersSection({ tiers, onChanged }: { tiers: any[]; onChanged: () => voi
         {tiers.map((t) => (
           <div
             key={t.id}
-            className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-black/20 px-3 py-2 text-sm"
+            className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-card px-3 py-2 text-sm"
           >
             <span>
               {t.products?.title ? `${t.products.title} · ` : "Store-wide · "}
@@ -803,7 +803,7 @@ function BannerSection({ banners, onChanged }: { banners: any[]; onChanged: () =
   }, [form.active, form.starts_at, form.ends_at]);
 
   return (
-    <section className="rounded-2xl border border-emerald-900/30 bg-black/30 p-5">
+    <section className="rounded-2xl border border-border bg-card p-5">
       <div className="flex items-center justify-between">
         <h2 className="font-display text-lg font-bold">Sitewide promo banner</h2>
         <span className="text-[10px] uppercase tracking-[0.22em] text-mist">
@@ -852,7 +852,7 @@ function BannerSection({ banners, onChanged }: { banners: any[]; onChanged: () =
         </Field>
         <Field label="Variant">
           <select
-            className="w-full rounded-md border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-pearl"
+            className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-pearl"
             value={form.variant}
             onChange={(e) => setForm({ ...form, variant: e.target.value })}
           >
@@ -1038,7 +1038,7 @@ function EvaluationsTable() {
         <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
         <select
-          className="rounded-md border border-emerald-900/40 bg-black/60 px-2 py-1 text-xs text-pearl"
+          className="rounded-md border border-border bg-card px-2 py-1 text-xs text-pearl"
           value={outcome}
           onChange={(e) => setOutcome(e.target.value as any)}
         >
@@ -1141,7 +1141,7 @@ function GiftStockWarning({
 
   if (!pinnedOOS && rotation.length > 0 && rotationInStock.length === rotation.length) {
     return (
-      <div className="md:col-span-2 rounded-lg border border-emerald-900/30 bg-emerald-900/10 p-3 text-[11px] text-emerald-200">
+      <div className="md:col-span-2 rounded-lg border border-border bg-emerald-900/10 p-3 text-[11px] text-muted-foreground">
         Rotation pool healthy · {rotationInStock.length} variants in stock.
       </div>
     );

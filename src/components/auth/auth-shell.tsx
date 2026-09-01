@@ -146,7 +146,7 @@ export function AuthShell({
           </Link>
         )}
 
-        <p className="mt-8 text-center text-[10px] font-semibold uppercase tracking-[0.3em] text-mist/70">
+        <p className="mt-8 text-center text-[10px] font-semibold uppercase tracking-[0.3em] text-mist">
           IMAN · LEADERSHIP · WORKRATE · IKHLAS · RESPECT
         </p>
       </motion.div>

@@ -55,14 +55,14 @@ function ShippingPage() {
     <div className="p-6 md:p-10">
       <div className="flex items-center gap-3">
         <Truck className="h-6 w-6 text-emerald-300" />
-        <h1 className="font-display text-3xl font-bold text-emerald-50">Shipping rates</h1>
+        <h1 className="font-display text-3xl font-bold text-foreground">Shipping rates</h1>
       </div>
-      <p className="mt-2 text-sm text-emerald-200/50">
+      <p className="mt-2 text-sm text-muted-foreground">
         Region rates apply to checkout totals. Use ISO code (MY, SG, ID…).
       </p>
 
-      <div className="mt-6 rounded-2xl border border-emerald-900/40 bg-black/40 p-5">
-        <h2 className="font-display text-sm uppercase tracking-widest text-emerald-200/80">
+      <div className="mt-6 rounded-2xl border border-border bg-card p-5">
+        <h2 className="font-display text-sm uppercase tracking-widest text-muted-foreground/80">
           Add / update rate
         </h2>
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-5">
@@ -70,26 +70,26 @@ function ShippingPage() {
             placeholder="Label (e.g. Standard)"
             value={draft.label ?? ""}
             onChange={(e) => setDraft({ ...draft, label: e.target.value })}
-            className="rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-emerald-50"
+            className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
           />
           <input
             placeholder="Region"
             value={draft.region}
             onChange={(e) => setDraft({ ...draft, region: e.target.value.toUpperCase() })}
-            className="rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-emerald-50"
+            className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
           />
           <input
             placeholder="Currency"
             value={draft.currency}
             onChange={(e) => setDraft({ ...draft, currency: e.target.value.toUpperCase() })}
-            className="rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-emerald-50"
+            className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
           />
           <input
             type="number"
             placeholder="Rate (cents)"
             value={draft.rate_cents}
             onChange={(e) => setDraft({ ...draft, rate_cents: Number(e.target.value) || 0 })}
-            className="rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-emerald-50"
+            className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
           />
           <input
             type="number"
@@ -101,12 +101,12 @@ function ShippingPage() {
                 free_above_cents: e.target.value === "" ? null : Number(e.target.value),
               })
             }
-            className="rounded-xl border border-emerald-900/40 bg-black/60 px-3 py-2 text-sm text-emerald-50"
+            className="rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground"
           />
           <button
             onClick={() => save.mutate(draft)}
             disabled={save.isPending}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500/20 px-4 py-2 text-sm font-medium text-emerald-50 ring-1 ring-emerald-400/40 hover:bg-emerald-500/30"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500/20 px-4 py-2 text-sm font-medium text-foreground ring-1 ring-emerald-400/40 hover:bg-emerald-500/30"
           >
             <Plus className="h-4 w-4" /> Save
           </button>
@@ -114,17 +114,17 @@ function ShippingPage() {
       </div>
 
       <div className="mt-6 space-y-2">
-        {isLoading && <p className="text-emerald-200/50">Loading…</p>}
+        {isLoading && <p className="text-muted-foreground">Loading…</p>}
         {(data ?? []).map((r: any) => (
           <div
             key={r.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-900/40 bg-black/40 p-4"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"
           >
-            <div className="flex flex-wrap items-center gap-4 text-sm text-emerald-100/80">
-              <span className="font-display tracking-widest text-emerald-200">
+            <div className="flex flex-wrap items-center gap-4 text-sm text-foreground/80">
+              <span className="font-display tracking-widest text-muted-foreground">
                 {r.label ?? r.region}
               </span>
-              <span className="text-emerald-200/50">{r.region}</span>
+              <span className="text-muted-foreground">{r.region}</span>
               <span>{r.currency}</span>
               <span>Rate {money(r.rate_cents)}</span>
               <span>Free above {r.free_above_cents == null ? "—" : money(r.free_above_cents)}</span>
@@ -141,7 +141,7 @@ function ShippingPage() {
                     label: r.label ?? null,
                   })
                 }
-                className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30"
+                className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30"
                 onDoubleClick={() =>
                   setDraft({
                     id: r.id,
@@ -165,7 +165,7 @@ function ShippingPage() {
             </div>
           </div>
         ))}
-        {data?.length === 0 && <p className="text-emerald-200/50">No shipping rates yet.</p>}
+        {data?.length === 0 && <p className="text-muted-foreground">No shipping rates yet.</p>}
       </div>
     </div>
   );

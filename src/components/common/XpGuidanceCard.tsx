@@ -181,7 +181,7 @@ export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
                     )}
                   >
                     <span className="inline-flex items-center gap-1.5">
-                      <Trophy className={cn("h-3 w-3", unlocked ? "text-gold" : "text-mist/60")} />
+                      <Trophy className={cn("h-3 w-3", unlocked ? "text-gold" : "text-mist")} />
                       Lv {r.level} · {r.label}
                     </span>
                     {unlocked ? (

@@ -322,10 +322,10 @@ function SecurityFindingsScreen() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300/60">
             ILWIR Admin
           </p>
-          <h1 className="mt-1 font-display text-3xl font-black text-emerald-50">
+          <h1 className="mt-1 font-display text-3xl font-black text-foreground">
             Security Register
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-emerald-100/60">
+          <p className="mt-1 max-w-2xl text-sm text-foreground/60">
             Manual security register — <strong>not</strong> an automated scanner. Paste findings
             from the external Supabase security tool or pen-tests, and mark them fixed as they're
             resolved. An empty list means <strong>nothing has been recorded</strong> — it is{" "}
@@ -465,39 +465,39 @@ function FindingDetailDialog({
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3 text-sm">
-              <div className="grid grid-cols-2 gap-2 text-xs text-emerald-100/70">
+              <div className="grid grid-cols-2 gap-2 text-xs text-foreground/70">
                 <div>
-                  Status: <span className="text-emerald-50">{finding.status}</span>
+                  Status: <span className="text-foreground">{finding.status}</span>
                 </div>
                 <div>
                   Added:{" "}
-                  <span className="text-emerald-50">
+                  <span className="text-foreground">
                     {new Date(finding.added_at).toLocaleString()}
                   </span>
                 </div>
                 <div>
                   Updated:{" "}
-                  <span className="text-emerald-50">
+                  <span className="text-foreground">
                     {new Date(finding.updated_at).toLocaleString()}
                   </span>
                 </div>
                 <div>
-                  ID: <span className="font-mono text-emerald-50">{finding.id}</span>
+                  ID: <span className="font-mono text-foreground">{finding.id}</span>
                 </div>
               </div>
               <div>
-                <div className="text-[11px] uppercase tracking-wider text-emerald-100/50">
+                <div className="text-[11px] uppercase tracking-wider text-foreground/50">
                   Description
                 </div>
-                <p className="mt-1 whitespace-pre-wrap text-emerald-50/90">
+                <p className="mt-1 whitespace-pre-wrap text-foreground/90">
                   {finding.description || "No description recorded."}
                 </p>
               </div>
               <div className="rounded-lg border border-emerald-500/10 bg-slate-900/40 p-3">
-                <div className="text-[11px] uppercase tracking-wider text-emerald-100/50">
+                <div className="text-[11px] uppercase tracking-wider text-foreground/50">
                   Remediation guidance
                 </div>
-                <ol className="mt-1 list-decimal space-y-1 pl-5 text-emerald-50/90">
+                <ol className="mt-1 list-decimal space-y-1 pl-5 text-foreground/90">
                   <li>Confirm the finding is still reproducible in the latest external scan.</li>
                   <li>Apply the fix (RLS policy, GRANT, edge function check, etc.).</li>
                   <li>
@@ -567,10 +567,10 @@ function Stat({
         ? "text-amber-300"
         : tone === "ok"
           ? "text-emerald-300"
-          : "text-emerald-50";
+          : "text-foreground";
   return (
     <div className="rounded-lg border border-emerald-500/10 bg-slate-900/40 p-3">
-      <div className="text-[11px] uppercase tracking-wider text-emerald-100/50">{label}</div>
+      <div className="text-[11px] uppercase tracking-wider text-foreground/50">{label}</div>
       <div className={`mt-1 text-2xl font-bold ${toneCls}`}>{value}</div>
     </div>
   );
@@ -656,8 +656,8 @@ function FindingsSection({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/10 bg-slate-900/40 p-2 text-xs text-emerald-100/70">
-          <span className="uppercase tracking-wider text-emerald-100/50">Sort</span>
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/10 bg-slate-900/40 p-2 text-xs text-foreground/70">
+          <span className="uppercase tracking-wider text-foreground/50">Sort</span>
           <Select value={sort} onValueChange={(v) => onSortChange(v as FindingSortKey)}>
             <SelectTrigger className="h-8 w-40">
               <SelectValue />
@@ -768,7 +768,7 @@ function FindingsSection({
         </div>
 
         {findings.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-emerald-500/20 bg-slate-900/30 p-6 text-center text-sm text-emerald-100/60">
+          <div className="rounded-lg border border-dashed border-emerald-500/20 bg-slate-900/30 p-6 text-center text-sm text-foreground/60">
             No findings tracked. When persisted findings exist, list them by{" "}
             <code>internal_id</code> above. Reports still export with full details when this list is
             empty.
@@ -785,13 +785,13 @@ function FindingsSection({
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge className={SEVERITY_TONE[f.severity]}>{f.severity}</Badge>
                       <Badge variant="outline">{f.status}</Badge>
-                      <span className="font-medium text-emerald-50">{f.title}</span>
+                      <span className="font-medium text-foreground">{f.title}</span>
                     </div>
-                    <div className="mt-1 font-mono text-[11px] text-emerald-100/60">
+                    <div className="mt-1 font-mono text-[11px] text-foreground/60">
                       {f.scanner_name} · {f.internal_id}
                     </div>
                     {f.description && (
-                      <p className="mt-1 text-sm text-emerald-100/70">{f.description}</p>
+                      <p className="mt-1 text-sm text-foreground/70">{f.description}</p>
                     )}
                   </div>
                   <div className="flex gap-1">
@@ -907,8 +907,8 @@ function LinterSection({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/10 bg-slate-900/40 p-2 text-xs text-emerald-100/70">
-          <span className="uppercase tracking-wider text-emerald-100/50">Sort</span>
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/10 bg-slate-900/40 p-2 text-xs text-foreground/70">
+          <span className="uppercase tracking-wider text-foreground/50">Sort</span>
           <Select value={sort} onValueChange={(v) => onSortChange(v as WarningSortKey)}>
             <SelectTrigger className="h-8 w-32">
               <SelectValue />
@@ -991,7 +991,7 @@ function LinterSection({
         </div>
 
         {warnings.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-emerald-500/20 bg-slate-900/30 p-6 text-center text-sm text-emerald-100/60">
+          <div className="rounded-lg border border-dashed border-emerald-500/20 bg-slate-900/30 p-6 text-center text-sm text-foreground/60">
             No linter warnings tracked.
           </div>
         ) : (
@@ -1006,10 +1006,10 @@ function LinterSection({
                     <Badge className="border-amber-500/30 bg-amber-500/15 text-amber-200">
                       {w.label}
                     </Badge>
-                    <span className="font-mono text-xs text-emerald-100/70">{w.target}</span>
+                    <span className="font-mono text-xs text-foreground/70">{w.target}</span>
                   </div>
-                  {w.note && <p className="mt-1 text-sm text-emerald-100/70">{w.note}</p>}
-                  <div className="mt-1 text-[11px] text-emerald-100/40">
+                  {w.note && <p className="mt-1 text-sm text-foreground/70">{w.note}</p>}
+                  <div className="mt-1 text-[11px] text-foreground/40">
                     {new Date(w.seen_at).toLocaleString()}
                   </div>
                 </div>

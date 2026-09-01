@@ -26,11 +26,11 @@ export function StaffLensBanner() {
     >
       <Shield className="h-3 w-3 shrink-0" aria-hidden />
       <span className="whitespace-nowrap">STAFF LENS</span>
-      <span className="hidden text-gold/60 sm:inline">·</span>
+      <span className="hidden text-gold sm:inline">·</span>
       <span className="hidden whitespace-nowrap sm:inline">
         {actionsToday} action{actionsToday === 1 ? "" : "s"} today
       </span>
-      <span className="text-gold/60">·</span>
+      <span className="text-gold">·</span>
       <span className="whitespace-nowrap underline-offset-2 hover:underline">open /admin</span>
     </Link>
   );

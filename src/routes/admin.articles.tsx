@@ -426,7 +426,7 @@ function ArticlesList() {
                       className={
                         "rounded px-2 py-0.5 text-xs capitalize " +
                         (a.status === "published"
-                          ? "bg-emerald-500/15 text-emerald-200"
+                          ? "bg-emerald-500/15 text-muted-foreground"
                           : a.status === "scheduled"
                             ? "bg-amber-500/15 text-amber-200"
                             : a.status === "archived"
@@ -504,7 +504,7 @@ function CreateFirstArticleDiagnostics({
             (failed
               ? "border-rose-500/40 bg-rose-500/10 text-rose-200"
               : diagnostic?.phase === "succeeded"
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                ? "border-emerald-500/40 bg-emerald-500/10 text-muted-foreground"
                 : "border-amber-500/40 bg-amber-500/10 text-amber-200")
           }
         >

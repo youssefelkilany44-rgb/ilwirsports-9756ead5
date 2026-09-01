@@ -86,8 +86,8 @@ function WebhookLogsPage() {
     <div className="mx-auto max-w-6xl space-y-8 p-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-emerald-50">Webhook & Audit Logs</h1>
-          <p className="text-sm text-emerald-100/60 flex items-center gap-2">
+          <h1 className="font-display text-2xl font-bold text-foreground">Webhook & Audit Logs</h1>
+          <p className="text-sm text-foreground/60 flex items-center gap-2">
             <RefreshCw className={`h-3 w-3 text-emerald-400 ${refreshing ? "animate-spin" : ""}`} />
             Auto-refreshing every 20s
           </p>
@@ -98,17 +98,17 @@ function WebhookLogsPage() {
             events.refetch();
             audits.refetch();
           }}
-          className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-xs text-emerald-200 hover:bg-emerald-600/30"
+          className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-xs text-muted-foreground hover:bg-emerald-600/30"
         >
           <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} /> Refresh now
         </button>
       </header>
 
-      <div className="flex flex-wrap gap-2 rounded-2xl border border-emerald-900/30 bg-black/30 p-3 text-xs">
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-border bg-card p-3 text-xs">
         <select
           value={provider}
           onChange={(e) => setProvider(e.target.value)}
-          className="rounded bg-black/40 px-2 py-1 text-emerald-100 border border-emerald-900/40"
+          className="rounded bg-card px-2 py-1 text-foreground border border-border"
         >
           <option value="all">All providers</option>
           <option value="hitpay">HitPay</option>
@@ -117,7 +117,7 @@ function WebhookLogsPage() {
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="rounded bg-black/40 px-2 py-1 text-emerald-100 border border-emerald-900/40"
+          className="rounded bg-card px-2 py-1 text-foreground border border-border"
         >
           <option value="all">All HMAC</option>
           <option value="valid">HMAC valid</option>
@@ -128,29 +128,29 @@ function WebhookLogsPage() {
           value={orderId}
           onChange={(e) => setOrderId(e.target.value)}
           placeholder="Filter by order id (substring)"
-          className="flex-1 min-w-[200px] rounded bg-black/40 px-2 py-1 text-emerald-100 border border-emerald-900/40"
+          className="flex-1 min-w-[200px] rounded bg-card px-2 py-1 text-foreground border border-border"
         />
         <button
           onClick={() => downloadCsv(`webhook-events-${Date.now()}.csv`, filteredEvents as any[])}
-          className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-emerald-200 hover:bg-emerald-600/30"
+          className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-muted-foreground hover:bg-emerald-600/30"
         >
           <Download className="h-3 w-3" /> Events CSV
         </button>
         <button
           onClick={() => downloadCsv(`payment-audits-${Date.now()}.csv`, filteredAudits as any[])}
-          className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-emerald-200 hover:bg-emerald-600/30"
+          className="inline-flex items-center gap-1 rounded bg-emerald-600/20 px-3 py-1 text-muted-foreground hover:bg-emerald-600/30"
         >
           <Download className="h-3 w-3" /> Audits CSV
         </button>
       </div>
 
       <section>
-        <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-emerald-100">
+        <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-foreground">
           <Webhook className="h-4 w-4" /> Webhook events ({filteredEvents.length})
         </h2>
-        <div className="overflow-x-auto rounded-2xl border border-emerald-900/30 bg-black/30">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full text-xs">
-            <thead className="text-left text-emerald-100/40">
+            <thead className="text-left text-foreground/40">
               <tr>
                 <th className="p-2">When</th>
                 <th className="p-2">Provider</th>
@@ -164,28 +164,28 @@ function WebhookLogsPage() {
             <tbody>
               {filteredEvents.map((e: any) => (
                 <tr key={e.id} className="border-t border-emerald-900/20 align-top">
-                  <td className="p-2 font-mono text-emerald-100/60">
+                  <td className="p-2 font-mono text-foreground/60">
                     {new Date(e.created_at).toLocaleTimeString()}
                   </td>
-                  <td className="p-2 text-emerald-100">{e.provider}</td>
-                  <td className="p-2 text-emerald-100">{e.event_type ?? "—"}</td>
+                  <td className="p-2 text-foreground">{e.provider}</td>
+                  <td className="p-2 text-foreground">{e.event_type ?? "—"}</td>
                   <td className="p-2">
                     {e.signature_valid === true ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                     ) : e.signature_valid === false ? (
                       <XCircle className="h-4 w-4 text-rose-400" />
                     ) : (
-                      <span className="text-emerald-100/40">—</span>
+                      <span className="text-foreground/40">—</span>
                     )}
                   </td>
-                  <td className="p-2 text-emerald-100">{e.http_status}</td>
-                  <td className="p-2 font-mono text-emerald-100/70">
+                  <td className="p-2 text-foreground">{e.http_status}</td>
+                  <td className="p-2 font-mono text-foreground/70">
                     {e.order_id ? e.order_id.slice(0, 8) : "—"}
                   </td>
                   <td className="p-2">
                     <details>
                       <summary className="cursor-pointer text-emerald-300">view</summary>
-                      <pre className="mt-2 max-w-md overflow-x-auto rounded bg-black/60 p-2 text-emerald-100/80">
+                      <pre className="mt-2 max-w-md overflow-x-auto rounded bg-card p-2 text-foreground/80">
                         {JSON.stringify(e.payload, null, 2)}
                       </pre>
                       {e.error ? <p className="mt-1 text-rose-300">Error: {e.error}</p> : null}
@@ -195,7 +195,7 @@ function WebhookLogsPage() {
               ))}
               {filteredEvents.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-6 text-center text-emerald-100/40">
+                  <td colSpan={7} className="p-6 text-center text-foreground/40">
                     No events match these filters.
                   </td>
                 </tr>
@@ -206,12 +206,12 @@ function WebhookLogsPage() {
       </section>
 
       <section>
-        <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-emerald-100">
+        <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-foreground">
           <ScrollText className="h-4 w-4" /> Payment status transitions ({filteredAudits.length})
         </h2>
-        <div className="overflow-x-auto rounded-2xl border border-emerald-900/30 bg-black/30">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
           <table className="w-full text-xs">
-            <thead className="text-left text-emerald-100/40">
+            <thead className="text-left text-foreground/40">
               <tr>
                 <th className="p-2">When</th>
                 <th className="p-2">Action</th>
@@ -225,24 +225,24 @@ function WebhookLogsPage() {
             <tbody>
               {filteredAudits.map((a: any) => (
                 <tr key={a.id} className="border-t border-emerald-900/20">
-                  <td className="p-2 font-mono text-emerald-100/60">
+                  <td className="p-2 font-mono text-foreground/60">
                     {new Date(a.created_at).toLocaleTimeString()}
                   </td>
-                  <td className="p-2 text-emerald-100">{a.action}</td>
-                  <td className="p-2 text-emerald-100/70">{a.previous_status ?? "—"}</td>
-                  <td className="p-2 text-emerald-100">{a.new_status ?? "—"}</td>
-                  <td className="p-2 font-mono text-emerald-100/60">
+                  <td className="p-2 text-foreground">{a.action}</td>
+                  <td className="p-2 text-foreground/70">{a.previous_status ?? "—"}</td>
+                  <td className="p-2 text-foreground">{a.new_status ?? "—"}</td>
+                  <td className="p-2 font-mono text-foreground/60">
                     {a.payment_id ? a.payment_id.slice(0, 8) : "—"}
                   </td>
-                  <td className="p-2 font-mono text-emerald-100/60">
+                  <td className="p-2 font-mono text-foreground/60">
                     {a.actor_id ? a.actor_id.slice(0, 8) : "system"}
                   </td>
-                  <td className="p-2 text-emerald-100/70">{a.reason ?? ""}</td>
+                  <td className="p-2 text-foreground/70">{a.reason ?? ""}</td>
                 </tr>
               ))}
               {filteredAudits.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-6 text-center text-emerald-100/40">
+                  <td colSpan={7} className="p-6 text-center text-foreground/40">
                     No status transitions match.
                   </td>
                 </tr>

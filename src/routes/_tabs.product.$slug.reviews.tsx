@@ -185,7 +185,7 @@ function ReviewsPage() {
                 <Star
                   key={n}
                   className={`h-5 w-5 ${
-                    n <= Math.round(avg) ? "fill-amber-300 text-amber-300" : "text-mist/40"
+                    n <= Math.round(avg) ? "fill-amber-300 text-amber-300" : "text-mist"
                   }`}
                 />
               ))}

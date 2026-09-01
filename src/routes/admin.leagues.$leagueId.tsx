@@ -56,7 +56,7 @@ function AdminLeagueDetail() {
     onError: (e: any) => toast.error(e?.message ?? "Archive failed"),
   });
 
-  if (isLoading) return <div className="p-6 text-emerald-100/60">Loading…</div>;
+  if (isLoading) return <div className="p-6 text-foreground/60">Loading…</div>;
   if (!data?.league) return <div className="p-6 text-rose-200">League not found</div>;
 
   const L = data.league;
@@ -65,22 +65,22 @@ function AdminLeagueDetail() {
       <div className="flex items-center justify-between">
         <Link
           to="/admin/leagues"
-          className="inline-flex items-center gap-1 text-xs text-emerald-300 hover:text-emerald-200"
+          className="inline-flex items-center gap-1 text-xs text-emerald-300 hover:text-muted-foreground"
         >
           <ArrowLeft className="h-3 w-3" /> All leagues
         </Link>
         <button
           onClick={() => refetch()}
           disabled={isFetching}
-          className="inline-flex items-center gap-2 rounded-md border border-emerald-500/20 px-3 py-1.5 text-xs text-emerald-100 hover:border-emerald-400/40"
+          className="inline-flex items-center gap-2 rounded-md border border-emerald-500/20 px-3 py-1.5 text-xs text-foreground hover:border-emerald-400/40"
         >
           <RefreshCw className={`h-3 w-3 ${isFetching ? "animate-spin" : ""}`} /> Refresh
         </button>
       </div>
 
       <header>
-        <h1 className="font-display text-3xl font-black text-emerald-50">{L.name}</h1>
-        <p className="mt-1 text-xs text-emerald-100/50">
+        <h1 className="font-display text-3xl font-black text-foreground">{L.name}</h1>
+        <p className="mt-1 text-xs text-foreground/50">
           {L.sport} · {leagueFormatLabel(L.format)} · {L.status} · {L.city || "—"}{" "}
           {L.region ? `· ${L.region}` : ""}
         </p>
@@ -90,7 +90,7 @@ function AdminLeagueDetail() {
 
       <section className="rounded-2xl border border-emerald-500/15 bg-card p-5">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold text-emerald-50">Seasons</h2>
+          <h2 className="font-display text-lg font-bold text-foreground">Seasons</h2>
           <button
             onClick={() => setShowCreateSeason(true)}
             className="inline-flex items-center gap-2 rounded-md bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-400"
@@ -102,7 +102,7 @@ function AdminLeagueDetail() {
 
         <div className="mt-4 space-y-3">
           {data.seasons.length === 0 && (
-            <p className="text-sm text-emerald-100/50">No seasons yet.</p>
+            <p className="text-sm text-foreground/50">No seasons yet.</p>
           )}
           {data.seasons.map((s: any) => (
             <SeasonRow
@@ -116,15 +116,15 @@ function AdminLeagueDetail() {
       </section>
 
       <section className="rounded-2xl border border-emerald-500/15 bg-card p-5">
-        <h2 className="font-display text-lg font-bold text-emerald-50">Divisions</h2>
+        <h2 className="font-display text-lg font-bold text-foreground">Divisions</h2>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {data.divisions.map((d: any) => (
             <li
               key={d.id}
-              className="rounded-md border border-emerald-500/15 px-3 py-2 text-sm text-emerald-100"
+              className="rounded-md border border-emerald-500/15 px-3 py-2 text-sm text-foreground"
             >
-              <span className="font-semibold text-emerald-50">{d.code}</span> · {d.name}
-              <span className="ml-2 text-xs text-emerald-200/40">
+              <span className="font-semibold text-foreground">{d.code}</span> · {d.name}
+              <span className="ml-2 text-xs text-muted-foreground">
                 {d.min_rating ?? "—"}–{d.max_rating ?? "∞"}
               </span>
             </li>
@@ -236,13 +236,13 @@ function SeasonRow({ season, onChanged, leagueId }: { season: any; onChanged: ()
     <div className="rounded-lg border border-emerald-500/15 bg-card/60 p-4">
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_1fr]">
         <label className="block">
-          <span className="mb-1 block text-[10px] uppercase tracking-wider text-emerald-200/60">
+          <span className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
             Name
           </span>
           <input value={name} onChange={(e) => setName(e.target.value)} className={inp} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[10px] uppercase tracking-wider text-emerald-200/60">
+          <span className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
             Entry fee (RM) {isActive && <span className="text-rose-300">· locked</span>}
           </span>
           <input
@@ -256,7 +256,7 @@ function SeasonRow({ season, onChanged, leagueId }: { season: any; onChanged: ()
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[10px] uppercase tracking-wider text-emerald-200/60">
+          <span className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
             Max players
           </span>
           <input
@@ -267,7 +267,7 @@ function SeasonRow({ season, onChanged, leagueId }: { season: any; onChanged: ()
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-[10px] uppercase tracking-wider text-emerald-200/60">
+          <span className="mb-1 block text-[10px] uppercase tracking-wider text-muted-foreground">
             Status
           </span>
           <select value={status} onChange={(e) => setStatus(e.target.value)} className={inp}>
@@ -287,7 +287,7 @@ function SeasonRow({ season, onChanged, leagueId }: { season: any; onChanged: ()
         />
       )}
       <div className="mt-3 flex items-center justify-between">
-        <div className="text-[11px] text-emerald-200/40">
+        <div className="text-[11px] text-muted-foreground">
           {season.playerCount} players · {season.starts_at?.slice(0, 10) ?? "—"} →{" "}
           {season.ends_at?.slice(0, 10) ?? "—"}
         </div>
@@ -405,12 +405,12 @@ function SeasonCloseReadiness({
           ) : (
             <CircleAlert className="size-3.5 shrink-0 text-amber-300" aria-hidden />
           )}
-          <span className={r.ok ? "text-emerald-200/60" : "text-amber-100"}>{r.label}</span>
-          {r.hint ? <span className="text-emerald-200/50">{r.hint}</span> : null}
+          <span className={r.ok ? "text-muted-foreground" : "text-amber-100"}>{r.label}</span>
+          {r.hint ? <span className="text-muted-foreground">{r.hint}</span> : null}
         </li>
       ))}
       {!readiness.isReady && (
-        <li className="text-[10px] text-emerald-200/40">
+        <li className="text-[10px] text-muted-foreground">
           Closing now is allowed but audited as an override.
         </li>
     )}
@@ -459,14 +459,14 @@ function CreateSeasonSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4"
       onClick={onClose}
     >
       <div
         className="w-full max-w-lg rounded-2xl border border-emerald-500/20 bg-card/60 p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="font-display text-xl font-bold text-emerald-50">New season</h2>
+        <h2 className="font-display text-xl font-bold text-foreground">New season</h2>
         <div className="mt-5 space-y-4">
           <Field label="Season name">
             <input
@@ -524,7 +524,7 @@ function CreateSeasonSheet({
         <div className="mt-6 flex justify-end gap-2">
           <button
             onClick={onClose}
-            className="rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-emerald-100"
+            className="rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-foreground"
           >
             Cancel
           </button>
@@ -542,11 +542,11 @@ function CreateSeasonSheet({
 }
 
 const inp =
-  "w-full rounded-md border border-emerald-500/20 bg-card px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-400/60";
+  "w-full rounded-md border border-emerald-500/20 bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-emerald-400/60";
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] uppercase tracking-wider text-emerald-200/60">
+      <span className="mb-1 block text-[11px] uppercase tracking-wider text-muted-foreground">
         {label}
       </span>
       {children}

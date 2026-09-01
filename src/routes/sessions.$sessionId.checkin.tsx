@@ -79,7 +79,7 @@ function CheckinPage() {
                 <div className="mx-auto mt-6 h-11 w-full rounded-full bg-muted/60" />
               </div>
             </div>
-            <p className="mt-4 text-center text-xs text-mist/70">Verifying your QR…</p>
+            <p className="mt-4 text-center text-xs text-mist">Verifying your QR…</p>
           </div>
         )}
 

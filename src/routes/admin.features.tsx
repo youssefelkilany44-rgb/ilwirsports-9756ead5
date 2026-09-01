@@ -226,7 +226,7 @@ function AdminFeaturesPage() {
 
   if (loading || !draft) {
     return (
-      <div className="grid min-h-[60vh] place-items-center text-emerald-200/60">
+      <div className="grid min-h-[60vh] place-items-center text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin" />
       </div>
     );
@@ -241,19 +241,19 @@ function AdminFeaturesPage() {
         <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-emerald-300/60">
           Operations
         </p>
-        <h1 className="mt-2 font-display text-3xl font-bold text-emerald-50">Feature Control</h1>
-        <p className="mt-2 max-w-2xl text-sm text-emerald-200/60">
+        <h1 className="mt-2 font-display text-3xl font-bold text-foreground">Feature Control</h1>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
           Globally enable or disable major modules. Disabled modules vanish from the bottom nav and
           their pages render a premium maintenance screen — backend data is preserved.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-900/40 bg-black/40 px-3 py-1 text-[11px] text-emerald-200/70">
+          <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-[11px] text-muted-foreground">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             {enabledCount} of {FEATURE_KEYS.length} modules live
           </div>
           <button
             onClick={() => bulkSet(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-200 hover:bg-emerald-500/20"
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground hover:bg-emerald-500/20"
           >
             <Power className="h-3 w-3" /> Enable all
           </button>
@@ -277,7 +277,7 @@ function AdminFeaturesPage() {
             <article
               key={k}
               className={cn(
-                "group relative overflow-hidden rounded-2xl border bg-black/40 p-5 backdrop-blur-xl transition-all",
+                "group relative overflow-hidden rounded-2xl border bg-card p-5 backdrop-blur-xl transition-all",
                 f.enabled
                   ? "border-emerald-500/20 shadow-[0_8px_30px_-12px_rgba(16,185,129,0.25)]"
                   : "border-rose-500/20 shadow-[0_8px_30px_-12px_rgba(244,63,94,0.2)]",
@@ -289,15 +289,15 @@ function AdminFeaturesPage() {
                     className={cn(
                       "grid h-10 w-10 place-items-center rounded-xl ring-1",
                       f.enabled
-                        ? "bg-emerald-500/10 text-emerald-200 ring-emerald-400/30"
+                        ? "bg-emerald-500/10 text-muted-foreground ring-emerald-400/30"
                         : "bg-rose-500/10 text-rose-200 ring-rose-400/30",
                     )}
                   >
                     <Icon className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="font-display text-base font-bold text-emerald-50">{m.label}</h3>
-                    <p className="text-xs text-emerald-200/50">{m.desc}</p>
+                    <h3 className="font-display text-base font-bold text-foreground">{m.label}</h3>
+                    <p className="text-xs text-muted-foreground">{m.desc}</p>
                   </div>
                 </div>
                 <Switch
@@ -309,7 +309,7 @@ function AdminFeaturesPage() {
 
               <div className="mt-4 grid gap-3">
                 <div>
-                  <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/40">
+                  <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                     Status when disabled
                   </label>
                   <div className="mt-1.5 grid grid-cols-2 gap-2">
@@ -323,8 +323,8 @@ function AdminFeaturesPage() {
                           className={cn(
                             "flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors",
                             active
-                              ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
-                              : "border-emerald-900/40 bg-black/40 text-emerald-200/60 hover:bg-emerald-500/5",
+                              ? "border-emerald-400/50 bg-emerald-500/15 text-foreground"
+                              : "border-border bg-card text-muted-foreground hover:bg-emerald-500/5",
                           )}
                         >
                           <SI className="h-3.5 w-3.5" />
@@ -336,19 +336,19 @@ function AdminFeaturesPage() {
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/40">
+                  <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                     Headline
                   </label>
                   <Input
                     value={f.title ?? ""}
                     onChange={(e) => update(k, { title: e.target.value })}
                     placeholder="e.g. Something special is on the way"
-                    className="mt-1.5 border-emerald-900/40 bg-black/40 text-emerald-50 placeholder:text-emerald-200/30"
+                    className="mt-1.5 border-border bg-card text-foreground placeholder:text-muted-foreground"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-200/40">
+                  <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                     Message
                   </label>
                   <Textarea
@@ -356,7 +356,7 @@ function AdminFeaturesPage() {
                     onChange={(e) => update(k, { message: e.target.value })}
                     placeholder="Shown to users on the disabled page."
                     rows={3}
-                    className="mt-1.5 border-emerald-900/40 bg-black/40 text-emerald-50 placeholder:text-emerald-200/30"
+                    className="mt-1.5 border-border bg-card text-foreground placeholder:text-muted-foreground"
                   />
                 </div>
 
@@ -372,12 +372,12 @@ function AdminFeaturesPage() {
                       {f.enabled ? "Live" : "Hidden"}
                     </span>
                     {justSaved && (
-                      <span className="inline-flex animate-in fade-in items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-200">
+                      <span className="inline-flex animate-in fade-in items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                         <CheckCircle2 className="h-3 w-3" /> Saved · live
                       </span>
                     )}
                     {isSaving && !justSaved && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-200/60">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                         <Loader2 className="h-3 w-3 animate-spin" /> Saving…
                       </span>
                     )}
@@ -405,19 +405,19 @@ function AdminFeaturesPage() {
         <header className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <History className="h-4 w-4 text-emerald-300/70" />
-            <h2 className="font-display text-lg font-bold text-emerald-50">Change history</h2>
+            <h2 className="font-display text-lg font-bold text-foreground">Change history</h2>
           </div>
-          <span className="text-[11px] uppercase tracking-[0.18em] text-emerald-200/40">
+          <span className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
             {history.length} {history.length === 1 ? "entry" : "entries"}
           </span>
         </header>
 
         {history.length === 0 ? (
-          <p className="rounded-2xl border border-emerald-900/40 bg-black/30 p-6 text-center text-xs text-emerald-200/50">
+          <p className="rounded-2xl border border-border bg-card p-6 text-center text-xs text-muted-foreground">
             No changes yet. Toggles and edits will appear here.
           </p>
         ) : (
-          <ul className="overflow-hidden rounded-2xl border border-emerald-900/40 bg-black/30 backdrop-blur-xl">
+          <ul className="overflow-hidden rounded-2xl border border-border bg-card backdrop-blur-xl">
             {history.map((row, i) => {
               const meta = META[row.feature_key as FeatureKey];
               const Icon = meta?.Icon ?? Pencil;
@@ -441,16 +441,16 @@ function AdminFeaturesPage() {
                   key={row.id}
                   className={cn(
                     "flex items-center gap-3 px-4 py-3 text-sm",
-                    i > 0 && "border-t border-emerald-900/30",
+                    i > 0 && "border-t border-border",
                   )}
                 >
-                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/5 text-emerald-200/80 ring-1 ring-emerald-900/40">
+                  <div className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/5 text-muted-foreground/80 ring-1 ring-emerald-900/40">
                     <Icon className="h-4 w-4" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-emerald-50">
+                    <p className="truncate text-foreground">
                       <span className="font-semibold">{meta?.label ?? row.feature_key}</span>
-                      <span className="mx-1.5 text-emerald-200/40">·</span>
+                      <span className="mx-1.5 text-muted-foreground">·</span>
                       <span
                         className={cn(
                           "font-semibold uppercase tracking-[0.12em] text-[11px]",
@@ -460,7 +460,7 @@ function AdminFeaturesPage() {
                         {row.action}
                       </span>
                     </p>
-                    <p className="truncate text-[11px] text-emerald-200/50">
+                    <p className="truncate text-[11px] text-muted-foreground">
                       {row.changed_by_email ?? "system"} · {when.toLocaleString()}
                     </p>
                   </div>
@@ -476,7 +476,7 @@ function AdminFeaturesPage() {
             <button
               onClick={() => loadMoreHistory(false)}
               disabled={historyLoading}
-              className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground hover:bg-emerald-500/20 disabled:opacity-50"
             >
               {historyLoading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

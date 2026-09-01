@@ -37,19 +37,19 @@ function Page() {
     <div className="p-6 md:p-10 space-y-8">
       <header>
         <p className="text-[11px] uppercase tracking-[0.2em] text-emerald-300/60">Diagnostics</p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-emerald-50 md:text-3xl">
+        <h1 className="mt-1 font-display text-2xl font-bold text-foreground md:text-3xl">
           Onboarding & Data API
         </h1>
-        <p className="mt-1 text-sm text-emerald-200/50">
+        <p className="mt-1 text-sm text-muted-foreground">
           Explains <em>why</em> a user might be redirected to <code>/onboarding</code>, and verifies
           that required tables are reachable through the Data API.
         </p>
       </header>
 
       {/* Onboarding probe */}
-      <section className="rounded-2xl border border-emerald-900/40 bg-black/40 p-6">
-        <h2 className="font-display text-lg font-bold text-emerald-50">Probe a user</h2>
-        <p className="mt-1 text-xs text-emerald-200/50">
+      <section className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="font-display text-lg font-bold text-foreground">Probe a user</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
           Leave empty to probe yourself, or paste any user UUID.
         </p>
         <div className="mt-4 flex gap-2">
@@ -57,7 +57,7 @@ function Page() {
             placeholder="user UUID (optional)"
             value={userId}
             onChange={(e) => setUserId(e.target.value.trim())}
-            className="bg-black/40 border-emerald-900/40 text-emerald-50"
+            className="bg-card border-border text-foreground"
           />
           <Button
             onClick={() => probe.mutate(userId)}
@@ -92,11 +92,11 @@ function Page() {
             {probe.data.error && (
               <Row label="Error" value={JSON.stringify(probe.data.error)} tone="bad" mono />
             )}
-            <div className="rounded-lg border border-emerald-900/30 bg-emerald-500/[0.04] p-3 text-emerald-100/80">
+            <div className="rounded-lg border border-border bg-emerald-500/[0.04] p-3 text-foreground/80">
               {probe.data.diagnosis}
             </div>
             {probe.data.row && (
-              <pre className="overflow-auto rounded-lg border border-emerald-900/30 bg-black/60 p-3 text-[11px] text-emerald-100/70">
+              <pre className="overflow-auto rounded-lg border border-border bg-card p-3 text-[11px] text-foreground/70">
                 {JSON.stringify(probe.data.row, null, 2)}
               </pre>
             )}
@@ -110,11 +110,11 @@ function Page() {
       </section>
 
       {/* Grants verification */}
-      <section className="rounded-2xl border border-emerald-900/40 bg-black/40 p-6">
+      <section className="rounded-2xl border border-border bg-card p-6">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-display text-lg font-bold text-emerald-50">Data API GRANTs</h2>
-            <p className="mt-1 text-xs text-emerald-200/50">
+            <h2 className="font-display text-lg font-bold text-foreground">Data API GRANTs</h2>
+            <p className="mt-1 text-xs text-muted-foreground">
               Required grants for tables the app relies on. If a row is red, the related feature
               will silently fail in the browser.
             </p>
@@ -123,19 +123,19 @@ function Page() {
             variant="outline"
             onClick={() => grants.refetch()}
             disabled={grants.isFetching}
-            className="border-emerald-900/40 bg-black/30 text-emerald-100"
+            className="border-border bg-card text-foreground"
           >
             <RefreshCw className={`mr-2 h-3.5 w-3.5 ${grants.isFetching ? "animate-spin" : ""}`} />
             Recheck
           </Button>
         </div>
 
-        {grants.isLoading && <p className="mt-4 text-xs text-emerald-200/40">Checking…</p>}
+        {grants.isLoading && <p className="mt-4 text-xs text-muted-foreground">Checking…</p>}
         {grants.data && (
           <>
             <div className="mt-4">
               {grants.data.all_ok ? (
-                <p className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
+                <p className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs text-muted-foreground">
                   <CheckCircle2 className="h-3.5 w-3.5" /> All required grants present
                 </p>
               ) : (
@@ -146,9 +146,9 @@ function Page() {
               )}
             </div>
 
-            <div className="mt-4 overflow-hidden rounded-lg border border-emerald-900/30">
+            <div className="mt-4 overflow-hidden rounded-lg border border-border">
               <table className="w-full text-sm">
-                <thead className="bg-emerald-500/5 text-[11px] uppercase tracking-wider text-emerald-200/50">
+                <thead className="bg-emerald-500/5 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-left">Table</th>
                     <th className="px-3 py-2 text-left">authenticated</th>
@@ -160,7 +160,7 @@ function Page() {
                 <tbody>
                   {grants.data.tables.map((t) => (
                     <tr key={t.table} className="border-t border-emerald-900/20 align-top">
-                      <td className="px-3 py-2 font-mono text-emerald-100">{t.table}</td>
+                      <td className="px-3 py-2 font-mono text-foreground">{t.table}</td>
                       <td className="px-3 py-2 text-[12px]">
                         <GrantCell
                           required={t.required.authenticated}
@@ -228,10 +228,10 @@ function Row({
         ? "text-rose-300"
         : tone === "warn"
           ? "text-amber-300"
-          : "text-emerald-100";
+          : "text-foreground";
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-emerald-900/20 pb-2">
-      <span className="text-xs uppercase tracking-wider text-emerald-200/40">{label}</span>
+      <span className="text-xs uppercase tracking-wider text-muted-foreground">{label}</span>
       <span className={`${color} ${mono ? "font-mono text-[12px]" : ""} text-right break-all`}>
         {value}
       </span>
@@ -249,12 +249,12 @@ function GrantCell({
   missing?: string[];
 }) {
   if (required.length === 0) {
-    return <span className="text-emerald-200/30">— not required —</span>;
+    return <span className="text-muted-foreground">— not required —</span>;
   }
   return (
     <div className="space-y-1">
-      <div className="text-emerald-100/80">
-        {granted.length ? granted.join(", ") : <span className="text-emerald-200/30">none</span>}
+      <div className="text-foreground/80">
+        {granted.length ? granted.join(", ") : <span className="text-muted-foreground">none</span>}
       </div>
       {missing && missing.length > 0 && (
         <div className="text-rose-300">missing: {missing.join(", ")}</div>

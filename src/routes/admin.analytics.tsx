@@ -281,7 +281,7 @@ function AdminAnalyticsPage() {
   }
   if (!funnel) {
     return (
-      <div className="flex items-center gap-2 p-6 text-emerald-200/60">
+      <div className="flex items-center gap-2 p-6 text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" /> Loading analytics…
       </div>
     );
@@ -411,12 +411,12 @@ function AdminAnalyticsPage() {
       <div
         role="status"
         aria-live="polite"
-        className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.04] px-3 py-2 text-[11px] text-emerald-100"
+        className="inline-flex max-w-full flex-wrap items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.04] px-3 py-2 text-[11px] text-foreground"
       >
-        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-medium uppercase tracking-widest text-[10px] text-emerald-100">
+        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-medium uppercase tracking-widest text-[10px] text-foreground">
           Manifest locked
         </span>
-        <span className="text-emerald-200/80">
+        <span className="text-muted-foreground/80">
           Onboarding flow: <b>{ONBOARDING_TOTAL_STEPS} steps</b> · Manifest version:{" "}
           <b>{ONBOARDING_VERSION}</b>
         </span>
@@ -427,36 +427,36 @@ function AdminAnalyticsPage() {
 
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-bold text-emerald-50">Onboarding Funnel</h1>
-          <p className="mt-1 text-sm text-emerald-200/50">
+          <h1 className="font-display text-2xl font-bold text-foreground">Onboarding Funnel</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             Step-by-step drop-off and sport selection analysis.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-muted-foreground">
             From
             <input
               type="date"
               value={filterFrom}
               onChange={(e) => setFilterFrom(e.target.value)}
-              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+              className="mt-1 rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
             />
           </label>
-          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-muted-foreground">
             To
             <input
               type="date"
               value={filterTo}
               onChange={(e) => setFilterTo(e.target.value)}
-              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+              className="mt-1 rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
             />
           </label>
-          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-muted-foreground">
             Step
             <select
               value={filterStep}
               onChange={(e) => setFilterStep(e.target.value)}
-              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+              className="mt-1 rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
             >
               <option value="all">All</option>
               {ONBOARDING_STEPS.map((s) => (
@@ -466,12 +466,12 @@ function AdminAnalyticsPage() {
               ))}
             </select>
           </label>
-          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-muted-foreground">
             Sport
             <select
               value={filterSport}
               onChange={(e) => setFilterSport(e.target.value)}
-              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50"
+              className="mt-1 rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
             >
               <option value="all">All sports</option>
               {funnel.allSports.map((s) => (
@@ -483,19 +483,19 @@ function AdminAnalyticsPage() {
           </label>
           <button
             onClick={exportEvents}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-card"
           >
             <Download className="h-3.5 w-3.5" /> Events CSV
           </button>
           <button
             onClick={exportFunnel}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-card"
           >
             <Download className="h-3.5 w-3.5" /> Funnel CSV
           </button>
           <button
             onClick={exportDropoff}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-card"
           >
             <Download className="h-3.5 w-3.5" /> Drop-off CSV
           </button>
@@ -505,12 +505,12 @@ function AdminAnalyticsPage() {
       <div
         role="status"
         aria-live="polite"
-        className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.04] px-3 py-2 text-[11px] text-emerald-100"
+        className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.04] px-3 py-2 text-[11px] text-foreground"
       >
-        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-medium uppercase tracking-widest text-[10px] text-emerald-100">
+        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 font-medium uppercase tracking-widest text-[10px] text-foreground">
           Range in sync
         </span>
-        <span className="text-emerald-200/80">
+        <span className="text-muted-foreground/80">
           On-screen funnel + all CSV exports use <b>{filterFrom || "—"}</b> →{" "}
           <b>{filterTo || "—"}</b>
           {filterSport !== "all" && (
@@ -589,19 +589,19 @@ function AdminAnalyticsPage() {
 
           <section>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+              <h2 className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
                 Per-step unique users{" "}
                 {filterSport !== "all" && (
-                  <span className="ml-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] normal-case tracking-normal text-emerald-100">
+                  <span className="ml-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] normal-case tracking-normal text-foreground">
                     sport: {filterSport}
                   </span>
                 )}
               </h2>
-              <span className="text-[10px] text-emerald-200/50">
+              <span className="text-[10px] text-muted-foreground">
                 Same date range as CSV exports
               </span>
             </div>
-            <div className="mb-6 flex h-32 items-end gap-2 rounded-xl border border-emerald-900/40 bg-black/30 p-3">
+            <div className="mb-6 flex h-32 items-end gap-2 rounded-xl border border-border bg-card p-3">
               {funnel.steps.map((s) => {
                 const max = Math.max(1, ...funnel.steps.map((x) => x.count));
                 const h = (s.count / max) * 100;
@@ -614,15 +614,15 @@ function AdminAnalyticsPage() {
                         title={`${s.label}: ${s.count} users`}
                       />
                     </div>
-                    <div className="text-[9px] text-emerald-100">{s.count}</div>
-                    <div className="w-full truncate text-center text-[9px] uppercase tracking-widest text-emerald-200/50">
+                    <div className="text-[9px] text-foreground">{s.count}</div>
+                    <div className="w-full truncate text-center text-[9px] uppercase tracking-widest text-muted-foreground">
                       {s.step + 1}
                     </div>
                   </div>
                 );
               })}
             </div>
-            <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">Funnel</h2>
+            <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-muted-foreground">Funnel</h2>
 
             <div className="space-y-2">
               {funnel.steps.map((s, i) => {
@@ -633,13 +633,13 @@ function AdminAnalyticsPage() {
                 return (
                   <div
                     key={s.step}
-                    className="rounded-xl border border-emerald-900/40 bg-black/30 p-3"
+                    className="rounded-xl border border-border bg-card p-3"
                   >
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-emerald-50">
+                      <span className="text-foreground">
                         Step {s.step + 1} · {s.label}
                       </span>
-                      <span className="text-emerald-200/70">
+                      <span className="text-muted-foreground">
                         {s.count} users
                         {i > 0 && drop > 0 && (
                           <span className="ml-2 text-rose-300/80">
@@ -672,12 +672,12 @@ function AdminAnalyticsPage() {
           </section>
 
           <section>
-            <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+            <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-muted-foreground">
               Drop-off by Sport Selection
             </h2>
-            <div className="overflow-hidden rounded-xl border border-emerald-900/40 bg-black/30">
+            <div className="overflow-hidden rounded-xl border border-border bg-card">
               <table className="w-full text-sm">
-                <thead className="bg-emerald-950/40 text-emerald-200/60">
+                <thead className="bg-card text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-left font-medium">Sport</th>
                     <th className="px-3 py-2 text-right font-medium">Picks</th>
@@ -689,17 +689,17 @@ function AdminAnalyticsPage() {
                 <tbody>
                   {sportRows.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="px-3 py-6 text-center text-emerald-200/40">
+                      <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
                         No sport selections recorded yet.
                       </td>
                     </tr>
                   )}
                   {sportRows.map((r) => (
-                    <tr key={r.sport} className="border-t border-emerald-900/30">
-                      <td className="px-3 py-2 text-emerald-50">{r.sport}</td>
-                      <td className="px-3 py-2 text-right text-emerald-100">{r.picks}</td>
+                    <tr key={r.sport} className="border-t border-border">
+                      <td className="px-3 py-2 text-foreground">{r.sport}</td>
+                      <td className="px-3 py-2 text-right text-foreground">{r.picks}</td>
                       <td className="px-3 py-2 text-right text-rose-300/80">{r.dropped}</td>
-                      <td className="px-3 py-2 text-right text-emerald-200/70">
+                      <td className="px-3 py-2 text-right text-muted-foreground">
                         {Math.round(r.dropRate * 100)}%
                       </td>
                       <td className="px-3 py-2">
@@ -728,11 +728,11 @@ function AdminAnalyticsPage() {
 
 function Stat({ icon: Icon, label, value }: { icon: any; label: string; value: string | number }) {
   return (
-    <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
-      <div className="flex items-center gap-2 text-emerald-200/60 text-xs uppercase tracking-[0.18em]">
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center gap-2 text-muted-foreground text-xs uppercase tracking-[0.18em]">
         <Icon className="h-3.5 w-3.5" /> {label}
       </div>
-      <div className="mt-2 font-display text-2xl text-emerald-50">{value}</div>
+      <div className="mt-2 font-display text-2xl text-foreground">{value}</div>
     </div>
   );
 }
@@ -746,13 +746,13 @@ function DebugOverlayToggle() {
     setOn(next);
   };
   return (
-    <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
+    <section className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-sm font-semibold text-emerald-50">
+          <h2 className="font-display text-sm font-semibold text-foreground">
             Analytics debug overlay
           </h2>
-          <p className="mt-1 text-xs text-emerald-200/60">
+          <p className="mt-1 text-xs text-muted-foreground">
             Show a floating panel of recent analytics events on every page. Stored locally in this
             browser only.
           </p>
@@ -765,7 +765,7 @@ function DebugOverlayToggle() {
             "inline-flex h-7 w-12 items-center rounded-full border transition " +
             (on
               ? "border-emerald-500 bg-emerald-500/30 justify-end"
-              : "border-emerald-900/60 bg-black/40 justify-start")
+              : "border-emerald-900/60 bg-card justify-start")
           }
         >
           <span className="mx-0.5 h-6 w-6 rounded-full bg-emerald-100" />
@@ -787,10 +787,10 @@ function AccountsTruthCards({ from, to }: { from: string; to: string }) {
     <section className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.03] p-4">
       <div className="mb-3 flex items-center justify-between">
         <div>
-          <h2 className="font-display text-sm font-bold text-emerald-50">
+          <h2 className="font-display text-sm font-bold text-foreground">
             Truth cards — real profile data
           </h2>
-          <p className="mt-0.5 text-[11px] text-emerald-200/60">
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
             Source: <code>profiles.created_at</code> · <code>profiles.onboarded</code>. Range:{" "}
             <b>{from || "all-time"}</b> → <b>{to || "now"}</b>.
             {dataUpdatedAt ? ` · updated ${new Date(dataUpdatedAt).toLocaleTimeString()}` : ""}
@@ -798,7 +798,7 @@ function AccountsTruthCards({ from, to }: { from: string; to: string }) {
         </div>
         <button
           onClick={() => refetch()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-emerald-100 hover:bg-emerald-300/20"
+          className="inline-flex items-center gap-1.5 rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[12px] font-medium text-foreground hover:bg-emerald-300/20"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
         </button>
@@ -812,7 +812,7 @@ function AccountsTruthCards({ from, to }: { from: string; to: string }) {
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}
-              className="h-20 animate-pulse rounded-lg border border-emerald-900/30 bg-emerald-500/[0.02]"
+              className="h-20 animate-pulse rounded-lg border border-border bg-emerald-500/[0.02]"
             />
           ))}
         </div>
@@ -868,13 +868,13 @@ function TruthCard({
 }) {
   return (
     <div
-      className={`rounded-lg border p-3 ${tone === "warn" ? "border-amber-500/30 bg-amber-500/[0.04]" : "border-emerald-500/20 bg-black/30"}`}
+      className={`rounded-lg border p-3 ${tone === "warn" ? "border-amber-500/30 bg-amber-500/[0.04]" : "border-emerald-500/20 bg-card"}`}
     >
-      <p className="text-[10px] uppercase tracking-widest text-emerald-200/60">{label}</p>
-      <p className="mt-1 font-display text-2xl font-bold text-emerald-50">
+      <p className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</p>
+      <p className="mt-1 font-display text-2xl font-bold text-foreground">
         {value.toLocaleString()}
       </p>
-      <p className="mt-0.5 truncate text-[10px] text-emerald-200/50">{hint}</p>
+      <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{hint}</p>
     </div>
   );
 }
@@ -893,12 +893,12 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
     <section
       className={
         "rounded-xl border p-4 " +
-        (drift ? "border-amber-500/40 bg-amber-500/[0.04]" : "border-emerald-900/40 bg-black/30")
+        (drift ? "border-amber-500/40 bg-amber-500/[0.04]" : "border-border bg-card")
       }
     >
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-emerald-50">
+          <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-foreground">
             {drift ? (
               <AlertTriangle className="h-4 w-4 text-amber-300" />
             ) : (
@@ -906,17 +906,17 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
             )}
             Telemetry coverage gap (read-only)
           </h2>
-          <p className="mt-1 text-xs text-emerald-200/60">
+          <p className="mt-1 text-xs text-muted-foreground">
             Compares real onboarded profiles against the observed
-            <code className="mx-1 text-emerald-200">onboarding_completed</code> browser events. A
+            <code className="mx-1 text-muted-foreground">onboarding_completed</code> browser events. A
             gap means the browser event was dropped — <b>not</b> that the user failed to sign up.
             Backfill has been retired; the source of truth for accounts is{" "}
-            <code className="text-emerald-200">profiles.created_at</code>.
+            <code className="text-muted-foreground">profiles.created_at</code>.
           </p>
           {isLoading ? (
-            <p className="mt-3 text-xs text-emerald-200/50">Checking…</p>
+            <p className="mt-3 text-xs text-muted-foreground">Checking…</p>
           ) : data ? (
-            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-emerald-200/80 sm:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-muted-foreground/80 sm:grid-cols-4">
               <Metric label="Completed events" value={data.completed_user_count} />
               <Metric label="PFC events" value={data.profile_fields_completed_user_count} />
               <Metric label="Onboarded profiles" value={data.onboarded_profile_count} />
@@ -928,7 +928,7 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
             </div>
           ) : null}
           {data && data.sample_missing_user_ids.length > 0 && (
-            <details className="mt-3 text-[11px] text-emerald-200/60">
+            <details className="mt-3 text-[11px] text-muted-foreground">
               <summary className="cursor-pointer text-amber-200">
                 {data.sample_missing_user_ids.length} sample user_id(s) with no browser event
               </summary>
@@ -936,13 +936,13 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
                 {data.sample_missing_user_ids.map((id: string) => (
                   <li
                     key={id}
-                    className="flex items-center justify-between gap-2 rounded border border-emerald-900/30 bg-black/30 px-2 py-1"
+                    className="flex items-center justify-between gap-2 rounded border border-border bg-card px-2 py-1"
                   >
-                    <span className="truncate text-emerald-200/70">{id}</span>
+                    <span className="truncate text-muted-foreground">{id}</span>
                     <button
                       type="button"
                       onClick={() => onInspect(id)}
-                      className="shrink-0 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[9px] uppercase tracking-widest text-emerald-100 hover:bg-emerald-500/20"
+                      className="shrink-0 rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[9px] uppercase tracking-widest text-foreground hover:bg-emerald-500/20"
                     >
                       View details
                     </button>
@@ -959,7 +959,7 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
         <div className="flex flex-col gap-2">
           <button
             onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-black/30 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-950/40"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-card"
           >
             <RefreshCw className="h-3.5 w-3.5" /> Recheck
           </button>
@@ -972,10 +972,10 @@ function FunnelHealthPanel({ onInspect }: { onInspect: (userId: string) => void 
 function Metric({ label, value, tone }: { label: string; value: number; tone?: "ok" | "warn" }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">{label}</div>
+      <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
       <div
         className={
-          "font-display text-base " + (tone === "warn" ? "text-amber-200" : "text-emerald-50")
+          "font-display text-base " + (tone === "warn" ? "text-amber-200" : "text-foreground")
         }
       >
         {value}
@@ -1055,17 +1055,17 @@ function UserDebugPanel({
   return (
     <section
       id="user-debug-panel"
-      className="rounded-xl border border-emerald-900/40 bg-black/30 p-4 scroll-mt-4"
+      className="rounded-xl border border-border bg-card p-4 scroll-mt-4"
     >
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-emerald-50">
+          <h2 className="flex items-center gap-2 font-display text-sm font-semibold text-foreground">
             <Bug className="h-4 w-4 text-emerald-300" />
             User onboarding debug
           </h2>
-          <p className="mt-1 text-xs text-emerald-200/60">
+          <p className="mt-1 text-xs text-muted-foreground">
             Inspect every onboarding event a user emitted, plus the localStorage
-            <code className="mx-1 text-emerald-200">trackOnce</code> keys we expect for them.
+            <code className="mx-1 text-muted-foreground">trackOnce</code> keys we expect for them.
           </p>
         </div>
       </div>
@@ -1074,25 +1074,25 @@ function UserDebugPanel({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="user_id (uuid)"
-          className="min-w-[280px] flex-1 rounded-md border border-emerald-900/50 bg-black/40 px-3 py-1.5 text-xs font-mono text-emerald-50"
+          className="min-w-[280px] flex-1 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-mono text-foreground"
         />
         <button
           onClick={() => isUuid && setTarget(input.trim())}
           disabled={!isUuid}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/50 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-100 hover:bg-emerald-500/20 disabled:opacity-40"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-emerald-500/10 px-3 py-2 text-xs font-medium text-foreground hover:bg-emerald-500/20 disabled:opacity-40"
         >
           Inspect
         </button>
         {target && (
           <div className="flex flex-wrap items-center gap-1 text-[10px]">
-            <span className="text-emerald-200/50 uppercase tracking-widest">Jump:</span>
+            <span className="text-muted-foreground uppercase tracking-widest">Jump:</span>
             <a
               href="#user-debug-client-errors"
               onClick={(e) => {
                 e.preventDefault();
                 jumpTo("client");
               }}
-              className="rounded border border-emerald-900/50 bg-black/40 px-2 py-0.5 text-emerald-100 hover:bg-emerald-500/10"
+              className="rounded border border-border bg-card px-2 py-0.5 text-foreground hover:bg-emerald-500/10"
             >
               client_errors
             </a>
@@ -1102,7 +1102,7 @@ function UserDebugPanel({
                 e.preventDefault();
                 jumpTo("motivation");
               }}
-              className="rounded border border-emerald-900/50 bg-black/40 px-2 py-0.5 text-emerald-100 hover:bg-emerald-500/10"
+              className="rounded border border-border bg-card px-2 py-0.5 text-foreground hover:bg-emerald-500/10"
             >
               motivation_errors
             </a>
@@ -1112,34 +1112,34 @@ function UserDebugPanel({
 
       {error && <p className="mt-3 text-xs text-rose-300">{(error as any).message}</p>}
       {isFetching && (
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-emerald-200/60">
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Loader2 className="h-3 w-3 animate-spin" /> Loading…
         </p>
       )}
       {data && (
-        <div className="mt-4 space-y-4 text-[11px] text-emerald-200/80">
+        <div className="mt-4 space-y-4 text-[11px] text-muted-foreground/80">
           <div>
-            <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">Profile</div>
-            <pre className="mt-1 max-h-32 overflow-auto rounded-md border border-emerald-900/30 bg-black/40 p-2 font-mono text-[10px] text-emerald-100">
+            <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Profile</div>
+            <pre className="mt-1 max-h-32 overflow-auto rounded-md border border-border bg-card p-2 font-mono text-[10px] text-foreground">
               {JSON.stringify(data.profile, null, 2)}
             </pre>
           </div>
           <div>
-            <div className="text-[10px] uppercase tracking-widest text-emerald-200/50">
+            <div className="text-[10px] uppercase tracking-widest text-muted-foreground">
               trackOnce keys
             </div>
             <ul className="mt-1 space-y-1">
               {data.track_once_keys.map((k: any) => (
                 <li
                   key={k.key}
-                  className="flex items-center justify-between rounded-md border border-emerald-900/30 bg-black/40 px-2 py-1.5 font-mono text-[10px]"
+                  className="flex items-center justify-between rounded-md border border-border bg-card px-2 py-1.5 font-mono text-[10px]"
                 >
-                  <span className="truncate text-emerald-200/80">{k.ls_key}</span>
+                  <span className="truncate text-muted-foreground/80">{k.ls_key}</span>
                   <span
                     className={
                       "ml-2 shrink-0 rounded-full px-2 py-0.5 text-[9px] uppercase tracking-widest " +
                       (k.emitted
-                        ? "bg-emerald-500/20 text-emerald-200"
+                        ? "bg-emerald-500/20 text-muted-foreground"
                         : "bg-rose-500/15 text-rose-200")
                     }
                   >
@@ -1175,13 +1175,13 @@ function UserDebugPanel({
               return (
                 <>
                   <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] uppercase tracking-widest text-emerald-200/50">
+                    <span className="text-[10px] uppercase tracking-widest text-muted-foreground">
                       Quick filters
                     </span>
                     <select
                       value={qfStep}
                       onChange={(e) => setQfStep(e.target.value)}
-                      className="rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-50"
+                      className="rounded-md border border-border bg-card px-2 py-1 text-[10px] text-foreground"
                     >
                       <option value="all">Any step</option>
                       {ONBOARDING_STEPS.map((s) => (
@@ -1193,7 +1193,7 @@ function UserDebugPanel({
                     <select
                       value={qfSport}
                       onChange={(e) => setQfSport(e.target.value)}
-                      className="rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-50"
+                      className="rounded-md border border-border bg-card px-2 py-1 text-[10px] text-foreground"
                     >
                       <option value="all">Any sport</option>
                       {sportsInEvents.map((s) => (
@@ -1205,7 +1205,7 @@ function UserDebugPanel({
                     <select
                       value={qfCompletion}
                       onChange={(e) => setQfCompletion(e.target.value as any)}
-                      className="rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-50"
+                      className="rounded-md border border-border bg-card px-2 py-1 text-[10px] text-foreground"
                     >
                       <option value="all">Any completion</option>
                       <option value="completed">Completed only</option>
@@ -1219,21 +1219,21 @@ function UserDebugPanel({
                           setQfSport("all");
                           setQfCompletion("all");
                         }}
-                        className="rounded border border-emerald-900/50 bg-black/40 px-2 py-1 text-[10px] text-emerald-200/70 hover:bg-emerald-900/30"
+                        className="rounded border border-border bg-card px-2 py-1 text-[10px] text-muted-foreground hover:bg-emerald-900/30"
                       >
                         Reset
                       </button>
                     )}
                   </div>
-                  <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-emerald-200/50">
+                  <div className="flex items-center justify-between text-[10px] uppercase tracking-widest text-muted-foreground">
                     <span>
                       Events ({filtered.length} of {data.counts.total})
                     </span>
                     <span>{data.counts.unique_names} unique names</span>
                   </div>
-                  <div className="mt-1 max-h-72 overflow-auto rounded-md border border-emerald-900/30">
+                  <div className="mt-1 max-h-72 overflow-auto rounded-md border border-border">
                     <table className="w-full text-left font-mono text-[10px]">
-                      <thead className="sticky top-0 bg-emerald-950/60 text-emerald-200/60">
+                      <thead className="sticky top-0 bg-emerald-950/60 text-muted-foreground">
                         <tr>
                           <th className="px-2 py-1">When</th>
                           <th className="px-2 py-1">Event</th>
@@ -1243,18 +1243,18 @@ function UserDebugPanel({
                       <tbody>
                         {filtered.length === 0 && (
                           <tr>
-                            <td colSpan={3} className="px-2 py-3 text-center text-emerald-200/40">
+                            <td colSpan={3} className="px-2 py-3 text-center text-muted-foreground">
                               No events match the current filters.
                             </td>
                           </tr>
                         )}
                         {filtered.map((e: any, i: number) => (
-                          <tr key={i} className="border-t border-emerald-900/30">
-                            <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">
+                          <tr key={i} className="border-t border-border">
+                            <td className="whitespace-nowrap px-2 py-1 text-muted-foreground">
                               {new Date(e.created_at).toISOString().slice(0, 19).replace("T", " ")}
                             </td>
-                            <td className="px-2 py-1 text-emerald-100">{e.name}</td>
-                            <td className="px-2 py-1 text-emerald-200/70">
+                            <td className="px-2 py-1 text-foreground">{e.name}</td>
+                            <td className="px-2 py-1 text-muted-foreground">
                               {JSON.stringify(e.props)}
                             </td>
                           </tr>
@@ -1269,17 +1269,17 @@ function UserDebugPanel({
         </div>
       )}
       {target && (
-        <div className="mt-6 space-y-4 text-[11px] text-emerald-200/80">
+        <div className="mt-6 space-y-4 text-[11px] text-muted-foreground/80">
           <div
             id="user-debug-client-errors"
             className={`scroll-mt-4 rounded-md ${highlightCls("client")}`}
           >
-            <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
+            <div className="mb-1 text-[10px] uppercase tracking-widest text-muted-foreground">
               Client errors ({clientErrs?.length ?? 0}) — from client_errors
             </div>
-            <div className="max-h-56 overflow-auto rounded-md border border-emerald-900/30">
+            <div className="max-h-56 overflow-auto rounded-md border border-border">
               <table className="w-full text-left font-mono text-[10px]">
-                <thead className="sticky top-0 bg-emerald-950/60 text-emerald-200/60">
+                <thead className="sticky top-0 bg-emerald-950/60 text-muted-foreground">
                   <tr>
                     <th className="px-2 py-1">Last seen</th>
                     <th className="px-2 py-1">Source</th>
@@ -1291,20 +1291,20 @@ function UserDebugPanel({
                 <tbody>
                   {(clientErrs ?? []).length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-2 py-3 text-center text-emerald-200/40">
+                      <td colSpan={5} className="px-2 py-3 text-center text-muted-foreground">
                         No client errors for this user.
                       </td>
                     </tr>
                   ) : (
                     (clientErrs ?? []).map((e: any) => (
-                      <tr key={e.id} className="border-t border-emerald-900/30">
-                        <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">
+                      <tr key={e.id} className="border-t border-border">
+                        <td className="whitespace-nowrap px-2 py-1 text-muted-foreground">
                           {new Date(e.last_seen_at).toISOString().slice(0, 19).replace("T", " ")}
                         </td>
-                        <td className="px-2 py-1 text-emerald-100">{e.source ?? "—"}</td>
-                        <td className="px-2 py-1 text-emerald-200/70">{e.route ?? "—"}</td>
-                        <td className="px-2 py-1 text-emerald-200/70">{e.message ?? "—"}</td>
-                        <td className="px-2 py-1 text-right text-emerald-200/60">
+                        <td className="px-2 py-1 text-foreground">{e.source ?? "—"}</td>
+                        <td className="px-2 py-1 text-muted-foreground">{e.route ?? "—"}</td>
+                        <td className="px-2 py-1 text-muted-foreground">{e.message ?? "—"}</td>
+                        <td className="px-2 py-1 text-right text-muted-foreground">
                           {e.occurrences ?? 1}
                         </td>
                       </tr>
@@ -1318,13 +1318,13 @@ function UserDebugPanel({
             id="user-debug-motivation-errors"
             className={`scroll-mt-4 rounded-md ${highlightCls("motivation")}`}
           >
-            <div className="mb-1 text-[10px] uppercase tracking-widest text-emerald-200/50">
+            <div className="mb-1 text-[10px] uppercase tracking-widest text-muted-foreground">
               Personal-motivation errors ({motivationErrs?.length ?? 0}) — from
               personal_motivation_errors
             </div>
-            <div className="max-h-56 overflow-auto rounded-md border border-emerald-900/30">
+            <div className="max-h-56 overflow-auto rounded-md border border-border">
               <table className="w-full text-left font-mono text-[10px]">
-                <thead className="sticky top-0 bg-emerald-950/60 text-emerald-200/60">
+                <thead className="sticky top-0 bg-emerald-950/60 text-muted-foreground">
                   <tr>
                     <th className="px-2 py-1">When</th>
                     <th className="px-2 py-1">Reason</th>
@@ -1336,20 +1336,20 @@ function UserDebugPanel({
                 <tbody>
                   {(motivationErrs ?? []).length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-2 py-3 text-center text-emerald-200/40">
+                      <td colSpan={5} className="px-2 py-3 text-center text-muted-foreground">
                         No personal-motivation errors for this user.
                       </td>
                     </tr>
                   ) : (
                     (motivationErrs ?? []).map((e: any, i: number) => (
-                      <tr key={i} className="border-t border-emerald-900/30">
-                        <td className="whitespace-nowrap px-2 py-1 text-emerald-200/60">
+                      <tr key={i} className="border-t border-border">
+                        <td className="whitespace-nowrap px-2 py-1 text-muted-foreground">
                           {new Date(e.at).toISOString().slice(0, 19).replace("T", " ")}
                         </td>
-                        <td className="px-2 py-1 text-emerald-100">{e.reason ?? "—"}</td>
-                        <td className="px-2 py-1 text-emerald-200/70">{e.surface ?? "—"}</td>
-                        <td className="px-2 py-1 text-emerald-200/70">{e.path ?? "—"}</td>
-                        <td className="px-2 py-1 text-emerald-200/70">{e.message ?? "—"}</td>
+                        <td className="px-2 py-1 text-foreground">{e.reason ?? "—"}</td>
+                        <td className="px-2 py-1 text-muted-foreground">{e.surface ?? "—"}</td>
+                        <td className="px-2 py-1 text-muted-foreground">{e.path ?? "—"}</td>
+                        <td className="px-2 py-1 text-muted-foreground">{e.message ?? "—"}</td>
                       </tr>
                     ))
                   )}
@@ -1389,8 +1389,8 @@ function TrendChartsSection({
           ? "from-sky-500 to-sky-300"
           : "from-emerald-500 to-emerald-300";
     return (
-      <div className="rounded-xl border border-emerald-900/40 bg-black/30 p-3">
-        <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-widest text-emerald-200/60">
+      <div className="rounded-xl border border-border bg-card p-3">
+        <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-widest text-muted-foreground">
           <span>{label}</span>
           <span>{fmt(values[values.length - 1] ?? 0)} today</span>
         </div>
@@ -1410,10 +1410,10 @@ function TrendChartsSection({
   return (
     <section>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+        <h2 className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
           Daily trend · {from || "—"} → {to || "—"}
         </h2>
-        <span className="text-[10px] text-emerald-200/50">
+        <span className="text-[10px] text-muted-foreground">
           Started = cohort-entry day · Completed = completion day
         </span>
       </div>
@@ -1473,20 +1473,20 @@ function CompareRangeSection({
     return `${pct >= 0 ? "+" : ""}${pct}%`;
   };
   const tone = (a: number, b: number) =>
-    a === b ? "text-emerald-200/70" : a > b ? "text-emerald-300" : "text-rose-300";
+    a === b ? "text-muted-foreground" : a > b ? "text-emerald-300" : "text-rose-300";
   return (
-    <section className="rounded-xl border border-emerald-900/40 bg-black/30 p-4">
+    <section className="rounded-xl border border-border bg-card p-4">
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-sm font-semibold text-emerald-50">
+          <h2 className="font-display text-sm font-semibold text-foreground">
             Compare two date ranges
           </h2>
-          <p className="mt-0.5 text-[11px] text-emerald-200/60">
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
             Same cohort-entry definition applied to both windows.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="inline-flex items-center gap-1.5 text-[11px] text-emerald-200/80">
+          <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground/80">
             <input
               type="checkbox"
               checked={enabled}
@@ -1495,34 +1495,34 @@ function CompareRangeSection({
             />
             Enable compare
           </label>
-          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-muted-foreground">
             Compare from
             <input
               type="date"
               value={compareFrom}
               onChange={(e) => setCompareFrom(e.target.value)}
               disabled={!enabled}
-              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50 disabled:opacity-40"
+              className="mt-1 rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground disabled:opacity-40"
             />
           </label>
-          <label className="flex flex-col text-[10px] uppercase tracking-wider text-emerald-200/60">
+          <label className="flex flex-col text-[10px] uppercase tracking-wider text-muted-foreground">
             Compare to
             <input
               type="date"
               value={compareTo}
               onChange={(e) => setCompareTo(e.target.value)}
               disabled={!enabled}
-              className="mt-1 rounded-md border border-emerald-900/50 bg-black/40 px-2 py-1.5 text-xs text-emerald-50 disabled:opacity-40"
+              className="mt-1 rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground disabled:opacity-40"
             />
           </label>
         </div>
       </div>
       {!enabled ? (
-        <p className="text-[11px] text-emerald-200/50">
+        <p className="text-[11px] text-muted-foreground">
           Turn on compare to see how onboarding health changed between two windows.
         </p>
       ) : !primary || !compare ? (
-        <p className="text-[11px] text-emerald-200/50">Computing…</p>
+        <p className="text-[11px] text-muted-foreground">Computing…</p>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {[
@@ -1539,35 +1539,35 @@ function CompareRangeSection({
           ].map((col) => (
             <div
               key={col.title}
-              className="rounded-lg border border-emerald-900/40 bg-black/40 p-3"
+              className="rounded-lg border border-border bg-card p-3"
             >
-              <div className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/60">
+              <div className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
                 {col.title}
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div>
-                  <div className="text-[9px] uppercase tracking-widest text-emerald-200/50">
+                  <div className="text-[9px] uppercase tracking-widest text-muted-foreground">
                     Started
                   </div>
-                  <div className="font-display text-lg text-emerald-50">{col.s.started}</div>
+                  <div className="font-display text-lg text-foreground">{col.s.started}</div>
                   <div className={`text-[10px] ${tone(col.s.started, col.ref.started)}`}>
                     {delta(col.s.started, col.ref.started)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[9px] uppercase tracking-widest text-emerald-200/50">
+                  <div className="text-[9px] uppercase tracking-widest text-muted-foreground">
                     Completed
                   </div>
-                  <div className="font-display text-lg text-emerald-50">{col.s.completed}</div>
+                  <div className="font-display text-lg text-foreground">{col.s.completed}</div>
                   <div className={`text-[10px] ${tone(col.s.completed, col.ref.completed)}`}>
                     {delta(col.s.completed, col.ref.completed)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-[9px] uppercase tracking-widest text-emerald-200/50">
+                  <div className="text-[9px] uppercase tracking-widest text-muted-foreground">
                     Rate
                   </div>
-                  <div className="font-display text-lg text-emerald-50">
+                  <div className="font-display text-lg text-foreground">
                     {Math.round(col.s.rate * 100)}%
                   </div>
                   <div className={`text-[10px] ${tone(col.s.rate, col.ref.rate)}`}>
@@ -1587,12 +1587,12 @@ function PerStepDropoffSection({ summary }: { summary: CohortSummary | null }) {
   if (!summary) return null;
   return (
     <section>
-      <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-emerald-200/60">
+      <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-muted-foreground">
         Per-step unique-user drop-off
       </h2>
-      <div className="overflow-hidden rounded-xl border border-emerald-900/40 bg-black/30">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         <table className="w-full text-sm">
-          <thead className="bg-emerald-950/40 text-emerald-200/60">
+          <thead className="bg-card text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left font-medium">Step</th>
               <th className="px-3 py-2 text-left font-medium">Label</th>
@@ -1603,12 +1603,12 @@ function PerStepDropoffSection({ summary }: { summary: CohortSummary | null }) {
           </thead>
           <tbody>
             {summary.stepCounts.map((s) => (
-              <tr key={s.step} className="border-t border-emerald-900/30">
-                <td className="px-3 py-2 text-emerald-50">{s.step + 1}</td>
-                <td className="px-3 py-2 text-emerald-100">{s.label}</td>
-                <td className="px-3 py-2 text-right text-emerald-100">{s.count}</td>
+              <tr key={s.step} className="border-t border-border">
+                <td className="px-3 py-2 text-foreground">{s.step + 1}</td>
+                <td className="px-3 py-2 text-foreground">{s.label}</td>
+                <td className="px-3 py-2 text-right text-foreground">{s.count}</td>
                 <td className="px-3 py-2 text-right text-rose-300/80">{s.drop || "—"}</td>
-                <td className="px-3 py-2 text-right text-emerald-200/70">
+                <td className="px-3 py-2 text-right text-muted-foreground">
                   {s.dropPct ? `${s.dropPct}%` : "—"}
                 </td>
               </tr>

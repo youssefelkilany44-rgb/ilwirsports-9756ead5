@@ -303,7 +303,7 @@ function PushDiagnosticsScreen() {
             {dispatchResult.error && (
               <p className="mt-2 text-xs text-rose-300">{dispatchResult.error}</p>
             )}
-            <pre className="mt-2 max-h-40 overflow-auto rounded-md border border-border bg-black/40 p-2 text-[11px] text-emerald-100/80">
+            <pre className="mt-2 max-h-40 overflow-auto rounded-md border border-border bg-card p-2 text-[11px] text-foreground/80">
               {dispatchResult.body || "(empty response body)"}
             </pre>
           </CardContent>
@@ -447,7 +447,7 @@ function PushDiagnosticsScreen() {
                           <span className="text-mist"> · {formatTime(r.last_attempt_at)}</span>
                           {r.last_attempt_error && (
                             <div
-                              className="text-mist/70 truncate max-w-[240px]"
+                              className="text-mist truncate max-w-[240px]"
                               title={r.last_attempt_error}
                             >
                               {r.last_attempt_error}
@@ -577,7 +577,7 @@ function PushDiagnosticsScreen() {
                     >
                       {a.error ?? (a.ok ? "—" : "unknown")}
                       {a.status_code ? (
-                        <span className="text-mist/60"> · {a.status_code}</span>
+                        <span className="text-mist"> · {a.status_code}</span>
                       ) : null}
                     </td>
                     <td className="px-3 py-2 text-right">

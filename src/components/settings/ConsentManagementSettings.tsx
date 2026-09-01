@@ -209,7 +209,7 @@ export function ConsentManagementSettings() {
                       {t("consent.accepted")}:{" "}
                       <span className="text-pearl">{accepted ? `v${accepted}` : "—"}</span>
                       {acceptedAt && (
-                        <span className="ml-1 text-mist/70">
+                        <span className="ml-1 text-mist">
                           · {new Date(acceptedAt).toLocaleDateString(locale)}
                         </span>
                       )}

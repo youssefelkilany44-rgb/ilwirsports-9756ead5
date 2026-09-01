@@ -84,7 +84,7 @@ function ProfilePicker({
             onFocus={() => setOpen(true)}
             onBlur={() => window.setTimeout(() => setOpen(false), 150)}
             placeholder="Search by name…"
-            className="w-full rounded-xl border border-border bg-card px-9 py-2 text-sm text-pearl placeholder:text-mist/60"
+            className="w-full rounded-xl border border-border bg-card px-9 py-2 text-sm text-pearl placeholder:text-mist"
           />
           {open && q.trim().length >= 2 && (
             <div className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-border bg-onyx shadow-elegant">
@@ -271,7 +271,7 @@ function MvpAuditPage() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Reason, session, name…"
-                className="w-full rounded-xl border border-border bg-card px-9 py-2 text-sm text-pearl placeholder:text-mist/60"
+                className="w-full rounded-xl border border-border bg-card px-9 py-2 text-sm text-pearl placeholder:text-mist"
               />
             </div>
           </div>

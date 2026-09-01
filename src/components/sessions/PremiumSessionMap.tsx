@@ -1247,7 +1247,7 @@ export function PremiumSessionMap(props: Props) {
                 </a>
               ) : (
                 <span
-                  className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-mist/60"
+                  className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-mist"
                   title={VENUE_DIRECTIONS_UNAVAILABLE_COPY}
                 >
                   <Navigation className="h-3 w-3" />
@@ -1445,7 +1445,7 @@ export function PremiumSessionMap(props: Props) {
           </a>
         )}
         {!mosque && (
-          <div className="rounded-2xl border border-white/5 bg-black/30 p-3 text-[11px] text-mist/70">
+          <div className="rounded-2xl border border-white/5 bg-black/30 p-3 text-[11px] text-mist">
             No nearby mosque markers found yet.
           </div>
         )}
@@ -1502,9 +1502,9 @@ export function PremiumSessionMap(props: Props) {
               >
                 {/* Cardinal markers */}
                 <span className="absolute top-1 text-[8px] font-bold text-mist">N</span>
-                <span className="absolute bottom-1 text-[8px] font-bold text-mist/70">S</span>
-                <span className="absolute left-1 text-[8px] font-bold text-mist/70">W</span>
-                <span className="absolute right-1 text-[8px] font-bold text-mist/70">E</span>
+                <span className="absolute bottom-1 text-[8px] font-bold text-mist">S</span>
+                <span className="absolute left-1 text-[8px] font-bold text-mist">W</span>
+                <span className="absolute right-1 text-[8px] font-bold text-mist">E</span>
 
                 {/* Kaabah glyph at top (Qibla target) */}
                 <div
@@ -1672,7 +1672,7 @@ export function PremiumSessionMap(props: Props) {
                         : `Approximate direction — face ${cardinal}, or tap “Enable compass” for live guidance. Compass accuracy varies by device.`}
                 </div>
               )}
-              <p className="mt-1 text-[10px] leading-snug text-mist/70">
+              <p className="mt-1 text-[10px] leading-snug text-mist">
                 {qiblaFromGps
                   ? "Uses your device GPS on this page only for Qibla direction — nothing is uploaded."
                   : "Uses the session venue's coordinates. Tap “Use my location” to confirm using your device GPS — read on this page only, nothing uploaded."}

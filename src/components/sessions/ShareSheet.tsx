@@ -758,7 +758,7 @@ function SharePreviewDialog({
         >
           {/* State selector */}
           <section className="flex items-center justify-between gap-2 px-5 pt-4 sm:px-7">
-            <span className="text-[9.5px] font-semibold uppercase tracking-[0.22em] text-mist/70">
+            <span className="text-[9.5px] font-semibold uppercase tracking-[0.22em] text-mist">
               Preview as
             </span>
             <div className="flex flex-wrap gap-1 rounded-full border border-pearl/10 bg-black/30 p-1 backdrop-blur">
@@ -769,7 +769,7 @@ function SharePreviewDialog({
                   className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em] transition-all ${
                     previewState === s
                       ? "bg-emerald/20 text-emerald shadow-[0_0_12px_-2px_rgba(52,211,153,0.5)]"
-                      : "text-mist/70 hover:text-pearl"
+                      : "text-mist hover:text-pearl"
                   }`}
                 >
                   {s}
@@ -1062,7 +1062,7 @@ function ChannelTab({
       className={`relative flex min-w-[78px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-[10.5px] font-bold uppercase tracking-[0.16em] transition-all ${
         isActive
           ? "bg-gradient-to-b from-emerald/25 to-emerald/10 text-emerald shadow-[inset_0_0_0_1px_rgba(52,211,153,0.35)]"
-          : "text-mist/70 hover:text-pearl"
+          : "text-mist hover:text-pearl"
       }`}
     >
       {icon}

@@ -230,12 +230,12 @@ function KpiCards() {
   return (
     <section>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           Platform KPIs
         </h2>
         <button
           onClick={() => refetch()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-900/40 bg-black/40 px-2 py-1 text-[11px] font-medium text-emerald-100/80 transition hover:border-emerald-400/40 hover:text-emerald-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1 text-[11px] font-medium text-foreground/80 transition hover:border-emerald-400/40 hover:text-foreground"
         >
           <RefreshCw className={`h-3 w-3 ${isFetching ? "animate-spin" : ""}`} /> Refresh
         </button>
@@ -245,7 +245,7 @@ function KpiCards() {
           {Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}
-              className="h-28 animate-pulse rounded-2xl border border-emerald-900/30 bg-emerald-500/[0.02]"
+              className="h-28 animate-pulse rounded-2xl border border-border bg-emerald-500/[0.02]"
             />
           ))}
         </div>
@@ -263,7 +263,7 @@ function KpiCards() {
               className={`group relative overflow-hidden rounded-2xl border p-5 transition hover:-translate-y-0.5 hover:border-emerald-400/30 ${
                 c.accent
                   ? "border-amber-500/30 bg-amber-500/[0.04]"
-                  : "border-emerald-900/40 bg-gradient-to-br from-black/60 to-emerald-950/10"
+                  : "border-border bg-gradient-to-br from-black/60 to-emerald-950/10"
               }`}
             >
               <div className="flex items-start justify-between">
@@ -271,19 +271,19 @@ function KpiCards() {
                   className={`grid h-9 w-9 place-items-center rounded-lg ring-1 ${
                     c.accent
                       ? "bg-amber-500/10 text-amber-200 ring-amber-400/20"
-                      : "bg-emerald-500/10 text-emerald-200 ring-emerald-400/20"
+                      : "bg-emerald-500/10 text-muted-foreground ring-emerald-400/20"
                   }`}
                 >
                   <c.icon className="h-4 w-4" />
                 </div>
-                <span className="text-[10px] uppercase tracking-[0.18em] text-emerald-200/40">
+                <span className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
                   {c.hint}
                 </span>
               </div>
-              <p className="mt-4 text-[11px] uppercase tracking-widest text-emerald-200/50">
+              <p className="mt-4 text-[11px] uppercase tracking-widest text-muted-foreground">
                 {c.label}
               </p>
-              <p className="mt-1 font-display text-2xl font-bold text-emerald-50 md:text-3xl">
+              <p className="mt-1 font-display text-2xl font-bold text-foreground md:text-3xl">
                 {c.value}
               </p>
               {statByKey[c.key]?.error ? (
@@ -294,7 +294,7 @@ function KpiCards() {
                   {statByKey[c.key].error}
                 </p>
               ) : statByKey[c.key] ? (
-                <p className="mt-2 text-[10px] tracking-wide text-emerald-200/40">
+                <p className="mt-2 text-[10px] tracking-wide text-muted-foreground">
                   {statByKey[c.key].ms}ms · {statByKey[c.key].rows ?? "?"} rows
                 </p>
               ) : null}
@@ -315,8 +315,8 @@ function AdminMissionControl() {
         <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300/60">
           ILWIR Admin
         </p>
-        <h1 className="mt-1 font-display text-3xl font-black text-emerald-50">Mission Control</h1>
-        <p className="mt-2 max-w-2xl text-sm text-emerald-100/60">
+        <h1 className="mt-1 font-display text-3xl font-black text-foreground">Mission Control</h1>
+        <p className="mt-2 max-w-2xl text-sm text-foreground/60">
           Every operator surface in one place — KPIs, activity, and every admin tool.
         </p>
       </header>
@@ -329,7 +329,7 @@ function AdminMissionControl() {
       <RecentUserActivityFeed />
 
       <section>
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+        <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           Live surfaces
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -341,7 +341,7 @@ function AdminMissionControl() {
 
       {soon.length > 0 && (
         <section>
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+          <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Coming soon
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -364,13 +364,13 @@ function HubTile({ tile }: { tile: Tile }) {
   const Body = (
     <>
       <div className="flex items-start justify-between">
-        <div className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-500/10 text-emerald-200 ring-1 ring-emerald-400/20">
+        <div className="grid h-11 w-11 place-items-center rounded-xl bg-emerald-500/10 text-muted-foreground ring-1 ring-emerald-400/20">
           <tile.icon className="h-5 w-5" />
         </div>
         <ArrowUpRight className="h-4 w-4 text-emerald-300/40" />
       </div>
-      <h3 className="mt-4 font-display text-lg font-bold text-emerald-50">{tile.title}</h3>
-      <p className="mt-1 text-sm text-emerald-100/60">{tile.desc}</p>
+      <h3 className="mt-4 font-display text-lg font-bold text-foreground">{tile.title}</h3>
+      <p className="mt-1 text-sm text-foreground/60">{tile.desc}</p>
     </>
   );
   const cls =
@@ -408,7 +408,7 @@ function relativeTime(iso: string): string {
 
 function actionTone(action: string): string {
   if (/\.(create|grant|broadcast|set_featured|publish|deploy|approve|reset|e2e_seed)$/.test(action))
-    return "bg-emerald-500/10 text-emerald-200 ring-emerald-400/30";
+    return "bg-emerald-500/10 text-muted-foreground ring-emerald-400/30";
   if (
     /\.(update|tier_change|price_update|rollback|resolve|homepage_update|collection_update|product_update|extend|unsuspend|unpublish|role_revoke)$/.test(
       action,
@@ -421,7 +421,7 @@ function actionTone(action: string): string {
     )
   )
     return "bg-rose-500/10 text-rose-200 ring-rose-400/30";
-  return "bg-emerald-500/10 text-emerald-200 ring-emerald-400/30";
+  return "bg-emerald-500/10 text-muted-foreground ring-emerald-400/30";
 }
 
 /**
@@ -441,13 +441,13 @@ function RecentUserActivityFeed() {
   return (
     <section className="mt-8">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           Recent user activity
         </h2>
         <Link
           to="/admin/users"
           search={(prev: any) => ({ ...prev, tab: "directory" }) as any}
-          className="text-[11px] text-emerald-300/70 hover:text-emerald-200"
+          className="text-[11px] text-emerald-300/70 hover:text-muted-foreground"
         >
           All users →
         </Link>
@@ -459,7 +459,7 @@ function RecentUserActivityFeed() {
           Couldn&apos;t load user activity.
         </div>
       ) : rows.length === 0 ? (
-        <div className="rounded-2xl border border-emerald-500/15 bg-card p-5 text-sm text-emerald-200/50">
+        <div className="rounded-2xl border border-emerald-500/15 bg-card p-5 text-sm text-muted-foreground">
           No user events recorded yet — this fills as people use the app.
         </div>
       ) : (
@@ -475,18 +475,18 @@ function RecentUserActivityFeed() {
                 <Avatar url={r.avatarUrl ?? undefined} label={who} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-medium text-emerald-50">{who}</span>
-                    <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 ring-1 ring-emerald-500/25">
+                    <span className="truncate text-sm font-medium text-foreground">{who}</span>
+                    <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground ring-1 ring-emerald-500/25">
                       {r.name}
                     </span>
                   </div>
-                  <div className="truncate text-[11px] text-emerald-200/50">
+                  <div className="truncate text-[11px] text-muted-foreground">
                     {[r.path, r.detail].filter(Boolean).join(" · ") || "—"}
                   </div>
                 </div>
                 <time
                   dateTime={r.at}
-                  className="shrink-0 text-[10px] tabular-nums text-emerald-200/40"
+                  className="shrink-0 text-[10px] tabular-nums text-muted-foreground"
                 >
                   {new Date(r.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </time>
@@ -511,18 +511,18 @@ function RecentActivityFeed() {
   return (
     <section>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-200/50">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           Recent admin activity
         </h2>
         <Link
           to="/admin/audit-log"
-          className="text-[11px] text-emerald-300/70 hover:text-emerald-200"
+          className="text-[11px] text-emerald-300/70 hover:text-muted-foreground"
         >
           View all →
         </Link>
       </div>
       {rows.length === 0 ? (
-        <div className="rounded-2xl border border-emerald-500/15 bg-card p-5 text-sm text-emerald-200/50">
+        <div className="rounded-2xl border border-emerald-500/15 bg-card p-5 text-sm text-muted-foreground">
           Admin actions will appear here as you make changes.
         </div>
       ) : (
@@ -545,7 +545,7 @@ function RecentActivityFeed() {
                   <Avatar url={r.actor?.avatar_url} label={actorLabel} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-medium text-emerald-50">
+                      <span className="truncate text-sm font-medium text-foreground">
                         {actorLabel}
                       </span>
                       <span
@@ -554,12 +554,12 @@ function RecentActivityFeed() {
                         {r.action}
                       </span>
                     </div>
-                    <div className="truncate text-[11px] text-emerald-200/50">
+                    <div className="truncate text-[11px] text-muted-foreground">
                       {r.target_table ?? "—"}
                       {r.target_id ? ` · ${String(r.target_id).slice(0, 12)}` : ""}
                     </div>
                   </div>
-                  <span className="shrink-0 text-[11px] text-emerald-200/40">
+                  <span className="shrink-0 text-[11px] text-muted-foreground">
                     {relativeTime(r.created_at)}
                   </span>
                 </Link>
@@ -584,7 +584,7 @@ function Avatar({ url, label }: { url?: string | null; label: string }) {
   }
   const initial = label.charAt(0).toUpperCase();
   return (
-    <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-500/10 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/20">
+    <div className="grid h-8 w-8 place-items-center rounded-full bg-emerald-500/10 text-xs font-semibold text-muted-foreground ring-1 ring-emerald-400/20">
       {initial}
     </div>
   );

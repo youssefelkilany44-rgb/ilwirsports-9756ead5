@@ -208,10 +208,10 @@ function AdminAuditLogPage() {
           <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-emerald-300/60">
             Security
           </p>
-          <h1 className="mt-1 flex items-center gap-2 font-display text-2xl font-bold text-emerald-50">
+          <h1 className="mt-1 flex items-center gap-2 font-display text-2xl font-bold text-foreground">
             <ScrollText className="h-5 w-5" /> Admin audit log
           </h1>
-          <p className="mt-1 text-sm text-emerald-200/50">
+          <p className="mt-1 text-sm text-muted-foreground">
             Admin login attempts, role checks, redirect outcomes. {filtered.length} of {rows.length}{" "}
             entries · TZ {tz}.
           </p>
@@ -220,7 +220,7 @@ function AdminAuditLogPage() {
           <button
             onClick={() => refetch()}
             disabled={isFetching}
-            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:border-emerald-400/40"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:border-emerald-400/40"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
           </button>
@@ -229,7 +229,7 @@ function AdminAuditLogPage() {
               downloadCsv(`admin-audit-${new Date().toISOString().slice(0, 10)}.csv`, filtered)
             }
             disabled={filtered.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-1.5 text-xs text-emerald-100 hover:border-emerald-400/40 disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:border-emerald-400/40 disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" /> CSV
           </button>
@@ -241,20 +241,20 @@ function AdminAuditLogPage() {
           placeholder="Search any field…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100 placeholder:text-emerald-200/30"
+          className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground placeholder:text-muted-foreground"
           data-testid="audit-search"
         />
         <input
           placeholder="User (email or id)"
           value={user}
           onChange={(e) => setUser(e.target.value)}
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100 placeholder:text-emerald-200/30"
+          className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground placeholder:text-muted-foreground"
           data-testid="audit-user"
         />
         <select
           value={outcome}
           onChange={(e) => setOutcome(e.target.value as any)}
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
+          className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
           data-testid="audit-outcome"
         >
           {OUTCOMES.map((o) => (
@@ -266,7 +266,7 @@ function AdminAuditLogPage() {
         <select
           value={roleResult}
           onChange={(e) => setRoleResult(e.target.value as any)}
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
+          className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
           data-testid="audit-role-result"
         >
           {ROLE_RESULTS.map((o) => (
@@ -279,13 +279,13 @@ function AdminAuditLogPage() {
           placeholder="Redirect destination"
           value={redirectDest}
           onChange={(e) => setRedirectDest(e.target.value)}
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100 placeholder:text-emerald-200/30"
+          className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground placeholder:text-muted-foreground"
           data-testid="audit-redirect"
         />
         <select
           value={action}
           onChange={(e) => setAction(e.target.value)}
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
+          className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
         >
           <option value="">All actions</option>
           <option value="admin_login_attempt">admin_login_attempt</option>
@@ -295,7 +295,7 @@ function AdminAuditLogPage() {
         <select
           value={tz}
           onChange={(e) => setTz(e.target.value)}
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
+          className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
           data-testid="audit-tz"
         >
           {[tz, ...COMMON_TZS.filter((t) => t !== tz)].map((t) => (
@@ -305,19 +305,19 @@ function AdminAuditLogPage() {
           ))}
         </select>
         <div className="col-span-2 flex items-center gap-1 md:col-span-2 lg:col-span-2">
-          <label className="text-[10px] uppercase tracking-widest text-emerald-200/40">From</label>
+          <label className="text-[10px] uppercase tracking-widest text-muted-foreground">From</label>
           <input
             type="date"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
+            className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
           />
-          <label className="text-[10px] uppercase tracking-widest text-emerald-200/40">To</label>
+          <label className="text-[10px] uppercase tracking-widest text-muted-foreground">To</label>
           <input
             type="date"
             value={to}
             onChange={(e) => setTo(e.target.value)}
-            className="rounded-md border border-emerald-900/40 bg-black/40 px-2 py-1.5 text-xs text-emerald-100"
+            className="rounded-md border border-border bg-card px-2 py-1.5 text-xs text-foreground"
           />
         </div>
       </div>
@@ -333,11 +333,11 @@ function AdminAuditLogPage() {
         </p>
       )}
       {isLoading ? (
-        <div className="mt-8 h-40 rounded-xl border border-emerald-900/30 bg-emerald-500/[0.02]" />
+        <div className="mt-8 h-40 rounded-xl border border-border bg-emerald-500/[0.02]" />
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-emerald-900/40 bg-black/40">
-          <table className="min-w-full text-left text-xs text-emerald-100/80">
-            <thead className="bg-emerald-500/[0.04] text-[10px] uppercase tracking-widest text-emerald-200/50">
+        <div className="mt-6 overflow-x-auto rounded-2xl border border-border bg-card">
+          <table className="min-w-full text-left text-xs text-foreground/80">
+            <thead className="bg-emerald-500/[0.04] text-[10px] uppercase tracking-widest text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">When ({tz})</th>
                 <th className="px-3 py-2">Actor</th>
@@ -351,7 +351,7 @@ function AdminAuditLogPage() {
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-3 py-6 text-center text-emerald-200/40">
+                  <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
                     No entries match the current filters.
                   </td>
                 </tr>
@@ -363,7 +363,7 @@ function AdminAuditLogPage() {
                       ? "text-emerald-300"
                       : m.outcome === "access_denied" || m.outcome === "role_check_failed"
                         ? "text-rose-300"
-                        : "text-emerald-200/70";
+                        : "text-muted-foreground";
                   const when = (() => {
                     try {
                       return new Date(r.created_at).toLocaleString(undefined, { timeZone: tz });
@@ -372,11 +372,11 @@ function AdminAuditLogPage() {
                     }
                   })();
                   return (
-                    <tr key={r.id} className="border-t border-emerald-900/30">
-                      <td className="whitespace-nowrap px-3 py-2 text-emerald-200/60">{when}</td>
+                    <tr key={r.id} className="border-t border-border">
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{when}</td>
                       <td className="px-3 py-2">
                         <div>{r.actor_email ?? "—"}</div>
-                        <div className="text-[10px] text-emerald-200/40">
+                        <div className="text-[10px] text-muted-foreground">
                           {r.actor_id?.slice(0, 8)}
                         </div>
                       </td>
@@ -385,9 +385,9 @@ function AdminAuditLogPage() {
                       <td className="px-3 py-2">
                         {m.isStaff === true ? "staff" : m.isStaff === false ? "not staff" : "—"}
                       </td>
-                      <td className="px-3 py-2 text-emerald-200/70">{m.redirectedTo ?? "—"}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{m.redirectedTo ?? "—"}</td>
                       <td className="px-3 py-2">
-                        <code className="text-[10px] text-emerald-200/60">
+                        <code className="text-[10px] text-muted-foreground">
                           {JSON.stringify({ method: m.method, roles: m.roles })}
                         </code>
                       </td>

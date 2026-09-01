@@ -1128,7 +1128,7 @@ function SessionDetailPageInner() {
                       ? "Unlisted · Hidden from feed"
                       : "Public · Anyone can discover";
               return (
-                <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.18em] text-mist/60">
+                <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.18em] text-mist">
                   {label}
                 </p>
               );
@@ -1150,7 +1150,7 @@ function SessionDetailPageInner() {
                   size={32}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist/70">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
                     Hosted by
                   </p>
                   <p className="flex items-center gap-1 truncate text-sm font-semibold text-pearl">
@@ -2033,7 +2033,7 @@ function KickoffHero({
           </p>
           <p className="mt-1 text-xs text-mist">
             {dateLabel}
-            {tz ? <span className="text-mist/70"> · {tz}</span> : null}
+            {tz ? <span className="text-mist"> · {tz}</span> : null}
           </p>
           <p
             role="status"

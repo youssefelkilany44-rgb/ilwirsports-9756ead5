@@ -49,7 +49,7 @@ export function ClubAffiliationBadge({
   if (!clubId) {
     return (
       <span
-        className={`inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] font-mono uppercase tracking-[0.14em] text-mist/60 ${
+        className={`inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] font-mono uppercase tracking-[0.14em] text-mist ${
           size === "xs" ? "px-1.5 py-0.5 text-[8px]" : size === "md" ? "px-2.5 py-1 text-[10px]" : "px-2 py-0.5 text-[9px]"
         }`}
       >

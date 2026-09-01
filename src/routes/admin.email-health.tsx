@@ -41,8 +41,8 @@ type Row = {
 };
 
 const STATUS_COLOR: Record<string, string> = {
-  sent: "bg-emerald-500/20 text-emerald-200 ring-emerald-400/30",
-  queued: "bg-sky-500/20 text-sky-200 ring-sky-400/30",
+  sent: "bg-emerald-500/20 text-muted-foreground ring-emerald-400/30",
+  queued: "bg-sky-500/20 text-foreground ring-sky-400/30",
   skipped: "bg-amber-500/20 text-amber-200 ring-amber-400/30",
   failed: "bg-rose-500/20 text-rose-200 ring-rose-400/30",
 };
@@ -221,8 +221,8 @@ function EmailHealthPage() {
   return (
     <div className="px-4 py-6 md:px-8">
       <header className="mb-6">
-        <h1 className="font-display text-2xl font-bold text-emerald-100">Email Health</h1>
-        <p className="mt-1 text-sm text-emerald-200/60">
+        <h1 className="font-display text-2xl font-bold text-foreground">Email Health</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Transactional session-email dispatch history. Filter by session, template, recipient.
         </p>
       </header>
@@ -230,27 +230,27 @@ function EmailHealthPage() {
       {/* KPIs */}
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {(["sent", "queued", "skipped", "failed"] as const).map((k) => (
-          <div key={k} className="rounded-xl border border-emerald-900/30 bg-black/40 p-4">
-            <p className="text-[10px] uppercase tracking-[0.2em] text-emerald-200/40">{k}</p>
-            <p className="mt-1 text-3xl font-bold text-emerald-50">{data?.counts?.[k] ?? 0}</p>
+          <div key={k} className="rounded-xl border border-border bg-card p-4">
+            <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{k}</p>
+            <p className="mt-1 text-3xl font-bold text-foreground">{data?.counts?.[k] ?? 0}</p>
           </div>
         ))}
       </div>
 
       {/* Domain status widget */}
-      <section className="mb-6 rounded-xl border border-emerald-900/30 bg-black/40 p-4">
+      <section className="mb-6 rounded-xl border border-border bg-card p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-emerald-100">Sender domain</h2>
-            <p className="mt-1 font-mono text-xs text-emerald-200/70">{SENDER_DOMAIN}</p>
-            <p className="mt-2 text-xs text-emerald-200/60">
+            <h2 className="text-sm font-semibold text-foreground">Sender domain</h2>
+            <p className="mt-1 font-mono text-xs text-muted-foreground">{SENDER_DOMAIN}</p>
+            <p className="mt-2 text-xs text-muted-foreground">
               DNS verification status, SPF / DKIM records, and bounce stats are managed by Lovable
-              Emails. Open <span className="font-semibold text-emerald-100">Cloud → Emails</span> to
+              Emails. Open <span className="font-semibold text-foreground">Cloud → Emails</span> to
               confirm the domain has reached{" "}
-              <span className="font-semibold text-emerald-100">Active</span> before testing password
+              <span className="font-semibold text-foreground">Active</span> before testing password
               reset.
             </p>
-            <ol className="mt-2 list-decimal pl-5 text-[11px] text-emerald-200/50 space-y-0.5">
+            <ol className="mt-2 list-decimal pl-5 text-[11px] text-muted-foreground space-y-0.5">
               <li>Pending — domain added, awaiting NS delegation</li>
               <li>Verifying DNS — NS records detected, propagating (up to 72h)</li>
               <li>Active — DKIM/SPF/MX issued, sending live</li>
@@ -269,7 +269,7 @@ function EmailHealthPage() {
                 key={a.id}
                 className={`flex items-start justify-between gap-3 rounded-md border p-3 text-xs ${
                   a.acknowledged_at
-                    ? "border-emerald-900/30 bg-black/30 text-emerald-200/50"
+                    ? "border-border bg-card text-muted-foreground"
                     : a.severity === "critical"
                       ? "border-rose-500/40 bg-rose-500/10 text-rose-100"
                       : "border-amber-500/40 bg-amber-500/10 text-amber-100"
@@ -296,16 +296,16 @@ function EmailHealthPage() {
       )}
 
       {/* Recent email_send_log failures */}
-      <section className="mb-6 rounded-xl border border-rose-500/20 bg-black/40 p-4">
+      <section className="mb-6 rounded-xl border border-rose-500/20 bg-card p-4">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold text-rose-100">Recent email send failures</h2>
-            <p className="mt-0.5 text-[11px] text-emerald-200/50">
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
               Latest failed / dlq / bounced rows from <code>email_send_log</code> (last 24h, deduped
               by message).
             </p>
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-emerald-200/60">
+          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
             <span>
               failed: <b className="text-rose-300">{sendCounts.failed ?? 0}</b>
             </span>
@@ -317,7 +317,7 @@ function EmailHealthPage() {
             </span>
             <button
               onClick={loadFailures}
-              className="ml-2 rounded-md bg-emerald-500/20 px-2 py-1 text-[10px] font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+              className="ml-2 rounded-md bg-emerald-500/20 px-2 py-1 text-[10px] font-semibold text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
             >
               Refresh
             </button>
@@ -325,7 +325,7 @@ function EmailHealthPage() {
         </div>
         <div className="mt-3 overflow-x-auto">
           <table className="min-w-full text-left text-xs">
-            <thead className="text-emerald-200/50">
+            <thead className="text-muted-foreground">
               <tr>
                 <th className="px-2 py-1 font-medium">Time</th>
                 <th className="px-2 py-1 font-medium">Status</th>
@@ -337,21 +337,21 @@ function EmailHealthPage() {
             <tbody className="divide-y divide-rose-500/10 text-rose-100/90">
               {failuresLoading && (
                 <tr>
-                  <td colSpan={5} className="px-2 py-4 text-center text-emerald-200/50">
+                  <td colSpan={5} className="px-2 py-4 text-center text-muted-foreground">
                     Loading…
                   </td>
                 </tr>
               )}
               {!failuresLoading && failures.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-2 py-4 text-center text-emerald-200/40">
+                  <td colSpan={5} className="px-2 py-4 text-center text-muted-foreground">
                     No failures in the last 24h.
                   </td>
                 </tr>
               )}
               {failures.map((f) => (
                 <tr key={(f.message_id ?? "") + f.created_at}>
-                  <td className="px-2 py-1 whitespace-nowrap text-emerald-200/70">
+                  <td className="px-2 py-1 whitespace-nowrap text-muted-foreground">
                     {new Date(f.created_at).toLocaleString()}
                   </td>
                   <td className="px-2 py-1">
@@ -372,9 +372,9 @@ function EmailHealthPage() {
       </section>
 
       {/* Test runner */}
-      <section className="mb-6 rounded-xl border border-emerald-900/30 bg-black/40 p-4">
-        <h2 className="text-sm font-semibold text-emerald-100">Simulate cron window</h2>
-        <p className="mt-1 text-xs text-emerald-200/50">
+      <section className="mb-6 rounded-xl border border-border bg-card p-4">
+        <h2 className="text-sm font-semibold text-foreground">Simulate cron window</h2>
+        <p className="mt-1 text-xs text-muted-foreground">
           Fires the 24h prep / 3h arrival pipeline end-to-end. If you set a target email, only that
           address receives the test (otherwise: host + active participants).
         </p>
@@ -383,12 +383,12 @@ function EmailHealthPage() {
             value={testSessionId}
             onChange={(e) => setTestSessionId(e.target.value)}
             placeholder="Session ID (uuid)"
-            className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+            className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
           />
           <select
             value={testWindow}
             onChange={(e) => setTestWindow(e.target.value as any)}
-            className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50"
+            className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
           >
             <option value="24h">24h prep</option>
             <option value="3h">3h arrival</option>
@@ -398,18 +398,18 @@ function EmailHealthPage() {
             value={testEmail}
             onChange={(e) => setTestEmail(e.target.value)}
             placeholder="Override target email (optional)"
-            className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+            className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
           />
           <button
             onClick={runTest}
             disabled={!testSessionId || testRunning}
-            className="rounded-md bg-emerald-500/20 px-3 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
+            className="rounded-md bg-emerald-500/20 px-3 py-2 text-sm font-semibold text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
           >
             {testRunning ? "Running…" : "Run test"}
           </button>
         </div>
         {testResult && (
-          <pre className="mt-3 max-h-60 overflow-auto rounded-md bg-black/60 p-3 text-xs text-emerald-100">
+          <pre className="mt-3 max-h-60 overflow-auto rounded-md bg-card p-3 text-xs text-foreground">
             {JSON.stringify(testResult, null, 2)}
           </pre>
         )}
@@ -420,7 +420,7 @@ function EmailHealthPage() {
         <select
           value={filters.status}
           onChange={(e) => setFilters({ ...filters, status: e.target.value as any })}
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50"
+          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
         >
           <option value="">All statuses</option>
           <option value="sent">Sent</option>
@@ -431,7 +431,7 @@ function EmailHealthPage() {
         <select
           value={filters.template}
           onChange={(e) => setFilters({ ...filters, template: e.target.value })}
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50"
+          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
         >
           <option value="">All templates</option>
           {data?.templates.map((t) => (
@@ -444,19 +444,19 @@ function EmailHealthPage() {
           value={filters.session_id}
           onChange={(e) => setFilters({ ...filters, session_id: e.target.value })}
           placeholder="Session ID"
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
         />
         <input
           value={filters.recipient}
           onChange={(e) => setFilters({ ...filters, recipient: e.target.value })}
           placeholder="Recipient email"
-          className="rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30"
+          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
         />
         <div className="flex gap-2">
           <select
             value={filters.since_hours}
             onChange={(e) => setFilters({ ...filters, since_hours: Number(e.target.value) })}
-            className="flex-1 rounded-md border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50"
+            className="flex-1 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
           >
             <option value={1}>1h</option>
             <option value={24}>24h</option>
@@ -465,7 +465,7 @@ function EmailHealthPage() {
           </select>
           <button
             onClick={load}
-            className="rounded-md bg-emerald-500/20 px-3 py-2 text-sm font-semibold text-emerald-100 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+            className="rounded-md bg-emerald-500/20 px-3 py-2 text-sm font-semibold text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
           >
             Apply
           </button>
@@ -473,9 +473,9 @@ function EmailHealthPage() {
       </section>
 
       {/* Table */}
-      <div className="overflow-x-auto rounded-xl border border-emerald-900/30 bg-black/40">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="min-w-full text-left text-xs">
-          <thead className="text-emerald-200/50">
+          <thead className="text-muted-foreground">
             <tr>
               <th className="px-3 py-2 font-medium">Time</th>
               <th className="px-3 py-2 font-medium">Status</th>
@@ -488,24 +488,24 @@ function EmailHealthPage() {
               <th className="px-3 py-2 font-medium">Idempotency</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-emerald-900/20 text-emerald-100/90">
+          <tbody className="divide-y divide-emerald-900/20 text-foreground/90">
             {loading && (
               <tr>
-                <td colSpan={9} className="px-3 py-6 text-center text-emerald-200/50">
+                <td colSpan={9} className="px-3 py-6 text-center text-muted-foreground">
                   Loading…
                 </td>
               </tr>
             )}
             {!loading && (data?.rows.length ?? 0) === 0 && (
               <tr>
-                <td colSpan={9} className="px-3 py-6 text-center text-emerald-200/40">
+                <td colSpan={9} className="px-3 py-6 text-center text-muted-foreground">
                   No dispatches in this window.
                 </td>
               </tr>
             )}
             {data?.rows.map((r) => (
               <tr key={r.id} className="hover:bg-emerald-500/5">
-                <td className="px-3 py-2 whitespace-nowrap text-emerald-200/70">
+                <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">
                   {new Date(r.created_at).toLocaleString()}
                 </td>
                 <td className="px-3 py-2">
@@ -521,8 +521,8 @@ function EmailHealthPage() {
                   )}
                 </td>
                 <td className="px-3 py-2 font-mono text-[11px]">{r.template_name}</td>
-                <td className="px-3 py-2 text-emerald-200/70">{r.window_key ?? "—"}</td>
-                <td className="px-3 py-2 text-emerald-200/70">
+                <td className="px-3 py-2 text-muted-foreground">{r.window_key ?? "—"}</td>
+                <td className="px-3 py-2 text-muted-foreground">
                   {r.source === "host" ? (
                     <span
                       title="Host session edit notification (reschedule / venue / cancel or manual host send)"
@@ -535,11 +535,11 @@ function EmailHealthPage() {
                   )}
                 </td>
                 <td className="px-3 py-2 font-mono text-[11px]">{redact(r.recipient_email)}</td>
-                <td className="px-3 py-2 text-emerald-200/70">{r.reason ?? "—"}</td>
-                <td className="px-3 py-2 font-mono text-[10px] text-emerald-200/50">
+                <td className="px-3 py-2 text-muted-foreground">{r.reason ?? "—"}</td>
+                <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">
                   {r.session_id.slice(0, 8)}…
                 </td>
-                <td className="px-3 py-2 font-mono text-[10px] text-emerald-200/50">
+                <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">
                   {r.idempotency_key ? r.idempotency_key.slice(-24) : "—"}
                 </td>
               </tr>

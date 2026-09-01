@@ -399,7 +399,7 @@ function SheetShell({
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="px-1 py-1.5">
-      <p className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.22em] text-mist/70">
+      <p className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
         {label}
       </p>
       <div className="overflow-hidden rounded-2xl border border-white/5 bg-white/[0.02]">

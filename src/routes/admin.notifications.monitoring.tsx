@@ -161,7 +161,7 @@ function FcmServiceAccountPanel({ status }: { status: FcmStatus | undefined }) {
     <section
       className={`rounded-2xl border p-4 text-xs ${
         healthy
-          ? "border-emerald-500/15 bg-background text-emerald-100/80"
+          ? "border-emerald-500/15 bg-background text-foreground/80"
           : "border-rose-500/30 bg-rose-950/30 text-rose-100/90"
       }`}
       aria-live="polite"
@@ -351,7 +351,7 @@ function MonitoringPage() {
       <button
         type="button"
         onClick={() => clickSort(k)}
-        className={`inline-flex items-center gap-1 ${active ? "text-emerald-50" : ""}`}
+        className={`inline-flex items-center gap-1 ${active ? "text-foreground" : ""}`}
       >
         {label}
         <ArrowUpDown className={`h-3 w-3 ${active ? "opacity-100" : "opacity-30"}`} />
@@ -365,15 +365,15 @@ function MonitoringPage() {
         <div className="flex items-center gap-3">
           <Link
             to={"/admin/notifications" as never}
-            className="text-emerald-200/60 hover:text-emerald-200"
+            className="text-muted-foreground hover:text-muted-foreground"
           >
             <ChevronLeft className="h-5 w-5" />
           </Link>
           <div>
-            <h1 className="font-display text-2xl font-black text-emerald-50">
+            <h1 className="font-display text-2xl font-black text-foreground">
               Delivery Monitoring
             </h1>
-            <p className="text-sm text-emerald-100/60">
+            <p className="text-sm text-foreground/60">
               Live campaign performance · {rows.length} of {allRows.length} campaigns shown
             </p>
           </div>
@@ -399,7 +399,7 @@ function MonitoringPage() {
                 },
               }).catch((e) => console.warn("[monitoring] audit log failed", e));
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/10"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs text-muted-foreground hover:bg-emerald-500/10"
           >
             <Download className="h-3.5 w-3.5" /> Export CSV
           </button>
@@ -420,13 +420,13 @@ function MonitoringPage() {
                 setSendingTest(false);
               }
             }}
-            className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-100 hover:bg-emerald-500/20 disabled:opacity-50"
+            className="rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-emerald-500/20 disabled:opacity-50"
           >
             {sendingTest ? "Sending…" : "Send me a test through the full pipeline"}
           </button>
           <Link
             to={"/admin/notifications/campaigns" as never}
-            className="rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/10"
+            className="rounded-lg border border-emerald-500/30 px-3 py-1.5 text-xs text-muted-foreground hover:bg-emerald-500/10"
           >
             New campaign
           </Link>
@@ -436,8 +436,8 @@ function MonitoringPage() {
       <FcmServiceAccountPanel status={fcmStatus} />
 
       {testResult && (
-        <section className="rounded-2xl border border-emerald-500/15 bg-card p-4 text-xs text-emerald-100/80">
-          <div className="mb-2 font-semibold text-emerald-50">
+        <section className="rounded-2xl border border-emerald-500/15 bg-card p-4 text-xs text-foreground/80">
+          <div className="mb-2 font-semibold text-foreground">
             Pipeline test —{" "}
             <span className={testResult.ok ? "text-emerald-300" : "text-rose-300"}>
               {testResult.ok ? "OK" : "FAILED"}
@@ -448,21 +448,21 @@ function MonitoringPage() {
               {Object.entries(testResult.config).map(([k, v]) => (
                 <div key={k} className="flex items-center gap-1.5">
                   <span className={v ? "text-emerald-300" : "text-rose-300"}>{v ? "●" : "○"}</span>
-                  <span className="text-emerald-200/70">{k}</span>
+                  <span className="text-muted-foreground">{k}</span>
                 </div>
               ))}
             </div>
           )}
           {testResult.result && (
             <>
-              <div className="mb-2 text-emerald-200/70">
+              <div className="mb-2 text-muted-foreground">
                 attempted {testResult.result.attempted} · history {testResult.result.history} ·
                 tokens {testResult.result.tokens} · pushed {testResult.result.pushed} · skipped{" "}
                 {testResult.result.skipped} · failed {testResult.result.failed}
               </div>
               <ol className="space-y-1 font-mono">
                 {testResult.result.steps.map((s, i) => (
-                  <li key={i} className={s.ok ? "text-emerald-200/80" : "text-rose-300"}>
+                  <li key={i} className={s.ok ? "text-muted-foreground/80" : "text-rose-300"}>
                     {s.ok ? "✓" : "✗"} {s.step} {s.detail ? `— ${s.detail}` : ""}
                   </li>
                 ))}
@@ -484,8 +484,8 @@ function MonitoringPage() {
                 onClick={() => toggleCat(c.value)}
                 className={`rounded-full border px-3 py-1 text-xs transition ${
                   active
-                    ? "border-emerald-400 bg-emerald-500/20 text-emerald-50"
-                    : "border-emerald-500/20 text-emerald-200/60 hover:bg-emerald-500/10"
+                    ? "border-emerald-400 bg-emerald-500/20 text-foreground"
+                    : "border-emerald-500/20 text-muted-foreground hover:bg-emerald-500/10"
                 }`}
               >
                 {c.label}
@@ -496,7 +496,7 @@ function MonitoringPage() {
             <button
               type="button"
               onClick={() => setActiveCats(new Set())}
-              className="text-xs text-emerald-300/70 hover:text-emerald-200"
+              className="text-xs text-emerald-300/70 hover:text-muted-foreground"
             >
               Clear
             </button>
@@ -507,12 +507,12 @@ function MonitoringPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search title…"
-            className="rounded-md border border-emerald-500/20 bg-background px-3 py-1.5 text-xs text-emerald-50 placeholder:text-emerald-200/30"
+            className="rounded-md border border-emerald-500/20 bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground"
           />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-md border border-emerald-500/20 bg-background px-2 py-1.5 text-xs text-emerald-50"
+            className="rounded-md border border-emerald-500/20 bg-background px-2 py-1.5 text-xs text-foreground"
           >
             <option value="all">All statuses</option>
             {["draft", "queued", "scheduled", "sending", "sent", "failed", "cancelled"].map((s) => (
@@ -521,7 +521,7 @@ function MonitoringPage() {
               </option>
             ))}
           </select>
-          <label className="flex items-center gap-1.5 text-xs text-emerald-200/70">
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <input
               type="checkbox"
               checked={hideTests}
@@ -540,7 +540,7 @@ function MonitoringPage() {
       </section>
 
       <section className="rounded-2xl border border-emerald-500/15 bg-card p-6">
-        <div className="flex items-center gap-2 text-sm text-emerald-100/80">
+        <div className="flex items-center gap-2 text-sm text-foreground/80">
           <Activity className="h-4 w-4 text-emerald-300" /> Deliveries (last 24h)
         </div>
         <div className="mt-4 flex h-32 items-end gap-1">
@@ -557,7 +557,7 @@ function MonitoringPage() {
 
       <section className="overflow-x-auto rounded-2xl border border-emerald-500/15">
         <table className="w-full text-left text-sm">
-          <thead className="bg-emerald-500/5 text-xs uppercase tracking-wider text-emerald-200/60">
+          <thead className="bg-emerald-500/5 text-xs uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-3 py-2">
                 <SortHeader k="title" label="Campaign" />
@@ -586,22 +586,22 @@ function MonitoringPage() {
               <th className="px-3 py-2"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-emerald-500/10 text-emerald-100/80">
+          <tbody className="divide-y divide-emerald-500/10 text-foreground/80">
             {rows.map((c) => (
               <tr key={c.id} className={c.is_test ? "opacity-60" : ""}>
                 <td className="px-3 py-2">
                   <Link
                     to={"/admin/notifications/campaigns/$campaignId" as never}
                     params={{ campaignId: c.id } as never}
-                    className="font-medium text-emerald-50 hover:text-emerald-300 underline-offset-2 hover:underline"
+                    className="font-medium text-foreground hover:text-emerald-300 underline-offset-2 hover:underline"
                   >
                     {c.title}
                   </Link>
-                  <div className="text-[10px] uppercase tracking-wider text-emerald-200/40">
+                  <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
                     {c.category ?? "general"} · {new Date(c.created_at).toLocaleString()}
                   </div>
                 </td>
-                <td className="px-3 py-2 text-emerald-200/70">{c.status}</td>
+                <td className="px-3 py-2 text-muted-foreground">{c.status}</td>
                 <td className="px-3 py-2">{c.sent_count}</td>
                 <td className="px-3 py-2">{c.delivered_count}</td>
                 <td className="px-3 py-2">{c.opened_count}</td>
@@ -630,7 +630,7 @@ function MonitoringPage() {
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-4 py-6 text-center text-emerald-200/40">
+                <td colSpan={9} className="px-4 py-6 text-center text-muted-foreground">
                   No campaigns match the current filters.
                 </td>
               </tr>
@@ -699,25 +699,25 @@ function NotificationEventsDoc() {
     <section className="rounded-2xl border border-emerald-500/15 bg-card p-6">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-emerald-50">
+          <h2 className="text-sm font-semibold text-foreground">
             Notification Events{" "}
             <Link
               to={"/admin/notifications/hitpay-simulator" as never}
-              className="ml-2 rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-200 hover:bg-emerald-500/25"
+              className="ml-2 rounded bg-emerald-500/15 px-2 py-0.5 text-[10px] text-muted-foreground hover:bg-emerald-500/25"
             >
               HitPay simulator →
             </Link>
           </h2>
-          <p className="text-xs text-emerald-200/60">
+          <p className="text-xs text-muted-foreground">
             Registry of every transactional event the app can fire. Click a row to inspect recent
-            <code className="mx-1 rounded bg-black/30 px-1">notification_history</code> deliveries.
+            <code className="mx-1 rounded bg-card px-1">notification_history</code> deliveries.
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs">
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-md border border-emerald-500/20 bg-black/30 px-2 py-1 text-emerald-100"
+            className="rounded-md border border-emerald-500/20 bg-card px-2 py-1 text-foreground"
           >
             <option value="all">All categories</option>
             {categories.map((c) => (
@@ -729,18 +729,18 @@ function NotificationEventsDoc() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-md border border-emerald-500/20 bg-black/30 px-2 py-1 text-emerald-100"
+            className="rounded-md border border-emerald-500/20 bg-card px-2 py-1 text-foreground"
           >
             <option value="all">All status</option>
             <option value="wired">Wired</option>
             <option value="pending">Pending</option>
           </select>
-          {isLoading && <span className="text-emerald-200/40">Loading…</span>}
+          {isLoading && <span className="text-muted-foreground">Loading…</span>}
         </div>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="text-[10px] uppercase tracking-wider text-emerald-200/50">
+          <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-3 py-2">Event</th>
               <th className="px-3 py-2">Recipient</th>
@@ -752,7 +752,7 @@ function NotificationEventsDoc() {
               <th className="px-3 py-2">24h</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-emerald-500/10 text-emerald-100/85">
+          <tbody className="divide-y divide-emerald-500/10 text-foreground/85">
             {filtered.map((r) => (
               <Fragment key={r.event}>
                 <tr
@@ -760,8 +760,8 @@ function NotificationEventsDoc() {
                   onClick={() => setExpanded((cur) => (cur === r.event ? null : r.event))}
                 >
                   <td className="px-3 py-2">
-                    <div className="font-medium text-emerald-50">{r.label}</div>
-                    <code className="text-[10px] text-emerald-200/40">{r.event}</code>
+                    <div className="font-medium text-foreground">{r.label}</div>
+                    <code className="text-[10px] text-muted-foreground">{r.event}</code>
                   </td>
                   <td className="px-3 py-2">{r.recipient}</td>
                   <td className="px-3 py-2">{r.category}</td>
@@ -771,31 +771,31 @@ function NotificationEventsDoc() {
                     <span
                       className={
                         r.status === "wired"
-                          ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-200"
+                          ? "rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-muted-foreground"
                           : "rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-200"
                       }
                     >
                       {r.status}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-emerald-200/70">
+                  <td className="px-3 py-2 text-muted-foreground">
                     {r.lastFiredAt ? new Date(r.lastFiredAt).toLocaleString() : "—"}
                   </td>
                   <td className="px-3 py-2">{r.lastDayCount}</td>
                 </tr>
                 {expanded === r.event && (
-                  <tr key={`${r.event}-drill`} className="bg-black/30">
+                  <tr key={`${r.event}-drill`} className="bg-card">
                     <td colSpan={8} className="px-3 py-3">
-                      {drillLoading && <p className="text-emerald-200/50">Loading deliveries…</p>}
+                      {drillLoading && <p className="text-muted-foreground">Loading deliveries…</p>}
                       {!drillLoading && (
                         <div className="space-y-2">
-                          <p className="text-[11px] uppercase tracking-wider text-emerald-200/50">
+                          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
                             Recent {drill?.rows?.length ?? 0} deliveries (dedupe prefix:
-                            <code className="ml-1 rounded bg-black/40 px-1">{r.dedupePrefix}</code>)
+                            <code className="ml-1 rounded bg-card px-1">{r.dedupePrefix}</code>)
                           </p>
                           <div className="overflow-x-auto rounded border border-emerald-500/10">
                             <table className="w-full text-[11px]">
-                              <thead className="text-[10px] uppercase tracking-wider text-emerald-200/50">
+                              <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
                                 <tr>
                                   <th className="px-2 py-1 text-left">Created</th>
                                   <th className="px-2 py-1 text-left">User</th>
@@ -809,27 +809,27 @@ function NotificationEventsDoc() {
                               <tbody>
                                 {(drill?.rows ?? []).map((h: any) => (
                                   <tr key={h.id} className="border-t border-emerald-500/5">
-                                    <td className="px-2 py-1 text-emerald-200/70">
+                                    <td className="px-2 py-1 text-muted-foreground">
                                       {new Date(h.created_at).toLocaleString()}
                                     </td>
-                                    <td className="px-2 py-1 font-mono text-[10px] text-emerald-200/60">
+                                    <td className="px-2 py-1 font-mono text-[10px] text-muted-foreground">
                                       {String(h.user_id).slice(0, 8)}…
                                     </td>
-                                    <td className="px-2 py-1 font-mono text-[10px] text-emerald-200/60">
+                                    <td className="px-2 py-1 font-mono text-[10px] text-muted-foreground">
                                       {h.dedupe_key ?? "—"}
                                     </td>
                                     <td className="px-2 py-1">{h.status}</td>
-                                    <td className="px-2 py-1 text-emerald-200/70">
+                                    <td className="px-2 py-1 text-muted-foreground">
                                       {h.delivered_at
                                         ? new Date(h.delivered_at).toLocaleTimeString()
                                         : "—"}
                                     </td>
-                                    <td className="px-2 py-1 text-emerald-200/70">
+                                    <td className="px-2 py-1 text-muted-foreground">
                                       {h.opened_at
                                         ? new Date(h.opened_at).toLocaleTimeString()
                                         : "—"}
                                     </td>
-                                    <td className="px-2 py-1 text-emerald-200/70">
+                                    <td className="px-2 py-1 text-muted-foreground">
                                       {h.clicked_at
                                         ? new Date(h.clicked_at).toLocaleTimeString()
                                         : "—"}
@@ -840,7 +840,7 @@ function NotificationEventsDoc() {
                                   <tr>
                                     <td
                                       colSpan={7}
-                                      className="px-2 py-3 text-center text-emerald-200/40"
+                                      className="px-2 py-3 text-center text-muted-foreground"
                                     >
                                       No deliveries yet.
                                     </td>
@@ -858,7 +858,7 @@ function NotificationEventsDoc() {
             ))}
             {!isLoading && filtered.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-4 py-6 text-center text-emerald-200/40">
+                <td colSpan={8} className="px-4 py-6 text-center text-muted-foreground">
                   No events match current filters.
                 </td>
               </tr>
@@ -879,9 +879,9 @@ function Stat({ label, v, tone }: { label: string; v: number; tone?: "rose" }) {
           : "border-emerald-500/20 bg-emerald-500/5"
       }`}
     >
-      <p className="text-[10px] uppercase tracking-wider text-emerald-200/50">{label}</p>
+      <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
       <p
-        className={`text-lg font-semibold ${tone === "rose" ? "text-rose-200" : "text-emerald-50"}`}
+        className={`text-lg font-semibold ${tone === "rose" ? "text-rose-200" : "text-foreground"}`}
       >
         {v.toLocaleString()}
       </p>

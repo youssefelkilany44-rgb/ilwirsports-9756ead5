@@ -130,7 +130,7 @@ export function ScrollableRail({
           >
             <div className="absolute inset-0 bg-gradient-to-l from-background via-background/70 to-transparent" />
             <div className="relative rounded-full border border-border/60 bg-card/70 p-1 shadow-elegant">
-              <ChevronRight className="h-3 w-3 text-mist/70" />
+              <ChevronRight className="h-3 w-3 text-mist" />
             </div>
           </motion.div>
         )}

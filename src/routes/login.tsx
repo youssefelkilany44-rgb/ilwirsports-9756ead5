@@ -753,7 +753,7 @@ function LoginPage() {
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     placeholder="123456"
-                    className="w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 text-center font-mono text-lg tracking-[0.5em] text-pearl placeholder:text-mist/40 focus:border-emerald-core focus:outline-none"
+                    className="w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 text-center font-mono text-lg tracking-[0.5em] text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
                   />
                   <button
                     type="button"
@@ -913,7 +913,7 @@ function ConsentRow({
         >
           {label}
         </a>
-        <span className="ml-1.5 text-[9px] uppercase tracking-[0.2em] text-mist/70">
+        <span className="ml-1.5 text-[9px] uppercase tracking-[0.2em] text-mist">
           v{version}
         </span>
       </span>
@@ -976,7 +976,7 @@ function ConsentBlock({ value, onChange }: { value: Consents; onChange: (v: Cons
         href="/guidelines"
         version={CURRENT_GUIDELINES_VERSION}
       />
-      <p className="px-1 pt-1 text-center text-[10px] uppercase tracking-[0.25em] text-mist/70">
+      <p className="px-1 pt-1 text-center text-[10px] uppercase tracking-[0.25em] text-mist">
         NO EGO. JUST ILWIR.
       </p>
     </div>

@@ -229,7 +229,7 @@ function VenueProfilePage() {
           Upcoming sessions
         </h2>
         {upcoming.length === 0 ? (
-          <p className="text-[12px] text-mist/70" data-testid="venue-profile-upcoming-empty">
+          <p className="text-[12px] text-mist" data-testid="venue-profile-upcoming-empty">
             No upcoming sessions here yet. Be the first to host.
           </p>
         ) : (

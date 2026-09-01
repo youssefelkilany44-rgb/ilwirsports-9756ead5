@@ -144,10 +144,10 @@ function AnnouncementsPage() {
           <div className="flex items-center gap-2 text-emerald-300/60 text-xs uppercase tracking-[0.2em]">
             <Megaphone className="h-3.5 w-3.5" /> Broadcast Center
           </div>
-          <h1 className="mt-1 text-2xl md:text-3xl font-semibold text-emerald-50">
+          <h1 className="mt-1 text-2xl md:text-3xl font-semibold text-foreground">
             Send an announcement
           </h1>
-          <p className="mt-1 text-sm text-emerald-200/60 max-w-xl">
+          <p className="mt-1 text-sm text-muted-foreground max-w-xl">
             Pushes flow through user preferences, quiet hours, and the 1/day admin cap. Audience
             filters AND-combine.
           </p>
@@ -164,7 +164,7 @@ function AnnouncementsPage() {
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
               maxLength={120}
               placeholder="🏆 Friday night opens at 7pm"
-              className="w-full rounded-lg bg-black/30 border border-emerald-500/15 px-3 py-2.5 text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
+              className="w-full rounded-lg bg-card border border-emerald-500/15 px-3 py-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
             />
           </div>
           <div className="space-y-2">
@@ -175,9 +175,9 @@ function AnnouncementsPage() {
               rows={3}
               maxLength={500}
               placeholder="What players need to know."
-              className="w-full rounded-lg bg-black/30 border border-emerald-500/15 px-3 py-2.5 text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none focus:ring-2 focus:ring-emerald-400/40 resize-none"
+              className="w-full rounded-lg bg-card border border-emerald-500/15 px-3 py-2.5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-400/40 resize-none"
             />
-            <div className="text-right text-[10px] text-emerald-200/40">{form.body.length}/500</div>
+            <div className="text-right text-[10px] text-muted-foreground">{form.body.length}/500</div>
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -188,7 +188,7 @@ function AnnouncementsPage() {
                 value={form.link}
                 onChange={(e) => setForm((f) => ({ ...f, link: e.target.value }))}
                 placeholder="/sessions or https://…"
-                className="w-full rounded-lg bg-black/30 border border-emerald-500/15 px-3 py-2 text-sm text-emerald-50 placeholder:text-emerald-200/30 focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
+                className="w-full rounded-lg bg-card border border-emerald-500/15 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
               />
             </div>
             <div className="space-y-2">
@@ -201,7 +201,7 @@ function AnnouncementsPage() {
                 max={10}
                 value={form.priority}
                 onChange={(e) => setForm((f) => ({ ...f, priority: Number(e.target.value) || 5 }))}
-                className="w-full rounded-lg bg-black/30 border border-emerald-500/15 px-3 py-2 text-sm text-emerald-50"
+                className="w-full rounded-lg bg-card border border-emerald-500/15 px-3 py-2 text-sm text-foreground"
               />
             </div>
           </div>
@@ -215,14 +215,14 @@ function AnnouncementsPage() {
               type="datetime-local"
               value={form.scheduledFor}
               onChange={(e) => setForm((f) => ({ ...f, scheduledFor: e.target.value }))}
-              className="w-full rounded-lg bg-black/30 border border-emerald-500/15 px-3 py-2 text-sm text-emerald-50"
+              className="w-full rounded-lg bg-card border border-emerald-500/15 px-3 py-2 text-sm text-foreground"
             />
           </div>
 
           {/* Audience builder */}
-          <div className="rounded-xl border border-emerald-500/10 bg-black/20 p-4 space-y-4">
+          <div className="rounded-xl border border-emerald-500/10 bg-card p-4 space-y-4">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-sm text-emerald-100">
+              <div className="flex items-center gap-2 text-sm text-foreground">
                 <Filter className="h-4 w-4 text-emerald-400" /> Audience
               </div>
               <div className="flex items-center gap-1.5 text-xs text-emerald-300">
@@ -232,7 +232,7 @@ function AnnouncementsPage() {
                 ) : (
                   <span className="font-mono">{previewQ.data?.count ?? 0}</span>
                 )}
-                <span className="text-emerald-200/50">recipients</span>
+                <span className="text-muted-foreground">recipients</span>
               </div>
             </div>
 
@@ -273,8 +273,8 @@ function AnnouncementsPage() {
                           className={
                             "px-2.5 py-1 rounded-full text-xs border transition " +
                             (active
-                              ? "bg-emerald-400/20 border-emerald-400/60 text-emerald-100"
-                              : "bg-black/20 border-emerald-500/15 text-emerald-200/70 hover:border-emerald-400/30")
+                              ? "bg-emerald-400/20 border-emerald-400/60 text-foreground"
+                              : "bg-card border-emerald-500/15 text-muted-foreground hover:border-emerald-400/30")
                           }
                         >
                           {r}
@@ -299,7 +299,7 @@ function AnnouncementsPage() {
                             "px-2.5 py-1 rounded-full text-xs border transition " +
                             (active
                               ? "bg-amber-400/20 border-amber-400/60 text-amber-100"
-                              : "bg-black/20 border-emerald-500/15 text-emerald-200/70 hover:border-amber-400/30")
+                              : "bg-card border-emerald-500/15 text-muted-foreground hover:border-amber-400/30")
                           }
                         >
                           {s.name}
@@ -318,7 +318,7 @@ function AnnouncementsPage() {
               type="button"
               disabled={!canSubmit}
               onClick={() => createMut.mutate(false)}
-              className="px-4 py-2 rounded-lg bg-black/30 border border-emerald-500/20 text-emerald-100 text-sm disabled:opacity-50 hover:border-emerald-400/40"
+              className="px-4 py-2 rounded-lg bg-card border border-emerald-500/20 text-foreground text-sm disabled:opacity-50 hover:border-emerald-400/40"
             >
               {form.scheduledFor ? "Schedule" : "Save draft"}
             </button>
@@ -343,12 +343,12 @@ function AnnouncementsPage() {
           <div className="text-xs uppercase tracking-[0.2em] text-amber-200/60 flex items-center gap-1.5">
             <DiamondIcon className="h-3.5 w-3.5" /> Preview
           </div>
-          <div className="mt-4 rounded-xl border border-emerald-500/15 bg-black/40 p-4">
-            <div className="text-sm font-semibold text-emerald-50 line-clamp-2">
+          <div className="mt-4 rounded-xl border border-emerald-500/15 bg-card p-4">
+            <div className="text-sm font-semibold text-foreground line-clamp-2">
               {form.title || "Your title appears here"}
             </div>
             {form.body && (
-              <div className="mt-1 text-sm text-emerald-100/70 whitespace-pre-wrap">
+              <div className="mt-1 text-sm text-foreground/70 whitespace-pre-wrap">
                 {form.body}
               </div>
             )}
@@ -362,19 +362,19 @@ function AnnouncementsPage() {
       {/* Past campaigns */}
       <div className="rounded-2xl border border-emerald-500/15 bg-card/80 backdrop-blur">
         <div className="px-5 py-4 border-b border-emerald-500/10 flex items-center justify-between">
-          <div className="text-sm font-medium text-emerald-100">Recent campaigns</div>
+          <div className="text-sm font-medium text-foreground">Recent campaigns</div>
           {list.isFetching && <Loader2 className="h-4 w-4 animate-spin text-emerald-300/60" />}
         </div>
         <div className="divide-y divide-emerald-500/5">
           {(list.data?.campaigns ?? []).length === 0 && !list.isLoading && (
-            <div className="p-8 text-center text-sm text-emerald-200/40">No campaigns yet.</div>
+            <div className="p-8 text-center text-sm text-muted-foreground">No campaigns yet.</div>
           )}
           {(list.data?.campaigns ?? []).map((c: any) => (
             <div key={c.id} className="px-5 py-4 flex items-start gap-4">
               <StatusBadge status={c.status} />
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-emerald-50 truncate">{c.title}</div>
-                {c.body && <div className="text-xs text-emerald-200/60 line-clamp-1">{c.body}</div>}
+                <div className="text-sm font-medium text-foreground truncate">{c.title}</div>
+                {c.body && <div className="text-xs text-muted-foreground line-clamp-1">{c.body}</div>}
                 <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-emerald-300/50">
                   <span className="flex items-center gap-1">
                     <Users className="h-3 w-3" />
@@ -421,7 +421,7 @@ function Toggle({
 }) {
   return (
     <label className="flex items-center justify-between gap-3 cursor-pointer">
-      <span className="text-sm text-emerald-100/80">{label}</span>
+      <span className="text-sm text-foreground/80">{label}</span>
       <button
         type="button"
         onClick={() => onChange(!checked)}
@@ -446,7 +446,7 @@ function StatusBadge({ status }: { status: string }) {
     draft: { c: "bg-zinc-500/20 text-zinc-200 border-zinc-400/30", icon: Clock },
     queued: { c: "bg-amber-500/20 text-amber-100 border-amber-400/30", icon: Clock },
     sending: { c: "bg-sky-500/20 text-sky-100 border-sky-400/30", icon: Loader2 },
-    sent: { c: "bg-emerald-500/20 text-emerald-100 border-emerald-400/30", icon: CheckCircle2 },
+    sent: { c: "bg-emerald-500/20 text-foreground border-emerald-400/30", icon: CheckCircle2 },
     cancelled: { c: "bg-zinc-700/30 text-zinc-300 border-zinc-500/30", icon: X },
     failed: { c: "bg-rose-500/20 text-rose-100 border-rose-400/30", icon: AlertTriangle },
   };

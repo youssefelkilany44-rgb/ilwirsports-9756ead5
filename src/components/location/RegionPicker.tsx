@@ -290,7 +290,7 @@ function RegionPickerSheet({
               <button
                 type="button"
                 onClick={clearSaved}
-                className="text-[10px] uppercase tracking-[0.18em] text-mist/70 hover:text-pearl"
+                className="text-[10px] uppercase tracking-[0.18em] text-mist hover:text-pearl"
               >
                 Clear
               </button>

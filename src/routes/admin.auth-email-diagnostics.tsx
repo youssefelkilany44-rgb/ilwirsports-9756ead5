@@ -17,8 +17,8 @@ export const Route = createFileRoute("/admin/auth-email-diagnostics")({
 });
 
 const STATUS_COLOR: Record<string, string> = {
-  sent: "bg-emerald-500/20 text-emerald-200 ring-emerald-400/30",
-  pending: "bg-sky-500/20 text-sky-200 ring-sky-400/30",
+  sent: "bg-emerald-500/20 text-muted-foreground ring-emerald-400/30",
+  pending: "bg-sky-500/20 text-foreground ring-sky-400/30",
   suppressed: "bg-amber-500/20 text-amber-200 ring-amber-400/30",
   failed: "bg-rose-500/20 text-rose-200 ring-rose-400/30",
   dlq: "bg-rose-600/30 text-rose-100 ring-rose-400/40",

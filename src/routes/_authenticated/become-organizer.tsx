@@ -292,7 +292,7 @@ function Field({
           placeholder={placeholder}
           rows={4}
           minLength={min}
-          className="mt-1 w-full rounded-xl border border-border bg-card/40 p-3 text-sm text-pearl placeholder:text-mist/60"
+          className="mt-1 w-full rounded-xl border border-border bg-card/40 p-3 text-sm text-pearl placeholder:text-mist"
         />
       ) : (
         <input
@@ -300,7 +300,7 @@ function Field({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           minLength={min}
-          className="mt-1 w-full rounded-xl border border-border bg-card/40 px-3 py-2 text-sm text-pearl placeholder:text-mist/60"
+          className="mt-1 w-full rounded-xl border border-border bg-card/40 px-3 py-2 text-sm text-pearl placeholder:text-mist"
         />
       )}
     </label>

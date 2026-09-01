@@ -55,8 +55,8 @@ function AdminLeaguesList() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300/60">
             Mission Control
           </p>
-          <h1 className="mt-1 font-display text-3xl font-black text-emerald-50">Leagues</h1>
-          <p className="mt-1 text-sm text-emerald-100/60">
+          <h1 className="mt-1 font-display text-3xl font-black text-foreground">Leagues</h1>
+          <p className="mt-1 text-sm text-foreground/60">
             Create leagues, manage seasons, control entry fees.
           </p>
         </div>
@@ -64,14 +64,14 @@ function AdminLeaguesList() {
           <button
             onClick={() => refetch()}
             disabled={isFetching}
-            className="inline-flex items-center gap-2 rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-emerald-100 hover:border-emerald-400/40 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-foreground hover:border-emerald-400/40 disabled:opacity-60"
           >
             <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} /> Refresh
           </button>
           <button
             onClick={() => seedMut.mutate()}
             disabled={seedMut.isPending}
-            className="inline-flex items-center gap-2 rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-emerald-100 hover:border-emerald-400/40 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-foreground hover:border-emerald-400/40 disabled:opacity-60"
             data-testid="seed-season1-cta"
           >
             {seedMut.isPending ? (
@@ -100,8 +100,8 @@ function AdminLeaguesList() {
       )}
 
       <div className="overflow-hidden rounded-2xl border border-emerald-500/15 bg-card">
-        <table className="w-full text-sm text-emerald-100">
-          <thead className="bg-emerald-500/5 text-[11px] uppercase tracking-wider text-emerald-200/60">
+        <table className="w-full text-sm text-foreground">
+          <thead className="bg-emerald-500/5 text-[11px] uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-4 py-3 text-left">Name</th>
               <th className="px-4 py-3 text-left">Sport</th>
@@ -115,14 +115,14 @@ function AdminLeaguesList() {
           <tbody className="divide-y divide-emerald-500/10">
             {isLoading && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-emerald-100/50">
+                <td colSpan={7} className="px-4 py-8 text-center text-foreground/50">
                   Loading…
                 </td>
               </tr>
             )}
             {!isLoading && (data?.leagues ?? []).length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-emerald-100/50">
+                <td colSpan={7} className="px-4 py-8 text-center text-foreground/50">
                   No leagues yet. Create one to get started.
                 </td>
               </tr>
@@ -132,9 +132,9 @@ function AdminLeaguesList() {
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
                     <Trophy className="h-4 w-4 text-emerald-300/60" />
-                    <span className="font-medium text-emerald-50">{l.name}</span>
+                    <span className="font-medium text-foreground">{l.name}</span>
                   </div>
-                  <div className="text-[11px] text-emerald-200/40">{l.slug}</div>
+                  <div className="text-[11px] text-muted-foreground">{l.slug}</div>
                 </td>
                 <td className="px-4 py-3 capitalize">{l.sport}</td>
                 <td className="px-4 py-3">
@@ -149,7 +149,7 @@ function AdminLeaguesList() {
                   <Link
                     to="/admin/leagues/$leagueId"
                     params={{ leagueId: l.id }}
-                    className="inline-flex items-center gap-1 text-xs text-emerald-300 hover:text-emerald-200"
+                    className="inline-flex items-center gap-1 text-xs text-emerald-300 hover:text-muted-foreground"
                   >
                     Manage <ArrowRight className="h-3 w-3" />
                   </Link>
@@ -179,7 +179,7 @@ function FormatBadge({ format }: { format: string }) {
     format === "flex_doubles"
       ? "bg-violet-500/10 text-violet-200 ring-violet-400/20"
       : format === "flex_singles"
-        ? "bg-sky-500/10 text-sky-200 ring-sky-400/20"
+        ? "bg-sky-500/10 text-foreground ring-sky-400/20"
         : "bg-amber-500/10 text-amber-200 ring-amber-400/20";
   return (
     <span
@@ -191,7 +191,7 @@ function FormatBadge({ format }: { format: string }) {
 }
 function StatusBadge({ status }: { status: string }) {
   return (
-    <span className="inline-flex rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold capitalize text-emerald-200 ring-1 ring-emerald-400/20">
+    <span className="inline-flex rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold capitalize text-muted-foreground ring-1 ring-emerald-400/20">
       {status}
     </span>
   );
@@ -234,15 +234,15 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4"
       onClick={onClose}
     >
       <div
         className="w-full max-w-lg rounded-2xl border border-emerald-500/20 bg-card/60 p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="font-display text-xl font-bold text-emerald-50">Create league</h2>
-        <p className="mt-1 text-xs text-emerald-100/50">
+        <h2 className="font-display text-xl font-bold text-foreground">Create league</h2>
+        <p className="mt-1 text-xs text-foreground/50">
           Divisions E/A/B/C/V are seeded automatically. Add a season after creating.
         </p>
 
@@ -314,7 +314,7 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
         <div className="mt-6 flex justify-end gap-2">
           <button
             onClick={onClose}
-            className="rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-emerald-100 hover:border-emerald-400/40"
+            className="rounded-md border border-emerald-500/20 px-3 py-2 text-xs text-foreground hover:border-emerald-400/40"
           >
             Cancel
           </button>
@@ -333,11 +333,11 @@ function CreateLeagueSheet({ onClose, onCreated }: { onClose: () => void; onCrea
 }
 
 const inp =
-  "w-full rounded-md border border-emerald-500/20 bg-card px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-400/60";
+  "w-full rounded-md border border-emerald-500/20 bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-emerald-400/60";
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] uppercase tracking-wider text-emerald-200/60">
+      <span className="mb-1 block text-[11px] uppercase tracking-wider text-muted-foreground">
         {label}
       </span>
       {children}
@@ -359,8 +359,8 @@ function FormatChoice({
       onClick={onClick}
       className={`flex-1 rounded-md border px-3 py-2 text-xs font-semibold ${
         active
-          ? "border-emerald-400 bg-emerald-500/15 text-emerald-50"
-          : "border-emerald-500/20 text-emerald-200/70 hover:border-emerald-400/40"
+          ? "border-emerald-400 bg-emerald-500/15 text-foreground"
+          : "border-emerald-500/20 text-muted-foreground hover:border-emerald-400/40"
       }`}
       data-format={label.toLowerCase()}
     >

@@ -67,7 +67,7 @@ export function HomeCompeteCard() {
               </span>
             )}
             {total === 0 && (
-              <span className="text-[10px] uppercase tracking-wider text-mist/60">
+              <span className="text-[10px] uppercase tracking-wider text-mist">
                 {t("home.compete.soon")}
               </span>
             )}

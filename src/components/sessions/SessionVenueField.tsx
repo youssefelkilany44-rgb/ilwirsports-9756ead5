@@ -259,7 +259,7 @@ export function SessionVenueField({
             );
           })}
         </div>
-        <p className="mt-2 text-[11px] leading-snug text-mist/70">
+        <p className="mt-2 text-[11px] leading-snug text-mist">
           {value.venue_type === "indoor"
             ? "Protected from rain and weather interruptions."
             : "Players may receive weather safety updates near session time."}

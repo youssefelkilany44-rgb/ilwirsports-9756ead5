@@ -13,7 +13,7 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 export const Route = createFileRoute("/admin/store/homepage")({ component: HomepagePage });
 
 const inputCls =
-  "w-full rounded-xl border border-emerald-900/40 bg-black/40 px-3 py-2 text-sm text-emerald-50 outline-none focus:border-emerald-500/50";
+  "w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-emerald-500/50";
 
 const KIND_META: Record<string, { label: string; icon: any; hint: string }> = {
   hero_banner: { label: "Hero banner", icon: ImageIcon, hint: "Full-bleed cinematic banner" },
@@ -31,8 +31,8 @@ const KIND_META: Record<string, { label: string; icon: any; hint: string }> = {
 
 const STATUS_BADGE: Record<string, string> = {
   draft: "bg-amber-500/15 text-amber-200 ring-amber-400/30",
-  scheduled: "bg-sky-500/15 text-sky-200 ring-sky-400/30",
-  published: "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30",
+  scheduled: "bg-sky-500/15 text-foreground ring-sky-400/30",
+  published: "bg-emerald-500/15 text-muted-foreground ring-emerald-400/30",
   archived: "bg-zinc-500/15 text-zinc-300 ring-zinc-400/30",
 };
 
@@ -68,8 +68,8 @@ function HomepagePage() {
     <div className="p-6 md:p-10">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold text-emerald-50">Homepage builder</h1>
-          <p className="text-xs text-emerald-200/50">
+          <h1 className="font-display text-2xl font-bold text-foreground">Homepage builder</h1>
+          <p className="text-xs text-muted-foreground">
             Stack sections in the order shoppers will see them.
           </p>
         </div>
@@ -83,17 +83,17 @@ function HomepagePage() {
               status: "draft",
             })
           }
-          className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-emerald-50 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+          className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
         >
           <Plus className="h-4 w-4" /> Add section
         </button>
       </div>
 
       <div className="mt-8 space-y-3">
-        {isLoading && <p className="text-emerald-200/50">Loading…</p>}
+        {isLoading && <p className="text-muted-foreground">Loading…</p>}
         {!isLoading && sections.length === 0 && (
-          <div className="rounded-3xl border border-dashed border-emerald-900/40 p-10 text-center">
-            <p className="text-sm text-emerald-200/60">
+          <div className="rounded-3xl border border-dashed border-border p-10 text-center">
+            <p className="text-sm text-muted-foreground">
               Empty canvas. Add a hero banner to get started.
             </p>
           </div>
@@ -103,14 +103,14 @@ function HomepagePage() {
           return (
             <div
               key={s.id}
-              className="flex items-center gap-3 rounded-2xl border border-emerald-900/40 bg-black/40 p-4"
+              className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4"
             >
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 ring-1 ring-emerald-400/20">
                 <meta.icon className="h-5 w-5 text-emerald-300" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="font-display text-sm text-emerald-50">{meta.label}</span>
+                  <span className="font-display text-sm text-foreground">{meta.label}</span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ring-1 ${
                       STATUS_BADGE[s.status] ?? STATUS_BADGE.draft
@@ -119,7 +119,7 @@ function HomepagePage() {
                     {s.status}
                   </span>
                 </div>
-                <p className="truncate text-xs text-emerald-200/50">
+                <p className="truncate text-xs text-muted-foreground">
                   {s.title || meta.hint} · sort {s.sort}
                 </p>
               </div>
@@ -127,20 +127,20 @@ function HomepagePage() {
                 <button
                   onClick={() => move.mutate({ ...s, sort: Math.max(0, s.sort - 15) })}
                   disabled={i === 0}
-                  className="rounded-full p-1.5 text-emerald-200/60 hover:bg-emerald-500/10 disabled:opacity-30"
+                  className="rounded-full p-1.5 text-muted-foreground hover:bg-emerald-500/10 disabled:opacity-30"
                 >
                   <ArrowUp className="h-3.5 w-3.5" />
                 </button>
                 <button
                   onClick={() => move.mutate({ ...s, sort: s.sort + 15 })}
                   disabled={i === sections.length - 1}
-                  className="rounded-full p-1.5 text-emerald-200/60 hover:bg-emerald-500/10 disabled:opacity-30"
+                  className="rounded-full p-1.5 text-muted-foreground hover:bg-emerald-500/10 disabled:opacity-30"
                 >
                   <ArrowDown className="h-3.5 w-3.5" />
                 </button>
                 <button
                   onClick={() => setEditing(s)}
-                  className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-emerald-100 ring-1 ring-emerald-400/30"
+                  className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30"
                 >
                   Edit
                 </button>
@@ -224,15 +224,15 @@ function SectionDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4">
-      <div className="relative max-h-[95dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-emerald-900/50 bg-card p-5 sm:p-6">
-        <button onClick={onCancel} aria-label="Close section editor" className="absolute right-4 top-4 text-emerald-200/60">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-card p-0 sm:p-4">
+      <div className="relative max-h-[95dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border bg-card p-5 sm:p-6">
+        <button onClick={onCancel} aria-label="Close section editor" className="absolute right-4 top-4 text-muted-foreground">
           <X className="h-4 w-4" aria-hidden />
         </button>
-        <h2 className="font-display text-xl font-bold text-emerald-50">
+        <h2 className="font-display text-xl font-bold text-foreground">
           {v.id ? "Edit section" : "New section"}
         </h2>
-        <p className="mt-1 text-[11px] text-emerald-200/50">
+        <p className="mt-1 text-[11px] text-muted-foreground">
           Structured fields save cleanly. Advanced JSON is optional.
         </p>
 
@@ -249,7 +249,7 @@ function SectionDialog({
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-[11px] text-emerald-200/40">{KIND_META[v.kind]?.hint}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{KIND_META[v.kind]?.hint}</p>
           </Field>
           <Field label="Internal title (optional)">
             <input
@@ -421,11 +421,11 @@ function SectionDialog({
 
           {/* Kinds without a structured form yet fall through to Advanced JSON */}
 
-          <div className="rounded-2xl border border-emerald-900/30 bg-black/30">
+          <div className="rounded-2xl border border-border bg-card">
             <button
               type="button"
               onClick={() => setShowAdvanced((s) => !s)}
-              className="flex w-full items-center justify-between px-3 py-2 text-[11px] uppercase tracking-widest text-emerald-200/60"
+              className="flex w-full items-center justify-between px-3 py-2 text-[11px] uppercase tracking-widest text-muted-foreground"
             >
               Advanced JSON{" "}
               <span className="text-emerald-300">{showAdvanced ? "Hide" : "Show"}</span>
@@ -439,7 +439,7 @@ function SectionDialog({
                   className={`${inputCls} font-mono text-xs`}
                   placeholder='{"headline": "Drop 01"}'
                 />
-                <p className="mt-1 text-[10px] text-emerald-200/40">
+                <p className="mt-1 text-[10px] text-muted-foreground">
                   Overrides structured fields on save.
                 </p>
               </div>
@@ -473,8 +473,8 @@ function SectionDialog({
         </div>
 
         {/* Mobile preview */}
-        <div className="mt-5 rounded-2xl border border-emerald-900/40 bg-black/40 p-3">
-          <p className="mb-2 text-[10px] uppercase tracking-widest text-emerald-200/50">
+        <div className="mt-5 rounded-2xl border border-border bg-card p-3">
+          <p className="mb-2 text-[10px] uppercase tracking-widest text-muted-foreground">
             Preview (mobile)
           </p>
           <SectionPreview kind={v.kind} payload={v.payload} title={v.title} />
@@ -482,7 +482,7 @@ function SectionDialog({
 
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-emerald-200/60">
+          <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-muted-foreground">
             Cancel
           </button>
           <button
@@ -516,10 +516,10 @@ function SectionPreview({ kind, payload, title }: { kind: string; payload: any; 
           {p.eyebrow && (
             <p className="text-[9px] uppercase tracking-widest text-amber-300">{p.eyebrow}</p>
           )}
-          <p className="font-display text-sm font-bold text-emerald-50">
+          <p className="font-display text-sm font-bold text-foreground">
             {p.headline || title || "Headline"}
           </p>
-          {p.subtitle && <p className="mt-1 text-[11px] text-emerald-200/70">{p.subtitle}</p>}
+          {p.subtitle && <p className="mt-1 text-[11px] text-muted-foreground">{p.subtitle}</p>}
           {p.cta_label && (
             <span className="mt-2 inline-block rounded-full bg-emerald-500 px-3 py-1 text-[10px] font-semibold text-emerald-950">
               {p.cta_label}
@@ -531,7 +531,7 @@ function SectionPreview({ kind, payload, title }: { kind: string; payload: any; 
   }
   if (kind === "rich_text") {
     return (
-      <p className="mx-auto max-w-[320px] whitespace-pre-wrap text-[11px] text-emerald-100/80">
+      <p className="mx-auto max-w-[320px] whitespace-pre-wrap text-[11px] text-foreground/80">
         {p.body || "Rich text body preview…"}
       </p>
     );
@@ -539,7 +539,7 @@ function SectionPreview({ kind, payload, title }: { kind: string; payload: any; 
   if (kind === "featured_grid") {
     return (
       <div className="mx-auto max-w-[320px]">
-        <p className="mb-2 font-display text-xs font-bold text-emerald-50">
+        <p className="mb-2 font-display text-xs font-bold text-foreground">
           {p.title || title || "Featured"}
         </p>
         <div className="grid grid-cols-2 gap-2">
@@ -553,7 +553,7 @@ function SectionPreview({ kind, payload, title }: { kind: string; payload: any; 
   if (kind === "countdown") {
     return (
       <div className="mx-auto max-w-[320px] rounded-xl bg-emerald-900/30 p-3 text-center">
-        <p className="text-[11px] text-emerald-100">{p.title || title || "Launch"}</p>
+        <p className="text-[11px] text-foreground">{p.title || title || "Launch"}</p>
         <p className="mt-1 font-mono text-xs text-amber-300">{p.ends_at || "—"}</p>
       </div>
     );
@@ -561,7 +561,7 @@ function SectionPreview({ kind, payload, title }: { kind: string; payload: any; 
   if (kind === "collection_row") {
     return (
       <div className="mx-auto max-w-[320px]">
-        <p className="mb-2 text-xs text-emerald-50">{p.title || title || "Collection"}</p>
+        <p className="mb-2 text-xs text-foreground">{p.title || title || "Collection"}</p>
         <div className="flex gap-2 overflow-x-auto">
           {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="h-16 w-16 shrink-0 rounded bg-emerald-900/30" />
@@ -571,7 +571,7 @@ function SectionPreview({ kind, payload, title }: { kind: string; payload: any; 
     );
   }
   return (
-    <p className="text-[11px] text-emerald-200/50">
+    <p className="text-[11px] text-muted-foreground">
       No structured preview for this kind yet — payload will be applied.
     </p>
   );
@@ -580,7 +580,7 @@ function SectionPreview({ kind, payload, title }: { kind: string; payload: any; 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] uppercase tracking-widest text-emerald-200/50">
+      <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
         {label}
       </span>
       {children}

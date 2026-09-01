@@ -189,7 +189,7 @@ function GalleryIndex() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search memories, sports, moments…"
-              className="flex-1 bg-transparent text-[13px] text-pearl outline-none placeholder:text-mist/70"
+              className="flex-1 bg-transparent text-[13px] text-pearl outline-none placeholder:text-mist"
             />
             {q && (
               <button onClick={() => setQ("")} aria-label="Clear">
@@ -1170,7 +1170,7 @@ function Section({
         <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
           {label}
         </label>
-        {hint && <span className="text-[10px] text-mist/70">{hint}</span>}
+        {hint && <span className="text-[10px] text-mist">{hint}</span>}
       </div>
       {children}
     </div>

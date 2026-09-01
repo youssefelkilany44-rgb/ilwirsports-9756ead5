@@ -202,11 +202,11 @@ function ScanAuditPage() {
                     {b.icon}
                     {r.outcome}
                   </div>
-                  <span className="text-[11px] uppercase tracking-wider text-mist/60">
+                  <span className="text-[11px] uppercase tracking-wider text-mist">
                     side {r.side}
                   </span>
                 </div>
-                <time className="text-[11px] text-mist/70" dateTime={r.created_at}>
+                <time className="text-[11px] text-mist" dateTime={r.created_at}>
                   {new Date(r.created_at).toLocaleString()}
                 </time>
               </div>

@@ -105,9 +105,9 @@ export const DerivationMatrix: Story = {
             {variant ? (
               <VerifiedTick variant={variant} size="sm" />
             ) : (
-              <span className="text-[11px] text-mist/60">no tick</span>
+              <span className="text-[11px] text-mist">no tick</span>
             )}
-            <code className="text-[11px] text-mist/60">{JSON.stringify(profile)}</code>
+            <code className="text-[11px] text-mist">{JSON.stringify(profile)}</code>
           </li>
         );
       })}

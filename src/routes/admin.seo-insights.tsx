@@ -493,7 +493,7 @@ function SeoInsightsPage() {
                 Hub performance (GSC, 28d)
               </h2>
               <table className="w-full text-sm text-mist">
-                <thead className="text-[10px] uppercase tracking-[0.15em] text-mist/70">
+                <thead className="text-[10px] uppercase tracking-[0.15em] text-mist">
                   <tr>
                     <th className="text-left">Page</th>
                     <th className="text-right">Impr.</th>
@@ -606,7 +606,7 @@ function SeoInsightsPage() {
 
           <UrlInspectionPanel />
 
-          <p className="text-xs text-mist/70">
+          <p className="text-xs text-mist">
             Last refreshed {new Date(data.generatedAt).toLocaleString()}
           </p>
         </>
@@ -641,7 +641,7 @@ function Breakdown({
         <p className="text-sm text-mist">No GSC data yet for this slice.</p>
       ) : (
         <table className="w-full text-sm text-mist">
-          <thead className="text-[10px] uppercase tracking-[0.15em] text-mist/70">
+          <thead className="text-[10px] uppercase tracking-[0.15em] text-mist">
             <tr>
               <th className="text-left">Slug</th>
               <th className="text-right">Impr.</th>
@@ -701,14 +701,14 @@ function UrlInspectionPanel() {
     <section className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-4">
       <div>
         <h2 className="font-display text-lg font-semibold text-pearl">URL Inspection (GSC)</h2>
-        <p className="text-xs text-mist/70">On-demand index status for a single URL.</p>
+        <p className="text-xs text-mist">On-demand index status for a single URL.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <input
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           placeholder="https://ilwirsports.app/..."
-          className="flex-1 min-w-[280px] rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-pearl placeholder:text-mist/50"
+          className="flex-1 min-w-[280px] rounded-lg border border-white/15 bg-card px-3 py-2 text-sm text-pearl placeholder:text-mist"
         />
         <button
           onClick={run}
@@ -720,7 +720,7 @@ function UrlInspectionPanel() {
       </div>
       {result && (
         <div
-          className={`rounded-xl border p-3 text-xs ${pass ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : "border-amber-500/30 bg-amber-500/10 text-amber-200"}`}
+          className={`rounded-xl border p-3 text-xs ${pass ? "border-emerald-400/30 bg-emerald-400/10 text-muted-foreground" : "border-amber-500/30 bg-amber-500/10 text-amber-200"}`}
         >
           {result.status !== "ok" ? (
             <p>Failed: {result.error}</p>

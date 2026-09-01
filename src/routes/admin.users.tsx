@@ -356,8 +356,8 @@ function PlayerCommandCenterPage() {
 
   const kindBadge = (k: string) => {
     const map: Record<string, string> = {
-      real: "bg-emerald-900/40 text-emerald-200",
-      internal: "bg-sky-900/40 text-sky-200",
+      real: "bg-emerald-900/40 text-muted-foreground",
+      internal: "bg-sky-900/40 text-foreground",
       test: "bg-amber-900/40 text-amber-200",
       needs_classification: "bg-fuchsia-900/40 text-fuchsia-200",
     };
@@ -369,7 +369,7 @@ function PlayerCommandCenterPage() {
     };
     return (
       <span
-        className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${map[k] ?? "bg-emerald-950/40 text-emerald-300/60"}`}
+        className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium ${map[k] ?? "bg-card text-emerald-300/60"}`}
       >
         {label[k] ?? "Unclassified"}
       </span>
@@ -379,8 +379,8 @@ function PlayerCommandCenterPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 md:px-8">
       <div>
-        <h1 className="font-display text-2xl font-bold text-emerald-50">Player Command Center</h1>
-        <p className="mt-1 text-sm text-emerald-200/70">
+        <h1 className="font-display text-2xl font-bold text-foreground">Player Command Center</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Know every player, support them in context, protect the community, and grow ILWIR with
           real data.
         </p>
@@ -400,35 +400,35 @@ function PlayerCommandCenterPage() {
       />
 
       <Tabs value={search.tab} onValueChange={(v) => setTab(v as PccTab)} className="space-y-4">
-        <TabsList className="bg-emerald-950/40 border border-emerald-900/40">
+        <TabsList className="bg-card border border-border">
           <TabsTrigger
             value="directory"
-            className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50"
+            className="data-[state=active]:bg-primary/20 data-[state=active]:text-foreground"
           >
             <ListIcon className="mr-1.5 h-3.5 w-3.5" /> Directory
           </TabsTrigger>
           <TabsTrigger
             value="live"
-            className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50"
+            className="data-[state=active]:bg-primary/20 data-[state=active]:text-foreground"
           >
             <Radio className="mr-1.5 h-3.5 w-3.5" /> Live
           </TabsTrigger>
           <TabsTrigger
             value="atlas"
-            className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50"
+            className="data-[state=active]:bg-primary/20 data-[state=active]:text-foreground"
           >
             <GlobeIcon className="mr-1.5 h-3.5 w-3.5" /> Growth Atlas
           </TabsTrigger>
           <TabsTrigger
             value="insights"
-            className="data-[state=active]:bg-emerald-900/60 data-[state=active]:text-emerald-50"
+            className="data-[state=active]:bg-primary/20 data-[state=active]:text-foreground"
           >
             <BarChart3 className="mr-1.5 h-3.5 w-3.5" /> Insights
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="directory" className="space-y-4">
-          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-emerald-900/40 bg-emerald-950/30 p-3">
+          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-border bg-emerald-950/30 p-3">
             <form
               className="flex items-end gap-2"
               onSubmit={(e) => {
@@ -436,10 +436,10 @@ function PlayerCommandCenterPage() {
                 commitSearchInput();
               }}
             >
-              <label className="flex flex-col text-xs text-emerald-200/60">
+              <label className="flex flex-col text-xs text-muted-foreground">
                 Search
                 <div className="relative">
-                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-emerald-200/40" />
+                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
@@ -453,7 +453,7 @@ function PlayerCommandCenterPage() {
                 Apply
               </Button>
             </form>
-            <label className="flex flex-col text-xs text-emerald-200/60">
+            <label className="flex flex-col text-xs text-muted-foreground">
               City
               <Input
                 value={cityInput}
@@ -469,7 +469,7 @@ function PlayerCommandCenterPage() {
                 className="h-9 w-48"
               />
             </label>
-            <label className="flex flex-col text-xs text-emerald-200/60">
+            <label className="flex flex-col text-xs text-muted-foreground">
               Signed up since
               <Input
                 type="date"
@@ -481,7 +481,7 @@ function PlayerCommandCenterPage() {
                 className="h-9 w-44"
               />
             </label>
-            <label className="flex items-center gap-2 text-xs text-emerald-200/80">
+            <label className="flex items-center gap-2 text-xs text-muted-foreground/80">
               <input
                 type="checkbox"
                 checked={suspendedOnly}
@@ -492,12 +492,12 @@ function PlayerCommandCenterPage() {
               />
               Suspended only
             </label>
-            <label className="flex flex-col text-xs text-emerald-200/60">
+            <label className="flex flex-col text-xs text-muted-foreground">
               Account kind
               <select
                 value={kindFilter}
                 onChange={(e) => setKindFilter(e.target.value as any)}
-                className="h-9 rounded-md border border-emerald-900/40 bg-emerald-950/40 px-2 text-sm text-emerald-100"
+                className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground"
               >
                 <option value="">Any</option>
                 <option value="real">Real</option>
@@ -506,7 +506,7 @@ function PlayerCommandCenterPage() {
                 <option value="needs_classification">Needs classification</option>
               </select>
             </label>
-            <label className="flex items-center gap-2 text-xs text-emerald-200/80">
+            <label className="flex items-center gap-2 text-xs text-muted-foreground/80">
               <input
                 type="checkbox"
                 checked={includeInternalTest}
@@ -516,11 +516,11 @@ function PlayerCommandCenterPage() {
             </label>
           </div>
 
-          <div className="rounded-lg border border-emerald-900/30 bg-emerald-950/20 px-3 py-2 text-xs text-emerald-200/70">
+          <div className="rounded-lg border border-border bg-emerald-950/20 px-3 py-2 text-xs text-muted-foreground">
             Real-player metrics exclude Internal, Test and Needs classification accounts by default.
             Review unclassified accounts before using growth screenshots or Showcase Mode.
             {countsQ.data ? (
-              <span className="ml-2 text-emerald-200/50">
+              <span className="ml-2 text-muted-foreground">
                 (Real {countsQ.data.counts.real} · Internal {countsQ.data.counts.internal} · Test{" "}
                 {countsQ.data.counts.test} · Needs {countsQ.data.counts.needs_classification})
               </span>
@@ -581,7 +581,7 @@ function PlayerCommandCenterPage() {
             </div>
           ) : null}
 
-          <div className="overflow-x-auto rounded-lg border border-emerald-900/40 bg-emerald-950/20">
+          <div className="overflow-x-auto rounded-lg border border-border bg-emerald-950/20">
             <Table data-testid="admin-users-table">
               <TableHeader>
                 <TableRow>
@@ -597,14 +597,14 @@ function PlayerCommandCenterPage() {
               <TableBody>
                 {listQ.isLoading && (
                   <TableRow>
-                    <TableCell colSpan={7} className="py-6 text-center text-emerald-200/50">
+                    <TableCell colSpan={7} className="py-6 text-center text-muted-foreground">
                       Loading…
                     </TableCell>
                   </TableRow>
                 )}
                 {!listQ.isLoading && visibleRows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={7} className="py-6 text-center text-emerald-200/50">
+                    <TableCell colSpan={7} className="py-6 text-center text-muted-foreground">
                       No players match.
                     </TableCell>
                   </TableRow>
@@ -630,10 +630,10 @@ function PlayerCommandCenterPage() {
                             noOpen
                           />
                           <div>
-                            <div className="text-sm font-medium text-emerald-50">
+                            <div className="text-sm font-medium text-foreground">
                               {r.display_name || r.username || "—"}
                             </div>
-                            <div className="text-xs text-emerald-200/50">
+                            <div className="text-xs text-muted-foreground">
                               @{r.username ?? r.id.slice(0, 8)}
                             </div>
                           </div>
@@ -659,7 +659,7 @@ function PlayerCommandCenterPage() {
                                 reason: reason.trim() || null,
                               });
                             }}
-                            className="h-6 rounded border border-emerald-900/40 bg-emerald-950/40 px-1 text-[10px] text-emerald-100"
+                            className="h-6 rounded border border-border bg-card px-1 text-[10px] text-foreground"
                           >
                             <option value="real">Real</option>
                             <option value="internal">Internal</option>
@@ -668,21 +668,21 @@ function PlayerCommandCenterPage() {
                           </select>
                         </div>
                       </TableCell>
-                      <TableCell className="text-sm text-emerald-200/70">{r.city ?? "—"}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{r.city ?? "—"}</TableCell>
                       <TableCell className="text-xs">
                         {(r.roles ?? []).length ? (
                           <div className="flex flex-wrap gap-1">
                             {r.roles.map((role: string) => (
                               <span
                                 key={role}
-                                className="rounded bg-emerald-900/50 px-1.5 py-0.5 text-emerald-200"
+                                className="rounded bg-emerald-900/50 px-1.5 py-0.5 text-muted-foreground"
                               >
                                 {role}
                               </span>
                             ))}
                           </div>
                         ) : (
-                          <span className="text-emerald-200/40">user</span>
+                          <span className="text-muted-foreground">user</span>
                         )}
                       </TableCell>
                       <TableCell>
@@ -691,12 +691,12 @@ function PlayerCommandCenterPage() {
                             <Ban className="h-3 w-3" /> Suspended
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded bg-emerald-900/40 px-2 py-0.5 text-xs text-emerald-200">
+                          <span className="inline-flex items-center gap-1 rounded bg-emerald-900/40 px-2 py-0.5 text-xs text-muted-foreground">
                             <CheckCircle2 className="h-3 w-3" /> Active
                           </span>
                         )}
                       </TableCell>
-                      <TableCell className="text-xs text-emerald-200/60">
+                      <TableCell className="text-xs text-muted-foreground">
                         {r.created_at ? new Date(r.created_at).toLocaleDateString() : "—"}
                       </TableCell>
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
@@ -721,7 +721,7 @@ function PlayerCommandCenterPage() {
             </Table>
           </div>
 
-          <div className="flex items-center justify-between text-xs text-emerald-200/60">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
             <div>
               {total > 0
                 ? `Showing ${page * PAGE_SIZE + 1}–${Math.min((page + 1) * PAGE_SIZE, total)} of ${total}`
@@ -870,16 +870,16 @@ function PlayerCommandSheet({
         <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
           <SheetHeader className="space-y-1">
             <div className="flex items-center justify-between gap-2">
-              <SheetTitle className="text-emerald-50">{displayName}</SheetTitle>
+              <SheetTitle className="text-foreground">{displayName}</SheetTitle>
               <button
                 onClick={onClose}
-                className="rounded p-1 text-emerald-200/60 hover:bg-emerald-900/40"
+                className="rounded p-1 text-muted-foreground hover:bg-emerald-900/40"
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <SheetDescription className="text-xs text-emerald-200/60">
+            <SheetDescription className="text-xs text-muted-foreground">
               @{handle} · {extras?.email ?? detail?.email ?? "no email on file"}
             </SheetDescription>
             <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
@@ -888,17 +888,17 @@ function PlayerCommandSheet({
                   <Ban className="h-3 w-3" /> Suspended
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded bg-emerald-900/40 px-1.5 py-0.5 text-emerald-200">
+                <span className="inline-flex items-center gap-1 rounded bg-emerald-900/40 px-1.5 py-0.5 text-muted-foreground">
                   <CheckCircle2 className="h-3 w-3" /> Active
                 </span>
               )}
               {extras?.lastSeen?.last_seen_at && (
-                <span className="text-emerald-200/50">
+                <span className="text-muted-foreground">
                   Last seen {new Date(extras.lastSeen.last_seen_at).toLocaleString()}
                 </span>
               )}
               {detail?.profile?.city && (
-                <span className="text-emerald-200/50">· {detail.profile.city}</span>
+                <span className="text-muted-foreground">· {detail.profile.city}</span>
               )}
             </div>
           </SheetHeader>
@@ -911,7 +911,7 @@ function PlayerCommandSheet({
             </div>
           ) : (
             <Tabs value={sheetTab} onValueChange={(v) => setSheetTab(v as any)} className="mt-4">
-              <TabsList className="w-full justify-start overflow-x-auto bg-emerald-950/40">
+              <TabsList className="w-full justify-start overflow-x-auto bg-card">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
                 <TabsTrigger value="activity">
                   <Activity className="mr-1 h-3 w-3" /> Activity
@@ -952,12 +952,12 @@ function PlayerCommandSheet({
                   <Stat label="Orders" value={extras?.ordersCount ?? 0} />
                   <Stat label="Reports" value={extras?.reportsAgainst ?? 0} />
                 </div>
-                <div className="rounded-md border border-emerald-900/40 bg-emerald-950/30 p-3 text-xs">
-                  <div className="mb-2 font-semibold uppercase text-emerald-200/60">
+                <div className="rounded-md border border-border bg-emerald-950/30 p-3 text-xs">
+                  <div className="mb-2 font-semibold uppercase text-muted-foreground">
                     Notification opt-in (source: profiles_private)
                   </div>
                   {extras?.notifOptIn ? (
-                    <ul className="space-y-1 text-emerald-100">
+                    <ul className="space-y-1 text-foreground">
                       <li>Sessions: {String(extras.notifOptIn.notif_sessions)}</li>
                       <li>Clubs: {String(extras.notifOptIn.notif_clubs)}</li>
                       <li>Reminders: {String(extras.notifOptIn.reminders_enabled)}</li>
@@ -966,14 +966,14 @@ function PlayerCommandSheet({
                       </li>
                     </ul>
                   ) : (
-                    <div className="text-emerald-200/50">No private preferences row.</div>
+                    <div className="text-muted-foreground">No private preferences row.</div>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Link
                     to={"/u/$handle" as any}
                     params={{ handle } as any}
-                    className="inline-flex items-center gap-1 rounded border border-emerald-900/40 px-2 py-1 text-xs text-emerald-300/80 hover:bg-emerald-900/30"
+                    className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-emerald-300/80 hover:bg-emerald-900/30"
                     title="External public profile preview"
                   >
                     Preview public profile <ExternalLink className="h-3 w-3" />
@@ -998,7 +998,7 @@ function PlayerCommandSheet({
               </TabsContent>
 
               <TabsContent value="errors" className="mt-4 space-y-3">
-                <div className="rounded-md border border-emerald-900/40 bg-emerald-950/30 p-3 text-xs text-emerald-200/70">
+                <div className="rounded-md border border-border bg-emerald-950/30 p-3 text-xs text-muted-foreground">
                   Per-player error occurrences are queried from <code>client_errors</code> via the
                   canonical <code>/admin/errors</code> workflow. Deep-linked below by user id —
                   never inlined here to keep one source of truth for error triage.
@@ -1006,7 +1006,7 @@ function PlayerCommandSheet({
                 <Link
                   to={"/admin/errors" as any}
                   search={{ userId } as any}
-                  className="inline-flex items-center gap-1 rounded border border-emerald-900/40 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-100 hover:bg-emerald-900/40"
+                  className="inline-flex items-center gap-1 rounded border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-emerald-900/40"
                 >
                   Open {displayName}’s errors in the canonical workflow{" "}
                   <ExternalLink className="h-3 w-3" />
@@ -1037,9 +1037,9 @@ function PlayerCommandSheet({
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-md border border-emerald-900/40 bg-emerald-950/30 p-3 text-xs">
-                    <div className="mb-1 font-semibold text-emerald-100">Account is active</div>
-                    <div className="text-emerald-200/60">
+                  <div className="rounded-md border border-border bg-emerald-950/30 p-3 text-xs">
+                    <div className="mb-1 font-semibold text-foreground">Account is active</div>
+                    <div className="text-muted-foreground">
                       Suspending blocks the player from joining sessions and posting. The action
                       writes an audit row via <code>setUserSuspension</code>.
                     </div>
@@ -1050,9 +1050,9 @@ function PlayerCommandSheet({
                     </div>
                   </div>
                 )}
-                <div className="rounded-md border border-emerald-900/40 bg-emerald-950/20 p-3 text-xs text-emerald-200/70">
+                <div className="rounded-md border border-border bg-emerald-950/20 p-3 text-xs text-muted-foreground">
                   Reports against this account:{" "}
-                  <span className="font-semibold text-emerald-100">
+                  <span className="font-semibold text-foreground">
                     {extras?.reportsAgainst ?? 0}
                   </span>
                   . Full moderation workflow lives at{" "}
@@ -1067,18 +1067,18 @@ function PlayerCommandSheet({
               </TabsContent>
 
               <TabsContent value="roles" className="mt-4 space-y-3">
-                <div className="rounded-md border border-emerald-900/40 bg-emerald-950/30 p-3">
-                  <div className="mb-2 text-xs font-semibold uppercase text-emerald-200/60">
+                <div className="rounded-md border border-border bg-emerald-950/30 p-3">
+                  <div className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
                     Current roles
                   </div>
                   <div className="mb-3 flex flex-wrap gap-1">
                     {(detail.roles ?? []).length === 0 && (
-                      <span className="text-xs text-emerald-200/50">user</span>
+                      <span className="text-xs text-muted-foreground">user</span>
                     )}
                     {(detail.roles ?? []).map((role: string) => (
                       <span
                         key={role}
-                        className="inline-flex items-center gap-1 rounded bg-emerald-900/40 px-1.5 py-0.5 text-xs text-emerald-100"
+                        className="inline-flex items-center gap-1 rounded bg-emerald-900/40 px-1.5 py-0.5 text-xs text-foreground"
                       >
                         <Shield className="h-3 w-3" /> {role}
                         <button
@@ -1099,7 +1099,7 @@ function PlayerCommandSheet({
                     defaultEmail={extras?.email ?? detail.email ?? ""}
                     onGrant={onGrant}
                   />
-                  <p className="mt-2 text-[11px] text-emerald-200/50">
+                  <p className="mt-2 text-[11px] text-muted-foreground">
                     Grants go through <code>grantAdminByEmail</code> (server-authorized, audited).
                     Self-revoke is blocked upstream.
                   </p>
@@ -1175,7 +1175,7 @@ function SuspendPlayerDialog({
           </label>
           <label className="block text-xs">
             <span className="mb-1 block text-muted-foreground">
-              Type <span className="font-semibold text-emerald-200">{playerName}</span> to confirm
+              Type <span className="font-semibold text-muted-foreground">{playerName}</span> to confirm
             </span>
             <Input
               value={confirmName}
@@ -1203,9 +1203,9 @@ function SuspendPlayerDialog({
 
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-md border border-emerald-900/40 bg-emerald-950/40 p-2 text-center">
-      <div className="text-lg font-semibold text-emerald-50">{value}</div>
-      <div className="text-[10px] uppercase text-emerald-200/50">{label}</div>
+    <div className="rounded-md border border-border bg-card p-2 text-center">
+      <div className="text-lg font-semibold text-foreground">{value}</div>
+      <div className="text-[10px] uppercase text-muted-foreground">{label}</div>
     </div>
   );
 }

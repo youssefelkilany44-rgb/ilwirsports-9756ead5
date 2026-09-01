@@ -309,7 +309,7 @@ function ChatsPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("chats.search.placeholder")}
-              className="h-12 rounded-2xl bg-white/[0.04] border-white/10 pl-11 text-pearl placeholder:text-mist/70 focus-visible:ring-2 focus-visible:ring-[var(--emerald-glow)]/40"
+              className="h-12 rounded-2xl bg-white/[0.04] border-white/10 pl-11 text-pearl placeholder:text-mist focus-visible:ring-2 focus-visible:ring-[var(--emerald-glow)]/40"
             />
           </div>
           <button
@@ -341,7 +341,7 @@ function ChatsPage() {
                     <span
                       className={cn(
                         "tabular-nums text-[11px]",
-                        active ? "text-[var(--emerald-glow)]/70" : "text-mist/60",
+                        active ? "text-[var(--emerald-glow)]/70" : "text-mist",
                       )}
                     >
                       {counts[f]}
@@ -596,7 +596,7 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
         <p
           className={cn(
             "mt-0.5 truncate text-[13px] flex items-center gap-1",
-            archived ? "text-mist/60" : "text-mist",
+            archived ? "text-mist" : "text-mist",
           )}
         >
           {row.readOnly && <Lock className="h-3 w-3 shrink-0" />}
@@ -607,7 +607,7 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
       </div>
       <div className="flex flex-col items-end gap-1">
         {row.ts && (
-          <span className={cn("text-[11px]", archived ? "text-mist/60" : "text-mist")}>
+          <span className={cn("text-[11px]", archived ? "text-mist" : "text-mist")}>
             {row.ts}
           </span>
         )}
@@ -841,7 +841,7 @@ function ResultGroup({
 }) {
   return (
     <div className="mt-1">
-      <p className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-mist/70">
+      <p className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-mist">
         {label} · {count}
       </p>
       <div className="flex flex-col">{children}</div>

@@ -507,20 +507,20 @@ function CelebrationState({
               ) : null}
             </div>
             {finalizing || !receiptEmailed ? (
-              <p className="text-[10px] uppercase tracking-[0.22em] text-mist/60">
+              <p className="text-[10px] uppercase tracking-[0.22em] text-mist">
                 Finalizing your receipt…
               </p>
             ) : null}
             <Link
               to="/membership/billing"
-              className="text-[10px] font-medium uppercase tracking-[0.22em] text-mist/70 hover:text-pearl"
+              className="text-[10px] font-medium uppercase tracking-[0.22em] text-mist hover:text-pearl"
             >
               Manage your plan in Settings
             </Link>
-            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
+            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
               {PILLARS.map((p, i) => (
                 <span key={p} className="flex items-center gap-2">
-                  {i > 0 ? <span className="text-gold/40">·</span> : null}
+                  {i > 0 ? <span className="text-gold">·</span> : null}
                   {p}
                 </span>
               ))}

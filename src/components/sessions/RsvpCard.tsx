@@ -462,7 +462,7 @@ export function RsvpCard({
             <span className="font-bold text-emerald-glow">🟢 {enRouteCount} on their way</span>
             <span className="text-mist/80"> · ✅ {confirmed} confirmed</span>
             {summary.counts.pending > 0 && (
-              <span className="text-mist/70"> · {summary.counts.pending} still to reply</span>
+              <span className="text-mist"> · {summary.counts.pending} still to reply</span>
             )}
           </p>
         </div>

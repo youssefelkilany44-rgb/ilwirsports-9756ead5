@@ -159,7 +159,7 @@ export function Football11v11Pitch({
               {line.length > 0 ? (
                 line.map((p) => renderBadge(p, true))
               ) : (
-                <span className="font-mono text-[9px] uppercase tracking-[0.28em] text-mist/25">
+                <span className="font-mono text-[9px] uppercase tracking-[0.28em] text-mist">
                   {row}
                 </span>
               )}
@@ -171,7 +171,7 @@ export function Football11v11Pitch({
       {/* Bench rail — the seven (or however many) who are not starting. */}
       <div className="border-t border-emerald-glow/10 bg-onyx/60 px-3 py-2.5">
         <div className="mb-1.5 flex items-center justify-between">
-          <p className="font-mono text-[9px] font-bold uppercase tracking-[0.28em] text-mist/60">
+          <p className="font-mono text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
             Bench · {bench.length}
           </p>
           {canEdit && (
@@ -186,7 +186,7 @@ export function Football11v11Pitch({
             {bench.map((p) => renderBadge(p, false))}
           </div>
         ) : (
-          <p className="text-[11px] text-mist/50">Nobody on the bench.</p>
+          <p className="text-[11px] text-mist">Nobody on the bench.</p>
         )}
       </div>
 

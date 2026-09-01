@@ -604,7 +604,7 @@ export function SessionChipsGrouped({
         if (!list?.length) return null;
         return (
           <div key={g} className="space-y-1.5">
-            <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist/70">
+            <p className="text-[9px] font-bold uppercase tracking-[0.28em] text-mist">
               {t(GROUP_LABEL_KEY[g])}
             </p>
             <ChipList chips={list} density="default" animate />

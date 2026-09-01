@@ -160,8 +160,8 @@ for the same season.
 - [x] T061 [US3] Replace the inline sort at `src/lib/leagues.functions.ts:798-806` with `compareStandings`. The comment at `:797` claims it matches the standings table — make that true by construction
 - [x] T062 [US3] Point the standings table render at the same comparator so the two can no longer drift (T1)
 - [x] T063 [P] [US3] Create `src/test/standings-order.test.ts` asserting deterministic ordering for teams level on points, goal difference and goals scored — **the tie must not depend on sort stability** (T2)
-- [ ] T064 [OWNER-GATED] [US3] Write migration N4 creating `league_standings_snapshot` per `data-model.md`, immutable, stamped with `ORDERING_VERSION`
-- [ ] T065 [OWNER-GATED] [US3] Write migration N5 narrowing `GRANT EXECUTE ON FUNCTION public.recompute_league_standings(uuid)` — it is currently granted to `authenticated` (`20260618005400_…sql:81`), letting any signed-in user trigger a season-wide recompute (T4, Principle XIII)
+- [x] T064 [OWNER-GATED] [US3] Write migration N4 creating `league_standings_snapshot` per `data-model.md`, immutable, stamped with `ORDERING_VERSION` (Written: 20260904030400_league_standings_snapshot.sql)
+- [x] T065 [OWNER-GATED] [US3] Write migration N5 narrowing `GRANT EXECUTE ON FUNCTION public.recompute_league_standings(uuid)` — it is currently granted to `authenticated` (`20260618005400_…sql:81`), letting any signed-in user trigger a season-wide recompute (T4, Principle XIII) (Written: 20260904030400_league_standings_snapshot.sql)
 - [x] T066 [US3] Run the full verification gate
 
 ---
@@ -196,7 +196,7 @@ time, and a season with one unresolved dispute refuses to publish.
 **Independent test**: a team is reachable at `/teams/:id` without knowing its league, and
 still exists after its season ends.
 
-- [ ] T090 [OWNER-GATED] [US5] Write migration N8 creating `teams` and `team_season_registrations` per `data-model.md`, with `UNIQUE (team_id, season_id)` and RLS on both
+- [x] T090 [OWNER-GATED] [US5] Write migration N8 creating `teams` and `team_season_registrations` per `data-model.md`, with `UNIQUE (team_id, season_id)` and RLS on both (Written: 20260904030600_team_identity_and_registrations.sql)
 - [ ] T091 [US5] Create `/teams` at `src/routes/teams.index.tsx` — search, sport and location filters
 - [ ] T092 [US5] Create `/teams/:teamId` at `src/routes/teams.$teamId.tsx` — crest, name, location, captain, manager, roster, history, statistics, upcoming and past matches
 - [ ] T093 [US5] Roster visibility follows the club roster rule: a visitor sees a count and leaders, a member sees the list
@@ -230,11 +230,11 @@ still exists after its season ends.
 **Goal**: no fabricated status.
 **Independent test**: no verified badge renders anywhere until the whole workflow exists.
 
-- [ ] T120 [OWNER-GATED] [US7] Write migration N7 adding `clubs.verified boolean NOT NULL DEFAULT false` plus `club_verification_audit`, with RLS restricting writes to ILWIR staff
+- [x] T120 [OWNER-GATED] [US7] Write migration N7 adding `clubs.verified boolean NOT NULL DEFAULT false` plus `club_verification_audit`, with RLS restricting writes to ILWIR staff (Written: 20260904030500_clubs_verified_and_audit.sql)
 - [ ] T121 [US7] Implement staff-only granting. **No self-verify path may exist** (E4)
 - [ ] T122 [US7] **`featured` must never be read as verification.** Add a test asserting no code path treats `clubs.featured` as a verification signal
 - [ ] T123 [US7] Render the verified badge in canonical club section 3 **only** when the column, rules, badge and audit workflow all exist
-- [ ] T124 [OWNER-GATED] [US7] Write migration N9 creating `club_honours` per `data-model.md`, writable only by system or staff
+- [x] T124 [OWNER-GATED] [US7] Write migration N9 creating `club_honours` per `data-model.md`, writable only by system or staff (Written: 20260904030700_club_honours.sql)
 - [ ] T125 [US7] Populate club honours **only** from verified ILWIR records — completed seasons, confirmed matches, tournament results, playoff qualification, awards (E5)
 - [ ] T126 [US7] Manual club stories render as clearly-labelled club content, visually and structurally separate from official honours. **Users cannot write official honours**
 - [ ] T127 [P] [US7] Create `src/test/club-honours-provenance.test.ts` asserting no user-writable path can create an official honour
