@@ -23,7 +23,7 @@ const EXPECTED_LEAGUES = [
   { name: "KL Tennis Singles Flex League", sport: "tennis", format: "flex_singles", city: "Kuala Lumpur" },
   { name: "Selangor Padel Doubles Flex League", sport: "padel", format: "flex_doubles", city: "Shah Alam" },
   { name: "Subang Pickleball Flex League", sport: "pickleball", format: "flex_singles", city: "Subang Jaya" },
-  { name: "PJ Badminton Singles Ladder", sport: "badminton", format: "flex_singles", city: "Petaling Jaya" },
+  { name: "PJ Badminton Singles Flex", sport: "badminton", format: "flex_singles", city: "Petaling Jaya" },
 ];
 
 describe("SEED-1 · inaugural league roster completeness", () => {

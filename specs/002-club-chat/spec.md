@@ -147,3 +147,32 @@ toggle on members-only chat.
 - Whether moderation reuses the existing staff audit surface or needs its own is
   unresolved.
 - No code, no migration, no test, no commit.
+
+---
+
+## Addendum 2026-09-01 — a false front end shipped before this backend
+
+Recorded so the sequencing mistake is not repeated, and so nobody reading this spec
+believes club chat was merely "unstarted".
+
+`src/routes/clubs_.$clubId.room.tsx` shipped a complete-looking club chat over a schema
+with **no club chat table**. It carried four separate fabrications:
+
+1. A message composer whose `<input>` had no `value`/`onChange` and whose Send button had
+   no `onClick`. Every message a member typed was **silently destroyed** — no error, no
+   feedback — beneath copy reading *"Drop a message below — your crew will see it the
+   moment they open ILWIR."*
+2. A pulsing **"Live"** badge over that non-existent feed.
+3. An online count computed as `Math.round(member_count * 0.18)`, rendered as
+   *"N online"* and *"N active"*. Invented, with no presence source.
+4. A hardcoded chip reading *"Tactical room · Live · 4 talking"* for a feature that does
+   not exist.
+
+All four were removed under `specs/004-ilwir-experience-expansion/` FR-E01, and
+`src/test/club-room-honest-state.test.ts` now fails the build if any returns. The route
+still serves its **real** content: crest, member count, announcements, the pinned
+announcement, and rankings.
+
+**The constraint this places on 002**: when club chat is built, the surface comes back
+only once messages actually persist. A "Live" indicator requires a real presence source,
+and a composer requires a real destination. Principle V and Principle IX.

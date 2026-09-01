@@ -288,7 +288,7 @@ export const SEASON1_SEED_LEAGUES = [
     entry_fee_cents: 3000,
   },
   {
-    name: "PJ Badminton Singles Ladder",
+    name: "PJ Badminton Singles Flex",
     slug: "pj-badminton-singles-ladder-s1",
     sport: "badminton",
     format: "flex_singles" as const,

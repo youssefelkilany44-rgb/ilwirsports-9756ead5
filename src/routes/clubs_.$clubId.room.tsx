@@ -2,9 +2,9 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion } from "framer-motion";
-import { ArrowLeft, Crown, Megaphone, Pin, Radio, Send, Shield, Trophy, Users } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { Clock, Crown, Megaphone, Pin, Shield } from "lucide-react";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { useI18n } from "@/lib/i18n";
 import { getClubDetail } from "@/lib/clubs.functions";
 import { transitions, tapStrong } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,7 @@ export const Route = createFileRoute("/clubs_/$clubId/room")({
 
 function ClubRoomPage() {
   const { clubId } = Route.useParams();
+  const { t } = useI18n();
   const fetchDetail = useServerFn(getClubDetail);
 
   const { data, isLoading } = useQuery({
@@ -39,7 +40,6 @@ function ClubRoomPage() {
   const rankings = (data.rankings as any[]) ?? [];
   const announcements = (data.announcements as any[]) ?? [];
   const pinned = announcements.find((a) => a.pinned) ?? announcements[0];
-  const onlineCount = Math.max(3, Math.round((c.member_count ?? 0) * 0.18));
 
   return (
     <div
@@ -78,16 +78,8 @@ function ClubRoomPage() {
           <DiamondIcon className="h-3 w-3 text-[var(--gold)]" /> Club page
         </Link>
 
-        {/* Live presence pill */}
-        <div className="absolute bottom-4 left-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-onyx/60 px-3 py-1.5 backdrop-blur-xl">
-          <span className="relative inline-flex h-2 w-2">
-            <span className="absolute inset-0 animate-ping rounded-full bg-[var(--emerald-glow)] opacity-70" />
-            <span className="relative h-2 w-2 rounded-full bg-[var(--emerald-glow)]" />
-          </span>
-          <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-pearl">
-            {onlineCount} online
-          </span>
-        </div>
+        {/* Presence removed: the count was Math.round(member_count * 0.18), a fabricated
+            figure with no presence source behind it (Principle V). */}
       </section>
 
       {/* Crest + name */}
@@ -112,14 +104,9 @@ function ClubRoomPage() {
         </div>
       </div>
 
-      {/* Live strip */}
-      <div className="relative z-10 mt-5 -mx-1 overflow-x-auto no-scrollbar px-4">
-        <div className="flex gap-2.5">
-          <RoomChip icon={Radio} label="Tactical room" sub="Live · 4 talking" pulse />
-          <RoomChip icon={Trophy} label="Match recap" sub="Last night" />
-          <RoomChip icon={Users} label="Crew lounge" sub={`${onlineCount} active`} />
-        </div>
-      </div>
+      {/* Live strip removed: "Tactical room · Live · 4 talking" was a hardcoded string,
+          "Match recap · Last night" was fabricated, and "Crew lounge" used the invented
+          presence count. None of the three had a feature or a data source behind it. */}
 
       {/* Pinned announcement */}
       {pinned && (
@@ -191,52 +178,28 @@ function ClubRoomPage() {
         )}
       </section>
 
-      {/* Conversation shell */}
+      {/* Club chat — honest unavailable state.
+          There is no club chat table in the schema, so there is nowhere for a message to
+          go. The previous composer had an unbound input and a Send button with no
+          onClick: every message a member typed was silently destroyed beneath copy
+          promising delivery. Removed under FR-E01. The backend is specified in
+          specs/002-club-chat/ and this surface returns when it ships. */}
       <section className="relative z-10 mt-6 px-4">
-        <div className="mb-2 flex items-center gap-2">
-          <h2 className="text-[10px] font-bold uppercase tracking-[0.26em] text-mist">
-            Brotherhood feed
-          </h2>
-          <span className="inline-flex h-1 w-1 rounded-full bg-[var(--emerald-glow)]" />
-          <span className="text-[10px] uppercase tracking-[0.22em] text-[var(--emerald-glow)]">
-            Live
-          </span>
-        </div>
-        <div className="rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.04] to-transparent p-6 text-center backdrop-blur-xl">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-[var(--emerald-core)]/40 to-[var(--gold)]/20 glow-emerald-sm">
-            <Crown className="h-6 w-6 text-pearl" />
+        <h2 className="mb-2 text-[10px] font-bold uppercase tracking-[0.26em] text-mist">
+          {t("club.room.chat.heading")}
+        </h2>
+        <div className="rounded-3xl border border-dashed border-white/10 bg-white/[0.03] p-6 text-center">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.04]">
+            <Clock className="h-5 w-5 text-mist/60" />
           </div>
-          <h3 className="mt-3 font-display text-lg text-pearl">
-            Realtime club chat is warming up.
+          <h3 className="mt-3 font-display text-base text-pearl/80">
+            {t("club.room.chat.unavailableTitle")}
           </h3>
-          <p className="mt-1 text-xs text-mist">
-            Drop a message below — your crew will see it the moment they open ILWIR.
-          </p>
+          <p className="mt-1 text-xs text-mist">{t("club.room.chat.unavailableBody")}</p>
         </div>
       </section>
 
-      {/* Composer */}
-      <div
-        className="fixed inset-x-0 z-30 px-4 transition-[bottom] duration-300 ease-[var(--ease-spring)]"
-        style={{ bottom: "var(--composer-offset)" }}
-      >
-        <div className="mx-auto max-w-screen-md rounded-2xl border border-white/10 bg-onyx/70 p-2 backdrop-blur-2xl">
-          <div className="flex items-center gap-2">
-            <input
-              placeholder={`Message ${c.name}…`}
-              className="flex-1 bg-transparent px-3 py-2 text-sm text-pearl placeholder:text-mist/70 focus:outline-none"
-            />
-            <motion.button
-              whileTap={tapStrong}
-              transition={transitions.spring}
-              className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm"
-              aria-label="Send"
-            >
-              <Send className="h-4 w-4" strokeWidth={2.6} />
-            </motion.button>
-          </div>
-        </div>
-      </div>
+      <div className="h-8" />
     </div>
   );
 }
@@ -264,36 +227,9 @@ function AmbientGlow() {
   );
 }
 
-function RoomChip({
-  icon: Icon,
-  label,
-  sub,
-  pulse,
-}: {
-  icon: typeof Radio;
-  label: string;
-  sub: string;
-  pulse?: boolean;
-}) {
-  return (
-    <motion.button
-      whileTap={tapStrong}
-      transition={transitions.spring}
-      className="shrink-0 flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl pl-2 pr-3 py-2"
-    >
-      <span className="relative grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[var(--emerald-core)]/40 to-[var(--gold)]/20">
-        {pulse && (
-          <span className="absolute inset-0 rounded-xl ring-2 ring-[var(--emerald-glow)]/60 animate-ping" />
-        )}
-        <Icon className="relative h-4 w-4 text-pearl" />
-      </span>
-      <span className="text-left">
-        <span className="block text-[11px] font-semibold leading-tight text-pearl">{label}</span>
-        <span className="block text-[10px] tracking-wide text-mist">{sub}</span>
-      </span>
-    </motion.button>
-  );
-}
+/* RoomChip removed with the fabricated Live strip it served. It was also a
+   motion.button with whileTap and no onClick — the same unbound-control pattern as
+   the chat Send button (FR-E02). */
 
 function RankCard({ rank, player }: { rank: number; player: any }) {
   const tier =

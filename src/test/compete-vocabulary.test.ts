@@ -61,4 +61,45 @@ describe("competition vocabulary — Flex League", () => {
     expect(src).toContain('t("compete.notInDivision.title")');
     expect(src).toContain('t("compete.notInDivision.subtitle")');
   });
+
+  /**
+   * The bare word, not just the two-word product name.
+   *
+   * The original rename greps looked for "Flex Ladder" and `flexLadder` and
+   * reported 0/0 -- but the Compete hero still rendered
+   * "Leagues, Tournaments, Ladder", the Flex shell still wore a "Ladder"
+   * badge, and the organizer dialog still offered "Tennis Ladder" as its
+   * example name. A one-word survivor is the same defect as the two-word one:
+   * the product says two names on two screens.
+   *
+   * `Ladder` stays legitimate in identifiers for unrelated concepts -- the
+   * store's reward and volume-tier ladders, and the season explainer's visual
+   * rail -- so those are excluded by name rather than by weakening the rule.
+   */
+  it("no user-facing surface says Ladder as a competition product", () => {
+    const ALLOWED =
+      /LadderRail|VolumeTierLadder|RewardLadder|getRewardLadder|LadderTile|LadderPayload/;
+    const SURFACES = [
+      "src/routes/compete.tsx",
+      "src/lib/i18n.tsx",
+      "src/components/home/HomeCompeteCard.tsx",
+      "src/components/leagues/flex/FlexLeagueShell.tsx",
+      "src/components/organizer/CreateCompetitionDialog.tsx",
+      "src/lib/admin-leagues.functions.ts",
+    ];
+    const offenders: string[] = [];
+    for (const file of SURFACES) {
+      readSrc(file)
+        .split(/\r?\n/)
+        .forEach((line, i) => {
+          if (/Ladder/.test(line) && !ALLOWED.test(line)) {
+            offenders.push(`${file}:${i + 1} ${line.trim().slice(0, 80)}`);
+          }
+        });
+    }
+    expect(
+      offenders,
+      `competition product still named "Ladder": ${offenders.join(" | ")}`,
+    ).toEqual([]);
+  });
 });

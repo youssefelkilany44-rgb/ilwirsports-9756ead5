@@ -121,7 +121,7 @@ export function CreateCompetitionDialog({
               id="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={`e.g. KL ${kind === "league" ? "Tennis Ladder" : "Open Cup"}`}
+              placeholder={`e.g. KL ${kind === "league" ? "Tennis Flex" : "Open Cup"}`}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">

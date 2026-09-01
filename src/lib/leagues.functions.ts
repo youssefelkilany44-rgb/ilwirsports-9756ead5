@@ -633,7 +633,7 @@ export const scheduleFixtureAsSession = createServerFn({ method: "POST" })
  *
  * It used to count flex seasons ONLY, while the card it feeds advertises three
  * products in its own footer — "Flex League · Team Leagues · Tournaments" —
- * under the title "Leagues · Tournaments · Ladder". So a member opening Home
+ * under the title "Flex League · Team League · Tournaments". So a member opening Home
  * during a live Team League season, with a tournament open for registration,
  * read "New ladders dropping soon": the card's zero-state fires on
  * `total === 0`, and two thirds of what it names could never reach that total.

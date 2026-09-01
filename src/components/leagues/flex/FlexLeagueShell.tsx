@@ -119,7 +119,7 @@ export function FlexLeagueShell({
             {isDoubles ? "Flex Doubles League" : "Flex Singles League"}
           </p>
           <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border border-emerald-glow/30 bg-emerald-glow/5 text-emerald-glow">
-            Ladder
+            Ranked
           </span>
         </div>
         <h1 className="text-2xl font-bold">{league.name}</h1>

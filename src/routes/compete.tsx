@@ -288,7 +288,7 @@ function CompetePage() {
             <span aria-hidden>⚡</span> Compete
           </p>
           <h1 className="relative mt-1.5 font-display text-[26px] font-black leading-[1.05] text-pearl">
-            Leagues · Tournaments · Ladder
+            {t("home.compete.title")}
           </h1>
           <p className="relative mt-1.5 text-[13px] text-mist/80 leading-relaxed">
             Climb divisions. Win cups. Earn your ring.
@@ -657,7 +657,7 @@ function CompetePage() {
         <Section
           title="ILWIR Premier · Live now"
           icon={<DiamondIcon className="size-4 text-emerald-glow" />}
-          empty="Nothing is live this moment. Ladders are fed by your rated matches; team seasons open before they start."
+          empty="Nothing is live this moment. Flex Leagues are fed by your rated matches; team seasons open before they start."
           emptyCta={
             <Link
               to="/sessions"
