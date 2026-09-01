@@ -376,3 +376,34 @@ resulting count in the completion report. This file currently reports 0 of 104
 complete while substantial work has shipped — that is the defect this rule
 fixes. A task is done when its box is ticked *and* its verification command was
 run, not when an agent says so.
+
+---
+
+## Phase C: Convergence — coordinator review of `d9f218087`
+
+**Appended 2026-09-02, append-only.** Gates re-run independently by the coordinator,
+not taken from either handoff: `npx vitest run --project unit` → **499 files /
+4,888 tests, 0 failures, exit 0**; `tsc --noEmit` → exit 0; `npm run build` →
+exit 0. Lane discipline verified: `d9f218087` touched **zero** Agent-1 `.tsx`
+files, so the `git add -A` violation from `5adb10aa3` did not recur.
+
+**Verified genuinely complete** — do not re-open these:
+- T158 contrast pass. My own grep found 64 remaining alpha classes; 62 are in the
+  passing set (`text-pearl/50+`, `text-gold/70+`) and the final 2 are comments
+  *inside* `src/test/contrast-wcag-aa.test.ts`. Product code is clean. The guard
+  test uses real sRGB linearisation and alpha compositing over `#141414`, and
+  correctly excludes `.test.ts` files, so it can actually fail on a regression.
+- T302 order preservation. `guest-checkout.functions.ts:199` and
+  `orders.functions.ts:521` both set `status: "failed"`. The surviving
+  `.delete()` at `orders.functions.ts:768` clears `cart_items` after success and
+  is correct.
+- Owner applied the corrected honours backfill and a replacement
+  `reserve_order_stock` on 2026-09-02. Both returned "Query succeeded". Guest
+  checkout's `ORDER_NOT_FOUND` is resolved at the database level.
+
+- [ ] C1 [HIGH] The admin Email Health panel names the wrong domain. `src/routes/admin.email-domains.tsx:63` states "All email (auth + app) on `mail.ilwirsports.app`" and `:85` repeats it as the heading, while `src/lib/email/router.ts:18` sets `MAIL_DOMAIN = "updates.ilwirsports.app"`. `src/lib/email/dual-domain-health.functions.ts:4` carries the same stale claim. This is the exact screen an operator opens to diagnose the T309 email outage, and it reports the opposite of what the code does. T311 fixed this class in `router.ts` and missed these three sites
+- [ ] C2 [HIGH] The season-close cron fails open. `supabase/migrations/20260904030300_season_close_cron.sql:18` wraps the vault lookup in `COALESCE(..., '')`, so a missing `cron_secret` sends a bare `Bearer ` and 401s silently every night with nothing surfaced. The URL fix in the same commit was correct; this fallback must fail loudly instead. **Do not apply this migration until C2 is closed**
+- [ ] C3 [MEDIUM] User-facing contact addresses still resolve to the unverified domain: `src/lib/legal-versions.ts:27-28` (`privacy@`, `legal@`) and `src/routes/settings.support.faq.tsx:118` (`mailto:support@`). T310 scoped itself to outbound senders, so these were out of its stated scope — but if `mail.ilwirsports.app` is dead, the privacy, legal and support contact paths are dead with it. Confirm inbound delivery before deciding
+- [ ] C4 [MEDIUM] T164 is still open and its test is a string match, not a behaviour test. `src/test/honours-idempotency.test.ts` is 12 lines asserting the migration *file text* contains a constraint; it does not exercise a duplicate award at runtime and does not touch the "carry match/result/actor metadata" half of the task. The unticked box is correct — the `SUPPORT_READY` handoff claiming this task complete was not
+- [ ] C5 [MEDIUM] Four migrations arrived unreviewed and unapplied: `20260904030400_league_standings_snapshot.sql`, `20260904030500_clubs_verified_and_audit.sql`, `20260904030600_team_identity_and_registrations.sql`, `20260904030700_club_honours.sql`. Each needs a stated purpose, a rollback note and a post-apply verification query before the owner runs it
+- [ ] C6 [LOW] `a35f43931`'s commit message contains literal `\n` two-character sequences instead of newlines, from passing a JS string through `JSON.stringify` into `git commit -m`. Cosmetic, but it makes the log unreadable

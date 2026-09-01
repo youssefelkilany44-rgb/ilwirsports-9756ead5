@@ -153,3 +153,27 @@ whose only definition assumes one theme.
 Fix the P0s before returning to the 001 backlog. A half-built feature costs
 nothing today; a dead checkout, a dead mailbox and a broken profile read are
 costing real users right now.
+
+---
+
+## Owner resolution log — 2026-09-02
+
+- **T300 RESOLVED.** The owner ran `SELECT prosrc FROM pg_proc WHERE proname = 'reserve_order_stock';`
+  in the Supabase SQL editor, then applied a `CREATE OR REPLACE FUNCTION` replacement.
+  The replacement's own header states the root cause: the function detected a missing
+  order via `IF _owner IS NULL`, but guest orders are created with `user_id = NULL`
+  **by design**, so every valid guest order tripped `ORDER_NOT_FOUND` and the caller
+  then deleted the pending order. The fix detects a genuinely missing row with
+  `NOT FOUND` (row existence) rather than a null owner. Result: "Query succeeded".
+  Combined with T302 (order now set to `status: "failed"` instead of deleted), the
+  guest checkout P0 is closed at the database level.
+  **Still unverified:** no end-to-end guest purchase has been completed. The coordinator
+  will not place a real order. This needs one live sandbox run before the P0 is signed off.
+- **Honours backfill applied.** The migration as written referenced `x.source_type` and
+  `x.source_id`; `xp_events` (created in `20260512084657`) has `ref_type text, ref_id uuid`
+  and no such columns, so the original failed with `42703` and rolled back entirely — no
+  partial rows. The owner ran the corrected statement and it succeeded.
+- **T309 STILL OPEN.** DNS records were added, but DNS is not proof of delivery and must
+  not be treated as such. See C1 in `specs/004-ilwir-experience-expansion/tasks.md`: the
+  admin Email Health panel currently reports the wrong domain, so it cannot be trusted as
+  the source for this answer until C1 is fixed.
