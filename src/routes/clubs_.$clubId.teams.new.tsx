@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { Trophy, Shield, Loader2, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
+import { reportClientError } from "@/lib/error-reporter";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { registerForLeagueSeason } from "@/lib/leagues.functions";
@@ -19,7 +20,7 @@ import { useWizardDraft } from "@/lib/wizard/use-wizard-draft";
 import { teamDraftSchema, type TeamDraft } from "@/lib/team-wizard.schema";
 import { createTeamWizardSteps, type EligibleSeason } from "@/components/clubs/team-wizard-steps";
 
-export const Route = createFileRoute("/clubs_/$clubId/teams/new")({
+export const Route = createFileRoute("/clubs_/$clubId/teams/new" as any)({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
   head: () => ({ meta: [{ title: "Create Team — ILWIR" }] }),
   component: () => (
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/clubs_/$clubId/teams/new")({
 });
 
 function NewClubTeamPage() {
-  const { clubId } = useParams({ from: "/clubs_/$clubId/teams/new" });
+  const { clubId } = useParams({ from: "/clubs_/$clubId/teams/new" as any }) as { clubId: string };
   const navigate = useNavigate();
   const registerSeason = useServerFn(registerForLeagueSeason);
   const getClub = useServerFn(getClubDetail);
@@ -51,8 +52,13 @@ function NewClubTeamPage() {
 
   // Resume server-persisted draft on mount (FR-119b)
   useEffect(() => {
-    resume().catch(() => {
-      /* ignore offline/missing table in dev */
+    resume().catch((err: unknown) => {
+      void reportClientError({
+        source: "clubs.team.new.resumeDraft",
+        message: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      });
+      toast.error("Could not load your saved draft. Starting with a fresh form.");
     });
   }, [resume]);
 
@@ -139,6 +145,7 @@ function NewClubTeamPage() {
           season_id: data.season_id,
           team_name: data.team_name.trim(),
           club_id: clubId,
+          player_ids: data.player_ids ?? [],
           payment_method: isFree ? "free" : "hitpay",
         },
       });

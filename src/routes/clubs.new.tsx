@@ -8,6 +8,7 @@ import { Shield, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { reportClientError } from "@/lib/error-reporter";
 import { createClub, checkClubNameUnique } from "@/lib/clubs.functions";
 import { CompletionScene } from "@/components/ui/ilwir";
 import { FeatureGate } from "@/components/feature/FeatureGate";
@@ -45,8 +46,13 @@ function NewClubPage() {
 
   // Resume server-persisted draft on mount (FR-112)
   useEffect(() => {
-    resume().catch(() => {
-      /* ignore offline/missing table in dev */
+    resume().catch((err: unknown) => {
+      void reportClientError({
+        source: "clubs.new.resumeDraft",
+        message: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      });
+      toast.error("Could not load your saved draft. Starting with a fresh form.");
     });
   }, [resume]);
 

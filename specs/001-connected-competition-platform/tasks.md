@@ -101,16 +101,16 @@ exactly one place.
 
 ### The rename — every site, already located
 
-- [ ] T010 [US3] In `src/lib/competition-format.ts:62`, change `tierLabel()` to return `"Flex League"` instead of `"Flex Ladder"`. This is the single source; every other label flows from it
-- [ ] T011 [P] [US3] In `src/test/competition-format.test.ts` lines 75, 76 and 149, change the three `"Flex Ladder"` assertions to `"Flex League"`
-- [ ] T012 [US3] In `src/lib/i18n.tsx`, rename the key `home.compete.flexLadder` → `home.compete.flexLeague` **in all seven dictionaries** at lines 756 (en), 1878 (ms), 2830 (ar), 3543 (id), 4255 (tr), 4967 (ur), 5681 (fr). Line numbers shift as you edit — work bottom-up (5681 first, 756 last)
-- [ ] T013 [US3] In the same seven entries, replace the values with the League wording: en `"Flex League"` · ms `"Liga Flex"` · ar `"دوري Flex"` · id `"Liga Flex"` · tr `"Flex Ligi"` · ur `"Flex لیگ"` · fr `"Ligue Flex"`. The current values all say *ladder/ranking* (`Tangga`, `ترتيب`, `Papan`, `Sıralaması`, `درجہ بندی`, `Classement`) — every one must change, not just English
-- [ ] T014 [US3] In `src/components/home/HomeCompeteCard.tsx:82`, update the key to `home.compete.flexLeague` to match T012
-- [ ] T015 [US3] In `src/routes/compete.tsx`, replace `"Flex Ladder"` at lines 338, 347 and 566 with the League wording
-- [ ] T016 [US3] **`src/routes/compete.tsx:566` is a hardcoded English string, not a `t()` call** — and so is its subtitle at `:568`. Route both through `t()` with new dictionary keys in all seven locales (FR-061). This is a translation defect the rename exposed, not extra scope
-- [ ] T017 [P] [US3] Update the stale comments naming the old product: `src/lib/flex-leagues.functions.ts:1376`, `src/lib/leagues.functions.ts:635`, `src/test/compete-gateway-mobile-fit.test.ts:32`, `src/test/compete-hub-all-formats.test.ts:8`
-- [ ] T018 [US3] Verify the rename is total: `grep -rn "Flex Ladder" src/ --include=*.ts --include=*.tsx` returns **zero** (12 today) and `grep -rn "flex_ladder\|flexLadder" src/ --include=*.ts --include=*.tsx` returns **zero** (8 today)
-- [ ] T019 [US3] Create `src/test/compete-vocabulary.test.ts` asserting `tierLabel("flex") === "Flex League"` and that all seven dictionaries contain `home.compete.flexLeague` and none contains `home.compete.flexLadder`
+- [x] T010 [US3] In `src/lib/competition-format.ts:62`, change `tierLabel()` to return `"Flex League"` instead of `"Flex Ladder"`. This is the single source; every other label flows from it
+- [x] T011 [P] [US3] In `src/test/competition-format.test.ts` lines 75, 76 and 149, change the three `"Flex Ladder"` assertions to `"Flex League"`
+- [x] T012 [US3] In `src/lib/i18n.tsx`, rename the key `home.compete.flexLadder` → `home.compete.flexLeague` **in all seven dictionaries** at lines 756 (en), 1878 (ms), 2830 (ar), 3543 (id), 4255 (tr), 4967 (ur), 5681 (fr). Line numbers shift as you edit — work bottom-up (5681 first, 756 last)
+- [x] T013 [US3] In the same seven entries, replace the values with the League wording: en `"Flex League"` · ms `"Liga Flex"` · ar `"دوري Flex"` · id `"Liga Flex"` · tr `"Flex Ligi"` · ur `"Flex لیگ"` · fr `"Ligue Flex"`. The current values all say *ladder/ranking* (`Tangga`, `ترتيب`, `Papan`, `Sıralaması`, `درجہ بندی`, `Classement`) — every one must change, not just English
+- [x] T014 [US3] In `src/components/home/HomeCompeteCard.tsx:82`, update the key to `home.compete.flexLeague` to match T012
+- [x] T015 [US3] In `src/routes/compete.tsx`, replace `"Flex Ladder"` at lines 338, 347 and 566 with the League wording
+- [x] T016 [US3] **`src/routes/compete.tsx:566` is a hardcoded English string, not a `t()` call** — and so is its subtitle at `:568`. Route both through `t()` with new dictionary keys in all seven locales (FR-061). This is a translation defect the rename exposed, not extra scope
+- [x] T017 [P] [US3] Update the stale comments naming the old product: `src/lib/flex-leagues.functions.ts:1376`, `src/lib/leagues.functions.ts:635`, `src/test/compete-gateway-mobile-fit.test.ts:32`, `src/test/compete-hub-all-formats.test.ts:8`
+- [x] T018 [US3] Verify the rename is total: `grep -rn "Flex Ladder" src/ --include=*.ts --include=*.tsx` returns **zero** (12 today) and `grep -rn "flex_ladder\|flexLadder" src/ --include=*.ts --include=*.tsx` returns **zero** (8 today)
+- [x] T019 [US3] Create `src/test/compete-vocabulary.test.ts` asserting `tierLabel("flex") === "Flex League"` and that all seven dictionaries contain `home.compete.flexLeague` and none contains `home.compete.flexLadder`
 
 > **No migration is involved.** `leagues.format` is `team`/`flex_singles`/`flex_doubles`
 > — no database value contains the string "ladder" (`research.md` R1). If you find
@@ -118,20 +118,20 @@ exactly one place.
 
 ### Sport icons
 
-- [ ] T020 [US4] In `src/lib/sport-icons.ts`, add `padel: "🎾"` to the `ICONS` map. It is currently **missing** — `sportIcon("padel")` falls through to the `📍` default pin, because no existing key is a substring of "padel"
-- [ ] T021 [P] [US4] Create `src/test/sport-icons-compete.test.ts` asserting `sportIcon()` returns a non-default glyph for `badminton`, `tennis`, `padel`, `pickleball`, `football`, and `futsal`
-- [ ] T022 [US4] In `src/components/home/HomeCompeteCard.tsx:81-85`, replace the three hardcoded emoji (`🎾`, `⚽`, `🏆`) with `sportIcon()` lookups for the sport gateways; keep a trophy literal for Tournaments only if `sport-icons.ts` has no suitable key, and say so in a comment (FR-062)
-- [ ] T023 [US4] In `src/routes/compete.tsx`, give each of the three gateway tiles its own icon rather than reusing one lucide glyph — the Flex tile currently uses `Swords` (`:562`). Team League gets a football/futsal icon, Tournaments a trophy or bracket icon (FR-062)
+- [x] T020 [US4] In `src/lib/sport-icons.ts`, add `padel: "🎾"` to the `ICONS` map. It is currently **missing** — `sportIcon("padel")` falls through to the `📍` default pin, because no existing key is a substring of "padel"
+- [x] T021 [P] [US4] Create `src/test/sport-icons-compete.test.ts` asserting `sportIcon()` returns a non-default glyph for `badminton`, `tennis`, `padel`, `pickleball`, `football`, and `futsal`
+- [x] T022 [US4] In `src/components/home/HomeCompeteCard.tsx:81-85`, replace the three hardcoded emoji (`🎾`, `⚽`, `🏆`) with `sportIcon()` lookups for the sport gateways; keep a trophy literal for Tournaments only if `sport-icons.ts` has no suitable key, and say so in a comment (FR-062)
+- [x] T023 [US4] In `src/routes/compete.tsx`, give each of the three gateway tiles its own icon rather than reusing one lucide glyph — the Flex tile currently uses `Swords` (`:562`). Team League gets a football/futsal icon, Tournaments a trophy or bracket icon (FR-062)
 
 ### Pricing — one formula, never two
 
-- [ ] T024 [US6] Create `src/lib/competition-pricing.ts` exporting `competitionFee(input): FeeBreakdown` per `contracts/module-contracts.md` C3. It **must** `import { memberDiscountPct } from "@/lib/store-pricing"`. Writing `10`, `5`, `0.10` or `0.05` in this file is a Constitution Principle II violation
-- [ ] T025 [US6] In `competitionFee()`, implement the non-stacking rule: when a promo of any kind is present, the member percentage becomes 0. Mirror `src/lib/store-pricing.ts` lines 72-81 exactly — do not invent a different precedence (FR-031, D2)
-- [ ] T026 [US6] Give `FeeBreakdown` a `serviceFeeCents: number | null` field that is rendered as **its own line** and is never added into `basePriceCents` (FR-032a). `null` renders nothing
-- [ ] T027 [US6] Do **not** import `eliteGetsFreeShipping` from `store-pricing.ts`. A competition entry has no shipment. Add a one-line comment saying so, so the next agent does not "complete the parity"
-- [ ] T028 [P] [US6] Create `src/test/competition-pricing.test.ts` covering: elite 10% · pro 5% · plus 0% · free 0% · a percent promo zeroing the member discount · an amount promo zeroing it · service fee kept separate from base · currency always present
-- [ ] T029 [US6] Create one `FeeBreakdown` rendering component under `src/components/payments/` used by every fee surface. Four call sites will consume it (card, detail, wizard step 7, payment summary) — one formatter, one number (FR-127)
-- [ ] T030 [US6] Where `FeeBreakdown.recipient !== "ILWIR"`, the component must render an explicit line stating ILWIR is not the recipient and handles no remittance (FR-023, D3)
+- [x] T024 [US6] Create `src/lib/competition-pricing.ts` exporting `competitionFee(input): FeeBreakdown` per `contracts/module-contracts.md` C3. It **must** `import { memberDiscountPct } from "@/lib/store-pricing"`. Writing `10`, `5`, `0.10` or `0.05` in this file is a Constitution Principle II violation
+- [x] T025 [US6] In `competitionFee()`, implement the non-stacking rule: when a promo of any kind is present, the member percentage becomes 0. Mirror `src/lib/store-pricing.ts` lines 72-81 exactly — do not invent a different precedence (FR-031, D2)
+- [x] T026 [US6] Give `FeeBreakdown` a `serviceFeeCents: number | null` field that is rendered as **its own line** and is never added into `basePriceCents` (FR-032a). `null` renders nothing
+- [x] T027 [US6] Do **not** import `eliteGetsFreeShipping` from `store-pricing.ts`. A competition entry has no shipment. Add a one-line comment saying so, so the next agent does not "complete the parity"
+- [x] T028 [P] [US6] Create `src/test/competition-pricing.test.ts` covering: elite 10% · pro 5% · plus 0% · free 0% · a percent promo zeroing the member discount · an amount promo zeroing it · service fee kept separate from base · currency always present
+- [x] T029 [US6] Create one `FeeBreakdown` rendering component under `src/components/payments/` used by every fee surface. Four call sites will consume it (card, detail, wizard step 7, payment summary) — one formatter, one number (FR-127)
+- [x] T030 [US6] Where `FeeBreakdown.recipient !== "ILWIR"`, the component must render an explicit line stating ILWIR is not the recipient and handles no remittance (FR-023, D3)
 
 ### Retry and layout correctness
 
@@ -255,20 +255,20 @@ is unobservable. Do them in the eligible pass.
 
 **⛔ Depends on M4 from Phase 7.** Draft persistence is server-side.
 
-- [ ] T120 [US8] Create `src/lib/wizard/` with `useWizardDraft(key, schema)` and `<WizardShell steps={…} />` per `contracts/module-contracts.md` C6. **One shell, two wizards.** Building two wizards is the mistake available here
-- [ ] T121 [US8] `back()` must never discard entered data (FR-111, FR-119b)
-- [ ] T122 [US8] `resume()` reads server-side state so a draft survives a browser close (FR-112)
-- [ ] T123 [US8] Rebuild `src/routes/clubs.new.tsx` — currently **287 lines with zero steps**, a single form — as `WizardShell` with the eleven steps in `spec.md` FR-110
-- [ ] T124 [US8] Catch duplicate club names before the final step, not at submit (FR-113)
-- [ ] T125 [US8] An image upload failure must not discard the rest of the form (FR-114)
-- [ ] T126 [US8] A failed publish must leave a recoverable draft, never a half-created club (FR-116)
-- [ ] T127 [US13] Create the club-scoped team wizard at `/clubs/:id/teams/new` with the eight steps in FR-117, **opening on season selection**
-- [ ] T128 [US13] **Build FR-119c first**, not last: when no eligible open season exists, step 1 says so plainly and offers the next real action. That is the state a brand-new club actually hits, and an empty selector there is a Principle IX violation
-- [ ] T129 [US13] The team must still be created **through season registration**. Orphan, season-less teams must not be creatable by this or any other path (FR-118)
-- [ ] T130 [US13] Step 6 enforces the per-sport roster rules of FR-050 server-side before the wizard can advance (FR-119)
-- [ ] T131 [US13] Step 7 shows the `FeeBreakdown` from T029, including the membership discount and **the tier that earned it** (FR-119a, FR-032)
-- [ ] T132 [US8] Update `src/lib/club-sections.ts:145-148` — `emptyAction("teams", …)` currently returns `{ label: "Enter a team", to: "/leagues" }` with a comment saying no standalone club-team route exists. It exists now; point it at `/clubs/${clubId}/teams/new`
-- [ ] T133 [P] [US8] Create `src/test/wizard-draft.test.ts` covering back-without-loss, resume-after-close, and failed-submit-leaves-draft
+- [x] T120 [US8] Create `src/lib/wizard/` with `useWizardDraft(key, schema)` and `<WizardShell steps={…} />` per `contracts/module-contracts.md` C6. **One shell, two wizards.** Building two wizards is the mistake available here
+- [x] T121 [US8] `back()` must never discard entered data (FR-111, FR-119b)
+- [x] T122 [US8] `resume()` reads server-side state so a draft survives a browser close (FR-112)
+- [x] T123 [US8] Rebuild `src/routes/clubs.new.tsx` — currently **287 lines with zero steps**, a single form — as `WizardShell` with the eleven steps in `spec.md` FR-110
+- [x] T124 [US8] Catch duplicate club names before the final step, not at submit (FR-113)
+- [x] T125 [US8] An image upload failure must not discard the rest of the form (FR-114)
+- [x] T126 [US8] A failed publish must leave a recoverable draft, never a half-created club (FR-116)
+- [x] T127 [US13] Create the club-scoped team wizard at `/clubs/:id/teams/new` with the eight steps in FR-117, **opening on season selection**
+- [x] T128 [US13] **Build FR-119c first**, not last: when no eligible open season exists, step 1 says so plainly and offers the next real action. That is the state a brand-new club actually hits, and an empty selector there is a Principle IX violation
+- [x] T129 [US13] The team must still be created **through season registration**. Orphan, season-less teams must not be creatable by this or any other path (FR-118)
+- [x] T130 [US13] Step 6 enforces the per-sport roster rules of FR-050 server-side before the wizard can advance (FR-119)
+- [x] T131 [US13] Step 7 shows the `FeeBreakdown` from T029, including the membership discount and **the tier that earned it** (FR-119a, FR-032)
+- [x] T132 [US8] Update `src/lib/club-sections.ts:145-148` — `emptyAction("teams", …)` currently returns `{ label: "Enter a team", to: "/leagues" }` with a comment saying no standalone club-team route exists. It exists now; point it at `/clubs/${clubId}/teams/new`
+- [x] T133 [P] [US8] Create `src/test/wizard-draft.test.ts` covering back-without-loss, resume-after-close, and failed-submit-leaves-draft
 - [ ] T134 Run the full verification gate
 
 ---

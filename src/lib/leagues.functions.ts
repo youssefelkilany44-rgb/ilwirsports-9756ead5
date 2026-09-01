@@ -16,6 +16,7 @@ import { assertCanOrganize, loadCanOrganize } from "@/lib/organizer-capability";
 import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 import { sanitizeLeaguePlayFormat } from "@/lib/play-format";
 import { compareStandings } from "@/lib/leagues/standings-order";
+import { validateRosterSize } from "@/lib/roster-rules";
 
 /**
  * Why the manual receipt rail is closed on competition entry.
@@ -274,6 +275,9 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
         season_id: z.string().uuid(),
         team_name: z.string().min(2).max(60),
         club_id: z.string().uuid().nullable().optional(),
+        player_ids: z.array(z.string()).optional(),
+        roster_size: z.number().int().positive().optional(),
+        sport_slug: z.string().optional(),
         payment_method: z.enum(["free", "hitpay", "duitnow_receipt"]).optional(),
         payment_ref: z.string().max(200).optional().nullable(),
       })
@@ -283,11 +287,28 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const { data: season, error: sErr } = await supabase
       .from("league_seasons")
-      .select("id, league_id, status, entry_fee_cents, max_teams")
+      .select("id, league_id, status, entry_fee_cents, max_teams, leagues:leagues(sport)")
       .eq("id", data.season_id)
       .single();
     if (sErr || !season) throw new Error("Season not found");
     if (season.status !== "open") throw new Error("Registration closed");
+
+    // Enforce FR-050 per-sport roster limits server-side (T130 / T208)
+    let sportSlug = (season.leagues as any)?.sport ?? data.sport_slug ?? null;
+    if (!sportSlug && season.league_id) {
+      const { data: l } = await supabase
+        .from("leagues")
+        .select("sport")
+        .eq("id", season.league_id)
+        .maybeSingle();
+      sportSlug = l?.sport ?? null;
+    }
+
+    if (data.roster_size !== undefined || data.player_ids !== undefined) {
+      const rosterCount = data.roster_size ?? ((data.player_ids?.length ?? 0) + 1); // +1 for captain
+      const rosterErr = validateRosterSize(sportSlug, rosterCount);
+      if (rosterErr) throw new Error(rosterErr);
+    }
 
     // The manual DuitNow rail asked a captain to type a receipt reference while
     // showing no payment destination at all — no QR, no account number, nothing

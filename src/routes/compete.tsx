@@ -274,7 +274,7 @@ function CompetePage() {
     <main className="mx-auto min-h-screen max-w-3xl bg-background pb-[calc(var(--bottom-nav-h)+1.25rem)]">
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/" />
-        <h1 className="font-display text-sm font-bold text-pearl">Compete</h1>
+        <h1 className="font-display text-sm font-bold text-pearl">{t("home.compete.label")}</h1>
       </div>
       <div className="px-4 pt-4">
         {/* ── COMPETE HERO ── */}
@@ -285,13 +285,13 @@ function CompetePage() {
             style={{ background: "oklch(0.45 0.16 160 / 0.15)" }}
           />
           <p className="relative flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.32em] text-emerald-glow">
-            <span aria-hidden>⚡</span> Compete
+            <span aria-hidden>⚡</span> {t("home.compete.label")}
           </p>
           <h1 className="relative mt-1.5 font-display text-[26px] font-black leading-[1.05] text-pearl">
             {t("home.compete.title")}
           </h1>
           <p className="relative mt-1.5 text-[13px] text-mist/80 leading-relaxed">
-            Climb divisions. Win cups. Earn your ring.
+            {t("home.compete.description")}
           </p>
           {canOrganize && (
             <div className="relative mt-3 flex flex-wrap items-center gap-2">
@@ -642,7 +642,7 @@ function CompetePage() {
               hub previously explained itself only when you tapped the locked
               tile, so the single piece of orientation on the page was hidden
               behind the one control that went nowhere. */}
-          <p className="mt-3 text-left text-[11px] leading-relaxed text-mist/70">
+          <p className="mt-3 text-left text-[11px] leading-relaxed text-mist/70" dir="ltr">
             <span className="font-semibold text-pearl">Pick your format.</span> Flex is a rated
             ladder you climb match by match, on your own schedule. A Team League is a fixed season:
             you field a squad, play a fixture list, and the table decides the playoff. A Tournament

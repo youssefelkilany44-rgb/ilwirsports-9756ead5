@@ -25,4 +25,14 @@ describe("domain localization coverage", () => {
       expect(translationCoverage(locale).missing, locale).toEqual([]);
     }
   });
+
+  it("T213: keeps compete and club namespaces complete across all seven dictionaries", () => {
+    for (const locale of LOCALES) {
+      const coverage = translationCoverage(locale);
+      const missingCompeteOrClub = coverage.missing.filter(
+        (key) => key.startsWith("compete.") || key.startsWith("home.compete.") || key.startsWith("clubs."),
+      );
+      expect(missingCompeteOrClub, `Missing keys in locale ${locale}`).toEqual([]);
+    }
+  });
 });

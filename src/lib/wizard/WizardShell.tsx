@@ -42,16 +42,17 @@ export function WizardShell<T>({
   submitting: boolean;
   labels: { back: string; next: string; submit: string; stepOf: string };
 }) {
-  const current = steps[step];
+  const safeStep = Number.isFinite(step) && step >= 0 ? Math.floor(step) : 0;
+  const current = steps[safeStep];
   const error = current?.validate?.(data) ?? null;
-  const isLast = step === steps.length - 1;
+  const isLast = safeStep === steps.length - 1;
 
   return (
     <div>
       {/* Step rail: one marker per step, current highlighted. Honest state,
           not decoration — the count IS the wizard's position. */}
       <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-mist">
-        {labels.stepOf.replace("{n}", String(step + 1)).replace("{total}", String(steps.length))}
+        {labels.stepOf.replace("{n}", String(safeStep + 1)).replace("{total}", String(steps.length))}
       </p>
       <h2 className="mt-1 font-display text-xl font-bold text-pearl">{current?.title}</h2>
       <div className="mt-5">{current?.render({ data, update })}</div>
@@ -63,7 +64,7 @@ export function WizardShell<T>({
       ) : null}
 
       <div className="mt-6 flex gap-2">
-        {step > 0 ? (
+        {safeStep > 0 ? (
           <button
             type="button"
             onClick={onBack}

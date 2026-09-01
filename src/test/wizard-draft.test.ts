@@ -111,7 +111,7 @@ describe("T133 — wizard draft guarantees", () => {
     expect(result.current.data).toEqual({ name: "Survived the close" });
   });
 
-  it("resume() with no server draft leaves the wizard at step 0", async () => {
+  it("resume() with no server draft leaves the wizard at step 0 without NaN (T205/US8)", async () => {
     const { result } = renderHook(() => useWizardDraft("club_creation", schema));
     let resumed: unknown;
     await act(async () => {
@@ -119,6 +119,9 @@ describe("T133 — wizard draft guarantees", () => {
     });
     expect(resumed).toBeNull();
     expect(result.current.step).toBe(0);
+    const label = `Step ${result.current.step + 1} of 11`;
+    expect(label).toContain("1");
+    expect(label).not.toContain("NaN");
   });
 
   it("a failed submit never clears the draft — complete() is the only deleter (FR-116)", async () => {

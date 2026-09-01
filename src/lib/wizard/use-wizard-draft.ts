@@ -81,12 +81,20 @@ export function useWizardDraft<T>(key: string, schema: ZodSchema<T>) {
   const resume = useCallback(async (): Promise<Partial<T> | null> => {
     // Cast: the Start serializer erases the payload's inner types.
     const draft = (await load({ data: { wizard_key: key } })) as {
-      step: number;
-      data: Partial<T>;
+      step?: number;
+      data?: Partial<T>;
     } | null;
-    if (!draft) return null;
-    latest.current = { step: draft.step, data: draft.data as Partial<T> };
-    setStep(draft.step);
+    if (
+      !draft ||
+      !draft.data ||
+      typeof draft.step !== "number" ||
+      !Number.isFinite(draft.step)
+    ) {
+      return null;
+    }
+    const safeStep = Math.max(0, Math.floor(draft.step));
+    latest.current = { step: safeStep, data: draft.data as Partial<T> };
+    setStep(safeStep);
     setData(draft.data as Partial<T>);
     return draft.data as Partial<T>;
   }, [key, load]);
