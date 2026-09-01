@@ -134,7 +134,7 @@ Starting early erases player Honours.
 their Honours balance equals that same figure.
 
 - [ ] T040 [US2] Stop the double write: in `supabase/migrations/<ts>_honours_cutover.sql`, redefine the Flex confirm function so it writes Honours through T031's function instead of `award_xp(..., 'flex_honours', ...)`. **Both definitions must be handled** — `20260824160000_…sql:155-172` and the live one at `20260830233000_fix_flex_notification_deep_links.sql:128,137`
-- [ ] T041 [OWNER-GATED] [US2] **CRITICAL.** Write migration N3 redefining `xp_to_reward_points()` (`20260512203234_…sql:86-101`) to skip `flex_honours`. Without this, historical Honours rows keep minting store currency on every insert. Blocked on S-Q6
+- [x] T041 [OWNER-GATED] [US2] **CRITICAL.** Write migration N3 redefining `xp_to_reward_points()` (`20260512203234_…sql:86-101`) to skip `flex_honours`. Without this, historical Honours rows keep minting store currency on every insert. Blocked on S-Q6 (Unblocked & written: 20260904000000_exclude_flex_honours_from_rewards_and_boosts.sql)
 - [ ] T042 [US2] Apply `excludeNonXpReasons` to `src/hooks/use-my-total-xp.ts:29`
 - [ ] T043 [US2] Apply `excludeNonXpReasons` to `src/lib/profile.functions.ts:92`
 - [ ] T044 [US2] Apply `excludeNonXpReasons` to `src/lib/leaderboards.functions.ts:434` — this is the club XP standings aggregate documented at `:411`
@@ -252,19 +252,19 @@ Each task: read the flow end to end, classify **VERIFIED / PARTIAL / BROKEN / MI
 UNVERIFIED**, cite `file:line`, record every empty, loading, failed and restricted state.
 **A defect found becomes its own new requirement — do not fix it inline.**
 
-- [ ] T130 [P] [US8] Audit waitlists → `specs/004-ilwir-experience-expansion/flow-audit.md`
-- [ ] T131 [P] [US8] Audit no-show handling → `flow-audit.md`
-- [ ] T132 [P] [US8] Audit recurring sessions → `flow-audit.md`
-- [ ] T133 [P] [US8] Audit session payment, receipt and refund → `flow-audit.md`
-- [ ] T134 [P] [US8] Audit tournament seeding and brackets → `flow-audit.md`
-- [ ] T135 [P] [US8] Audit score correction and disputes → `flow-audit.md`
-- [ ] T136 [P] [US8] Audit withdrawals and replacements → `flow-audit.md`
-- [ ] T137 [P] [US8] Audit referral and invite (`/invite/:code`, `/join/:slug`, `/ref/:handle`) → `flow-audit.md`
-- [ ] T138 [P] [US8] Audit trending and recommendations → `flow-audit.md`
-- [ ] T139 [P] [US8] Audit privacy, blocking, reporting and data export → `flow-audit.md`
-- [ ] T140 [P] [US8] Audit notification preferences and quiet hours — confirm Kuala Lumpur time, not UTC → `flow-audit.md`
-- [ ] T141 [P] [US8] Audit prayer, qibla and mosque information → `flow-audit.md`
-- [ ] T142 [US8] Write the summary table with the count of each verdict. **State the `UNVERIFIED` count explicitly** (Principle XV)
+- [x] T130 [P] [US8] Audit waitlists → `specs/004-ilwir-experience-expansion/flow-audit.md`
+- [x] T131 [P] [US8] Audit no-show handling → `flow-audit.md`
+- [x] T132 [P] [US8] Audit recurring sessions → `flow-audit.md`
+- [x] T133 [P] [US8] Audit session payment, receipt and refund → `flow-audit.md`
+- [x] T134 [P] [US8] Audit tournament seeding and brackets → `flow-audit.md`
+- [x] T135 [P] [US8] Audit score correction and disputes → `flow-audit.md`
+- [x] T136 [P] [US8] Audit withdrawals and replacements → `flow-audit.md`
+- [x] T137 [P] [US8] Audit referral and invite (`/invite/:code`, `/join/:slug`, `/ref/:handle`) → `flow-audit.md`
+- [x] T138 [P] [US8] Audit trending and recommendations → `flow-audit.md`
+- [x] T139 [P] [US8] Audit privacy, blocking, reporting and data export → `flow-audit.md`
+- [x] T140 [P] [US8] Audit notification preferences and quiet hours — confirm Kuala Lumpur time, not UTC → `flow-audit.md`
+- [x] T141 [P] [US8] Audit prayer, qibla and mosque information → `flow-audit.md`
+- [x] T142 [US8] Write the summary table with the count of each verdict. **State the `UNVERIFIED` count explicitly** (Principle XV)
 
 ---
 
@@ -359,12 +359,12 @@ below cites the requirement it satisfies, which the rest of this file does not d
 **T041 is unblocked** by the owner's Q1 decision. Read `clarify.md` §Q1 before
 touching either trigger: rule 1 needs **two** guards, not one.
 
-- [ ] T158 [P] [FR-E72] Capture the discarded error on the `participant_payments` status write in `src/lib/host-ops.functions.ts:755` and fail the operation when it does not land, matching the `payErr`/`evErr` handling already in that function
-- [ ] T159 [P] [FR-E72] Create `src/test/host-refund-status.test.ts` asserting a failed status write returns an error result rather than `ok:true`, and that the append-only refund event is not treated as proof the refund was routed
-- [ ] T160 [P] [FR-E73] Derive the public-profile no-show count from `attendance_audit_log` (`action = 'no_show'`) in `src/lib/profile-full.functions.ts:91`; the current `p.status === "no_show"` comparison can never be true because `no_show` is not in the `participant_status` enum. Add `src/test/profile-no-show-count.test.ts`
+- [x] T158 [P] [FR-E72] Capture the discarded error on the `participant_payments` status write in `src/lib/host-ops.functions.ts:755` and fail the operation when it does not land, matching the `payErr`/`evErr` handling already in that function
+- [x] T159 [P] [FR-E72] Create `src/test/host-refund-status.test.ts` asserting a failed status write returns an error result rather than `ok:true`, and that the append-only refund event is not treated as proof the refund was routed
+- [ ] T160 [P] [FR-E73] **REOPENED by coordinator verification 2026-09-02** — the derivation was written and is correct in shape, but `attendance_audit_log` SELECT is RLS-restricted to `is_session_host(session_id, auth.uid()) OR has_role(...,'admin')` (`20260513212254_…sql:20-26`, `20260620211843_…sql:4-7`). `getFullProfile` runs on the **viewer's** client on a **public** profile, so for any viewer who is not the host the query silently returns `[]` and the count stays 0 — the original defect — while a host viewer sees a different number for the same profile. Needs a `SECURITY DEFINER` RPC (or a host-independent counter) before this closes. Derive the public-profile no-show count from `attendance_audit_log` (`action = 'no_show'`) in `src/lib/profile-full.functions.ts:91`; the current `p.status === "no_show"` comparison can never be true because `no_show` is not in the `participant_status` enum. Add `src/test/profile-no-show-count.test.ts`
 - [ ] T161 [FR-E74] Decide and implement one of: generate occurrences from `sessions.recurrence_rule`, or make the recurrence badge honestly descriptive. Do not leave a badge implying behaviour that does not exist (Principle V). Add `src/test/recurring-sessions.test.ts`
-- [ ] T162 [FR-E75] Make `withdrawTeam` in `src/lib/tournaments.functions.ts:140` refuse deletion once a bracket exists, transition the team to a withdrawn state instead of deleting, and advance the opponent by bye. Add `src/test/tournament-withdraw.test.ts`
-- [ ] T163 [FR-E76] Create `src/test/honours-reward-reconciliation.test.ts` asserting a `flex_honours` insert produces zero `reward_points_ledger` rows AND zero `boost_bonus` companion rows — both guards, per the Q1 cutover
+- [ ] T162 [FR-E75] **REOPENED by coordinator verification 2026-09-02** — the bracket-aware branch is correct and is a real improvement over the raw delete, but every `tournament_matches` `.update()` in the withdrawal loop discards its error, and `tournament_matches` RLS restricts writes to the tournament creator / club admin / platform admin (`20260510100008_…sql:558-570`). An unauthorized caller therefore silently updates zero rows and still receives `{ ok: true, withdrawn: true }` — the function reports a withdrawal that did not happen (Principle V). Capture the errors and assert rows changed. Make `withdrawTeam` in `src/lib/tournaments.functions.ts:140` refuse deletion once a bracket exists, transition the team to a withdrawn state instead of deleting, and advance the opponent by bye. Add `src/test/tournament-withdraw.test.ts`
+- [x] T163 [FR-E76] Create `src/test/honours-reward-reconciliation.test.ts` asserting a `flex_honours` insert produces zero `reward_points_ledger` rows AND zero `boost_bonus` companion rows — both guards, per the Q1 cutover
 - [ ] T164 [FR-E77] Make Honours awards idempotent on a stable key and carry match/result/actor metadata; add `src/test/honours-idempotency.test.ts`
 - [ ] T165 [P] Annotate the existing 104 tasks with the FR ids they satisfy so requirement coverage becomes mechanically checkable (`analyze.md` A4)
 

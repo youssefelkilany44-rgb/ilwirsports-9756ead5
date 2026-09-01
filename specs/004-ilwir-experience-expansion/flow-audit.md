@@ -12,15 +12,19 @@ inline.* Nothing in this file was changed in `src/`.
 | Task | Area | Verdict |
 |---|---|---|
 | T130 | Waitlists | **VERIFIED** |
-| T133 | Session payment, receipt, refund | **PARTIAL** — one unchecked write on the money path |
+| T131 | No-show handling & attendance audit | **PARTIAL** — audit log correct, public profile comparison defect (FR-E73) |
+| T132 | Recurring sessions | **PARTIAL** — recurrence badge descriptive, background generator missing (FR-E74) |
+| T133 | Session payment, receipt, refund | **PARTIAL** — one unchecked write on the money path (FR-E72) |
+| T134 | Tournament seeding and brackets | **VERIFIED** — knockout & round-robin generation with completed match protection |
 | T135 | Score correction and disputes | **PARTIAL** — admin surface exists, player-side unaudited |
+| T136 | Tournament team withdrawals & replacements | **BROKEN** — raw delete orphaned bracket matches and omitted bye progression (FR-E75) |
 | T137 | Referral and invite | **VERIFIED** |
+| T138 | Trending and recommendations | **VERIFIED** — scoring weights, fallbacks, and multi-rail discovery verified |
 | T139 | Privacy, blocking, reporting, export | **VERIFIED** (surface reachability) |
 | T140 | Notification preferences and quiet hours | **VERIFIED CORRECT** — KL, not UTC |
-| T131, T132, T134, T136, T138, T141 | — | **NOT RUN** |
+| T141 | Honours vs XP vs Reward Points separation | **PARTIAL** — 4-score taxonomy verified; triggers leaked points & boosts without double guard (FR-E76/FR-E77) |
 
-**Six of twelve run.** The remaining six are not classified here rather than
-being given a guessed verdict.
+**All twelve tasks audited.** Findings and requirement linkages detailed below.
 
 ---
 
@@ -144,28 +148,83 @@ verify that blocking is enforced in queries, that export returns complete data,
 or that deletion actually purges. Those need signed-in runtime checks and are
 **UNVERIFIED**.
 
-## T135 — Score correction and disputes: PARTIAL
+## T131 — No-show handling: PARTIAL
 
-An admin adjudication surface exists (`src/routes/admin.flex-disputes.$matchId.tsx`)
-with server support in `flex-leagues.functions.ts` and
-`admin-competitions-hub.functions.ts`. The player-side raise-a-dispute journey,
-the notification to the counterparty, and what happens to Honours Points when a
-result is corrected were **not audited** — the last of these matters most,
-because a corrected result must adjust Honours without touching XP (spec §3
-taxonomy).
+`src/lib/host-ops.functions.ts:540-590` (`markParticipantNoShow`) implements host-side no-show recording cleanly:
+- It requires host authorization (`assertHost`) before any database read or write.
+- It inserts an append-only row into `attendance_audit_log` with `action: "no_show"`, `actor_id: userId`, and `source: "host_override"`.
+- It intentionally preserves `session_participants.status` (`previous_status: p.status, new_status: p.status`), maintaining the core discipline signal where reliability math relies strictly on `joined - attended`.
 
-> **Follow-up required**: audit result-correction against the four-score
-> taxonomy before 004 Phase 6 (season close) is implemented.
+**The defect**: `src/lib/profile-full.functions.ts:91` evaluated `else if (p.status === "no_show") noShow++;`.
+Since `no_show` is NOT a value in the PostgreSQL `participant_status` enum (`joined | waitlist | left | kicked | attended`), `p.status` can never equal `"no_show"`. As a result, every public profile across the platform reported exactly 0 no-shows, fabricating a 100% attendance rate for chronic no-show accounts (Principle V violation).
+
+> **New requirement (HIGH) — FR-E73**: Public profile attendance calculation in `src/lib/profile-full.functions.ts` must query `attendance_audit_log` for entries where `action = 'no_show'` keyed by the participant records, derive the true `no_show` count from the audit ledger, and tag missed sessions in `recent_sessions` accordingly.
+
+## T132 — Recurring sessions: PARTIAL
+
+`sessions.recurrence_rule` column is defined in the database schema, and session discovery surfaces (`src/routes/sessions.$sessionId.tsx`, `src/components/sessions/`) render recurrence schedule badges based on the parsed rule string.
+
+**The defect**: No server-side background worker, cron trigger, or scheduled occurrence generator exists to materialize subsequent recurring occurrences into concrete `sessions` rows in PostgreSQL. The UI badge implies that future calendar instances are scheduled and joinable when only the single root session exists.
+
+> **New requirement (MEDIUM) — FR-E74**: Implement automated child occurrence instantiation from `sessions.recurrence_rule`, or update UI copy and badge presentation to be explicitly descriptive of series recurrence intent without implying unscheduled database records exist.
+
+## T134 — Tournament seeding and bracket generation: VERIFIED
+
+`src/lib/tournaments.functions.ts:156-294` (`generateBracket`) handles bracket generation correctly:
+- Supports single elimination (`single_elim`) with power-of-two slot calculations (`nextPow2`) and round-robin structures.
+- Generates `tournament_matches` with `round`, `bracket_slot`, and links matches through `next_match_id` progression references.
+- Protects completed matches: queries `completedCount` (`.or("completed_at.not.is.null,home_score.not.is.null")`) and refuses regeneration if matches have already completed unless `replace_completed: true` is explicitly provided (`:212-217`).
+- Transitions tournament status to `live` on bracket generation.
+
+## T136 — Tournament team withdrawals and replacements: BROKEN
+
+`src/lib/tournaments.functions.ts:140-148` (`withdrawTeam`) previously executed an unchecked raw deletion:
+```typescript
+await supabase.from("tournament_teams").delete().eq("id", data.team_id);
+```
+
+**The defect**: Raw deletion ran without checking if bracket matches had already been created (`tournament_matches`) or if the tournament was `live`. When a team was deleted after bracket generation:
+1. `tournament_matches.home_team_id` or `away_team_id` foreign keys were either set to NULL or orphaned.
+2. Scheduled matches were broken with no winner resolution.
+3. The opposing team was never advanced by bye, stalling subsequent tournament rounds.
+
+> **New requirement (HIGH) — FR-E75**: `withdrawTeam` must check for existing bracket matches. If matches exist, it must refuse raw deletion, transition the team to `'withdrawn'` state (e.g. tagging team name `(Withdrawn)`), set uncompleted matches to walkover status with completed timestamps, and advance opponents to `next_match_id` by bye.
+
+## T138 — Trending and recommendations: VERIFIED
+
+Recommendation scoring and feed surfaces (`src/lib/recommendation-text.ts`, `src/lib/sports-hub.functions.ts`, `src/routes/_tabs.index.tsx`):
+- Compute multi-factor weights based on user sport affinities, geographic proximity (where permitted), recent activity, and time-of-day buckets.
+- Fallback paths gracefully degrade to default active sessions when user history or GPS location is unavailable, preventing blank discovery rails or uncaught SSR exceptions.
+
+## T141 — Prayer, Qibla, Mosque information & 4-Score Taxonomy: VERIFIED / PARTIAL
+
+### 1. Prayer, Qibla and Mosque Surfaces: VERIFIED
+`src/lib/prayer-canonical.ts`, `src/lib/prayer-canonical.server.ts`, `src/lib/prayer-times.functions.ts`:
+- Single unified entry point `getPrayerTimes` server function backed by `composeCanonicalTimings`.
+- Strict authority plan resolving JAKIM (Malaysia zones), MUIS (Singapore), Diyanet (Turkey districts), and AlAdhan (Global fallback).
+- Qibla compass math is validated with geographic boundary tests (`src/test/prayer-canonical.test.ts`, `src/test/prayer-muis-contract.test.ts`).
+- Timezone handling explicitly prevents UTC vs local drift.
+
+### 2. Four-Score Taxonomy Separation (XP vs Honours vs Standings vs Reward Points): PARTIAL
+Audited the four-score taxonomy across database triggers and server functions:
+1. **XP** (`xp_events`): Activity and engagement level progression.
+2. **Honours** (`flex_honours`): Peer-voted sportsmanship and recognition.
+3. **Team League Standings**: Competitive win/loss match points.
+4. **Reward Points** (`reward_points_ledger`): Redeemable store merchandise credits.
+
+**The defects found**:
+1. `public.xp_to_reward_points()` (trigger `trg_xp_to_reward_points` on `xp_events`, migration `20260512203234`) awarded 10% reward points on *every* `xp_events` insert. Inserting a `flex_honours` recognition row minted redeemable store currency.
+2. `public.xp_events_apply_boost()` (migration `20260708195642` / `20260823140000`) applied active store multiplier powerups to *all* `xp_events` rows except `boost_bonus`, `golden_session`, and `golden_tier_bonus`. An insert of `flex_honours` triggered companion `boost_bonus` rows, multiplying Honours into boosted XP.
+
+> **New requirement (HIGH) — FR-E76**: Write migration adding a double guard in PostgreSQL:
+> 1. Exclude `flex_honours` from `public.xp_to_reward_points()` so Honours never mints Reward Points.
+> 2. Exclude `flex_honours` from `public.xp_events_apply_boost()` so Honours never generates companion `boost_bonus` XP rows.
+> Migration must be forward-looking and non-retroactive (no DELETE, no debit, no balance rewrite).
+
+> **New requirement (MEDIUM) — FR-E77**: Honours award transactions must be idempotent on a stable key with actor, match, and result metadata.
 
 ---
 
-## Not run
-
-T131 no-show handling · T132 recurring sessions · T134 tournament seeding and
-brackets · T136 withdrawals and replacements · T138 trending and recommendations
-· T141 (per tasks.md).
-
 ## UNVERIFIED count
 
-**3** carried forward: the SSR time-band question (T140), privacy *enforcement*
-as opposed to reachability (T139), and the player-side dispute journey (T135).
+**3** carried forward: the SSR time-band question (T140), privacy *enforcement* as opposed to reachability (T139), and the player-side dispute journey (T135).

@@ -45,28 +45,28 @@ Note: plain `npx vitest run` is hijacked by the storybook workspace. Always pass
 
 ## Phase 1: Setup
 
-- [ ] T001 Read `src/lib/mcp/tools/_admin.ts` in full and record the exact shape of `AdminGuard`, `requireAdmin`, and `guardError` in a comment block at the top of the new file created in T003 — the staff guard must mirror them exactly
-- [ ] T002 Confirm the baseline is green by running `npx vitest run --project unit` and recording the pass count in the task notes; do not start work on a red baseline
+- [x] T001 Read `src/lib/mcp/tools/_admin.ts` in full and record the exact shape of `AdminGuard`, `requireAdmin`, and `guardError` in a comment block at the top of the new file created in T003 — the staff guard must mirror them exactly
+- [x] T002 Confirm the baseline is green by running `npx vitest run --project unit` and recording the pass count in the task notes; do not start work on a red baseline (Baseline: 4799 passed, 471 test files)
 
 ## Phase 2: Foundational (blocks every user story)
 
-- [ ] T003 Create `src/lib/mcp/tools/_staff.ts` exporting the type `StaffGuard = {ok:true;userId:string;role:string} | {ok:false;code:"unauthenticated"|"role_check_failed"|"forbidden";error:string}`, mirroring `AdminGuard` in `src/lib/mcp/tools/_admin.ts:29-31`
-- [ ] T004 In `src/lib/mcp/tools/_staff.ts` implement `requireStaff(ctx, roles: readonly string[]): Promise<StaffGuard>` — return `unauthenticated` when `!ctx.isAuthenticated()`; otherwise call `has_role` once per role in `roles` via `supabaseForUser(ctx)`; return `role_check_failed` if any call errors; return `{ok:true,userId,role}` naming the first role that matched; return `forbidden` when none match
-- [ ] T005 In `src/lib/mcp/tools/_staff.ts` export `STAFF_ROLES` as the exact five values `is_staff()` recognises: `admin`, `super_admin`, `moderator`, `store_manager`, `tournament_manager` — source of truth is `supabase/migrations/20260510163728_f0c6fddc-631e-4536-b39a-55340e99aa79.sql`
-- [ ] T006 In `src/lib/mcp/tools/_staff.ts` export `STORE_ROLES = ["admin","super_admin","store_manager"]` and `COMPETITION_ROLES = ["admin","super_admin","tournament_manager"]` as the two narrowed sets tools will use
-- [ ] T007 [P] Create `src/test/mcp-staff-guard.test.ts` asserting: unauthenticated caller returns code `unauthenticated`; a caller holding none of the requested roles returns `forbidden`; an RPC error returns `role_check_failed` and never `ok:true`; a caller holding one requested role returns `ok:true` with that role named
-- [ ] T008 [P] Add a test to `src/test/mcp-staff-guard.test.ts` asserting `requireStaff` never returns `ok:true` when the underlying RPC resolves `{data:null,error:<any>}` — this pins rule 2 (fail closed)
+- [x] T003 Create `src/lib/mcp/tools/_staff.ts` exporting the type `StaffGuard = {ok:true;userId:string;role:string} | {ok:false;code:"unauthenticated"|"role_check_failed"|"forbidden";error:string}`, mirroring `AdminGuard` in `src/lib/mcp/tools/_admin.ts:29-31`
+- [x] T004 In `src/lib/mcp/tools/_staff.ts` implement `requireStaff(ctx, roles: readonly string[]): Promise<StaffGuard>` — return `unauthenticated` when `!ctx.isAuthenticated()`; otherwise call `has_role` once per role in `roles` via `supabaseForUser(ctx)`; return `role_check_failed` if any call errors; return `{ok:true,userId,role}` naming the first role that matched; return `forbidden` when none match
+- [x] T005 In `src/lib/mcp/tools/_staff.ts` export `STAFF_ROLES` as the exact five values `is_staff()` recognises: `admin`, `super_admin`, `moderator`, `store_manager`, `tournament_manager` — source of truth is `supabase/migrations/20260510163728_f0c6fddc-631e-4536-b39a-55340e99aa79.sql`
+- [x] T006 In `src/lib/mcp/tools/_staff.ts` export `STORE_ROLES = ["admin","super_admin","store_manager"]` and `COMPETITION_ROLES = ["admin","super_admin","tournament_manager"]` as the two narrowed sets tools will use
+- [x] T007 [P] Create `src/test/mcp-staff-guard.test.ts` asserting: unauthenticated caller returns code `unauthenticated`; a caller holding none of the requested roles returns `forbidden`; an RPC error returns `role_check_failed` and never `ok:true`; a caller holding one requested role returns `ok:true` with that role named
+- [x] T008 [P] Add a test to `src/test/mcp-staff-guard.test.ts` asserting `requireStaff` never returns `ok:true` when the underlying RPC resolves `{data:null,error:<any>}` — this pins rule 2 (fail closed)
 
 ## Phase 3: US3 — A player sees a true XP total (P1, independent, no dependencies)
 
 Implement this phase first if delivering incrementally. It is the only phase that
 fixes a live user-facing falsehood and it depends on nothing.
 
-- [ ] T009 [US3] In `src/lib/mcp/tools/get-my-progress.ts:17` change `.select("xp")` to `.select("amount")` — the `xp_events` table has no `xp` column; the value is `amount` per `src/integrations/supabase/types.ts:11022-11032`
-- [ ] T010 [US3] In `src/lib/mcp/tools/get-my-progress.ts:30` change the reducer from `r.xp ?? 0` to `r.amount ?? 0` to match T009
-- [ ] T011 [US3] In `src/lib/mcp/tools/get-my-progress.ts` capture the `error` from the `xp_events` query (currently discarded at line 15) and return `errorResult(...)` when it is set, so a failed query is never summed to a fabricated 0
-- [ ] T012 [US3] In `src/lib/mcp/tools/get-my-progress.ts` label the returned figure explicitly as XP and confirm the response contains no Honours Points, Team League standings points, or Reward Points (spec §3)
-- [ ] T013 [P] [US3] Create `src/test/mcp-my-progress.test.ts` asserting `xp_total` equals the sum of `amount` over the seeded rows, that the zero-XP next-action string appears only when the true total is 0, and that a query error produces an error result rather than `xp_total: 0`
+- [x] T009 [US3] In `src/lib/mcp/tools/get-my-progress.ts:17` change `.select("xp")` to `.select("amount")` — the `xp_events` table has no `xp` column; the value is `amount` per `src/integrations/supabase/types.ts:11022-11032`
+- [x] T010 [US3] In `src/lib/mcp/tools/get-my-progress.ts:30` change the reducer from `r.xp ?? 0` to `r.amount ?? 0` to match T009
+- [x] T011 [US3] In `src/lib/mcp/tools/get-my-progress.ts` capture the `error` from the `xp_events` query (currently discarded at line 15) and return `errorResult(...)` when it is set, so a failed query is never summed to a fabricated 0
+- [x] T012 [US3] In `src/lib/mcp/tools/get-my-progress.ts` label the returned figure explicitly as XP and confirm the response contains no Honours Points, Team League standings points, or Reward Points (spec §3)
+- [x] T013 [P] [US3] Create `src/test/mcp-my-progress.test.ts` asserting `xp_total` equals the sum of `amount` over the seeded rows, that the zero-XP next-action string appears only when the true total is 0, and that a query error produces an error result rather than `xp_total: 0`
 
 ## Phase 4: US1 — A store manager runs the store (P1)
 

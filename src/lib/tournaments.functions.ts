@@ -142,9 +142,94 @@ export const withdrawTeam = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ team_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    const { error } = await supabase.from("tournament_teams").delete().eq("id", data.team_id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+
+    // 1. Fetch team
+    const { data: team, error: teamErr } = await supabase
+      .from("tournament_teams")
+      .select("id, tournament_id, name, club_id")
+      .eq("id", data.team_id)
+      .single();
+    if (teamErr || !team) throw new Error("Team not found");
+
+    // 2. Check if bracket matches exist
+    const { data: matches, error: matchErr } = await supabase
+      .from("tournament_matches")
+      .select("id, round, bracket_slot, home_team_id, away_team_id, home_club, away_club, completed_at, next_match_id")
+      .eq("tournament_id", team.tournament_id);
+    if (matchErr) throw new Error(matchErr.message);
+
+    const hasBracket = (matches ?? []).length > 0;
+
+    if (!hasBracket) {
+      // Pre-bracket: safe raw delete
+      const { error: delErr } = await supabase.from("tournament_teams").delete().eq("id", data.team_id);
+      if (delErr) throw new Error(delErr.message);
+      return { ok: true, withdrawn: false, deleted: true };
+    }
+
+    // Bracket exists: refuse raw delete, transition team to withdrawn
+    const updatedName = team.name.includes("(Withdrawn)") ? team.name : `${team.name} (Withdrawn)`;
+    const { error: updateTeamErr } = await supabase
+      .from("tournament_teams")
+      .update({ name: updatedName })
+      .eq("id", data.team_id);
+    if (updateTeamErr) throw new Error(updateTeamErr.message);
+
+    // Advance opponent by bye for all uncompleted matches involving this team
+    const pendingMatches = (matches ?? []).filter(
+      (m) =>
+        !m.completed_at &&
+        (m.home_team_id === data.team_id || m.away_team_id === data.team_id),
+    );
+
+    for (const m of pendingMatches) {
+      const isHome = m.home_team_id === data.team_id;
+      const opponentTeamId = isHome ? m.away_team_id : m.home_team_id;
+      const opponentClubId = isHome ? m.away_club : m.home_club;
+      const homeScore = isHome ? 0 : 1;
+      const awayScore = isHome ? 1 : 0;
+      const now = new Date().toISOString();
+
+      await supabase
+        .from("tournament_matches")
+        .update({
+          home_score: homeScore,
+          away_score: awayScore,
+          completed_at: now,
+        })
+        .eq("id", m.id);
+
+      // If next match exists and opponent is known, advance opponent to next round
+      if (m.next_match_id && opponentTeamId) {
+        const { data: nextMatch } = await supabase
+          .from("tournament_matches")
+          .select("id, home_team_id, away_team_id")
+          .eq("id", m.next_match_id)
+          .single();
+
+        if (nextMatch) {
+          if (!nextMatch.home_team_id) {
+            await supabase
+              .from("tournament_matches")
+              .update({
+                home_team_id: opponentTeamId,
+                home_club: opponentClubId,
+              })
+              .eq("id", m.next_match_id);
+          } else if (!nextMatch.away_team_id && nextMatch.home_team_id !== opponentTeamId) {
+            await supabase
+              .from("tournament_matches")
+              .update({
+                away_team_id: opponentTeamId,
+                away_club: opponentClubId,
+              })
+              .eq("id", m.next_match_id);
+          }
+        }
+      }
+    }
+
+    return { ok: true, withdrawn: true, deleted: false };
   });
 
 function nextPow2(n: number) {

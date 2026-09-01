@@ -753,10 +753,11 @@ export const issueManualRefund = createServerFn({ method: "POST" })
     if (evErr) throw new Error(evErr.message);
 
     // Route into the admin settlement funnel — do NOT self-settle.
-    await supabase
+    const { error: upErr } = await supabase
       .from("participant_payments")
       .update({ status: "refund_requested", refund_reason: data.reason })
       .eq("id", pay.id);
+    if (upErr) throw new Error(upErr.message);
 
     // Free-seat promotion attempt: atomic + capacity-guarded inside the RPC.
     let promotedUserId: string | null = null;

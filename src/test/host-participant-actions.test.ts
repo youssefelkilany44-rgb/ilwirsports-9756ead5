@@ -129,6 +129,11 @@ describe("HOST-4 · manual refund ledger discipline", () => {
     expect(body.toLowerCase()).not.toMatch(/hitpay|refund_api|transfer_refund/);
   });
 
+  it("captures and throws error on participant_payments status update (FR-E72)", () => {
+    expect(body).toMatch(/const \{ error: upErr \} = await supabase\s+\.from\("participant_payments"\)\s+\.update/);
+    expect(body).toContain("if (upErr) throw new Error(upErr.message);");
+  });
+
   it("idempotent: duplicate ledger entries per (payment_id, action) are skipped", () => {
     expect(body).toMatch(/\.eq\("action", "manual_host_refund"\)/);
     expect(body).toContain("alreadyIssued: true");

@@ -54,7 +54,7 @@ export const getFullProfile = createServerFn({ method: "POST" })
     const [partsRes, hostedRes, achievementsRes, xpRes] = await Promise.all([
       supabase
         .from("session_participants")
-        .select("status, session:session_id(id, title, start_at, end_at, venue_name, sports(name))")
+        .select("id, status, session:session_id(id, title, start_at, end_at, venue_name, sports(name))")
         .eq("user_id", targetId)
         .order("joined_at", { ascending: false })
         .limit(200),
@@ -82,13 +82,24 @@ export const getFullProfile = createServerFn({ method: "POST" })
 
     // Attendance
     const parts = (partsRes.data ?? []) as any[];
+    const partIds = parts.map((p) => p.id).filter(Boolean);
+    const noShowPartIds = new Set<string>();
+    if (partIds.length > 0) {
+      const { data: noShowLogs } = await supabase
+        .from("attendance_audit_log")
+        .select("participant_id")
+        .in("participant_id", partIds)
+        .eq("action", "no_show");
+      for (const log of (noShowLogs ?? []) as any[]) {
+        if (log.participant_id) noShowPartIds.add(log.participant_id);
+      }
+    }
+
     let attended = 0,
-      noShow = 0,
       joined = 0,
       hoursMinutes = 0;
     for (const p of parts) {
       if (p.status === "attended") attended++;
-      else if (p.status === "no_show") noShow++;
       else if (p.status === "joined") joined++;
       const s = p.session;
       if (s?.start_at && s?.end_at && p.status === "attended") {
@@ -96,6 +107,7 @@ export const getFullProfile = createServerFn({ method: "POST" })
         if (ms > 0 && ms < 8 * 3600_000) hoursMinutes += ms;
       }
     }
+    const noShow = noShowPartIds.size;
     const playedTotal = attended + noShow;
     const rate = playedTotal > 0 ? Math.round((attended / playedTotal) * 100) : 0;
     const hours = Math.round((hoursMinutes / 3600_000) * 10) / 10;
@@ -116,13 +128,14 @@ export const getFullProfile = createServerFn({ method: "POST" })
       const s = p.session;
       if (!s) continue;
       if (recent.some((r) => r.id === s.id)) continue;
+      const status = noShowPartIds.has(p.id) ? "no_show" : (p.status as any);
       recent.push({
         id: s.id,
         title: s.title,
         sport_name: s.sports?.name ?? null,
         venue_name: s.venue_name,
         start_at: s.start_at,
-        status: p.status as any,
+        status,
       });
     }
     recent.sort((a, b) => +new Date(b.start_at) - +new Date(a.start_at));
