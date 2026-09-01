@@ -451,3 +451,32 @@ files, so the `git add -A` violation from `5adb10aa3` did not recur.
 
 - [ ] D09a [MEDIUM] Add cropping to the club crest and banner uploads. The uploads themselves are real now (D09), but the founder cannot frame the image: a non-square crest is object-cover cropped by the browser at render time, so the subject can end up off-centre with no way to correct it. Needs a crop step between pick and upload, plus the same treatment for member avatar face-cropping
 - [ ] D09b [LOW] `club-media` uploads are written under `club-drafts/<slug>/…` and are never moved or cleaned up when a draft is abandoned or the slug changes. Decide on a retention path
+
+### Phase E: Convergence on `4ee991618` — coordinator self-review
+
+**Appended 2026-09-02, append-only.** Converge run on my own commit before merging.
+
+- [x] E01 [CRITICAL — FIXED] **The D09 upload fix I shipped could not have worked.**
+      `club-media` already carries `"club-media admin upload"`, whose check is
+      `is_club_admin(((storage.foldername(name))[1])::uuid, auth.uid())` — it casts
+      the **first path folder** to `uuid`. My `buildPath` produced
+      `club-drafts/<slug>/…`, so that cast receives the literal `club-drafts` and
+      raises `22P02`, failing the insert outright rather than falling through to
+      another policy. Even had it parsed, the club does not exist during creation,
+      so `is_club_admin` is false. **Every upload, every user, would have failed.**
+      I chose the bucket from the `UploadBucket` TypeScript union and never read the
+      storage policy — the union proves a name is spelled correctly, nothing more.
+      Fixed two ways: the path is now `<uid>/club-drafts/<slug>/…` so the existing
+      cast succeeds and simply returns false, and `20260904040000_club_media_draft_uploads.sql`
+      grants insert/update/delete scoped strictly to the caller's own uid prefix.
+      Guarded by `src/test/club-page-ui-contract.test.ts`.
+- [ ] E02 [HIGH] **UNVERIFIED — the upload has never actually run.** Gates cannot
+      exercise Supabase Storage RLS, which is precisely how E01 hid. Before D09 is
+      called done: apply `20260904040000`, then upload a crest through the wizard in
+      a real signed-in browser and confirm the file lands and the preview renders.
+      A green suite is not evidence here.
+- [ ] E03 [MEDIUM] The draft policy lets any authenticated user write under their own
+      prefix in a public-read bucket, with no size or MIME enforcement at the policy
+      level — the client sets `accept` and `MediaUploader` caps bytes, but neither
+      binds a direct API caller. Decide whether that is acceptable for `club-media`
+      or whether the bucket needs server-side constraints

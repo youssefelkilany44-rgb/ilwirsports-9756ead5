@@ -25,6 +25,7 @@ import { Upload, Shield, Users, Trophy, MapPin, Lock, MessageCircle, DollarSign,
 import { publicClubUrl } from "@/lib/club-canonical";
 import { MediaUploader } from "@/components/MediaUploader";
 import type { UploadResult } from "@/hooks/use-media-upload";
+import { useUserId } from "@/hooks/use-user-id";
 
 export function createClubWizardSteps({
   sports,
@@ -79,6 +80,7 @@ export function createClubWizardSteps({
       title: "Club Identity",
       render: ({ data, update }) => {
         const [uploadError, setUploadError] = useState<string | null>(null);
+        const uid = useUserId();
 
         // Real uploads to the club-media bucket. This step previously opened a
         // browser dialog asking the founder to paste an image URL, so the wizard
@@ -87,10 +89,17 @@ export function createClubWizardSteps({
         // T125 still holds: a failed upload sets an error and leaves every other
         // field on the draft untouched.
         const slugPart = data.slug || "new";
+        // The first path folder MUST be the uploader's user id. The pre-existing
+        // "club-media admin upload" policy does
+        //   is_club_admin(((storage.foldername(name))[1])::uuid, auth.uid())
+        // so a non-uuid first folder makes that cast raise 22P02 and the insert
+        // fails outright rather than falling through to another policy. A uuid
+        // first folder casts cleanly, returns false, and lets the draft policy
+        // in 20260904040000 grant the write.
         const buildPath = (field: "logo_url" | "banner_url") => (file: File) => {
           const ext = (file.name.split(".").pop() || "png").toLowerCase().slice(0, 5);
           const kind = field === "logo_url" ? "crest" : "banner";
-          return `club-drafts/${slugPart}/${kind}-${Date.now()}.${ext}`;
+          return `${uid}/club-drafts/${slugPart}/${kind}-${Date.now()}.${ext}`;
         };
 
         const handleUploaded = (field: "logo_url" | "banner_url") => (result: UploadResult) => {

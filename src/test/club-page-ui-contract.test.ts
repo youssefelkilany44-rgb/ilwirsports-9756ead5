@@ -77,3 +77,27 @@ describe("club wizard media contract", () => {
     expect(canonical).toContain('PUBLIC_ORIGIN = "ilwirsports.app"');
   });
 });
+
+describe("club-media draft upload path", () => {
+  it("puts the uploader's user id in the FIRST path segment", () => {
+    const wizard = src("components/clubs/club-wizard-steps.tsx");
+    // The pre-existing "club-media admin upload" policy evaluates
+    //   is_club_admin(((storage.foldername(name))[1])::uuid, auth.uid())
+    // A non-uuid first folder makes that cast raise 22P02, which fails the whole
+    // insert rather than falling through to the draft policy. The first attempt
+    // at this feature used `club-drafts/<slug>/...` and would have failed for
+    // every user on every upload.
+    expect(wizard).toContain("`${uid}/club-drafts/");
+    expect(wizard).not.toContain("return `club-drafts/");
+  });
+
+  it("ships the policy that actually permits a pre-club draft upload", () => {
+    const policy = readFileSync(
+      resolve(__dirname, "../../supabase/migrations/20260904040000_club_media_draft_uploads.sql"),
+      "utf8",
+    );
+    expect(policy).toContain("(storage.foldername(name))[1] = auth.uid()::text");
+    // Scoped to the caller's own prefix only — never a blanket bucket write.
+    expect(policy).not.toMatch(/WITH CHECK \(\s*bucket_id = 'club-media'\s*\)/);
+  });
+});
