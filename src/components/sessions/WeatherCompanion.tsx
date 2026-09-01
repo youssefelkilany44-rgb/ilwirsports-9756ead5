@@ -231,9 +231,9 @@ function OutdoorWeather({
               {airCopy}
             </p>
           ) : (
-            <p className="text-[11px] text-mist/60">Air quality looks healthy near kickoff.</p>
+            <p className="text-[11px] text-mist">Air quality looks healthy near kickoff.</p>
           )}
-          <p className="mt-1 truncate text-[10px] text-mist/50">
+          <p className="mt-1 truncate text-[10px] text-mist">
             Forecast · Open-Meteo · updated{" "}
             {new Date(data.forecastFor).toLocaleString(undefined, {
               hour: "2-digit",

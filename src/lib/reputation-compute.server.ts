@@ -1,5 +1,6 @@
 import { computeOVR, ovrTier, type StatKey } from "@/lib/stat-meta";
 import { levelFromXp } from "@/lib/xp-utils";
+import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
 
 export type CanonicalReputationStat = {
   key: StatKey;
@@ -130,7 +131,7 @@ async function computeCanonicalReputationUncached(
       .gte("created_at", since90)
       .order("created_at", { ascending: false })
       .limit(800),
-    supabase.from("xp_events").select("amount").eq("user_id", userId).limit(50000),
+    excludeNonXpReasons(supabase.from("xp_events").select("amount").eq("user_id", userId)).limit(50000),
     supabase
       .from("session_participants")
       .select("status,joined_at,attended_at,session:session_id(start_at)")

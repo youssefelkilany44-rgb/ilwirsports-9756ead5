@@ -1,5 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { supabaseForUser, errorResult, jsonResult } from "./_admin";
+import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
 
 export default defineTool({
   name: "get_my_progress",
@@ -14,7 +15,7 @@ export default defineTool({
     const userId = ctx.getUserId() as string;
     const [xpRes, profileRes, streaksRes, achievementsRes] =
       await Promise.all([
-        sb.from("xp_events").select("amount").eq("user_id", userId).limit(2000),
+        excludeNonXpReasons(sb.from("xp_events").select("amount")).eq("user_id", userId).limit(2000),
         sb.from("profiles").select("display_tier, is_verified").eq("id", userId).maybeSingle(),
         sb
           .from("user_streaks")

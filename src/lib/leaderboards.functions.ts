@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
 
 export type BoardType =
   | "xp"
@@ -430,10 +431,9 @@ export const getClubXpStandings = createServerFn({ method: "POST" })
       .eq("club_id", data.clubId);
     const ids = (members ?? []).map((m: any) => m.user_id);
     if (ids.length === 0) return [];
-    const { data: events } = await supabase
-      .from("xp_events")
-      .select("user_id, amount")
-      .in("user_id", ids);
+    const { data: events } = await excludeNonXpReasons(
+      supabase.from("xp_events").select("user_id, amount"),
+    ).in("user_id", ids);
     const totals = new Map<string, number>();
     for (const id of ids) totals.set(id, 0);
     for (const e of (events ?? []) as any[]) {

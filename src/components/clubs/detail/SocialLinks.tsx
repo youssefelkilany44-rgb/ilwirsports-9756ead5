@@ -37,7 +37,7 @@ export function SocialLinks({ links = [], whatsappGroups = [], className = "" }:
 
   return (
     <div className={`space-y-1.5 ${className}`}>
-      <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-mist/70">
+      <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-mist">
         Regional & Sport Community Links
       </p>
       <ClubSocialLinks links={combinedLinks} />

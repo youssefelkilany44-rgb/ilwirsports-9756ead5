@@ -68,9 +68,9 @@ export function SectionStateView({
         <div className={`space-y-2 ${className}`}>
           {title && <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h3>}
           <div className="rounded-2xl border border-dashed border-border bg-card/40 p-6 text-center text-sm text-mist">
-            <Clock className="mx-auto mb-2 h-5 w-5 text-mist/60" />
-            <p className="font-semibold text-pearl/80">{t("section.state.unshipped")}</p>
-            <p className="mt-1 text-[11px] text-mist/70">{t("section.state.unshipped.desc")}</p>
+            <Clock className="mx-auto mb-2 h-5 w-5 text-mist" />
+            <p className="font-semibold text-pearl">{t("section.state.unshipped")}</p>
+            <p className="mt-1 text-[11px] text-mist">{t("section.state.unshipped.desc")}</p>
           </div>
         </div>
       );
@@ -81,9 +81,9 @@ export function SectionStateView({
         <div className={`space-y-2 ${className}`}>
           {title && <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h3>}
           <div className="rounded-2xl border border-dashed border-border bg-card/40 p-6 text-center text-sm text-mist">
-            <Lock className="mx-auto mb-2 h-5 w-5 text-mist/60" />
-            <p className="font-semibold text-pearl/80">{t("section.state.restricted")}</p>
-            <p className="mt-1 text-[11px] text-mist/70">{t("section.state.restricted.desc")}</p>
+            <Lock className="mx-auto mb-2 h-5 w-5 text-mist" />
+            <p className="font-semibold text-pearl">{t("section.state.restricted")}</p>
+            <p className="mt-1 text-[11px] text-mist">{t("section.state.restricted.desc")}</p>
           </div>
         </div>
       );
@@ -95,8 +95,8 @@ export function SectionStateView({
         {title && <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h3>}
         <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-center text-sm text-mist">
           <AlertCircle className="mx-auto mb-2 h-5 w-5 text-red-400" />
-          <p className="font-semibold text-pearl/90">{t("section.state.failed")}</p>
-          <p className="mt-1 text-[11px] text-mist/80">{t("section.state.failed.desc")}</p>
+          <p className="font-semibold text-pearl">{t("section.state.failed")}</p>
+          <p className="mt-1 text-[11px] text-mist">{t("section.state.failed.desc")}</p>
           {onRetry && (
             <button
               type="button"
@@ -116,9 +116,9 @@ export function SectionStateView({
       <div className={`space-y-2 ${className}`}>
         {title && <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h3>}
         <div className="rounded-2xl border border-dashed border-border bg-card/40 p-6 text-center text-sm text-mist">
-          {Icon && <Icon className="mx-auto mb-2 h-5 w-5 text-gold/80" />}
-          <p className="font-semibold text-pearl/90">{emptyTitle ?? t("section.state.emptyTitle")}</p>
-          {emptyDescription && <p className="mt-1 text-[11px] text-mist/80">{emptyDescription}</p>}
+          {Icon && <Icon className="mx-auto mb-2 h-5 w-5 text-gold" />}
+          <p className="font-semibold text-pearl">{emptyTitle ?? t("section.state.emptyTitle")}</p>
+          {emptyDescription && <p className="mt-1 text-[11px] text-mist">{emptyDescription}</p>}
           {emptyAction && (
             <div className="mt-3">
               <Link

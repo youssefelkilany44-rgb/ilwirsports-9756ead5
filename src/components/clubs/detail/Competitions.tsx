@@ -254,10 +254,11 @@ export function Competitions({
             <p>No teams registered yet.</p>
             {isAdmin && (
               <Link
-                to="/leagues"
+                to="/clubs/$clubId/teams/new"
+                params={{ clubId }}
                 className="mt-2 inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold hover:bg-gold/20 transition-colors"
               >
-                Enter a team
+                Create a team
               </Link>
             )}
           </div>

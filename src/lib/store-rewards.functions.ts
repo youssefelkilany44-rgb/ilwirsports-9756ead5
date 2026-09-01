@@ -4,6 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { levelFromXp } from "@/lib/xp-utils";
+import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
 
 export type RewardLadderTile = {
   id: string;
@@ -27,7 +28,7 @@ export const getRewardLadder = createServerFn({ method: "GET" })
     const { supabase, userId } = context as any;
 
     const [xpRes, prodRes] = await Promise.all([
-      supabase.from("xp_events").select("amount").eq("user_id", userId),
+      excludeNonXpReasons(supabase.from("xp_events").select("amount")).eq("user_id", userId),
       supabase
         .from("products")
         .select(

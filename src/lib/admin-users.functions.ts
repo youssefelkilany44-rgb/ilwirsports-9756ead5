@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
 
 // Re-export the canonical admin-user server functions so callers can import
 // everything from a single module without duplicating their logic.
@@ -60,7 +61,7 @@ export const getAdminUserExtras = createServerFn({ method: "POST" })
           .select("last_seen_at, status")
           .eq("user_id", target)
           .maybeSingle(),
-        supabaseAdmin.from("xp_events").select("amount").eq("user_id", target),
+        excludeNonXpReasons(supabaseAdmin.from("xp_events").select("amount").eq("user_id", target)),
         supabaseAdmin.auth.admin.getUserById(target),
       ]);
 

@@ -10,6 +10,7 @@ import { localDateInTz } from "@/lib/prayer-reference";
 import { currentDayStreak } from "@/lib/day-streak";
 import { logXpAwardFailure } from "@/lib/xp-logger.server";
 import { withServerFnLogging } from "@/lib/serverfn-logger";
+import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
 
 const REWARDS = [
   { level: 3, code: "ILWIR5", percent: 5, label: "Rising Discount" },
@@ -89,7 +90,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
       .eq("user_id", userId)
       .limit(6),
     supabase.from("club_rankings").select("points,wins,losses,mvp_count").eq("user_id", userId),
-    supabase.from("xp_events").select("amount").eq("user_id", userId).limit(50000),
+    excludeNonXpReasons(supabase.from("xp_events").select("amount").eq("user_id", userId)).limit(50000),
     supabase
       .from("xp_events")
       .select("id,amount,reason,ref_type,ref_id,metadata,created_at")

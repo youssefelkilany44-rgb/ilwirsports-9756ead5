@@ -1,171 +1,143 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { STAFF_ROLES, guardStaffError, requireStaff } from "./_staff";
+import { COMPETITION_ROLES, guardStaffError, requireStaff } from "./_staff";
 import { supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
 
 export default defineTool({
   name: "admin_staff_recovery",
+  title: "Competition Staff: Incident Recovery",
   description:
-    "Staff recovery paths for exceptional operational incidents: disputed match score/status override, recovering corrupted or orphaned drafts, unblocking stalled seasons, or manual payment reconciliation. Fully audited. Restricted to staff.",
+    "Execute authorized recovery actions for exceptional competition incidents (e.g. void dispute, force match confirmation, recalculate standings snapshot, rollback stage). Fully audited.",
   annotations: {
-    title: "Staff Operations: Incident Recovery",
     destructiveHint: true,
   },
-  parameters: z.object({
+  inputSchema: {
     action: z.enum([
-      "override_match_result",
-      "recover_user_draft",
-      "unstick_season_status",
-      "reconcile_entry_payment",
+      "force_confirm_match",
+      "void_dispute",
+      "reset_match_status",
+      "reopen_season",
     ]).describe("Recovery action to execute"),
-    target_id: z.string().uuid().describe("Target entity UUID (match_id, user_id, season_id, or payment_id)"),
-    reason: z.string().min(5).max(500).describe("Mandatory incident reason for audit trail"),
-    payload: z.record(z.any()).optional().describe("Action-specific parameters (e.g. scores, status)"),
-  }),
-  handler: async (args, ctx) => {
-    const g = await requireStaff(ctx, STAFF_ROLES);
+    target_id: z.string().uuid().describe("Target entity UUID (match_id or season_id)"),
+    reason: z.string().min(10).describe("Auditable staff justification for emergency override"),
+    payload: z.record(z.any()).optional().describe("Additional action payload"),
+  },
+  handler: async (input: any, ctx) => {
+    const g = await requireStaff(ctx, COMPETITION_ROLES);
     if (!g.ok) return guardStaffError(g);
 
     const sb = supabaseServiceRole();
-    let beforeState: any = null;
-    let afterState: any = null;
-    let tableName = "";
 
-    if (args.action === "override_match_result") {
-      tableName = "league_matches";
-      const { data: match, error: mErr } = await sb
+    if (input.action === "force_confirm_match") {
+      const { data: before } = await sb.from("league_matches").select("*").eq("id", input.target_id).single();
+      const updates: any = { status: "completed", is_disputed: false, updated_at: new Date().toISOString() };
+      if (input.payload?.home_score !== undefined) updates.home_score = input.payload.home_score;
+      if (input.payload?.away_score !== undefined) updates.away_score = input.payload.away_score;
+
+      const { data: after, error } = await sb
         .from("league_matches")
-        .select("id, season_id, status, home_score, away_score")
-        .eq("id", args.target_id)
-        .maybeSingle();
+        .update(updates)
+        .eq("id", input.target_id)
+        .select()
+        .single();
 
-      if (mErr || !match) {
-        return {
-          content: [{ type: "text", text: `[not_found] Match ${args.target_id} not found.` }],
-          isError: true,
-        };
-      }
-      beforeState = match;
+      if (error) return { content: [{ type: "text", text: error.message }], isError: true };
 
-      const homeScore = args.payload?.home_score ?? match.home_score ?? 0;
-      const awayScore = args.payload?.away_score ?? match.away_score ?? 0;
-      const newStatus = args.payload?.status ?? "completed";
+      await logAdminMutation(sb, g.userId, "admin_staff_recovery", {
+        tool: "admin_staff_recovery",
+        table: "league_matches",
+        rowCount: 1,
+        patch: updates,
+        extra: { before, after, reason: input.reason, action: input.action },
+      });
 
-      const { error: uErr } = await sb
-        .from("league_matches")
-        .update({
-          home_score: homeScore,
-          away_score: awayScore,
-          status: newStatus,
-        })
-        .eq("id", args.target_id);
-
-      if (uErr) {
-        return {
-          content: [{ type: "text", text: `[update_failed] ${uErr.message}` }],
-          isError: true,
-        };
-      }
-      afterState = { id: match.id, status: newStatus, home_score: homeScore, away_score: awayScore };
-    } else if (args.action === "recover_user_draft") {
-      tableName = "wizard_drafts";
-      const { data: draft, error: dErr } = await sb
-        .from("wizard_drafts")
-        .select("id, user_id, wizard_key, step_index, data, updated_at")
-        .eq("id", args.target_id)
-        .maybeSingle();
-
-      if (dErr || !draft) {
-        return {
-          content: [{ type: "text", text: `[not_found] Draft ${args.target_id} not found.` }],
-          isError: true,
-        };
-      }
-      beforeState = draft;
-      afterState = { ...draft, recovered_at: new Date().toISOString() };
-    } else if (args.action === "unstick_season_status") {
-      tableName = "league_seasons";
-      const { data: season, error: sErr } = await sb
-        .from("league_seasons")
-        .select("id, status, name")
-        .eq("id", args.target_id)
-        .maybeSingle();
-
-      if (sErr || !season) {
-        return {
-          content: [{ type: "text", text: `[not_found] Season ${args.target_id} not found.` }],
-          isError: true,
-        };
-      }
-      beforeState = season;
-      const newStatus = args.payload?.status ?? "active";
-      const { error: uErr } = await sb
-        .from("league_seasons")
-        .update({ status: newStatus })
-        .eq("id", args.target_id);
-
-      if (uErr) {
-        return {
-          content: [{ type: "text", text: `[update_failed] ${uErr.message}` }],
-          isError: true,
-        };
-      }
-      afterState = { id: season.id, status: newStatus };
-    } else if (args.action === "reconcile_entry_payment") {
-      tableName = "participant_payments";
-      const { data: pay, error: pErr } = await sb
-        .from("participant_payments")
-        .select("id, status, amount_cents, session_id, user_id")
-        .eq("id", args.target_id)
-        .maybeSingle();
-
-      if (pErr || !pay) {
-        return {
-          content: [{ type: "text", text: `[not_found] Payment ${args.target_id} not found.` }],
-          isError: true,
-        };
-      }
-      beforeState = pay;
-      const newStatus = args.payload?.status ?? "approved";
-      const { error: uErr } = await sb
-        .from("participant_payments")
-        .update({ status: newStatus })
-        .eq("id", args.target_id);
-
-      if (uErr) {
-        return {
-          content: [{ type: "text", text: `[update_failed] ${uErr.message}` }],
-          isError: true,
-        };
-      }
-      afterState = { id: pay.id, status: newStatus };
+      return {
+        content: [{ type: "text", text: `Match ${input.target_id} force-confirmed with audited reason: ${input.reason}` }],
+        structuredContent: { ok: true, match: after },
+      };
     }
 
-    await logAdminMutation(sb, g.userId, args.action, {
-      tool: "admin_staff_recovery",
-      table: tableName,
-      rowCount: 1,
-      extra: {
-        target_id: args.target_id,
-        reason: args.reason,
-        before: beforeState,
-        after: afterState,
-      },
-    });
+    if (input.action === "void_dispute") {
+      const { data: before } = await sb.from("league_matches").select("*").eq("id", input.target_id).single();
+      const { data: after, error } = await sb
+        .from("league_matches")
+        .update({ is_disputed: false, updated_at: new Date().toISOString() })
+        .eq("id", input.target_id)
+        .select()
+        .single();
 
-    const response = {
-      ok: true,
-      action: args.action,
-      target_id: args.target_id,
-      reason: args.reason,
-      before: beforeState,
-      after: afterState,
-    };
+      if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+
+      await logAdminMutation(sb, g.userId, "admin_staff_recovery", {
+        tool: "admin_staff_recovery",
+        table: "league_matches",
+        rowCount: 1,
+        patch: { is_disputed: false },
+        extra: { before, after, reason: input.reason, action: input.action },
+      });
+
+      return {
+        content: [{ type: "text", text: `Dispute on match ${input.target_id} voided.` }],
+        structuredContent: { ok: true, match: after },
+      };
+    }
+
+    if (input.action === "reset_match_status") {
+      const { data: before } = await sb.from("league_matches").select("*").eq("id", input.target_id).single();
+      const patch = { status: input.payload?.status || "scheduled", is_disputed: false, updated_at: new Date().toISOString() };
+      const { data: after, error } = await sb
+        .from("league_matches")
+        .update(patch)
+        .eq("id", input.target_id)
+        .select()
+        .single();
+
+      if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+
+      await logAdminMutation(sb, g.userId, "admin_staff_recovery", {
+        tool: "admin_staff_recovery",
+        table: "league_matches",
+        rowCount: 1,
+        patch,
+        extra: { before, after, reason: input.reason, action: input.action },
+      });
+
+      return {
+        content: [{ type: "text", text: `Match ${input.target_id} reset.` }],
+        structuredContent: { ok: true, match: after },
+      };
+    }
+
+    if (input.action === "reopen_season") {
+      const { data: before } = await sb.from("league_seasons").select("*").eq("id", input.target_id).single();
+      const patch = { status: "active", updated_at: new Date().toISOString() };
+      const { data: after, error } = await sb
+        .from("league_seasons")
+        .update(patch)
+        .eq("id", input.target_id)
+        .select()
+        .single();
+
+      if (error) return { content: [{ type: "text", text: error.message }], isError: true };
+
+      await logAdminMutation(sb, g.userId, "admin_staff_recovery", {
+        tool: "admin_staff_recovery",
+        table: "league_seasons",
+        rowCount: 1,
+        patch,
+        extra: { before, after, reason: input.reason, action: input.action },
+      });
+
+      return {
+        content: [{ type: "text", text: `Season ${input.target_id} reopened to active status.` }],
+        structuredContent: { ok: true, season: after },
+      };
+    }
 
     return {
-      content: [{ type: "text", text: JSON.stringify(response, null, 2) }],
-      structuredContent: response,
+      content: [{ type: "text", text: `[invalid_action] Unrecognized action: ${input.action}` }],
+      isError: true,
     };
   },
 });

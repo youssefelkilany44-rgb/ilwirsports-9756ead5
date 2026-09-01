@@ -78,7 +78,7 @@ export function Rankings({
                           ? "bg-pearl/30 text-pearl"
                           : idx === 2
                             ? "bg-amber-700/50 text-pearl"
-                            : "text-mist/60"
+                            : "text-mist"
                     }`}
                   >
                     {idx + 1}

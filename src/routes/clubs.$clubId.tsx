@@ -567,9 +567,9 @@ function ClubDetailPage() {
         <div className="mx-5 mt-3 rounded-2xl border border-border bg-card/60 p-3 text-xs text-mist">
           <p className="font-semibold text-pearl">Your request to join was declined</p>
           {(myRequest.request as any).decision_reason && (
-            <p className="mt-1 text-mist/80">{(myRequest.request as any).decision_reason}</p>
+            <p className="mt-1 text-mist">{(myRequest.request as any).decision_reason}</p>
           )}
-          <p className="mt-1 text-[11px] text-mist/60">You can ask again if your circumstances change.</p>
+          <p className="mt-1 text-[11px] text-mist">You can ask again if your circumstances change.</p>
         </div>
       )}
 
@@ -725,7 +725,7 @@ function ClubDetailPage() {
             {c.description ? (
               <p>{c.description}</p>
             ) : (
-              <p className="italic text-mist/60">No description provided.</p>
+              <p className="italic text-mist">No description provided.</p>
             )}
           </div>
         )}

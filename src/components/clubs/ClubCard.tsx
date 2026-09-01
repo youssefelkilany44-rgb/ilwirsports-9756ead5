@@ -139,18 +139,18 @@ export function ClubCard({ club, now, t, hasPaidPlans = false }: Props) {
         </div>
 
         <p className="mt-1 truncate font-mono text-[10px] uppercase tracking-[0.2em] text-mist">
-          <span className="text-gold/80">
+          <span className="text-gold">
             {t("clubs.count.members", { count: club.member_count ?? 0 })}
           </span>
           {location ? (
             <>
-              <span className="mx-1.5 text-mist/40">·</span>
+              <span className="mx-1.5 text-mist">·</span>
               {location}
             </>
           ) : null}
           {typeof club.reliability_pct === "number" ? (
             <>
-              <span className="mx-1.5 text-mist/40">·</span>
+              <span className="mx-1.5 text-mist">·</span>
               {t("clubs.reliability", { percent: club.reliability_pct })}
             </>
           ) : null}

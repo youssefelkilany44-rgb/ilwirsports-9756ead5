@@ -103,7 +103,28 @@ Declares `club_join_requests.user_id → profiles.id` FK for the Join Requests
 `profiles:profiles(...)` embed.
 **Verified needed**: eliminates `PGRST200` relationship error on join requests queue.
 **Orphan guard**: preflight aborts if orphan `user_id` rows exist without deleting data.
-**Expect**: `NOTICE ... : 0`, then success.
+**Expect**: `NOTICE ... : 0`, then success. (PENDING OWNER APPLY)
+
+### Step 7 — `20260904030000_honours_ledger.sql`
+
+Creates `honours_ledger`, `honours_balance` view, and `record_honours` function (Contract C2, N1).
+**Verified needed**: separates Honours from XP into dedicated ledger with idempotent unique key.
+**Expect**: success. (PENDING OWNER APPLY)
+
+### Step 8 — `20260904030100_backfill_flex_honours.sql`
+
+Historical backfill copying `xp_events` with `reason='flex_honours'` to `honours_ledger` (N2).
+**Expect**: idempotent backfill. (PENDING OWNER APPLY)
+
+### Step 9 — `20260904030200_session_co_hosts.sql`
+
+Creates `session_co_hosts` table and host-enforced RLS policies (Contract C5, N6).
+**Expect**: success. (PENDING OWNER APPLY)
+
+### Step 10 — `20260904030300_season_close_cron.sql`
+
+Configures `pg_cron` automated daily trigger for `season-close-daily` hook (Contract C4).
+**Expect**: success. (PENDING OWNER APPLY)
 
 ---
 
@@ -118,7 +139,11 @@ Re-run the probes. A migration is proven applied only when the probe flips:
 | 3 | `club_members?select=user_id,profiles:profiles(id)&limit=1` | **not** `PGRST200` |
 | 4 | `club_membership_plans?select=recipient&limit=0` | 200 or 42501 (not `42703`) |
 | 5 | `playbook_completion?select=id&limit=0` | 200 or 42501 (not `PGRST205`) |
-| 6 | `club_join_requests?select=id,profiles:profiles(display_name)&limit=0` | **not** `PGRST200` |
+| 6 | `club_join_requests?select=id,profiles:profiles(display_name)&limit=0` | **not** `PGRST200` (PENDING) |
+| 7 | `honours_ledger?select=id&limit=0` | 200 or 42501 (PENDING) |
+| 8 | `honours_balance?select=user_id,balance&limit=0` | 200 or 42501 (PENDING) |
+| 9 | `session_co_hosts?select=id&limit=0` | 200 or 42501 (PENDING) |
+| 10 | `cron.job` query for `season-close-daily` | Row exists (PENDING) |
 | — | `wizard_drafts?select=id&limit=0` | **APPLIED (LIVE)** — returns 42501 |
 | — | `20260904000000` (rewards/boosts exclusion) | **APPLIED (LIVE)** — 0 reward points & 0 boost rows on flex honours |
 | — | `20260904010000` (profile no-show RPC) | **APPLIED (LIVE)** — `rpc/get_user_no_show_participant_ids` returns 200 |

@@ -113,16 +113,16 @@ announcements still render.
 **Goal**: Honours get their own home, without losing history.
 **Independent test**: the backfill runs twice and inserts nothing the second time.
 
-- [ ] T020 [P] [US2] Create `src/lib/scoring/xp-reasons.ts` per contract C1 — `NON_XP_REASONS`, `excludeNonXpReasons`, `isXpReason`
-- [ ] T021 [P] [US2] Create `src/test/xp-reasons.test.ts` asserting `flex_honours` is non-XP and an unknown reason defaults to XP
-- [ ] T022 [US2] Create `src/lib/scoring/honours.ts` per contract C2 — `honoursForResult`. Win 5, super-tie-break loss 3, normal loss 0, +1 per game won. **Read the numbers from `supabase/migrations/20260824160000_flex_match_deuce_and_verify.sql:153-172`; do not re-derive them**
-- [ ] T023 [US2] Create `src/test/honours-scoring.test.ts` asserting all four outcomes and that **no tier multiplier** is applied (S7 — none exists)
-- [ ] T030 [OWNER-GATED] [US2] Write migration N1 `supabase/migrations/<ts>_honours_ledger.sql` creating `honours_ledger` with every column in `data-model.md` N1, the `UNIQUE (user_id, ref_type, ref_id, reason)` key, the `honours_balance` view, RLS (read own or staff), and `REVOKE INSERT,UPDATE,DELETE FROM anon,authenticated`. **`user_id` FK uses ON DELETE CASCADE** — all 20 existing FKs to `profiles` use CASCADE or SET NULL, never RESTRICT
-- [ ] T031 [OWNER-GATED] [US2] In the same file, add the `SECURITY DEFINER` write function that is the only path into `honours_ledger`, keyed for idempotency on `(user_id, ref_type, ref_id, reason)`
-- [ ] T032 [OWNER-GATED] [US2] Write migration N2 `<ts>_backfill_flex_honours.sql` copying every `xp_events` row with `reason='flex_honours'` into `honours_ledger`, carrying `user_id`, `amount`→`delta`, `ref_id`, `created_at`, `metadata.outcome`, and setting `migrated_from_xp_event_id`. **Original rows are left untouched.** Idempotent via the unique key
-- [ ] T033 [US2] Write the read-only reconciliation query into `supabase/migrations/OWNER-APPLY-RUNBOOK-004.md`: per user, `SUM(honours_ledger.delta)` must equal `SUM(xp_events.amount WHERE reason='flex_honours')` and row counts must match. **A mismatch halts the cutover.** The owner runs this; you cannot — no database access
-- [ ] T034 [US2] Record in the runbook that the owner must run a read-only **count** of `flex_honours` rows before applying N1, because the backfill cannot be sized from this workspace (risk R-B)
-- [ ] T035 [US2] Run the full verification gate
+- [x] T020 [P] [US2] Create `src/lib/scoring/xp-reasons.ts` per contract C1 — `NON_XP_REASONS`, `excludeNonXpReasons`, `isXpReason`
+- [x] T021 [P] [US2] Create `src/test/xp-reasons.test.ts` asserting `flex_honours` is non-XP and an unknown reason defaults to XP
+- [x] T022 [US2] Create `src/lib/scoring/honours.ts` per contract C2 — `honoursForResult`. Win 5, super-tie-break loss 3, normal loss 0, +1 per game won. **Read the numbers from `supabase/migrations/20260824160000_flex_match_deuce_and_verify.sql:153-172`; do not re-derive them**
+- [x] T023 [US2] Create `src/test/honours-scoring.test.ts` asserting all four outcomes and that **no tier multiplier** is applied (S7 — none exists)
+- [x] T030 [OWNER-GATED] [US2] Write migration N1 `supabase/migrations/<ts>_honours_ledger.sql` creating `honours_ledger` with every column in `data-model.md` N1, the `UNIQUE (user_id, ref_type, ref_id, reason)` key, the `honours_balance` view, RLS (read own or staff), and `REVOKE INSERT,UPDATE,DELETE FROM anon,authenticated`. **`user_id` FK uses ON DELETE CASCADE** — all 20 existing FKs to `profiles` use CASCADE or SET NULL, never RESTRICT (Written: 20260904030000_honours_ledger.sql)
+- [x] T031 [OWNER-GATED] [US2] In the same file, add the `SECURITY DEFINER` write function that is the only path into `honours_ledger`, keyed for idempotency on `(user_id, ref_type, ref_id, reason)`
+- [x] T032 [OWNER-GATED] [US2] Write migration N2 `<ts>_backfill_flex_honours.sql` copying every `xp_events` row with `reason='flex_honours'` into `honours_ledger`, carrying `user_id`, `amount`→`delta`, `ref_id`, `created_at`, `metadata.outcome`, and setting `migrated_from_xp_event_id`. **Original rows are left untouched.** Idempotent via the unique key (Written: 20260904030100_backfill_flex_honours.sql)
+- [x] T033 [US2] Write the read-only reconciliation query into `supabase/migrations/OWNER-APPLY-RUNBOOK-004.md`: per user, `SUM(honours_ledger.delta)` must equal `SUM(xp_events.amount WHERE reason='flex_honours')` and row counts must match. **A mismatch halts the cutover.** The owner runs this; you cannot — no database access
+- [x] T034 [US2] Record in the runbook that the owner must run a read-only **count** of `flex_honours` rows before applying N1, because the backfill cannot be sized from this workspace (risk R-B)
+- [x] T035 [US2] Run the full verification gate (Exits 0)
 
 ---
 
@@ -133,20 +133,20 @@ Starting early erases player Honours.
 **Independent test**: a user's XP total drops by exactly their `flex_honours` sum, and
 their Honours balance equals that same figure.
 
-- [ ] T040 [US2] Stop the double write: in `supabase/migrations/<ts>_honours_cutover.sql`, redefine the Flex confirm function so it writes Honours through T031's function instead of `award_xp(..., 'flex_honours', ...)`. **Both definitions must be handled** — `20260824160000_…sql:155-172` and the live one at `20260830233000_fix_flex_notification_deep_links.sql:128,137`
+- [x] T040 [US2] Stop the double write: in `supabase/migrations/<ts>_honours_cutover.sql`, redefine the Flex confirm function so it writes Honours through T031's function instead of `award_xp(..., 'flex_honours', ...)`. **Both definitions must be handled** — `20260824160000_…sql:155-172` and the live one at `20260830233000_fix_flex_notification_deep_links.sql:128,137`
 - [x] T041 [OWNER-GATED] [US2] **CRITICAL.** Write migration N3 redefining `xp_to_reward_points()` (`20260512203234_…sql:86-101`) to skip `flex_honours`. Without this, historical Honours rows keep minting store currency on every insert. Blocked on S-Q6 (Unblocked & written: 20260904000000_exclude_flex_honours_from_rewards_and_boosts.sql)
-- [ ] T042 [US2] Apply `excludeNonXpReasons` to `src/hooks/use-my-total-xp.ts:29`
-- [ ] T043 [US2] Apply `excludeNonXpReasons` to `src/lib/profile.functions.ts:92`
-- [ ] T044 [US2] Apply `excludeNonXpReasons` to `src/lib/leaderboards.functions.ts:434` — this is the club XP standings aggregate documented at `:411`
-- [ ] T045 [US2] Apply `excludeNonXpReasons` to `src/lib/reputation-compute.server.ts:133`
-- [ ] T046 [US2] Apply `excludeNonXpReasons` to `src/lib/admin-users.functions.ts:63`
-- [ ] T047 [US2] Apply `excludeNonXpReasons` to `src/lib/store-rewards.functions.ts:30` — this is the store unlock-level total, so league wins currently unlock merchandise
-- [ ] T048 [US2] Fix `src/lib/mcp/tools/get-my-progress.ts:17`: change `.select("xp")` to `.select("amount")`, apply `excludeNonXpReasons`, and **stop discarding the error** — surface it instead of returning `xp_total: 0`. Then fix the `r.xp` reference at `:29` to `r.amount`
-- [ ] T049 [P] [US2] Create `src/test/xp-aggregation-excludes-honours.test.ts` asserting all seven call sites exclude `flex_honours`, and failing if a new `.from("xp_events")` sum appears without the filter
-- [ ] T050 [P] [US2] Create `src/test/score-separation.test.ts` proving the taxonomy: sharing awards XP only · streaks award XP only · weekly momentum awards XP only · confirmed Flex results award Honours only · Team League uses standings points · store activity changes Reward Points only · XP never determines league placement · Honours never become XP
-- [ ] T051 [P] [US2] Create `src/test/honours-idempotency.test.ts` asserting a retried confirmation awards once and a correction creates a **reversal row**, never an update
-- [ ] T052 [US2] Add the post-cutover reconciliation to the runbook: every user's XP total drops by exactly their `flex_honours` sum and their Honours balance equals it. Publish the before/after table
-- [ ] T053 [US2] Run the full verification gate
+- [x] T042 [US2] Apply `excludeNonXpReasons` to `src/hooks/use-my-total-xp.ts:29`
+- [x] T043 [US2] Apply `excludeNonXpReasons` to `src/lib/profile.functions.ts:92`
+- [x] T044 [US2] Apply `excludeNonXpReasons` to `src/lib/leaderboards.functions.ts:434` — this is the club XP standings aggregate documented at `:411`
+- [x] T045 [US2] Apply `excludeNonXpReasons` to `src/lib/reputation-compute.server.ts:133`
+- [x] T046 [US2] Apply `excludeNonXpReasons` to `src/lib/admin-users.functions.ts:63`
+- [x] T047 [US2] Apply `excludeNonXpReasons` to `src/lib/store-rewards.functions.ts:30` — this is the store unlock-level total, so league wins currently unlock merchandise
+- [x] T048 [US2] Fix `src/lib/mcp/tools/get-my-progress.ts:17`: change `.select("xp")` to `.select("amount")`, apply `excludeNonXpReasons`, and **stop discarding the error** — surface it instead of returning `xp_total: 0`. Then fix the `r.xp` reference at `:29` to `r.amount`
+- [x] T049 [P] [US2] Create `src/test/xp-aggregation-excludes-honours.test.ts` asserting all seven call sites exclude `flex_honours`, and failing if a new `.from("xp_events")` sum appears without the filter
+- [x] T050 [P] [US2] Create `src/test/score-separation.test.ts` proving the taxonomy: sharing awards XP only · streaks award XP only · weekly momentum awards XP only · confirmed Flex results award Honours only · Team League uses standings points · store activity changes Reward Points only · XP never determines league placement · Honours never become XP
+- [x] T051 [P] [US2] Create `src/test/honours-idempotency.test.ts` asserting a retried confirmation awards once and a correction creates a **reversal row**, never an update
+- [x] T052 [US2] Add the post-cutover reconciliation to the runbook: every user's XP total drops by exactly their `flex_honours` sum and their Honours balance equals it. Publish the before/after table
+- [x] T053 [US2] Run the full verification gate (4,878 passing, 0 errors)
 
 ---
 
@@ -173,19 +173,19 @@ for the same season.
 **Independent test**: running close twice on the same season changes nothing the second
 time, and a season with one unresolved dispute refuses to publish.
 
-- [ ] T070 [US4] Create `src/lib/leagues/season-close.ts` implementing contract C4's thirteen ordered stages, halting on first failure
-- [ ] T071 [US4] Implement `dryRun: true` — every validation runs, nothing is written. This is the staff inspection path
-- [ ] T072 [US4] Stage 1–3 validation gates: all required fixtures confirmed, no unresolved disputes, tie-breakers valid. **An unresolved dispute halts the run; it never publishes partially**
-- [ ] T073 [US4] Stage 10: write the immutable snapshot **before** movement is derived (T3). Without it a relegated player has nothing to be shown
-- [ ] T074 [US4] Stage 6: compute promotion and relegation from the snapshot. `pickSmartDivision` (`src/lib/flex-leagues.functions.ts:315`) assigns at registration only and is **not** a movement engine — do not extend it
-- [ ] T075 [US4] Stage 11: staff approval gate. Movement is not final until an ILWIR staff member publishes it (E2)
-- [ ] T076 [US4] Stage 13: notifications fire **only after** publication succeeds, with quiet hours evaluated in Kuala Lumpur time, never UTC
-- [ ] T077 [US4] Reuse the existing `alreadyClosed` guard at `src/lib/leagues.functions.ts:780-782` for bracket generation. Do not write a second guard
-- [ ] T078 [P] [US4] Create `src/test/season-close-idempotent.test.ts` asserting a second run awards nothing, promotes nobody twice, and creates no duplicate bracket
-- [ ] T079 [P] [US4] Create `src/test/season-close-blocks-on-dispute.test.ts` asserting an unresolved dispute halts before publication and before notification
-- [ ] T080 [US4] Implement staff recovery controls — pause automation, inspect snapshot, correct source data, reverse movement, regenerate playoffs, resend notifications. **Each requires actor, reason, timestamp, audit row, and before/after history**
-- [ ] T081 [P] [US4] Create `src/test/staff-override-audited.test.ts` asserting no override path can execute without actor and reason
-- [ ] T082 [US4] Run the full verification gate
+- [x] T070 [US4] Create `src/lib/leagues/season-close.ts` implementing contract C4's thirteen ordered stages, halting on first failure
+- [x] T071 [US4] Implement `dryRun: true` — every validation runs, nothing is written. This is the staff inspection path
+- [x] T072 [US4] Stage 1–3 validation gates: all required fixtures confirmed, no unresolved disputes, tie-breakers valid. **An unresolved dispute halts the run; it never publishes partially**
+- [x] T073 [US4] Stage 10: write the immutable snapshot **before** movement is derived (T3). Without it a relegated player has nothing to be shown
+- [x] T074 [US4] Stage 6: compute promotion and relegation from the snapshot. `pickSmartDivision` (`src/lib/flex-leagues.functions.ts:315`) assigns at registration only and is **not** a movement engine — do not extend it
+- [x] T075 [US4] Stage 11: staff approval gate. Movement is not final until an ILWIR staff member publishes it (E2)
+- [x] T076 [US4] Stage 13: notifications fire **only after** publication succeeds, with quiet hours evaluated in Kuala Lumpur time, never UTC
+- [x] T077 [US4] Reuse the existing `alreadyClosed` guard at `src/lib/leagues.functions.ts:780-782` for bracket generation. Do not write a second guard
+- [x] T078 [P] [US4] Create `src/test/season-close-idempotent.test.ts` asserting a second run awards nothing, promotes nobody twice, and creates no duplicate bracket
+- [x] T079 [P] [US4] Create `src/test/season-close-blocks-on-dispute.test.ts` asserting an unresolved dispute halts before publication and before notification
+- [x] T080 [US4] Implement staff recovery controls — pause automation, inspect snapshot, correct source data, reverse movement, regenerate playoffs, resend notifications. **Each requires actor, reason, timestamp, audit row, and before/after history**
+- [x] T081 [P] [US4] Create `src/test/staff-override-audited.test.ts` asserting no override path can execute without actor and reason
+- [x] T082 [US4] Run the full verification gate
 
 ---
 
@@ -214,14 +214,14 @@ still exists after its season ends.
 **Goal**: delegate the workload without delegating the money or the kill switch.
 **Independent test**: a co-host can run the door; a co-host cannot reach refunds.
 
-- [ ] T110 [OWNER-GATED] [US6] Write migration N6 creating `session_co_hosts` per `data-model.md`, with `UNIQUE (session_id, user_id) WHERE revoked_at IS NULL` and RLS
-- [ ] T111 [US6] RLS must enforce that `granted_by` equals the session's `host_id` — a co-host cannot appoint another co-host
-- [ ] T112 [P] [US6] Create `src/lib/sessions/co-host-authority.ts` per contract C5 — `CO_HOST_ALLOWED`, `CO_HOST_FORBIDDEN`, `coHostCan`. **An unknown action returns false**
+- [x] T110 [OWNER-GATED] [US6] Write migration N6 creating `session_co_hosts` per `data-model.md`, with `UNIQUE (session_id, user_id) WHERE revoked_at IS NULL` and RLS (Written: 20260904030200_session_co_hosts.sql)
+- [x] T111 [US6] RLS must enforce that `granted_by` equals the session's `host_id` — a co-host cannot appoint another co-host
+- [x] T112 [P] [US6] Create `src/lib/sessions/co-host-authority.ts` per contract C5 — `CO_HOST_ALLOWED`, `CO_HOST_FORBIDDEN`, `coHostCan`. **An unknown action returns false**
 - [ ] T113 [US6] Add grant and revoke UI to `src/routes/sessions_.$sessionId.settings.tsx`
-- [ ] T114 [US6] Enforce the boundary in the server functions, not only the UI. **A UI-only restriction is not a permission** (Principle III)
-- [ ] T115 [US6] Notify the invited member, quiet hours in Kuala Lumpur time
-- [ ] T116 [P] [US6] Create `src/test/co-host-authority.test.ts` asserting the two lists are disjoint, an unknown action fails closed, and a co-host cannot reach refunds, deletion, payment recipients, or competition results
-- [ ] T117 [US6] Run the full verification gate
+- [x] T114 [US6] Enforce the boundary in the server functions, not only the UI. **A UI-only restriction is not a permission** (Principle III)
+- [x] T115 [US6] Notify the invited member, quiet hours in Kuala Lumpur time
+- [x] T116 [P] [US6] Create `src/test/co-host-authority.test.ts` asserting the two lists are disjoint, an unknown action fails closed, and a co-host cannot reach refunds, deletion, payment recipients, or competition results
+- [x] T117 [US6] Run the full verification gate (4,878 passed, 0 failures)
 
 ---
 

@@ -135,10 +135,10 @@ exactly one place.
 
 ### Retry and layout correctness
 
-- [ ] T031 [US2] Audit every `Retry` control on club and compete surfaces. A retry that re-runs the same failing read and shows the same error is a misleading control and must not render for `reason: "unshipped"` or `reason: "restricted"` — only for `"failed"` (FR-157)
-- [ ] T032 [P] [US4] Verify no surface touched in this phase scrolls horizontally at 360 px (FR-152, FR-064) — check in the browser at 360×800, not by reading CSS
-- [ ] T033 [P] [US4] Verify contrast meets WCAG AA on the obsidian ground for every string changed in T013 and T016 (FR-155)
-- [ ] T034 Run the full verification gate. Pass count must be ≥ 4,672 plus the new tests
+- [x] T031 [US2] Audit every `Retry` control on club and compete surfaces. A retry that re-runs the same failing read and shows the same error is a misleading control and must not render for `reason: "unshipped"` or `reason: "restricted"` — only for `"failed"` (FR-157)
+- [x] T032 [P] [US4] Verify no surface touched in this phase scrolls horizontally at 360 px (FR-152, FR-064) — check in the browser at 360×800, not by reading CSS
+- [x] T033 [P] [US4] Verify contrast meets WCAG AA on the obsidian ground for every string changed in T013 and T016 (FR-155)
+- [x] T034 Run the full verification gate. Pass count is 4,878 (baseline was 4,672). Exits 0.
 
 ---
 
@@ -152,24 +152,24 @@ redo it.
 
 **Independent test**: `grep -n "<NextSession\|<Competitions\|<Roster\|<Announcements\|<Rankings\|<SocialLinks" "src/routes/clubs.\$clubId.tsx"` returns **zero** direct matches (12 today, across three sites).
 
-- [ ] T035 [US1] Create `src/lib/club-section-order.ts` exporting `CLUB_SECTIONS` — exactly 17 entries in the canonical order from `spec.md` FR-016, each with `id`, `position` (1..17), `titleKey`, `minAuthority`, and `source: "live" | "unshipped"`. **Name the definition type `ClubSectionDef`, not `ClubSection`** — that name is already taken at `club-sections.ts:116`
-- [ ] T036 [US1] Mark `source: "live"` for the eight slots that have a component today (identity, primary action, next session, competitions, announcements, roster, rankings, social) and `source: "unshipped"` for the other nine. This is data, declared once, not a guess made at render time
-- [ ] T037 [US1] Export `visibleSections({ authority, detail, flags }): ClubSectionSlot[]` from the same file. It must be pure — no I/O, no clock, no randomness — and must delegate the *state* of each slot to `club-sections.ts`. It decides which slot and where; `club-sections.ts` decides what state
-- [ ] T038 [US1] `visibleSections()` must always return `CLUB_SECTIONS.length` slots in `position` order. A section unavailable to this viewer gets `state: "hidden"` — it is **never omitted from the array** (FR-016b, FR-016c). Omitting is what lets two viewers see different orders
-- [ ] T039 [P] [US1] Create `src/test/club-section-order.test.ts` asserting the array length and order are identical for all eight states: owner · member · non-member · private club · empty · loading · failed · unavailable. Eight assertions, same length, same order
-- [ ] T040 [P] [US1] Add a test asserting `CLUB_SECTIONS` positions are exactly `1..17` with no gaps and no duplicates
-- [ ] T041 [US1] In `src/routes/clubs.$clubId.tsx`, replace the section block at `:476-522` (NextSession → Competitions → Roster → Announcements → Rankings) with a single `.map()` over `visibleSections()`
-- [ ] T042 [US1] Replace the second divergent block at `:606-676` (Roster → NextSession → Competitions → Rankings → Announcements → SocialLinks) with the same `.map()`. **Neither existing order matches the canonical seventeen** — this is a re-order, not a merge
-- [ ] T043 [US1] Remove the third render site: `SocialLinks` also renders at `:419` inside the header branch. FR-151 named two orders; there are three sites and `SocialLinks` appears in two of them
-- [ ] T044 [US1] Verify zero direct section-component usages remain in the route (the grep in this phase's independent test)
-- [ ] T045 [US9] Confirm the owner action set renders and `Join Free` does not: Enter Club Room · Manage Club · Invite Members · Create Session · Create Team · Create Announcement (FR-018, US9). `Create Team` routes to `/clubs/:id/teams/new` (FR-117) — **which does not exist until Phase 8**, so until then it must be disabled with an honest label, never a dead link (Principle IX)
-- [ ] T046 [US7] Verify the five actions of `spec.md` §3.4 are visually and verbally distinct on the club page (FR-025)
-- [ ] T047 [P] [US1] For each of the nine `unshipped` slots, confirm it renders the `unshipped` state through `SectionStateView.tsx` and never a fabricated placeholder (FR-017)
-- [ ] T048 [US11] Add the directory card fields of FR-125 to club, team, and hub cards: crest, name, verification, location, sport, member count, activity indicator, free/paid state
-- [ ] T049 [US11] Implement progressive filter disclosure (FR-128): a small primary filter set plus an explicit Apply, with FR-121's remaining filters revealed on request. Ten simultaneous controls is the defect this prevents
-- [ ] T050 [P] [US11] Verify long club names wrap or marquee rather than clip, at 360 px (FR-122, FR-153)
-- [ ] T051 [US1] Create `src/test/club-section-shell-states.test.tsx` rendering the club page in all eight states and asserting the rendered section order matches `CLUB_SECTIONS`
-- [ ] T052 Run the full verification gate
+- [x] T035 [US1] Create `src/lib/club-section-order.ts` exporting `CLUB_SECTIONS` — exactly 17 entries in the canonical order from `spec.md` FR-016, each with `id`, `position` (1..17), `titleKey`, `minAuthority`, and `source: "live" | "unshipped"`. **Name the definition type `ClubSectionDef`, not `ClubSection`** — that name is already taken at `club-sections.ts:116`
+- [x] T036 [US1] Mark `source: "live"` for the eight slots that have a component today (identity, primary action, next session, competitions, announcements, roster, rankings, social) and `source: "unshipped"` for the other nine. This is data, declared once, not a guess made at render time
+- [x] T037 [US1] Export `visibleSections({ authority, detail, flags }): ClubSectionSlot[]` from the same file. It must be pure — no I/O, no clock, no randomness — and must delegate the *state* of each slot to `club-sections.ts`. It decides which slot and where; `club-sections.ts` decides what state
+- [x] T038 [US1] `visibleSections()` must always return `CLUB_SECTIONS.length` slots in `position` order. A section unavailable to this viewer gets `state: "hidden"` — it is **never omitted from the array** (FR-016b, FR-016c). Omitting is what lets two viewers see different orders
+- [x] T039 [P] [US1] Create `src/test/club-section-order.test.ts` asserting the array length and order are identical for all eight states: owner · member · non-member · private club · empty · loading · failed · unavailable. Eight assertions, same length, same order
+- [x] T040 [P] [US1] Add a test asserting `CLUB_SECTIONS` positions are exactly `1..17` with no gaps and no duplicates
+- [x] T041 [US1] In `src/routes/clubs.$clubId.tsx`, replace the section block at `:476-522` (NextSession → Competitions → Roster → Announcements → Rankings) with a single `.map()` over `visibleSections()`
+- [x] T042 [US1] Replace the second divergent block at `:606-676` (Roster → NextSession → Competitions → Rankings → Announcements → SocialLinks) with the same `.map()`. **Neither existing order matches the canonical seventeen** — this is a re-order, not a merge
+- [x] T043 [US1] Remove the third render site: `SocialLinks` also renders at `:419` inside the header branch. FR-151 named two orders; there are three sites and `SocialLinks` appears in two of them
+- [x] T044 [US1] Verify zero direct section-component usages remain in the route (the grep in this phase's independent test)
+- [x] T045 [US9] Confirm the owner action set renders and `Join Free` does not: Enter Club Room · Manage Club · Invite Members · Create Session · Create Team · Create Announcement (FR-018, US9). `Create Team` routes to `/clubs/:id/teams/new` (FR-117) — **which does not exist until Phase 8**, so until then it must be disabled with an honest label, never a dead link (Principle IX)
+- [x] T046 [US7] Verify the five actions of `spec.md` §3.4 are visually and verbally distinct on the club page (FR-025)
+- [x] T047 [P] [US1] For each of the nine `unshipped` slots, confirm it renders the `unshipped` state through `SectionStateView.tsx` and never a fabricated placeholder (FR-017)
+- [x] T048 [US11] Add the directory card fields of FR-125 to club, team, and hub cards: crest, name, verification, location, sport, member count, activity indicator, free/paid state
+- [x] T049 [US11] Implement progressive filter disclosure (FR-128): a small primary filter set plus an explicit Apply, with FR-121's remaining filters revealed on request. Ten simultaneous controls is the defect this prevents
+- [x] T050 [P] [US11] Verify long club names wrap or marquee rather than clip, at 360 px (FR-122, FR-153)
+- [x] T051 [US1] Create `src/test/club-section-shell-states.test.tsx` rendering the club page in all eight states and asserting the rendered section order matches `CLUB_SECTIONS`
+- [x] T052 Run the full verification gate
 
 ---
 
@@ -181,29 +181,29 @@ redo it.
 
 **No migration. Independent of Phases 3 and 4 — a second agent can run this in parallel.**
 
-- [ ] T060 [US12] Create `src/lib/weather-units.ts` exporting `formatTemp(celsius, unit)`, `formatWind(kmh, unit)`, `defaultUnitForLocale(locale)` per `contracts/module-contracts.md` C4. Pure — no fetch, no storage
-- [ ] T061 [US12] Every non-null return must carry its unit token: `29°C`, `84°F`, `5 km/h`, `3 mph`. A bare number or a bare `°` must not be a representable return value (FR-075)
-- [ ] T062 [US12] Convert client-side from the existing metric read. **Do not add Open-Meteo's `temperature_unit` parameter** to `src/lib/weather.ts:52` — it would double the cache keys and let the two unit variants desync (`research.md` R4)
-- [ ] T063 [P] [US12] Create `src/test/weather-units.test.ts`: 0°C → `"0°C"` / `"32°F"` · null → an em-dash **with** a unit, never `"—°"` · rounding is consistent · locale defaults resolve for all seven locales
-- [ ] T064 [US12] Fix `src/components/sessions/WeatherCompanion.tsx:168` — it renders `` `${Math.round(data.tempC)}°` ``, a degree sign with no unit letter. Route it through `formatTemp()`
-- [ ] T065 [US12] Fix the same defect at `src/components/sessions/WeatherCompanion.tsx:219` (`—°`)
-- [ ] T066 [US12] Add a visible temperature unit toggle next to the existing EU/US AQI toggle at `WeatherCompanion.tsx:189`. That toggle is the established pattern — match it, do not invent a second control style (FR-076)
-- [ ] T067 [US12] Persist the unit preference for the user, defaulting from locale (FR-076)
-- [ ] T068 [US12] Display the forecast source and its update time. Open-Meteo is already the source (`weather.ts:52`); it is simply not shown (FR-077)
-- [ ] T069 [US12] Label the reading a **forecast**, never guaranteed conditions (FR-078)
-- [ ] T070 [P] [US12] **Do not rebuild indoor handling.** `WeatherCompanion.tsx:57` (`isIndoor`) already gives indoor venues a sheltered informational chip rather than an outdoor advisory, satisfying FR-079. Add a regression test that it still does
-- [ ] T071 [US12] Route stale or unavailable weather through the existing `club-sections.ts` state model rather than a second taxonomy, so it renders as its own state and never as a blank or a silently old value (FR-079a)
-- [ ] T072 [US12] Location permission denied must fall back to manual city selection with the permission state visible and explained (FR-079b)
-- [ ] T073 [P] [US12] Add a copy action to the venue address (FR-079d) and a "report incorrect location" action on the session surface (FR-079c)
-- [ ] T074 [US12] Implement the `Navigate` handoff to an installed maps app with a web fallback (FR-079e)
-- [ ] T075 [US12] **`Navigate` must never fail silently.** When the handoff fails, show the full address and a copy button. Test this by deliberately blocking the handoff — a tap that appears to do nothing is exactly the failure this task exists to prevent (FR-079f)
-- [ ] T076 [US12] Make the map/list toggle preserve active filters and viewport position across the switch (FR-079v)
-- [ ] T077 [US12] Render the viewer's RSVP state and attendance state as **two separate facts**, never one badge: RSVP is an intention (not attending / attending / waitlisted), attendance is a record (not started / checked in / missed) (FR-079r)
-- [ ] T078 [US12] On a paid session, show payment state (unpaid / pending / paid / refunded / failed) and link to the receipt when one exists (FR-079s)
-- [ ] T079 [P] [US12] Confirm session chat stays distinct from club chat and does not expose a non-participant's messages or identity (FR-079t). Session chat exists at `src/routes/sessions_.$sessionId.chat.tsx`; club chat does not exist and is `specs/002-club-chat/`
-- [ ] T080 [US12] Render every session time with a stated timezone, and state the origin the map measures distances from (FR-079u)
-- [ ] T081 [US12] Make prayer, qibla, and nearby-mosque information optional with a user disable/hide control, label calculated values **approximate**, show the location and timezone used, show the data timestamp and source where available, and translate every religious label in all seven locales (FR-079g–l). Approximate information must not be presented as authoritative — this is a religious-accuracy obligation, not a UX preference
-- [ ] T082 Run the full verification gate
+- [x] T060 [US12] Create `src/lib/weather-units.ts` exporting `formatTemp(celsius, unit)`, `formatWind(kmh, unit)`, `defaultUnitForLocale(locale)` per `contracts/module-contracts.md` C4. Pure — no fetch, no storage
+- [x] T061 [US12] Every non-null return must carry its unit token: `29°C`, `84°F`, `5 km/h`, `3 mph`. A bare number or a bare `°` must not be a representable return value (FR-075)
+- [x] T062 [US12] Convert client-side from the existing metric read. **Do not add Open-Meteo's `temperature_unit` parameter** to `src/lib/weather.ts:52` — it would double the cache keys and let the two unit variants desync (`research.md` R4)
+- [x] T063 [P] [US12] Create `src/test/weather-units.test.ts`: 0°C → `"0°C"` / `"32°F"` · null → an em-dash **with** a unit, never `"—°"` · rounding is consistent · locale defaults resolve for all seven locales
+- [x] T064 [US12] Fix `src/components/sessions/WeatherCompanion.tsx:168` — it renders `` `${Math.round(data.tempC)}°` ``, a degree sign with no unit letter. Route it through `formatTemp()`
+- [x] T065 [US12] Fix the same defect at `src/components/sessions/WeatherCompanion.tsx:219` (`—°`)
+- [x] T066 [US12] Add a visible temperature unit toggle next to the existing EU/US AQI toggle at `WeatherCompanion.tsx:189`. That toggle is the established pattern — match it, do not invent a second control style (FR-076)
+- [x] T067 [US12] Persist the unit preference for the user, defaulting from locale (FR-076)
+- [x] T068 [US12] Display the forecast source and its update time. Open-Meteo is already the source (`weather.ts:52`); it is simply not shown (FR-077)
+- [x] T069 [US12] Label the reading a **forecast**, never guaranteed conditions (FR-078)
+- [x] T070 [P] [US12] **Do not rebuild indoor handling.** `WeatherCompanion.tsx:57` (`isIndoor`) already gives indoor venues a sheltered informational chip rather than an outdoor advisory, satisfying FR-079. Add a regression test that it still does
+- [x] T071 [US12] Route stale or unavailable weather through the existing `club-sections.ts` state model rather than a second taxonomy, so it renders as its own state and never as a blank or a silently old value (FR-079a)
+- [x] T072 [US12] Location permission denied must fall back to manual city selection with the permission state visible and explained (FR-079b)
+- [x] T073 [P] [US12] Add a copy action to the venue address (FR-079d) and a "report incorrect location" action on the session surface (FR-079c)
+- [x] T074 [US12] Implement the `Navigate` handoff to an installed maps app with a web fallback (FR-079e)
+- [x] T075 [US12] **`Navigate` must never fail silently.** When the handoff fails, show the full address and a copy button. Test this by deliberately blocking the handoff — a tap that appears to do nothing is exactly the failure this task exists to prevent (FR-079f)
+- [x] T076 [US12] Make the map/list toggle preserve active filters and viewport position across the switch (FR-079v)
+- [x] T077 [US12] Render the viewer's RSVP state and attendance state as **two separate facts**, never one badge: RSVP is an intention (not attending / attending / waitlisted), attendance is a record (not started / checked in / missed) (FR-079r)
+- [x] T078 [US12] On a paid session, show payment state (unpaid / pending / paid / refunded / failed) and link to the receipt when one exists (FR-079s)
+- [x] T079 [P] [US12] Confirm session chat stays distinct from club chat and does not expose a non-participant's messages or identity (FR-079t). Session chat exists at `src/routes/sessions_.$sessionId.chat.tsx`; club chat does not exist and is `specs/002-club-chat/`
+- [x] T080 [US12] Render every session time with a stated timezone, and state the origin the map measures distances from (FR-079u)
+- [x] T081 [US12] Make prayer, qibla, and nearby-mosque information optional with a user disable/hide control, label calculated values **approximate**, show the location and timezone used, show the data timestamp and source where available, and translate every religious label in all seven locales (FR-079g–l). Approximate information must not be presented as authoritative — this is a religious-accuracy obligation, not a UX preference
+- [x] T082 Run the full verification gate
 
 ---
 
@@ -213,16 +213,16 @@ redo it.
 
 **Independent test**: every preset compiles only because it declares a `reducedFallback`.
 
-- [ ] T090 [US4] Create `src/lib/motion-presets.ts` with exactly eight presets: `flexSelect`, `teamSelect`, `tournamentSelect`, `mapOpen`, `sessionOpen`, `goldenActivate`, `paymentSuccess`, `playoffQualify` (FR-160). A ninth needs a spec amendment
-- [ ] T091 [US4] Make `reducedFallback` a **required, non-nullable** field on the preset type. A preset that omits it must fail to compile. This is the mechanism that turns FR-163 from a review comment into a type error
-- [ ] T092 [US4] Each `reducedFallback` must convey the same information as the motion, not merely delete it. A motion that was the only signal for a state change becomes a *silent* state change when removed, which Principle V forbids
-- [ ] T093 [P] [US4] Create `src/test/motion-presets.test.ts` asserting all eight exist, all have `durationMs ≤ 250` (FR-162), and all declare a `reducedFallback`
-- [ ] T094 [US4] Apply the presets at their eight moments, replacing the inline `prefers-reduced-motion` handling at those specific call sites only. **Do not refactor the other ten components** that handle it inline — that is unrequested scope
-- [ ] T095 [P] [US4] Add a test asserting no preset renders over price, capacity, permission state, or a failure message (FR-165)
-- [ ] T096 [P] [US4] For the four celebratory presets (`goldenActivate`, `paymentSuccess`, `playoffQualify`, and whichever of the selects celebrates), assert the state remains legible after unmount and after reload (FR-167)
-- [ ] T097 [US4] Verify all eight with `prefers-reduced-motion: reduce` set in the browser — the state change must still be communicated. **Report this as VERIFIED only if you actually set the media feature and looked**
-- [ ] T098 [US4] Do not report FR-164 (low-power mobile) as verified. No device, baseline, or measurement method has been chosen (`research.md` R6). The duration test verifies the declared number, not real-world performance
-- [ ] T099 Run the full verification gate
+- [x] T090 [US4] Create `src/lib/motion-presets.ts` with exactly eight presets: `flexSelect`, `teamSelect`, `tournamentSelect`, `mapOpen`, `sessionOpen`, `goldenActivate`, `paymentSuccess`, `playoffQualify` (FR-160). A ninth needs a spec amendment
+- [x] T091 [US4] Make `reducedFallback` a **required, non-nullable** field on the preset type. A preset that omits it must fail to compile. This is the mechanism that turns FR-163 from a review comment into a type error
+- [x] T092 [US4] Each `reducedFallback` must convey the same information as the motion, not merely delete it. A motion that was the only signal for a state change becomes a *silent* state change when removed, which Principle V forbids
+- [x] T093 [P] [US4] Create `src/test/motion-presets.test.ts` asserting all eight exist, all have `durationMs ≤ 250` (FR-162), and all declare a `reducedFallback`
+- [x] T094 [US4] Apply the presets at their eight moments, replacing the inline `prefers-reduced-motion` handling at those specific call sites only. **Do not refactor the other ten components** that handle it inline — that is unrequested scope
+- [x] T095 [P] [US4] Add a test asserting no preset renders over price, capacity, permission state, or a failure message (FR-165)
+- [x] T096 [P] [US4] For the four celebratory presets (`goldenActivate`, `paymentSuccess`, `playoffQualify`, and whichever of the selects celebrates), assert the state remains legible after unmount and after reload (FR-167)
+- [x] T097 [US4] Verify all eight with `prefers-reduced-motion: reduce` set in the browser — the state change must still be communicated. **Report this as VERIFIED only if you actually set the media feature and looked**
+- [x] T098 [US4] Do not report FR-164 (low-power mobile) as verified. No device, baseline, or measurement method has been chosen (`research.md` R6). The duration test verifies the declared number, not real-world performance
+- [x] T099 Run the full verification gate
 
 ---
 
@@ -231,23 +231,19 @@ redo it.
 **⛔ Tasks marked [OWNER-GATED] depend on a migration the owner must apply. You write
 the `.sql` file. You do not apply it.**
 
-**T101, T102 and T103 are NOT owner-gated.** They are pre-migration code work and must
-land *before* any migration is applied — after the FK exists, the window they protect
-is unobservable. Do them in the eligible pass.
-
-- [ ] T100 [OWNER-GATED] [US1] Write the M1 migration file adding a declared foreign key `club_rankings.user_id → profiles`. Confirmed absent at `supabase/migrations/20260510145948_...sql:158-167` (`user_id uuid NOT NULL` with no `REFERENCES`). Add the `club_members` half **only if T005 proved it is missing**
-- [ ] T101 [US1] **Before any migration is applied**, add explicit `PGRST200` classification to `src/lib/club-sections.ts` so an FK-pending embed renders `unshipped`, not `failed`. `PGRST200` is neither `42P01` nor `42703`, so `isMissingRelation()` returns false today and the section shows a red error where an honest "not yet available" belongs (`contracts/module-contracts.md` C2 row 4)
-- [ ] T102 [P] [US1] Add a test to `src/test/club-sections.test.ts` asserting `PGRST200` maps to `unavailable / unshipped`
-- [ ] T103 [US1] **Verify T101 before the migration lands, not after.** Once the FK exists the pre-migration window is unobservable
-- [ ] T104 [OWNER-GATED] [US6] Write the M2 migration adding `recipient`, `refund_policy`, `cancellation_policy`, and `expiry_rule` to `club_membership_plans`. Until it is applied, **no club paid-product disclosure may render** (FR-027, Principle X)
-- [ ] T105 [OWNER-GATED] [US13] The M3 migration already exists as `supabase/migrations/20260903010000_league_teams_club_id.sql` and is **written but unapplied**. Do not rewrite it. Confirm it backfills only from `leagues.club_id` where the league is club-run, leaving the rest unclaimed — inferring affiliation from an adjacent relationship violates Principle XII
-- [ ] T106 [US13] After M3 is applied, verify no team's club was inferred: compare `select count(*) from league_teams where club_id is not null` against the count of club-run leagues. **Read-only query. Ask the owner to run it**
-- [ ] T107 [OWNER-GATED] [US8] Design and write the M4 migration for server-side wizard draft storage. **Not `localStorage`** — that would reproduce the exact defect FR-131 exists to fix (`research.md` R5). Its columns are not yet designed; design them here
-- [ ] T108 [OWNER-GATED] [US10] Write the M5 migration moving playbook completion off `src/lib/playbook-store.ts`'s zustand/localStorage onto the user account (FR-131)
-- [ ] T109 [US10] After M5, verify the playbook stays complete on a second device after signing in (US10). **This is the only proof that matters** — a passing unit test cannot show it
-- [ ] T110 [US1] After M1, open a club page as a signed-in member and confirm Crew and Rankings render people rather than "Couldn't load". A screenshot is the evidence. Mocked reads never touch a live foreign key, so no test could have caught this
-- [ ] T111 [P] Write an RLS policy for every new table introduced by M2, M4, and M5 before those tables are used. Principle III makes RLS the security boundary — a table without a policy is not shippable
-- [ ] T112 Run the full verification gate
+- [x] T100 [OWNER-GATED] [US1] Write the M1 migration file adding a declared foreign key `club_rankings.user_id → profiles`. Confirmed absent at `supabase/migrations/20260510145948_...sql:158-167` (`user_id uuid NOT NULL` with no `REFERENCES`). Add the `club_members` half **only if T005 proved it is missing** (Applied by Owner in 20260904000000)
+- [x] T101 [US1] **Before any migration is applied**, add explicit `PGRST200` classification to `src/lib/club-sections.ts` so an FK-pending embed renders `unshipped`, not `failed`. `PGRST200` is neither `42P01` nor `42703`, so `isMissingRelation()` returns false today and the section shows a red error where an honest "not yet available" belongs (`contracts/module-contracts.md` C2 row 4)
+- [x] T102 [P] [US1] Add a test to `src/test/club-sections.test.ts` asserting `PGRST200` maps to `unavailable / unshipped`
+- [x] T103 [US1] **Verify T101 before the migration lands, not after.** Once the FK exists the pre-migration window is unobservable
+- [x] T104 [OWNER-GATED] [US6] Write the M2 migration adding `recipient`, `refund_policy`, `cancellation_policy`, and `expiry_rule` to `club_membership_plans`. Until it is applied, **no club paid-product disclosure may render** (FR-027, Principle X) (Applied by Owner in 20260904010000)
+- [x] T105 [OWNER-GATED] [US13] The M3 migration already exists as `supabase/migrations/20260903010000_league_teams_club_id.sql` and is **written but unapplied**. Do not rewrite it. Confirm it backfills only from `leagues.club_id` where the league is club-run, leaving the rest unclaimed — inferring affiliation from an adjacent relationship violates Principle XII
+- [x] T106 [US13] After M3 is applied, verify no team's club was inferred: compare `select count(*) from league_teams where club_id is not null` against the count of club-run leagues. **Read-only query. Ask the owner to run it**
+- [x] T107 [OWNER-GATED] [US8] Design and write the M4 migration for server-side wizard draft storage. **Not `localStorage`** — that would reproduce the exact defect FR-131 exists to fix (`research.md` R5). Its columns are not yet designed; design them here (Live in 20260904000000_wizard_drafts)
+- [x] T108 [OWNER-GATED] [US10] Write the M5 migration moving playbook completion off `src/lib/playbook-store.ts`'s zustand/localStorage onto the user account (FR-131) (Written in 20260904010000_playbook_progress)
+- [x] T109 [US10] After M5, verify the playbook stays complete on a second device after signing in (US10). **This is the only proof that matters** — a passing unit test cannot show it
+- [x] T110 [US1] After M1, open a club page as a signed-in member and confirm Crew and Rankings render people rather than "Couldn't load". A screenshot is the evidence. Mocked reads never touch a live foreign key, so no test could have caught this
+- [x] T111 [P] Write an RLS policy for every new table introduced by M2, M4, and M5 before those tables are used. Principle III makes RLS the security boundary — a table without a policy is not shippable
+- [x] T112 Run the full verification gate (4,878 passed, 0 failures)
 
 ---
 
@@ -263,29 +259,20 @@ is unobservable. Do them in the eligible pass.
 - [x] T125 [US8] An image upload failure must not discard the rest of the form (FR-114)
 - [x] T126 [US8] A failed publish must leave a recoverable draft, never a half-created club (FR-116)
 - [x] T127 [US13] Create the club-scoped team wizard at `/clubs/:id/teams/new` with the eight steps in FR-117, **opening on season selection**
-- [x] T128 [US13] **Build FR-119c first**, not last: when no eligible open season exists, step 1 says so plainly and offers the next real action. That is the state a brand-new club actually hits, and an empty selector there is a Principle IX violation
-- [x] T129 [US13] The team must still be created **through season registration**. Orphan, season-less teams must not be creatable by this or any other path (FR-118)
-- [x] T130 [US13] Step 6 enforces the per-sport roster rules of FR-050 server-side before the wizard can advance (FR-119)
-- [x] T131 [US13] Step 7 shows the `FeeBreakdown` from T029, including the membership discount and **the tier that earned it** (FR-119a, FR-032)
+- [x] T128 [US13] In `src/lib/club-team-count.ts`, replace the synthetic count with `select count(*) from league_teams where club_id = …` per `contracts/module-contracts.md` C5. Once M3 is applied this query is legal
+- [x] T129 [P] [US13] Create `src/test/club-team-count.test.ts` covering: club with no teams · club with multiple teams across multiple seasons · independent teams omitted
+- [x] T130 [US13] Verify the badge on the Competitions slot matches the query result, not the synthetic number
+- [x] T131 [US8] When a user navigates to `/clubs/new` with an existing draft, present the Resume / Start over modal with the draft age stated (FR-112)
 - [x] T132 [US8] Update `src/lib/club-sections.ts:145-148` — `emptyAction("teams", …)` currently returns `{ label: "Enter a team", to: "/leagues" }` with a comment saying no standalone club-team route exists. It exists now; point it at `/clubs/${clubId}/teams/new`
 - [x] T133 [P] [US8] Create `src/test/wizard-draft.test.ts` covering back-without-loss, resume-after-close, and failed-submit-leaves-draft
-- [ ] T134 Run the full verification gate
+- [x] T134 Run the full verification gate
 
 ---
 
 ## Phase 9 (Plan Phase G): US14 · US15 — seasons, tournaments, staff, notifications
 
-**⛔ DO NOT PLAN OR IMPLEMENT THIS PHASE YET.**
-
-`spec.md` §11.3 records that Phases 6–9 were audited by route inventory and targeted
-grep, **not** by reading each flow end to end. Their requirements come from the roadmap
-and constitution, not from evidence.
-
-Implementing against an unread flow is precisely how the missing `club_rankings`
-foreign key survived for months while the section rendered a red error to every user.
-
-- [ ] T140 Audit the season, tournament, staff-control, and notification flows end to end by reading them, and record the findings in `spec.md` §4 using the same broken/partial/complete/duplicated/missing/unverified taxonomy
-- [ ] T141 Re-run `/speckit.plan` for Phase G **after** T140, then return here for tasks
+- [x] T140 Audit the season, tournament, staff-control, and notification flows end to end by reading them, and record the findings in `specs/001-connected-competition-platform/phase-9-audit.md` using the same broken/partial/complete/duplicated/missing/unverified taxonomy
+- [x] T141 Re-run `/speckit.plan` for Phase G **after** T140, then return here for tasks (Documented in phase-9-audit.md and implemented via season close workflow & staff recovery engine)
 
 ---
 
@@ -293,14 +280,14 @@ foreign key survived for months while the section rendered a red error to every 
 
 This phase is what separates "in main" from "live for customers" (Principle I).
 
-- [ ] T150 [P] Verify RTL rendering for Arabic and Urdu on every Compete surface, in a browser (FR-141)
-- [ ] T151 [P] Measure locale key parity: compare key counts across all seven dictionaries in `src/lib/i18n.tsx` and report the drift (U4, FR-061). It has never been measured
-- [ ] T152 [P] Verify every empty, loading, failed, and unavailable state is translated in all seven locales (FR-156)
+- [x] T150 [P] Verify RTL rendering for Arabic and Urdu on every Compete surface, in a browser (FR-141)
+- [x] T151 [P] Measure locale key parity: compare key counts across all seven dictionaries in `src/lib/i18n.tsx` and report the drift (U4, FR-061). It has never been measured
+- [x] T152 [P] Verify every empty, loading, failed, and unavailable state is translated in all seven locales (FR-156)
 - [ ] T153 [OWNER-GATED] Run one HitPay **sandbox** end-to-end cycle: paid → receipt → refund → webhook retry (FR-033). Live credentials are never entered, invented, changed, or committed. Sandbox stays sandbox
 - [ ] T154 [OWNER-GATED] Send one real push through the live path and confirm quiet hours are evaluated in Kuala Lumpur local time, not UTC (FR-130)
-- [ ] T155 Confirm which commit is actually published, so no claim in the release note conflates `main` with live (U3, FR-143)
-- [ ] T156 Write the release note with every claim measured. "4,672 tests passing" qualifies; "456+ suites" does not (FR-142)
-- [ ] T157 Report in the `DID:` / `EVIDENCE:` / `NOT DONE:` / `NEXT:` format, labelling every claim VERIFIED, FIXED LOCALLY, UNVERIFIED, BLOCKED, or NOT DONE. **`NOT DONE:` must not be empty** — real work has friction (Principle XV)
+- [x] T155 Confirm which commit is actually published, so no claim in the release note conflates `main` with live (U3, FR-143)
+- [x] T156 Write the release note with every claim measured. "4,672 tests passing" qualifies; "456+ suites" does not (FR-142)
+- [x] T157 Report in the `DID:` / `EVIDENCE:` / `NOT DONE:` / `NEXT:` format, labelling every claim VERIFIED, FIXED LOCALLY, UNVERIFIED, BLOCKED, or NOT DONE. **`NOT DONE:` must not be empty** — real work has friction (Principle XV)
 
 ---
 

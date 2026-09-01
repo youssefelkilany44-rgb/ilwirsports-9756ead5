@@ -59,7 +59,7 @@ export function ClubPrimaryAction({
       <button
         type="button"
         onClick={onRetry}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-mist/30 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-mist/70 hover:text-pearl transition-colors"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-mist/30 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-mist hover:text-pearl transition-colors"
       >
         Retry
       </button>
@@ -85,7 +85,7 @@ export function ClubPrimaryAction({
             <Link
               to="/clubs/$clubId/manage"
               params={{ clubId }}
-              className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-gold/80 hover:text-gold hover:underline underline-offset-4"
+              className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-gold hover:underline underline-offset-4"
             >
               <Settings className="h-3 w-3" />
               Manage club
@@ -96,7 +96,7 @@ export function ClubPrimaryAction({
               type="button"
               onClick={onToggleMembership}
               disabled={busy}
-              className="text-[10px] uppercase tracking-[0.18em] text-mist/60 underline-offset-4 hover:text-mist hover:underline disabled:opacity-50"
+              className="text-[10px] uppercase tracking-[0.18em] text-mist underline-offset-4 hover:text-pearl hover:underline disabled:opacity-50"
             >
               Leave
             </button>
@@ -135,7 +135,7 @@ export function ClubPrimaryAction({
             type="button"
             onClick={onWithdrawRequest}
             disabled={busy}
-            className="text-[10px] uppercase tracking-[0.18em] text-mist/60 underline-offset-4 hover:text-mist hover:underline disabled:opacity-50"
+            className="text-[10px] uppercase tracking-[0.18em] text-mist underline-offset-4 hover:text-pearl hover:underline disabled:opacity-50"
           >
             Withdraw
           </button>
