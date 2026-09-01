@@ -15,6 +15,7 @@ import { notifyClubCompetitionPublished } from "./tournaments.functions";
 import { assertCanOrganize, loadCanOrganize } from "@/lib/organizer-capability";
 import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 import { sanitizeLeaguePlayFormat } from "@/lib/play-format";
+import { compareStandings } from "@/lib/leagues/standings-order";
 
 /**
  * Why the manual receipt rail is closed on competition entry.
@@ -795,16 +796,12 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
       .eq("status", "confirmed");
     const teamById = new Map<string, any>((teams ?? []).map((t: any) => [t.id, t]));
 
-    // Same order the standings table renders: PTS → GD → GS.
+    // Same order the standings table renders — by construction, not by
+    // coincidence: both this seeding and the render call compareStandings (C3).
     const ranked = (standings as any[])
       .filter((row) => teamById.has(row.team_id))
-      .sort((a, b) => {
-        if (b.points !== a.points) return b.points - a.points;
-        const gdA = a.goals_for - a.goals_against;
-        const gdB = b.goals_for - b.goals_against;
-        if (gdB !== gdA) return gdB - gdA;
-        return b.goals_for - a.goals_for;
-      })
+      .map((row) => ({ ...row, name: teamById.get(row.team_id)?.name ?? null }))
+      .sort((a, b) => compareStandings(a, b))
       .slice(0, data.top_n);
 
     if (ranked.length < 2) throw new Error("Need at least 2 confirmed teams to run a playoff");

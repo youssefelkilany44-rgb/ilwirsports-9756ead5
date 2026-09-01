@@ -12,6 +12,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { requireAuthClient } from "@/lib/require-auth-client";
+// One canonical section order (FR-016a) — every branch renders through it.
+import { CLUB_SECTIONS, visibleSections, type ClubSectionSlot } from "@/lib/club-section-order";
+import type { SectionState, UnavailableReason } from "@/lib/club-sections";
 import { ClubHeader } from "@/components/clubs/detail/ClubHeader";
 import { NextSession } from "@/components/clubs/detail/NextSession";
 import { Competitions } from "@/components/clubs/detail/Competitions";
@@ -376,6 +379,162 @@ function ClubDetailPage() {
   const sections = (data as any).sections ?? {};
   const reasons = (data as any).sectionReasons ?? {};
 
+  // Read the live/unshipped split as DATA from the canonical definitions
+  // (FR-017) — never guessed at render time.
+  const isUnshipped = (id: string) =>
+    CLUB_SECTIONS.find((s) => s.id === id)?.source === "unshipped";
+
+  /**
+   * Compose the per-slot state with club-sections.ts outputs. The order module
+   * decided which slot and where; the captured read results decide what state
+   * the slot is in (data-model, Part 1). A failed club-level read leaves every
+   * slot hidden — never rendered from fabricated data (Principle V).
+   */
+  const slotState = (
+    id: string,
+  ): { state: SectionState | "hidden"; reason: UnavailableReason | null } => {
+    if (!data) return { state: "hidden", reason: null };
+    if (id === "social") {
+      // Socials load in their own query; keep their state, honest per read.
+      if (sections.sponsors) {
+        return { state: sections.sponsors, reason: reasons.sponsors ?? null };
+      }
+      return { state: "loading", reason: null };
+    }
+    const st = sections[id === "roster" ? "members" : id];
+    if (st) return { state: st, reason: reasons[id === "roster" ? "members" : id] ?? null };
+    // No captured read for this slot: live by definition, but nothing read.
+    return { state: "unavailable", reason: "unshipped" };
+  };
+
+  const slots: ClubSectionSlot[] = visibleSections({ authority, detail: !!data }).map(
+    (slot) => {
+      const { state, reason } = slotState(slot.section.id);
+      if (state === "hidden") return slot; // authority/club-level hidden from the order module
+      if (state === "loading") return { ...slot, state: "loading", reason: null };
+      if (state === "unavailable") {
+        // A genuinely unshipped slot stays unshipped; a real read failure is
+        // failed; a restricted read keeps its reason. All honest states.
+        if (isUnshipped(slot.section.id) && reason !== "failed") {
+          return { ...slot, state: "unavailable", reason: "unshipped" };
+        }
+        return { ...slot, state: "unavailable", reason: reason ?? "failed" };
+      }
+      return { ...slot, state, reason: null };
+    },
+  );
+
+  /**
+   * T041–T043 — the ONE renderer. Every section component is mounted exactly
+   * here, from a canonical slot. `only` narrows a dedicated tab to its slot
+   * without bypassing the shell. Hidden and unrenderable slots yield null.
+   */
+  const renderSection = (slot: ClubSectionSlot, only?: string) => {
+    if (only && slot.section.id !== only) return null;
+    if (slot.state === "hidden") return null;
+    const { id } = slot.section;
+    switch (id) {
+      case "next_session":
+        return (
+          <NextSession
+            key={id}
+            sessions={data.sessions ?? []}
+            state={slot.state === "ready" ? "ready" : (slot.state as SectionState)}
+            reason={slot.reason ?? undefined}
+            authority={authority}
+            clubId={c.id}
+            onRetry={() => refetch()}
+          />
+        );
+      case "leagues":
+      case "tournaments":
+        return (
+          <Competitions
+            key={id}
+            clubId={c.id}
+            tournaments={(data.tournaments as any) ?? []}
+            leagues={data.leagues ?? []}
+            teams={(data as any).teams ?? []}
+            tournamentsState={
+              id === "tournaments"
+                ? ((sections.tournaments ?? "ready") as SectionState)
+                : "ready"
+            }
+            tournamentsReason={reasons.tournaments}
+            leaguesState={id === "leagues" ? ((sections.leagues ?? "ready") as SectionState) : "ready"}
+            leaguesReason={reasons.leagues}
+            teamsState={(sections.teams ?? "unavailable") as SectionState}
+            teamsReason={reasons.teams ?? "unshipped"}
+            authority={authority}
+            onRetry={() => refetch()}
+          />
+        );
+      case "roster":
+        return (
+          <Roster
+            key={id}
+            clubId={c.id}
+            members={(data.members as any) ?? []}
+            memberCount={c.member_count ?? 0}
+            state={(sections.members ?? "ready") as SectionState}
+            reason={reasons.members}
+            authority={authority}
+            onRetry={() => refetch()}
+          />
+        );
+      case "announcements":
+        return (
+          <Announcements
+            key={id}
+            clubId={c.id}
+            announcements={data.announcements ?? []}
+            state={(sections.announcements ?? "ready") as SectionState}
+            reason={reasons.announcements}
+            authority={authority}
+            busy={busy}
+            onSubmitAnnouncement={submitAnnouncement}
+            onDeleteAnnouncement={removeAnnouncement}
+            onRetry={() => refetch()}
+          />
+        );
+      case "rankings":
+        return (
+          <Rankings
+            key={id}
+            rankings={(data.rankings as any) ?? []}
+            currentDivision={c.current_division}
+            state={(sections.rankings ?? "ready") as SectionState}
+            reason={reasons.rankings}
+            onRetry={() => refetch()}
+          />
+        );
+      case "social":
+        return (
+          <SocialLinks
+            key={id}
+            links={socialData?.links ?? []}
+            whatsappGroups={data.whatsapp ?? []}
+          />
+        );
+      // identity (1), primary_action (2) and sport_location (3) are the
+      // ClubHeader hero; summary_stats (4) and upcoming_sessions (9) fold into
+      // NextSession/Competitions until their dedicated components exist.
+      case "identity":
+      case "primary_action":
+      case "sport_location":
+      case "summary_stats":
+      case "upcoming_sessions":
+        return null;
+      default:
+        // club_chat (11), crew_leadership (12), history_achievements (15),
+        // about_membership (17) — no component yet; their slot state is
+        // unavailable/unshipped and renders null here rather than a fabricated
+        // placeholder (FR-017). SectionStateView renders the honest states for
+        // the slots that do mount.
+        return null;
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background pb-28">
       {/* Header with crest, authority CTA, share, and banner collapsing */}
@@ -413,11 +572,6 @@ function ClubDetailPage() {
           <p className="mt-1 text-[11px] text-mist/60">You can ask again if your circumstances change.</p>
         </div>
       )}
-
-      {/* Social links on first screen */}
-      <div className="px-5 mt-3">
-        <SocialLinks links={socialData?.links ?? []} whatsappGroups={data.whatsapp ?? []} />
-      </div>
 
       {/* Request to join modal */}
       {askOpen && (
@@ -471,61 +625,10 @@ function ClubDetailPage() {
         {tab === "Overview" && (
           <>
             {!isHub ? (
-              // First-screen Community Dashboard
+              // One canonical shell: every section renders from
+              // visibleSections() (FR-016a) — no hardcoded order lives here.
               <div className="space-y-6">
-                <NextSession
-                  sessions={data.sessions ?? []}
-                  state={sections.sessions ?? "ready"}
-                  reason={reasons.sessions}
-                  authority={authority}
-                  clubId={c.id}
-                  onRetry={() => refetch()}
-                />
-
-                <Competitions
-                  clubId={c.id}
-                  tournaments={(data.tournaments as any) ?? []}
-                  leagues={data.leagues ?? []}
-                  teams={(data as any).teams ?? []}
-                  tournamentsState={sections.tournaments ?? "ready"}
-                  tournamentsReason={reasons.tournaments}
-                  leaguesState={sections.leagues ?? "ready"}
-                  leaguesReason={reasons.leagues}
-                  teamsState={sections.teams ?? "unavailable"}
-                  teamsReason={reasons.teams ?? "unshipped"}
-                  authority={authority}
-                  onRetry={() => refetch()}
-                />
-
-                <Roster
-                  clubId={c.id}
-                  members={(data.members as any) ?? []}
-                  memberCount={c.member_count ?? 0}
-                  state={sections.members ?? "ready"}
-                  reason={reasons.members}
-                  authority={authority}
-                  onRetry={() => refetch()}
-                />
-
-                <Announcements
-                  clubId={c.id}
-                  announcements={data.announcements ?? []}
-                  state={sections.announcements ?? "ready"}
-                  reason={reasons.announcements}
-                  authority={authority}
-                  busy={busy}
-                  onSubmitAnnouncement={submitAnnouncement}
-                  onDeleteAnnouncement={removeAnnouncement}
-                  onRetry={() => refetch()}
-                />
-
-                <Rankings
-                  rankings={(data.rankings as any) ?? []}
-                  currentDivision={c.current_division}
-                  state={sections.rankings ?? "ready"}
-                  reason={reasons.rankings}
-                  onRetry={() => refetch()}
-                />
+                {slots.map((slot) => renderSection(slot))}
               </div>
             ) : (
               // Directory row overview
@@ -601,70 +704,21 @@ function ClubDetailPage() {
           </>
         )}
 
-        {/* Dedicated Tabs */}
-        {tab === "Crew" && (
-          <Roster
-            clubId={c.id}
-            members={(data.members as any) ?? []}
-            memberCount={c.member_count ?? 0}
-            state={sections.members ?? "ready"}
-            reason={reasons.members}
-            authority={authority}
-            onRetry={() => refetch()}
-          />
-        )}
+        {/* Dedicated Tabs — same canonical shell, filtered to the tab's slot */}
+        {tab === "Crew" && slots.map((slot) => renderSection(slot, "roster"))}
 
-        {tab === "Sessions" && (
-          <NextSession
-            sessions={data.sessions ?? []}
-            state={sections.sessions ?? "ready"}
-            reason={reasons.sessions}
-            authority={authority}
-            clubId={c.id}
-            onRetry={() => refetch()}
-          />
-        )}
+        {tab === "Sessions" && slots.map((slot) => renderSection(slot, "next_session"))}
 
         {tab === "Competitions" && (
-          <Competitions
-            clubId={c.id}
-            tournaments={(data.tournaments as any) ?? []}
-            leagues={data.leagues ?? []}
-            teams={(data as any).teams ?? []}
-            tournamentsState={sections.tournaments ?? "ready"}
-            tournamentsReason={reasons.tournaments}
-            leaguesState={sections.leagues ?? "ready"}
-            leaguesReason={reasons.leagues}
-            teamsState={sections.teams ?? "unavailable"}
-            teamsReason={reasons.teams ?? "unshipped"}
-            authority={authority}
-            onRetry={() => refetch()}
-          />
+          <div className="space-y-6">
+            {slots.map((slot) => renderSection(slot, "leagues"))}
+            {slots.map((slot) => renderSection(slot, "tournaments"))}
+          </div>
         )}
 
-        {tab === "Rankings" && (
-          <Rankings
-            rankings={(data.rankings as any) ?? []}
-            currentDivision={c.current_division}
-            state={sections.rankings ?? "ready"}
-            reason={reasons.rankings}
-            onRetry={() => refetch()}
-          />
-        )}
+        {tab === "Rankings" && slots.map((slot) => renderSection(slot, "rankings"))}
 
-        {tab === "Announcements" && (
-          <Announcements
-            clubId={c.id}
-            announcements={data.announcements ?? []}
-            state={sections.announcements ?? "ready"}
-            reason={reasons.announcements}
-            authority={authority}
-            busy={busy}
-            onSubmitAnnouncement={submitAnnouncement}
-            onDeleteAnnouncement={removeAnnouncement}
-            onRetry={() => refetch()}
-          />
-        )}
+        {tab === "Announcements" && slots.map((slot) => renderSection(slot, "announcements"))}
 
         {tab === "About" && (
           <div className="space-y-4 text-sm text-mist leading-relaxed">
@@ -673,7 +727,6 @@ function ClubDetailPage() {
             ) : (
               <p className="italic text-mist/60">No description provided.</p>
             )}
-            <SocialLinks links={socialData?.links ?? []} whatsappGroups={data.whatsapp ?? []} />
           </div>
         )}
       </div>

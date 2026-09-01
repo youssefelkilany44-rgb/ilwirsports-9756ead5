@@ -388,3 +388,72 @@ actor, reason, timestamp, audit log, and a complete before/after history.
   density, not a read flow.
 - No browser evidence was gathered for any statement here.
 - The 116 admin routes are outside this specification's scope entirely.
+
+---
+
+## 7. Addendum — requirements raised after the task file (2026-09-02)
+
+Six requirements were raised by the flow audit, by Agent 2's support-lane audit,
+and by the owner's Q1 decision, all after `tasks.md` was authored. The analyze
+pass found them uncovered; FR-E73 and FR-E74 existed in no file at all. Recorded
+here so the project owns them, and tasked as T158–T165.
+
+**FR-E72 — a failed refund write must fail the operation (HIGH)**
+`src/lib/host-ops.functions.ts:755` updates `participant_payments.status` to
+`refund_requested` and discards the error, while `payErr` and `evErr` in the same
+function both throw. A failure returns `ok:true` after the append-only
+`payment_refund_events` row is already written: the audit trail claims a refund
+was requested, the payment never enters the settlement funnel, the player is not
+refunded, and nothing surfaces it. The write must capture its error and fail.
+Per clarify Q4 the mismatch must also be detectable by staff — any refund event
+whose payment is not in `refund_requested` is a reconciliation exception.
+*Verification*: `npx vitest run --project unit src/test/host-refund-status.test.ts`
+
+**FR-E73 — public profile no-show count is always zero (MEDIUM)**
+`src/lib/profile-full.functions.ts:91` evaluates `p.status === "no_show"`, but
+`no_show` is not a member of the `participant_status` enum
+(`joined | waitlist | left | kicked | attended`), and `markNoShow` leaves the row
+as `joined` while writing an `attendance_audit_log` row. The comparison is
+therefore always false and every public profile reports zero no-shows. Derive the
+count from `attendance_audit_log` (`action = 'no_show'`) instead.
+*Verification*: `npx vitest run --project unit src/test/profile-no-show-count.test.ts`
+
+**FR-E74 — recurring sessions generate no occurrences (MEDIUM)**
+`sessions.recurrence_rule` is captured by the wizard, editable by the host, and
+rendered as a badge, but no scheduler, cron, or server path creates future
+occurrences from it. A recurring session is presently a label on a single event.
+Either generate occurrences or state plainly in the UI that the value is
+descriptive — Principle V forbids a badge that implies behaviour that does not
+exist.
+*Verification*: `npx vitest run --project unit src/test/recurring-sessions.test.ts`
+
+**FR-E75 — team withdrawal must not orphan bracket references (HIGH)**
+`src/lib/tournaments.functions.ts:140` performs an unchecked raw `delete()` on
+`tournament_teams` with no check for a live tournament or generated matches,
+leaving dangling `tournament_matches` references and no bye advancement or
+replacement path. Withdrawal must refuse deletion once a bracket exists,
+transition the team to a withdrawn state, and advance the opponent by bye.
+*Verification*: `npx vitest run --project unit src/test/tournament-withdraw.test.ts`
+
+**FR-E76 — reconciliation proof that Honours never mints currency (HIGH)**
+From the owner's Q1 cutover (rule 6): a standing test asserts that inserting an
+`xp_events` row with `reason = 'flex_honours'` produces **zero** new
+`reward_points_ledger` rows and **zero** `boost_bonus` companion rows. Both
+guards are required — excluding `flex_honours` from `trg_xp_to_reward_points`
+alone leaves `xp_events_apply_boost` writing a companion row that mints on its
+own. The test must fail loudly if either trigger is widened again.
+*Verification*: `npx vitest run --project unit src/test/honours-reward-reconciliation.test.ts`
+
+**FR-E77 — Honours awards are idempotent and explainable (MEDIUM)**
+From the owner's Q1 cutover (rule 5): every Honours award is idempotent on a
+stable key and carries metadata naming the match, the result, and the actor. An
+award that cannot be explained cannot be audited; one that is not idempotent
+double-counts on retry.
+*Verification*: `npx vitest run --project unit src/test/honours-idempotency.test.ts`
+
+### Owner decision recorded — Q1, 2026-09-02
+
+Existing Reward Points minted from Honours are **accepted, not clawed back**.
+Balances are preserved and the historical defect is recorded in the audit rather
+than corrected. The six cutover rules in `clarify.md` §Q1 are binding from the
+cutover forward. T041 is unblocked.

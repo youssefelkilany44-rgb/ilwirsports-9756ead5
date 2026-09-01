@@ -28,6 +28,8 @@ type Props = {
   club: ClubCardData;
   now: Date;
   t: (key: string, values?: Record<string, string | number>) => string;
+  /** Whether the club sells membership — FR-125's free/paid state on the card. */
+  hasPaidPlans?: boolean;
 };
 
 function NextSessionLine({
@@ -55,7 +57,7 @@ function NextSessionLine({
   );
 }
 
-export function ClubCard({ club, now, t }: Props) {
+export function ClubCard({ club, now, t, hasPaidPlans = false }: Props) {
   const location = clubLocationLabel(club);
   const activity = clubActivity(club, now);
   const hub = isDirectoryHub(club);
@@ -67,6 +69,17 @@ export function ClubCard({ club, now, t }: Props) {
     : club.join_policy === "request" && club.is_recruiting !== false
       ? { label: t("clubs.card.requestToJoin"), cls: "border-emerald-core/35 bg-card text-emerald-glow/90" }
       : { label: t("clubs.card.exploreClub"), cls: "border-gold/35 bg-gold/8 text-gold" };
+
+  // FR-125: the card answers the join decision without a tap. Free/paid is
+  // derived from the join policy + paid-plan flag the server projects — the
+  // same ladder the detail page honours, so the pill never promises a door
+  // the next screen will not open. Verification state is NOT claimed: the
+  // schema has no verified column (research R8), so none is shown.
+  const freePaid = hub
+    ? { label: t("clubs.card.freeState"), cls: "border-emerald-core/45 bg-emerald-core/12 text-emerald-glow" }
+    : hasPaidPlans
+      ? { label: t("clubs.card.paidState"), cls: "border-gold/45 bg-gold/10 text-gold" }
+      : { label: t("clubs.card.freeState"), cls: "border-emerald-core/45 bg-emerald-core/12 text-emerald-glow" };
 
   return (
     <motion.div whileTap={tap} transition={transitions.spring}>
@@ -117,6 +130,12 @@ export function ClubCard({ club, now, t }: Props) {
               {t("clubs.recruiting")}
             </span>
           ) : null}
+          {/* FR-125 free/paid state — declared here, once, beside the pills. */}
+          <span
+            className={`rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] ${freePaid.cls}`}
+          >
+            {freePaid.label}
+          </span>
         </div>
 
         <p className="mt-1 truncate font-mono text-[10px] uppercase tracking-[0.2em] text-mist">

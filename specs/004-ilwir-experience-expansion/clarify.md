@@ -56,7 +56,47 @@ would create a worse harm than the one it fixes. If the owner wants the
 historical figure quantified before deciding, that is option C and needs one
 read-only query.
 
-**Owner decision required. T041 stays blocked until this is answered.**
+### ✅ OWNER DECISION — 2026-09-02: **A, accept.**
+
+> Accept existing Reward Points. Do not claw back or debit users for the previous
+> Honours-to-Reward-Points defect. Preserve existing balances and record the
+> historical issue in the audit.
+
+**Binding cutover rules.** From the cutover onward:
+
+1. `flex_honours` **must not** create Reward Points.
+2. Honours Points **must not** be multiplied by XP boosts.
+3. XP for verified participation **may** continue separately.
+4. Reward Points remain store currency.
+5. New awards **must be idempotent and explainable**.
+6. **Reconciliation tests must prove no future Honours event creates Reward
+   Points.**
+
+**T041 is UNBLOCKED.** Implementation notes for whoever takes it:
+
+- The trigger fix excludes `flex_honours` from `trg_xp_to_reward_points`. It must
+  **not** be retroactive — no `DELETE`, no compensating debit, no balance
+  rewrite. Existing `reward_points_ledger` rows are historical fact.
+- Rule 2 needs the *boost* path too, not just the mint path. Agent 2's trace
+  found `xp_events_apply_boost` writes a **separate companion row** with
+  `reason = 'boost_bonus'` when a `flex_honours` row is inserted, because
+  `flex_honours` is not in the exclusion guard
+  (`20260708195642_...sql:153-221`, `20260823140000_...sql:29-80`). That
+  companion row then mints its own Reward Points. Excluding `flex_honours` from
+  the mint trigger alone would leave the boost companion still minting — both
+  guards are required, or rule 1 is only half true.
+- The historical mint is recorded in the audit, not corrected.
+
+> **New requirement — FR-E76 (from rule 6)**: a reconciliation test asserts that
+> inserting an `xp_events` row with `reason = 'flex_honours'` produces **zero**
+> new `reward_points_ledger` rows and **zero** `boost_bonus` companion rows.
+> This is the standing proof of the cutover, and it must fail loudly if either
+> trigger is ever widened again.
+>
+> **New requirement — FR-E77 (from rule 5)**: every Honours award is idempotent
+> on a stable key and carries enough metadata to explain itself — which match,
+> which result, which actor. An award that cannot be explained cannot be
+> audited, and an award that is not idempotent double-counts on retry.
 
 ## Q2 — Does the `GREATEST(1, …)` floor stay?
 
@@ -124,7 +164,7 @@ process fix, not a code change, and it costs nothing.
 
 ## Answers recorded (to be appended to spec.md §Clarifications once confirmed)
 
-- Q1 → *pending owner*
+- Q1 → **OWNER: A, accept** (2026-09-02) — no claw-back; six cutover rules; FR-E76, FR-E77 raised; T041 UNBLOCKED
 - Q2 → *pending owner*
 - Q3 → PROPOSED A
 - Q4 → PROPOSED both

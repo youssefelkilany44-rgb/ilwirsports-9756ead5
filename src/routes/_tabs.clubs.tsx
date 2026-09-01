@@ -75,6 +75,9 @@ function ClubsPage() {
   const [search, setSearch] = useState("");
   const [sportId, setSportId] = useState<string | null>(null);
   const [city, setCity] = useState<string | null>(null);
+  // FR-128 progressive disclosure: draft holds the uncommitted city choice.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draftCity, setDraftCity] = useState<string | null>(null);
   const debouncedSearch = useDebounce(search, 300);
   const fetchMy = useServerFn(listMyClubs);
   const fetchAll = useServerFn(listClubs);
@@ -241,29 +244,49 @@ function ClubsPage() {
               ))}
             </div>
           ) : null}
-          {cities.length > 0 || city ? (
-            <div className="mt-2 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* FR-128 progressive disclosure: search and sport stay primary and
+              instant; city is revealed on request and commits on an explicit
+              Apply — three controls never render simultaneously as ten would.
+              With a city applied the button names it; reopening and applying
+              the cleared draft removes it. */}
+          <button
+            onClick={() => {
+              setDraftCity(city);
+              setFiltersOpen((v) => !v);
+            }}
+            aria-expanded={filtersOpen}
+            className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-gold/20 bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist"
+          >
+            {city ? city : t("clubs.filters.more")}
+          </button>
+          {filtersOpen ? (
+            <div className="mt-2 rounded-2xl border border-gold/20 bg-card/60 p-3">
+              <div className="flex flex-wrap gap-2">
+                {cities.map((cc) => (
+                  <button
+                    key={cc}
+                    onClick={() => setDraftCity(cc === draftCity ? null : cc)}
+                    aria-pressed={draftCity === cc}
+                    className={
+                      "rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] " +
+                      (draftCity === cc
+                        ? "bg-pearl text-onyx"
+                        : "border border-gold/20 text-mist")
+                    }
+                  >
+                    {cc}
+                  </button>
+                ))}
+              </div>
               <button
-                onClick={() => setCity(null)}
-                className={
-                  "shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] " +
-                  (city === null ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist")
-                }
+                onClick={() => {
+                  setCity(draftCity);
+                  setFiltersOpen(false);
+                }}
+                className="mt-3 inline-flex min-h-9 w-full items-center justify-center rounded-full bg-pearl px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
               >
-                {t("clubs.allCities")}
+                {t("clubs.filters.apply")}
               </button>
-              {cities.map((cc) => (
-                <button
-                  key={cc}
-                  onClick={() => setCity(cc === city ? null : cc)}
-                  className={
-                    "shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] " +
-                    (city === cc ? "bg-pearl text-onyx" : "border border-gold/20 bg-card text-mist")
-                  }
-                >
-                  {cc}
-                </button>
-              ))}
             </div>
           ) : null}
         </section>

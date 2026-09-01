@@ -156,13 +156,13 @@ their Honours balance equals that same figure.
 **Independent test**: the standings table and playoff seeding produce an identical order
 for the same season.
 
-- [ ] T060 [P] [US3] Create `src/lib/leagues/standings-order.ts` per contract C3 — `compareStandings` ordering points → goal difference → goals scored → head-to-head → name, plus `ORDERING_VERSION`
-- [ ] T061 [US3] Replace the inline sort at `src/lib/leagues.functions.ts:798-806` with `compareStandings`. The comment at `:797` claims it matches the standings table — make that true by construction
-- [ ] T062 [US3] Point the standings table render at the same comparator so the two can no longer drift (T1)
-- [ ] T063 [P] [US3] Create `src/test/standings-order.test.ts` asserting deterministic ordering for teams level on points, goal difference and goals scored — **the tie must not depend on sort stability** (T2)
+- [x] T060 [P] [US3] Create `src/lib/leagues/standings-order.ts` per contract C3 — `compareStandings` ordering points → goal difference → goals scored → head-to-head → name, plus `ORDERING_VERSION`
+- [x] T061 [US3] Replace the inline sort at `src/lib/leagues.functions.ts:798-806` with `compareStandings`. The comment at `:797` claims it matches the standings table — make that true by construction
+- [x] T062 [US3] Point the standings table render at the same comparator so the two can no longer drift (T1)
+- [x] T063 [P] [US3] Create `src/test/standings-order.test.ts` asserting deterministic ordering for teams level on points, goal difference and goals scored — **the tie must not depend on sort stability** (T2)
 - [ ] T064 [OWNER-GATED] [US3] Write migration N4 creating `league_standings_snapshot` per `data-model.md`, immutable, stamped with `ORDERING_VERSION`
 - [ ] T065 [OWNER-GATED] [US3] Write migration N5 narrowing `GRANT EXECUTE ON FUNCTION public.recompute_league_standings(uuid)` — it is currently granted to `authenticated` (`20260618005400_…sql:81`), letting any signed-in user trigger a season-wide recompute (T4, Principle XIII)
-- [ ] T066 [US3] Run the full verification gate
+- [x] T066 [US3] Run the full verification gate
 
 ---
 
@@ -346,3 +346,32 @@ Owner-gated: 12. Parallelisable `[P]`: 33. Duplicate IDs: 0. Malformed: 0.
 - `quickstart.md` for this feature is not written.
 - The 116 admin routes are unaudited and outside this feature.
 - No browser evidence exists for any statement in this file.
+
+---
+
+## Phase 12: Requirements raised after this file was written (added 2026-09-02)
+
+Six requirements reached `spec.md` §7 after the analyze pass found them
+uncovered. FR-E73 and FR-E74 existed in no file at all until then. Each task
+below cites the requirement it satisfies, which the rest of this file does not do
+— see `analyze.md` A4.
+
+**T041 is unblocked** by the owner's Q1 decision. Read `clarify.md` §Q1 before
+touching either trigger: rule 1 needs **two** guards, not one.
+
+- [ ] T158 [P] [FR-E72] Capture the discarded error on the `participant_payments` status write in `src/lib/host-ops.functions.ts:755` and fail the operation when it does not land, matching the `payErr`/`evErr` handling already in that function
+- [ ] T159 [P] [FR-E72] Create `src/test/host-refund-status.test.ts` asserting a failed status write returns an error result rather than `ok:true`, and that the append-only refund event is not treated as proof the refund was routed
+- [ ] T160 [P] [FR-E73] Derive the public-profile no-show count from `attendance_audit_log` (`action = 'no_show'`) in `src/lib/profile-full.functions.ts:91`; the current `p.status === "no_show"` comparison can never be true because `no_show` is not in the `participant_status` enum. Add `src/test/profile-no-show-count.test.ts`
+- [ ] T161 [FR-E74] Decide and implement one of: generate occurrences from `sessions.recurrence_rule`, or make the recurrence badge honestly descriptive. Do not leave a badge implying behaviour that does not exist (Principle V). Add `src/test/recurring-sessions.test.ts`
+- [ ] T162 [FR-E75] Make `withdrawTeam` in `src/lib/tournaments.functions.ts:140` refuse deletion once a bracket exists, transition the team to a withdrawn state instead of deleting, and advance the opponent by bye. Add `src/test/tournament-withdraw.test.ts`
+- [ ] T163 [FR-E76] Create `src/test/honours-reward-reconciliation.test.ts` asserting a `flex_honours` insert produces zero `reward_points_ledger` rows AND zero `boost_bonus` companion rows — both guards, per the Q1 cutover
+- [ ] T164 [FR-E77] Make Honours awards idempotent on a stable key and carry match/result/actor metadata; add `src/test/honours-idempotency.test.ts`
+- [ ] T165 [P] Annotate the existing 104 tasks with the FR ids they satisfy so requirement coverage becomes mechanically checkable (`analyze.md` A4)
+
+### Ledger rule (clarify Q5, binding)
+
+Tick a task's box **in the same commit that does the work**, and quote the
+resulting count in the completion report. This file currently reports 0 of 104
+complete while substantial work has shipped — that is the defect this rule
+fixes. A task is done when its box is ticked *and* its verification command was
+run, not when an agent says so.

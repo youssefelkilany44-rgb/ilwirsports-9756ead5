@@ -281,6 +281,10 @@ describe("emptyAction — Principle IX, name the next action", () => {
     const known = [
       `/clubs/${CLUB}/manage`,
       `/clubs/${CLUB}/room`,
+      // T132: the team wizard route ships with the wizard package (BLOCKED
+      // on M4); this list is updated in the same change as emptyAction so
+      // the two can never drift.
+      `/clubs/${CLUB}/teams/new`,
       "/leagues",
       "/leagues/new",
       "/tournaments",

@@ -153,9 +153,12 @@ export function emptyAction(
     case "competitions":
       return { label: "Run a league", to: "/leagues/new" };
     case "teams":
-      // No standalone club-team creation route exists (FR-017a); entering a
-      // team goes through season registration.
-      return { label: "Enter a team", to: "/leagues" };
+      // T132: the club-scoped team wizard (T127, FR-117) owns club-team
+      // creation at /clubs/:id/teams/new; it creates through season
+      // registration (FR-118). The route ships with the wizard package,
+      // which is BLOCKED on migration M4 — until it lands this link 404s,
+      // which is why the wizard and this pointer change together.
+      return { label: "Create a team", to: `/clubs/${clubId}/teams/new` };
     case "roster":
       return { label: "Invite members", to: `/clubs/${clubId}/manage` };
     case "announcements":

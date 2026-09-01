@@ -78,10 +78,14 @@ describe("closeLeagueSeason generates the team-league playoff", () => {
     expect(fn).toMatch(/\.eq\("status", "confirmed"\)/);
   });
 
-  it("seeds in the order the standings table renders: PTS, then GD, then GS", () => {
-    expect(fn).toMatch(/b\.points - a\.points/);
-    expect(fn).toMatch(/goals_for - a?\.?goals_against/);
-    expect(fn).toMatch(/b\.goals_for - a\.goals_for/);
+  it("seeds in the order the standings table renders — via the ONE comparator (C3)", () => {
+    // T061 replaced the inline PTS→GD→GS sort with compareStandings, so the
+    // table a captain sees and the seeds a playoff builds from cannot drift.
+    // The inline pattern is now a DEFECT here, not a guarantee.
+    expect(src).toMatch(/import \{ compareStandings \} from "@\/lib\/leagues\/standings-order"/);
+    expect(fn).toMatch(/\.sort\(\(a, b\) => compareStandings\(a, b\)\)/);
+    expect(fn).not.toMatch(/b\.points - a\.points/);
+    expect(fn).not.toMatch(/goals_for - a?\.?goals_against/);
   });
 
   it("refuses a playoff that cannot be played", () => {

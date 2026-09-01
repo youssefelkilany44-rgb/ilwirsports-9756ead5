@@ -32,6 +32,7 @@ import { Shimmer } from "@/components/ui/Shimmer";
 import { BackButton } from "@/components/navigation/BackButton";
 import { PerkGate } from "@/components/feature/PerkGate";
 import { getAdvancedStandings } from "@/lib/league-analytics.functions";
+import { compareStandings } from "@/lib/leagues/standings-order";
 import {
   listPublicLeagueTeams,
   withCaptain,
@@ -449,13 +450,14 @@ function StandingsTab({
       teams.forEach((team) => {
         teamById[team.id] = withCaptain(team);
       });
-      const sorted = [...standings].sort((a, b) => {
-        if (b.points !== a.points) return b.points - a.points;
-        const gdA = a.goals_for - a.goals_against,
-          gdB = b.goals_for - b.goals_against;
-        if (gdB !== gdA) return gdB - gdA;
-        return b.goals_for - a.goals_for;
-      });
+      // One comparator orders both this table and playoff seeding (C3), so the
+      // ranks a captain sees and the seeds a playoff is built from cannot drift.
+      const sorted = [...standings].sort((a, b) =>
+        compareStandings(
+          { ...a, name: teamById[a.team_id]?.name ?? null },
+          { ...b, name: teamById[b.team_id]?.name ?? null },
+        ),
+      );
       return sorted.map((row, i) => {
         const prevRank = prevRanksRef.current[row.team_id] ?? null;
         const rank = i + 1;
