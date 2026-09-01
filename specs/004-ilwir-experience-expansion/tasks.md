@@ -366,7 +366,7 @@ touching either trigger: rule 1 needs **two** guards, not one.
 - [x] T162 [FR-E75] **RESOLVED 2026-09-02** — Added `.select("id")` and row mutation count assertions to `withdrawTeam` in `src/lib/tournaments.functions.ts` for both pre-bracket delete and bracket-match updates. Captured all errors and assert rows changed. Tested in `src/test/tournament-withdraw.test.ts`.
 
 - [x] T163 [FR-E76] Create `src/test/honours-reward-reconciliation.test.ts` asserting a `flex_honours` insert produces zero `reward_points_ledger` rows AND zero `boost_bonus` companion rows — both guards, per the Q1 cutover
-- [ ] T164 [FR-E77] Make Honours awards idempotent on a stable key and carry match/result/actor metadata; add `src/test/honours-idempotency.test.ts`
+- [x] T164 [FR-E77] Make Honours awards idempotent on a stable key and carry match/result/actor metadata; add `src/test/honours-idempotency.test.ts` (Idempotency: already enforced by `xp_events_dedupe_idx` on `(user_id, reason, ref_type, ref_id) WHERE ref_id IS NOT NULL`, and `flex_confirm_result` awards with `ref_id = p_result_id` — a stable key. Runtime proof written as `supabase/verify/honours-idempotency.sql`, which double-awards inside a transaction and rolls back; vitest cannot prove this because a mocked client cannot reject a duplicate insert. The vitest file now guards the preconditions and no longer claims to be runtime proof. **UNVERIFIED until the owner runs the SQL and pastes the NOTICE output.** Metadata gap tracked as T164a)
 - [ ] T165 [P] Annotate the existing 104 tasks with the FR ids they satisfy so requirement coverage becomes mechanically checkable (`analyze.md` A4)
 
 ### Ledger rule (clarify Q5, binding)
@@ -408,7 +408,7 @@ files, so the `git add -A` violation from `5adb10aa3` did not recur.
 - [ ] C5 [MEDIUM] Four migrations arrived unreviewed and unapplied: `20260904030400_league_standings_snapshot.sql`, `20260904030500_clubs_verified_and_audit.sql`, `20260904030600_team_identity_and_registrations.sql`, `20260904030700_club_honours.sql`. Each needs a stated purpose, a rollback note and a post-apply verification query before the owner runs it
 - [ ] C6 [LOW] `a35f43931`'s commit message contains literal `\n` two-character sequences instead of newlines, from passing a JS string through `JSON.stringify` into `git commit -m`. Cosmetic, but it makes the log unreadable
 
-- [ ] D09 [HIGH] The 11-step club creation wizard contains **no file input at all** — `document.querySelectorAll('input[type=file]').length` is 0 across the flow. There is no logo upload, no crest upload, no cover/banner upload, and therefore no crop, preview, remove or fallback state to review. Every club is created without visual identity, which is what produces the initials-only club pages in D06
+- [x] D09 [HIGH] The 11-step club creation wizard contains **no file input at all** — `document.querySelectorAll('input[type=file]').length` is 0 across the flow. There is no logo upload, no crest upload, no cover/banner upload, and therefore no crop, preview, remove or fallback state to review. Every club is created without visual identity, which is what produces the initials-only club pages in D06 (Fixed: the step-2 'upload' was a browser dialog asking the founder to paste an image URL — the handler variable was named for being fake — so there was no file input anywhere. Both controls are now real `MediaUploader` inputs writing to the `club-media` bucket, with preview, Remove, and T125 error isolation preserved. **Crop is NOT implemented** — tracked as D09a)
 
 ### Phase C resolution — coordinator, 2026-09-02
 
@@ -445,3 +445,9 @@ files, so the `git add -A` violation from `5adb10aa3` did not recur.
   found it by hand; it should not reach the SQL editor a third time.
 - **Backfill file corrected.** `20260904030100` now uses `ref_type`/`ref_id` and
   matches the statement the owner actually ran.
+
+- [ ] T164a [FR-E77] Add `match_id`, `result_id` and `actor` to the Honours award metadata. `flex_confirm_result` (`20260904…`/`20260824160000_flex_match_deuce_and_verify.sql:156-172`) passes only `jsonb_build_object('outcome', …, 'winner_side', …)`. Both missing values are already in scope at the call sites — `r.match_id` and `v_actor` — so the edit itself is two lines. **It was deliberately not done blind:** the change requires `CREATE OR REPLACE` of a ~120-line SECURITY DEFINER function that also drives standings and Glicko-2 ratings in the same transaction, and it cannot be tested from vitest. Reproduce the function verbatim from the original migration, make only the two `jsonb_build_object` edits, and verify with `supabase/verify/honours-idempotency.sql` before applying
+- [ ] T164b [FR-E77] Nothing in `src/` writes to `honours_ledger` — awards still go to `xp_events` with `reason='flex_honours'`, and the ledger is populated only by the backfill. Decide whether the ledger is the write path going forward or a read model, and make the code say so
+
+- [ ] D09a [MEDIUM] Add cropping to the club crest and banner uploads. The uploads themselves are real now (D09), but the founder cannot frame the image: a non-square crest is object-cover cropped by the browser at render time, so the subject can end up off-centre with no way to correct it. Needs a crop step between pick and upload, plus the same treatment for member avatar face-cropping
+- [ ] D09b [LOW] `club-media` uploads are written under `club-drafts/<slug>/…` and are never moved or cleaned up when a draft is abandoned or the slug changes. Decide on a retention path

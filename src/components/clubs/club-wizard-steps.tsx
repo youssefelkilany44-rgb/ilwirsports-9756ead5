@@ -22,6 +22,9 @@ import { type ClubDraft, autoSlug } from "@/lib/club-wizard.schema";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { sportIcon } from "@/lib/sport-icons";
 import { Upload, Shield, Users, Trophy, MapPin, Lock, MessageCircle, DollarSign, CheckCircle2, AlertCircle } from "lucide-react";
+import { publicClubUrl } from "@/lib/club-canonical";
+import { MediaUploader } from "@/components/MediaUploader";
+import type { UploadResult } from "@/hooks/use-media-upload";
 
 export function createClubWizardSteps({
   sports,
@@ -77,21 +80,31 @@ export function createClubWizardSteps({
       render: ({ data, update }) => {
         const [uploadError, setUploadError] = useState<string | null>(null);
 
-        // T125: Image upload failure is isolated — never discards other fields
-        const handleImageUpload = (field: "logo_url" | "banner_url") => {
-          const fakePrompt = window.prompt("Enter image URL (PNG/JPG/SVG):");
-          if (!fakePrompt) return;
-          try {
-            const url = new URL(fakePrompt);
-            if (!["http:", "https:"].includes(url.protocol)) {
-              setUploadError("Invalid image URL. Must start with http:// or https://");
-              return;
-            }
-            setUploadError(null);
-            update({ [field]: url.toString() });
-          } catch {
-            setUploadError("Invalid image URL format.");
+        // Real uploads to the club-media bucket. This step previously opened a
+        // browser dialog asking the founder to paste an image URL, so the wizard
+        // contained no file input at all and clubs were created with no crest —
+        // which is why public club pages render initials and zero images.
+        // T125 still holds: a failed upload sets an error and leaves every other
+        // field on the draft untouched.
+        const slugPart = data.slug || "new";
+        const buildPath = (field: "logo_url" | "banner_url") => (file: File) => {
+          const ext = (file.name.split(".").pop() || "png").toLowerCase().slice(0, 5);
+          const kind = field === "logo_url" ? "crest" : "banner";
+          return `club-drafts/${slugPart}/${kind}-${Date.now()}.${ext}`;
+        };
+
+        const handleUploaded = (field: "logo_url" | "banner_url") => (result: UploadResult) => {
+          if (!result.publicUrl) {
+            setUploadError("Upload finished but returned no public URL. Please try again.");
+            return;
           }
+          setUploadError(null);
+          update({ [field]: result.publicUrl });
+        };
+
+        const clearImage = (field: "logo_url" | "banner_url") => {
+          setUploadError(null);
+          update({ [field]: null });
         };
 
         return (
@@ -128,7 +141,7 @@ export function createClubWizardSteps({
                 maxLength={40}
                 className="mt-1 w-full rounded-2xl border border-border bg-card px-4 py-3 font-mono text-xs text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
               />
-              <p className="mt-1 text-[10px] text-mist">ilwir.com/clubs/{data.slug || "your-slug"}</p>
+              <p className="mt-1 text-[10px] text-mist">{publicClubUrl(data.slug || "your-slug")}</p>
             </div>
 
             <div>
@@ -145,7 +158,7 @@ export function createClubWizardSteps({
               />
             </div>
 
-            {/* Logo / Cover upload simulation with T125 isolation */}
+            {/* Logo / Cover upload — real file inputs, T125 error isolation */}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-border bg-card/60 p-3">
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">Club Crest / Logo</p>
@@ -157,13 +170,25 @@ export function createClubWizardSteps({
                       <Shield className="h-5 w-5" />
                     </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => handleImageUpload("logo_url")}
-                    className="rounded-full border border-border px-3 py-1.5 text-[11px] font-semibold text-mist hover:text-pearl"
-                  >
-                    {data.logo_url ? "Change Logo" : "Set Logo URL"}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <MediaUploader
+                      bucket="club-media"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      buildPath={buildPath("logo_url")}
+                      upsert
+                      label={data.logo_url ? "Change logo" : "Upload logo"}
+                      onUploaded={handleUploaded("logo_url")}
+                    />
+                    {data.logo_url && (
+                      <button
+                        type="button"
+                        onClick={() => clearImage("logo_url")}
+                        className="rounded-full border border-border px-3 py-1.5 text-[11px] font-semibold text-mist hover:text-pearl"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -177,13 +202,25 @@ export function createClubWizardSteps({
                       <Upload className="h-4 w-4" />
                     </div>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => handleImageUpload("banner_url")}
-                    className="rounded-full border border-border px-3 py-1.5 text-[11px] font-semibold text-mist hover:text-pearl"
-                  >
-                    {data.banner_url ? "Change Banner" : "Set Banner URL"}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <MediaUploader
+                      bucket="club-media"
+                      accept="image/png,image/jpeg,image/webp"
+                      buildPath={buildPath("banner_url")}
+                      upsert
+                      label={data.banner_url ? "Change banner" : "Upload banner"}
+                      onUploaded={handleUploaded("banner_url")}
+                    />
+                    {data.banner_url && (
+                      <button
+                        type="button"
+                        onClick={() => clearImage("banner_url")}
+                        className="rounded-full border border-border px-3 py-1.5 text-[11px] font-semibold text-mist hover:text-pearl"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

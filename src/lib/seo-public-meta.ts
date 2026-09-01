@@ -82,6 +82,15 @@ function faqLd(faqs: { q: string; a: string }[]) {
 
 // ---------- City SEO ----------
 
+/**
+ * "1 members" shipped in the meta description of every single-member club — and
+ * single-member is the common case across the generated hubs, so this is the
+ * text Google showed for most of them.
+ */
+function pluralMembers(n: number): string {
+  return `${n} member${n === 1 ? "" : "s"}`;
+}
+
 export function buildCitySeoHead(input: {
   sport: string;
   city: string;
@@ -191,7 +200,7 @@ export function buildClubSeoHead(input: {
   const title = `${input.name} — ${sportLabel}Club${locale} | ${APP_BRAND}`;
   const description =
     input.description?.trim().slice(0, 160) ||
-    `${input.name} — a ${input.sport?.toLowerCase() ?? "sports"} club${locale} on ${APP_BRAND}. ${input.memberCount} members. Founder-led, prayer-aware, no ego.`;
+    `${input.name} — a ${input.sport?.toLowerCase() ?? "sports"} club${locale} on ${APP_BRAND}. ${pluralMembers(input.memberCount)}. Founder-led, prayer-aware, no ego.`;
   // A club with no banner or logo used to emit no og:image at all, so its
   // shares rendered bare. Fall back to the sport's card.
   const image = input.banner || input.logo || ogCardUrl(APP_ORIGIN, sportSlug(input.sport ?? ""));
@@ -205,7 +214,7 @@ export function buildClubSeoHead(input: {
     },
     {
       q: `Is ${input.name} active?`,
-      a: `Yes. ${input.name} has ${input.memberCount} listed members${input.city ? ` and runs sessions across ${input.city}` : ""}.`,
+      a: `Yes. ${input.name} has ${input.memberCount} listed member${input.memberCount === 1 ? "" : "s"}${input.city ? ` and runs sessions across ${input.city}` : ""}.`,
     },
     {
       q: `What does it cost?`,

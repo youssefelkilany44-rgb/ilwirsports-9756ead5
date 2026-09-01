@@ -1,0 +1,79 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+/**
+ * Guards for the club-page defects found by measuring the live DOM in a signed-in
+ * session (Phase D annotations). These are source-level contracts, not runtime
+ * proofs — each one pins the specific construct that produced a defect, so the
+ * defect cannot be reintroduced silently.
+ */
+const src = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");
+
+describe("club page UI contract", () => {
+  it("mounts the Competitions component once on its own tab (D02)", () => {
+    const route = src("routes/clubs.$clubId.tsx");
+    // Control: the tab must still exist, or this guard is vacuous.
+    expect(route).toContain('tab === "Competitions"');
+
+    // renderSection(slot, "leagues") and renderSection(slot, "tournaments") both
+    // fall through the same switch case, so calling both mounted the whole
+    // component twice: two "Run tournament" and two "Launch league" actions.
+    expect(route).not.toContain('renderSection(slot, "tournaments")');
+    expect(route).not.toContain('renderSection(slot, "leagues")');
+  });
+
+  it("passes both real section states to Competitions (D02 follow-on)", () => {
+    const route = src("routes/clubs.$clubId.tsx");
+    // Deriving state from the triggering slot reported "ready" for the other half,
+    // which paints a failed section as an empty one.
+    expect(route).toContain("tournamentsState={(sections.tournaments ?? \"ready\") as SectionState}");
+    expect(route).toContain("leaguesState={(sections.leagues ?? \"ready\") as SectionState}");
+  });
+
+  it("gives the section switcher real tab semantics and keyboard support (D03)", () => {
+    const route = src("routes/clubs.$clubId.tsx");
+    expect(route).toContain('role="tablist"');
+    expect(route).toContain('role="tab"');
+    expect(route).toContain('role="tabpanel"');
+    expect(route).toContain("aria-selected={tab === t}");
+    expect(route).toContain("aria-controls={`club-tabpanel-${t}`}");
+    // Roving tabindex + arrow keys, per the WAI-ARIA tabs pattern.
+    expect(route).toContain("tabIndex={tab === t ? 0 : -1}");
+    expect(route).toContain("ArrowRight");
+    expect(route).toContain("ArrowLeft");
+    // aria-pressed is for toggle buttons and must not come back here.
+    expect(route).not.toContain("aria-pressed={tab === t}");
+  });
+
+  it("keeps club section headings at h2, directly under the page h1 (D01)", () => {
+    for (const f of ["components/clubs/detail/SectionStateView.tsx",
+                     "components/clubs/detail/Competitions.tsx"]) {
+      expect(src(f), `${f} must not reintroduce h3 section titles`).not.toContain("<h3");
+    }
+  });
+});
+
+describe("club wizard media contract", () => {
+  it("uses real file inputs, not a URL prompt (D09)", () => {
+    const wizard = src("components/clubs/club-wizard-steps.tsx");
+    expect(wizard).toContain("MediaUploader");
+    expect(wizard).toContain('bucket="club-media"');
+    // The founder must never be asked to paste an image URL into a browser dialog.
+    expect(wizard).not.toMatch(/window\.prompt/);
+    // Remove must be offered once an image exists, or there is no way back out.
+    expect(wizard).toContain('clearImage("logo_url")');
+    expect(wizard).toContain('clearImage("banner_url")');
+  });
+
+  it("previews the canonical public club URL, not an unowned domain", () => {
+    const wizard = src("components/clubs/club-wizard-steps.tsx");
+    expect(wizard).toContain("publicClubUrl");
+    // ilwir.com is not ILWIR's domain, and /clubs/ is the in-app path, not the
+    // public one that sitemap-clubs.xml publishes.
+    expect(wizard).not.toContain("ilwir.com");
+    const canonical = src("lib/club-canonical.ts");
+    expect(canonical).toContain('return `/club/${slug}`');
+    expect(canonical).toContain('PUBLIC_ORIGIN = "ilwirsports.app"');
+  });
+});

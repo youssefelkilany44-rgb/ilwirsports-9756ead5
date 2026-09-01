@@ -90,6 +90,25 @@ export function pickCanonicalClubs(rows: ClubRow[]): ClubRow[] {
   return winners;
 }
 
+/** The public origin clubs are published under. */
+export const PUBLIC_ORIGIN = "ilwirsports.app" as const;
+
+/**
+ * The canonical public path for a club: `/club/<slug>`, singular.
+ *
+ * The club wizard used to preview `ilwir.com/clubs/<slug>` — a domain ILWIR does
+ * not own, on the plural in-app path rather than the public one. That is the URL
+ * a founder reads while naming their club and the one they copy to share it, so
+ * it has to match what `sitemap-clubs.xml` actually publishes.
+ */
+export function publicClubPath(slug: string): string {
+  return `/club/${slug}`;
+}
+
+export function publicClubUrl(slug: string): string {
+  return `${PUBLIC_ORIGIN}${publicClubPath(slug)}`;
+}
+
 /**
  * Where /club/{slug} should say its canonical is. Returns the club's own URL
  * unless a sibling row owns the canonical, in which case the legacy URL points

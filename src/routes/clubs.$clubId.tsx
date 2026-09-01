@@ -455,13 +455,13 @@ function ClubDetailPage() {
             tournaments={(data.tournaments as any) ?? []}
             leagues={data.leagues ?? []}
             teams={(data as any).teams ?? []}
-            tournamentsState={
-              id === "tournaments"
-                ? ((sections.tournaments ?? "ready") as SectionState)
-                : "ready"
-            }
+            // Competitions renders leagues AND tournaments in one component, so it
+            // must always receive both real states. Deriving them from the
+            // triggering slot reported "ready" for whichever half did not trigger
+            // it, which would paint a failed section as an empty one.
+            tournamentsState={(sections.tournaments ?? "ready") as SectionState}
             tournamentsReason={reasons.tournaments}
-            leaguesState={id === "leagues" ? ((sections.leagues ?? "ready") as SectionState) : "ready"}
+            leaguesState={(sections.leagues ?? "ready") as SectionState}
             leaguesReason={reasons.leagues}
             teamsState={(sections.teams ?? "unavailable") as SectionState}
             teamsReason={reasons.teams ?? "unshipped"}
@@ -603,14 +603,43 @@ function ClubDetailPage() {
         </div>
       )}
 
-      {/* Navigation Tabs */}
-      <div className="mt-5 flex gap-2 overflow-x-auto px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* Navigation Tabs — a real tablist. These were plain buttons with
+          aria-pressed, so assistive tech announced seven unrelated toggle buttons
+          instead of one set of sections, and arrow keys did nothing. Roving
+          tabindex keeps the group a single stop in the tab order, per the WAI-ARIA
+          tabs pattern. */}
+      <div
+        role="tablist"
+        aria-label="Club sections"
+        onKeyDown={(e) => {
+          if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
+          e.preventDefault();
+          const i = visibleTabs.indexOf(tab);
+          const last = visibleTabs.length - 1;
+          const next =
+            e.key === "ArrowRight"
+              ? (i + 1) % visibleTabs.length
+              : e.key === "ArrowLeft"
+                ? (i - 1 + visibleTabs.length) % visibleTabs.length
+                : e.key === "Home"
+                  ? 0
+                  : last;
+          setTab(visibleTabs[next]);
+          const buttons = e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]');
+          buttons[next]?.focus();
+        }}
+        className="mt-5 flex gap-2 overflow-x-auto px-5 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
         {visibleTabs.map((t) => (
           <button
             key={t}
+            id={`club-tab-${t}`}
+            role="tab"
+            aria-selected={tab === t}
+            aria-controls={`club-tabpanel-${t}`}
+            tabIndex={tab === t ? 0 : -1}
             onClick={() => setTab(t)}
-            aria-pressed={tab === t}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] transition-colors ${
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${
               tab === t ? "bg-pearl text-onyx" : "border border-border bg-card text-mist"
             }`}
           >
@@ -620,7 +649,13 @@ function ClubDetailPage() {
       </div>
 
       {/* Section Content */}
-      <div className="mt-5 px-5 space-y-6">
+      <div
+        role="tabpanel"
+        id={`club-tabpanel-${tab}`}
+        aria-labelledby={`club-tab-${tab}`}
+        tabIndex={0}
+        className="mt-5 px-5 space-y-6"
+      >
         {/* Overview Tab: Community dashboard (FR-008) or Directory overview */}
         {tab === "Overview" && (
           <>
@@ -711,8 +746,19 @@ function ClubDetailPage() {
 
         {tab === "Competitions" && (
           <div className="space-y-6">
-            {slots.map((slot) => renderSection(slot, "leagues"))}
-            {slots.map((slot) => renderSection(slot, "tournaments"))}
+            {/* Competitions covers leagues and tournaments in a single component.
+                Rendering the "leagues" slot and the "tournaments" slot both hit the
+                same switch case, so the whole component mounted twice — duplicating
+                "Run tournament", "Launch league" and both lists. Render whichever of
+                the two slots is available, once. */}
+            {(() => {
+              const slot = slots.find(
+                (s) =>
+                  (s.section.id === "leagues" || s.section.id === "tournaments") &&
+                  s.state !== "hidden",
+              );
+              return slot ? renderSection(slot) : null;
+            })()}
           </div>
         )}
 

@@ -92,7 +92,7 @@ export function Competitions({
   if (isAllLoading) {
     return (
       <div className="space-y-4">
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">Competitions</h3>
+        <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">Competitions</h2>
         <div className="h-28 w-full rounded-2xl border border-border bg-card/60 animate-pulse" />
       </div>
     );

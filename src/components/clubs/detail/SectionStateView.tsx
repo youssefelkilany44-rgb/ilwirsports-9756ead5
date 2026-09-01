@@ -37,6 +37,10 @@ export interface SectionStateViewProps {
  * - unavailable (unshipped): "not available yet" (t: section.state.unshipped)
  * - unavailable (restricted): restricted access / members only (t: section.state.restricted)
  */
+// Section titles are h2: they sit directly under the club's single h1, so h3
+// skipped a level and produced the outline h1 > h3 > h3 > h2 that screen
+// readers announce as sections belonging to a heading that is not there.
+// The visual size comes from the className, so the tag change is semantic only.
 export function SectionStateView({
   title,
   state,
@@ -54,7 +58,7 @@ export function SectionStateView({
   if (state === "loading") {
     return (
       <div className={`space-y-3 ${className}`}>
-        {title && <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h3>}
+        {title && <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h2>}
         <div className="relative h-28 w-full overflow-hidden rounded-2xl border border-border bg-card/60">
           <Shimmer />
         </div>
@@ -66,7 +70,7 @@ export function SectionStateView({
     if (reason === "unshipped") {
       return (
         <div className={`space-y-2 ${className}`}>
-          {title && <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h3>}
+          {title && <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h2>}
           <div className="rounded-2xl border border-dashed border-border bg-card/40 p-6 text-center text-sm text-mist">
             <Clock className="mx-auto mb-2 h-5 w-5 text-mist" />
             <p className="font-semibold text-pearl">{t("section.state.unshipped")}</p>
@@ -79,7 +83,7 @@ export function SectionStateView({
     if (reason === "restricted") {
       return (
         <div className={`space-y-2 ${className}`}>
-          {title && <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h3>}
+          {title && <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h2>}
           <div className="rounded-2xl border border-dashed border-border bg-card/40 p-6 text-center text-sm text-mist">
             <Lock className="mx-auto mb-2 h-5 w-5 text-mist" />
             <p className="font-semibold text-pearl">{t("section.state.restricted")}</p>
@@ -92,7 +96,7 @@ export function SectionStateView({
     // reason === "failed"
     return (
       <div className={`space-y-2 ${className}`} role="alert">
-        {title && <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h3>}
+        {title && <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h2>}
         <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-6 text-center text-sm text-mist">
           <AlertCircle className="mx-auto mb-2 h-5 w-5 text-red-400" />
           <p className="font-semibold text-pearl">{t("section.state.failed")}</p>
@@ -114,7 +118,7 @@ export function SectionStateView({
   if (state === "empty") {
     return (
       <div className={`space-y-2 ${className}`}>
-        {title && <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h3>}
+        {title && <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h2>}
         <div className="rounded-2xl border border-dashed border-border bg-card/40 p-6 text-center text-sm text-mist">
           {Icon && <Icon className="mx-auto mb-2 h-5 w-5 text-gold" />}
           <p className="font-semibold text-pearl">{emptyTitle ?? t("section.state.emptyTitle")}</p>
@@ -137,7 +141,7 @@ export function SectionStateView({
   // state === "ready"
   return (
     <div className={`space-y-3 ${className}`}>
-      {title && <h3 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h3>}
+      {title && <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist">{title}</h2>}
       {children}
     </div>
   );
