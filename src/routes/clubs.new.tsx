@@ -1,20 +1,24 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { track } from "@/lib/analytics";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Shield, Lock } from "lucide-react";
+import { Shield, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient } from "@/lib/require-auth-client";
-import { createClub } from "@/lib/clubs.functions";
+import { createClub, checkClubNameUnique } from "@/lib/clubs.functions";
 import { CompletionScene } from "@/components/ui/ilwir";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useMembership } from "@/hooks/use-membership";
 import { hasPerk } from "@/lib/membership-perks";
 import { useUserId } from "@/hooks/use-user-id";
+import { WizardShell } from "@/lib/wizard/WizardShell";
+import { useWizardDraft } from "@/lib/wizard/use-wizard-draft";
+import { clubDraftSchema, extractCreateClubPayload, type ClubDraft } from "@/lib/club-wizard.schema";
+import { createClubWizardSteps } from "@/components/clubs/club-wizard-steps";
 
 export const Route = createFileRoute("/clubs/new")({
   beforeLoad: () => requireAuthClient(),
@@ -29,13 +33,22 @@ export const Route = createFileRoute("/clubs/new")({
 function NewClubPage() {
   const navigate = useNavigate();
   const create = useServerFn(createClub);
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [region, setRegion] = useState("");
-  const [description, setDescription] = useState("");
-  const [sportId, setSportId] = useState<string | null>(null);
+  const checkUnique = useServerFn(checkClubNameUnique);
+
+  const { step, data, update, next, back, resume, complete } = useWizardDraft<ClubDraft>(
+    "club_creation",
+    clubDraftSchema,
+  );
+
   const [submitting, setSubmitting] = useState(false);
   const [completion, setCompletion] = useState<{ id: string; name: string } | null>(null);
+
+  // Resume server-persisted draft on mount (FR-112)
+  useEffect(() => {
+    resume().catch(() => {
+      /* ignore offline/missing table in dev */
+    });
+  }, [resume]);
 
   // Mirror the server-side tier guard. Show an upsell instead of the form
   // when the user has hit their club limit.
@@ -46,8 +59,6 @@ function NewClubPage() {
     queryKey: ["my-owned-clubs-count", uid],
     enabled: !!uid,
     queryFn: async () => {
-      // Mirrors createClub: directory hubs are not clubs you run, so they
-      // must not spend your allowance.
       const { count } = await (supabase as any)
         .from("clubs")
         .select("id", { count: "exact", head: true })
@@ -60,7 +71,7 @@ function NewClubPage() {
   const limit = hasPerk(tier, "clubs.unlimited") ? Infinity : hasPerk(tier, "clubs.three") ? 3 : 1;
   const atLimit = typeof ownedCount === "number" && ownedCount >= limit;
 
-  const { data: sports } = useQuery({
+  const { data: sports = [] } = useQuery({
     queryKey: ["sports"],
     queryFn: async () => {
       const { data } = await supabase
@@ -72,31 +83,59 @@ function NewClubPage() {
     },
   });
 
-  function autoSlug(v: string) {
-    return v
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 40);
+  const steps = useMemo(
+    () =>
+      createClubWizardSteps({
+        sports,
+      }),
+    [sports],
+  );
+
+  // T124 / FR-113: check duplicate club names before moving to the final step
+  async function handleNext() {
+    const currentStepIndex = step;
+    // When leaving step 1 (Identity, index 1) or entering step 10 (Review, index 10)
+    if (currentStepIndex === 1 && data.name?.trim()) {
+      try {
+        const res = await checkUnique({ data: { name: data.name.trim() } });
+        if (res.taken) {
+          toast.error("A club with this name already exists. Please choose a distinctive name.");
+          return;
+        }
+      } catch {
+        /* fail-open on uniqueness check network error */
+      }
+    }
+    next();
   }
 
+  // T126 / FR-116: Failed publish leaves draft in place; clear draft ONLY on success
   async function submit() {
     if (submitting) return;
-    if (name.trim().length < 2) return toast.error("Name too short");
-    const finalSlug = slug || autoSlug(name);
+    const payload = extractCreateClubPayload(data);
+    if (!payload.name || payload.name.length < 2) {
+      toast.error("Club name is required");
+      return;
+    }
+
     setSubmitting(true);
     try {
+      // Final uniqueness check before insert
+      const res = await checkUnique({ data: { name: payload.name } });
+      if (res.taken) {
+        toast.error("A club with this name already exists. Please choose a distinctive name.");
+        setSubmitting(false);
+        return;
+      }
+
       const club: any = await create({
-        data: {
-          name: name.trim(),
-          slug: finalSlug,
-          sport_id: sportId,
-          description: description.trim() || undefined,
-          region: region.trim() || undefined,
-        },
+        data: payload,
       });
+
+      // Clear draft on successful completion
+      await complete();
       toast.success("Club created. Lead from the front.");
-      setCompletion({ id: club.id, name: name.trim() });
+      setCompletion({ id: club.id, name: payload.name });
     } catch (e: any) {
       toast.error(e?.message ?? "Could not create club");
     } finally {
@@ -125,99 +164,25 @@ function NewClubPage() {
 
       {atLimit && <ClubLimitUpsell limit={limit} />}
 
-      <div className={atLimit ? "hidden" : "space-y-5 p-5"}>
-        <Field label="Club name">
-          <input
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (!slug) setSlug(autoSlug(e.target.value));
-            }}
-            placeholder="Al-Madinah FC"
-            className="w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
-          />
-        </Field>
-        <Field label="Slug" hint="Used in club URL. Lowercase, dashes only.">
-          <input
-            value={slug}
-            onChange={(e) => setSlug(autoSlug(e.target.value))}
-            placeholder="al-madinah"
-            className="w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
-          />
-        </Field>
-        <Field label="Sport">
-          <div className="flex flex-wrap gap-2">
-            {(sports ?? []).map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setSportId((id) => (id === s.id ? null : s.id))}
-                className={`rounded-full border px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] ${
-                  sportId === s.id
-                    ? "border-emerald-core bg-emerald-core/15 text-emerald-glow"
-                    : "border-border bg-card text-mist"
-                }`}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
-        </Field>
-        <Field label="Region">
-          <input
-            value={region}
-            onChange={(e) => setRegion(e.target.value)}
-            placeholder="Kuala Lumpur"
-            className="w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
-          />
-        </Field>
-        <Field label="Description">
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            rows={4}
-            placeholder="What does your club stand for?"
-            className="w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
-          />
-        </Field>
-      </div>
-
-      <div
-        className={
-          (atLimit ? "hidden " : "") +
-          "fixed inset-x-0 z-30 border-t border-border/60 bg-background/85 p-4 backdrop-blur-xl"
-        }
-        style={{ bottom: "var(--action-bar-offset)", boxShadow: "var(--action-bar-shadow)" }}
-      >
-        <button
-          onClick={submit}
-          disabled={submitting}
-          className="w-full rounded-full bg-gradient-emerald py-3.5 text-[12px] font-bold uppercase tracking-[0.24em] text-primary-foreground shadow-emerald-soft disabled:opacity-50"
-        >
-          {submitting ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : "Create club"}
-        </button>
+      <div className={atLimit ? "hidden" : "max-w-xl mx-auto p-5"}>
+        <WizardShell
+          steps={steps}
+          step={step}
+          data={data}
+          update={update}
+          onNext={handleNext}
+          onBack={back}
+          onSubmit={submit}
+          submitting={submitting}
+          labels={{
+            back: "Back",
+            next: "Continue",
+            submit: submitting ? "Founding Club..." : "Found Club",
+            stepOf: "Step {n} of {total}",
+          }}
+        />
       </div>
     </div>
-  );
-}
-
-function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block">
-      <div className="mb-2 flex items-baseline justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-mist">{label}</span>
-        {hint && <span className="text-[9px] text-mist/70">{hint}</span>}
-      </div>
-      {children}
-    </label>
   );
 }
 
@@ -229,6 +194,7 @@ function ClubLimitUpsell({ limit }: { limit: number }) {
       current_limit: limit,
     });
   }, [limit]);
+
   const onTap = (target: "pro" | "elite") => {
     track("club_limit_upsell_click", {
       surface: "clubs_new_limit",
@@ -241,8 +207,9 @@ function ClubLimitUpsell({ limit }: { limit: number }) {
       target_tier: target,
     });
   };
+
   return (
-    <div className="space-y-5 p-5">
+    <div className="space-y-5 p-5 max-w-xl mx-auto">
       <div className="rounded-3xl border border-gold/30 bg-card p-6 text-center shadow-gold-soft">
         <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-gradient-gold">
           <Lock className="h-5 w-5 text-onyx" />

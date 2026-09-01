@@ -77,6 +77,21 @@ const CLUB_LIST_COLUMNS_PRE_LISTING_KIND =
 const CLUB_LIST_COLUMNS =
   "id, name, slug, logo_url, banner_url, region, city, member_count, sport_id, is_recruiting, featured, description, reliability_pct, listing_kind, join_policy, sport:sports(id, slug, name)";
 
+/**
+ * T124 / FR-113: duplicate club name check. Called by the club wizard
+ * when the user reaches the review step so the duplicate is caught
+ * BEFORE the final submit, not after.
+ */
+export const checkClubNameUnique = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ name: z.string().min(2).max(60) }).parse(d))
+  .handler(async ({ data }) => {
+    const { data: match } = await supabaseAdmin
+      .from("clubs")
+      .select("id", { count: "exact", head: true })
+      .ilike("name", data.name.trim());
+    return { taken: (match as unknown as number) > 0 };
+  });
+
 export const createClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>

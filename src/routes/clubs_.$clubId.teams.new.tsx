@@ -1,0 +1,208 @@
+import { createFileRoute, useNavigate, useParams, Link } from "@tanstack/react-router";
+import { useEffect, useState, useMemo } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
+import { Trophy, Shield, Loader2, ArrowLeft } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { requireAuthClient } from "@/lib/require-auth-client";
+import { registerForLeagueSeason } from "@/lib/leagues.functions";
+import { getClubDetail } from "@/lib/clubs.functions";
+import { CompletionScene } from "@/components/ui/ilwir";
+import { FeatureGate } from "@/components/feature/FeatureGate";
+import { BackButton } from "@/components/navigation/BackButton";
+import { useMembership } from "@/hooks/use-membership";
+import { useUserId } from "@/hooks/use-user-id";
+import { useAuth } from "@/lib/auth";
+import { WizardShell } from "@/lib/wizard/WizardShell";
+import { useWizardDraft } from "@/lib/wizard/use-wizard-draft";
+import { teamDraftSchema, type TeamDraft } from "@/lib/team-wizard.schema";
+import { createTeamWizardSteps, type EligibleSeason } from "@/components/clubs/team-wizard-steps";
+
+export const Route = createFileRoute("/clubs_/$clubId/teams/new")({
+  beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
+  head: () => ({ meta: [{ title: "Create Team — ILWIR" }] }),
+  component: () => (
+    <FeatureGate feature="clubs">
+      <NewClubTeamPage />
+    </FeatureGate>
+  ),
+});
+
+function NewClubTeamPage() {
+  const { clubId } = useParams({ from: "/clubs_/$clubId/teams/new" });
+  const navigate = useNavigate();
+  const registerSeason = useServerFn(registerForLeagueSeason);
+  const getClub = useServerFn(getClubDetail);
+
+  const { step, data, update, next, back, resume, complete } = useWizardDraft<TeamDraft>(
+    "team_creation",
+    teamDraftSchema,
+  );
+
+  const [submitting, setSubmitting] = useState(false);
+  const [completion, setCompletion] = useState<{ id: string; name: string } | null>(null);
+
+  const membership = useMembership();
+  const tier = membership.tier ?? "free";
+  const uid = useUserId();
+  const { user } = useAuth();
+  const userName = user?.user_metadata?.full_name || user?.email || "Captain";
+
+  // Resume server-persisted draft on mount (FR-119b)
+  useEffect(() => {
+    resume().catch(() => {
+      /* ignore offline/missing table in dev */
+    });
+  }, [resume]);
+
+  // Query club details
+  const { data: clubDetail, isLoading: clubLoading } = useQuery({
+    queryKey: ["club-detail-for-team", clubId],
+    queryFn: async () => {
+      const res: any = await getClub({ data: { id: clubId } });
+      return res;
+    },
+    enabled: !!clubId,
+  });
+
+  const club = clubDetail?.club;
+
+  // Query eligible open league seasons (T128)
+  const { data: seasons = [], isLoading: seasonsLoading } = useQuery<EligibleSeason[]>({
+    queryKey: ["open-league-seasons-for-team", club?.sport?.slug],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("league_seasons")
+        .select(
+          "id, name, status, entry_fee_cents, max_teams, currency, league:leagues(id, name, sport, format, city, currency)"
+        )
+        .eq("status", "open");
+
+      if (error || !data) return [];
+
+      return (data as any[]).map((row) => ({
+        id: row.id,
+        name: row.name,
+        status: row.status,
+        entry_fee_cents: row.entry_fee_cents,
+        max_teams: row.max_teams,
+        currency: row.currency,
+        league: {
+          id: row.league?.id ?? "",
+          name: row.league?.name ?? "League",
+          sport: row.league?.sport ?? "football",
+          format: row.league?.format ?? "team",
+          city: row.league?.city ?? null,
+          currency: row.league?.currency ?? "MYR",
+        },
+      }));
+    },
+  });
+
+  const steps = useMemo(() => {
+    return createTeamWizardSteps({
+      club: {
+        id: clubId,
+        name: club?.name ?? "Your Club",
+        slug: club?.slug,
+        logo_url: club?.logo_url,
+        sport_name: club?.sport?.name,
+        region: club?.region,
+      },
+      seasons,
+      userTier: tier,
+      currentUserId: uid ?? "",
+      currentUserName: userName,
+    });
+  }, [clubId, club, seasons, tier, uid, userName]);
+
+  // T129 / FR-118: Team is created THROUGH season registration
+  async function submit() {
+    if (submitting) return;
+    if (!data.season_id) {
+      toast.error("Please select a season for registration.");
+      return;
+    }
+    if (!data.team_name || data.team_name.trim().length < 2) {
+      toast.error("Please provide a valid team name.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const season = seasons.find((s) => s.id === data.season_id);
+      const isFree = (season?.entry_fee_cents ?? 0) === 0;
+
+      const res: any = await registerSeason({
+        data: {
+          season_id: data.season_id,
+          team_name: data.team_name.trim(),
+          club_id: clubId,
+          payment_method: isFree ? "free" : "hitpay",
+        },
+      });
+
+      // Clear draft on successful creation
+      await complete();
+      toast.success("Team registered for season. Lead from the front.");
+      setCompletion({
+        id: res?.id || clubId,
+        name: data.team_name.trim(),
+      });
+    } catch (e: any) {
+      toast.error(e?.message ?? "Could not create and register team.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (clubLoading || seasonsLoading) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-5">
+        <Loader2 className="h-7 w-7 animate-spin text-emerald-glow" />
+        <p className="mt-3 text-xs text-mist font-mono uppercase tracking-[0.2em]">Preparing Team Wizard...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+7.5rem)]">
+      <CompletionScene
+        open={!!completion}
+        tone="mixed"
+        eyebrow="Team Created & Registered"
+        title={completion ? `${completion.name} enters the arena.` : ""}
+        subtitle={`Official team established for ${club?.name ?? "your club"}.`}
+        icon={Trophy}
+        autoCloseMs={2000}
+        onDone={() => navigate({ to: "/clubs/$clubId", params: { clubId } })}
+      />
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/85 px-4 py-3 backdrop-blur">
+        <BackButton fallbackTo={`/clubs/${clubId}`} />
+        <p className="font-display text-base font-bold text-pearl">
+          Create Team · {club?.name ?? "Club"}
+        </p>
+      </header>
+
+      <div className="max-w-xl mx-auto p-5">
+        <WizardShell
+          steps={steps}
+          step={step}
+          data={data}
+          update={update}
+          onNext={next}
+          onBack={back}
+          onSubmit={submit}
+          submitting={submitting}
+          labels={{
+            back: "Back",
+            next: "Continue",
+            submit: submitting ? "Registering Team..." : "Register Team",
+            stepOf: "Step {n} of {total}",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
