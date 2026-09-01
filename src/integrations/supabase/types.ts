@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.17"
+    PostgrestVersion: "14.5"
   }
   public: {
     Tables: {
@@ -992,6 +992,50 @@ export type Database = {
         }
         Relationships: []
       }
+      club_join_requests: {
+        Row: {
+          club_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decline_reason: string | null
+          id: string
+          message: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          club_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decline_reason?: string | null
+          id?: string
+          message?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decline_reason?: string | null
+          id?: string
+          message?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_join_requests_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_members: {
         Row: {
           club_id: string
@@ -1200,6 +1244,41 @@ export type Database = {
         }
         Relationships: []
       }
+      club_social_links: {
+        Row: {
+          club_id: string
+          created_at: string
+          id: string
+          is_public: boolean
+          platform: string
+          url: string
+        }
+        Insert: {
+          club_id: string
+          created_at?: string
+          id?: string
+          is_public?: boolean
+          platform: string
+          url: string
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          id?: string
+          is_public?: boolean
+          platform?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_social_links_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       club_sponsors: {
         Row: {
           club_id: string
@@ -1233,6 +1312,47 @@ export type Database = {
           },
         ]
       }
+      club_sponsors_board: {
+        Row: {
+          club_id: string
+          created_at: string
+          display_order: number
+          id: string
+          link_url: string | null
+          logo_url: string | null
+          name: string
+          tier: string
+        }
+        Insert: {
+          club_id: string
+          created_at?: string
+          display_order?: number
+          id?: string
+          link_url?: string | null
+          logo_url?: string | null
+          name: string
+          tier?: string
+        }
+        Update: {
+          club_id?: string
+          created_at?: string
+          display_order?: number
+          id?: string
+          link_url?: string | null
+          logo_url?: string | null
+          name?: string
+          tier?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "club_sponsors_board_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clubs: {
         Row: {
           banner_url: string | null
@@ -1244,6 +1364,8 @@ export type Database = {
           id: string
           is_public: boolean
           is_recruiting: boolean
+          join_policy: string
+          listing_kind: string | null
           logo_url: string | null
           member_count: number
           name: string
@@ -1269,6 +1391,8 @@ export type Database = {
           id?: string
           is_public?: boolean
           is_recruiting?: boolean
+          join_policy?: string
+          listing_kind?: string | null
           logo_url?: string | null
           member_count?: number
           name: string
@@ -1294,6 +1418,8 @@ export type Database = {
           id?: string
           is_public?: boolean
           is_recruiting?: boolean
+          join_policy?: string
+          listing_kind?: string | null
           logo_url?: string | null
           member_count?: number
           name?: string
@@ -2108,8 +2234,13 @@ export type Database = {
           match_id: string
           reported_at: string
           reported_by: string
+          result_deuce_format:
+            | Database["public"]["Enums"]["flex_deuce_format"]
+            | null
           sets: Json
           status: string
+          super_tiebreak_points_a: number | null
+          super_tiebreak_points_b: number | null
           winner_side: string
         }
         Insert: {
@@ -2123,8 +2254,13 @@ export type Database = {
           match_id: string
           reported_at?: string
           reported_by: string
+          result_deuce_format?:
+            | Database["public"]["Enums"]["flex_deuce_format"]
+            | null
           sets: Json
           status?: string
+          super_tiebreak_points_a?: number | null
+          super_tiebreak_points_b?: number | null
           winner_side: string
         }
         Update: {
@@ -2138,8 +2274,13 @@ export type Database = {
           match_id?: string
           reported_at?: string
           reported_by?: string
+          result_deuce_format?:
+            | Database["public"]["Enums"]["flex_deuce_format"]
+            | null
           sets?: Json
           status?: string
+          super_tiebreak_points_a?: number | null
+          super_tiebreak_points_b?: number | null
           winner_side?: string
         }
         Relationships: [
@@ -2333,6 +2474,7 @@ export type Database = {
       }
       flex_players: {
         Row: {
+          club_id: string | null
           division_id: string | null
           id: string
           joined_at: string
@@ -2343,6 +2485,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          club_id?: string | null
           division_id?: string | null
           id?: string
           joined_at?: string
@@ -2353,6 +2496,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          club_id?: string | null
           division_id?: string | null
           id?: string
           joined_at?: string
@@ -2363,6 +2507,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "flex_players_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "flex_players_division_id_fkey"
             columns: ["division_id"]
@@ -3001,48 +3152,147 @@ export type Database = {
           },
         ]
       }
+      league_fixture_squads: {
+        Row: {
+          created_at: string
+          fixture_id: string
+          id: string
+          is_starter: boolean
+          team_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          fixture_id: string
+          id?: string
+          is_starter?: boolean
+          team_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          fixture_id?: string
+          id?: string
+          is_starter?: boolean
+          team_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_fixture_squads_fixture_id_fkey"
+            columns: ["fixture_id"]
+            isOneToOne: false
+            referencedRelation: "league_fixtures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_fixture_squads_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "league_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_fixtures: {
         Row: {
           away_score: number | null
+          away_sheet_confirmed_at: string | null
+          away_sheet_confirmed_by: string | null
+          away_squad_locked_at: string | null
           away_team_id: string
           created_at: string
           home_score: number | null
+          home_sheet_confirmed_at: string | null
+          home_sheet_confirmed_by: string | null
+          home_squad_locked_at: string | null
           home_team_id: string
           id: string
+          postpone_decided_at: string | null
+          postpone_decided_by: string | null
+          postpone_decision: string | null
+          postpone_reason: string | null
+          postpone_requested_at: string | null
+          postpone_requested_by: string | null
           round: number
           scheduled_at: string | null
           season_id: string
           session_id: string | null
+          sheet_dispute_note: string | null
+          sheet_disputed_at: string | null
+          sheet_disputed_by: string | null
+          sheet_status: Database["public"]["Enums"]["league_sheet_status"]
+          sheet_submitted_at: string | null
+          sheet_submitted_by: string | null
           status: Database["public"]["Enums"]["league_fixture_status"]
           updated_at: string
+          void_reason: string | null
         }
         Insert: {
           away_score?: number | null
+          away_sheet_confirmed_at?: string | null
+          away_sheet_confirmed_by?: string | null
+          away_squad_locked_at?: string | null
           away_team_id: string
           created_at?: string
           home_score?: number | null
+          home_sheet_confirmed_at?: string | null
+          home_sheet_confirmed_by?: string | null
+          home_squad_locked_at?: string | null
           home_team_id: string
           id?: string
+          postpone_decided_at?: string | null
+          postpone_decided_by?: string | null
+          postpone_decision?: string | null
+          postpone_reason?: string | null
+          postpone_requested_at?: string | null
+          postpone_requested_by?: string | null
           round?: number
           scheduled_at?: string | null
           season_id: string
           session_id?: string | null
+          sheet_dispute_note?: string | null
+          sheet_disputed_at?: string | null
+          sheet_disputed_by?: string | null
+          sheet_status?: Database["public"]["Enums"]["league_sheet_status"]
+          sheet_submitted_at?: string | null
+          sheet_submitted_by?: string | null
           status?: Database["public"]["Enums"]["league_fixture_status"]
           updated_at?: string
+          void_reason?: string | null
         }
         Update: {
           away_score?: number | null
+          away_sheet_confirmed_at?: string | null
+          away_sheet_confirmed_by?: string | null
+          away_squad_locked_at?: string | null
           away_team_id?: string
           created_at?: string
           home_score?: number | null
+          home_sheet_confirmed_at?: string | null
+          home_sheet_confirmed_by?: string | null
+          home_squad_locked_at?: string | null
           home_team_id?: string
           id?: string
+          postpone_decided_at?: string | null
+          postpone_decided_by?: string | null
+          postpone_decision?: string | null
+          postpone_reason?: string | null
+          postpone_requested_at?: string | null
+          postpone_requested_by?: string | null
           round?: number
           scheduled_at?: string | null
           season_id?: string
           session_id?: string | null
+          sheet_dispute_note?: string | null
+          sheet_disputed_at?: string | null
+          sheet_disputed_by?: string | null
+          sheet_status?: Database["public"]["Enums"]["league_sheet_status"]
+          sheet_submitted_at?: string | null
+          sheet_submitted_by?: string | null
           status?: Database["public"]["Enums"]["league_fixture_status"]
           updated_at?: string
+          void_reason?: string | null
         }
         Relationships: [
           {
@@ -3071,6 +3321,92 @@ export type Database = {
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_match_events: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          fixture_id: string
+          id: string
+          kind: Database["public"]["Enums"]["league_match_event_kind"]
+          minute: number | null
+          note: string | null
+          team_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          fixture_id: string
+          id?: string
+          kind: Database["public"]["Enums"]["league_match_event_kind"]
+          minute?: number | null
+          note?: string | null
+          team_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          fixture_id?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["league_match_event_kind"]
+          minute?: number | null
+          note?: string | null
+          team_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_match_events_fixture_id_fkey"
+            columns: ["fixture_id"]
+            isOneToOne: false
+            referencedRelation: "league_fixtures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "league_match_events_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "league_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      league_mvp_votes: {
+        Row: {
+          candidate_user_id: string
+          created_at: string
+          fixture_id: string
+          id: string
+          updated_at: string
+          voter_id: string
+        }
+        Insert: {
+          candidate_user_id: string
+          created_at?: string
+          fixture_id: string
+          id?: string
+          updated_at?: string
+          voter_id: string
+        }
+        Update: {
+          candidate_user_id?: string
+          created_at?: string
+          fixture_id?: string
+          id?: string
+          updated_at?: string
+          voter_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_mvp_votes_fixture_id_fkey"
+            columns: ["fixture_id"]
+            isOneToOne: false
+            referencedRelation: "league_fixtures"
             referencedColumns: ["id"]
           },
         ]
@@ -3237,6 +3573,44 @@ export type Database = {
           },
         ]
       }
+      league_team_players: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          id: string
+          position: string | null
+          shirt_number: number | null
+          team_id: string
+          user_id: string
+        }
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          id?: string
+          position?: string | null
+          shirt_number?: number | null
+          team_id: string
+          user_id: string
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          id?: string
+          position?: string | null
+          shirt_number?: number | null
+          team_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "league_team_players_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "league_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       league_teams: {
         Row: {
           amount_cents: number
@@ -3322,6 +3696,7 @@ export type Database = {
           name: string
           organizer_id: string
           organizer_user_id: string | null
+          play_format: string | null
           region: string | null
           review_note: string | null
           review_status: Database["public"]["Enums"]["competition_review_status"]
@@ -3345,6 +3720,7 @@ export type Database = {
           name: string
           organizer_id: string
           organizer_user_id?: string | null
+          play_format?: string | null
           region?: string | null
           review_note?: string | null
           review_status?: Database["public"]["Enums"]["competition_review_status"]
@@ -3368,6 +3744,7 @@ export type Database = {
           name?: string
           organizer_id?: string
           organizer_user_id?: string | null
+          play_format?: string | null
           region?: string | null
           review_note?: string | null
           review_status?: Database["public"]["Enums"]["competition_review_status"]
@@ -4003,10 +4380,13 @@ export type Database = {
         Row: {
           barakah_contribution_cents: number
           bundle_discount_cents: number
+          carrier: string | null
           commission_cents: number | null
           commission_rate_bps_snapshot: number | null
           created_at: string
           currency: string
+          discount_code_id: string | null
+          discount_released: boolean
           guest_email: string | null
           guest_expires_at: string | null
           guest_token: string | null
@@ -4019,6 +4399,7 @@ export type Database = {
           net_to_organizer_cents: number | null
           notes: string | null
           organizer_user_id: string | null
+          payment_mode: string | null
           refund_of_order_id: string | null
           reservation_expires_at: string | null
           reservation_released: boolean
@@ -4038,9 +4419,11 @@ export type Database = {
           signup_discount_cents: number
           signup_discount_pct: number | null
           status: Database["public"]["Enums"]["order_status"]
+          stock_restored: boolean
           subtotal_cents: number
           total_cents: number
           tracking_number: string | null
+          tracking_url: string | null
           updated_at: string
           user_id: string | null
           volume_discount_cents: number
@@ -4048,10 +4431,13 @@ export type Database = {
         Insert: {
           barakah_contribution_cents?: number
           bundle_discount_cents?: number
+          carrier?: string | null
           commission_cents?: number | null
           commission_rate_bps_snapshot?: number | null
           created_at?: string
           currency?: string
+          discount_code_id?: string | null
+          discount_released?: boolean
           guest_email?: string | null
           guest_expires_at?: string | null
           guest_token?: string | null
@@ -4064,6 +4450,7 @@ export type Database = {
           net_to_organizer_cents?: number | null
           notes?: string | null
           organizer_user_id?: string | null
+          payment_mode?: string | null
           refund_of_order_id?: string | null
           reservation_expires_at?: string | null
           reservation_released?: boolean
@@ -4083,9 +4470,11 @@ export type Database = {
           signup_discount_cents?: number
           signup_discount_pct?: number | null
           status?: Database["public"]["Enums"]["order_status"]
+          stock_restored?: boolean
           subtotal_cents?: number
           total_cents?: number
           tracking_number?: string | null
+          tracking_url?: string | null
           updated_at?: string
           user_id?: string | null
           volume_discount_cents?: number
@@ -4093,10 +4482,13 @@ export type Database = {
         Update: {
           barakah_contribution_cents?: number
           bundle_discount_cents?: number
+          carrier?: string | null
           commission_cents?: number | null
           commission_rate_bps_snapshot?: number | null
           created_at?: string
           currency?: string
+          discount_code_id?: string | null
+          discount_released?: boolean
           guest_email?: string | null
           guest_expires_at?: string | null
           guest_token?: string | null
@@ -4109,6 +4501,7 @@ export type Database = {
           net_to_organizer_cents?: number | null
           notes?: string | null
           organizer_user_id?: string | null
+          payment_mode?: string | null
           refund_of_order_id?: string | null
           reservation_expires_at?: string | null
           reservation_released?: boolean
@@ -4128,9 +4521,11 @@ export type Database = {
           signup_discount_cents?: number
           signup_discount_pct?: number | null
           status?: Database["public"]["Enums"]["order_status"]
+          stock_restored?: boolean
           subtotal_cents?: number
           total_cents?: number
           tracking_number?: string | null
+          tracking_url?: string | null
           updated_at?: string
           user_id?: string | null
           volume_discount_cents?: number
@@ -7501,6 +7896,35 @@ export type Database = {
           },
         ]
       }
+      session_participant_sides: {
+        Row: {
+          assigned_at: string
+          session_id: string
+          side: string
+          user_id: string
+        }
+        Insert: {
+          assigned_at?: string
+          session_id: string
+          side?: string
+          user_id: string
+        }
+        Update: {
+          assigned_at?: string
+          session_id?: string
+          side?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_participant_sides_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       session_participants: {
         Row: {
           attended_at: string | null
@@ -7512,6 +7936,7 @@ export type Database = {
           moderated_by: string | null
           moderation_reason: string | null
           moderation_status: string
+          position: string | null
           reconfirmed_at: string | null
           reference_id: string | null
           rsvp_at: string | null
@@ -7533,6 +7958,7 @@ export type Database = {
           moderated_by?: string | null
           moderation_reason?: string | null
           moderation_status?: string
+          position?: string | null
           reconfirmed_at?: string | null
           reference_id?: string | null
           rsvp_at?: string | null
@@ -7554,6 +7980,7 @@ export type Database = {
           moderated_by?: string | null
           moderation_reason?: string | null
           moderation_status?: string
+          position?: string | null
           reconfirmed_at?: string | null
           reference_id?: string | null
           rsvp_at?: string | null
@@ -7986,6 +8413,7 @@ export type Database = {
           access: string
           ai_calls_enabled: boolean
           auto_release_unconfirmed: boolean
+          away_club_id: string | null
           capacity: number
           chat_archived_at: string | null
           chat_ended_summary: Json | null
@@ -8006,6 +8434,7 @@ export type Database = {
           game_template: string | null
           gender: string | null
           golden_source: string | null
+          home_club_id: string | null
           host_id: string
           id: string
           include_host: boolean
@@ -8046,6 +8475,7 @@ export type Database = {
           access?: string
           ai_calls_enabled?: boolean
           auto_release_unconfirmed?: boolean
+          away_club_id?: string | null
           capacity?: number
           chat_archived_at?: string | null
           chat_ended_summary?: Json | null
@@ -8066,6 +8496,7 @@ export type Database = {
           game_template?: string | null
           gender?: string | null
           golden_source?: string | null
+          home_club_id?: string | null
           host_id: string
           id?: string
           include_host?: boolean
@@ -8106,6 +8537,7 @@ export type Database = {
           access?: string
           ai_calls_enabled?: boolean
           auto_release_unconfirmed?: boolean
+          away_club_id?: string | null
           capacity?: number
           chat_archived_at?: string | null
           chat_ended_summary?: Json | null
@@ -8126,6 +8558,7 @@ export type Database = {
           game_template?: string | null
           gender?: string | null
           golden_source?: string | null
+          home_club_id?: string | null
           host_id?: string
           id?: string
           include_host?: boolean
@@ -8164,6 +8597,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "sessions_away_club_id_fkey"
+            columns: ["away_club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "sessions_club_id_fkey"
             columns: ["club_id"]
             isOneToOne: false
@@ -8175,6 +8615,13 @@ export type Database = {
             columns: ["flex_match_id"]
             isOneToOne: false
             referencedRelation: "flex_matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sessions_home_club_id_fkey"
+            columns: ["home_club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
             referencedColumns: ["id"]
           },
           {
@@ -10750,7 +11197,19 @@ export type Database = {
         }
         Returns: Json
       }
+      approve_club_join_request: {
+        Args: { _request_id: string }
+        Returns: undefined
+      }
       arena_finalize_atomic: { Args: { _session_id: string }; Returns: Json }
+      assert_club_fixture: {
+        Args: { _away_club_id: string; _home_club_id: string }
+        Returns: undefined
+      }
+      assign_club_side: {
+        Args: { _session_id: string; _user_id: string }
+        Returns: string
+      }
       audit_zero_policy_tables: {
         Args: never
         Returns: {
@@ -10859,6 +11318,18 @@ export type Database = {
         }
       }
       close_session_poll: { Args: { _poll_id: string }; Returns: undefined }
+      confirm_flex_match_result: {
+        Args: {
+          p_confirm: boolean
+          p_dispute_note?: string
+          p_result_id: string
+        }
+        Returns: Json
+      }
+      confirm_league_match_sheet: {
+        Args: { _fixture_id: string }
+        Returns: Database["public"]["Enums"]["league_sheet_status"]
+      }
       create_notification: {
         Args: {
           _body?: string
@@ -10917,6 +11388,7 @@ export type Database = {
           access: string
           ai_calls_enabled: boolean
           auto_release_unconfirmed: boolean
+          away_club_id: string | null
           capacity: number
           chat_archived_at: string | null
           chat_ended_summary: Json | null
@@ -10937,6 +11409,7 @@ export type Database = {
           game_template: string | null
           gender: string | null
           golden_source: string | null
+          home_club_id: string | null
           host_id: string
           id: string
           include_host: boolean
@@ -11007,6 +11480,10 @@ export type Database = {
           privilege_type: string
           table_name: string
         }[]
+      }
+      dispute_league_match_sheet: {
+        Args: { _fixture_id: string; _note: string }
+        Returns: undefined
       }
       email_queue_dispatch: { Args: never; Returns: undefined }
       enqueue_email: {
@@ -11086,6 +11563,25 @@ export type Database = {
         Returns: {
           phone: string
           phone_verified_at: string
+        }[]
+      }
+      get_nearby_venues_with_sessions: {
+        Args: { p_lat: number; p_lng: number; p_radius_km?: number }
+        Returns: {
+          address: string
+          city: string
+          distance_km: number
+          image_url: string
+          indoor: boolean
+          lat: number
+          lng: number
+          name: string
+          next_session_at: string
+          popularity_score: number
+          sessions: Json
+          slug: string
+          upcoming_session_count: number
+          venue_id: string
         }[]
       }
       get_or_create_dm_thread: { Args: { other_user: string }; Returns: string }
@@ -11212,6 +11708,14 @@ export type Database = {
         Args: { _season_id: string; _uid: string }
         Returns: boolean
       }
+      is_league_team_captain: {
+        Args: { _team_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_league_team_organizer: {
+        Args: { _team_id: string; _user_id: string }
+        Returns: boolean
+      }
       is_organizer_payout_ready: {
         Args: { _user_id: string }
         Returns: boolean
@@ -11244,6 +11748,7 @@ export type Database = {
         Args: { _session_id: string }
         Returns: Database["public"]["Enums"]["participant_status"]
       }
+      league_squad_lock_window: { Args: never; Returns: string }
       list_public_league_teams: {
         Args: { _season_id?: string; _team_ids?: string[] }
         Returns: {
@@ -11259,6 +11764,10 @@ export type Database = {
           season_id: string
           status: string
         }[]
+      }
+      lock_league_fixture_squad: {
+        Args: { _fixture_id: string; _team_id: string }
+        Returns: string
       }
       log_mvp_suggestion_view: {
         Args: { _candidate_ids: string[]; _session_id: string }
@@ -11328,6 +11837,10 @@ export type Database = {
       process_membership_grace: { Args: never; Returns: number }
       process_scheduled_store_publishes: { Args: never; Returns: undefined }
       process_session_chat_archives: { Args: never; Returns: Json }
+      promote_next_waitlist_player: {
+        Args: { p_session_id: string }
+        Returns: string
+      }
       prune_client_error_occurrences: { Args: never; Returns: number }
       prune_personal_motivation_errors: { Args: never; Returns: undefined }
       purge_expired_albums: { Args: never; Returns: number }
@@ -11363,6 +11876,7 @@ export type Database = {
         }[]
       }
       record_share_referral: { Args: { _token: string }; Returns: Json }
+      redeem_discount_code: { Args: { _code_id: string }; Returns: boolean }
       redeem_session_invite: { Args: { _token: string }; Returns: string }
       refresh_achievement_rarity: { Args: never; Returns: undefined }
       refresh_leaderboards: { Args: never; Returns: undefined }
@@ -11377,6 +11891,7 @@ export type Database = {
       refresh_venue_signals:
         | { Args: never; Returns: number }
         | { Args: { _triggered_by?: string }; Returns: number }
+      release_discount_code: { Args: { _code_id: string }; Returns: undefined }
       release_expired_reservations: { Args: never; Returns: undefined }
       report_client_error: {
         Args: {
@@ -11405,7 +11920,12 @@ export type Database = {
         }
         Returns: string
       }
+      request_league_fixture_postponement: {
+        Args: { _fixture_id: string; _reason: string }
+        Returns: undefined
+      }
       reserve_order_stock: { Args: { _order_id: string }; Returns: undefined }
+      restock_order_items: { Args: { _order_id: string }; Returns: number }
       restore_album: { Args: { _album_id: string }; Returns: undefined }
       revoke_session_mvp: { Args: { _award_id: string }; Returns: boolean }
       rollback_store_version: { Args: { _version_id: string }; Returns: Json }
@@ -11545,9 +12065,22 @@ export type Database = {
       club_role: "owner" | "admin" | "member"
       competition_review_status: "pending_review" | "approved" | "rejected"
       discount_kind: "percent" | "amount" | "xp_redeem" | "free_shipping"
+      flex_deuce_format: "itf_standard" | "three_point" | "sudden_death"
       friendship_status: "pending" | "accepted" | "blocked"
       league_fixture_status: "scheduled" | "played" | "postponed" | "void"
+      league_match_event_kind:
+        | "goal"
+        | "own_goal"
+        | "assist"
+        | "yellow"
+        | "red"
+        | "substitution"
       league_season_status: "draft" | "open" | "active" | "completed"
+      league_sheet_status:
+        | "draft"
+        | "pending_confirm"
+        | "confirmed"
+        | "disputed"
       league_status: "draft" | "open" | "active" | "completed"
       league_team_status: "pending_payment" | "confirmed" | "withdrawn"
       membership_provider: "hitpay" | "manual"
@@ -11678,6 +12211,7 @@ export type Database = {
         | "golden_session"
         | "boost_bonus"
         | "golden_tier_bonus"
+        | "flex_honours"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -11836,9 +12370,24 @@ export const Constants = {
       club_role: ["owner", "admin", "member"],
       competition_review_status: ["pending_review", "approved", "rejected"],
       discount_kind: ["percent", "amount", "xp_redeem", "free_shipping"],
+      flex_deuce_format: ["itf_standard", "three_point", "sudden_death"],
       friendship_status: ["pending", "accepted", "blocked"],
       league_fixture_status: ["scheduled", "played", "postponed", "void"],
+      league_match_event_kind: [
+        "goal",
+        "own_goal",
+        "assist",
+        "yellow",
+        "red",
+        "substitution",
+      ],
       league_season_status: ["draft", "open", "active", "completed"],
+      league_sheet_status: [
+        "draft",
+        "pending_confirm",
+        "confirmed",
+        "disputed",
+      ],
       league_status: ["draft", "open", "active", "completed"],
       league_team_status: ["pending_payment", "confirmed", "withdrawn"],
       membership_provider: ["hitpay", "manual"],
@@ -11979,6 +12528,7 @@ export const Constants = {
         "golden_session",
         "boost_bonus",
         "golden_tier_bonus",
+        "flex_honours",
       ],
     },
   },

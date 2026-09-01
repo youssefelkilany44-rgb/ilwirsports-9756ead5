@@ -129,7 +129,7 @@ function ForgotPage() {
             </div>
             <p className="mt-1">
               Our sender domain{" "}
-              <span className="font-mono text-sky-100">system.ilwirsports.app</span> may still be
+              <span className="font-mono text-sky-100">updates.ilwirsports.app</span> may still be
               completing DNS verification (this can take up to 72 hours after first setup). If you
               don't see the email within 10 minutes, check spam, then try again in an hour. We retry
               sends automatically.

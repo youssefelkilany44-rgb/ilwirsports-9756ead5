@@ -1,38 +1,22 @@
 /**
  * Server-side transactional email dispatcher.
  *
- * Used by server functions, cron hooks, and the central notify pipeline to
- * enqueue ILWIR transactional emails WITHOUT going through the HTTP
- * /lovable/email/transactional/send route (which requires a user JWT).
+ * Sends ILWIR transactional emails synchronously through Lovable's managed
+ * email API (see `@/lib/email-templates/send-email`). Delivery, retries,
+ * rate limits, suppression, and unsubscribe are handled by Lovable.
  *
- * Pipeline:
- *   1. Suppression check (suppressed_emails)
- *   2. Get/create unsubscribe token (one per email)
- *   3. Render template + subject
- *   4. Enqueue to transactional_emails pgmq via enqueue_email RPC
+ * This wrapper keeps ILWIR-specific behavior:
+ *   1. Routing guard (auth-category templates must not go out here)
+ *   2. Product URL guard (+ email_send_blocks audit row)
+ *   3. email_send_log audit rows (sent / suppressed / failed)
  *
  * Server-only — never import from client code.
  */
-import * as React from "react";
-import { render } from "@react-email/components";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { sendTemplateEmail } from "@/lib/email-templates/send-email";
 import { TEMPLATES } from "@/lib/email-templates/registry";
-import { MAIL_DOMAIN, assertRouting, fromAddressFor, categoryFor } from "@/lib/email/router";
+import { assertRouting, fromAddressFor, categoryFor } from "@/lib/email/router";
 import { isValidProductUrl } from "@/lib/product-urls";
-
-const SITE_NAME = "ILWIR";
-// Single-domain policy: ALL email (auth + transactional) is sent from
-// mail.ilwirsports.app via Lovable Emails. See src/lib/email/router.ts.
-const SENDER_DOMAIN = MAIL_DOMAIN;
-const FROM_DOMAIN = MAIL_DOMAIN;
-
-function generateToken(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
 
 function redactEmail(email?: string | null) {
   if (!email) return "***";
@@ -48,6 +32,23 @@ export interface SendServerEmailArgs {
   recipientEmail: string;
   templateData?: Record<string, any>;
   idempotencyKey?: string;
+}
+
+async function logSend(row: {
+  message_id: string | null;
+  template_name: string;
+  recipient_email: string;
+  status: "sent" | "suppressed" | "failed";
+  error_message?: string;
+}) {
+  const { error } = await supabaseAdmin.from("email_send_log").insert(row);
+  if (error) {
+    console.error("[email] failed to write email_send_log", {
+      status: row.status,
+      code: error.code,
+      message: error.message,
+    });
+  }
 }
 
 export async function sendTransactionalEmailServer(args: SendServerEmailArgs): Promise<SendResult> {
@@ -71,7 +72,6 @@ export async function sendTransactionalEmailServer(args: SendServerEmailArgs): P
       typeof providedProductUrl === "string"
         ? providedProductUrl
         : JSON.stringify(providedProductUrl);
-    // Structured log — greppable, single-line JSON.
     console.error(
       JSON.stringify({
         evt: "email.block",
@@ -81,7 +81,6 @@ export async function sendTransactionalEmailServer(args: SendServerEmailArgs): P
         offending_value: offending,
       }),
     );
-    // Persist to admin-visible list.
     try {
       await supabaseAdmin.from("email_send_blocks").insert({
         template_name: args.templateName,
@@ -102,108 +101,49 @@ export async function sendTransactionalEmailServer(args: SendServerEmailArgs): P
   const recipient = (template.to || args.recipientEmail)?.trim();
   if (!recipient) return { sent: false, reason: "missing_recipient" };
 
-  const normalized = recipient.toLowerCase();
   const messageId =
     typeof crypto.randomUUID === "function"
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const idempotencyKey = args.idempotencyKey ?? messageId;
 
-  // 1. Suppression
-  const { data: suppressed, error: supErr } = await supabaseAdmin
-    .from("suppressed_emails")
-    .select("id")
-    .eq("email", normalized)
-    .maybeSingle();
-  if (supErr) {
-    console.error("[email] suppression check failed", supErr);
-    return { sent: false, reason: "suppression_check_failed" };
-  }
-  if (suppressed) {
-    await supabaseAdmin.from("email_send_log").insert({
+  try {
+    const result = await sendTemplateEmail(args.templateName, recipient, {
+      templateData: args.templateData ?? {},
+      idempotencyKey,
+    });
+
+    if (!result.sent) {
+      await logSend({
+        message_id: messageId,
+        template_name: args.templateName,
+        recipient_email: recipient,
+        status: "suppressed",
+      });
+      return { sent: false, reason: "suppressed" };
+    }
+
+    await logSend({
       message_id: messageId,
       template_name: args.templateName,
       recipient_email: recipient,
-      status: "suppressed",
+      status: "sent",
     });
-    return { sent: false, reason: "suppressed" };
-  }
-
-  // 2. Token (reuse existing unused)
-  let unsubscribeToken: string;
-  const { data: existing } = await supabaseAdmin
-    .from("email_unsubscribe_tokens")
-    .select("token, used_at")
-    .eq("email", normalized)
-    .maybeSingle();
-  if (existing && !existing.used_at) {
-    unsubscribeToken = existing.token;
-  } else if (!existing) {
-    unsubscribeToken = generateToken();
-    await supabaseAdmin
-      .from("email_unsubscribe_tokens")
-      .upsert(
-        { token: unsubscribeToken, email: normalized },
-        { onConflict: "email", ignoreDuplicates: true },
-      );
-    const { data: stored } = await supabaseAdmin
-      .from("email_unsubscribe_tokens")
-      .select("token")
-      .eq("email", normalized)
-      .maybeSingle();
-    if (!stored) return { sent: false, reason: "token_storage_failed" };
-    unsubscribeToken = stored.token;
-  } else {
-    return { sent: false, reason: "token_used_no_suppression" };
-  }
-
-  // 3. Render
-  const element = React.createElement(template.component as any, args.templateData ?? {});
-  const html = await render(element);
-  const text = await render(element, { plainText: true });
-  const subject =
-    typeof template.subject === "function"
-      ? template.subject(args.templateData ?? {})
-      : template.subject;
-
-  // 4. Enqueue
-  await supabaseAdmin.from("email_send_log").insert({
-    message_id: messageId,
-    template_name: args.templateName,
-    recipient_email: recipient,
-    status: "pending",
-  });
-
-  const { error: enqErr } = await supabaseAdmin.rpc("enqueue_email", {
-    queue_name: "transactional_emails",
-    payload: {
-      message_id: messageId,
-      to: recipient,
-      from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
-      sender_domain: SENDER_DOMAIN,
-      subject,
-      html,
-      text,
-      purpose: "transactional",
-      label: args.templateName,
-      idempotency_key: idempotencyKey,
-      unsubscribe_token: unsubscribeToken,
-      queued_at: new Date().toISOString(),
-    },
-  });
-  if (enqErr) {
-    console.error("[email] enqueue failed", {
+    return { sent: true, messageId };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    console.error("[email] send failed", {
       recipient: redactEmail(recipient),
-      err: enqErr.message,
+      template: args.templateName,
+      err: message,
     });
-    await supabaseAdmin.from("email_send_log").insert({
+    await logSend({
       message_id: messageId,
       template_name: args.templateName,
       recipient_email: recipient,
       status: "failed",
-      error_message: enqErr.message,
+      error_message: message.slice(0, 1000),
     });
-    return { sent: false, reason: `enqueue_failed:${enqErr.message}` };
+    return { sent: false, reason: `send_failed:${message}` };
   }
-  return { sent: true, messageId };
 }
