@@ -50,14 +50,37 @@ DECLARE _bad int;
 BEGIN
   -- A mirror column is new, so nothing can be invalid yet — but if this file
   -- is ever re-run after a partial manual edit, name what is in the way.
-  SELECT count(*) INTO _bad
-    FROM public.flex_players
-   WHERE representation_status IS NOT NULL
-     AND representation_status NOT IN
-       ('requested','club_approved','organizer_approved','active','frozen');
-  IF _bad > 0 THEN
-    RAISE EXCEPTION
-      '% flex_player(s) carry a representation_status outside the state machine. Resolve them before re-running the constraint backfill.', _bad;
+  --
+  -- ORDERING FIX (2026-09-02): this block previously queried
+  -- flex_players.representation_status unconditionally, but that column is only
+  -- created ~40 lines below in section 3 of this same file. On a first run the
+  -- guard therefore aborted the whole migration with
+  --   ERROR 42703: column "representation_status" does not exist
+  -- before creating the enum, the table, or the column — so nothing was applied.
+  -- It could only ever pass on a database where this file had already partly
+  -- run. Confirmed against production 2026-09-02.
+  --
+  -- The check only has meaning on a re-run, which is exactly when the column
+  -- exists, so it is now gated on that. Dynamic SQL keeps the column reference
+  -- from being planned on the first-run path where it is still absent.
+  IF EXISTS (
+    SELECT 1
+      FROM information_schema.columns
+     WHERE table_schema = 'public'
+       AND table_name   = 'flex_players'
+       AND column_name  = 'representation_status'
+  ) THEN
+    EXECUTE $q$
+      SELECT count(*)
+        FROM public.flex_players
+       WHERE representation_status IS NOT NULL
+         AND representation_status::text NOT IN
+           ('requested','club_approved','organizer_approved','active','frozen')
+    $q$ INTO _bad;
+    IF _bad > 0 THEN
+      RAISE EXCEPTION
+        '% flex_player(s) carry a representation_status outside the state machine. Resolve them before re-running the constraint backfill.', _bad;
+    END IF;
   END IF;
 END $$;
 
