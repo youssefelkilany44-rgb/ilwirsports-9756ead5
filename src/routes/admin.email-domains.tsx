@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { getMailDomainStats } from "@/lib/email/dual-domain-health.functions";
+import { MAIL_DOMAIN } from "@/lib/email/router";
 
 export const Route = createFileRoute("/admin/email-domains")({
   head: () => ({
@@ -60,7 +61,7 @@ function EmailDomainsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Email Health</h1>
           <p className="text-sm text-slate-400">
-            All email (auth + app) on <code className="text-slate-300">mail.ilwirsports.app</code>{" "}
+            All email (auth + app) on <code className="text-slate-300">{MAIL_DOMAIN}</code>{" "}
             via Lovable Emails.
           </p>
         </div>
@@ -82,7 +83,7 @@ function EmailDomainsPage() {
       <section className="rounded-2xl border border-slate-800 bg-slate-950/60 p-5">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-semibold">mail.ilwirsports.app</h2>
+            <h2 className="text-lg font-semibold">{MAIL_DOMAIN}</h2>
             <p className="text-xs text-slate-500">
               Single verified sender for signup, OTP, password reset, magic links, invites,
               sessions, orders, payments, summaries, and announcements.

@@ -2,13 +2,15 @@
  * Scheduled season close automated hook.
  *
  * Invoked by pg_cron / Supabase scheduled worker.
- * Authenticated via Bearer <cron_secret> or service role.
+ * Authenticated via Bearer <cron_secret> from Supabase vault, verified by
+ * requireCronAuth (constant-time). No env var is involved.
  * Queries active league seasons where end_date <= NOW(), checks readiness,
  * and executes or flags automated close.
  */
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { executeSeasonCloseWorkflow } from "@/lib/leagues/season-close";
+import { requireCronAuth } from "@/lib/cron-auth.server";
 
 export async function handleSeasonCloseScheduler(req: Request): Promise<Response> {
   if (req.method !== "POST") {
@@ -18,16 +20,13 @@ export async function handleSeasonCloseScheduler(req: Request): Promise<Response
     });
   }
 
-  const authHeader = req.headers.get("Authorization") || "";
-  const token = authHeader.replace(/^Bearer\s+/i, "");
-
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret || token !== cronSecret) {
-    return new Response(JSON.stringify({ error: "Unauthorized cron caller" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
+  // Canonical cron auth: the same vault-backed secret pg_cron sends, compared in
+  // constant time. This route previously read the secret from a process env var and
+  // compared it with !==, which (a) split the secret across env and vault so the two
+  // could silently disagree, and (b) leaked timing. Every other /api/public/hooks/*
+  // route already uses requireCronAuth; this one was the outlier.
+  const unauthorized = await requireCronAuth(req);
+  if (unauthorized) return unauthorized;
 
   const sb = supabaseAdmin;
   const now = new Date().toISOString();

@@ -407,3 +407,41 @@ files, so the `git add -A` violation from `5adb10aa3` did not recur.
 - [ ] C4 [MEDIUM] T164 is still open and its test is a string match, not a behaviour test. `src/test/honours-idempotency.test.ts` is 12 lines asserting the migration *file text* contains a constraint; it does not exercise a duplicate award at runtime and does not touch the "carry match/result/actor metadata" half of the task. The unticked box is correct — the `SUPPORT_READY` handoff claiming this task complete was not
 - [ ] C5 [MEDIUM] Four migrations arrived unreviewed and unapplied: `20260904030400_league_standings_snapshot.sql`, `20260904030500_clubs_verified_and_audit.sql`, `20260904030600_team_identity_and_registrations.sql`, `20260904030700_club_honours.sql`. Each needs a stated purpose, a rollback note and a post-apply verification query before the owner runs it
 - [ ] C6 [LOW] `a35f43931`'s commit message contains literal `\n` two-character sequences instead of newlines, from passing a JS string through `JSON.stringify` into `git commit -m`. Cosmetic, but it makes the log unreadable
+
+- [ ] D09 [HIGH] The 11-step club creation wizard contains **no file input at all** — `document.querySelectorAll('input[type=file]').length` is 0 across the flow. There is no logo upload, no crest upload, no cover/banner upload, and therefore no crop, preview, remove or fallback state to review. Every club is created without visual identity, which is what produces the initials-only club pages in D06
+
+### Phase C resolution — coordinator, 2026-09-02
+
+- **C1 RESOLVED.** `src/routes/admin.email-domains.tsx` and
+  `src/lib/email/dual-domain-health.functions.ts` no longer hardcode a domain;
+  the panel renders `{MAIL_DOMAIN}` from `src/lib/email/router.ts`, so the Email
+  Health screen can never again disagree with what the app actually sends.
+- **C2 RESOLVED, and it was worse than reported.** The `COALESCE(..., '')` is gone;
+  the migration now refuses to schedule unless `pg_cron`, `pg_net` and the vault
+  secret all exist, and says why. Separately, `season-close-scheduler.ts` was the
+  only `/api/public/hooks/*` route reading its secret from a process env var and
+  comparing with `!==` — it now uses `requireCronAuth`, the same vault-backed,
+  constant-time gate every other hook already used. There is no env var left to
+  keep in sync. Wiring that up exposed a third defect: `loadCronSecret` let the
+  admin-client constructor throw, so a **misconfigured server answered an
+  unauthenticated caller with a 500 instead of a 401**. It now fails closed.
+- **C3 BLOCKED ON OWNER — deliberately not changed.** `privacy@`, `legal@` and the
+  support `mailto:` still point at `mail.ilwirsports.app`. These are *inbound*
+  addresses, and whether `updates.ilwirsports.app` accepts inbound mail is not
+  something to guess: repointing them could silently kill the legal, privacy and
+  support contact paths instead of fixing them. Owner must confirm first.
+- **C4 UNCHANGED.** 004/T164 remains open and correctly unticked.
+- **C5 RESOLVED, and it caught a second invented-identifier defect.** All four new
+  migrations now carry PURPOSE, ROLLBACK and VERIFY headers. While adding them I
+  found that `20260904030400`, `20260904030600` and `20260904030700` all reference
+  `public.seasons` — **which does not exist.** The real table is
+  `public.league_seasons`; confirmed against the generated types (350 tables
+  parsed, with `clubs`, `profiles` and `league_seasons` present as controls) and
+  against every call site in `src/`. All three would have failed with 42P01 in the
+  SQL editor, exactly as the honours backfill failed with 42703. Fixed.
+- **NEW GUARD.** `src/test/migration-fk-targets-exist.test.ts` fails on any
+  `REFERENCES public.<table>` that neither exists live nor is created by the
+  migration set. This bug class has now shipped twice and both times the owner
+  found it by hand; it should not reach the SQL editor a third time.
+- **Backfill file corrected.** `20260904030100` now uses `ref_type`/`ref_id` and
+  matches the statement the owner actually ran.

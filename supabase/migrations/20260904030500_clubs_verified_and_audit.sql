@@ -1,5 +1,8 @@
 -- Migration N7: Club Verified Column & Verification Audit Trail
 -- Tasks: 004/T120
+-- PURPOSE:  clubs.verified flag (N7) + club_verification_audit trail.
+-- ROLLBACK: ALTER TABLE public.clubs DROP COLUMN IF EXISTS verified; DROP TABLE IF EXISTS public.club_verification_audit;
+-- VERIFY:   SELECT to_regclass('public.club_verification_audit');
 
 ALTER TABLE public.clubs ADD COLUMN IF NOT EXISTS verified boolean NOT NULL DEFAULT false;
 

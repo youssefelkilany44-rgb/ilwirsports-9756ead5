@@ -377,3 +377,33 @@ Existing tasks were not modified, renumbered or reordered.
 - [ ] T165 Report the outcome of the 10 migrations still marked PENDING in `APPLY-ORDER-VERIFIED.md` (missing) per plan: owner-gated application — five were authored in this pass (`20260904020000`, `20260904030000`, `20260904030100`, `20260904030200`, `20260904030300`). Until the owner applies them, the season-close scheduler, the honours ledger and co-host authority are code without a schema
 - [x] T166 Re-run the failing-node count from `T033-contrast-proposal.md` after T158 (partial) per FR-155 — the proposal observed 15 failing nodes with a 2.13:1 floor. Re-measure on the live obsidian ground and record the new floor, so the requirement closes on a number rather than an assertion
 
+
+---
+
+## Phase D: Browser annotations — signed-in QA session, production `214030eef`
+
+**Appended 2026-09-02, append-only.** Captured in a real authenticated Chrome
+session against `https://ilwirsports.app`, measured with `getBoundingClientRect`
+and DOM queries rather than screenshots. Production is running `214030eef`, so
+these describe what users see **today** — none of the feature-branch work is live.
+
+**Verified correct — do not "fix" these:**
+- `/clubs/new` resumes at `STEP 2 OF 11` with a saved draft and shows no `NaN`.
+  The first-visit and resume paths are both correct; the T202–T207 chain is closed.
+- Public club pages carry a self-referential `canonical` and matching `og:url`,
+  and a factual per-club description. The thin-hub SEO work is live and holding.
+- No horizontal overflow at 1920px on `/clubs`, the club detail page, or a public
+  club page. No fake "Live" badges anywhere I looked. Back control reads
+  `← Clubs` and points at `/clubs` — a logical parent, not `history.back()`.
+- An early reading showed `/club/<slug>` redirecting to `/clubs`; re-measured with
+  a settle, it renders correctly. That was a hydration race in my own probe, not a
+  defect. Do not open a bug for it.
+
+- [ ] D01 [HIGH] Heading hierarchy on the owner club page skips and then reverses: the document order is `h1, h3, h3, h3, h3, h2`. `Upcoming sessions`, `Announcements`, `Crew & Leadership` and `Club rankings & standings` are `h3` with no intervening `h2`, and `Explore the network` then drops back to `h2`. Screen-reader users get a broken outline and the page reads as if the sections belong to a missing parent
+- [ ] D02 [HIGH] `Run tournament`, `Launch league` and `Enter a team` each render **twice** on the owner club page. Duplicated primary actions make it unclear which one is authoritative and double the surface for a mis-click on an irreversible competition action
+- [ ] D03 [MEDIUM] The club section switcher (`Overview · Crew · Sessions · Competitions · Rankings · Announcements · About`) has no tab semantics — `document.querySelectorAll('[role=tab]')` returns zero. Keyboard and screen-reader users cannot move through it as a tablist
+- [ ] D04 [MEDIUM] Club actions are a flat run of 14+ controls with no Explore / Organize / Manage grouping, so a visitor, a member and an owner all read the same undifferentiated list
+- [ ] D05 [MEDIUM] A signed-in user who hard-navigates to a gated route (shared link, refresh, new tab) is bounced to `/login?redirect=…`, shown the sign-in screen for roughly five seconds, then returned. The optimistic guard in `src/routes/_tabs.tsx:28` redirects before `authBoot` resolves. It self-corrects, but every shared in-app link shows a signed-in member a sign-in page first
+- [ ] D06 [MEDIUM] The public club page renders **zero** `<img>` elements; club identity is a two-letter initials block. There is no crest, no logo and no cover image on the surface that search results and shared links land on
+- [ ] D07 [LOW] The public club meta description reads "1 members" — no singular form. This is the text Google shows, and single-member clubs are the common case across the generated hubs
+- [ ] D08 [LOW] `Explore the network` renders as an `h2` twice on the same public club page

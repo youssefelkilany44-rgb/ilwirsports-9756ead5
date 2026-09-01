@@ -1,9 +1,15 @@
 -- Migration N4 & N5: Immutable League Standings Snapshot & Restrict Standings Recompute Execution
 -- Tasks: 004/T064, 004/T065
+-- PURPOSE:  Immutable league standings snapshot (N4) + narrowed EXECUTE on recompute (N5).
+-- SCHEMA NOTE: the seasons table is public.league_seasons (created in
+--   20260617211958). An earlier revision of this file referenced a bare
+--   public.seasons, which does not exist and would have failed with 42P01.
+-- ROLLBACK: DROP TABLE IF EXISTS public.league_standings_snapshot;
+-- VERIFY:   SELECT to_regclass('public.league_standings_snapshot');
 
 CREATE TABLE IF NOT EXISTS public.league_standings_snapshot (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  season_id UUID NOT NULL REFERENCES public.seasons(id) ON DELETE CASCADE,
+  season_id UUID NOT NULL REFERENCES public.league_seasons(id) ON DELETE CASCADE,
   taken_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   reason TEXT NOT NULL,
   rows JSONB NOT NULL DEFAULT '[]'::jsonb,

@@ -1,8 +1,12 @@
 /**
  * Email health checks for the Admin Email Health dashboard.
  *
- * ILWIR uses a single verified sender domain (mail.ilwirsports.app) for
- * BOTH auth and transactional email via Lovable Emails. This module reads
+ * ILWIR uses a single verified sender domain for
+ * BOTH auth and transactional email via Lovable Emails. The domain itself is
+ * defined once, as MAIL_DOMAIN in src/lib/email/router.ts — do not restate it
+ * here. A hardcoded copy went stale when the domain moved and left this module,
+ * and the Admin Email Health panel it feeds, naming the wrong domain during a
+ * live delivery outage. This module reads
  * delivery stats out of `email_send_log` and the suppression list.
  *
  * The legacy dual-domain helpers (Resend / auth.ilwirsports.app) have been

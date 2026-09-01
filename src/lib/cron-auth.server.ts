@@ -17,10 +17,19 @@ const TTL_MS = 60_000;
 
 async function loadCronSecret(): Promise<string | null> {
   if (cached && Date.now() - cached.at < TTL_MS) return cached.value;
-  const { data, error } = await supabaseAdmin.rpc("get_cron_secret");
-  if (error || typeof data !== "string" || !data) return null;
-  cached = { value: data, at: Date.now() };
-  return data;
+  try {
+    // supabaseAdmin THROWS from its constructor when the service-role key is
+    // absent. Without this catch that exception escapes requireCronAuth and the
+    // hook answers an unauthenticated caller with a 500 instead of a 401 —
+    // leaking that the server is misconfigured and turning an auth check into
+    // an error path. Fail closed: no secret means no access.
+    const { data, error } = await supabaseAdmin.rpc("get_cron_secret");
+    if (error || typeof data !== "string" || !data) return null;
+    cached = { value: data, at: Date.now() };
+    return data;
+  } catch {
+    return null;
+  }
 }
 
 /**
