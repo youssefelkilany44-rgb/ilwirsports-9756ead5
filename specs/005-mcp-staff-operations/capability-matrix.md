@@ -1,0 +1,114 @@
+# MCP Capability Matrix
+
+**Feature**: `005-mcp-staff-operations`
+**Generated**: 2026-09-01 from `src/lib/mcp/tools/` — not hand-written.
+**Scope**: all 58 registered tools (58 files, 58 registrations in `src/lib/mcp/index.ts`).
+
+## How to read this
+
+| Column | Meaning |
+|---|---|
+| **Auth** | `admin` = passes `requireAdmin` before any work. `signed-in` = checks `ctx.isAuthenticated()`. `public` = no identity check. |
+| **DB client** | `service (RLS bypassed)` = `supabaseServiceRole()`, full database authority. `user (RLS applies)` = `supabaseForUser(ctx)`, the caller's own token. `none` = no direct database access. |
+| **Writes** | `write` = performs insert/update/upsert/delete. |
+
+## Totals
+
+| Measure | Count |
+|---|---|
+| Registered tools | 58 |
+| Requires `admin` | 35 |
+| Requires sign-in only | 22 |
+| No identity check | 1 (`echo`, no database access) |
+| Uses service role (RLS bypassed) | 25 |
+| Performs writes | 18 |
+| **Serves a non-`admin` staff role** | **0** |
+| **Performs a competition operation** | **0** |
+
+The last two rows are the reason this feature exists. See `spec.md` §2.2 B2 and B3.
+
+## Authorization invariant (verified, holds today)
+
+Every one of the 25 service-role tools calls `requireAdmin` **and enforces the
+result with an early return** before constructing the service client. Checked
+mechanically per file, not inferred from the helper. There is no RLS-bypass hole.
+
+Any new tool using `supabaseServiceRole()` must preserve this invariant; FR-M06
+makes it a test rather than a review habit.
+
+## Matrix
+
+| Tool | File | Auth | DB client | Writes |
+|---|---|---|---|---|
+| `admin_check_sw_health` | `admin-check-sw-health.ts` | admin | service (RLS bypassed) | read |
+| `admin_delete` | `admin-delete.ts` | admin | service (RLS bypassed) | write |
+| `admin_diagnose_product` | `admin-diagnose-product.ts` | admin | service (RLS bypassed) | read |
+| `admin_get_channel_feed_status` | `admin-get-channel-feed-status.ts` | admin | none | read |
+| `admin_get_product_detail` | `admin-get-product-detail.ts` | admin | service (RLS bypassed) | read |
+| `admin_get_recent_store_errors` | `admin-get-recent-store-errors.ts` | admin | service (RLS bypassed) | read |
+| `admin_get_user_profile_support_view` | `admin-get-user-profile-support-view.ts` | admin | service (RLS bypassed) | read |
+| `admin_insert` | `admin-insert.ts` | admin | service (RLS bypassed) | write |
+| `admin_list_notification_campaigns` | `admin-list-notification-campaigns.ts` | admin | service (RLS bypassed) | read |
+| `admin_list_products` | `admin-list-products.ts` | admin | service (RLS bypassed) | read |
+| `admin_list_tables` | `admin-list-tables.ts` | admin | service (RLS bypassed) | read |
+| `admin_select` | `admin-select.ts` | admin | service (RLS bypassed) | read |
+| `admin_send_promo_campaign` | `admin-send-promo-campaign.ts` | admin | service (RLS bypassed) | write |
+| `admin_store_overview` | `admin-store-overview.ts` | admin | service (RLS bypassed) | read |
+| `admin_update_user_profile_support` | `admin-update-user-profile-support.ts` | admin | service (RLS bypassed) | write |
+| `admin_update` | `admin-update.ts` | admin | service (RLS bypassed) | write |
+| `attach_product_media_with_confirmation` | `attach-product-media-with-confirmation.ts` | admin | service (RLS bypassed) | write |
+| `draft_edit_product_fields` | `draft-edit-product-fields.ts` | admin | service (RLS bypassed) | write |
+| `draft_edit_session` | `draft-edit-session.ts` | admin | service (RLS bypassed) | write |
+| `draft_edit_store_section` | `draft-edit-store-section.ts` | admin | service (RLS bypassed) | write |
+| `echo` | `echo.ts` | public | none | read |
+| `export_product_audit_csv` | `export-product-audit-csv.ts` | admin | none | read |
+| `feed_preview_diff` | `feed-preview-diff.ts` | admin | none | read |
+| `find_clubs` | `find-clubs.ts` | signed-in | user (RLS applies) | read |
+| `find_competitions` | `find-competitions.ts` | signed-in | user (RLS applies) | read |
+| `find_sessions` | `find-sessions.ts` | signed-in | user (RLS applies) | read |
+| `get_match_day_checklist` | `get-match-day-checklist.ts` | signed-in | user (RLS applies) | read |
+| `get_my_account_contact_status` | `get-my-account-contact-status.ts` | signed-in | user (RLS applies) | read |
+| `get_my_notifications_summary` | `get-my-notifications-summary.ts` | signed-in | user (RLS applies) | read |
+| `get_my_orders_and_boosts` | `get-my-orders-and-boosts.ts` | signed-in | user (RLS applies) | read |
+| `get_my_profile_summary` | `get-my-profile-summary.ts` | signed-in | user (RLS applies) | read |
+| `get_my_profile` | `get-my-profile.ts` | signed-in | user (RLS applies) | read |
+| `get_my_progress` | `get-my-progress.ts` | signed-in | user (RLS applies) | read |
+| `get_my_qr_check_in_status` | `get-my-qr-check-in-status.ts` | signed-in | user (RLS applies) | read |
+| `get_my_session_detail` | `get-my-session-detail.ts` | signed-in | user (RLS applies) | read |
+| `get_my_store_rewards_or_boosts` | `get-my-store-rewards-or-boosts.ts` | signed-in | user (RLS applies) | read |
+| `get_product_draft` | `get-product-draft.ts` | admin | none | read |
+| `get_session_brief` | `get-session-brief.ts` | signed-in | user (RLS applies) | read |
+| `ilwir_generate_canva_brief` | `ilwir-generate-canva-brief.ts` | admin | service (RLS bypassed) | read |
+| `ilwir_generate_product_media_plan` | `ilwir-generate-product-media-plan.ts` | admin | service (RLS bypassed) | read |
+| `ilwir_generate_product_page_draft` | `ilwir-generate-product-page-draft.ts` | admin | service (RLS bypassed) | read |
+| `ilwir_generate_video_prompt` | `ilwir-generate-video-prompt.ts` | admin | service (RLS bypassed) | read |
+| `import_product_url_as_draft` | `import-product-url-as-draft.ts` | admin | service (RLS bypassed) | write |
+| `join_session_with_confirmation` | `join-session-with-confirmation.ts` | signed-in | user (RLS applies) | write |
+| `leave_session_with_confirmation` | `leave-session-with-confirmation.ts` | signed-in | user (RLS applies) | write |
+| `list_my_orders` | `list-my-orders.ts` | signed-in | user (RLS applies) | read |
+| `list_my_sessions` | `list-my-sessions.ts` | signed-in | user (RLS applies) | read |
+| `list_my_upcoming_sessions` | `list-my-upcoming-sessions.ts` | signed-in | user (RLS applies) | read |
+| `list_product_audit_events` | `list-product-audit-events.ts` | admin | none | read |
+| `list_product_drafts` | `list-product-drafts.ts` | admin | none | read |
+| `mark_notifications_read` | `mark-notifications-read.ts` | signed-in | user (RLS applies) | write |
+| `publish_product_page` | `publish-product-page.ts` | admin | none | write |
+| `publish_product_with_confirmation` | `publish-product-with-confirmation.ts` | admin | service (RLS bypassed) | write |
+| `restore_product_draft` | `restore-product-draft.ts` | admin | none | write |
+| `run_ask_action` | `run-ask-action.ts` | signed-in | user (RLS applies) | read |
+| `save_product_draft` | `save-product-draft.ts` | admin | none | write |
+| `update_my_profile_contact` | `update-my-profile-contact.ts` | signed-in | user (RLS applies) | write |
+| `validate_product_jsonld` | `validate-product-jsonld.ts` | admin | none | read |
+
+## Roles with no lane
+
+`app_role` has six values (`src/integrations/supabase/types.ts:12050-12056`).
+`is_staff()` recognises five of them. The MCP surface recognises one.
+
+| Role | Recognised by `is_staff()` | Has any MCP tool | Note |
+|---|---|---|---|
+| `admin` | yes | yes (35) | the only role the surface knows |
+| `super_admin` | yes | **unproven** | see `spec.md` §2.3 U1 — depends on whether `has_role` is exact-match |
+| `store_manager` | yes | **no** | exists to manage the store; cannot call one store tool |
+| `tournament_manager` | yes | **no** | exists to run competitions; no competition tool exists |
+| `moderator` | yes | **no** | no lane |
+| `user` | no | n/a | player tools only, correctly |
