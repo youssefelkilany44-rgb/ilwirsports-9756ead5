@@ -18,7 +18,9 @@ describe("FR-E75 — Tournament team withdrawal bracket protection", () => {
 
   it("performs raw delete when no bracket matches exist yet", async () => {
     const deleteMock = vi.fn().mockReturnValue({
-      eq: vi.fn().mockResolvedValue({ error: null }),
+      eq: vi.fn().mockReturnValue({
+        select: vi.fn().mockResolvedValue({ data: [{ id: testTeamId }], error: null }),
+      }),
     });
 
     const mockFrom = vi.fn((table: string) => {
@@ -60,13 +62,60 @@ describe("FR-E75 — Tournament team withdrawal bracket protection", () => {
     expect(deleteMock).toHaveBeenCalled();
   });
 
+  it("fails honestly when pre-bracket delete mutates 0 rows (RLS unauthorized)", async () => {
+    const deleteMock = vi.fn().mockReturnValue({
+      eq: vi.fn().mockReturnValue({
+        select: vi.fn().mockResolvedValue({ data: [], error: null }), // 0 rows mutated under RLS
+      }),
+    });
+
+    const mockFrom = vi.fn((table: string) => {
+      if (table === "tournament_teams") {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              single: vi.fn().mockResolvedValue({
+                data: { id: testTeamId, tournament_id: "tourney-1", name: "Alpha Squad" },
+                error: null,
+              }),
+            }),
+          }),
+          delete: deleteMock,
+        };
+      }
+      if (table === "tournament_matches") {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockResolvedValue({
+              data: [],
+              error: null,
+            }),
+          }),
+        };
+      }
+      return { select: vi.fn() };
+    });
+
+    const { withdrawTeam } = await import("@/lib/tournaments.functions");
+    await expect(
+      (withdrawTeam as any)({
+        data: { team_id: testTeamId },
+        context: { supabase: { from: mockFrom }, userId: "unauthorized-user" },
+      }),
+    ).rejects.toThrow(/Unauthorized or team not found/i);
+  });
+
   it("refuses raw delete, marks team withdrawn, and advances opponent by bye when bracket exists", async () => {
     const deleteMock = vi.fn();
     const updateTeamMock = vi.fn().mockReturnValue({
-      eq: vi.fn().mockResolvedValue({ error: null }),
+      eq: vi.fn().mockReturnValue({
+        select: vi.fn().mockResolvedValue({ data: [{ id: testTeamId }], error: null }),
+      }),
     });
     const updateMatchMock = vi.fn().mockReturnValue({
-      eq: vi.fn().mockResolvedValue({ error: null }),
+      eq: vi.fn().mockReturnValue({
+        select: vi.fn().mockResolvedValue({ data: [{ id: "match-semi-1" }], error: null }),
+      }),
     });
 
     const mockFrom = vi.fn((table: string) => {
@@ -138,4 +187,66 @@ describe("FR-E75 — Tournament team withdrawal bracket protection", () => {
       }),
     );
   });
+
+  it("fails honestly when match update mutates 0 rows (RLS unauthorized)", async () => {
+    const updateTeamMock = vi.fn().mockReturnValue({
+      eq: vi.fn().mockReturnValue({
+        select: vi.fn().mockResolvedValue({ data: [{ id: testTeamId }], error: null }),
+      }),
+    });
+    const updateMatchMock = vi.fn().mockReturnValue({
+      eq: vi.fn().mockReturnValue({
+        select: vi.fn().mockResolvedValue({ data: [], error: null }), // 0 match rows mutated under RLS
+      }),
+    });
+
+    const mockFrom = vi.fn((table: string) => {
+      if (table === "tournament_teams") {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              single: vi.fn().mockResolvedValue({
+                data: { id: testTeamId, tournament_id: "tourney-1", name: "Alpha Squad" },
+                error: null,
+              }),
+            }),
+          }),
+          update: updateTeamMock,
+        };
+      }
+      if (table === "tournament_matches") {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockResolvedValue({
+              data: [
+                {
+                  id: "match-semi-1",
+                  round: 1,
+                  bracket_slot: 0,
+                  home_team_id: testTeamId,
+                  away_team_id: "team-2",
+                  home_club: "club-a",
+                  away_club: "club-b",
+                  completed_at: null,
+                  next_match_id: null,
+                },
+              ],
+              error: null,
+            }),
+          }),
+          update: updateMatchMock,
+        };
+      }
+      return { select: vi.fn() };
+    });
+
+    const { withdrawTeam } = await import("@/lib/tournaments.functions");
+    await expect(
+      (withdrawTeam as any)({
+        data: { team_id: testTeamId },
+        context: { supabase: { from: mockFrom }, userId: "unauthorized-user" },
+      }),
+    ).rejects.toThrow(/Failed to update tournament match: unauthorized or match not found/i);
+  });
 });
+

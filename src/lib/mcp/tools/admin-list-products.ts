@@ -1,11 +1,12 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
+import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 
 export default defineTool({
   name: "admin_list_products",
   title: "Admin: list products",
-  description: "Admin-only. Compact product list with filters.",
+  description: "Staff/Admin. Compact product list with filters.",
   inputSchema: {
     status: z.enum(["all", "live", "draft"]).optional(),
     active: z.boolean().optional(),
@@ -16,8 +17,9 @@ export default defineTool({
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
-    const g = await requireAdmin(ctx);
-    if (!g.ok) return guardError(g);
+    const g = await requireStaff(ctx, STORE_ROLES);
+    if (!g.ok) return guardStaffError(g);
+
     try {
       const sb = supabaseServiceRole();
       let q = sb

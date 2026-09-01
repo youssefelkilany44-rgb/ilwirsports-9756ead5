@@ -80,20 +80,42 @@ export const getFullProfile = createServerFn({ method: "POST" })
         .limit(500),
     ]);
 
+    if (partsRes.error) throw new Error(`Failed to load session participation: ${partsRes.error.message}`);
+    if (hostedRes.error) throw new Error(`Failed to load hosted sessions: ${hostedRes.error.message}`);
+    if (achievementsRes.error) throw new Error(`Failed to load achievements: ${achievementsRes.error.message}`);
+    if (xpRes.error) throw new Error(`Failed to load XP events: ${xpRes.error.message}`);
+
     // Attendance
     const parts = (partsRes.data ?? []) as any[];
     const partIds = parts.map((p) => p.id).filter(Boolean);
     const noShowPartIds = new Set<string>();
     if (partIds.length > 0) {
-      const { data: noShowLogs } = await supabase
-        .from("attendance_audit_log")
-        .select("participant_id")
-        .in("participant_id", partIds)
-        .eq("action", "no_show");
-      for (const log of (noShowLogs ?? []) as any[]) {
-        if (log.participant_id) noShowPartIds.add(log.participant_id);
+      // Use SECURITY DEFINER RPC to aggregate no-shows across all profile viewers (T160 / FR-E73)
+      const { data: noShowLogs, error: noShowErr } = await supabase.rpc(
+        "get_user_no_show_participant_ids",
+        { _participant_ids: partIds },
+      );
+      if (noShowErr) {
+        // Fallback to direct table query if RPC unapplied
+        const { data: directLogs, error: dirErr } = await supabase
+          .from("attendance_audit_log")
+          .select("participant_id")
+          .in("participant_id", partIds)
+          .eq("action", "no_show");
+        if (dirErr) {
+          throw new Error(`Failed to query attendance audit log: ${dirErr.message}`);
+        }
+        for (const log of (directLogs ?? []) as any[]) {
+          if (log.participant_id) noShowPartIds.add(log.participant_id);
+        }
+      } else if (noShowLogs) {
+        for (const log of noShowLogs as any[]) {
+          const pid = typeof log === "string" ? log : log?.participant_id;
+          if (pid) noShowPartIds.add(pid);
+        }
       }
     }
+
 
     let attended = 0,
       joined = 0,

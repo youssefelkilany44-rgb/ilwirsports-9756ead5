@@ -2,12 +2,13 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { validateProductCatalogTruth } from "@/lib/store-product-truth";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 
 export default defineTool({
   name: "publish_product_with_confirmation",
   title: "Publish a validated product",
   description:
-    "Admin-only. Validates product truth and returns a publish preview. Activates the product only after a second call with confirm=true. Never invents missing price, media, identifiers, variants, or claims.",
+    "Staff/Admin. Validates product truth and returns a publish preview. Activates the product only after a second call with confirm=true. Never invents missing price, media, identifiers, variants, or claims.",
   inputSchema: {
     product_id: z.string().uuid(),
     confirm: z.boolean().default(false),
@@ -20,8 +21,9 @@ export default defineTool({
     openWorldHint: false,
   },
   handler: async ({ product_id, confirm, trace_id }, ctx) => {
-    const guard = await requireAdmin(ctx);
-    if (!guard.ok) return guardError(guard);
+    const guard = await requireStaff(ctx, STORE_ROLES);
+    if (!guard.ok) return guardStaffError(guard);
+
     const sb = supabaseServiceRole();
     const { data: product, error } = await sb
       .from("products")

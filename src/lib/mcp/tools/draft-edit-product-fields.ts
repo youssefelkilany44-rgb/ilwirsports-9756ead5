@@ -6,6 +6,8 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
+import { logAdminMutation } from "./_admin-audit";
 
 const ALLOWED_FIELDS = [
   "title",
@@ -24,7 +26,7 @@ export default defineTool({
   name: "draft_edit_product_fields",
   title: "Draft: edit product fields",
   description:
-    "Admin-only. Propose a field-level patch to a product. Nothing is written to the products table — the patch is saved as a draft snapshot for later review/publish. Supports dry_run.",
+    "Staff/Admin. Propose a field-level patch to a product. Nothing is written to the products table — the patch is saved as a draft snapshot for later review/publish. Supports dry_run.",
   inputSchema: {
     product_id: z.string().uuid(),
     patch: z
@@ -36,8 +38,8 @@ export default defineTool({
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   handler: async ({ product_id, patch, note, dry_run, trace_id }, ctx) => {
-    const g = await requireAdmin(ctx);
-    if (!g.ok) return guardError(g);
+    const g = await requireStaff(ctx, STORE_ROLES);
+    if (!g.ok) return guardStaffError(g);
     const sb = supabaseServiceRole();
     const { data: existing, error: readErr } = await sb
       .from("products")
@@ -59,9 +61,25 @@ export default defineTool({
       .select("id, created_at")
       .single();
     if (error) return errorResult(error.message, "draft_write_failed");
+
+    // Wire audit logging (T022 / US5)
+    try {
+      await logAdminMutation(sb, g.userId, "draft_edit_fields", {
+        tool: "draft_edit_product_fields",
+        table: "products",
+        traceId: trace_id ?? null,
+        patch,
+        rowCount: 1,
+        extra: { draft_id: data.id, product_id },
+      });
+    } catch (auditErr: any) {
+      return errorResult(`Audit write failed: ${auditErr.message}`, "audit_failed");
+    }
+
     return jsonResult(
       { draft_id: data.id, created_at: data.created_at, product_id, patch },
       "draft",
     );
   },
 });
+

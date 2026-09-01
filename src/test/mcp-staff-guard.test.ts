@@ -101,4 +101,27 @@ describe("MCP Staff Guard (_staff.ts)", () => {
       expect(res.error).toContain("Could not verify staff role");
     }
   });
+
+  it("T020 — formatting a refused guard returns isError:true and structuredContent error code", () => {
+    const unauthGuard = {
+      ok: false as const,
+      code: "unauthenticated" as const,
+      error: "Not authenticated",
+    };
+    const errRes1 = guardStaffError(unauthGuard);
+    expect(errRes1.isError).toBe(true);
+    expect(errRes1.structuredContent.error.code).toBe("unauthenticated");
+    expect(errRes1.structuredContent.error.message).toBe("Not authenticated");
+
+    const forbiddenGuard = {
+      ok: false as const,
+      code: "forbidden" as const,
+      error: "Staff access required",
+    };
+    const errRes2 = guardStaffError(forbiddenGuard);
+    expect(errRes2.isError).toBe(true);
+    expect(errRes2.structuredContent.error.code).toBe("forbidden");
+    expect(errRes2.structuredContent.error.message).toBe("Staff access required");
+  });
 });
+

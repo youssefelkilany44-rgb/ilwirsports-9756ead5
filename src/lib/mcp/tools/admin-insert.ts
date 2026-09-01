@@ -1,7 +1,9 @@
 /**
  * admin_insert — Insert rows into any public table (bypasses RLS). Admin-only.
  * Supports dry_run to preview validation without writing.
+ * 005 FR-M02 / T017: Generic full-database tool (bypasses RLS). Must stay admin-only; not for store_manager.
  */
+
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";

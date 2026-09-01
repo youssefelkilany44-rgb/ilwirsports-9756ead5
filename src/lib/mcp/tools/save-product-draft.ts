@@ -1,12 +1,14 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { requireAdmin, guardError, errorResult, jsonResult } from "./_admin";
+import { requireAdmin, guardError, errorResult, jsonResult, supabaseServiceRole } from "./_admin";
+import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
+import { logAdminMutation } from "./_admin-audit";
 
 export default defineTool({
   name: "save_product_draft",
   title: "Save new product AI draft version",
   description:
-    "Insert a new timestamped AI draft snapshot for a product. Older snapshots beyond 20 per product are pruned. Admin only.",
+    "Staff/Admin. Insert a new timestamped AI draft snapshot for a product. Older snapshots beyond 20 per product are pruned.",
   inputSchema: {
     product_id: z.string().uuid(),
     snapshot: z
@@ -16,10 +18,10 @@ export default defineTool({
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ product_id, snapshot, note }, ctx) => {
-    const guard = await requireAdmin(ctx);
-    if (!guard.ok) return guardError(guard);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
+    const guard = await requireStaff(ctx, STORE_ROLES);
+    if (!guard.ok) return guardStaffError(guard);
+    const sb = supabaseServiceRole();
+    const { data, error } = await sb
       .from("product_ai_drafts")
       .insert({
         product_id,
@@ -30,14 +32,27 @@ export default defineTool({
       .select("id, created_at")
       .single();
     if (error) return errorResult(error.message);
-    const { data: extra } = await supabaseAdmin
+
+    // Wire audit logging (T022 / US5)
+    try {
+      await logAdminMutation(sb, guard.userId, "save_product_draft", {
+        tool: "save_product_draft",
+        table: "products",
+        rowCount: 1,
+        extra: { draft_id: data.id, product_id, note: note ?? null },
+      });
+    } catch (auditErr: any) {
+      return errorResult(`Audit write failed: ${auditErr.message}`, "audit_failed");
+    }
+
+    const { data: extra } = await sb
       .from("product_ai_drafts")
       .select("id")
       .eq("product_id", product_id)
       .order("created_at", { ascending: false })
       .range(20, 999);
     if (extra && extra.length) {
-      await supabaseAdmin
+      await sb
         .from("product_ai_drafts")
         .delete()
         .in(
@@ -48,3 +63,4 @@ export default defineTool({
     return jsonResult(data, "draft");
   },
 });
+

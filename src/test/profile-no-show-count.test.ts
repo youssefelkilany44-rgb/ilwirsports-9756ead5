@@ -14,7 +14,12 @@ vi.mock("@tanstack/react-start", () => {
 });
 
 describe("FR-E73 — Profile attendance no-show derivation", () => {
-  it("computes no_show count from attendance_audit_log and tags recent_sessions with status no_show", async () => {
+  it("computes no_show count via SECURITY DEFINER RPC and tags recent_sessions with status no_show", async () => {
+    const rpcMock = vi.fn().mockResolvedValue({
+      data: [{ participant_id: "part-2" }],
+      error: null,
+    });
+
     const mockFrom = vi.fn((table: string) => {
       if (table === "session_participants") {
         return {
@@ -50,18 +55,6 @@ describe("FR-E73 — Profile attendance no-show derivation", () => {
                   ],
                   error: null,
                 }),
-              }),
-            }),
-          }),
-        };
-      }
-      if (table === "attendance_audit_log") {
-        return {
-          select: vi.fn().mockReturnValue({
-            in: vi.fn().mockReturnValue({
-              eq: vi.fn().mockResolvedValue({
-                data: [{ participant_id: "part-2" }],
-                error: null,
               }),
             }),
           }),
@@ -106,8 +99,8 @@ describe("FR-E73 — Profile attendance no-show derivation", () => {
     const { getFullProfile } = await import("@/lib/profile-full.functions");
 
     const context = {
-      supabase: { from: mockFrom },
-      userId: "user-1",
+      supabase: { from: mockFrom, rpc: rpcMock },
+      userId: "viewer-non-host",
     };
 
     const res = await (getFullProfile as any)({
@@ -115,6 +108,9 @@ describe("FR-E73 — Profile attendance no-show derivation", () => {
       context,
     });
 
+    expect(rpcMock).toHaveBeenCalledWith("get_user_no_show_participant_ids", {
+      _participant_ids: ["part-1", "part-2"],
+    });
     expect(res.attendance.attended).toBe(1);
     expect(res.attendance.no_show).toBe(1);
     expect(res.attendance.rate).toBe(50); // 1 / (1 + 1) * 100
@@ -123,4 +119,50 @@ describe("FR-E73 — Profile attendance no-show derivation", () => {
     const missedSession = res.recent_sessions.find((s: any) => s.id === "sess-2");
     expect(missedSession?.status).toBe("no_show");
   });
+
+  it("captures query error and throws when participant query fails", async () => {
+    const mockFrom = vi.fn((table: string) => {
+      if (table === "session_participants") {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue({
+                  data: null,
+                  error: { message: "database connection timeout" },
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            order: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+            }),
+            gte: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+            }),
+          }),
+        }),
+      };
+    });
+
+    const { getFullProfile } = await import("@/lib/profile-full.functions");
+
+    const context = {
+      supabase: { from: mockFrom, rpc: vi.fn() },
+      userId: "viewer-1",
+    };
+
+    await expect(
+      (getFullProfile as any)({
+        data: { userId: "11111111-1111-1111-1111-111111111111" },
+        context,
+      }),
+    ).rejects.toThrow(/Failed to load session participation/i);
+  });
 });
+

@@ -1,7 +1,9 @@
 /**
  * admin_list_tables — Enumerate public tables and their columns so an
  * admin agent can discover the schema before running admin_select/insert/etc.
+ * 005 FR-M02 / T017: Generic full-database tool (bypasses RLS). Must stay admin-only; not for store_manager.
  */
+
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";

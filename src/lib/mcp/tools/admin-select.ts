@@ -1,7 +1,9 @@
 /**
  * admin_select — Read any row from any public table (bypasses RLS).
  * Admin-only. Read-only inspection with hard row cap.
+ * 005 FR-M02 / T017: Generic full-database tool (bypasses RLS). Must stay admin-only; not for store_manager.
  */
+
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";

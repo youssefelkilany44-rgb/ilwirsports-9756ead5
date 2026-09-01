@@ -1,16 +1,18 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
+import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 
 export default defineTool({
   name: "admin_store_overview",
   title: "Admin: store overview",
   description:
-    "Admin-only. High-level store KPIs: product counts, feed included/skipped, orders, active offers, active boosts.",
+    "Staff/Admin. High-level store KPIs: product counts, feed included/skipped, orders, active offers, active boosts.",
   inputSchema: {},
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (_input, ctx) => {
-    const g = await requireAdmin(ctx);
-    if (!g.ok) return guardError(g);
+    const g = await requireStaff(ctx, STORE_ROLES);
+    if (!g.ok) return guardStaffError(g);
+
     try {
       const sb = supabaseServiceRole();
       const nowIso = new Date().toISOString();

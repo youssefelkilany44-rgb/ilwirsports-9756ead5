@@ -162,18 +162,29 @@ export const withdrawTeam = createServerFn({ method: "POST" })
 
     if (!hasBracket) {
       // Pre-bracket: safe raw delete
-      const { error: delErr } = await supabase.from("tournament_teams").delete().eq("id", data.team_id);
+      const { data: delData, error: delErr } = await supabase
+        .from("tournament_teams")
+        .delete()
+        .eq("id", data.team_id)
+        .select("id");
       if (delErr) throw new Error(delErr.message);
+      if (!delData || delData.length === 0) {
+        throw new Error("Unauthorized or team not found");
+      }
       return { ok: true, withdrawn: false, deleted: true };
     }
 
     // Bracket exists: refuse raw delete, transition team to withdrawn
     const updatedName = team.name.includes("(Withdrawn)") ? team.name : `${team.name} (Withdrawn)`;
-    const { error: updateTeamErr } = await supabase
+    const { data: updatedTeam, error: updateTeamErr } = await supabase
       .from("tournament_teams")
       .update({ name: updatedName })
-      .eq("id", data.team_id);
+      .eq("id", data.team_id)
+      .select("id");
     if (updateTeamErr) throw new Error(updateTeamErr.message);
+    if (!updatedTeam || updatedTeam.length === 0) {
+      throw new Error("Unauthorized or team update failed");
+    }
 
     // Advance opponent by bye for all uncompleted matches involving this team
     const pendingMatches = (matches ?? []).filter(
@@ -190,46 +201,63 @@ export const withdrawTeam = createServerFn({ method: "POST" })
       const awayScore = isHome ? 1 : 0;
       const now = new Date().toISOString();
 
-      await supabase
+      const { data: matchUpdated, error: matchUpErr } = await supabase
         .from("tournament_matches")
         .update({
           home_score: homeScore,
           away_score: awayScore,
           completed_at: now,
         })
-        .eq("id", m.id);
+        .eq("id", m.id)
+        .select("id");
+      if (matchUpErr) throw new Error(matchUpErr.message);
+      if (!matchUpdated || matchUpdated.length === 0) {
+        throw new Error("Failed to update tournament match: unauthorized or match not found");
+      }
 
       // If next match exists and opponent is known, advance opponent to next round
       if (m.next_match_id && opponentTeamId) {
-        const { data: nextMatch } = await supabase
+        const { data: nextMatch, error: nextMatchErr } = await supabase
           .from("tournament_matches")
           .select("id, home_team_id, away_team_id")
           .eq("id", m.next_match_id)
           .single();
+        if (nextMatchErr) throw new Error(nextMatchErr.message);
 
         if (nextMatch) {
           if (!nextMatch.home_team_id) {
-            await supabase
+            const { data: upNext, error: nextUpErr } = await supabase
               .from("tournament_matches")
               .update({
                 home_team_id: opponentTeamId,
                 home_club: opponentClubId,
               })
-              .eq("id", m.next_match_id);
+              .eq("id", m.next_match_id)
+              .select("id");
+            if (nextUpErr) throw new Error(nextUpErr.message);
+            if (!upNext || upNext.length === 0) {
+              throw new Error("Failed to advance opponent to next match: unauthorized or match not found");
+            }
           } else if (!nextMatch.away_team_id && nextMatch.home_team_id !== opponentTeamId) {
-            await supabase
+            const { data: upNext, error: nextUpErr } = await supabase
               .from("tournament_matches")
               .update({
                 away_team_id: opponentTeamId,
                 away_club: opponentClubId,
               })
-              .eq("id", m.next_match_id);
+              .eq("id", m.next_match_id)
+              .select("id");
+            if (nextUpErr) throw new Error(nextUpErr.message);
+            if (!upNext || upNext.length === 0) {
+              throw new Error("Failed to advance opponent to next match: unauthorized or match not found");
+            }
           }
         }
       }
     }
 
     return { ok: true, withdrawn: true, deleted: false };
+
   });
 
 function nextPow2(n: number) {

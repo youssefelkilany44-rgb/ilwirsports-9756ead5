@@ -70,32 +70,33 @@ fixes a live user-facing falsehood and it depends on nothing.
 
 ## Phase 4: US1 — A store manager runs the store (P1)
 
-- [ ] T014 [US1] In `src/lib/mcp/tools/admin-list-products.ts` replace the `requireAdmin` call with `requireStaff(ctx, STORE_ROLES)`, keeping the early-return shape and `guardError` response identical
-- [ ] T015 [US1] Apply the same substitution as T014 to the read-only store tools `admin-get-product-detail.ts`, `admin-store-overview.ts`, `admin-diagnose-product.ts`, and `admin-list-notification-campaigns.ts` in `src/lib/mcp/tools/`
-- [ ] T016 [US1] Apply the same substitution to the store write tools `draft-edit-product-fields.ts`, `save-product-draft.ts`, `restore-product-draft.ts`, and `publish-product-with-confirmation.ts` in `src/lib/mcp/tools/`
-- [ ] T017 [US1] Do NOT change `admin-select.ts`, `admin-insert.ts`, `admin-update.ts`, `admin-delete.ts`, or `admin-list-tables.ts` — these are generic full-database tools, not store tools, and must stay `admin`-only; record this decision as a comment in each of the five files
-- [ ] T018 [P] [US1] Create `src/test/mcp-store-manager-lane.test.ts` asserting a `store_manager` is admitted by every tool changed in T014-T016 and refused by every tool listed in T017
+- [x] T014 [US1] In `src/lib/mcp/tools/admin-list-products.ts` replace the `requireAdmin` call with `requireStaff(ctx, STORE_ROLES)`, keeping the early-return shape and `guardError` response identical
+- [x] T015 [US1] Apply the same substitution as T014 to the read-only store tools `admin-get-product-detail.ts`, `admin-store-overview.ts`, `admin-diagnose-product.ts`, and `admin-list-notification-campaigns.ts` in `src/lib/mcp/tools/`
+- [x] T016 [US1] Apply the same substitution to the store write tools `draft-edit-product-fields.ts`, `save-product-draft.ts`, `restore-product-draft.ts`, and `publish-product-with-confirmation.ts` in `src/lib/mcp/tools/`
+- [x] T017 [US1] Do NOT change `admin-select.ts`, `admin-insert.ts`, `admin-update.ts`, `admin-delete.ts`, or `admin-list-tables.ts` — these are generic full-database tools, not store tools, and must stay `admin`-only; record this decision as a comment in each of the five files
+- [x] T018 [P] [US1] Create `src/test/mcp-store-manager-lane.test.ts` asserting a `store_manager` is admitted by every tool changed in T014-T016 and refused by every tool listed in T017
 
 ## Phase 5: US4 — Authority is refused honestly (P1)
 
-- [ ] T019 [US4] Verify by reading each file changed in Phase 4 that the guard early-return precedes any `supabaseServiceRole()` construction and any query; fix the ordering where it does not
-- [ ] T020 [P] [US4] Add a test to `src/test/mcp-staff-guard.test.ts` asserting a refused call returns `isError:true` with a populated `structuredContent.error.code`, and that no database call was issued
+- [x] T019 [US4] Verify by reading each file changed in Phase 4 that the guard early-return precedes any `supabaseServiceRole()` construction and any query; fix the ordering where it does not
+- [x] T020 [P] [US4] Add a test to `src/test/mcp-staff-guard.test.ts` asserting a refused call returns `isError:true` with a populated `structuredContent.error.code`, and that no database call was issued
 
 ## Phase 6: US5 — An operator action is attributable (P2)
 
-- [ ] T021 [US5] Read `src/lib/mcp/tools/_admin-audit.ts` and record whether its audit helper can accept a non-`admin` actor role; if it cannot, note the exact blocker in this file rather than widening it
-- [ ] T022 [US5] Wire the existing audit helper into every store write tool changed in T016 so the audit row names the acting user id and the tool name
-- [ ] T023 [P] [US5] Create `src/test/mcp-staff-audit.test.ts` asserting one staff write produces one audit row naming the actor, and that a write whose audit fails does not report success
+- [x] T021 [US5] Read `src/lib/mcp/tools/_admin-audit.ts` and record whether its audit helper can accept a non-`admin` actor role; if it cannot, note the exact blocker in this file rather than widening it
+- [x] T022 [US5] Wire the existing audit helper into every store write tool changed in T016 so the audit row names the acting user id and the tool name
+- [x] T023 [P] [US5] Create `src/test/mcp-staff-audit.test.ts` asserting one staff write produces one audit row naming the actor, and that a write whose audit fails does not report success
 
 ## Phase 7: FR-M06 — The matrix cannot drift
 
-- [ ] T024 Create `src/test/mcp-capability-matrix.test.ts` that enumerates `src/lib/mcp/tools/*.ts` excluding `_`-prefixed helpers and fails when any tool has no row in `specs/005-mcp-staff-operations/capability-matrix.md`
-- [ ] T025 Extend `src/test/mcp-capability-matrix.test.ts` to fail when a file calls `supabaseServiceRole()` without an enforced `requireAdmin` or `requireStaff` early return — this pins the invariant in `capability-matrix.md` so it survives future tools
+- [x] T024 Create `src/test/mcp-capability-matrix.test.ts` that enumerates `src/lib/mcp/tools/*.ts` excluding `_`-prefixed helpers and fails when any tool has no row in `specs/005-mcp-staff-operations/capability-matrix.md`
+- [x] T025 Extend `src/test/mcp-capability-matrix.test.ts` to fail when a file calls `supabaseServiceRole()` without an enforced `requireAdmin` or `requireStaff` early return — this pins the invariant in `capability-matrix.md` so it survives future tools
 
 ## Phase 8: Polish
 
-- [ ] T026 Regenerate the matrix table in `specs/005-mcp-staff-operations/capability-matrix.md` so the Auth column reflects the Phase 4 changes, and update the Totals block
+- [x] T026 Regenerate the matrix table in `specs/005-mcp-staff-operations/capability-matrix.md` so the Auth column reflects the Phase 4 changes, and update the Totals block
 - [ ] T027 Run all three gate commands and record the exact numbers; report any task whose verification command was not run as NOT DONE rather than as complete
+
 
 ---
 

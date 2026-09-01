@@ -2,7 +2,9 @@
  * admin_delete — Delete rows in any public table (bypasses RLS). Admin-only.
  * Requires ≥1 filter, explicit `confirm: true` (unless dry_run), and enforces
  * a max_rows cap using a pre-count so admins can't nuke a table by mistake.
+ * 005 FR-M02 / T017: Generic full-database tool (bypasses RLS). Must stay admin-only; not for store_manager.
  */
+
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";

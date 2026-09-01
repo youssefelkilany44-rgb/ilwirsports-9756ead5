@@ -5,12 +5,13 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
+import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 
 export default defineTool({
   name: "admin_list_notification_campaigns",
   title: "Admin: list notification campaigns",
   description:
-    "Admin-only. Lists recent push_campaigns rows with title, category, status, audience, and scheduled_at. Supports optional category / status / limit filters.",
+    "Staff/Admin. Lists recent push_campaigns rows with title, category, status, audience, and scheduled_at. Supports optional category / status / limit filters.",
   inputSchema: {
     category: z.string().max(64).optional(),
     status: z.enum(["draft", "queued", "sending", "sent", "failed", "cancelled"]).optional(),
@@ -18,8 +19,9 @@ export default defineTool({
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ category, status, limit }, ctx) => {
-    const g = await requireAdmin(ctx);
-    if (!g.ok) return guardError(g);
+    const g = await requireStaff(ctx, STORE_ROLES);
+    if (!g.ok) return guardStaffError(g);
+
     try {
       const sb = supabaseServiceRole();
       let q = sb

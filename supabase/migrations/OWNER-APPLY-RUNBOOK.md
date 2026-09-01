@@ -25,6 +25,8 @@ Exact order for the files created by this lane
 3. 20260903020200_membership_plan_disclosures.sql
 4. 20260903020300_wizard_drafts.sql
 5. 20260903020400_playbook_completion.sql
+6. 20260904000000_exclude_flex_honours_from_rewards_and_boosts.sql
+7. 20260904010000_profile_no_show_security_definer_rpc.sql
 
 M3 ordering note
 
@@ -66,6 +68,13 @@ that the client cannot delete it. Complete the playbook on device A, sign in as 
 same user on device B, and verify completion stays complete. This is the required
 US10 evidence.
 
+M6 rewards & boosts exclusion: verify both trigger functions (trg_xp_to_reward_points
+and xp_events_apply_boost) ignore flex_honours rows. Confirm no existing rows were
+deleted or debited.
+
+M7 profile no-show RPC: call get_user_no_show_participant_ids with anon and
+authenticated client. Verify honest participant id returns without RLS suppression.
+
 Rollback (owner-gated and only with explicit approval)
 
 - Rankings FK: drop constraint club_rankings_profiles_user_id_fkey. This restores
@@ -84,5 +93,9 @@ Rollback (owner-gated and only with explicit approval)
 - M5: drop trigger, function, and table playbook_completion. This destroys
   account-backed completion; do not do so without an approved data export and a
   client fallback plan. Removing the table also removes its RLS policies.
+- M6: restore prior versions of trg_xp_to_reward_points and xp_events_apply_boost.
+- M7: DROP FUNCTION IF EXISTS public.get_user_no_show_participant_ids(uuid[]);
+  DROP FUNCTION IF EXISTS public.get_player_no_show_count(uuid);
 
 No rollback is automatic. A failed preflight means STOP and investigate.
+

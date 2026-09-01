@@ -105,6 +105,22 @@ Creates `playbook_completion` with three self-only RLS policies.
 **Verified absent**: table missing.
 ⚠️ **Not re-runnable**: 3 × `CREATE POLICY`, same caveat as Step 5.
 
+### Step 7 — `20260904000000_exclude_flex_honours_from_rewards_and_boosts.sql`
+
+Excludes `flex_honours` from `trg_xp_to_reward_points` and `xp_events_apply_boost`
+so flex honours points do not mint Reward Points or spawn XP boost companion rows.
+**Guards**: Replaces existing trigger functions; safe to re-run.
+**Non-retroactive**: Zero DELETE, zero debit, zero balance rewrite on historical rows.
+**Expect**: Trigger functions replaced cleanly.
+
+### Step 8 — `20260904010000_profile_no_show_security_definer_rpc.sql`
+
+Creates `SECURITY DEFINER` STABLE functions `get_user_no_show_participant_ids(_participant_ids uuid[])`
+and `get_player_no_show_count(_user_id uuid)` with fixed `search_path = public` and grants execute
+to `authenticated, anon`. Resolves public profile no-show count zeroing under RLS.
+**Guards**: `CREATE OR REPLACE FUNCTION`; safe to re-run.
+**Expect**: Functions created and execute permissions granted.
+
 ---
 
 ## 4. After applying — verification that actually proves something
@@ -119,6 +135,8 @@ Re-run the probes. A migration is proven applied only when the probe flips:
 | 4 | `club_membership_plans?select=recipient&limit=0` | 200 or 42501 (not `42703`) |
 | 5 | `wizard_drafts?select=id&limit=0` | 200 or 42501 (not `PGRST205`) |
 | 6 | `playbook_completion?select=id&limit=0` | 200 or 42501 (not `PGRST205`) |
+| 7 | Insert `flex_honours` event; verify 0 reward points and 0 boost companion rows minted | passed in T163 unit reconciliation |
+| 8 | `rpc/get_user_no_show_participant_ids` with anon/authenticated client | returns 200 array (not `42883` / `PGRST202`) |
 
 **A schema probe flipping is not proof the feature works.** It proves the object
 exists. RLS behaviour, the two-account isolation tests, and the cross-device
@@ -137,3 +155,4 @@ TypeScript side and will be stale until regenerated. Until then, code touching
 Unchanged — see `OWNER-APPLY-RUNBOOK.md` §Rollback. Nothing here is automatic.
 Steps 5 and 6 destroy saved drafts and account-backed completion respectively if
 rolled back; export first.
+

@@ -17,19 +17,18 @@
 | Measure | Count |
 |---|---|
 | Registered tools | 58 |
-| Requires `admin` | 35 |
+| Requires `admin` only | 26 |
+| Requires `staff` (`STORE_ROLES`) | 9 |
 | Requires sign-in only | 22 |
 | No identity check | 1 (`echo`, no database access) |
 | Uses service role (RLS bypassed) | 25 |
 | Performs writes | 18 |
-| **Serves a non-`admin` staff role** | **0** |
+| **Serves a non-`admin` staff role (`store_manager`)** | **9** |
 | **Performs a competition operation** | **0** |
-
-The last two rows are the reason this feature exists. See `spec.md` §2.2 B2 and B3.
 
 ## Authorization invariant (verified, holds today)
 
-Every one of the 25 service-role tools calls `requireAdmin` **and enforces the
+Every one of the 25 service-role tools calls `requireAdmin` or `requireStaff` **and enforces the
 result with an early return** before constructing the service client. Checked
 mechanically per file, not inferred from the helper. There is no RLS-bypass hole.
 
@@ -42,22 +41,22 @@ makes it a test rather than a review habit.
 |---|---|---|---|---|
 | `admin_check_sw_health` | `admin-check-sw-health.ts` | admin | service (RLS bypassed) | read |
 | `admin_delete` | `admin-delete.ts` | admin | service (RLS bypassed) | write |
-| `admin_diagnose_product` | `admin-diagnose-product.ts` | admin | service (RLS bypassed) | read |
+| `admin_diagnose_product` | `admin-diagnose-product.ts` | staff (store_roles) | service (RLS bypassed) | read |
 | `admin_get_channel_feed_status` | `admin-get-channel-feed-status.ts` | admin | none | read |
-| `admin_get_product_detail` | `admin-get-product-detail.ts` | admin | service (RLS bypassed) | read |
+| `admin_get_product_detail` | `admin-get-product-detail.ts` | staff (store_roles) | service (RLS bypassed) | read |
 | `admin_get_recent_store_errors` | `admin-get-recent-store-errors.ts` | admin | service (RLS bypassed) | read |
 | `admin_get_user_profile_support_view` | `admin-get-user-profile-support-view.ts` | admin | service (RLS bypassed) | read |
 | `admin_insert` | `admin-insert.ts` | admin | service (RLS bypassed) | write |
-| `admin_list_notification_campaigns` | `admin-list-notification-campaigns.ts` | admin | service (RLS bypassed) | read |
-| `admin_list_products` | `admin-list-products.ts` | admin | service (RLS bypassed) | read |
+| `admin_list_notification_campaigns` | `admin-list-notification-campaigns.ts` | staff (store_roles) | service (RLS bypassed) | read |
+| `admin_list_products` | `admin-list-products.ts` | staff (store_roles) | service (RLS bypassed) | read |
 | `admin_list_tables` | `admin-list-tables.ts` | admin | service (RLS bypassed) | read |
 | `admin_select` | `admin-select.ts` | admin | service (RLS bypassed) | read |
 | `admin_send_promo_campaign` | `admin-send-promo-campaign.ts` | admin | service (RLS bypassed) | write |
-| `admin_store_overview` | `admin-store-overview.ts` | admin | service (RLS bypassed) | read |
+| `admin_store_overview` | `admin-store-overview.ts` | staff (store_roles) | service (RLS bypassed) | read |
 | `admin_update_user_profile_support` | `admin-update-user-profile-support.ts` | admin | service (RLS bypassed) | write |
 | `admin_update` | `admin-update.ts` | admin | service (RLS bypassed) | write |
 | `attach_product_media_with_confirmation` | `attach-product-media-with-confirmation.ts` | admin | service (RLS bypassed) | write |
-| `draft_edit_product_fields` | `draft-edit-product-fields.ts` | admin | service (RLS bypassed) | write |
+| `draft_edit_product_fields` | `draft-edit-product-fields.ts` | staff (store_roles) | service (RLS bypassed) | write |
 | `draft_edit_session` | `draft-edit-session.ts` | admin | service (RLS bypassed) | write |
 | `draft_edit_store_section` | `draft-edit-store-section.ts` | admin | service (RLS bypassed) | write |
 | `echo` | `echo.ts` | public | none | read |
@@ -92,23 +91,24 @@ makes it a test rather than a review habit.
 | `list_product_drafts` | `list-product-drafts.ts` | admin | none | read |
 | `mark_notifications_read` | `mark-notifications-read.ts` | signed-in | user (RLS applies) | write |
 | `publish_product_page` | `publish-product-page.ts` | admin | none | write |
-| `publish_product_with_confirmation` | `publish-product-with-confirmation.ts` | admin | service (RLS bypassed) | write |
-| `restore_product_draft` | `restore-product-draft.ts` | admin | none | write |
+| `publish_product_with_confirmation` | `publish-product-with-confirmation.ts` | staff (store_roles) | service (RLS bypassed) | write |
+| `restore_product_draft` | `restore-product-draft.ts` | staff (store_roles) | service (RLS bypassed) | write |
 | `run_ask_action` | `run-ask-action.ts` | signed-in | user (RLS applies) | read |
-| `save_product_draft` | `save-product-draft.ts` | admin | none | write |
+| `save_product_draft` | `save-product-draft.ts` | staff (store_roles) | service (RLS bypassed) | write |
 | `update_my_profile_contact` | `update-my-profile-contact.ts` | signed-in | user (RLS applies) | write |
 | `validate_product_jsonld` | `validate-product-jsonld.ts` | admin | none | read |
 
 ## Roles with no lane
 
 `app_role` has six values (`src/integrations/supabase/types.ts:12050-12056`).
-`is_staff()` recognises five of them. The MCP surface recognises one.
+`is_staff()` recognises five of them. The MCP surface now recognises `store_manager` across 9 store tools.
 
 | Role | Recognised by `is_staff()` | Has any MCP tool | Note |
 |---|---|---|---|
-| `admin` | yes | yes (35) | the only role the surface knows |
-| `super_admin` | yes | **unproven** | see `spec.md` §2.3 U1 — depends on whether `has_role` is exact-match |
-| `store_manager` | yes | **no** | exists to manage the store; cannot call one store tool |
-| `tournament_manager` | yes | **no** | exists to run competitions; no competition tool exists |
+| `admin` | yes | yes (35) | canonical admin role |
+| `super_admin` | yes | yes (9 store + unproven generic) | admitted by `STORE_ROLES` and `STAFF_ROLES` |
+| `store_manager` | yes | **yes (9)** | admitted by all 9 store tools |
+| `tournament_manager` | yes | **no** | exists to run competitions; competition tools pending |
 | `moderator` | yes | **no** | no lane |
 | `user` | no | n/a | player tools only, correctly |
+
