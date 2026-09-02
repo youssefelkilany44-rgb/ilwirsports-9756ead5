@@ -100,26 +100,6 @@ export function Competitions({
 
   return (
     <div className="space-y-6">
-      {/* Admin Quick Action Controls */}
-      {isAdmin && (
-        <div className="grid grid-cols-2 gap-2">
-          <Link
-            to="/tournaments/new"
-            search={{ clubId, clubIdInvalid: false }}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold hover:bg-gold/20 transition-colors"
-          >
-            <Trophy className="h-3.5 w-3.5" /> Run tournament
-          </Link>
-          <Link
-            to="/leagues/new"
-            search={{ clubId, clubIdInvalid: false }}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-glow/20 transition-colors"
-          >
-            <Trophy className="h-3.5 w-3.5" /> Launch league
-          </Link>
-        </div>
-      )}
-
       {/* Group 1: Leagues the Club Runs */}
       <div>
         <div className="flex items-center justify-between mb-2">
@@ -282,6 +262,36 @@ export function Competitions({
           </ul>
         )}
       </div>
+
+      {/* Admin Organiser Controls — placed below participation (FR-004, FR-005) */}
+      {isAdmin && (
+        <div className="rounded-2xl border border-gold/30 bg-gold/5 p-4 space-y-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+              Organiser controls
+            </p>
+            <p className="mt-0.5 text-xs text-mist">
+              Host competitions and create brackets on behalf of this club.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Link
+              to="/tournaments/new"
+              search={{ clubId, clubIdInvalid: false }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold hover:bg-gold/20 transition-colors"
+            >
+              <Trophy className="h-3.5 w-3.5" /> Run tournament
+            </Link>
+            <Link
+              to="/leagues/new"
+              search={{ clubId, clubIdInvalid: false }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-glow/20 transition-colors"
+            >
+              <Trophy className="h-3.5 w-3.5" /> Launch league
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Overall empty callout for empty club */}
       {isAllEmpty && !isAdmin && (

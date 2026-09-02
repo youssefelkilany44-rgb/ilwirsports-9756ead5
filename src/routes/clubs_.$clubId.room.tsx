@@ -69,7 +69,7 @@ function ClubRoomPage() {
         }
       >
         <div className="absolute inset-0 bg-gradient-to-b from-onyx/30 via-transparent to-background" />
-        <BackButton fallbackTo="/clubs" />
+        <BackButton fallbackTo={`/clubs/${clubId}`} label="Back to club" />
         <Link
           to="/clubs/$clubId"
           params={{ clubId }}

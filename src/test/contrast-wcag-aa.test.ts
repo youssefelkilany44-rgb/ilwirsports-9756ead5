@@ -119,3 +119,33 @@ describe("T033 / T158 / T163 / T166: Measured WCAG contrast ratios", () => {
   });
 });
 
+describe("T005 / FR-014: Golden Week legibility & gradient stop contrast", () => {
+  const teaserPath = path.resolve(__dirname, "../components/sessions/GoldenWeekTeaser.tsx");
+  const teaserSrc = fs.readFileSync(teaserPath, "utf8");
+
+  // Gradient stop 0 (0%): oklch(0.16 0.02 260) -> sRGB ~rgb(17, 21, 28)
+  const stop0L = luminance(17, 21, 28);
+  // Gradient stop 1 (55%): oklch(0.20 0.04 250) -> sRGB ~rgb(22, 28, 42)
+  const stop1L = luminance(22, 28, 42);
+
+  // Proposed text-pearl/90 -> ~rgb(221, 221, 218)
+  const pearl90L = luminance(221, 221, 218);
+
+  it("verifies text-pearl/90 achieves WCAG AAA (>= 7.0:1) contrast against actual gradient stops", () => {
+    const ratioStop0 = contrastRatio(pearl90L, stop0L);
+    const ratioStop1 = contrastRatio(pearl90L, stop1L);
+
+    expect(ratioStop0).toBeGreaterThanOrEqual(10.0);
+    expect(ratioStop1).toBeGreaterThanOrEqual(9.0);
+  });
+
+  it("enforces GoldenWeekTeaser subtitle font size meets app minimum (>= 12px) and avoids sub-12px mist", () => {
+    // NEGATIVE CONTROL: Must NOT contain text-[10.5px] or sub-12px mist text
+    expect(teaserSrc).not.toContain("text-[10.5px]");
+    expect(teaserSrc).not.toContain("text-[10.5px] text-mist");
+
+    // TARGET: Must use >= 12px with high-contrast pearl text
+    expect(teaserSrc).toMatch(/text-(?:\[12px\]|xs)\s+(?:font-medium\s+)?text-pearl(?:\/90)?/);
+  });
+});
+

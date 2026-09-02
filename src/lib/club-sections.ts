@@ -162,7 +162,7 @@ export function emptyAction(
     case "roster":
       return { label: "Invite members", to: `/clubs/${clubId}/manage` };
     case "announcements":
-      return { label: "Post an announcement", to: `/clubs/${clubId}/manage` };
+      return { label: "Post an announcement", to: `/clubs/${clubId}/announcements/new` };
     case "rankings":
       // Rankings are earned by playing, not created. club-model §6 asks for an
       // honest empty state here rather than a call to action.
