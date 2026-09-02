@@ -55,7 +55,17 @@ export function WizardShell<T>({
         {labels.stepOf.replace("{n}", String(safeStep + 1)).replace("{total}", String(steps.length))}
       </p>
       <h2 className="mt-1 font-display text-xl font-bold text-pearl">{current?.title}</h2>
-      <div className="mt-5">{current?.render({ data, update })}</div>
+      {/* Render the step body as a COMPONENT, not by calling render() inline.
+          Calling it as a plain function ran every hook inside a step in this
+          component's own hook slots, so two steps with different hook counts
+          produced a hook-order mismatch: React throws, unmounts the tree, and the
+          page goes blank with the server HTML already painted. It also meant one
+          step's useState was sharing a slot with another's. As a component each
+          step gets its own instance, keyed by index so switching steps remounts
+          cleanly and per-step state does not leak across. */}
+      <div className="mt-5">
+        {current ? <StepBody key={safeStep} step={current} data={data} update={update} /> : null}
+      </div>
 
       {error ? (
         <p className="mt-3 text-xs text-gold" role="alert">
@@ -85,4 +95,23 @@ export function WizardShell<T>({
       </div>
     </div>
   );
+}
+
+/**
+ * Gives each wizard step its own component instance so its hooks live in its own
+ * slots. The wizard's draft still lives in the parent via `data`/`update`, so the
+ * FR-111/FR-119b guarantee holds — remounting the presentational body cannot lose
+ * step content; it only clears step-local UI state such as an upload error, which
+ * should not survive a step change anyway.
+ */
+function StepBody<T>({
+  step,
+  data,
+  update,
+}: {
+  step: WizardStep<T>;
+  data: Partial<T>;
+  update: (patch: Partial<T>) => void;
+}) {
+  return <>{step.render({ data, update })}</>;
 }
