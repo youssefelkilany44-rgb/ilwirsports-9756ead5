@@ -47,3 +47,6 @@ storybook-static
 .env.*
 !.env.example
 !.env
+
+# TestSprite CLI run artifacts (videos, snapshots) — local only
+.testsprite/

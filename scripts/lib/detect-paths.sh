@@ -41,7 +41,20 @@ export ANDROID_DIR IOS_DIR ASSETS_DIR SOURCE_ICON MANIFEST
 GIT_REMOTE_RAW="$(git -C "$ROOT" config --get remote.origin.url 2>/dev/null || echo "<no-remote>")"
 # Strip embedded credentials before logging (https://user:token@host/path -> https://host/path)
 GIT_REMOTE="$(echo "$GIT_REMOTE_RAW" | sed -E 's#(https?://)[^@]+@#\1#')"
-GIT_BRANCH="${GITHUB_REF_NAME:-$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo "<no-branch>")}"
+
+# `git rev-parse --abbrev-ref HEAD` prints "HEAD" on STDOUT *and* exits non-zero when
+# HEAD is unresolvable (shallow or partial deploy checkout). Written as
+# $(cmd || echo "<no-branch>") that captures BOTH, so GIT_BRANCH became the
+# two-line value "HEAD\n<no-branch>". This value is interpolated into
+# public/version.json and src/generated/repo-info.ts, and a newline inside a
+# JSON/TS string literal makes both unparseable — production shipped a
+# version.json that no JSON.parse could read. Capture first, then decide.
+GIT_BRANCH_RAW="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null)" || GIT_BRANCH_RAW=""
+GIT_BRANCH="${GITHUB_REF_NAME:-$GIT_BRANCH_RAW}"
+GIT_BRANCH="${GIT_BRANCH%%$'\n'*}"   # keep the first line only, whatever happened
+if [[ -z "$GIT_BRANCH" || "$GIT_BRANCH" == "HEAD" ]]; then
+  GIT_BRANCH="<no-branch>"           # detached or unresolvable HEAD is not a branch
+fi
 export GIT_REMOTE GIT_BRANCH
 
 # Shared bash hardening for any sourcing script
