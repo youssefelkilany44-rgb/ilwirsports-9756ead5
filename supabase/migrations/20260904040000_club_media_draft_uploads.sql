@@ -48,3 +48,10 @@ USING (
   bucket_id = 'club-media'
   AND (storage.foldername(name))[1] = auth.uid()::text
 );
+
+-- Server-side bucket constraints (5MB file size limit, safe web image MIME types)
+UPDATE storage.buckets
+   SET file_size_limit = 5242880,
+       allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']
+ WHERE id = 'club-media';
+

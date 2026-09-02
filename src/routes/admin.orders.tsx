@@ -220,6 +220,36 @@ function OrdersPage() {
                     </span>
                     <PaymentModeBadge order={o} />
                     {(() => {
+                      if (o.status === "pending" || o.reservation_expires_at) {
+                        if (o.reservation_released) {
+                          return (
+                            <span
+                              title="Stock hold was released"
+                              className="rounded-full bg-zinc-500/15 px-2 py-0.5 text-[10px] uppercase tracking-wider text-zinc-400 ring-1 ring-zinc-500/20"
+                            >
+                              Hold Released
+                            </span>
+                          );
+                        }
+                        if (o.reservation_expires_at) {
+                          const isExpired = new Date(o.reservation_expires_at).getTime() <= Date.now();
+                          return (
+                            <span
+                              title={`Reservation hold expires: ${new Date(o.reservation_expires_at).toLocaleTimeString()}`}
+                              className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${
+                                isExpired
+                                  ? "bg-rose-500/15 text-rose-300 ring-rose-400/30"
+                                  : "bg-amber-500/15 text-amber-300 ring-amber-400/30"
+                              }`}
+                            >
+                              {isExpired ? "Hold Expired" : "Hold Active"}
+                            </span>
+                          );
+                        }
+                      }
+                      return null;
+                    })()}
+                    {(() => {
                       // Shopee shows a dispatch deadline, not just a status —
                       // "where is this order" is not the question an operator has.
                       const u = fulfilmentUrgency(o);
