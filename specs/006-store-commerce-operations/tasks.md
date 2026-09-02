@@ -151,3 +151,20 @@ fixtures. The findings below concern how it is mounted, not what it detects.
 - [ ] S-C11c HIGH — Prove the sanitized payload still hydrates (missing). `unescapeJsString` re-escapes with `str.replace(/"/g, '\\"')` before `JSON.parse`, which mis-handles content that already contains an escaped quote; a malformed replacement inside the seroval payload yields a blank page at hydration. No test loads a sanitized document in a browser. Add one, with a control that a deliberately corrupted payload does fail.
 - [ ] S-C11d MEDIUM — Bound the regex to hydration script blocks (partial). `sanitizeSsrHtml` rewrites `new Error("...")` anywhere in the document, including inside user-authored content such as a club or product description. Scope the replacement to the serialization script tags.
 - [ ] S-C11e MEDIUM — Confirm ownership of `src/server.ts` (unrequested). The customer lane edited the global server entry, which is outside its declared file ownership and is a file the admin lane may also touch. Record the conflict before either branch merges.
+
+## Phase 6 — Convergence round 2, 2026-09-03
+
+Both lanes re-verified by the coordinator against the repository.
+
+**Agent 1 (`17fec3338`) — the Phase 5 findings are genuinely closed.** Verified:
+`ClubActionTiersView.tsx` renders real `role="group"` containers with accessible
+names and is mounted at `clubs.$clubId.tsx:690`; `sanitizeSsrHtmlResponse` now
+returns before any buffering for `status < 500`, and `/wishlist/manage` returns
+**500**, so the actual leak is still sanitized — the streaming fix did not turn
+the sanitizer into a no-op; a real production document is committed as a fixture. Full
+suite in the coordinator shell: 512 files / 4,986 tests / 0 failures.
+
+- [ ] S-C11f MEDIUM — Localize the new action-tier accessible names (partial). `ClubActionTiersView.tsx` hardcodes English `aria-label="Explore" / "Organize" / "Manage"` while the app ships 7 locales including Arabic RTL. Every other club section is labelled through a `titleKey`. A screen-reader user in any non-English locale hears English landmarks.
+- [ ] S-C11g MEDIUM — Re-measure TTFB against a build that contains the change (contradicts). The lane cited 0.817s and 2.593s from `https://ilwirsports.app`, which serves `4733fd9e8` and does **not** contain the streaming fix. The fix is correct by inspection, but the cited measurement cannot evidence it. Re-measure locally or after deploy, with a before/after pair.
+- [ ] S-M02a MEDIUM — Strengthen the read-only invariant beyond a source-string grep (partial). `mcp-boundary-audit.test.ts` proves read tools contain no `.insert(` / `.update(` / `.delete(` / `.upsert(` literal. That is blind to a write performed through `.rpc()`, raw SQL, or a helper. Coordinator check: only `get-my-account-contact-status` and `get-my-profile-summary` call an RPC and both call a getter, so there is **no live violation** — but the method cannot prove the invariant it claims. Add an allowlist of permitted RPCs and fail on any other.
+- [ ] S-X07 MEDIUM — Require the skills-usage report from the admin lane too (process). Agent 1 returned one; Agent 2's report has none, so there is no way to tell which of its loadout was actually applied.

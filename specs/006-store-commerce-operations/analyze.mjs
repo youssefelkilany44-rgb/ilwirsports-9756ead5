@@ -26,7 +26,7 @@ const problems = [];
 const note = (label, value) => console.log(`${label.padEnd(34)} ${value}`);
 
 // --- task ids -------------------------------------------------------------
-const ids = [...tasks.matchAll(/- \[ \] (S-[A-Z]+\d+[a-f]?)/g)].map((m) => m[1]);
+const ids = [...tasks.matchAll(/- \[ \] (S-[A-Z]+\d+[a-z]?)/g)].map((m) => m[1]);
 const unique = [...new Set(ids)];
 note("open tasks", `${ids.length} (${unique.length} unique)`);
 

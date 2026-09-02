@@ -111,3 +111,19 @@ mode.
   verified by T140 and must not be assumed.
 - The remaining organizer dispute and roster-lock paths require the T003-010 read
   before their implementation can be considered complete.
+
+## Convergence — Agent 2 lane review, 2026-09-03
+
+Coordinator verification of `feat/agent2-admin-lane` @ `6b25640ae`. Spec 003
+moved from 0/25 to 24 done with T003-034 correctly left owner-gated. Two claims
+were checked against the code and hold: the S-A01 Mark Packed fix is real
+(guest orders with a NULL `user_id` no longer enter in-app notification
+dispatch), and adding `super_admin` to the staff allowlist is a legitimate
+consistency correction, not a privilege change — the role is long established in
+`src/integrations/supabase/types.ts`, five lib files and migrations dating to
+May, and `admin.functions.ts` was the outlier that omitted it.
+
+- [ ] T003-050 HIGH — Repair the failing full-suite gate before this branch merges (contradicts). `npx vitest run --project unit` fails on `src/test/staff-lens-role-matrix.test.ts` > "moderator still gets exactly the soft-moderation set". Adding `canCancelSession` to the permission object broke an exhaustive `toEqual` shape guard. The moderator gains nothing (`canCancelSession: false`), so this is not a privilege escalation — but the gate is red and the lane reported it green because only targeted test files were run. Confirm moderators genuinely must not cancel sessions, then update the guard.
+- [ ] T003-051 MEDIUM — Identify and fix a flaky test (unrequested). Two consecutive full-suite runs on this branch produced different results: 2 failures then 1. The second failure was not reproduced and remains unidentified. A non-deterministic suite cannot gate a release.
+- [ ] T003-052 MEDIUM — Run the FULL unit project, not selected files, before every report (process). The lane's evidence table cites `npx vitest run --project unit src/test/tournament-*.test.ts ...` — a filtered run. That is why the regression above was missed.
+- [ ] T003-053 MEDIUM — Migration `20260904030800_fix_guest_order_support_trigger.sql` is authored but unapplied (owner-gated). It must not be applied from an agent worktree. Record the exact SQL the owner must run and keep the behavioural status unverified until it is applied and observed.
