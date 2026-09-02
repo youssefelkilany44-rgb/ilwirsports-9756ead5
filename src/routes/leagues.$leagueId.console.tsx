@@ -35,6 +35,11 @@ import {
   publishLeague,
 } from "@/lib/leagues.functions";
 import { organizerResolveDispute } from "@/lib/flex-leagues.functions";
+import {
+  getSeasonCloseReadiness,
+  recordSeasonCloseOverride,
+  executeSeasonCloseWithReadiness,
+} from "@/lib/season-close-readiness.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { ReviewStatusBanner } from "@/components/organizer/ReviewStatusBanner";
 import { EarningsTab } from "@/components/organizer/EarningsTab";
@@ -85,6 +90,8 @@ function Console() {
   const createSeasonFn = useServerFn(createSeason);
   const closeSeasonFn = useServerFn(closeLeagueSeason);
   const publishFn = useServerFn(publishLeague);
+  const readinessFn = useServerFn(getSeasonCloseReadiness);
+  const auditOverrideFn = useServerFn(recordSeasonCloseOverride);
 
   if (!uid) {
     return (
@@ -114,27 +121,33 @@ function Console() {
   }>;
   const activeSeason = seasons.find((s) => s.id === seasonId) ?? seasons[0];
 
+  const { data: readiness } = useQuery({
+    queryKey: ["season-close-readiness", activeSeason?.id],
+    queryFn: () => (activeSeason ? readinessFn({ data: { season_id: activeSeason.id } }) : null),
+    enabled: !!activeSeason?.id && activeSeason?.status === "active",
+  });
+
   async function closeSeason() {
     if (!activeSeason) return;
-    // Irreversible from this screen, and it publishes a draw everyone will see.
-    if (
-      !window.confirm(
-        `Close "${activeSeason.name}" and seed the top ${playoffTopN} teams into a playoff? This cannot be undone here.`,
-      )
-    )
-      return;
     setBusy(true);
     try {
-      const res = await closeSeasonFn({
-        data: { season_id: activeSeason.id, top_n: playoffTopN },
+      const { result: res } = await executeSeasonCloseWithReadiness({
+        seasonId: activeSeason.id,
+        seasonName: activeSeason.name,
+        readiness,
+        closeFn: closeSeasonFn,
+        auditOverrideFn,
+        topN: playoffTopN,
       });
       qc.invalidateQueries({ queryKey: ["league-console", leagueId] });
       toast.success(
-        res.alreadyClosed
+        res?.alreadyClosed
           ? "This season already has a playoff — opening it."
-          : `Season closed · ${res.seeded} teams seeded`,
+          : `Season closed · ${res?.seeded ?? playoffTopN} teams seeded`,
       );
-      navigate({ to: "/tournaments/$tournamentId", params: { tournamentId: res.tournamentId } });
+      if (res?.tournamentId) {
+        navigate({ to: "/tournaments/$tournamentId", params: { tournamentId: res.tournamentId } });
+      }
     } catch (e) {
       toast.error((e as Error).message);
     } finally {

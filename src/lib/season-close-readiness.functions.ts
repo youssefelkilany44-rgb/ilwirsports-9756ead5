@@ -153,3 +153,47 @@ export const recordSeasonCloseOverride = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
+/**
+ * Shared readiness-gated execution action used by both the admin league surface
+ * and organizer console. Handles prompt validation and override audit tracking.
+ */
+export async function executeSeasonCloseWithReadiness(args: {
+  seasonId: string;
+  seasonName: string;
+  readiness: SeasonCloseReadiness | null | undefined;
+  closeFn: (vars: { data: { season_id: string; top_n?: number } }) => Promise<any>;
+  auditOverrideFn?: (vars: { data: { season_id: string; override_reason: string } }) => Promise<any>;
+  topN?: number;
+  promptOverrideReason?: () => string;
+}): Promise<{ ok: boolean; overridden: boolean; result?: any }> {
+  const { seasonId, seasonName, readiness, closeFn, auditOverrideFn, topN = 8, promptOverrideReason } = args;
+  if (readiness && !readiness.isReady) {
+    let typed: string;
+    if (promptOverrideReason) {
+      typed = promptOverrideReason();
+    } else {
+      const promptFn = typeof window !== "undefined" ? window.prompt : null;
+      const reason = (promptFn ?? (() => null))(
+        `This season is not finished. Type the season name to confirm the override.\n` +
+          `Outstanding: ${readiness.unplayedFixtures} unplayed fixture(s), ` +
+          `${readiness.disputedSheets.length} disputed sheet(s), ` +
+          `${readiness.playedWithoutConfirmedSheet} played without sign-off, ` +
+          `${readiness.unpaidTeams} unpaid team(s)` +
+          (readiness.endDatePassed ? "" : ", end date not passed"),
+      );
+      if (reason == null) throw new Error("Close cancelled");
+      typed = reason.trim();
+      if (typed !== seasonName) throw new Error("The typed name did not match.");
+    }
+    const result = await closeFn({ data: { season_id: seasonId, top_n: topN } });
+    if (auditOverrideFn) {
+      await auditOverrideFn({
+        data: { season_id: seasonId, override_reason: typed },
+      });
+    }
+    return { ok: true, overridden: true, result };
+  }
+  const result = await closeFn({ data: { season_id: seasonId, top_n: topN } });
+  return { ok: true, overridden: false, result };
+}

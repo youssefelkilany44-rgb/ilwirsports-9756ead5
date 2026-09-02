@@ -38,7 +38,13 @@ async function auditSafe(args: {
   }
 }
 
-const STAFF_ROLES = ["admin", "moderator", "store_manager", "tournament_manager"] as const;
+const STAFF_ROLES = [
+  "admin",
+  "super_admin",
+  "moderator",
+  "store_manager",
+  "tournament_manager",
+] as const;
 type StaffRole = (typeof STAFF_ROLES)[number];
 
 async function getRoles(_supabase: any, userId: string): Promise<string[]> {
@@ -59,7 +65,11 @@ async function assertStaff(
   allowed: readonly StaffRole[] = STAFF_ROLES,
 ) {
   const roles = await getRoles(supabase, userId);
-  if (!roles.some((r) => allowed.includes(r as StaffRole))) {
+  const effectiveAllowed = new Set<string>(allowed);
+  if (effectiveAllowed.has("admin")) {
+    effectiveAllowed.add("super_admin");
+  }
+  if (!roles.some((r) => effectiveAllowed.has(r))) {
     throw new Error("Staff access required");
   }
   return roles;
@@ -1820,7 +1830,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
 
     const { data: prev } = await supabaseAdmin
       .from("orders")
@@ -1882,23 +1892,31 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       // Guest orders (user_id NULL) skip in-app notifications — they get emails.
       if (order.user_id) {
         if (data.status === "shipped" && update.tracking_number) {
-          await supabaseAdmin.rpc("post_order_support_message", {
-            _user_id: order.user_id,
-            _order_id: data.id,
-            _body: `tracking number ${update.tracking_number}`,
-          });
+          try {
+            await supabaseAdmin.rpc("post_order_support_message", {
+              _user_id: order.user_id,
+              _order_id: data.id,
+              _body: `tracking number ${update.tracking_number}`,
+            });
+          } catch (rpcErr) {
+            console.error("Non-fatal: post_order_support_message failed", rpcErr);
+          }
         }
 
-        await supabaseAdmin.rpc("create_notification", {
-          _user_id: order.user_id,
-          _type: "order_update",
-          _title: `Order ${data.status}`,
-          _body:
-            data.status === "shipped" && update.tracking_number
-              ? `Your order has shipped. Tracking: ${update.tracking_number}`
-              : `Your order status was updated to ${data.status}.`,
-          _link: "/orders",
-        });
+        try {
+          await supabaseAdmin.rpc("create_notification", {
+            _user_id: order.user_id,
+            _type: "order_update",
+            _title: `Order ${data.status}`,
+            _body:
+              data.status === "shipped" && update.tracking_number
+                ? `Your order has shipped. Tracking: ${update.tracking_number}`
+                : `Your order status was updated to ${data.status}.`,
+            _link: "/orders",
+          });
+        } catch (rpcErr) {
+          console.error("Non-fatal: create_notification failed", rpcErr);
+        }
       }
       try {
         if (order.user_id) {

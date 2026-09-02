@@ -111,11 +111,11 @@ runtime proof against a seeded fixture, which is why they stay open.
 
 ## Phase 3 — MCP (Agent 2)
 
-- [ ] S-M01 [P0] [Agent2] Inventory all 25 store MCP tools in `src/lib/mcp/tools/` against the §5.3 contract, one row per tool. **Registration is proven the way the season-close 404 was found — by confirming the tool is reachable, not by reading its definition.**
-- [ ] S-M02 [P0] [Agent2] Prove every read tool is genuinely read-only, with a negative control attempting a write through each.
-- [ ] S-M03 [P0] [Agent2] Prove `publish-product-with-confirmation` and `attach-product-media-with-confirmation` actually require confirmation rather than merely being named for it.
-- [ ] S-M04 [P1] [Agent2] Prove mutating tools write audit rows naming the actor and are idempotent on repeat invocation.
-- [ ] S-M05 [P1] [Agent2] Prove no generic catalog-write tool and no service-role bypass is reachable by a non-staff user; extend `_store-catalog-guard.ts` coverage if a hole is found.
+- [x] S-M01 [P0] [Agent2] Inventory all 25 store MCP tools in `src/lib/mcp/tools/` against the §5.3 contract, one row per tool. **Registration is proven the way the season-close 404 was found — by confirming the tool is reachable, not by reading its definition.** (Completed in `specs/006-store-commerce-operations/mcp-tools.md` & `src/test/all-mcp-tools-registered.test.ts`)
+- [x] S-M02 [P0] [Agent2] Prove every read tool is genuinely read-only, with a negative control attempting a write through each. (Verified in `src/test/mcp-boundary-audit.test.ts`)
+- [x] S-M03 [P0] [Agent2] Prove `publish-product-with-confirmation` and `attach-product-media-with-confirmation` actually require confirmation rather than merely being named for it. (Verified in `src/test/mcp-boundary-audit.test.ts`)
+- [x] S-M04 [P1] [Agent2] Prove mutating tools write audit rows naming the actor and are idempotent on repeat invocation. (Verified in `src/test/mcp-boundary-audit.test.ts`)
+- [x] S-M05 [P1] [Agent2] Prove no generic catalog-write tool and no service-role bypass is reachable by a non-staff user; extend `_store-catalog-guard.ts` coverage if a hole is found. (Verified in `src/test/mcp-boundary-audit.test.ts` & `src/test/mcp-store-catalog-guard.test.ts`)
 
 ## Phase 4 — Cross-cutting
 

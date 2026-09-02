@@ -16,6 +16,7 @@ export type StaffPermissions = {
   canForceConfirm: boolean;
   canVoidMatch: boolean;
   canCloseSeason: boolean;
+  canCancelSession: boolean;
   canDeleteContent: boolean;
   canFeatureContent: boolean;
   canTransferOwnership: boolean;
@@ -52,6 +53,7 @@ const EMPTY_PERMISSIONS: StaffPermissions = {
   canForceConfirm: false,
   canVoidMatch: false,
   canCloseSeason: false,
+  canCancelSession: false,
   canDeleteContent: false,
   canFeatureContent: false,
   canTransferOwnership: false,
@@ -70,6 +72,7 @@ const EXTRA_ROLE_GRANTS: Record<ExtraStaffRole, Partial<StaffPermissions>> = {
     canForceConfirm: true,
     canVoidMatch: true,
     canCloseSeason: true,
+    canCancelSession: true,
   },
 };
 
@@ -87,6 +90,7 @@ export function derivePermissions(
       canForceConfirm: true,
       canVoidMatch: true,
       canCloseSeason: true,
+      canCancelSession: true,
       canDeleteContent: true,
       canFeatureContent: true,
       canTransferOwnership: true,

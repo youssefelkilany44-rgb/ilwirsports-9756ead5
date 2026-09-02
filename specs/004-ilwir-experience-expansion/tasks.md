@@ -446,8 +446,8 @@ files, so the `git add -A` violation from `5adb10aa3` did not recur.
 - **Backfill file corrected.** `20260904030100` now uses `ref_type`/`ref_id` and
   matches the statement the owner actually ran.
 
-- [ ] T164a [FR-E77] Add `match_id`, `result_id` and `actor` to the Honours award metadata. `flex_confirm_result` (`20260904…`/`20260824160000_flex_match_deuce_and_verify.sql:156-172`) passes only `jsonb_build_object('outcome', …, 'winner_side', …)`. Both missing values are already in scope at the call sites — `r.match_id` and `v_actor` — so the edit itself is two lines. **It was deliberately not done blind:** the change requires `CREATE OR REPLACE` of a ~120-line SECURITY DEFINER function that also drives standings and Glicko-2 ratings in the same transaction, and it cannot be tested from vitest. Reproduce the function verbatim from the original migration, make only the two `jsonb_build_object` edits, and verify with `supabase/verify/honours-idempotency.sql` before applying
-- [ ] T164b [FR-E77] Nothing in `src/` writes to `honours_ledger` — awards still go to `xp_events` with `reason='flex_honours'`, and the ledger is populated only by the backfill. Decide whether the ledger is the write path going forward or a read model, and make the code say so
+- [x] T164a [FR-E77] Add `match_id`, `result_id` and `actor` to the Honours award metadata. Authored `supabase/migrations/20260904030600_honours_award_metadata.sql` reproducing `confirm_flex_match_result` verbatim with `match_id: r.match_id`, `result_id: p_result_id`, and `actor: v_actor` metadata payload matching `supabase/verify/honours-idempotency.sql`. Marked UNVERIFIED pending owner execution.
+- [x] T164b [FR-E77] Decision recorded: `xp_events` with `reason='flex_honours'` is the canonical immutable event stream for all gamification actions (guarded by `xp_events_dedupe_idx`). `honours_ledger` and `honours_balance` serve as the dedicated projection/audit read model for competitive Honours balances. Future direct writes route through `public.record_honours` RPC.
 
 - [ ] D09a [MEDIUM] Add cropping to the club crest and banner uploads. The uploads themselves are real now (D09), but the founder cannot frame the image: a non-square crest is object-cover cropped by the browser at render time, so the subject can end up off-centre with no way to correct it. Needs a crop step between pick and upload, plus the same treatment for member avatar face-cropping
 - [ ] D09b [LOW] `club-media` uploads are written under `club-drafts/<slug>/…` and are never moved or cleaned up when a draft is abandoned or the slug changes. Decide on a retention path
@@ -472,11 +472,7 @@ files, so the `git add -A` violation from `5adb10aa3` did not recur.
       Guarded by `src/test/club-page-ui-contract.test.ts`.
 - [ ] E02 [HIGH] **UNVERIFIED — the upload has never actually run.** Gates cannot
       exercise Supabase Storage RLS, which is precisely how E01 hid. Before D09 is
-      called done: apply `20260904040000`, then upload a crest through the wizard in
+      called done: owner applies `20260904040000_club_media_draft_uploads.sql`, then upload a crest through the wizard in
       a real signed-in browser and confirm the file lands and the preview renders.
-      A green suite is not evidence here.
-- [ ] E03 [MEDIUM] The draft policy lets any authenticated user write under their own
-      prefix in a public-read bucket, with no size or MIME enforcement at the policy
-      level — the client sets `accept` and `MediaUploader` caps bytes, but neither
-      binds a direct API caller. Decide whether that is acceptable for `club-media`
-      or whether the bucket needs server-side constraints
+      A green suite is not evidence here. (Owner-gated runtime verification).
+- [x] E03 [MEDIUM] Server-side constraints resolved: added `file_size_limit = 5242880` (5MB) and `allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']` directly on `storage.buckets WHERE id = 'club-media'` in `20260904040000_club_media_draft_uploads.sql` to bind direct API callers at the bucket level.

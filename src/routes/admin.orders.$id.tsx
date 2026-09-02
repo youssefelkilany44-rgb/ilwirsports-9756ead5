@@ -193,6 +193,47 @@ function OrderDetailPage() {
           );
         })()}
 
+        {/* Inventory Reservation Hold State (Model: product_variants.reserved + orders.reservation_expires_at) */}
+        {(() => {
+          if (!o.reservation_expires_at && !o.reservation_released) return null;
+          const isReleased = Boolean(o.reservation_released);
+          const isExpired = o.reservation_expires_at
+            ? new Date(o.reservation_expires_at).getTime() <= Date.now()
+            : false;
+          return (
+            <div className="mt-3 flex items-center justify-between rounded-xl border border-border bg-gradient-to-r from-emerald-950/30 to-black/40 p-3 text-xs">
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-amber-300" />
+                <div>
+                  <span className="font-semibold text-foreground">Stock Hold: </span>
+                  {isReleased ? (
+                    <span className="text-zinc-400">Released (units returned to sellable stock)</span>
+                  ) : isExpired ? (
+                    <span className="text-rose-300">
+                      Expired at {new Date(o.reservation_expires_at).toLocaleTimeString()} (pending cleanup)
+                    </span>
+                  ) : (
+                    <span className="text-amber-200">
+                      Active until {new Date(o.reservation_expires_at).toLocaleTimeString()}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${
+                  isReleased
+                    ? "bg-zinc-500/15 text-zinc-400 ring-zinc-500/30"
+                    : isExpired
+                      ? "bg-rose-500/15 text-rose-300 ring-rose-400/30"
+                      : "bg-amber-500/15 text-amber-300 ring-amber-400/30"
+                }`}
+              >
+                {isReleased ? "Released" : isExpired ? "Expired" : "Active"}
+              </span>
+            </div>
+          );
+        })()}
+
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Link
             to="/admin/orders/$id/slip"
@@ -619,7 +660,7 @@ function OrderActions({
               onClick={() => onAction("status", { id: order.id, status: "packed" })}
               pending={pending}
             >
-              Mark Processing
+              Mark Packed
             </ActionBtn>
           )}
           {status === "packed" && (

@@ -41,6 +41,7 @@ describe("derivePermissions — unchanged behaviour", () => {
       canForceConfirm: true,
       canVoidMatch: false,
       canCloseSeason: false,
+      canCancelSession: false,
       canDeleteContent: true,
       canFeatureContent: false,
       canTransferOwnership: false,
@@ -71,6 +72,7 @@ describe("derivePermissions — the roles that used to grant nothing", () => {
     expect(p.canForceConfirm).toBe(true);
     expect(p.canVoidMatch).toBe(true);
     expect(p.canCloseSeason).toBe(true);
+    expect(p.canCancelSession).toBe(true);
     expect(p.canRefund).toBe(false);
     expect(p.canDeleteContent).toBe(false);
   });

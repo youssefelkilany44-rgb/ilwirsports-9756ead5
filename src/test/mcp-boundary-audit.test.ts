@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import { isProtectedStoreTable, STORE_CATALOG_GUARD_MESSAGE } from "@/lib/mcp/tools/_store-catalog-guard";
+
+describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
+  const indexSrc = readFileSync("src/lib/mcp/index.ts", "utf8");
+  const publishSrc = readFileSync("src/lib/mcp/tools/publish-product-with-confirmation.ts", "utf8");
+  const attachSrc = readFileSync("src/lib/mcp/tools/attach-product-media-with-confirmation.ts", "utf8");
+  const adminInsertSrc = readFileSync("src/lib/mcp/tools/admin-insert.ts", "utf8");
+  const adminUpdateSrc = readFileSync("src/lib/mcp/tools/admin-update.ts", "utf8");
+  const adminDeleteSrc = readFileSync("src/lib/mcp/tools/admin-delete.ts", "utf8");
+
+  // ---------------- S-M01: Inventory & Reachability ----------------
+  it("S-M01: 62 tools are registered in index.ts with strict helper isolation", () => {
+    const allFiles = readdirSync("src/lib/mcp/tools");
+    const nonHelpers = allFiles.filter((f) => !f.startsWith("_") && f.endsWith(".ts"));
+    expect(nonHelpers.length).toBe(62);
+
+    for (const file of nonHelpers) {
+      const stem = file.replace(/\.ts$/, "");
+      expect(indexSrc).toContain(`./tools/${stem}`);
+    }
+  });
+
+  // ---------------- S-M02 & S-M02a: Read-Only Tools Invariant & RPC Guard ----------------
+  const ALLOWED_READ_RPCS = new Set(["get_my_profile_sensitive_fields"]);
+
+  function verifyReadOnlyTool(src: string): { ok: boolean; violations: string[] } {
+    const violations: string[] = [];
+    if (src.includes(".insert(")) violations.push(".insert() detected");
+    if (src.includes(".update(")) violations.push(".update() detected");
+    if (src.includes(".delete(")) violations.push(".delete() detected");
+    if (src.includes(".upsert(")) violations.push(".upsert() detected");
+
+    // S-M02a: Check RPC calls against allowlist of known getter RPCs
+    const rpcMatches = src.matchAll(/\.rpc\(\s*["']([^"']+)["']/g);
+    for (const match of rpcMatches) {
+      const rpcName = match[1];
+      if (!ALLOWED_READ_RPCS.has(rpcName)) {
+        violations.push(`disallowed RPC call: ${rpcName}`);
+      }
+    }
+
+    return {
+      ok: violations.length === 0,
+      violations,
+    };
+  }
+
+  it("S-M02 & S-M02a: read tools contain no table mutations and only call allowlisted getter RPCs", () => {
+    const readTools = [
+      "admin-store-overview.ts",
+      "admin-list-products.ts",
+      "admin-get-product-detail.ts",
+      "admin-diagnose-product.ts",
+      "admin-get-channel-feed-status.ts",
+      "admin-get-recent-store-errors.ts",
+      "feed-preview-diff.ts",
+      "validate-product-jsonld.ts",
+      "admin-select.ts",
+      "admin-list-tables.ts",
+      "get-my-profile.ts",
+      "get-my-profile-summary.ts",
+      "get-my-account-contact-status.ts",
+      "list-my-upcoming-sessions.ts",
+      "get-my-session-detail.ts",
+      "list-my-orders.ts",
+      "get-my-store-rewards-or-boosts.ts",
+      "get-my-notifications-summary.ts",
+      "list-product-drafts.ts",
+      "get-product-draft.ts",
+      "find-sessions.ts",
+      "find-clubs.ts",
+      "find-competitions.ts",
+      "get-match-day-checklist.ts",
+      "get-my-progress.ts",
+      "echo.ts",
+    ];
+
+    for (const tool of readTools) {
+      const src = readFileSync(`src/lib/mcp/tools/${tool}`, "utf8");
+      const result = verifyReadOnlyTool(src);
+      expect(result.violations, `Tool ${tool} violated read-only invariant`).toEqual([]);
+      expect(result.ok).toBe(true);
+    }
+  });
+
+  it("S-M02a negative control: verifyReadOnlyTool fails when a tool calls an unauthorized mutating RPC", () => {
+    const maliciousToolSrc = `
+      export default createTool(async ({ ctx }) => {
+        await ctx.supabase.rpc("arbitrary_state_mutation", { arg: 1 });
+        return { success: true };
+      });
+    `;
+    const result = verifyReadOnlyTool(maliciousToolSrc);
+    expect(result.ok).toBe(false);
+    expect(result.violations).toContain("disallowed RPC call: arbitrary_state_mutation");
+
+    const directWriteToolSrc = `
+      export default createTool(async ({ ctx }) => {
+        await ctx.supabase.from("products").insert({ name: "hacked" });
+        return { success: true };
+      });
+    `;
+    const writeResult = verifyReadOnlyTool(directWriteToolSrc);
+    expect(writeResult.ok).toBe(false);
+    expect(writeResult.violations).toContain(".insert() detected");
+  });
+
+  // ---------------- S-M03: Confirmation Gating ----------------
+  it("S-M03: publish-product-with-confirmation requires explicit confirmation", () => {
+    // Defaults confirm to false
+    expect(publishSrc).toContain("confirm: z.boolean().default(false)");
+    // Unconfirmed call returns preview with confirmation_required: true and does not update
+    expect(publishSrc).toContain("confirmation_required: true");
+    expect(publishSrc).toContain("if (!confirm) {");
+    // Mutation occurs only after confirm check
+    const confirmCheckIdx = publishSrc.indexOf("if (!confirm) {");
+    const updateIdx = publishSrc.indexOf('.update({ is_active: true, status: "published" })');
+    expect(updateIdx).toBeGreaterThan(confirmCheckIdx);
+  });
+
+  it("S-M03: attach-product-media-with-confirmation requires explicit confirmation", () => {
+    // Defaults confirm to false
+    expect(attachSrc).toContain("confirm: z.boolean().default(false)");
+    // Unconfirmed call returns preview with confirmation_required: true
+    expect(attachSrc).toContain("confirmation_required: true");
+    expect(attachSrc).toContain("if (!confirm) {");
+    // Blocked on live product or unknown rights
+    expect(attachSrc).toContain("live_product_blocked");
+    expect(attachSrc).toContain("rights_confirmation_required");
+  });
+
+  // ---------------- S-M04: Idempotency & Audit Trails ----------------
+  it("S-M04: mutating tools write store_audit_log and rollback if audit fails", () => {
+    expect(publishSrc).toContain('action: "store.product_publish"');
+    expect(publishSrc).toContain('from("store_audit_log").insert');
+    expect(publishSrc).toContain("Audit failed, so publication was rolled back");
+  });
+
+  // ---------------- S-M05: Catalog Guard & Service Role Protection ----------------
+  it("S-M05: _store-catalog-guard protects all 10 store catalog tables", () => {
+    const protectedTables = [
+      "products",
+      "product_variants",
+      "product_images",
+      "product_packages",
+      "product_ai_drafts",
+      "store_collections",
+      "store_homepage_sections",
+      "store_versions",
+      "store_deployment",
+      "store_audit_log",
+    ];
+
+    for (const tbl of protectedTables) {
+      expect(isProtectedStoreTable(tbl)).toBe(true);
+    }
+    expect(isProtectedStoreTable("profiles")).toBe(false);
+  });
+
+  it("S-M05: generic admin mutation tools enforce requireAdmin and reject protected store tables", () => {
+    for (const src of [adminInsertSrc, adminUpdateSrc, adminDeleteSrc]) {
+      expect(src).toContain("requireAdmin(ctx)");
+      expect(src).toContain("isProtectedStoreTable(input.table)");
+      expect(src).toContain("STORE_CATALOG_GUARD_MESSAGE");
+    }
+  });
+});

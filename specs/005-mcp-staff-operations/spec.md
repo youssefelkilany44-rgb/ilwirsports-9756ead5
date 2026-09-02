@@ -9,7 +9,7 @@
 
 ## 1. Why this feature exists
 
-ILWIR exposes 58 MCP tools ("Ask ILWIR") and a six-value staff role system. The two
+ILWIR exposes 62 MCP tools ("Ask ILWIR") and a six-value staff role system. The two
 were built independently and never reconciled:
 
 - The **database** recognises five staff roles through `is_staff()`.
@@ -48,7 +48,7 @@ distinguishes `unauthenticated`, `role_check_failed`, and `forbidden`, and
 fails closed: an RPC error becomes `role_check_failed`, never a silent pass. This
 satisfies Principle V and is the model the staff guard must copy.
 
-**A3 — Registration is complete.** 58 tool files, 58 registrations in
+**A3 — Registration is complete.** 62 tool files (68 files minus 6 `_`-prefixed helper modules), 62 registrations in
 `src/lib/mcp/index.ts`. No orphaned or unregistered tool.
 
 **A4 — `has_role` is executable by the caller.** `requireAdmin` calls `has_role`
@@ -82,7 +82,7 @@ Consequences:
 - `tournament_manager` cannot call anything, and no competition tool exists to call.
 - `moderator` has no lane.
 
-**B3 — There is no competition operations surface at all.** Of 58 tools, 0 write to
+**B3 — There is no competition operations surface at all.** Of 62 tools, 0 write to
 leagues, seasons, standings, fixtures, or tournaments. `find-competitions.ts` and
 `get-match-day-checklist.ts` are read-only, signed-in player tools. Principle XIII
 assigns official competition to staff; staff have no operator tool.

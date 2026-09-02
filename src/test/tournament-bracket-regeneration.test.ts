@@ -37,10 +37,8 @@ function fnBody(src: string, name: string): string {
 const body = fnBody(tournaments, "generateBracket");
 
 describe("what is at stake", () => {
-  it("the delete still takes the whole bracket — the guard is what makes it safe", () => {
-    expect(body).toContain(
-      'from("tournament_matches").delete().eq("tournament_id", data.tournament_id)',
-    );
+  it("destructive delete is removed — refusal guard prevents clobbering", () => {
+    expect(body).not.toContain('.delete().eq("tournament_id"');
   });
 
   it("matches carry scores and an MVP that nothing else stores", () => {
@@ -51,46 +49,28 @@ describe("what is at stake", () => {
 });
 
 describe("generateBracket", () => {
-  it("counts played matches before deleting anything", () => {
+  it("counts existing matches before doing any creation", () => {
     const count = body.indexOf('{ count: "exact", head: true }');
-    const del = body.indexOf(".delete()");
     expect(count).toBeGreaterThan(-1);
-    expect(count).toBeLessThan(del);
   });
 
-  it("counts a score entered but not yet marked complete as a result too", () => {
-    expect(body).toContain('.or("completed_at.not.is.null,home_score.not.is.null")');
+  it("refuses if bracket matches already exist", () => {
+    expect(body).toContain("existingCount");
+    expect(body).toContain("Bracket already exists for this tournament. Regenerating an existing bracket is not permitted.");
   });
 
-  it("refuses unless the caller explicitly confirmed", () => {
-    expect(body).toContain("if (completed > 0 && !data.replace_completed)");
-    expect(body).toContain("would erase them and restart the tournament");
-  });
-
-  it("the confirmation defaults to refusing", () => {
-    expect(body).toContain("replace_completed: z.boolean().default(false)");
-  });
-
-  it("reports how many results it replaced", () => {
-    expect(body).toContain("replacedCompleted: completed");
+  it("has removed the destructive replace_completed escape hatch", () => {
+    expect(body).not.toContain("replace_completed");
   });
 });
 
 describe("the tournament page", () => {
-  it("counts the matches the host is about to lose", () => {
-    expect(page).toContain("(m: any) => m.completed_at || m.home_score != null");
+  it("blocks regeneration when matches already exist", () => {
+    expect(page).toContain("matches && matches.length > 0");
+    expect(page).toContain("Bracket has already been generated.");
   });
 
-  it("asks first, naming the number and saying it cannot be undone", () => {
-    expect(page).toContain("window.confirm(");
-    expect(page).toContain("restarts the tournament. This cannot be undone");
-  });
-
-  it("does not send the confirmation flag when there is nothing to lose", () => {
-    expect(page).toContain("replace_completed: playedMatches > 0");
-  });
-
-  it("reads the columns the count depends on", () => {
-    expect(page).toContain("home_score, away_score, completed_at");
+  it("does not send any replace_completed flag", () => {
+    expect(page).not.toContain("replace_completed");
   });
 });

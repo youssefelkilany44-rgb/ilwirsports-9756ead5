@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { checkOrderTransition } from "@/lib/order-transitions";
+
+describe("S-A01 and S-A02: Admin Order Status Update (Mark Packed)", () => {
+  describe("Static code contracts", () => {
+    it("admin.orders.tsx mutation has an onError handler to prevent crashing to router defaultErrorComponent", () => {
+      const src = readFileSync("src/routes/admin.orders.tsx", "utf8");
+      const mutMatch = src.match(/const\s+mutation\s*=\s*useMutation\(\{[\s\S]*?\}\);/);
+      expect(mutMatch).not.toBeNull();
+      const mutBody = mutMatch![0];
+      expect(mutBody).toContain("onError");
+    });
+
+    it("admin.orders.$id.tsx displays 'Mark Packed' (not 'Mark Processing') when order is paid", () => {
+      const src = readFileSync("src/routes/admin.orders.$id.tsx", "utf8");
+      expect(src).not.toContain("Mark Processing");
+      expect(src).toContain("Mark Packed");
+    });
+
+    it("STAFF_ROLES in admin.functions.ts includes 'super_admin'", () => {
+      const src = readFileSync("src/lib/admin.functions.ts", "utf8");
+      const staffRolesMatch = src.match(/const\s+STAFF_ROLES\s*=\s*\[([\s\S]*?)\]\s*as\s*const/);
+      expect(staffRolesMatch).not.toBeNull();
+      expect(staffRolesMatch![1]).toContain('"super_admin"');
+    });
+
+    it("updateOrderStatus in admin.functions.ts accepts 'super_admin'", () => {
+      const src = readFileSync("src/lib/admin.functions.ts", "utf8");
+      const fnStart = src.indexOf("export const updateOrderStatus");
+      const fnBody = src.slice(fnStart, fnStart + 1200);
+      expect(fnBody).toMatch(/assertStaff\([^)]*super_admin/);
+    });
+  });
+
+  describe("Fulfilment transition flow (S-A02)", () => {
+    it("allows legal fulfilment progression: paid -> packed -> shipped -> delivered", () => {
+      expect(checkOrderTransition("paid", "packed")).toEqual({ ok: true, noop: false });
+      expect(checkOrderTransition("packed", "shipped")).toEqual({ ok: true, noop: false });
+      expect(checkOrderTransition("shipped", "delivered")).toEqual({ ok: true, noop: false });
+    });
+
+    it("forbids illegal backwards transition from packed to paid or pending", () => {
+      expect(checkOrderTransition("packed", "paid").ok).toBe(false);
+      expect(checkOrderTransition("packed", "pending").ok).toBe(false);
+    });
+  });
+
+  describe("Database migration triggers for guest orders", () => {
+    it("migration exists to fix orders_post_status_to_support and post_order_support_message for guest orders", () => {
+      const fixMigrationPath = "supabase/migrations/20260904030800_fix_guest_order_support_trigger.sql";
+      let content = "";
+      try {
+        content = readFileSync(fixMigrationPath, "utf8");
+      } catch {
+        content = "";
+      }
+      expect(content).toContain("orders_post_status_to_support");
+      expect(content).toContain("NEW.user_id IS NOT NULL");
+      expect(content).toContain("post_order_support_message");
+      expect(content).toContain("_user_id IS NULL");
+    });
+  });
+});

@@ -14,12 +14,14 @@ import {
   adminArchiveLeague,
 } from "@/lib/admin-leagues.functions";
 import { createFlexSeason, closeFlexSeason } from "@/lib/flex-leagues.functions";
+import { closeLeagueSeason } from "@/lib/leagues.functions";
 import {
   getSeasonCloseReadiness,
   recordSeasonCloseOverride,
+  executeSeasonCloseWithReadiness,
 } from "@/lib/season-close-readiness.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
-import { leagueFormatLabel } from "@/lib/competition-format";
+import { leagueFormatLabel, leagueTier } from "@/lib/competition-format";
 import { ArrowLeft, Plus, Archive, RefreshCw, Save, CircleCheck, CircleAlert } from "lucide-react";
 
 export const Route = createFileRoute("/admin/leagues/$leagueId")({
@@ -109,6 +111,7 @@ function AdminLeagueDetail() {
               key={s.id}
               season={s}
               leagueId={leagueId}
+              format={L.format}
               onChanged={() => qc.invalidateQueries({ queryKey: ["admin", "league", leagueId] })}
             />
           ))}
@@ -160,9 +163,22 @@ function AdminLeagueDetail() {
   );
 }
 
-function SeasonRow({ season, onChanged, leagueId }: { season: any; onChanged: () => void; leagueId: string }) {
+function SeasonRow({
+  season,
+  onChanged,
+  leagueId,
+  format,
+}: {
+  season: any;
+  onChanged: () => void;
+  leagueId: string;
+  format?: string;
+}) {
   const update = useServerFn(adminUpdateSeason);
-  const close = useServerFn(closeFlexSeason);
+  const isFlex = leagueTier(format) === "flex";
+  const closeFlex = useServerFn(closeFlexSeason);
+  const closeTeam = useServerFn(closeLeagueSeason);
+  const close = isFlex ? closeFlex : closeTeam;
   const readinessFn = useServerFn(getSeasonCloseReadiness);
   const auditOverrideFn = useServerFn(recordSeasonCloseOverride);
   const [name, setName] = useState<string>(season.name);
@@ -204,25 +220,27 @@ function SeasonRow({ season, onChanged, leagueId }: { season: any; onChanged: ()
     // override costs is a typed reason and an audit row naming EXACTLY what
     // was outstanding at the moment of override (the counts, not "forced").
     mutationFn: async () => {
-      if (readiness && !readiness.isReady) {
-        const reason = (window.prompt ?? (() => null))(
-          `This season is not finished. Type the season name to confirm the override.\n` +
-            `Outstanding: ${readiness.unplayedFixtures} unplayed fixture(s), ` +
-            `${readiness.disputedSheets.length} disputed sheet(s), ` +
-            `${readiness.playedWithoutConfirmedSheet} played without sign-off, ` +
-            `${readiness.unpaidTeams} unpaid team(s)` +
-            (readiness.endDatePassed ? "" : ", end date not passed"),
-        );
-        if (reason == null) throw new Error("Close cancelled");
-        const typed = reason.trim();
-        if (typed !== season.name) throw new Error("The typed name did not match.");
-        await close({ data: { season_id: season.id } });
-        await auditOverrideFn({
-          data: { season_id: season.id, override_reason: typed },
-        });
-        return;
-      }
-      await close({ data: { season_id: season.id } });
+      await executeSeasonCloseWithReadiness({
+        seasonId: season.id,
+        seasonName: season.name,
+        readiness,
+        closeFn: close,
+        auditOverrideFn,
+        promptOverrideReason: () => {
+          const reason = (window.prompt ?? (() => null))(
+            `This season is not finished. Type the season name to confirm the override.\n` +
+              `Outstanding: ${readiness?.unplayedFixtures} unplayed fixture(s), ` +
+              `${readiness?.disputedSheets.length} disputed sheet(s), ` +
+              `${readiness?.playedWithoutConfirmedSheet} played without sign-off, ` +
+              `${readiness?.unpaidTeams} unpaid team(s)` +
+              (readiness?.endDatePassed ? "" : ", end date not passed"),
+          );
+          if (reason == null) throw new Error("Close cancelled");
+          const typed = reason.trim();
+          if (typed !== season.name) throw new Error("The typed name did not match.");
+          return typed;
+        },
+      });
     },
     onSuccess: () => {
       toast.success("Season closed & playoffs generated");
