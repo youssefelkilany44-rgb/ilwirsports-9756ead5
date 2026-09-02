@@ -81,52 +81,56 @@ export function ClubHeader({
 
       {/* Hero Block */}
       <div className={`${hasBanner ? "-mt-12" : "mt-2"} px-5`}>
-        <div className="flex items-end gap-3">
-          <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-3xl border-4 border-background bg-graphite shadow-elegant">
-            <ClubCrest club={club} size={80} />
-          </div>
-          <div className="flex-1 pb-1 min-w-0">
-            <h1 className="font-display text-2xl font-bold text-pearl break-words line-clamp-2">{club.name}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-mist">
-              {club.sport?.name ? (
-                <span className="rounded-full bg-card/70 px-2 py-0.5 text-pearl capitalize">
-                  {club.sport.name}
-                </span>
-              ) : null}
-              <span>{club.member_count ?? 0} members</span>
-              {typeof club.reliability_pct === "number" ? (
-                <span className="rounded-full border border-mist/25 bg-card px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
-                  {t("clubs.reliability", { percent: club.reliability_pct })}
-                </span>
-              ) : null}
-              {club.region ? <span>· {club.region}</span> : null}
-              {upcomingCount > 0 ? <span>· {upcomingCount} upcoming</span> : null}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-3">
+          <div className="flex min-w-0 flex-1 items-end gap-3">
+            <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-3xl border-4 border-background bg-graphite shadow-elegant">
+              <ClubCrest club={club} size={80} />
             </div>
+            <div className="min-w-0 flex-1 pb-1">
+              <h1 className="font-display text-2xl font-bold text-pearl break-words line-clamp-2">{club.name}</h1>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-mist">
+                {club.sport?.name ? (
+                  <span className="rounded-full bg-card/70 px-2 py-0.5 text-pearl capitalize">
+                    {club.sport.name}
+                  </span>
+                ) : null}
+                <span>{club.member_count ?? 0} members</span>
+                {typeof club.reliability_pct === "number" ? (
+                  <span className="rounded-full border border-mist/25 bg-card px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-mist">
+                    {t("clubs.reliability", { percent: club.reliability_pct })}
+                  </span>
+                ) : null}
+                {club.region ? <span>· {club.region}</span> : null}
+                {upcomingCount > 0 ? <span>· {upcomingCount} upcoming</span> : null}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              aria-label="Share club"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl transition-colors"
+            >
+              <Share2 className="h-4 w-4" />
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShareOpen(true)}
-            aria-label="Share club"
-            className="grid h-9 w-9 place-items-center rounded-full border border-border bg-card text-mist hover:text-pearl transition-colors"
-          >
-            <Share2 className="h-4 w-4" />
-          </button>
-
-          <ClubPrimaryAction
-            clubId={club.id}
-            authority={authority}
-            isClosed={isClosed}
-            hasPaidPlans={hasPaidPlans}
-            needsRequest={needsRequest}
-            joinRequestStatus={joinRequestStatus}
-            busy={busy}
-            onRetry={onRetry}
-            onToggleMembership={onToggleMembership}
-            onRequestOpen={onRequestOpen}
-            onWithdrawRequest={onWithdrawRequest}
-            onFeeSheetOpen={onFeeSheetOpen}
-          />
+          <div className="flex shrink-0 justify-end sm:pb-1">
+            <ClubPrimaryAction
+              clubId={club.id}
+              authority={authority}
+              isClosed={isClosed}
+              hasPaidPlans={hasPaidPlans}
+              needsRequest={needsRequest}
+              joinRequestStatus={joinRequestStatus}
+              busy={busy}
+              onRetry={onRetry}
+              onToggleMembership={onToggleMembership}
+              onRequestOpen={onRequestOpen}
+              onWithdrawRequest={onWithdrawRequest}
+              onFeeSheetOpen={onFeeSheetOpen}
+            />
+          </div>
         </div>
 
         {club.description && (

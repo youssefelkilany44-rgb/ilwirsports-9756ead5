@@ -424,6 +424,19 @@ function ClubDetailPage() {
     },
   );
 
+  // A club's leagues and tournaments share the Competitions renderer. Keep the
+  // canonical slot order, but mount each renderer once on the Overview tab.
+  const rendererKey = (sectionId: string) =>
+    sectionId === "leagues" || sectionId === "tournaments" ? "competitions" : sectionId;
+  const renderedSectionKeys = new Set<string>();
+  const renderableSlots = slots.filter((slot) => {
+    if (slot.state === "hidden") return false;
+    const key = rendererKey(slot.section.id);
+    if (renderedSectionKeys.has(key)) return false;
+    renderedSectionKeys.add(key);
+    return true;
+  });
+
   /**
    * T041–T043 — the ONE renderer. Every section component is mounted exactly
    * here, from a canonical slot. `only` narrows a dedicated tab to its slot
@@ -663,7 +676,7 @@ function ClubDetailPage() {
               // One canonical shell: every section renders from
               // visibleSections() (FR-016a) — no hardcoded order lives here.
               <div className="space-y-6">
-                {slots.map((slot) => renderSection(slot))}
+                {renderableSlots.map((slot) => renderSection(slot))}
               </div>
             ) : (
               // Directory row overview
@@ -752,10 +765,8 @@ function ClubDetailPage() {
                 "Run tournament", "Launch league" and both lists. Render whichever of
                 the two slots is available, once. */}
             {(() => {
-              const slot = slots.find(
-                (s) =>
-                  (s.section.id === "leagues" || s.section.id === "tournaments") &&
-                  s.state !== "hidden",
+              const slot = renderableSlots.find(
+                (s) => rendererKey(s.section.id) === "competitions",
               );
               return slot ? renderSection(slot) : null;
             })()}

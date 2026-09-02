@@ -11,6 +11,15 @@ import { resolve } from "node:path";
 const src = (p: string) => readFileSync(resolve(__dirname, "..", p), "utf8");
 
 describe("club page UI contract", () => {
+  it("keeps club identity readable beside the mobile action row", () => {
+    const header = src("components/clubs/detail/ClubHeader.tsx");
+    // The fixed-width member CTA must not consume the identity column on a
+    // narrow viewport and force the club name into one-character lines.
+    expect(header).toContain('className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-3"');
+    expect(header).toContain('className="flex min-w-0 flex-1 items-end gap-3"');
+    expect(header).toContain('className="flex shrink-0 justify-end sm:pb-1"');
+  });
+
   it("mounts the Competitions component once on its own tab (D02)", () => {
     const route = src("routes/clubs.$clubId.tsx");
     // Control: the tab must still exist, or this guard is vacuous.
@@ -21,6 +30,16 @@ describe("club page UI contract", () => {
     // component twice: two "Run tournament" and two "Launch league" actions.
     expect(route).not.toContain('renderSection(slot, "tournaments")');
     expect(route).not.toContain('renderSection(slot, "leagues")');
+  });
+
+  it("deduplicates shared section renderers on Overview (D02 follow-on)", () => {
+    const route = src("routes/clubs.$clubId.tsx");
+    // Leagues and tournaments share one Competitions renderer. The Overview
+    // dashboard must map the de-duplicated slots, or the entire block appears twice.
+    expect(route).toContain("const renderedSectionKeys = new Set<string>()");
+    expect(route).toContain("const renderableSlots = slots.filter");
+    expect(route).toContain("{renderableSlots.map((slot) => renderSection(slot))}");
+    expect(route).not.toContain("{slots.map((slot) => renderSection(slot))}");
   });
 
   it("passes both real section states to Competitions (D02 follow-on)", () => {
