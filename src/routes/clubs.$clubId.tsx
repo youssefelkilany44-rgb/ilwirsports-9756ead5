@@ -287,7 +287,7 @@ function ClubDetailPage() {
     );
   }
 
-  if (!data) {
+  if (!data?.club) {
     return (
       <div className="min-h-screen pt-6">
         <EmptyState

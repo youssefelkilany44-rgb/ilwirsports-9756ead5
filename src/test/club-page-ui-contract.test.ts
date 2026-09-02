@@ -20,6 +20,14 @@ describe("club page UI contract", () => {
     expect(header).toContain('className="flex shrink-0 justify-end sm:pb-1"');
   });
 
+  it("handles a missing club record before reading club metadata", () => {
+    const route = src("routes/clubs.$clubId.tsx");
+    // Server responses can contain a truthy envelope without a club row (for
+    // example after an unauthenticated or missing-record request).
+    expect(route).toContain("if (!data?.club)");
+    expect(route).toContain("const c: any = data.club");
+  });
+
   it("mounts the Competitions component once on its own tab (D02)", () => {
     const route = src("routes/clubs.$clubId.tsx");
     // Control: the tab must still exist, or this guard is vacuous.
