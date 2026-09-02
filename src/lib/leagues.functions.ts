@@ -842,6 +842,7 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
         status: "open",
         max_teams: Math.max(2, ranked.length),
         league_season_id: data.season_id,
+        origin_type: "league_playoff",
         is_public: true,
       })
       .select("id")

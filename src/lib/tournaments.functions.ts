@@ -18,6 +18,7 @@ export const createTournament = createServerFn({ method: "POST" })
         registration_closes_at: z.string().optional(),
         fee_cents: z.number().int().min(0).default(0),
         banner_url: z.string().url().optional().nullable(),
+        origin_type: z.enum(["direct", "league_playoff"]).default("direct"),
       })
       .parse(d),
   )
@@ -44,6 +45,7 @@ export const createTournament = createServerFn({ method: "POST" })
         banner_url: data.banner_url ?? null,
         created_by: userId,
         status: "open",
+        origin_type: data.origin_type,
       })
       .select("id")
       .single();
@@ -272,10 +274,6 @@ export const generateBracket = createServerFn({ method: "POST" })
     z
       .object({
         tournament_id: z.string().uuid(),
-        // Generating deletes every match in the tournament. Once results
-        // exist that is destroying the competition, so it takes a second,
-        // deliberate answer.
-        replace_completed: z.boolean().default(false),
       })
       .parse(d),
   )
@@ -309,27 +307,17 @@ export const generateBracket = createServerFn({ method: "POST" })
       .order("seed", { ascending: true });
     if (!teams || teams.length < 2) throw new Error("Need at least 2 teams");
 
-    // This delete takes the whole bracket — scores, MVP votes and the
-    // next_match_id progression chain included. The console only offers the
-    // button while status is 'open', but the button is not the boundary: this
-    // is a POST server fn any host can call, and generateBracket itself sets
-    // the tournament live. Count what would be lost, here, on the server.
-    const { count: completedCount } = await supabase
+    // T003-012 / FR-003-011: Refuse if bracket matches already exist.
+    // Destructive restart escape hatch is prohibited.
+    const { count: existingCount } = await supabase
       .from("tournament_matches")
       .select("id", { count: "exact", head: true })
-      .eq("tournament_id", data.tournament_id)
-      // A score entered but not yet marked complete is still a result someone
-      // played for, so count those too.
-      .or("completed_at.not.is.null,home_score.not.is.null");
-    const completed = completedCount ?? 0;
-    if (completed > 0 && !data.replace_completed) {
+      .eq("tournament_id", data.tournament_id);
+    if ((existingCount ?? 0) > 0) {
       throw new Error(
-        `${completed} match${completed === 1 ? " has" : "es have"} already been played. ` +
-          "Regenerating the bracket would erase them and restart the tournament.",
+        "Bracket already exists for this tournament. Regenerating an existing bracket is not permitted.",
       );
     }
-
-    await supabase.from("tournament_matches").delete().eq("tournament_id", data.tournament_id);
 
     if (t.format === "single_elim") {
       const size = nextPow2(teams.length);
@@ -402,7 +390,7 @@ export const generateBracket = createServerFn({ method: "POST" })
     }
 
     await supabase.from("tournaments").update({ status: "live" }).eq("id", data.tournament_id);
-    return { ok: true, replacedCompleted: completed };
+    return { ok: true };
   });
 
 export const updateMatchScore = createServerFn({ method: "POST" })
@@ -420,22 +408,18 @@ export const updateMatchScore = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase } = context;
 
-    if (data.completed) {
-      const { data: m } = await supabase
-        .from("tournament_matches")
-        .select("tournament_id")
-        .eq("id", data.match_id)
-        .single();
-      if (m?.tournament_id) {
-        const { data: t } = await supabase
-          .from("tournaments")
-          .select("format")
-          .eq("id", m.tournament_id)
-          .single();
-        if (t?.format === "single_elim" && data.home_score === data.away_score) {
-          throw new Error("Knockout matches cannot end in a tie");
-        }
-      }
+    const { data: currentMatch, error: matchErr } = await supabase
+      .from("tournament_matches")
+      .select(
+        "id, tournament_id, round, bracket_slot, home_team_id, away_team_id, home_club, away_club, next_match_id, tournaments!inner(format)",
+      )
+      .eq("id", data.match_id)
+      .maybeSingle();
+    if (matchErr || !currentMatch) throw new Error("Match not found");
+
+    const tFormat = (currentMatch as any).tournaments?.format;
+    if (data.completed && tFormat === "single_elim" && data.home_score === data.away_score) {
+      throw new Error("Knockout matches cannot end in a tie");
     }
 
     const update: {
@@ -447,19 +431,49 @@ export const updateMatchScore = createServerFn({ method: "POST" })
       away_score: data.away_score,
     };
     if (data.completed) update.completed_at = new Date().toISOString();
-    const { data: updated, error } = await supabase
+    const { error: updateErr } = await supabase
       .from("tournament_matches")
       .update(update)
-      .eq("id", data.match_id)
-      .select("tournament_id")
-      .single();
-    if (error) throw new Error(error.message);
+      .eq("id", data.match_id);
+    if (updateErr) throw new Error(updateErr.message);
 
-    if (data.completed && updated?.tournament_id) {
+    // T003-013 / FR-003-012: Winner progression into next match for single_elim
+    if (data.completed && tFormat === "single_elim") {
+      const winnerTeamId =
+        data.home_score > data.away_score ? currentMatch.home_team_id : currentMatch.away_team_id;
+      const winnerClub =
+        data.home_score > data.away_score ? currentMatch.home_club : currentMatch.away_club;
+
+      if (currentMatch.next_match_id) {
+        const { data: nextMatch, error: nextErr } = await supabase
+          .from("tournament_matches")
+          .select("id")
+          .eq("id", currentMatch.next_match_id)
+          .maybeSingle();
+        if (nextErr || !nextMatch) {
+          throw new Error(
+            `next_match_not_found: Target match ${currentMatch.next_match_id} does not exist`,
+          );
+        }
+
+        const nextPatch =
+          currentMatch.bracket_slot % 2 === 0
+            ? { home_team_id: winnerTeamId, home_club: winnerClub }
+            : { away_team_id: winnerTeamId, away_club: winnerClub };
+
+        const { error: progErr } = await supabase
+          .from("tournament_matches")
+          .update(nextPatch)
+          .eq("id", currentMatch.next_match_id);
+        if (progErr) throw new Error(`progression_failed: ${progErr.message}`);
+      }
+    }
+
+    if (data.completed && currentMatch.tournament_id) {
       const { count: pending } = await supabase
         .from("tournament_matches")
         .select("id", { count: "exact", head: true })
-        .eq("tournament_id", updated.tournament_id)
+        .eq("tournament_id", currentMatch.tournament_id)
         .is("completed_at", null);
       if ((pending ?? 0) === 0) {
         await supabase
@@ -573,4 +587,122 @@ export const castMvpVote = createServerFn({ method: "POST" })
     });
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// T003-014: Competitor dispute submission and audited staff resolution
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const submitTournamentMatchDispute = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        match_id: z.string().uuid(),
+        dispute_note: z.string().min(3).max(500),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: match, error: mErr } = await supabase
+      .from("tournament_matches")
+      .select("id, tournament_id, dispute_status, home_team_id, away_team_id")
+      .eq("id", data.match_id)
+      .maybeSingle();
+    if (mErr || !match) throw new Error("Match not found");
+
+    if ((match as any).dispute_status === "open") {
+      throw new Error("A dispute is already open for this match");
+    }
+
+    const { error: uErr } = await (supabase.from("tournament_matches") as any)
+      .update({
+        dispute_status: "open",
+        dispute_note: data.dispute_note.trim(),
+        disputed_by: userId,
+        disputed_at: new Date().toISOString(),
+      })
+      .eq("id", data.match_id);
+    if (uErr) throw new Error(uErr.message);
+
+    return { ok: true };
+  });
+
+export const resolveTournamentMatchDispute = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        match_id: z.string().uuid(),
+        home_score: z.number().int().min(0),
+        away_score: z.number().int().min(0),
+        resolution_note: z.string().min(3).max(500),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    // Staff/admin authorization check
+    const { data: isAdmin, error: rErr } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
+    if (rErr || !isAdmin) throw new Error("Forbidden: admin role required");
+
+    const { data: currentMatch, error: mErr } = await supabase
+      .from("tournament_matches")
+      .select(
+        "id, tournament_id, round, bracket_slot, home_team_id, away_team_id, home_club, away_club, next_match_id, home_score, away_score, dispute_status, tournaments!inner(format)",
+      )
+      .eq("id", data.match_id)
+      .single();
+    if (mErr || !currentMatch) throw new Error("Match not found");
+
+    const before = {
+      home_score: currentMatch.home_score,
+      away_score: currentMatch.away_score,
+      dispute_status: (currentMatch as any).dispute_status,
+    };
+    const after = {
+      home_score: data.home_score,
+      away_score: data.away_score,
+      dispute_status: "resolved",
+    };
+
+    const resolvedAt = new Date().toISOString();
+    const { error: uErr } = await (supabase.from("tournament_matches") as any)
+      .update({
+        home_score: data.home_score,
+        away_score: data.away_score,
+        completed_at: resolvedAt,
+        dispute_status: "resolved",
+        resolution_note: data.resolution_note.trim(),
+        resolved_by: userId,
+        resolved_at: resolvedAt,
+      })
+      .eq("id", data.match_id);
+    if (uErr) throw new Error(uErr.message);
+
+    // Write audited decision to admin_audit_log
+    try {
+      await supabase.from("admin_audit_log").insert({
+        action: "tournament.match_dispute_resolved",
+        actor_id: userId,
+        resource_type: "tournament_match",
+        resource_id: data.match_id,
+        metadata: {
+          before: before,
+          after: after,
+          reason: data.resolution_note.trim(),
+          resolved_at: resolvedAt,
+        },
+      } as never);
+    } catch (e) {
+      console.warn("[dispute] audit log insert failed", e);
+    }
+
+    return { ok: true, before, after };
   });

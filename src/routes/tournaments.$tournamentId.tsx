@@ -177,21 +177,14 @@ function TournamentDetail() {
   async function handleGenerate() {
     // The console only shows this while status is 'open', but a bracket can
     // still hold played matches — a Finals seeded from a season close, or a
-    // tournament reopened by staff. Never erase results without asking.
-    const playedMatches = (matches ?? []).filter(
-      (m: any) => m.completed_at || m.home_score != null,
-    ).length;
-    if (playedMatches > 0) {
-      const ok = window.confirm(
-        `${playedMatches} match${playedMatches === 1 ? "" : "es"} already played. ` +
-          "Regenerating erases them and restarts the tournament. This cannot be undone. Continue?",
-      );
-      if (!ok) return;
+    if (matches && matches.length > 0) {
+      toast.error("Bracket has already been generated.");
+      return;
     }
     setBusy(true);
     try {
       await generate({
-        data: { tournament_id: tournamentId, replace_completed: playedMatches > 0 },
+        data: { tournament_id: tournamentId },
       });
       toast.success("Bracket generated");
       qc.invalidateQueries({ queryKey: ["t", tournamentId] });
@@ -279,9 +272,15 @@ function TournamentDetail() {
         <BackButton fallbackTo="/compete" />
         <div className="flex-1 min-w-0">
           <h1 className="text-xl font-semibold truncate">{tournament.name}</h1>
-          <div className="text-xs text-muted-foreground">
-            {tournamentFormatLabel(tournament.format)} ·{" "}
+          <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
+            <span>{tournamentFormatLabel(tournament.format)}</span>
+            <span>·</span>
             <span className="uppercase">{tournament.status}</span>
+            {(tournament as any).origin_type === "league_playoff" && (
+              <span className="ml-1 inline-flex items-center rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                League Playoff
+              </span>
+            )}
           </div>
           {/* The way back to the host club. Same one-way street the league page
               had: a club lists its tournaments, a tournament named no club. */}

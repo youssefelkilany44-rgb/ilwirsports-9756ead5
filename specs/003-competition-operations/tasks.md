@@ -31,22 +31,22 @@ mode.
 
 ## Phase B — tournament integrity
 
-- [ ] T003-010 Read the remaining progression and dispute owners before editing,
+- [x] T003-010 Read the remaining progression and dispute owners before editing,
   then record the exact paths in `specs/003-competition-operations/README.md`.
   Verification: `test -s specs/003-competition-operations/README.md`
-- [ ] T003-011 Add explicit tournament origin fields/wiring in the owning migration
+- [x] T003-011 Add explicit tournament origin fields/wiring in the owning migration
   and `src/lib/tournaments.functions.ts`; preserve `league_season_id` links.
   Verification: `npx vitest run --project unit src/test/tournament-origin-contract.test.ts`
-- [ ] T003-012 Make `generateBracket` in `src/lib/tournaments.functions.ts` refuse
+- [x] T003-012 Make `generateBracket` in `src/lib/tournaments.functions.ts` refuse
   any existing bracket and remove the destructive restart escape hatch.
   Verification: `npx vitest run --project unit src/test/tournament-bracket-idempotency.test.ts`
-- [ ] T003-013 Implement score progression in the named server boundary discovered
+- [x] T003-013 Implement score progression in the named server boundary discovered
   by T003-010, with no silent missing-next-match state.
   Verification: `npx vitest run --project unit src/test/tournament-progression.test.ts`
-- [ ] T003-014 Implement the competitor dispute submission and audited staff
+- [x] T003-014 Implement the competitor dispute submission and audited staff
   resolution boundary in the exact owners discovered by T003-010.
   Verification: `npx vitest run --project unit src/test/tournament-dispute-audit.test.ts`
-- [ ] T003-015 Expose origin, progression, dispute, and final decision in the
+- [x] T003-015 Expose origin, progression, dispute, and final decision in the
   reachable tournament/staff surfaces.
   Verification: `npx vitest run --project unit src/test/tournament-operations-reachability.test.ts`
 

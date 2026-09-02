@@ -84,7 +84,7 @@ export async function executeScheduledSeasonClose(
       const { data: existingPlayoff } = await sb
         .from("tournaments")
         .select("id")
-        .eq("season_id", seasonId)
+        .eq("league_season_id", seasonId)
         .maybeSingle();
 
       if (existingPlayoff) {
@@ -126,7 +126,7 @@ export async function executeScheduledSeasonClose(
       const { data: existingTourney } = await sb
         .from("tournaments")
         .select("id")
-        .eq("season_id", seasonId)
+        .eq("league_season_id", seasonId)
         .maybeSingle();
 
       if (existingTourney) {
