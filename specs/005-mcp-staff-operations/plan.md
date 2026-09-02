@@ -14,7 +14,7 @@
 |---|---|
 | Stack | TanStack Start + React 19 SSR, TypeScript, Vitest |
 | MCP runtime | `@lovable.dev/mcp-js`, `defineTool`, `ToolContext` |
-| Surface | `src/lib/mcp/tools/` — 58 tools, all registered in `src/lib/mcp/index.ts` |
+| Surface | `src/lib/mcp/tools/` — 62 tools, all registered in `src/lib/mcp/index.ts` |
 | Authorization today | `requireAdmin` in `_admin.ts`, checking `has_role(uid,'admin')` only |
 | Database | Supabase Postgres; RLS is the boundary (Principle III) |
 | Verification | `npx vitest run --project unit` · `tsc --noEmit` · `npm run build` |

@@ -619,7 +619,7 @@ function OrderActions({
               onClick={() => onAction("status", { id: order.id, status: "packed" })}
               pending={pending}
             >
-              Mark Processing
+              Mark Packed
             </ActionBtn>
           )}
           {status === "packed" && (

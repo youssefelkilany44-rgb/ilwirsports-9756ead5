@@ -2,7 +2,7 @@
 
 **Feature**: `005-mcp-staff-operations`
 **Generated**: 2026-09-01 from `src/lib/mcp/tools/` — not hand-written.
-**Scope**: all 58 registered tools (58 files, 58 registrations in `src/lib/mcp/index.ts`).
+**Scope**: all 62 registered tools (62 tool files after excluding the 6 `_`-prefixed helper modules, 62 registrations in `src/lib/mcp/index.ts`).
 
 ## How to read this
 

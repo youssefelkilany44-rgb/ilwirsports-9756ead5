@@ -10,6 +10,7 @@ import { nextOrderAction, canCancelOrder, orderWaitingReason } from "@/lib/order
 import { filterOrders } from "@/lib/order-search";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight, Search } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/orders")({ component: OrdersPage });
 
@@ -83,6 +84,7 @@ function OrdersPage() {
     mutationFn: (vars: { id: string; status: string; tracking_number?: string; notes?: string }) =>
       update({ data: vars }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-orders"] }),
+    onError: (e: any) => toast.error(e?.message ?? "Could not update order status"),
   });
 
   // Advance one step. Ship transitions open the tracking modal first; the server
