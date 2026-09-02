@@ -25,8 +25,9 @@ file and its negative control.
 
 ## Phase 3: Sessions reach members (P1)
 
-- [ ] T011 [US4] Ensure a club-created session is publicly listed like any other session, in `src/lib/sessions.functions.ts`. **Control:** a club session appears in the public list for a signed-out visitor
-- [ ] T012 [US4] Notify club members when their club creates a session, through the existing notification path in `src/lib/notify.server.ts`, respecting quiet hours and caps. **Proof must be at the bell and inbox, not a row in `public.notifications`** — that exact gap has been recorded before
+- [x] T011 [US4] Ensure a club-created session is publicly listed like any other session, in `src/lib/sessions.functions.ts`. **Control:** a club session appears in the public list for a signed-out visitor
+- [x] T012 [US4] Notify club members when their club creates a session, through the existing notification path in `src/lib/notify.server.ts`, respecting quiet hours and caps. **Proof must be at the bell and inbox, not a row in `public.notifications`** — that exact gap has been recorded before
+
 
 ## Phase 4: Information architecture (P2)
 

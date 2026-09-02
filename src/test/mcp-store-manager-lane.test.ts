@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+
 
 let currentRole = "store_manager";
 
@@ -30,6 +31,12 @@ describe("T018 — Store Manager MCP Lane Authorization", () => {
     getToken: () => "token-store-mgr",
     getUserId: () => "user-store-mgr",
   } as any;
+
+  beforeEach(() => {
+    currentRole = "store_manager";
+    process.env.SUPABASE_URL = "https://example.supabase.co";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-key";
+  });
 
 
   it("admits store_manager to the 9 store tools", async () => {

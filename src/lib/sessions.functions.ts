@@ -329,8 +329,46 @@ export const createSession = createServerFn({ method: "POST" })
       /* cache invalidation is best-effort */
     }
 
+    // T012: Notify club members when their club creates a session.
+    // Dispatches through notifyUsers so in-app notifications appear at the
+    // bell and notifications inbox for every club member (excluding the host).
+    if (cleaned.club_id) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const [{ data: members }, { data: club }] = await Promise.all([
+          supabaseAdmin.from("club_members").select("user_id").eq("club_id", cleaned.club_id),
+          supabaseAdmin.from("clubs").select("name").eq("id", cleaned.club_id).maybeSingle(),
+        ]);
+        const recipients = Array.from(
+          new Set(
+            ((members ?? []) as Array<{ user_id: string }>)
+              .map((m) => m.user_id)
+              .filter((id): id is string => !!id && id !== userId),
+          ),
+        );
+        if (recipients.length) {
+          const { notifyUsers } = await import("@/lib/notify.server");
+          const clubName = (club as any)?.name ?? "Your club";
+          await notifyUsers({
+            userIds: recipients,
+            category: "clubs",
+            title: `New session from ${clubName} ⚡`,
+            body: `${row.title ?? cleaned.title} has been scheduled. Tap to view and join.`,
+            url: `/sessions/${row.id}`,
+            source: "sessions.createSession",
+            event: "club_session_created",
+            dedupeKey: `club_session:${cleaned.club_id}:${row.id}`,
+          });
+
+        }
+      } catch (e) {
+        console.warn("[createSession] club member notification skipped", (e as Error).message);
+      }
+    }
+
     return row;
   });
+
 
 /**
  * Auth-only joined-count fetch for a session. Replaces the raw client HEAD
