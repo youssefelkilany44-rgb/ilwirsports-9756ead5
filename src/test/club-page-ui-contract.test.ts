@@ -46,7 +46,8 @@ describe("club page UI contract", () => {
     // dashboard must map the de-duplicated slots, or the entire block appears twice.
     expect(route).toContain("const renderedSectionKeys = new Set<string>()");
     expect(route).toContain("const renderableSlots = slots.filter");
-    expect(route).toContain("{renderableSlots.map((slot) => renderSection(slot))}");
+    expect(route).toContain("ClubActionTiersView");
+    expect(route).toContain("actionTiers={actionTiers}");
     expect(route).not.toContain("{slots.map((slot) => renderSection(slot))}");
   });
 
@@ -78,6 +79,33 @@ describe("club page UI contract", () => {
                      "components/clubs/detail/Competitions.tsx"]) {
       expect(src(f), `${f} must not reintroduce h3 section titles`).not.toContain("<h3");
     }
+  });
+
+  it("renders a sport cover image element with allowlist and onError fallback (D06 / T169)", async () => {
+    const page = src("components/seo/PublicClubPage.tsx");
+    // Must contain an <img> tag fallback rather than a purely empty gradient div
+    expect(page).toContain("og/cards/");
+    expect(page).toMatch(/<img[^>]*cover/);
+    expect(page).toContain("onError");
+    expect(page).toContain("KNOWN_SPORT_CARDS");
+
+    // Dynamic import to test fallback function
+    const { getSportCardSrc } = await import("@/components/seo/PublicClubPage");
+    expect(getSportCardSrc("football")).toBe("/og/cards/football.png");
+    expect(getSportCardSrc("padel")).toBe("/og/cards/padel.png");
+    // Control: missing/unknown sports MUST fall back to default.png rather than 404
+    expect(getSportCardSrc("curling")).toBe("/og/cards/default.png");
+    expect(getSportCardSrc("lacrosse")).toBe("/og/cards/default.png");
+    expect(getSportCardSrc(null)).toBe("/og/cards/default.png");
+    expect(getSportCardSrc("")).toBe("/og/cards/default.png");
+  });
+
+  it("avoids duplicate 'Explore the network' h2 on public club page (D08)", () => {
+    const page = src("components/seo/PublicClubPage.tsx");
+    // Root footer already renders <h2>Explore the network</h2>.
+    // PublicClubPage's internal graph must use 'Connected on ILWIR'
+    expect(page).not.toContain('title="Explore the network"');
+    expect(page).toContain('title="Connected on ILWIR"');
   });
 });
 

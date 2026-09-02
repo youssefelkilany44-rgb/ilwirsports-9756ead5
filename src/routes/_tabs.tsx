@@ -16,25 +16,24 @@ import { bootFcmAfterAuth } from "@/lib/fcm";
 import { VerificationJourneyStrip } from "@/components/identity/VerificationJourneyStrip";
 import { PushPromptBanner } from "@/components/notifications/PushPromptBanner";
 
+import { evaluateTabsAuthGuard } from "@/lib/tabs-auth-guard";
+
 export const Route = createFileRoute("/_tabs")({
-  // Synchronous, optimistic guard. We do NOT await authBoot here — that
-  // caused tab navigation to block on a network round-trip when the session
-  // was being refreshed. Instead:
-  //   - If a live session is already known → allow.
-  //   - If an optimistic snapshot exists (signed-in last time) → allow and
-  //     let the in-component effect downgrade to /login if boot resolves
-  //     with no user.
-  //   - Otherwise → redirect to /login with the intended destination.
-  beforeLoad: ({ location }) => {
-    if (typeof window === "undefined") return;
-    // Public tabs — guests from ads/QR/links must land straight on the store
-    // and product pages with zero auth prompts. Matches the /play pattern.
-    const p = location.pathname;
-    if (p === "/" || p === "/store" || p.startsWith("/product/")) return;
-    const { user } = authBoot.getState();
-    if (user) return;
-    if (authBoot.hasOptimisticUser()) return;
-    throw redirect({ to: "/login", search: { redirect: location.href } as never });
+  // Optimistic fast-path + race-free fallback guard (D05 / T172).
+  // Evaluates fast-paths synchronously and falls back to bounded await authBoot.ready() (<=900ms)
+  // to avoid bouncing authenticated users on refreshed tabs or cold storage.
+  beforeLoad: async ({ location }) => {
+    const result = await evaluateTabsAuthGuard({
+      pathname: location.pathname,
+      href: location.href,
+      authBoot,
+    });
+    if (!result.allow) {
+      throw redirect({
+        to: "/login",
+        search: { redirect: location.href } as never,
+      });
+    }
   },
 
   component: TabsLayout,

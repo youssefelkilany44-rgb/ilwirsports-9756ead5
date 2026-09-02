@@ -22,6 +22,9 @@ export type SectionMinAuthority = "public" | "member" | "admin" | "owner";
 /** Whether a real data source exists for the slot today (FR-017). */
 export type SectionSource = "live" | "unshipped";
 
+/** The three action tiers for grouping club controls and sections (D04). */
+export type ClubActionGroup = "explore" | "organize" | "manage";
+
 /** The ordered definition of one canonical slot (FR-016a). */
 export interface ClubSectionDef {
   /** Stable key, e.g. `identity`, `next_session`. */
@@ -34,28 +37,75 @@ export interface ClubSectionDef {
   minAuthority: SectionMinAuthority;
   /** Whether a data source exists today — data, declared once (FR-017). */
   source: SectionSource;
+  /** Action tier for visual, semantic, and accessibility grouping (D04). */
+  group: ClubActionGroup;
 }
 
 /** The seventeen canonical sections, in the owner's order (FR-016). */
 export const CLUB_SECTIONS: readonly ClubSectionDef[] = [
-  { id: "identity", position: 1, titleKey: "club.section.identity", minAuthority: "public", source: "live" },
-  { id: "primary_action", position: 2, titleKey: "club.section.primary_action", minAuthority: "public", source: "live" },
-  { id: "sport_location", position: 3, titleKey: "club.section.sport_location", minAuthority: "public", source: "live" },
-  { id: "summary_stats", position: 4, titleKey: "club.section.summary_stats", minAuthority: "public", source: "live" },
-  { id: "next_session", position: 5, titleKey: "club.section.next_session", minAuthority: "public", source: "live" },
-  { id: "teams", position: 6, titleKey: "club.section.teams", minAuthority: "public", source: "live" },
-  { id: "leagues", position: 7, titleKey: "club.section.leagues", minAuthority: "public", source: "live" },
-  { id: "tournaments", position: 8, titleKey: "club.section.tournaments", minAuthority: "public", source: "live" },
-  { id: "upcoming_sessions", position: 9, titleKey: "club.section.upcoming_sessions", minAuthority: "public", source: "live" },
-  { id: "announcements", position: 10, titleKey: "club.section.announcements", minAuthority: "public", source: "live" },
-  { id: "club_chat", position: 11, titleKey: "club.section.club_chat", minAuthority: "member", source: "unshipped" },
-  { id: "crew_leadership", position: 12, titleKey: "club.section.crew_leadership", minAuthority: "public", source: "live" },
-  { id: "roster", position: 13, titleKey: "club.section.roster", minAuthority: "public", source: "live" },
-  { id: "rankings", position: 14, titleKey: "club.section.rankings", minAuthority: "public", source: "live" },
-  { id: "history_achievements", position: 15, titleKey: "club.section.history_achievements", minAuthority: "public", source: "unshipped" },
-  { id: "social", position: 16, titleKey: "club.section.social", minAuthority: "public", source: "live" },
-  { id: "about_membership", position: 17, titleKey: "club.section.about_membership", minAuthority: "public", source: "unshipped" },
+  { id: "identity", position: 1, titleKey: "club.section.identity", minAuthority: "public", source: "live", group: "explore" },
+  { id: "primary_action", position: 2, titleKey: "club.section.primary_action", minAuthority: "public", source: "live", group: "manage" },
+  { id: "sport_location", position: 3, titleKey: "club.section.sport_location", minAuthority: "public", source: "live", group: "explore" },
+  { id: "summary_stats", position: 4, titleKey: "club.section.summary_stats", minAuthority: "public", source: "live", group: "explore" },
+  { id: "next_session", position: 5, titleKey: "club.section.next_session", minAuthority: "public", source: "live", group: "explore" },
+  { id: "teams", position: 6, titleKey: "club.section.teams", minAuthority: "public", source: "live", group: "organize" },
+  { id: "leagues", position: 7, titleKey: "club.section.leagues", minAuthority: "public", source: "live", group: "organize" },
+  { id: "tournaments", position: 8, titleKey: "club.section.tournaments", minAuthority: "public", source: "live", group: "organize" },
+  { id: "upcoming_sessions", position: 9, titleKey: "club.section.upcoming_sessions", minAuthority: "public", source: "live", group: "explore" },
+  { id: "announcements", position: 10, titleKey: "club.section.announcements", minAuthority: "public", source: "live", group: "organize" },
+  { id: "club_chat", position: 11, titleKey: "club.section.club_chat", minAuthority: "member", source: "unshipped", group: "organize" },
+  { id: "crew_leadership", position: 12, titleKey: "club.section.crew_leadership", minAuthority: "public", source: "live", group: "manage" },
+  { id: "roster", position: 13, titleKey: "club.section.roster", minAuthority: "public", source: "live", group: "manage" },
+  { id: "rankings", position: 14, titleKey: "club.section.rankings", minAuthority: "public", source: "live", group: "explore" },
+  { id: "history_achievements", position: 15, titleKey: "club.section.history_achievements", minAuthority: "public", source: "unshipped", group: "explore" },
+  { id: "social", position: 16, titleKey: "club.section.social", minAuthority: "public", source: "live", group: "explore" },
+  { id: "about_membership", position: 17, titleKey: "club.section.about_membership", minAuthority: "public", source: "unshipped", group: "explore" },
 ] as const;
+
+/**
+ * Returns the action tier ("explore" | "organize" | "manage") for a section id (D04).
+ */
+export function getActionGroup(sectionId: string): ClubActionGroup {
+  const found = CLUB_SECTIONS.find((s) => s.id === sectionId);
+  return found?.group ?? "explore";
+}
+
+/**
+ * Partitions a list of club section slots into explore, organize, and manage buckets (D04).
+ * For visitors and general public, administrative manage controls are omitted from the manage tier.
+ */
+export function groupSectionsByActionTier(
+  slots: ClubSectionSlot[],
+  authority?: Authority,
+): {
+  explore: ClubSectionSlot[];
+  organize: ClubSectionSlot[];
+  manage: ClubSectionSlot[];
+} {
+  const explore: ClubSectionSlot[] = [];
+  const organize: ClubSectionSlot[] = [];
+  const manage: ClubSectionSlot[] = [];
+
+  const isAdminOrOwner = authority === "owner" || authority === "admin";
+
+  for (const slot of slots) {
+    const grp = slot.section.group ?? getActionGroup(slot.section.id);
+    if (grp === "manage") {
+      if (isAdminOrOwner) {
+        manage.push(slot);
+      } else {
+        // Non-admins see public information (e.g. crew roster) under explore
+        explore.push(slot);
+      }
+    } else if (grp === "organize") {
+      organize.push(slot);
+    } else {
+      explore.push(slot);
+    }
+  }
+
+  return { explore, organize, manage };
+}
 
 /**
  * One rendered slot: the definition plus the state composed from

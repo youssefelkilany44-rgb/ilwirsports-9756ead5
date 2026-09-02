@@ -13,9 +13,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { requireAuthClient } from "@/lib/require-auth-client";
 // One canonical section order (FR-016a) — every branch renders through it.
-import { CLUB_SECTIONS, visibleSections, type ClubSectionSlot } from "@/lib/club-section-order";
+import {
+  CLUB_SECTIONS,
+  visibleSections,
+  groupSectionsByActionTier,
+  type ClubSectionSlot,
+} from "@/lib/club-section-order";
 import type { SectionState, UnavailableReason } from "@/lib/club-sections";
 import { ClubHeader } from "@/components/clubs/detail/ClubHeader";
+import { ClubActionTiersView } from "@/components/clubs/ClubActionTiersView";
 import { NextSession } from "@/components/clubs/detail/NextSession";
 import { Competitions } from "@/components/clubs/detail/Competitions";
 import { Announcements } from "@/components/clubs/detail/Announcements";
@@ -441,12 +447,16 @@ function ClubDetailPage() {
    * T041–T043 — the ONE renderer. Every section component is mounted exactly
    * here, from a canonical slot. `only` narrows a dedicated tab to its slot
    * without bypassing the shell. Hidden and unrenderable slots yield null.
+   * D04: Tagged with data-action-group (explore / organize / manage).
    */
+  const actionTiers = groupSectionsByActionTier(renderableSlots, authority);
+
   const renderSection = (slot: ClubSectionSlot, only?: string) => {
     if (only && slot.section.id !== only) return null;
     if (slot.state === "hidden") return null;
-    const { id } = slot.section;
-    switch (id) {
+    const { id, group } = slot.section;
+    const content = (() => {
+      switch (id) {
       case "next_session":
         return (
           <NextSession
@@ -546,7 +556,11 @@ function ClubDetailPage() {
         // the slots that do mount.
         return null;
     }
-  };
+  })();
+
+  if (!content) return null;
+  return content;
+};
 
   return (
     <div className="min-h-screen bg-background pb-28">
@@ -673,11 +687,10 @@ function ClubDetailPage() {
         {tab === "Overview" && (
           <>
             {!isHub ? (
-              // One canonical shell: every section renders from
-              // visibleSections() (FR-016a) — no hardcoded order lives here.
-              <div className="space-y-6">
-                {renderableSlots.map((slot) => renderSection(slot))}
-              </div>
+              <ClubActionTiersView
+                actionTiers={actionTiers}
+                renderSection={renderSection}
+              />
             ) : (
               // Directory row overview
               <div className="space-y-4">

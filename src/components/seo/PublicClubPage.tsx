@@ -15,6 +15,36 @@ import { ClubCrest } from "@/components/clubs/ClubCrest";
 import { clubBannerGradient } from "@/lib/club-crest";
 import { clubSummaryParagraph } from "@/lib/club-summary";
 
+/**
+ * T169: 13 sport cards exist in public/og/cards.
+ * Clubs with sports outside this set must immediately fall back to default.png
+ * to prevent broken image icons and 404 network errors.
+ */
+export const KNOWN_SPORT_CARDS = new Set([
+  "badminton",
+  "basketball",
+  "cycling",
+  "football",
+  "futsal",
+  "golf",
+  "padel",
+  "pickleball",
+  "running",
+  "squash",
+  "swimming",
+  "tennis",
+  "volleyball",
+]);
+
+export function getSportCardSrc(sportSlug?: string | null): string {
+  if (!sportSlug) return "/og/cards/default.png";
+  const normalized = sportSlug.toLowerCase().trim();
+  if (KNOWN_SPORT_CARDS.has(normalized)) {
+    return `/og/cards/${normalized}.png`;
+  }
+  return "/og/cards/default.png";
+}
+
 interface Props {
   club: {
     id: string;
@@ -89,10 +119,20 @@ export function PublicClubPage({ club, sessions, tournaments, competingIn = [] }
         </div>
       ) : (
         <div
-          className="relative h-56 w-full overflow-hidden md:h-72"
+          className="relative h-56 w-full overflow-hidden md:h-72 bg-card"
           style={{ background: clubBannerGradient(club) }}
-          aria-hidden
         >
+          <img
+            src={getSportCardSrc(sportSlug)}
+            alt={`${club.name} cover`}
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (!target.src.endsWith("/og/cards/default.png")) {
+                target.src = "/og/cards/default.png";
+              }
+            }}
+            className="h-full w-full object-cover opacity-60 mix-blend-overlay"
+          />
           <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/60 to-background" />
         </div>
       )}
@@ -268,9 +308,9 @@ export function PublicClubPage({ club, sessions, tournaments, competingIn = [] }
           </section>
         )}
 
-        {/* Related links — internal graph */}
+        {/* Related links — internal graph (D08: deduplicated from root footer) */}
         <InternalLinkGraph
-          title="Explore the network"
+          title="Connected on ILWIR"
           sessions={sessions.slice(0, 5).map((s) => ({
             href: s.slug ? `/session/${s.slug}` : `/sessions/${s.id}`,
             label: s.title,
