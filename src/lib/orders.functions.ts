@@ -131,7 +131,14 @@ async function cartSubtotalCents(supabase: any, userId: string): Promise<number>
  * status='published' + window + usage + min-subtotal here — so the security
  * intent (no client-side enumeration) holds while redemption works again.
  */
-async function resolveDiscountCode(
+/**
+ * Exported for the guest checkout path. This resolver takes no userId and reads
+ * only admin-issued `discount_codes` through supabaseAdmin, so it is safe for a
+ * logged-out caller — unlike resolveRewardCode, which additionally resolves
+ * XP-level rewards tied to a specific user. Guests are eligible for admin codes
+ * only; that is the whole difference between the two paths.
+ */
+export async function resolveDiscountCode(
   rawCode: string,
   subtotalCents?: number,
 ): Promise<

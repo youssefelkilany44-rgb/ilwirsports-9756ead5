@@ -61,8 +61,70 @@ const GuestOrderSchema = z.object({
   shipping_postcode: z.string().trim().min(3).max(20),
   shipping_country: z.string().trim().min(2).max(80).default("Malaysia"),
   notes: z.string().max(500).optional().nullable(),
+  reward_code: z.string().trim().min(2).max(40).optional().nullable(),
   items: z.array(LineSchema).min(1).max(20),
 });
+
+const GuestRewardSchema = z.object({
+  code: z.string().trim().min(2).max(40),
+  items: z.array(LineSchema).min(1).max(20),
+});
+
+/**
+ * Guest-side promo validation.
+ *
+ * The signed-in checkout calls `validateRewardCode`, which is behind
+ * requireSupabaseAuth and resolves XP-level rewards against the caller's
+ * `reward_unlocks` row. A guest has no user, so that function is unusable here —
+ * which is why the guest checkout shipped with no promo input at all and
+ * amount/free-shipping codes could not be redeemed without an account.
+ *
+ * This resolves ONLY admin-issued `discount_codes` via the shared
+ * `resolveDiscountCode`, which takes no userId and already re-checks
+ * status/window/usage/min-subtotal server-side. No new discount logic is
+ * introduced here, and XP-level rewards stay account-only by construction.
+ *
+ * The subtotal is recomputed from the submitted lines rather than trusted from
+ * the client, so a min-subtotal threshold cannot be bypassed by posting a
+ * larger number.
+ */
+export const validateGuestRewardCode = createServerFn({ method: "POST" })
+  .inputValidator((d: z.infer<typeof GuestRewardSchema>) => GuestRewardSchema.parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { resolveDiscountCode } = await import("@/lib/orders.functions");
+
+    const variantIds = Array.from(new Set(data.items.map((i) => i.variant_id)));
+    const { data: variants } = await supabaseAdmin
+      .from("product_variants")
+      .select("id, price_cents, products:product_id(price_cents)")
+      .in("id", variantIds);
+    const priceById = new Map(
+      (variants ?? []).map((v: any) => [v.id, v.price_cents ?? v.products?.price_cents ?? 0]),
+    );
+    const subtotal = data.items.reduce(
+      (sum, line) => sum + (priceById.get(line.variant_id) ?? 0) * line.quantity,
+      0,
+    );
+
+    const res = await resolveDiscountCode(data.code, subtotal);
+    if (res.ok) {
+      return {
+        valid: true as const,
+        code: res.reward.code,
+        percent: res.reward.percent,
+        amountCents: res.reward.amountCents ?? 0,
+        freeShipping: res.reward.freeShipping ?? false,
+        label: res.reward.label,
+      };
+    }
+    return {
+      valid: false as const,
+      reason: res.reason,
+      message: res.message,
+      code: data.code.trim().toUpperCase(),
+    };
+  });
 
 export const createGuestOrder = createServerFn({ method: "POST" })
   .inputValidator((d: z.infer<typeof GuestOrderSchema>) => GuestOrderSchema.parse(d))
@@ -127,6 +189,28 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     const shipping = freeAbove != null && subtotal >= freeAbove ? 0 : (rate?.rate_cents ?? 0);
     const total = subtotal + shipping;
 
+    // Re-resolve the promo server-side. The client sends only the code string;
+    // the value, kind and eligibility are decided here so a crafted request
+    // cannot invent a discount. Mirrors the signed-in path, which populates the
+    // reward columns up-front so orders_recompute_totals applies them when the
+    // item rows land. An unusable code fails the checkout loudly rather than
+    // silently dropping a discount the customer was shown.
+    let rewardCode: string | null = null;
+    let discountCodeId: string | null = null;
+    let rewardPercent = 0;
+    let rewardAmountCents = 0;
+    let rewardFreeShipping = false;
+    if (data.reward_code) {
+      const { resolveDiscountCode } = await import("@/lib/orders.functions");
+      const res = await resolveDiscountCode(data.reward_code, subtotal);
+      if (!res.ok) throw new Error(res.message);
+      rewardCode = res.reward.code;
+      discountCodeId = res.discountCodeId;
+      rewardPercent = res.reward.percent ?? 0;
+      rewardAmountCents = res.reward.amountCents ?? 0;
+      rewardFreeShipping = res.reward.freeShipping ?? false;
+    }
+
     const currency = (variants[0] as any).products?.currency ?? "MYR";
     const guestToken = crypto.randomUUID();
     const guestExpires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -150,6 +234,16 @@ export const createGuestOrder = createServerFn({ method: "POST" })
         guest_email: data.email,
         guest_token: guestToken,
         guest_expires_at: guestExpires,
+        reward_code: rewardCode,
+        // FK to the admin discount_codes row, so orders_release_discount can
+        // give the use back if this order is later abandoned or cancelled.
+        ...(discountCodeId ? { discount_code_id: discountCodeId } : {}),
+        reward_percent: rewardPercent,
+        // Deploy-order safety, same as the signed-in path: only reference the
+        // amount / free-shipping columns when such a code is actually applied,
+        // since they arrive with migration 20260818160000.
+        ...(rewardAmountCents > 0 ? { reward_amount_cents: rewardAmountCents } : {}),
+        ...(rewardFreeShipping ? { reward_free_shipping: true } : {}),
       } as any)
       .select("id")
       .single();

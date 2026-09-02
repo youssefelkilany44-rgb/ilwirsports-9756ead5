@@ -15,7 +15,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { Lock, ShieldCheck } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { getProduct } from "@/lib/store.functions";
-import { createGuestOrder, startHitpayGuestCheckout } from "@/lib/guest-checkout.functions";
+import {
+  createGuestOrder,
+  startHitpayGuestCheckout,
+  validateGuestRewardCode,
+} from "@/lib/guest-checkout.functions";
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 import { toast } from "sonner";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -109,6 +113,41 @@ function GuestCheckoutPage() {
 
   const create = useServerFn(createGuestOrder);
   const start = useServerFn(startHitpayGuestCheckout);
+  const validateReward = useServerFn(validateGuestRewardCode);
+
+  const [rewardInput, setRewardInput] = useState("");
+  const [rewardError, setRewardError] = useState<string | null>(null);
+  const [appliedReward, setAppliedReward] = useState<{
+    code: string;
+    percent: number;
+    amountCents: number;
+    freeShipping: boolean;
+  } | null>(null);
+
+  // The code is only held here for display and to name it on the order. The
+  // server re-resolves it at order creation against the live discount_codes row
+  // and recomputes the totals, so nothing shown here can decide the price.
+  const applyReward = useMutation({
+    mutationFn: (code: string) => validateReward({ data: { code, items } }),
+    onSuccess: (res: any) => {
+      if (res?.valid) {
+        setAppliedReward({
+          code: res.code,
+          percent: res.percent ?? 0,
+          amountCents: res.amountCents ?? 0,
+          freeShipping: res.freeShipping ?? false,
+        });
+        setRewardError(null);
+      } else {
+        setAppliedReward(null);
+        setRewardError(res?.message ?? "That code could not be applied.");
+      }
+    },
+    onError: (e: any) => {
+      setAppliedReward(null);
+      setRewardError(e?.message ?? "Could not check that code.");
+    },
+  });
 
   const submit = useMutation({
     mutationFn: async () => {
@@ -123,6 +162,7 @@ function GuestCheckoutPage() {
           shipping_postcode: postcode,
           shipping_country: country,
           notes: null,
+          reward_code: appliedReward?.code ?? null,
           items,
         },
       });
@@ -253,6 +293,73 @@ function GuestCheckoutPage() {
             <Field label="Postcode" value={postcode} onChange={setPostcode} required />
           </div>
           <Field label="Country" value={country} onChange={setCountry} required />
+
+          {/* Guest promo redemption. The signed-in checkout has had this since
+              launch; the guest form shipped without it, so an amount or
+              free-shipping code could not be redeemed without an account.
+              Only admin-issued discount codes resolve here — XP-level rewards
+              stay account-only, because they are unlocked per user. */}
+          <div className="pt-1">
+            <label htmlFor="guest-reward" className="block text-xs uppercase tracking-widest text-pearl/60">
+              Promo code <span className="normal-case tracking-normal text-pearl/60">(optional)</span>
+            </label>
+            <div className="mt-1 flex gap-2">
+              <input
+                id="guest-reward"
+                value={rewardInput}
+                disabled={!!appliedReward}
+                placeholder="ILWIR10"
+                aria-invalid={rewardError ? true : undefined}
+                aria-describedby={rewardError ? "guest-reward-error" : undefined}
+                onChange={(e) => {
+                  setRewardInput(e.target.value.toUpperCase());
+                  setRewardError(null);
+                }}
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-pearl placeholder:text-pearl/60 disabled:opacity-60"
+              />
+              {appliedReward ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedReward(null);
+                    setRewardInput("");
+                    setRewardError(null);
+                  }}
+                  className="shrink-0 rounded-xl border border-white/15 px-4 py-2 text-sm text-pearl/80"
+                >
+                  Remove
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!rewardInput.trim() || applyReward.isPending}
+                  aria-busy={applyReward.isPending}
+                  onClick={() => applyReward.mutate(rewardInput.trim())}
+                  className="shrink-0 rounded-xl border border-amber-400/40 px-4 py-2 text-sm text-amber-300 disabled:opacity-50"
+                >
+                  {applyReward.isPending ? "Applying…" : "Apply"}
+                </button>
+              )}
+            </div>
+            {rewardError && (
+              <p id="guest-reward-error" role="alert" className="mt-1 text-xs text-red-300">
+                {rewardError}
+              </p>
+            )}
+            {appliedReward && (
+              <p className="mt-1 text-xs text-emerald-300">
+                {appliedReward.code} applied
+                {appliedReward.freeShipping
+                  ? " — free shipping"
+                  : appliedReward.amountCents > 0
+                    ? ` — ${(appliedReward.amountCents / 100).toFixed(2)} off`
+                    : appliedReward.percent > 0
+                      ? ` — ${appliedReward.percent}% off`
+                      : ""}
+                . Your final total is confirmed on the payment step.
+              </p>
+            )}
+          </div>
 
           <button
             type="submit"
