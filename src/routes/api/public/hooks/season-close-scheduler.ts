@@ -8,6 +8,7 @@
  * and executes or flags automated close.
  */
 
+import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { executeSeasonCloseWorkflow } from "@/lib/leagues/season-close";
 import { requireCronAuth } from "@/lib/cron-auth.server";
@@ -69,3 +70,25 @@ export async function handleSeasonCloseScheduler(req: Request): Promise<Response
     },
   );
 }
+
+/**
+ * Route registration.
+ *
+ * Without this the module exported a handler that nothing mounted. Every one of
+ * the twenty sibling hooks in this directory registers with createFileRoute;
+ * this file was the only one that did not, so
+ * /api/public/hooks/season-close-scheduler answered 404 to GET and POST alike in
+ * production. The pg_cron job scheduled to post here would have hit a 404 every
+ * night, and a 404 is indistinguishable from a rejected bearer to the caller —
+ * the failure would never have surfaced.
+ *
+ * Only POST is registered, matching the siblings; the method check inside the
+ * handler stays as defence for direct callers.
+ */
+export const Route = createFileRoute("/api/public/hooks/season-close-scheduler")({
+  server: {
+    handlers: {
+      POST: async (ctx: { request: Request }) => handleSeasonCloseScheduler(ctx.request),
+    },
+  },
+});

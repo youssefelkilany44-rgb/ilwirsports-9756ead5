@@ -357,6 +357,7 @@ import { Route as ApiPublicHooksSitemapHealthRouteImport } from './routes/api/pu
 import { Route as ApiPublicHooksSessionRemindersTestRouteImport } from './routes/api/public/hooks/session-reminders-test'
 import { Route as ApiPublicHooksSessionRemindersRouteImport } from './routes/api/public/hooks/session-reminders'
 import { Route as ApiPublicHooksSessionMvpAutocloseRouteImport } from './routes/api/public/hooks/session-mvp-autoclose'
+import { Route as ApiPublicHooksSeasonCloseSchedulerRouteImport } from './routes/api/public/hooks/season-close-scheduler'
 import { Route as ApiPublicHooksPublishScheduledRouteImport } from './routes/api/public/hooks/publish-scheduled'
 import { Route as ApiPublicHooksPayoutCronRouteImport } from './routes/api/public/hooks/payout-cron'
 import { Route as ApiPublicHooksMembershipRemindersRouteImport } from './routes/api.public.hooks.membership-reminders'
@@ -2196,6 +2197,12 @@ const ApiPublicHooksSessionMvpAutocloseRoute =
     path: '/api/public/hooks/session-mvp-autoclose',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksSeasonCloseSchedulerRoute =
+  ApiPublicHooksSeasonCloseSchedulerRouteImport.update({
+    id: '/api/public/hooks/season-close-scheduler',
+    path: '/api/public/hooks/season-close-scheduler',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPublishScheduledRoute =
   ApiPublicHooksPublishScheduledRouteImport.update({
     id: '/api/public/hooks/publish-scheduled',
@@ -2719,6 +2726,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
   '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
+  '/api/public/hooks/season-close-scheduler': typeof ApiPublicHooksSeasonCloseSchedulerRoute
   '/api/public/hooks/session-mvp-autoclose': typeof ApiPublicHooksSessionMvpAutocloseRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -3094,6 +3102,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
   '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
+  '/api/public/hooks/season-close-scheduler': typeof ApiPublicHooksSeasonCloseSchedulerRoute
   '/api/public/hooks/session-mvp-autoclose': typeof ApiPublicHooksSessionMvpAutocloseRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -3476,6 +3485,7 @@ export interface FileRoutesById {
   '/api/public/hooks/membership-reminders': typeof ApiPublicHooksMembershipRemindersRoute
   '/api/public/hooks/payout-cron': typeof ApiPublicHooksPayoutCronRoute
   '/api/public/hooks/publish-scheduled': typeof ApiPublicHooksPublishScheduledRoute
+  '/api/public/hooks/season-close-scheduler': typeof ApiPublicHooksSeasonCloseSchedulerRoute
   '/api/public/hooks/session-mvp-autoclose': typeof ApiPublicHooksSessionMvpAutocloseRoute
   '/api/public/hooks/session-reminders': typeof ApiPublicHooksSessionRemindersRoute
   '/api/public/hooks/session-reminders-test': typeof ApiPublicHooksSessionRemindersTestRoute
@@ -3857,6 +3867,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/membership-reminders'
     | '/api/public/hooks/payout-cron'
     | '/api/public/hooks/publish-scheduled'
+    | '/api/public/hooks/season-close-scheduler'
     | '/api/public/hooks/session-mvp-autoclose'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -4232,6 +4243,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/membership-reminders'
     | '/api/public/hooks/payout-cron'
     | '/api/public/hooks/publish-scheduled'
+    | '/api/public/hooks/season-close-scheduler'
     | '/api/public/hooks/session-mvp-autoclose'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -4613,6 +4625,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/membership-reminders'
     | '/api/public/hooks/payout-cron'
     | '/api/public/hooks/publish-scheduled'
+    | '/api/public/hooks/season-close-scheduler'
     | '/api/public/hooks/session-mvp-autoclose'
     | '/api/public/hooks/session-reminders'
     | '/api/public/hooks/session-reminders-test'
@@ -4816,6 +4829,7 @@ export interface RootRouteChildren {
   ApiPublicHooksMembershipRemindersRoute: typeof ApiPublicHooksMembershipRemindersRoute
   ApiPublicHooksPayoutCronRoute: typeof ApiPublicHooksPayoutCronRoute
   ApiPublicHooksPublishScheduledRoute: typeof ApiPublicHooksPublishScheduledRoute
+  ApiPublicHooksSeasonCloseSchedulerRoute: typeof ApiPublicHooksSeasonCloseSchedulerRoute
   ApiPublicHooksSessionMvpAutocloseRoute: typeof ApiPublicHooksSessionMvpAutocloseRoute
   ApiPublicHooksSessionRemindersRoute: typeof ApiPublicHooksSessionRemindersRoute
   ApiPublicHooksSessionRemindersTestRoute: typeof ApiPublicHooksSessionRemindersTestRoute
@@ -7284,6 +7298,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksSessionMvpAutocloseRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/season-close-scheduler': {
+      id: '/api/public/hooks/season-close-scheduler'
+      path: '/api/public/hooks/season-close-scheduler'
+      fullPath: '/api/public/hooks/season-close-scheduler'
+      preLoaderRoute: typeof ApiPublicHooksSeasonCloseSchedulerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/publish-scheduled': {
       id: '/api/public/hooks/publish-scheduled'
       path: '/api/public/hooks/publish-scheduled'
@@ -8327,6 +8348,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksMembershipRemindersRoute,
   ApiPublicHooksPayoutCronRoute: ApiPublicHooksPayoutCronRoute,
   ApiPublicHooksPublishScheduledRoute: ApiPublicHooksPublishScheduledRoute,
+  ApiPublicHooksSeasonCloseSchedulerRoute:
+    ApiPublicHooksSeasonCloseSchedulerRoute,
   ApiPublicHooksSessionMvpAutocloseRoute:
     ApiPublicHooksSessionMvpAutocloseRoute,
   ApiPublicHooksSessionRemindersRoute: ApiPublicHooksSessionRemindersRoute,
