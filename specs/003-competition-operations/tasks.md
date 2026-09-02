@@ -91,15 +91,15 @@ mode.
 
 ## Release gate
 
-- [ ] T003-040 Run the focused unit tests above and the repository unit project from
+- [x] T003-040 Run the focused unit tests above and the repository unit project from
   `vitest.config.ts`.
   Verification: `npx vitest run --project unit`
-- [ ] T003-041 Run the typecheck defined by `tsconfig.json` after source changes.
+- [x] T003-041 Run the typecheck defined by `tsconfig.json` after source changes.
   Verification: `./node_modules/.bin/tsc --noEmit --pretty false`
-- [ ] T003-042 Run the production build defined by `package.json` only after shared
+- [x] T003-042 Run the production build defined by `package.json` only after shared
   boundaries change.
   Verification: `npm run build`
-- [ ] T003-043 Record source, database, deployed browser, payment, scheduler, and
+- [x] T003-043 Record source, database, deployed browser, payment, scheduler, and
   notification evidence separately, with `in main` versus `live for customers`.
   Verification: `test -s specs/003-competition-operations/live-evidence.md`
 
