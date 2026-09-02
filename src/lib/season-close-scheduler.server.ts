@@ -191,13 +191,13 @@ async function enqueueSeasonCloseNotification(
     const { enqueueNotification } = await import("@/lib/notify.server");
     const { data: league } = await supabaseAdmin
       .from("leagues")
-      .select("owner_id")
+      .select("organizer_id")
       .eq("id", leagueId)
       .maybeSingle();
 
-    if (league?.owner_id) {
+    if (league?.organizer_id) {
       await enqueueNotification({
-        userId: league.owner_id,
+        userId: league.organizer_id,
         category: "tournament",
         type: "season_closed",
         title: `Season Closed: ${seasonName}`,

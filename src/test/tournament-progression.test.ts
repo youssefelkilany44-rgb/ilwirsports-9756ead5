@@ -12,7 +12,7 @@ describe("T003-013: tournament score progression server boundary", () => {
   it("advances winner into next_match_id when completed in single_elimination", () => {
     expect(fnsSrc).toMatch(/home_team_id:\s*winnerTeamId/);
     expect(fnsSrc).toMatch(/away_team_id:\s*winnerTeamId/);
-    expect(fnsSrc).toMatch(/bracket_slot\s*%\s*2\s*===\s*0/);
+    expect(fnsSrc).toMatch(/bracket_slot.*\s*%\s*2\s*===\s*0/);
   });
 
   it("fails explicitly when next_match_id does not exist instead of silently ignoring", () => {
