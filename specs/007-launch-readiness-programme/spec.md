@@ -39,6 +39,47 @@ assignments than the number of `id:` fields in the file. **FR-001 exists to sett
 discrepancy rather than to guess at it.** No number from §B is treated as authoritative
 in this spec.
 
+
+### 1.2 Implementation scan, 2026-09-03 — what is already built
+
+Before planning any work, the repository was scanned for every feature area
+`progress.txt` describes. Counts are files containing the concept. **Much more is
+built than the ledger implies**, and several items it lists as pending are shipped.
+
+**Already built — do NOT re-plan these as new work**
+
+| Area | Evidence | Effect on this spec |
+|---|---|---|
+| Arena scoring engine | `arena-engine.tsx`, `arena-sport-config.ts`, `flex-set-score.ts` | §E2's engine exists. FR-018 is a verification task, not construction. |
+| Arena announcer (§E1 "next item") | `src/hooks/use-arena-announcer.ts`, wired into the arena route and `staff.arena.tsx` | C4 is **partly built**. FR-017 becomes completion + polish. |
+| Light/dark theming | `ThemeQuickToggle.tsx`, `ThemeSettings.tsx`, `data-theme` in `__root.tsx` | A theme system exists. FR-037 is a **quality pass**, not a build-or-withdraw decision. |
+| XP engine | `xp-logger.server.ts`, `xp-utils.ts`, `achievements.functions.ts` | Locked per §N. FR-023 is only about UI truthfulness. |
+| Sessions core | `include_host` (11 files), host handling (29), no-show (17), RSVP status (13), **waitlist (56)**, `play_format` (23), `SportSettingsPanel` | Much of §D and §D5 is shipped. Re-scope to the genuine gaps below. |
+| Identity | `AvatarTier` (39 files), `VerifiedTick` (12) | FR-026 is a coverage audit, not a build. |
+| Deen | mosque/masjid (22 files), qibla (17) | §F1/§F2 are accuracy work, not construction. |
+| Weather / AI | weather (41 files), companion (23), AI calling (21) | §J is far more built than "localStorage shell" suggests, except J1 below. |
+| Native shell | `capacitor.config.ts` present | §L1 has a starting point. |
+| i18n / RTL | i18n (158 files), RTL handling (48) | FR-036 is completion and QA, not adoption. |
+| **AdSense placeholder (§K1)** | `AdSlot.tsx` defines `REPLACE_WITH_REAL_SLOT_ID` as a **sentinel**; `isRealSlot()` rejects it and `adslot-no-slot-null.test.tsx` proves it renders nothing | **Not a defect.** The placeholder can never ship an ad. §K1 is already handled defensively. |
+
+**Confirmed still open — these are real**
+
+| Item | Evidence | Requirement |
+|---|---|---|
+| Auth-event rate limiting | `auth-log.functions.ts:30` — `logAuthEvent` is a plain server function performing an insert with no throttle | **FR-032** |
+| AI Companion is not server-backed | `ai_coach_snapshots` appears **only** in `src/integrations/supabase/types.ts` — the table exists in the schema and no code reads or writes it; `ReminderCompanionCard.tsx` still uses `localStorage` | §J1 stands |
+| Analytics registry | `src/lib/analytics-registry.ts` present | **FR-034** |
+| Player action sheet | no match for a participant action sheet anywhere in `src` | **FR-011** |
+| Clone / duplicate session | no match | §D3.5 |
+| Session recap surface | 1 file only | **FR-015** |
+| Golden Week | 2 files only | **FR-022** |
+
+**Method note.** Four of these entries were corrected mid-scan: an initial zero for the
+Arena scoring engine, the XP rules, the announcer and the theme system were all naming
+mismatches, not absences, and the AdSense placeholder looked like a live defect until its
+guard and its test were read. A raw grep count is a hypothesis; the file it points at is
+the evidence.
+
 ---
 
 ## 2. Scope
@@ -123,7 +164,7 @@ function with its owner, `search_path` and grants.
 
 ### Area A — Admin operating system
 
-- **FR-001** Reconcile the admin operations registry against the routes actually reachable, and publish the true counts: total entries, entries per `guideStatus`, and the exact list of surfaces still lacking a full guide. This supersedes every count in `progress.txt` §A6 and §B.
+- **FR-001** Reconcile the admin operations registry against the routes actually reachable, and publish the true counts: total entries, entries per `guideStatus`, and the exact list of surfaces still lacking a full guide. This supersedes every count in `progress.txt` §A6 and §B. **A guide is then written only for a surface this reconciliation names.** §B's five batches are not executed as written; producing guides for surfaces that already have one is the documentation filler §N forbids.
 - **FR-002** Every reachable admin route resolves to exactly one registry entry. A contextual entry (a sheet or sub-tab) must win over its parent when the URL identifies it.
 - **FR-003** A sheet parameter without the identifier it depends on must fall back safely to a valid parent surface rather than resolving to a detail guide.
 - **FR-004** Player Command Center filter state lives in validated URL parameters, so refresh, back and share reproduce the view. Named filters: query, signup range, suspended-only, include-internal/test, account kind, page, city.
@@ -141,7 +182,7 @@ function with its owner, `search_path` and grants.
 - **FR-013** The host is not counted as a participant whenever the session's include-host setting says otherwise.
 - **FR-014** The manage-session editor covers the Format group (sport-aware capacity, play format, game template, minimum games, include host, sport settings) and the Community/Access group (fee mode, currency, payment QR, visibility, access, gender rule, photographer, recurrence), reusing existing wizard components rather than new ones.
 - **FR-015** Session detail corrects its language and dead ends: "Join" rather than "Request to Join" for free public sessions, no leftover debug logging, one venue-payment approval path, and a post-session recap surface.
-- **FR-016** The smart attendance layer supports In/Late/Out, an arrival-time prompt, a T-60 confirmation, automatic waitlist backfill, a host readiness summary, and escalation only for silent players — respecting quiet hours and notification caps. Escalation to a call is a last resort for chronic non-repliers, never the default.
+- **FR-016** The smart attendance layer supports In/Late/Out, an arrival-time prompt, a T-60 confirmation, automatic waitlist backfill, a host readiness summary, and escalation only for silent players — respecting quiet hours and notification caps. **Escalation stops at messaging.** Player-facing outbound calling is deferred past launch by owner decision; existing admin-side controls remain, and no player-facing call rollout is in scope.
 
 ### Area C — Arena, Deen and location
 
@@ -177,7 +218,7 @@ function with its owner, `search_path` and grants.
 - **FR-034** Analytics is reconciled, not blindly deleted: the minimal telemetry powering onboarding and funnel diagnostics is preserved, and unapproved or duplicate tracking is removed. Profile and account truth stays on server sources.
 - **FR-035** All seven main tabs (Home, Sessions, Chats, Clubs, Deen, Store, Profile) pass a sweep under cold load, signed out, signed in, slow network and mobile width, with no blank screen, wrong redirect or dead control.
 - **FR-036** Every user-facing surface is fully translated and correct in right-to-left layout, including accessible names, with route-by-route verification.
-- **FR-037** Light mode is complete and premium across every page and state, or is explicitly withdrawn until it is.
+- **FR-037** Light mode reaches premium parity on the core journeys first: the seven main tabs, and the customer Store and club journeys. Every state on those surfaces — empty, loading, restricted, failed, success — is designed in light mode, not merely legible. Deep admin surfaces are a later pass and are explicitly out of this programme's light-mode scope.
 - **FR-038** A final visual-consistency and accessibility pass covers contrast, focus order, tap-target size, heading hierarchy and empty-state quality on every surface.
 
 ---
@@ -218,8 +259,12 @@ function with its owner, `search_path` and grants.
 
 ---
 
-## 8. Clarifications needed
+## 8. Clarifications
 
-- **[NEEDS CLARIFICATION: §B admin guide batches]** Given that the measured backlog is far smaller than the 76 `not_started` entries §B assumes, should batches 2–5 be executed as written, or replaced by FR-001's reconciliation plus targeted guides only for the surfaces it identifies? The second reading is assumed unless corrected, because executing five batches against a stale count would generate guide filler, which §N forbids.
-- **[NEEDS CLARIFICATION: light mode scope]** FR-037 offers "complete it" or "withdraw it". Which? The answer changes whether this is a large design programme or a small removal.
-- **[NEEDS CLARIFICATION: AI calling]** §D5 and §J3 describe outbound calling to players. This carries consent, telecoms and cost exposure that no other feature here does. Confirm whether it belongs in the launch programme at all, or is deferred until after launch.
+### Session 2026-09-03
+
+- Q: How should 007 handle progress.txt §B's five batches of admin guides, given the measured backlog is far smaller? → A: Reconcile first (FR-001), then write guides only for the surfaces it identifies.
+- Q: What is the actual light-mode target, now that a theme system is confirmed shipped? → A: Premium parity on core journeys first — the seven main tabs and the customer Store and club journeys; deep admin surfaces are a later pass.
+- Q: Where does player-facing outbound AI calling belong? → A: Deferred past launch. Existing admin controls stay; no player-facing rollout in this programme.
+
+These are settled. The requirements below reflect them.

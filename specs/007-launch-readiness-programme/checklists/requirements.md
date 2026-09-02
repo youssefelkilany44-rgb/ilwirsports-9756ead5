@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain — **3 open**, see spec §8
+- [x] No [NEEDS CLARIFICATION] markers remain — all 3 resolved 2026-09-03, see spec §8
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic
@@ -38,9 +38,9 @@
 
 ## Notes
 
-Three clarifications remain and are genuinely owner decisions — spec scope, a design
-programme's existence, and a feature with legal and cost exposure. None blocks planning
-of the other six areas.
+All three clarifications were answered on 2026-09-03 and folded into FR-001, FR-016 and
+FR-037. The implementation scan in spec §1.2 materially changed two of them before they
+were asked: a theme system is already shipped, so light mode was a polish question rather
+than build-or-withdraw, and AI calling already has ~21 files of groundwork.
 
-15/16 items pass. The single unchecked item is the clarification count, which is
-resolved by answering §8.
+**16/16 items pass.** Ready for `/spec-plan`.
