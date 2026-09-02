@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { getWishlistByToken, updateWishlistPrefsByToken } from "@/lib/store.functions";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { wishlistLinkErrorMessage } from "@/lib/wishlist-link-error";
 import { z } from "zod";
 
 export const Route = createFileRoute("/wishlist/manage")({
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/wishlist/manage")({
       <div className="flex items-center gap-2 text-red-300">
         <XCircle className="h-5 w-5" /> <span className="font-semibold">Link invalid</span>
       </div>
-      <p className="mt-2 text-sm text-mist">{error.message}</p>
+      <p className="mt-2 text-sm text-mist">{wishlistLinkErrorMessage(error)}</p>
     </div>
   ),
   notFoundComponent: () => <div className="p-6 text-pearl">Not found.</div>,
