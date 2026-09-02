@@ -973,9 +973,14 @@ function ScoringSheet({
           <Row label="Loss" value={`${lossPts} pts`} />
           <Row label="Tracking" value={String(scoring)} />
         </div>
-        <p className="text-[11px] text-muted-foreground">
-          Ties are broken by goal difference, then goals for.
-        </p>
+        <div className="space-y-1 pt-1 text-[11px] text-muted-foreground border-t border-border/40">
+          <p>
+            <span className="font-semibold text-foreground">Tie-breaker ladder:</span> Points → Goal Difference → Goals Scored → Head-to-Head record → Name.
+          </p>
+          <p>
+            <span className="font-semibold text-foreground">Playoff qualification:</span> Top qualifying teams advance to the seeded knockout championship playoff upon season close. Only confirmed teams with settled registration are eligible.
+          </p>
+        </div>
       </div>
     </div>
   );
