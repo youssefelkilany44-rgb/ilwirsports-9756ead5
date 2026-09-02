@@ -6429,6 +6429,9 @@ const PROFILE_ROWS: Record<string, readonly [string, string, string, string, str
   "profile.legal.notRecorded": ["Not yet recorded", "Belum direkodkan", "لم يُسجل بعد", "Belum tercatat", "Henüz kaydedilmedi", "ابھی ریکارڈ نہیں", "Pas encore enregistré"],
   "profile.builder.retry": ["Retry", "Cuba lagi", "إعادة المحاولة", "Coba lagi", "Tekrar dene", "دوبارہ کوشش کریں", "Réessayer"],
   "profile.builder.loading": ["Loading Community Builder…", "Memuatkan Pembina Komuniti…", "جارٍ تحميل بناء المجتمع…", "Memuat Pembina Komunitas…", "Topluluk kurucusu yükleniyor…", "کمیونٹی بلڈر لوڈ ہو رہا ہے…", "Chargement du bâtisseur de communauté…"],
+  "club.tier.explore": ["Explore", "Teroka", "استكشاف", "Jelajahi", "Keşfet", "دریافت کریں", "Explorer"],
+  "club.tier.organize": ["Organize", "Anjur", "تنظيم", "Kelola", "Düzenle", "منظم کریں", "Organiser"],
+  "club.tier.manage": ["Manage", "Urus", "إدارة", "Kelola", "Yönet", "انتظام کریں", "Gérer"],
 };
 
 const PROFILE_MESSAGES: Record<Locale, Dict> = Object.fromEntries(

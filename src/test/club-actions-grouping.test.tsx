@@ -11,10 +11,12 @@ import {
 import { ClubActionTiersView } from "@/components/clubs/ClubActionTiersView";
 import { readFileSync } from "fs";
 import { resolve } from "path";
+import { useLocaleStore } from "@/lib/i18n";
 
 describe("club actions grouping and accessibility landmarks (D04 / T167 / T168)", () => {
   afterEach(() => {
     cleanup();
+    useLocaleStore.setState({ locale: "en" });
   });
 
   it("every canonical section belongs to explore, organize, or manage tier", () => {
@@ -106,5 +108,34 @@ describe("club actions grouping and accessibility landmarks (D04 / T167 / T168)"
     expect(routeCode).toContain("ClubActionTiersView");
     expect(routeCode).toContain("actionTiers={actionTiers}");
     expect(routeCode).toContain("groupSectionsByActionTier(renderableSlots, authority)");
+  });
+
+  it("localizes action tier landmarks across non-English locales (S-C11f)", () => {
+    useLocaleStore.setState({ locale: "ar" });
+    const slots = visibleSections({
+      authority: "owner",
+      detail: true,
+    });
+    const grouped = groupSectionsByActionTier(slots, "owner");
+
+    const { getByRole, queryByRole } = render(
+      <ClubActionTiersView
+        actionTiers={grouped}
+        renderSection={(slot) => (
+          <div key={slot.section.id} data-testid={`section-${slot.section.id}`}>
+            {slot.section.id}
+          </div>
+        )}
+      />,
+    );
+
+    // Expect Arabic localized landmark names
+    expect(getByRole("group", { name: "استكشاف" })).toBeInTheDocument();
+    expect(getByRole("group", { name: "تنظيم" })).toBeInTheDocument();
+    expect(getByRole("group", { name: "إدارة" })).toBeInTheDocument();
+    // Negative control: English landmark names MUST NOT be present when locale is Arabic
+    expect(queryByRole("group", { name: "Explore" })).not.toBeInTheDocument();
+    expect(queryByRole("group", { name: "Organize" })).not.toBeInTheDocument();
+    expect(queryByRole("group", { name: "Manage" })).not.toBeInTheDocument();
   });
 });

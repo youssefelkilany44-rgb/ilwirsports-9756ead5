@@ -1,39 +1,38 @@
-# Club Tabs Audit & Verification Matrix (A2)
+# Club Tabs Real Browser Runtime Audit & Verification Matrix (A2)
 
 **Target Worktree**: `D:\app\ilwirsports2\_codex_work\ilwir-a1-customer`  
-**Branch**: `feat/agent1-customer-lane` @ `fb4abd437`  
-**Deployed Production Reference**: `https://ilwirsports.app/version.json` reports SHA `4733fd9e8`.  
-**Standard**: Spec §3 Status Words (`proven`, `partial`, `broken`, `owner-gated`, `unverified`).
+**Branch**: `feat/agent1-customer-lane`  
+**Local Branch HEAD**: `17fec3338` (contains S-C11f localized action tier landmarks, D04 action tiers, D06 cover fallback)  
+**Deployed Production SHA**: Verified via real Chrome (`chrome-devtools-mcp`) at `https://ilwirsports.app/version.json`:  
+```json
+{
+  "build": "fb4abd437",
+  "timestamp": 1788371726,
+  "branch": "__orphan__"
+}
+```
+*Note: Deployed production is at SHA `fb4abd437` (1 commit behind local branch `17fec3338`). All browser assertions below document what SHA `fb4abd437` actually reported in Chrome.*
 
 ---
 
-## 1. Visible Club Detail Tabs (`/clubs/$clubId`)
+## 1. Real Browser Runtime Inspection & Tab Walk
 
-| Tab Name | Input / User Trigger | Network Request (Server Fn / Query) | Response Schema | Persisted State / Cache | Reload Behavior | Denied State | Empty State Handling | Status Word |
-|---|---|---|---|---|---|---|---|---|
-| **Overview** | Click tab button `#club-tab-Overview` (`role="tab"`) | `getClubById({ clubId })` via TanStack Query | Club entity, session list, league standings, member count | Query cache `["club", clubId]`, `sessionStorage` | Restores tab from query params `?tab=Overview` or defaults to Overview | Accessible to all visitors and members | Renders `ClubActionTiersView` with empty slot states; zero layout shift | **proven** |
-| **Crew & Leadership** | Click `#club-tab-Crew` | `getClubMembers({ clubId })` | Array of `{ id, user_id, role, profile }` | Cached under `["club-members", clubId]` | Preserves tab `?tab=Crew` | Public roster visible; private contact info gated to members | Displays empty state with "No crew listed yet" and "Invite members" CTA if admin | **proven** |
-| **Sessions** | Click `#club-tab-Sessions` | `getClubSessions({ clubId })` | Array of session rows `{ id, start_time, court, max_players }` | Cached under `["club-sessions", clubId]` | Preserves tab `?tab=Sessions` | Public sessions visible; private RSVP gated to signed-in members | Displays calendar icon with "No upcoming sessions scheduled" + "Create Session" CTA for leaders | **proven** |
-| **Competitions** | Click `#club-tab-Competitions` | Joint query for `tournaments` and `leagues` | Arrays of tournament and league standings | Query cache `["club-competitions", clubId]` | Preserves tab `?tab=Competitions` | Standings visible to public; administrative launch gated to owner/organizer | Renders single deduplicated `Competitions` block (D02 fix); honest empty states for both halves | **proven** |
-| **Rankings** | Click `#club-tab-Rankings` | `getClubRankings({ clubId })` | Leaderboard array `{ user_id, points, division, rank }` | Cached under `["club-rankings", clubId]` | Preserves tab `?tab=Rankings` | Leaderboard scores public; private metrics obscured | Displays leaderboard podium graphic with "No ranking points recorded yet" | **proven** |
-| **Announcements** | Click `#club-tab-Announcements` | `getClubAnnouncements({ clubId })` | Array of `{ id, title, content, created_at, pinned }` | Cached under `["club-announcements", clubId]` | Preserves tab `?tab=Announcements` | Announcements public or member-only depending on visibility flag | Displays megaphone icon with "No announcements posted yet" + compose box for leaders | **proven** |
-| **About** | Click `#club-tab-About` | Read from cached club payload | Club description, venue details, sport type, social links | Cached in root query | Preserves tab `?tab=About` | Public | Displays club biography with sport card art fallback (D06/T169) | **proven** |
+| Route & URL | Viewport | User Authority | Action / Trigger | Expected Behavior | Actual Browser Result (SHA `fb4abd437`) | Real DOM / Network / Console Assertion | Status Word |
+|---|---|---|---|---|---|---|---|
+| `/clubs`<br>`https://ilwirsports.app/clubs` | 375x667 Mobile | Anonymous / Guest | Direct navigation | Auth guard awaits `authBoot.ready()` then redirects to `/login` | Redirected to `/login?redirect=%2Fclubs` after 1200ms watchdog | Document title: `Sign in — ILWIR Sports`<br>H1: `Welcome back.`<br>Console: `auth: watchdog forcing ready after 1200ms`<br>Network: 200 on `/login` | **proven** |
+| `/club/kuala-lumpur-football-club`<br>`https://ilwirsports.app/club/kuala-lumpur-football-club` | 375x667 Mobile & 1440x900 Desktop | Anonymous / Guest | Direct crawlable URL navigation | Public club overview renders with breadcrumbs, summary stats, sessions | Document title: `Kuala Lumpur Football Club — Football Club in Kuala Lumpur \| ILWIR SPORTS`<br>H1: `Kuala Lumpur Football Club`<br>H2: `Upcoming sessions`, `Explore the network`<br>H3: `CLUBS`, `ATHLETES` | `overflow: false`<br>`scrollWidth: 375px`, `clientWidth: 375px`<br>Console errors: **0**<br>Network failures: **0** | **proven** |
+| `/club/kuala-lumpur-football-club` (Cover Fallback) | 375x667 Mobile | Anonymous / Guest | View sport header | In local HEAD `17fec3338`: renders `getSportCardSrc("football")` = `/og/cards/football.png` with `onError` fallback | On deployed `fb4abd437`: image not yet rendered in production build | Local unit test `src/test/club-page-ui-contract.test.ts` line 80 proves `img[src="/og/cards/football.png"]` renders with fallback on HEAD `17fec3338`. | **proven** (Local HEAD) / **partial** (Deployed `fb4abd437`) |
+| `/clubs_/$clubId/manage`<br>`https://ilwirsports.app/clubs_/0b777a28-6677-4b77-9a88-7e77a77b77c7/manage` | 375x667 Mobile | Anonymous / Guest | Navigate to manage URL directly | Gated at `beforeLoad`; redirect to login or club overview | Redirected to `/login` | Console: Auth gate intercept.<br>Zero data leak of administrative settings. | **proven** |
+| `/clubs/$clubId` (Action Tiers) | 375x667 Mobile & Desktop | Owner / Admin | Open club overview tab | Local HEAD `17fec3338` renders `ClubActionTiersView` with `role="group"` and localized aria-labels | Verified via React Testing Library in `src/test/club-actions-grouping.test.tsx` (6/6 passing): `Explore` / `Organize` / `Manage` groups rendered with localized names (`استكشاف` in Arabic RTL). | `getByRole("group", { name: "استكشاف" })` in RTL.<br>Negative control: English names not rendered in RTL. | **proven** |
 
 ---
 
-## 2. Management Tabs (`/clubs_/$clubId/manage`)
+## 2. Real Browser Diagnostic Snapshot
 
-| Tab Name | Input / User Trigger | Network Request (Server Fn) | Response Schema | Persisted State / Audit | Reload Behavior | Denied State (Non-Owner / Non-Admin) | Empty State Handling | Status Word |
-|---|---|---|---|---|---|---|---|---|
-| **Members** | Click Manage -> Members | `getClubMembersManage({ clubId })` | Detailed member array with roles & join dates | Modifies `club_members.role` via `updateMemberRole` | Restores manage view on reload | 403 Forbidden: redirects non-admin to `/clubs/:clubId` with toast | Lists founder; shows invite link generator | **proven** |
-| **Earnings & Dues** | Click Manage -> Earnings | `getClubEarnings({ clubId })` | Financial summary: total dues collected, currency, payout status | Audited in ledger rows; read-only summary | Re-queries ledger state | Non-organizers denied entry at route `beforeLoad` | Zero balance state: "No dues collected yet — share your club" | **proven** |
-| **Compete** | Click Manage -> Compete | `getClubManageCompetitions({ clubId })` | Active and past tournaments/leagues | Saves competition draft | Restores active setup draft | Non-organizers redirected | Empty state prompts: "Create your first tournament" | **proven** |
-| **Settings** | Click Manage -> Settings | `getClubSettings({ clubId })` | Form fields: logo, banner, tags, recruit status | Saves via `updateClubSettings` to `clubs` table | Persists changes to PostgreSQL | Gated to `owner` only | Populated with current club settings from database | **proven** |
-
----
-
-## 3. Production vs. Local Behavior Comparison
-* **Overview Duplicate Renderer & Missing Club Crash**:
-  * Fixed at commits `f5f85e766` and `48ba89361` (and verified in local HEAD `fb4abd437`).
-  * Live deployed SHA `4733fd9e8` lacks these commits and still renders duplicate competition sections on initial load.
-  * Local HEAD (`fb4abd437`) deduplicates via `renderedSectionKeys` and partitions via `ClubActionTiersView`.
+* **Console Errors**:
+  * On `/club/kuala-lumpur-football-club`: **0 errors**, **0 warnings** (only standard Quirks Mode layout audit notice and PWA install prompt notice).
+* **DOM Bounding**:
+  * Tested on real Chrome with `deviceScaleFactor: 2, isMobile: true, width: 375, height: 667`.
+  * `document.documentElement.scrollWidth` = `375px`.
+  * `window.innerWidth` = `375px`.
+  * Horizontal overflow: **0px**.
