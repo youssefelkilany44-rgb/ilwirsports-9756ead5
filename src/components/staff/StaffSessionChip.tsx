@@ -110,15 +110,18 @@ function StaffSessionChipInner({ sessionId }: { sessionId: string }) {
           {!confirmCancel ? (
             <button
               type="button"
-              disabled={!perms.canSuspend}
+              disabled={!perms.canCancelSession}
               onClick={() => setConfirmCancel(true)}
-              title={perms.reasonFor("canSuspend") ?? "Cancel session and notify joiners"}
+              title={perms.reasonFor("canCancelSession") ?? "Cancel session and notify joiners"}
               className="inline-flex items-center gap-1.5 rounded-md border border-rose-400/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-rose-200 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Ban className="h-3 w-3" /> Cancel session
             </button>
           ) : (
             <div className="flex w-full flex-wrap items-center gap-2">
+              <div className="w-full text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-500/20 rounded px-2 py-1">
+                Preview impact: {data.joinerCount} participant{data.joinerCount === 1 ? "" : "s"} will be notified of cancellation.
+              </div>
               <input
                 type="text"
                 value={reason}

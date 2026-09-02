@@ -310,6 +310,37 @@ export const getStaffOrderDetail = createServerFn({ method: "POST" })
     return { order, events };
   });
 
+export const previewStaffOrderRefund = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orderId: string }) =>
+    z.object({ orderId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context;
+    await assertPermission(supabase, userId, "canRefund");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: order } = await supabaseAdmin
+      .from("orders")
+      .select("id, total_cents, status, user_id")
+      .eq("id", data.orderId)
+      .maybeSingle();
+    if (!order) throw new Error("Order not found");
+
+    const { count: itemsCount } = await supabaseAdmin
+      .from("order_items")
+      .select("id", { count: "exact", head: true })
+      .eq("order_id", data.orderId);
+
+    return {
+      orderId: data.orderId,
+      totalCents: (order as any).total_cents ?? 0,
+      affectedItems: itemsCount ?? 0,
+      notificationCount: (order as any).user_id ? 1 : 0,
+      status: (order as any).status,
+    };
+  });
+
 export const initiateOrderRefund = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { orderId: string; reason: string }) =>
@@ -358,6 +389,32 @@ export const initiateOrderRefund = createServerFn({ method: "POST" })
     }
 
     return { ok: true };
+  });
+
+export const getStaffOrderRefundStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orderId: string }) =>
+    z.object({ orderId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context;
+    if (!(await isStaff(supabase, userId))) {
+      throw new Error("Forbidden: staff only");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: order } = await supabaseAdmin
+      .from("orders")
+      .select("id, status")
+      .eq("id", data.orderId)
+      .maybeSingle();
+    if (!order) throw new Error("Order not found");
+
+    const { getRefundLifecycleState } = await import("@/lib/refund-state-machine");
+    return getRefundLifecycleState({
+      status: (order as any).status,
+      provider_refund_status: "unavailable",
+    });
   });
 
 // ---------------- E. Session detail (host) ----------------
@@ -444,6 +501,38 @@ export const getStaffSessionDetail = createServerFn({ method: "POST" })
     };
   });
 
+export const previewCancelStaffSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sessionId: string }) =>
+    z.object({ sessionId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context;
+    await assertPermission(supabase, userId, "canCancelSession");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: session } = await supabaseAdmin
+      .from("sessions")
+      .select("id, title, status, starts_at")
+      .eq("id", data.sessionId)
+      .maybeSingle();
+    if (!session) throw new Error("Session not found");
+
+    const { data: parts } = await supabaseAdmin
+      .from("session_participants")
+      .select("id, user_id, status")
+      .eq("session_id", data.sessionId);
+
+    const joined = (parts ?? []).filter((p: any) => p.status === "joined");
+    return {
+      sessionId: data.sessionId,
+      title: (session as any).title ?? "Session",
+      affectedCount: joined.length,
+      notificationCount: joined.length,
+      status: (session as any).status,
+    };
+  });
+
 export const cancelStaffSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { sessionId: string; reason: string }) =>
@@ -451,7 +540,7 @@ export const cancelStaffSession = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
-    await assertPermission(supabase, userId, "canSuspend");
+    await assertPermission(supabase, userId, "canCancelSession");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: before } = await supabaseAdmin
@@ -796,4 +885,42 @@ export const transferStaffClubOwnership = createServerFn({ method: "POST" })
     }
 
     return { ok: true };
+  });
+
+// ---------------- G. Entity Audit Read-back ----------------
+
+export const getStaffEntityAudit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { targetId: string }) =>
+    z.object({ targetId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context;
+    if (!(await isStaff(supabase, userId))) {
+      throw new Error("Forbidden: staff only");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
+      .from("admin_audit_log")
+      .select("id, actor_id, actor_email, action, target_table, target_id, before, after, metadata, created_at")
+      .or(`target_id.eq.${data.targetId},resource_id.eq.${data.targetId}`)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error(error.message);
+
+    return {
+      rows: (rows ?? []).map((r: any) => ({
+        id: r.id,
+        actorId: r.actor_id,
+        actorEmail: r.actor_email,
+        action: r.action,
+        targetTable: r.target_table,
+        targetId: r.target_id,
+        before: r.before,
+        after: r.after,
+        reason: r.metadata?.reason ?? null,
+        createdAt: r.created_at,
+      })),
+    };
   });

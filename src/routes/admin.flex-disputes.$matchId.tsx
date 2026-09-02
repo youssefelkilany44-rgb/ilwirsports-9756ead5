@@ -1,8 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { getFlexMatchDisputeTimeline } from "@/lib/flex-leagues.functions";
+import { voidFlexMatch, forceConfirmFlexMatch } from "@/lib/staff-surfaces.functions";
 import { AdminSurfaceGuide } from "@/components/admin/AdminSurfaceGuide";
 import {
   ArrowLeft,
@@ -14,6 +16,8 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
+  RotateCcw,
+  Check,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/flex-disputes/$matchId")({
@@ -33,7 +37,12 @@ function outcomeColor(o: string) {
 
 function DisputePage() {
   const { matchId } = Route.useParams();
+  const qc = useQueryClient();
   const fn = useServerFn(getFlexMatchDisputeTimeline);
+  const voidFn = useServerFn(voidFlexMatch);
+  const forceConfirmFn = useServerFn(forceConfirmFlexMatch);
+  const [recoveryReason, setRecoveryReason] = useState("");
+  const [busyRecovery, setBusyRecovery] = useState(false);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin-dispute-timeline", matchId],
@@ -118,6 +127,64 @@ function DisputePage() {
                 QR expires {new Date(data.match.qr_token_expires_at).toLocaleString()}
               </div>
             )}
+          </section>
+
+          <section className="mt-6 rounded-2xl border border-border bg-card/60 p-4">
+            <h2 className="text-sm font-semibold text-pearl">Staff Dispute Recovery Actions</h2>
+            <p className="mt-1 text-xs text-mist">
+              Resolve or void this flex match with an auditable justification. Direct database writes are never required.
+            </p>
+            <div className="mt-3 space-y-2">
+              <input
+                type="text"
+                value={recoveryReason}
+                onChange={(e) => setRecoveryReason(e.target.value)}
+                placeholder="Auditable reason for staff recovery action (min 3 characters)..."
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-pearl placeholder:text-mist"
+              />
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={busyRecovery || recoveryReason.trim().length < 3 || data.match.status === "void"}
+                  onClick={async () => {
+                    setBusyRecovery(true);
+                    try {
+                      await voidFn({ data: { matchId, reason: recoveryReason.trim() } });
+                      toast.success("Match marked as void with audit entry");
+                      setRecoveryReason("");
+                      qc.invalidateQueries({ queryKey: ["admin-dispute-timeline", matchId] });
+                    } catch (e) {
+                      toast.error((e as Error).message);
+                    } finally {
+                      setBusyRecovery(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-40"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Void Match
+                </button>
+                <button
+                  type="button"
+                  disabled={busyRecovery || recoveryReason.trim().length < 3 || data.match.status === "confirmed"}
+                  onClick={async () => {
+                    setBusyRecovery(true);
+                    try {
+                      await forceConfirmFn({ data: { matchId, reason: recoveryReason.trim() } });
+                      toast.success("Match force-confirmed with audit entry");
+                      setRecoveryReason("");
+                      qc.invalidateQueries({ queryKey: ["admin-dispute-timeline", matchId] });
+                    } catch (e) {
+                      toast.error((e as Error).message);
+                    } finally {
+                      setBusyRecovery(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-40"
+                >
+                  <Check className="h-3.5 w-3.5" /> Force Confirm Match
+                </button>
+              </div>
+            </div>
           </section>
 
           <DisputeEventList events={data.events as any[]} />

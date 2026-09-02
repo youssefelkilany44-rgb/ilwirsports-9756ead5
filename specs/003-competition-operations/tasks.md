@@ -52,20 +52,20 @@ mode.
 
 ## Phase C — staff controls and recovery
 
-- [ ] T003-020 Define a purpose-specific cancellation capability in
+- [x] T003-020 Define a purpose-specific cancellation capability in
   `src/lib/staff-lens.functions.ts` and enforce it in
   `src/lib/staff-surfaces.functions.ts`.
   Verification: `npx vitest run --project unit src/test/staff-cancellation-permission.test.ts`
-- [ ] T003-021 Add pre-action affected-record and notification-impact preview to
+- [x] T003-021 Add pre-action affected-record and notification-impact preview to
   the staff surface owning each sensitive mutation.
   Verification: `npx vitest run --project unit src/test/staff-action-preview.test.ts`
-- [ ] T003-022 Preserve and verify before/after/reason/actor/timestamp audit
+- [x] T003-022 Preserve and verify before/after/reason/actor/timestamp audit
   read-back for void, force-confirm, cancel, kick, and refund actions.
   Verification: `npx vitest run --project unit src/test/staff-audit-readback.test.ts`
-- [ ] T003-023 Complete the refund provider state machine in the verified worker
+- [x] T003-023 Complete the refund provider state machine in the verified worker
   boundary, or expose a precise unavailable/retryable state if no worker exists.
   Verification: `npx vitest run --project unit src/test/staff-refund-state.test.ts`
-- [ ] T003-024 Ensure every accepted recovery is reachable from a staff route and
+- [x] T003-024 Ensure every accepted recovery is reachable from a staff route and
   no recovery instructs staff to edit the database directly.
   Verification: `npx vitest run --project unit src/test/staff-recovery-reachability.test.ts`
 
