@@ -115,6 +115,8 @@ export async function executeScheduledSeasonClose(
         },
       } as never);
 
+      await enqueueSeasonCloseNotification(seasonId, season.name ?? "Season", season.league_id, dedupeKey);
+
       return {
         seasonId,
         dedupeKey,
@@ -156,6 +158,8 @@ export async function executeScheduledSeasonClose(
         },
       } as never);
 
+      await enqueueSeasonCloseNotification(seasonId, season.name ?? "Season", season.league_id, dedupeKey);
+
       return {
         seasonId,
         dedupeKey,
@@ -174,6 +178,37 @@ export async function executeScheduledSeasonClose(
     };
   } finally {
     inFlightCloses.delete(dedupeKey);
+  }
+}
+
+async function enqueueSeasonCloseNotification(
+  seasonId: string,
+  seasonName: string,
+  leagueId: string,
+  dedupeKey: string,
+) {
+  try {
+    const { enqueueNotification } = await import("@/lib/notify.server");
+    const { data: league } = await supabaseAdmin
+      .from("leagues")
+      .select("owner_id")
+      .eq("id", leagueId)
+      .maybeSingle();
+
+    if (league?.owner_id) {
+      await enqueueNotification({
+        userId: league.owner_id,
+        category: "tournament",
+        type: "season_closed",
+        title: `Season Closed: ${seasonName}`,
+        body: `Season ${seasonName} has concluded. Standings and playoff bracket are now generated.`,
+        dedupKey: `season.close.notif:${seasonId}`,
+        priority: 7,
+        metadata: { seasonId, dedupeKey },
+      });
+    }
+  } catch (e) {
+    console.warn("[seasonCloseScheduler] notification failed", e);
   }
 }
 

@@ -2,8 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { listWebhookEvents, listPaymentAuditLogs } from "@/lib/payment-debug.functions";
-import { CheckCircle2, XCircle, Webhook, ScrollText, Download, RefreshCw } from "lucide-react";
+import { retryHitpayWebhookEvent } from "@/lib/staff-surfaces.functions";
+import { CheckCircle2, XCircle, Webhook, ScrollText, Download, RefreshCw, RotateCcw } from "lucide-react";
 
 export const Route = createFileRoute("/admin/webhook-logs")({
   head: () => ({ meta: [{ title: "Webhook Logs — Admin" }] }),
@@ -39,10 +41,12 @@ function downloadCsv(filename: string, rows: any[]) {
 function WebhookLogsPage() {
   const fetchEvents = useServerFn(listWebhookEvents);
   const fetchAudits = useServerFn(listPaymentAuditLogs);
+  const retryWebhook = useServerFn(retryHitpayWebhookEvent);
 
   const [provider, setProvider] = useState<string>("all");
   const [orderId, setOrderId] = useState("");
   const [status, setStatus] = useState<string>("all");
+  const [busyRetryId, setBusyRetryId] = useState<string | null>(null);
 
   // webhook_events and payment_audit_logs are NOT in the supabase_realtime
   // publication, so we poll every 20s instead of claiming a live socket.
@@ -159,6 +163,7 @@ function WebhookLogsPage() {
                 <th className="p-2">HTTP</th>
                 <th className="p-2">Order</th>
                 <th className="p-2">Payload</th>
+                <th className="p-2">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -191,11 +196,39 @@ function WebhookLogsPage() {
                       {e.error ? <p className="mt-1 text-rose-300">Error: {e.error}</p> : null}
                     </details>
                   </td>
+                  <td className="p-2">
+                    {e.provider === "hitpay" && e.order_id && (
+                      <button
+                        type="button"
+                        disabled={busyRetryId === e.id}
+                        onClick={async () => {
+                          setBusyRetryId(e.id);
+                          try {
+                            await retryWebhook({
+                              data: {
+                                eventId: e.id,
+                                reason: "Staff manual retry from admin webhook logs",
+                              },
+                            });
+                            toast.success("Webhook retry completed (idempotent)");
+                            events.refetch();
+                          } catch (err) {
+                            toast.error((err as Error).message);
+                          } finally {
+                            setBusyRetryId(null);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded bg-emerald-500/20 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/30 disabled:opacity-40"
+                      >
+                        <RotateCcw className="h-3 w-3" /> Retry
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
               {filteredEvents.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-6 text-center text-foreground/40">
+                  <td colSpan={8} className="p-6 text-center text-foreground/40">
                     No events match these filters.
                   </td>
                 </tr>

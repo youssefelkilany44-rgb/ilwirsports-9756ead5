@@ -924,3 +924,44 @@ export const getStaffEntityAudit = createServerFn({ method: "POST" })
       })),
     };
   });
+
+// ---------------- H. Webhook Retry ----------------
+
+export const retryHitpayWebhookEvent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { eventId: string; reason: string }) =>
+    z.object({ eventId: z.string().uuid(), reason: z.string().min(3).max(500) }).parse(d),
+  )
+  .handler(async ({ context, data }) => {
+    const { supabase, userId } = context;
+    if (!(await isStaff(supabase, userId))) {
+      throw new Error("Forbidden: staff only");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: ev } = await supabaseAdmin
+      .from("webhook_events")
+      .select("*")
+      .eq("id", data.eventId)
+      .maybeSingle();
+    if (!ev) throw new Error("Webhook event not found");
+
+    const orderId = (ev as any).order_id;
+    if (!orderId) throw new Error("Cannot retry webhook without associated orderId");
+
+    const { replayHitpayCompletedWebhook } = await import("@/lib/hitpay-replay.functions");
+    const res = await replayHitpayCompletedWebhook({
+      data: { orderId, status: "completed" },
+    });
+
+    const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+    await writeAdminAudit({
+      actorUserId: userId,
+      action: "webhook.retry",
+      targetTable: "webhook_events",
+      targetId: data.eventId,
+      metadata: { reason: data.reason, orderId },
+    });
+
+    return { ok: true, result: res };
+  });

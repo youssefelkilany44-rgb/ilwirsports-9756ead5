@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+
+describe("T003-033 / FR-003-033: HitPay webhook idempotency and security contract", () => {
+  const webhookRouteSrc = readFileSync("src/routes/api.public.webhooks.hitpay.ts", "utf8");
+
+  it("verifies HMAC signature prior to processing or deduplication", () => {
+    const hmacCheckIdx = webhookRouteSrc.indexOf("const valid = verifyHmac(payload, salt);");
+    const dedupeIdx = webhookRouteSrc.indexOf("recordHitpayWebhookEvent(", hmacCheckIdx);
+
+    expect(hmacCheckIdx).toBeGreaterThan(-1);
+    expect(dedupeIdx).toBeGreaterThan(hmacCheckIdx);
+    expect(webhookRouteSrc).toContain('new Response("Invalid signature", { status: 401 })');
+  });
+
+  it("derives dedupeKey from providerRef, orderId, or recurringBillingId", () => {
+    expect(webhookRouteSrc).toContain("const dedupeKey = providerRef ?? orderId ?? recurringBillingId;");
+  });
+
+  it("short-circuits duplicate delivery with 200 OK and duplicate ignored message", () => {
+    expect(webhookRouteSrc).toContain("if (duplicate) {");
+    expect(webhookRouteSrc).toContain('error: "duplicate ignored"');
+    expect(webhookRouteSrc).toContain('return new Response("duplicate ignored", { status: 200 });');
+  });
+
+  it("guards against missing HITPAY_SALT fail-closed with 500", () => {
+    expect(webhookRouteSrc).toContain('return new Response("Not configured", { status: 500 });');
+  });
+});

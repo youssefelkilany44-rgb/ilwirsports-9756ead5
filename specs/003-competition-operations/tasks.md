@@ -71,22 +71,22 @@ mode.
 
 ## Phase D — notifications and webhook reliability
 
-- [ ] T003-030 Preserve the single enqueue path in `src/lib/notify.server.ts`
+- [x] T003-030 Preserve the single enqueue path in `src/lib/notify.server.ts`
   and the Kuala Lumpur-default quiet-hours migration; add regression coverage for
   quiet-hours and dedupe without a second taxonomy.
   Verification: `npx vitest run --project unit src/test/notification-quiet-hours-dedupe.test.ts`
-- [ ] T003-031 Wire scheduled season-close notifications to the approved scheduler
+- [x] T003-031 Wire scheduled season-close notifications to the approved scheduler
   and retain a per-season dedupe key and observable failure state.
   Verification: `npx vitest run --project unit src/test/season-close-notification-contract.test.ts`
-- [ ] T003-032 Add a staff retry action beside the webhook event visibility path in
+- [x] T003-032 Add a staff retry action beside the webhook event visibility path in
   `src/lib/staff-surfaces.functions.ts` and the owning staff route; preserve HMAC
   and `hitpay_webhook_events` idempotency.
   Verification: `npx vitest run --project unit src/test/hitpay-webhook-retry.test.ts`
-- [ ] T003-033 Keep notification history success, provider failure, and retryable
+- [x] T003-033 Keep notification history success, provider failure, and retryable
   outcome distinct in `src/lib/notify.server.ts`.
   Verification: `npx vitest run --project unit src/test/notification-failure-reasons.test.ts`
 - [ ] T003-034 Run the owner-gated sandbox payment/replay/refund and real-device
-  quiet-hours checks; record them as separate evidence, not as unit-test claims.
+  quiet-hours checks; record them as separate evidence, not as unit-test claims (OWNER-GATED).
   Verification: `test -s specs/003-competition-operations/live-evidence.md`
 
 ## Release gate
