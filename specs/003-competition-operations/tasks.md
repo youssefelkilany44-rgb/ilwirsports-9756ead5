@@ -8,22 +8,22 @@ mode.
 
 ## Phase A — seasons and automation
 
-- [ ] T003-001 Fix season dispatch in `src/routes/admin.leagues.$leagueId.tsx` so
+- [x] T003-001 Fix season dispatch in `src/routes/admin.leagues.$leagueId.tsx` so
   team and flex formats call their matching close function.
   Verification: `npx vitest run --project unit src/test/season-close-dispatch.test.ts`
-- [ ] T003-002 Add a shared readiness-gated action for
+- [x] T003-002 Add a shared readiness-gated action for
   `src/lib/season-close-readiness.functions.ts`,
   `src/routes/admin.leagues.$leagueId.tsx`, and
   `src/routes/leagues.$leagueId.console.tsx`.
   Verification: `npx vitest run --project unit src/test/season-close-readiness-surface.test.ts`
-- [ ] T003-003 Add a concurrency-safe scheduled close/retry migration at
+- [x] T003-003 Add a concurrency-safe scheduled close/retry migration at
   `supabase/migrations/20260903020500_season_close_scheduler.sql` and its server
   entry point at `src/lib/season-close-scheduler.server.ts`; do not apply it.
   Verification: `rg -n "season.close|closeLeagueSeason|closeFlexSeason|dedupe" supabase/migrations/20260903020500_season_close_scheduler.sql src/lib/season-close-scheduler.server.ts`
-- [ ] T003-004 Render the authoritative tie-breaker and qualification rule in the
+- [x] T003-004 Render the authoritative tie-breaker and qualification rule in the
   standings/qualification surface identified by the implementation read.
   Verification: `npx vitest run --project unit src/test/season-qualification-copy.test.ts`
-- [ ] T003-005 Verify the existing-final guard in
+- [x] T003-005 Verify the existing-final guard in
   `src/lib/leagues.functions.ts` and `src/lib/flex-leagues.functions.ts` under
   duplicate manual and scheduled requests using a disposable database or
   owner-run probe; record live evidence outside the source test.
