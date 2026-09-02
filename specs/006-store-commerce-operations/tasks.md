@@ -40,6 +40,38 @@ No `git add -A`. No direct pushes to `main`. Separate worktrees.
   > (control: `publish-scheduled`, always 401); and `/wishlist/manage` with no token shows the raw
   > zod array before `654d50d2f` and fixed copy after. Both confirmed deployed this way.
 
+## Phase 0b — Checkout gaps corroborated by TestSprite and source (P0)
+
+The 2026-09-02 TestSprite run (38 checks: 25 passed, 4 failed, 9 blocked) produced two findings
+that source review independently confirms. Both are **implemented at HEAD**; both still need
+runtime proof against a seeded fixture, which is why they stay open.
+
+- [x] S-C12 [P0] [Agent1] Guest checkout had no reward/promo input, so amount and free-shipping
+  codes could not be redeemed without an account. `validateRewardCode` is behind
+  `requireSupabaseAuth` and resolves XP-level rewards from the caller's `reward_unlocks` row, so
+  the guest path could not reuse it. **Implemented:** `validateGuestRewardCode` (no auth gate)
+  reuses `resolveDiscountCode`, which takes no userId and reads only admin `discount_codes`;
+  `createGuestOrder` accepts `reward_code`, re-resolves it server-side and writes the reward
+  columns so `orders_recompute_totals` applies them. XP-level rewards stay account-only by
+  construction. 8 tests in `src/test/guest-checkout-promo.test.ts`.
+- [ ] S-C12r [P0] [Agent1] **Runtime proof for S-C12.** Seed one eligible `amount` code and one
+  `free_shipping` code, redeem each on a sandbox guest order, and assert the order row's
+  `reward_code`, `reward_amount_cents` / `reward_free_shipping`, `discount_code_id` and recomputed
+  `total_cents`. Negative controls required: an expired code, a code past `max_uses`, a code below
+  `min_subtotal_cents`, and an XP-level reward code — the last must be rejected for a guest.
+- [x] S-C13 [P0] [Agent1] The checkout summary omitted the first-purchase welcome discount that the
+  server applies. Root cause was deeper than the render: `Checkout.tsx`'s own `normalizeLive`
+  **dropped** `signup_discount` and `bundle_discount` from the `getCart` payload, so the preview
+  could not include them and the payment step listed only member rows. **Implemented:** normalizer
+  carries both, `computeStoreOrderTotals` receives `signupCents`/`bundleCents`, and the payment
+  step renders welcome and bundle rows. New i18n keys in all 7 locales. 6 tests in
+  `src/test/checkout-signup-discount.test.ts` prove the omission overstated the total by exactly
+  the discount (RM19.60 on the reported RM196.00 basket).
+- [ ] S-C13r [P0] [Agent1] **Runtime proof for S-C13.** With a first-purchase account, confirm the
+  quoted total on the payment step equals `orders.total_cents`, and that the welcome row appears
+  with the correct percentage. Then confirm a second order for the same account shows **no**
+  welcome discount — the once-per-user guard.
+
 ## Phase 1 — Customer journeys (Agent 1)
 
 - [ ] S-C01 [P0] [Agent1] Walk guest checkout end to end in the connected browser against the deployed SHA, HitPay **sandbox** only, and record each step in `specs/006-store-commerce-operations/evidence/guest-checkout.md`. Do not complete a real paid order.
@@ -58,7 +90,13 @@ No `git add -A`. No direct pushes to `main`. Separate worktrees.
 - [ ] S-C08 [P1] [Agent1] Audit `/orders` order history and tracking display for a member with at least one real order.
 - [ ] S-C09 [P2] [Agent1] Mobile (375px), RTL and keyboard/a11y pass over every customer Store route; record DOM measurements, not screenshots alone.
 - [ ] S-C10 [P2] [Agent1] Empty, loading, restricted, failed and success states for each customer Store route.
-- [ ] S-C11 [P1] [Agent1] Route errors are still serialized into the SSR payload even when they are no longer rendered. `654d50d2f` stopped `/wishlist/manage` from *displaying* the zod issue array — verified live, `invalid_type` absent from the rendered DOM — but the page source still carries `$R[13]=new Error("[ { \"code\": \"invalid_type\" ... } ]")` in TanStack's hydration script. Harmless for this particular validation message; the same mechanism would ship a loader or database error string to every visitor and crawler. Audit which routes serialize error text and decide whether to sanitize at the boundary rather than per-route.
+- [ ] S-C11 [P1] [Agent1] Route errors are still serialized into the SSR payload even when they are no longer rendered. `654d50d2f` stopped `/wishlist/manage` from *displaying* the zod issue array — verified live, `invalid_type` absent from the rendered DOM — but the page source still carries `$R[13]=new Error("[ { \"code\": \"invalid_type\" ... } ]")` in TanStack's hydration script. Audit which routes serialize error text and sanitize at the boundary rather than per-route.
+  > **Do not close this as harmless.** The rendered fix is not the fix. The observation that this
+  > particular message is low-sensitivity is an argument about one payload, not about the
+  > mechanism: the same path serializes a loader or database error into the page source for every
+  > visitor and crawler, on any route, with no rendering involved. Closing requires a scoped
+  > serialization fix plus proof that a deliberately-triggered loader error no longer appears in
+  > the delivered HTML — with a control showing the probe would have caught it before the fix.
 
 ## Phase 2 — Admin operations (Agent 2)
 
@@ -83,7 +121,8 @@ No `git add -A`. No direct pushes to `main`. Separate worktrees.
 
 - [ ] S-X02 [P1] Webhook proof in sandbox: a duplicate HitPay event must not double-apply, observed against the deployed build, not only in `hitpay-idempotency.test.ts`.
 - [ ] S-X03 [P1] Email delivery remains UNVERIFIED. Prove one real send end to end or keep it marked unverified — DNS records are not delivery proof.
-- [ ] S-X04 [P2] Selective TestSprite re-run after browser proof, targeting only journeys a human already walked. Record credit spend and separate false positives from reproduced defects.
+- [ ] S-X05 [P0] Build the QA fixtures specified in `qa-fixtures.md` before any further TestSprite spend. Nine of the 38 checks on 2026-09-02 were blocked on missing fixtures, not on product behaviour, so a rerun without them mostly re-measures absent data at credit cost. Owner creates the accounts and promo codes (credential-bearing); agents seed the product and orders additively behind the `qa-` / `QA-` markers, recording every inserted id for teardown. No production catalog data is created, renamed or mutated.
+- [ ] S-X04 [P2] Targeted TestSprite reruns only — payment, promo, physical shipping, admin orders — after S-X05 and after a human has walked the journey. Never the broad suite. Record credit spend, and report reproduced defects separately from false positives. The 2026-09-02 baseline was 25 passed / 4 failed / 9 blocked; two failures were real (S-C12, S-C13), the DuitNow one expects an admin-gated optional rail that is off by default, and Web Vitals cannot be measured by this harness at all.
 
 ## Explicitly NOT reopened
 

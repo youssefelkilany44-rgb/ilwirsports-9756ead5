@@ -83,8 +83,8 @@ under a minute and one was a stale test expectation rather than a defect. Classi
 
 | Wave | Contents | Gate to the next wave |
 |---|---|---|
-| **W0** | S-A01 (Mark Packed root cause), S-X01 (deploy fingerprint) | S-A01 has a captured server error — not necessarily a fix yet |
-| **W1** | Agent 1: S-C01, S-C02, S-C03 · Agent 2: S-A02, S-A03, S-M01, S-M02, S-M03 | The customer money path and the MCP write boundary are both characterised |
+| **W0** | S-A01 (Mark Packed root cause), S-X01 (deploy fingerprint), S-C12 and S-C13 (both implemented at HEAD), S-X05 (QA fixtures) | S-A01 has a captured server error — not necessarily a fix yet; fixtures exist so the runtime proofs below can run |
+| **W1** | Agent 1: S-C12r, S-C13r, S-C01, S-C02, S-C03 · Agent 2: S-A02, S-A03, S-M01, S-M02, S-M03 | The customer money path and the MCP write boundary are both characterised |
 | **W2** | Agent 1: S-C04, S-C05, S-C06, S-C07, S-C08, S-C11 · Agent 2: S-A04, S-A05, S-A06, S-A07, S-A08, S-M04, S-M05 | Every P0/P1 matrix row has a status word that is not `unverified` |
 | **W3** | S-C09, S-C10, S-A09, S-A10, S-X02, S-X03 | — |
 | **W4** | S-X04 selective TestSprite, then converge | Only journeys a human already walked |
