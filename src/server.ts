@@ -9,6 +9,7 @@ import {
   getTanstackMinorMismatch,
   getTanstackRuntimePreflight,
 } from "./lib/tanstack-version-check";
+import { sanitizeSsrHtmlResponse } from "./lib/ssr-error-sanitizer";
 
 function decodeServerFnId(route: string): { file?: string; export?: string } | null {
   const m = route.match(/^\/_serverFn\/([A-Za-z0-9_-]+)/);
@@ -231,7 +232,8 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response, request);
+      const normalized = await normalizeCatastrophicSsrResponse(response, request);
+      return await sanitizeSsrHtmlResponse(normalized);
     } catch (error) {
       console.error(error);
       const { message, stack } = toReport(error);
