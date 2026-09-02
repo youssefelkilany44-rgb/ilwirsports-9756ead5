@@ -107,6 +107,8 @@ const en = {
   "checkout.creatingOrder": "Creating order...",
   "checkout.rewardLine": "Reward {code} (-{percent}%)",
   "checkout.memberDiscount": "Member discount ({percent}%)",
+  "checkout.signupDiscount": "Welcome discount ({percent}%)",
+  "checkout.bundleDiscount": "Bundle discount",
   "checkout.freeShipping": "Free shipping",
   "checkout.order": "Order",
   "checkout.cardFpxWallet": "Card / FPX / e-wallet",
@@ -259,6 +261,8 @@ type DomainDictionary = Record<DomainTranslationKey, string>;
 const ms: DomainDictionary = {
   ...en,
   "checkout.memberDiscount": "Diskaun ahli ({percent}%)",
+  "checkout.signupDiscount": "Diskaun selamat datang ({percent}%)",
+  "checkout.bundleDiscount": "Diskaun pakej",
   "checkout.freeShipping": "Penghantaran percuma",
   "common.retry": "Cuba lagi",
   "common.retrying": "Mencuba lagi...",
@@ -516,6 +520,8 @@ const ms: DomainDictionary = {
 const ar: DomainDictionary = {
   ...en,
   "checkout.memberDiscount": "خصم العضوية ({percent}٪)",
+  "checkout.signupDiscount": "خصم الترحيب ({percent}٪)",
+  "checkout.bundleDiscount": "خصم الحزمة",
   "checkout.freeShipping": "شحن مجاني",
   "common.retry": "إعادة المحاولة",
   "common.retrying": "جارٍ إعادة المحاولة...",
@@ -767,6 +773,8 @@ const ar: DomainDictionary = {
 const id: DomainDictionary = {
   ...en,
   "checkout.memberDiscount": "Diskon anggota ({percent}%)",
+  "checkout.signupDiscount": "Diskon selamat datang ({percent}%)",
+  "checkout.bundleDiscount": "Diskon paket",
   "checkout.freeShipping": "Pengiriman gratis",
   "common.retry": "Coba lagi",
   "common.retrying": "Mencoba lagi...",
@@ -1024,6 +1032,8 @@ const id: DomainDictionary = {
 const tr: DomainDictionary = {
   ...en,
   "checkout.memberDiscount": "Üye indirimi ({percent}%)",
+  "checkout.signupDiscount": "Hoş geldin indirimi ({percent}%)",
+  "checkout.bundleDiscount": "Paket indirimi",
   "checkout.freeShipping": "Ücretsiz kargo",
   "common.retry": "Yeniden dene",
   "common.retrying": "Yeniden deneniyor...",
@@ -1277,6 +1287,8 @@ const tr: DomainDictionary = {
 const ur: DomainDictionary = {
   ...en,
   "checkout.memberDiscount": "رکن کی رعایت ({percent}٪)",
+  "checkout.signupDiscount": "خوش آمدید رعایت ({percent}٪)",
+  "checkout.bundleDiscount": "بنڈل رعایت",
   "checkout.freeShipping": "مفت ترسیل",
   "common.retry": "دوبارہ کوشش",
   "common.retrying": "دوبارہ کوشش جاری ہے...",
@@ -1532,6 +1544,8 @@ const ur: DomainDictionary = {
 const fr: DomainDictionary = {
   ...en,
   "checkout.memberDiscount": "Remise membre ({percent}%)",
+  "checkout.signupDiscount": "Remise de bienvenue ({percent}%)",
+  "checkout.bundleDiscount": "Remise groupée",
   "checkout.freeShipping": "Livraison gratuite",
   "common.retry": "Réessayer",
   "common.retrying": "Nouvelle tentative...",

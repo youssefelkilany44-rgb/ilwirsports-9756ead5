@@ -111,6 +111,14 @@ type NormalizedCart = {
   digital: boolean;
   shipping_rates: ShippingRate[];
   free_above_cents: number | null;
+  /**
+   * getCart returns both of these and the cart screen shows them, but this
+   * normalizer dropped them, so checkout could not include them in its totals
+   * and quoted a first-time buyer more than the server would charge.
+   */
+  bundle_discount: number;
+  signup_discount: number;
+  signup_pct: number;
 };
 
 // Read-time normalizer robust to the RAW getCart shape (items expose
@@ -155,6 +163,9 @@ function normalizeLive(raw: any): NormalizedCart {
     digital: raw?.all_digital === true,
     shipping_rates: (raw?.shipping_rates ?? []) as ShippingRate[],
     free_above_cents: raw?.free_above_cents ?? null,
+    bundle_discount: raw?.bundle_discount ?? 0,
+    signup_discount: raw?.signup_discount ?? 0,
+    signup_pct: raw?.signup_pct ?? 0,
   };
 }
 
@@ -187,6 +198,12 @@ function normalizePreview(raw: any): NormalizedCart {
     digital,
     shipping_rates: [],
     free_above_cents: 25000,
+    // The admin preview cart is a synthetic basket with no buyer behind it, so
+    // there is no first-purchase history to grant a welcome discount against
+    // and no bundle evaluation. Explicit zeros, not defaults.
+    bundle_discount: 0,
+    signup_discount: 0,
+    signup_pct: 0,
   };
 }
 
@@ -363,6 +380,15 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
         subtotalCents: cart.subtotal,
         baseShippingCents,
         tier,
+        // The first-purchase welcome discount and the bundle discount are both
+        // applied server-side at order creation and written to
+        // signup_discount_cents / bundle_discount_cents. This preview omitted
+        // both, so a first-time buyer was quoted a total here that was higher
+        // than the amount the server actually charged — the same class of
+        // mismatch the member-tier comment above describes. The cart already
+        // passes these; checkout did not.
+        signupCents: cart.signup_discount ?? 0,
+        bundleCents: cart.bundle_discount ?? 0,
         rewardPercent: appliedReward?.percent ?? 0,
         rewardAmountCents: appliedReward?.amountCents ?? 0,
         rewardFreeShipping: appliedReward?.freeShipping ?? false,
@@ -958,9 +984,31 @@ function RealPaymentStep({
       <div className="rounded-2xl border border-border bg-card p-4">
         <p className="text-xs uppercase tracking-[0.2em] text-mist">{t("checkout.order")}</p>
         <p className="font-mono text-sm text-pearl">{order.id.slice(0, 8)}</p>
+        {/* The server applies the first-purchase welcome discount and any bundle
+            discount at order creation (signup_discount_cents /
+            bundle_discount_cents on the order row). This block previously
+            listed only the member rows, so a first-time buyer saw a reduced
+            total with nothing explaining where the reduction came from — and no
+            confirmation that the welcome discount had actually been granted. */}
         {(order.member_discount_cents ?? 0) > 0 ||
-        (order.member_shipping_discount_cents ?? 0) > 0 ? (
+        (order.member_shipping_discount_cents ?? 0) > 0 ||
+        (order.signup_discount_cents ?? 0) > 0 ||
+        (order.bundle_discount_cents ?? 0) > 0 ? (
           <div className="mt-3 space-y-1 border-t border-border pt-3">
+            {(order.signup_discount_cents ?? 0) > 0 && (
+              <Row
+                label={t("checkout.signupDiscount", {
+                  percent: order.signup_discount_pct ?? 0,
+                })}
+                value={`- ${fmt(order.signup_discount_cents, order.currency)}`}
+              />
+            )}
+            {(order.bundle_discount_cents ?? 0) > 0 && (
+              <Row
+                label={t("checkout.bundleDiscount")}
+                value={`- ${fmt(order.bundle_discount_cents, order.currency)}`}
+              />
+            )}
             {(order.member_discount_cents ?? 0) > 0 && (
               <Row
                 label={t("checkout.memberDiscount", {
