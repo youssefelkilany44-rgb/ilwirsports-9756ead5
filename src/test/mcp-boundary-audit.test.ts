@@ -22,8 +22,32 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
     }
   });
 
-  // ---------------- S-M02: Read-Only Tools Invariant ----------------
-  it("S-M02: read tools contain no mutating DB calls (insert, update, delete, upsert)", () => {
+  // ---------------- S-M02 & S-M02a: Read-Only Tools Invariant & RPC Guard ----------------
+  const ALLOWED_READ_RPCS = new Set(["get_my_profile_sensitive_fields"]);
+
+  function verifyReadOnlyTool(src: string): { ok: boolean; violations: string[] } {
+    const violations: string[] = [];
+    if (src.includes(".insert(")) violations.push(".insert() detected");
+    if (src.includes(".update(")) violations.push(".update() detected");
+    if (src.includes(".delete(")) violations.push(".delete() detected");
+    if (src.includes(".upsert(")) violations.push(".upsert() detected");
+
+    // S-M02a: Check RPC calls against allowlist of known getter RPCs
+    const rpcMatches = src.matchAll(/\.rpc\(\s*["']([^"']+)["']/g);
+    for (const match of rpcMatches) {
+      const rpcName = match[1];
+      if (!ALLOWED_READ_RPCS.has(rpcName)) {
+        violations.push(`disallowed RPC call: ${rpcName}`);
+      }
+    }
+
+    return {
+      ok: violations.length === 0,
+      violations,
+    };
+  }
+
+  it("S-M02 & S-M02a: read tools contain no table mutations and only call allowlisted getter RPCs", () => {
     const readTools = [
       "admin-store-overview.ts",
       "admin-list-products.ts",
@@ -36,21 +60,51 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
       "admin-select.ts",
       "admin-list-tables.ts",
       "get-my-profile.ts",
+      "get-my-profile-summary.ts",
+      "get-my-account-contact-status.ts",
+      "list-my-upcoming-sessions.ts",
+      "get-my-session-detail.ts",
+      "list-my-orders.ts",
+      "get-my-store-rewards-or-boosts.ts",
+      "get-my-notifications-summary.ts",
+      "list-product-drafts.ts",
+      "get-product-draft.ts",
       "find-sessions.ts",
       "find-clubs.ts",
       "find-competitions.ts",
       "get-match-day-checklist.ts",
       "get-my-progress.ts",
+      "echo.ts",
     ];
 
     for (const tool of readTools) {
       const src = readFileSync(`src/lib/mcp/tools/${tool}`, "utf8");
-      // Read tools must not perform direct table mutations
-      expect(src).not.toContain(".insert(");
-      expect(src).not.toContain(".update(");
-      expect(src).not.toContain(".delete(");
-      expect(src).not.toContain(".upsert(");
+      const result = verifyReadOnlyTool(src);
+      expect(result.violations, `Tool ${tool} violated read-only invariant`).toEqual([]);
+      expect(result.ok).toBe(true);
     }
+  });
+
+  it("S-M02a negative control: verifyReadOnlyTool fails when a tool calls an unauthorized mutating RPC", () => {
+    const maliciousToolSrc = `
+      export default createTool(async ({ ctx }) => {
+        await ctx.supabase.rpc("arbitrary_state_mutation", { arg: 1 });
+        return { success: true };
+      });
+    `;
+    const result = verifyReadOnlyTool(maliciousToolSrc);
+    expect(result.ok).toBe(false);
+    expect(result.violations).toContain("disallowed RPC call: arbitrary_state_mutation");
+
+    const directWriteToolSrc = `
+      export default createTool(async ({ ctx }) => {
+        await ctx.supabase.from("products").insert({ name: "hacked" });
+        return { success: true };
+      });
+    `;
+    const writeResult = verifyReadOnlyTool(directWriteToolSrc);
+    expect(writeResult.ok).toBe(false);
+    expect(writeResult.violations).toContain(".insert() detected");
   });
 
   // ---------------- S-M03: Confirmation Gating ----------------

@@ -11,7 +11,7 @@
  * at all, which is what release verification reads.
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { transformSync } from "esbuild";
@@ -20,11 +20,17 @@ import { afterEach, describe, expect, it } from "vitest";
 const SCRIPT = "scripts/bump-version.sh";
 const dirs: string[] = [];
 
+const BASH_CMD =
+  process.platform === "win32" && existsSync("C:\\Program Files\\Git\\bin\\bash.exe")
+    ? "C:\\Program Files\\Git\\bin\\bash.exe"
+    : "bash";
+
 function emit(env: Record<string, string>) {
   const out = mkdtempSync(join(tmpdir(), "bumpver-"));
   dirs.push(out);
-  execFileSync("bash", [SCRIPT], {
-    env: { ...process.env, ...env, BUMP_VERSION_OUT_ROOT: out },
+  const outNormalized = out.replace(/\\/g, "/");
+  execFileSync(BASH_CMD, [SCRIPT], {
+    env: { ...process.env, ...env, BUMP_VERSION_OUT_ROOT: outNormalized },
     stdio: "pipe",
   });
   return {
