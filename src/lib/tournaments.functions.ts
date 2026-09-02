@@ -46,7 +46,7 @@ export const createTournament = createServerFn({ method: "POST" })
         created_by: userId,
         status: "open",
         origin_type: data.origin_type,
-      })
+      } as any)
       .select("id")
       .single();
     if (error) throw new Error(error.message);
@@ -457,7 +457,7 @@ export const updateMatchScore = createServerFn({ method: "POST" })
         }
 
         const nextPatch =
-          currentMatch.bracket_slot % 2 === 0
+          (currentMatch.bracket_slot ?? 0) % 2 === 0
             ? { home_team_id: winnerTeamId, home_club: winnerClub }
             : { away_team_id: winnerTeamId, away_club: winnerClub };
 
@@ -479,13 +479,13 @@ export const updateMatchScore = createServerFn({ method: "POST" })
         await supabase
           .from("tournaments")
           .update({ status: "completed" })
-          .eq("id", updated.tournament_id);
+          .eq("id", currentMatch.tournament_id);
 
         // Champion celebration (idempotent via tournament_id PK)
         const { data: finalMatch } = await supabase
           .from("tournament_matches")
           .select("home_team_id, away_team_id, home_score, away_score")
-          .eq("tournament_id", updated.tournament_id)
+          .eq("tournament_id", currentMatch.tournament_id)
           .not("completed_at", "is", null)
           .order("round", { ascending: false })
           .order("completed_at", { ascending: false })
@@ -508,7 +508,7 @@ export const updateMatchScore = createServerFn({ method: "POST" })
           if (winnerUserId) {
             try {
               await supabase.from("tournament_celebrations").insert({
-                tournament_id: updated.tournament_id,
+                tournament_id: currentMatch.tournament_id,
                 winner_user_id: winnerUserId,
               } as any);
             } catch {
@@ -518,7 +518,7 @@ export const updateMatchScore = createServerFn({ method: "POST" })
               await supabase.from("admin_audit_log").insert({
                 action: "tournament.champion_celebrated",
                 target_type: "tournament",
-                target_id: updated.tournament_id,
+                target_id: currentMatch.tournament_id,
                 metadata: { winner_user_id: winnerUserId } as any,
               } as any);
             } catch {
@@ -652,8 +652,9 @@ export const resolveTournamentMatchDispute = createServerFn({ method: "POST" })
     });
     if (rErr || !isAdmin) throw new Error("Forbidden: admin role required");
 
-    const { data: currentMatch, error: mErr } = await supabase
-      .from("tournament_matches")
+    const { data: currentMatch, error: mErr } = await (
+      supabase.from("tournament_matches") as any
+    )
       .select(
         "id, tournament_id, round, bracket_slot, home_team_id, away_team_id, home_club, away_club, next_match_id, home_score, away_score, dispute_status, tournaments!inner(format)",
       )

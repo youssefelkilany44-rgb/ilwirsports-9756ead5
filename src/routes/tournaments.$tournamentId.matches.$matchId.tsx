@@ -61,8 +61,7 @@ function MatchPage() {
   const { data: match } = useQuery({
     queryKey: ["match", matchId],
     queryFn: async () => {
-      const { data } = await supabase
-        .from("tournament_matches")
+      const { data } = await (supabase.from("tournament_matches") as any)
         .select(
           "id, tournament_id, round, home_team_id, away_team_id, home_score, away_score, completed_at, scheduled_at, mvp_user_id, home_club, away_club, dispute_status, dispute_note, resolution_note",
         )
