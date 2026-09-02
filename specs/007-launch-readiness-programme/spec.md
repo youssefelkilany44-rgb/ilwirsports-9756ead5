@@ -1,0 +1,225 @@
+# Spec 007 — Launch Readiness Programme
+
+**Created:** 2026-09-03 · **Source:** `D:\yusuf\mh islam\ilwir\progress.txt` (1,222 lines, dated 2026-08-15)
+**Status of this document:** specification only. No task in here is claimed complete.
+
+---
+
+## 1. Why this spec exists
+
+ILWIR has six specs (001–006), and each covers a vertical: the competition platform,
+club chat, competition operations, the experience expansion, MCP staff operations, and
+Store commerce. Between them they leave a large amount of the product unowned — the
+admin operating system, the depth of the Sessions engine, Deen and Arena features, growth
+and SEO, native packaging, and cross-cutting security debt. `progress.txt` is the only
+document that ever enumerated those, and nothing has been tracking it.
+
+This spec takes ownership of **what specs 001–006 do not cover**. It deliberately does
+not restate their work.
+
+### 1.1 The source is older than the specs, and it shows
+
+`progress.txt` is dated 2026-08-15. Specs 001–006 and the repository have moved
+substantially since. It states its own precedence rule, which this spec adopts verbatim:
+
+> latest live/runtime proof → latest uploaded source → latest report → older planning docs
+
+Every claim below was re-measured against the repository on 2026-09-03 before being
+carried forward. Three of its headline numbers did not survive:
+
+| `progress.txt` claim | Measured 2026-09-03 | Consequence |
+|---|---|---|
+| Test suite: 1,552 passing, 124 stale skipped (§M3) | **4,986 passing, 180 skipped, 0 failing** | §M3's premise is obsolete. The skipped-test backlog is a different, smaller problem than described. |
+| 95 admin route modules, 105 registry entries, **76 `not_started` guides** (§A6, §B) | **116 admin route files.** Registry entries carrying an explicit `guideStatus`: 37 `full_guide`, 1 `compact_only`, 1 `not_started`, 4 `intentionally_excluded` | The admin-guide backlog is **dramatically smaller** than §B implies. §B's five batches must not be executed as written. |
+| `analytics-registry.ts` added against the analytics ban (§M4) | **Still present** at `src/lib/analytics-registry.ts` | §M4 is still live and still needs the careful reconciliation it describes. |
+
+The registry count could not be reconciled exactly: the file declares
+`guideStatus: GuideStatus` as a required field, yet a raw scan finds fewer explicit
+assignments than the number of `id:` fields in the file. **FR-001 exists to settle that
+discrepancy rather than to guess at it.** No number from §B is treated as authoritative
+in this spec.
+
+---
+
+## 2. Scope
+
+### 2.1 In scope — the seven areas 001–006 do not own
+
+| Area | From `progress.txt` | Nature |
+|---|---|---|
+| **A. Admin operating system** | §A, §B, §C | Guide registry truth, Player Command Center URL state, admin data honesty |
+| **B. Sessions engine depth** | §D | Host participant management, polls/awards, session-detail polish, manage-session editor, smart attendance |
+| **C. Arena, Deen and location** | §E, §F | Announcer, per-sport rules, mosque layer, Qibla quality, prayer-aware sessions, Golden Week |
+| **D. Identity, XP and reputation truth** | §G | XP source accuracy, profile/reputation polish, MVP unification |
+| **E. Growth, SEO, ads and content** | §K | AdSense, Play page, sponsors, content engine, SEO pipeline |
+| **F. Native and deployment** | §L | Capacitor, TestFlight, native push and deep links, local dev debt |
+| **G. Cross-cutting security and quality** | §M + tail | Auth-event rate limiting, SECURITY DEFINER sweep, analytics reconciliation, seven-tab sweep, i18n/RTL/light mode, visual consistency |
+
+### 2.2 Out of scope — owned elsewhere, do not duplicate
+
+| `progress.txt` section | Owned by |
+|---|---|
+| §H1 Clubs redesign, club routes | **Spec 001** |
+| §H4 competition polish, season close, disputes, refunds, notifications | **Spec 003** |
+| §G partial — experience expansion items already ledgered | **Spec 004** |
+| MCP tools, staff capability matrix | **Spec 005** |
+| §I Store, memberships, checkout, payments, fulfilment, §I4 reward codes | **Spec 006** (§I4 is already closed there as S-C12) |
+| §H2 organizer model, §H3 performance leaderboard | **Spec 003** extension — raise there, not here |
+
+### 2.3 Not tasks — permanent constraints
+
+`progress.txt` §N is a set of locked decisions, not backlog. They constrain every
+requirement in this spec and must never be "implemented" or renegotiated by an agent:
+ILWIR's meaning and five pillars; the obsidian/gold/emerald visual system; the tier
+system and that `display_tier` is visual only and never gating logic; do not rewrite the
+XP engine and keep Deen/Barakah private; HitPay-only for platform leagues with the manual
+rail reserved for community organisers; membership is never an entry fee and worship is
+never paywalled; never show "Kotam" to users; no QR means no competition points; never
+disable RLS, never `USING(true)`, service role stays server-only.
+
+---
+
+## 3. User scenarios
+
+**US1 — A founder operates the business without guessing (P1).**
+As the owner, I open any admin surface and the page tells me what it reads, how fresh it
+is, what each action does, what the audit trail records, what an empty state means, and
+what to do next — so I can run the business without reverse-engineering the code.
+*Acceptance:* every reachable admin route resolves to exactly one registry entry, and no
+entry is counted complete on metadata alone.
+
+**US2 — A host runs a session end to end (P1).**
+As a host, I manage my roster, see myself as Host rather than a participant, mark
+attendance and no-shows, and understand every payment and attendance chip.
+*Acceptance:* the host is never double-counted as a participant, and every chip state
+maps to a real record.
+
+**US3 — A player is never confused or stranded (P1).**
+As any user on any of the seven main tabs, on a cold load, signed out, signed in, on a
+slow network, and at mobile width, I never see a blank screen, a wrong redirect, or a
+dead button.
+*Acceptance:* the §M5 seven-tab sweep passes on every listed condition.
+
+**US4 — A worshipping athlete is served honestly (P2).**
+As a Muslim user, prayer times, Qibla and nearby mosques are accurate or honestly absent —
+never falsely precise, never paywalled, never publicly ranked.
+*Acceptance:* no fabricated mosque pin, no false Qibla precision, and worship features
+remain free at every tier.
+
+**US5 — A non-English user gets the whole product (P2).**
+As an Arabic-reading user, every surface reads correctly right-to-left with translated
+copy, including accessible names.
+*Acceptance:* route-by-route RTL QA passes with DOM measurements, not screenshots alone.
+
+**US6 — The platform is safe at scale (P1).**
+As the operator, no logging endpoint can be abused, and no database function grants more
+execution privilege than it needs.
+*Acceptance:* §M1 rate limiting exists and §M2's sweep enumerates every SECURITY DEFINER
+function with its owner, `search_path` and grants.
+
+---
+
+## 4. Functional requirements
+
+### Area A — Admin operating system
+
+- **FR-001** Reconcile the admin operations registry against the routes actually reachable, and publish the true counts: total entries, entries per `guideStatus`, and the exact list of surfaces still lacking a full guide. This supersedes every count in `progress.txt` §A6 and §B.
+- **FR-002** Every reachable admin route resolves to exactly one registry entry. A contextual entry (a sheet or sub-tab) must win over its parent when the URL identifies it.
+- **FR-003** A sheet parameter without the identifier it depends on must fall back safely to a valid parent surface rather than resolving to a detail guide.
+- **FR-004** Player Command Center filter state lives in validated URL parameters, so refresh, back and share reproduce the view. Named filters: query, signup range, suspended-only, include-internal/test, account kind, page, city.
+- **FR-005** Growth Atlas shows a location only where the city value is normalised through a traceable source; anything else reads "Location not available". No inferred pin may be presented as verified.
+- **FR-006** A guide is complete only when it carries real source, freshness, action chain, audit trail, empty-state meaning, warning meaning, and next admin action. Metadata alone never marks it complete.
+- **FR-007** Re-verify the §C1 items against current code before closing any: server-side authorization on Play-page sponsor/ad writes, Bearer auth on the FCM dispatch cron, authorization on manual campaign send, the legacy notifications route not bypassing the audited campaign system, and VerifiedTick coverage across chat, leaderboards, rosters, search and notifications.
+- **FR-008** Orphan profile rows (rows with no matching auth user) are excluded from growth metrics, Player Command Center, Live Pulse, Atlas, showcase and campaigns. They are never silently deleted and never relabelled as Test or Internal.
+- **FR-009** Account classification (real / internal / test / needs_classification) stays authorized, audited and reversible, and internal and test accounts stay out of real-player metrics and any showcase evidence.
+
+### Area B — Sessions engine depth
+
+- **FR-010** The host is excluded from their own participant roster and presented as a distinct Host indicator showing whether they are playing.
+- **FR-011** A player action sheet offers message, mark attended, mark no-show, remove and view profile, each with an audit record.
+- **FR-012** Attendance and payment chips are correct per session type: free (joined / checked-in / no-show), paid (payment plus attendance), pay-at-venue (pending / confirmed plus attendance).
+- **FR-013** The host is not counted as a participant whenever the session's include-host setting says otherwise.
+- **FR-014** The manage-session editor covers the Format group (sport-aware capacity, play format, game template, minimum games, include host, sport settings) and the Community/Access group (fee mode, currency, payment QR, visibility, access, gender rule, photographer, recurrence), reusing existing wizard components rather than new ones.
+- **FR-015** Session detail corrects its language and dead ends: "Join" rather than "Request to Join" for free public sessions, no leftover debug logging, one venue-payment approval path, and a post-session recap surface.
+- **FR-016** The smart attendance layer supports In/Late/Out, an arrival-time prompt, a T-60 confirmation, automatic waitlist backfill, a host readiness summary, and escalation only for silent players — respecting quiet hours and notification caps. Escalation to a call is a last resort for chronic non-repliers, never the default.
+
+### Area C — Arena, Deen and location
+
+- **FR-017** The Arena announcer supports welcome, host greeting, goal and MVP callouts, per-sport behaviour, and bounded non-repetitive promotional moments, with full reduced-motion and audio-off respect.
+- **FR-018** QR verification remains mandatory before any match writes to a global leaderboard, and all sports resolve to the locked scoring model (clock/goal, target/set, solo/no-match).
+- **FR-019** The mosque layer shows only real mosque data with safe directions; no fabricated pins.
+- **FR-020** Qibla accuracy is verified against a known reference, and location permission and precision limits are stated plainly to the user.
+- **FR-021** Prayer-aware sessions surface venue-based prayer timing in session detail and support planning a prayer break, with worship functionality never gated by tier.
+- **FR-022** Golden Session weekly selection is proven to actually run on a schedule before Golden Week is presented to users as a real event.
+
+### Area D — Identity, XP and reputation truth
+
+- **FR-023** Every XP source displayed in the UI corresponds to a real award rule. Fabricated entries are removed, and each leaderboard explains how to climb it.
+- **FR-024** Public and self views of a player's overall rating are identical, computed once from a canonical source.
+- **FR-025** MVP has exactly one canonical award source; the profile headline count equals the history count and no award is counted more than once across session, game and tournament paths.
+- **FR-026** Tier ring and verification indicators appear on every surface that identifies a player: chat, rosters, leaderboards, search and notifications.
+
+### Area E — Growth, SEO, ads and content
+
+- **FR-027** Ad placements render only real, approved units; a placeholder slot identifier must never ship to production. Sponsored content is always labelled, and consent and ad-block fallbacks behave honestly.
+- **FR-028** The public play route and guest home remain reachable and crawlable without login.
+- **FR-029** Public routes keep valid structured data, sitemap and canonical URLs, and no SEO surface asserts a metric it cannot evidence.
+
+### Area F — Native and deployment
+
+- **FR-030** No install affordance may imply a native application download until a real native binary exists.
+- **FR-031** Native packaging is accepted only with verified push delivery, deep linking and camera/QR capture on real devices.
+
+### Area G — Cross-cutting security and quality
+
+- **FR-032** Authentication-event logging is rate limited so it cannot be abused, while remaining fail-safe for genuine users.
+- **FR-033** Every SECURITY DEFINER database function is enumerated with owner, `search_path` and grants; PUBLIC execute is revoked where unnecessary and the audit identity remains correct through request-scoped calls.
+- **FR-034** Analytics is reconciled, not blindly deleted: the minimal telemetry powering onboarding and funnel diagnostics is preserved, and unapproved or duplicate tracking is removed. Profile and account truth stays on server sources.
+- **FR-035** All seven main tabs (Home, Sessions, Chats, Clubs, Deen, Store, Profile) pass a sweep under cold load, signed out, signed in, slow network and mobile width, with no blank screen, wrong redirect or dead control.
+- **FR-036** Every user-facing surface is fully translated and correct in right-to-left layout, including accessible names, with route-by-route verification.
+- **FR-037** Light mode is complete and premium across every page and state, or is explicitly withdrawn until it is.
+- **FR-038** A final visual-consistency and accessibility pass covers contrast, focus order, tap-target size, heading hierarchy and empty-state quality on every surface.
+
+---
+
+## 5. Success criteria
+
+- **SC-001** A person unfamiliar with the codebase can open any admin surface and correctly state what it reads, what its actions do and what to do next, without asking an engineer.
+- **SC-002** Zero reachable admin routes resolve to the wrong guide, and zero resolve to none.
+- **SC-003** A shared or refreshed Player Command Center URL reproduces the same view for a second person, every time.
+- **SC-004** A host completes roster management, attendance marking and a no-show for a full session without encountering an unexplained state.
+- **SC-005** Across all seven main tabs and all five listed conditions, zero blank screens, zero wrong redirects and zero dead controls.
+- **SC-006** An Arabic-reading user completes the primary journeys — find a session, join, view profile, browse the store — with no untranslated string and no broken right-to-left layout.
+- **SC-007** No worship feature is unavailable at any membership tier.
+- **SC-008** Zero fabricated data reaches a user: no invented mosque pin, no unverifiable location pin, no XP source that does not exist, no placeholder ad slot.
+- **SC-009** Every SECURITY DEFINER function has a documented, minimal grant set.
+- **SC-010** A first-time visitor rates the product's visual quality as comparable to a leading consumer sports application, and reports no screen that feels unfinished or maze-like.
+
+---
+
+## 6. Key entities
+
+- **Admin registry entry** — one reachable admin surface: identity, route, classification, source category, action trace, guide status, evidence status, batch and scope.
+- **Session participant** — a person attached to a session, distinct from the host, carrying attendance state, payment state and reliability consequences.
+- **Guide** — the operating description bound to a registry entry: source, freshness, action chain, audit trail, empty meaning, warning meaning, next action.
+- **Orphan profile** — a profile row with no corresponding authentication user; a data-integrity condition, never an account kind.
+- **Prayer context** — venue, time and derived prayer timing used to make a session prayer-aware.
+
+---
+
+## 7. Assumptions
+
+1. `progress.txt` is a reconciliation source, never an override. Where it disagrees with measured repository state, the measurement wins and the disagreement is recorded.
+2. Anything already ledgered in specs 001–006 stays there; 007 never re-opens it.
+3. §N locked decisions are constraints, not work items.
+4. Sections describing external outcomes — AdSense approval, Google indexing, app store review — are tracked as waiting conditions, not as engineering tasks.
+5. Live HitPay stays out of scope; sandbox only, as every other spec assumes.
+6. The marketing and content items in §K4 and §K6 are a separate discipline from the application and are tracked here only where they touch the product surface.
+
+---
+
+## 8. Clarifications needed
+
+- **[NEEDS CLARIFICATION: §B admin guide batches]** Given that the measured backlog is far smaller than the 76 `not_started` entries §B assumes, should batches 2–5 be executed as written, or replaced by FR-001's reconciliation plus targeted guides only for the surfaces it identifies? The second reading is assumed unless corrected, because executing five batches against a stale count would generate guide filler, which §N forbids.
+- **[NEEDS CLARIFICATION: light mode scope]** FR-037 offers "complete it" or "withdraw it". Which? The answer changes whether this is a large design programme or a small removal.
+- **[NEEDS CLARIFICATION: AI calling]** §D5 and §J3 describe outbound calling to players. This carries consent, telecoms and cost exposure that no other feature here does. Confirm whether it belongs in the launch programme at all, or is deferred until after launch.
