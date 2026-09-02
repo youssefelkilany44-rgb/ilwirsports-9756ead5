@@ -135,3 +135,19 @@ incomplete — and then record the proof.
 **Correction on record:** the sitemap MIME finding raised on 2026-09-02 was a measurement error.
 Every sitemap returns `application/xml` on **GET**; only **HEAD** falls back to the HTML shell type.
 Crawlers use GET. `store-launch-readiness` row 14 had already recorded this correctly. No task.
+
+## Phase 5 — Convergence: S-C11 SSR sanitizer review, 2026-09-03
+
+The Agent 1 lane implemented `src/lib/ssr-error-sanitizer.ts` and mounted it in
+`src/server.ts`. Coordinator verification: the sanitizer was run against a real
+production SSR document captured from `https://ilwirsports.app/wishlist/manage`
+at deployed SHA `4733fd9e8`, with a control asserting the sample genuinely
+contained the leak. It removed `invalid_type` and left the document structurally
+intact. The redaction logic is correct against reality, not only against its own
+fixtures. The findings below concern how it is mounted, not what it detects.
+
+- [ ] S-C11a CRITICAL — Stop buffering the SSR stream (contradicts). `sanitizeSsrHtmlResponse` calls `await response.text()` on every `text/html` response. Production serves SSR with `Transfer-Encoding: chunked`, and the pre-existing `normalizeCatastrophicSsrResponse` deliberately returns early for `status < 500` precisely so a normal page is never buffered. As mounted, every page render is now fully buffered before the first byte reaches the client, removing streaming SSR and raising TTFB app-wide on Cloudflare Workers. Re-implement as a streaming `TransformStream`, or scope the buffering to error responses only.
+- [ ] S-C11b HIGH — Add a real-payload regression test (partial). All 14 cases in `src/test/ssr-error-sanitizer.test.ts` are hand-written synthetic HTML. Commit a captured production document as a fixture and assert against it, with a control that fails if the fixture stops containing the leak, so the suite cannot pass vacuously if the framework changes its serialization shape.
+- [ ] S-C11c HIGH — Prove the sanitized payload still hydrates (missing). `unescapeJsString` re-escapes with `str.replace(/"/g, '\\"')` before `JSON.parse`, which mis-handles content that already contains an escaped quote; a malformed replacement inside the seroval payload yields a blank page at hydration. No test loads a sanitized document in a browser. Add one, with a control that a deliberately corrupted payload does fail.
+- [ ] S-C11d MEDIUM — Bound the regex to hydration script blocks (partial). `sanitizeSsrHtml` rewrites `new Error("...")` anywhere in the document, including inside user-authored content such as a club or product description. Scope the replacement to the serialization script tags.
+- [ ] S-C11e MEDIUM — Confirm ownership of `src/server.ts` (unrequested). The customer lane edited the global server entry, which is outside its declared file ownership and is a file the admin lane may also touch. Record the conflict before either branch merges.

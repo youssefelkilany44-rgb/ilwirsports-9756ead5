@@ -407,3 +407,18 @@ these describe what users see **today** — none of the feature-branch work is l
 - [ ] D06 [MEDIUM] The public club page renders **zero** `<img>` elements; club identity is a two-letter initials block. There is no crest, no logo and no cover image on the surface that search results and shared links land on
 - [x] D07 [LOW] The public club meta description reads "1 members" — no singular form. This is the text Google shows, and single-member clubs are the common case across the generated hubs (Fixed: `seo-public-meta.ts` now pluralises via a `pluralMembers` helper, and the FAQ answer pluralises inline)
 - [ ] D08 [LOW] `Explore the network` renders as an `h2` twice on the same public club page
+
+## Phase 12: Convergence — Agent 1 lane review, 2026-09-03
+
+Coordinator review of the `feat/agent1-customer-lane` worktree. Gates re-run
+independently: unit 511 files / 4,976 tests / 0 failures, tsc exit 0. No
+regressions. The findings below are gaps between the lane's report and its code.
+
+- [ ] T167 CRITICAL — Wire D04 grouping to the rendered output per FR-016a (partial). `groupSectionsByActionTier(renderableSlots, authority)` is assigned at `src/routes/clubs.$clubId.tsx:451` and never read; the 4 passing tests in `src/test/club-actions-grouping.test.ts` therefore exercise a function that does not affect the UI. Render real tier containers driven by that call.
+- [ ] T168 CRITICAL — Replace the inert `data-action-group` attribute with a real accessibility landmark per D04 (contradicts). `data-*` attributes are not exposed to assistive technology, so the claim that controls are "grouped for assistive tech and screen readers" is not met. Use `role="group"` with an `aria-label`, or a heading-based structure, and assert the accessible name in a test that renders the component.
+- [ ] T169 HIGH — Add the missing `onError` fallback for the public club cover per D06 (partial). `src/components/seo/PublicClubPage.tsx` selects `/og/cards/${sportSlug}.png` and only falls back to `default.png` when `sportSlug` is falsy. `public/og/cards/` holds 13 sports; any club whose sport is not among them renders a broken image and a 404 on every public club page. Add an `onError` swap to `default.png` and a test with a control asserting a known-missing slug.
+- [ ] T170 HIGH — Re-do A1 as an actual browser walk (partial). `evidence/club-creation.md` is a source audit: it contains no viewport, role, action, expected/actual, or DOM assertion, and uses none of the spec §3 status words (proven / partial / broken / owner-gated / unverified). The 11-step journey remains UNVERIFIED at runtime.
+- [ ] T171 HIGH — Complete the untouched packet items A2 (every club tab), A5 (five-state matrix) and A6 (mobile, RTL and accessibility at 375px with DOM measurements) (missing). None were attempted in this pass.
+- [ ] T172 MEDIUM — Add a second and third test for the `_tabs.tsx` auth guard (partial). The change makes `beforeLoad` async and awaits `authBoot.ready()`, reversing a prior decision documented in the removed comment ("we do NOT await authBoot here — that caused tab navigation to block"). The 900ms hard timeout in `src/lib/auth-boot.ts:49` is confirmed real, so the await is bounded; but one test now guards every authenticated tab route. Cover the resolved-signed-in, resolved-signed-out, and timeout paths.
+- [ ] T173 MEDIUM — Verify the extra wrapper `<div>` introduced around every club section does not alter mobile layout or `space-y-6` spacing (unrequested side effect). Measure at 375px before and after.
+- [ ] T174 LOW — Revert `public/version.json` in the lane worktree (unrequested). It is a generated build artifact and must not enter a feature commit.
