@@ -22,14 +22,34 @@ No `git add -A`. No direct pushes to `main`. Separate worktrees.
 
 ## Phase 0 — Blocking triage (P0, before anything else)
 
-- [ ] S-A01 [P0] Reproduce and fix Mark Packed in `src/routes/admin.orders.$id.tsx` / `updateOrderStatus` in `src/lib/admin.functions.ts` — reported "Something went wrong" twice on a PAID order 2026-09-02. Capture the server error before changing code; a UI-only fix is not acceptable if the mutation is failing.
+- [ ] S-A01 [P0] Reproduce and fix Mark Packed in `src/routes/admin.orders.$id.tsx` / `updateOrderStatus` in `src/lib/admin.functions.ts` — reported "Something went wrong" twice on a PAID order 2026-09-02. Capture the server error **before** changing code; a UI-only fix is not acceptable if the mutation is failing.
+  > **Do not close this because `20260820000000` is now applied.** That migration adds the
+  > `refund_requested` enum value and the `order_notes` table. Mark Packed was observed failing on a
+  > build where both already existed, so the DDL was never the whole explanation. The failure can
+  > still live in `updateOrderStatus`, in RLS on the update, in audit logging, in notification
+  > dispatch, or in the UI error path — the captured server error decides which. Use a safe test
+  > order, never a real customer order.
 - [ ] S-A02 [P0] Prove the whole `paid -> packed -> shipped -> delivered` chain end to end after S-A01, including the `store_audit_log` row and the customer notification per status, in `src/lib/admin.functions.ts`.
-- [ ] S-X01 [P0] Re-verify the deployed SHA in `/version.json` before every TestSprite run and record it alongside the result. The emitter fix landed in `ba6538ebc`; verification was impossible before it.
+- [ ] S-X01 [P0] Verify what is deployed before every TestSprite run and record it alongside the result.
+  > `/version.json` is now valid JSON (fixed in `ba6538ebc`) but is **not always sufficient**: the
+  > deploy environment sometimes has no usable git checkout, and the file then honestly reports
+  > `"build": "unknown"`, `"branch": "<no-branch>"`. Observed both states on 2026-09-02.
+  > When the SHA is `unknown`, fall back to a **behavioural fingerprint** — a probe whose answer
+  > differs before and after the commit under test, always run beside a control. Two that work today:
+  > `POST /api/public/hooks/season-close-scheduler` returns **404 before `ac959bf88`, 401 after**
+  > (control: `publish-scheduled`, always 401); and `/wishlist/manage` with no token shows the raw
+  > zod array before `654d50d2f` and fixed copy after. Both confirmed deployed this way.
 
 ## Phase 1 — Customer journeys (Agent 1)
 
 - [ ] S-C01 [P0] [Agent1] Walk guest checkout end to end in the connected browser against the deployed SHA, HitPay **sandbox** only, and record each step in `specs/006-store-commerce-operations/evidence/guest-checkout.md`. Do not complete a real paid order.
-- [ ] S-C02 [P0] [Agent1] Prove `reserve_order_stock` actually creates a `stock_reservations` row for a guest order (null owner path) and that release/expiry clears it.
+- [ ] S-C02 [P0] [Agent1] Prove the reservation lifecycle for one safe guest sandbox order. **There is no `stock_reservations` table** — the model is `product_variants.reserved` plus `orders.reservation_expires_at` / `orders.reservation_released` (spec §4.1). Record the before/after value of every column named. All six steps are required; a partial pass is `partial`, not `proven`:
+  - [ ] S-C02a Null-owner guest path is accepted — `reserve_order_stock` does not raise `ORDER_NOT_FOUND` for an order with `user_id IS NULL`. This is the exact failure the guest-fix migration addresses, so it is the one step with a known prior defect.
+  - [ ] S-C02b The correct variant's `product_variants.reserved` increases by exactly the ordered quantity, and no other variant moves.
+  - [ ] S-C02c `orders.reservation_expires_at` is set to a future timestamp on that order.
+  - [ ] S-C02d A retry of `reserve_order_stock` for the same order does **not** double-reserve — `reserved` is unchanged after the second call.
+  - [ ] S-C02e `pending -> paid` consumes the hold: `stock` decreases and `reserved` decreases by the same quantity. HitPay **sandbox** only; no real payment.
+  - [ ] S-C02f Cancellation, abandonment and TTL expiry each release the hold **exactly once** — `reserved` returns to its starting value and `orders.reservation_released` flips, with no double-release on a repeated trigger.
 - [ ] S-C03 [P0] [Agent1] Walk signed-in member checkout the same way; record in `evidence/member-checkout.md`.
 - [ ] S-C04 [P1] [Agent1] Resolve the contradictory discount messaging in `src/lib/cart.functions.ts` and the cart UI: first-purchase welcome 10% renders beside "Unlock 5-10% off · upgrade". Needs owner decision §6.2 before the copy is finalized; the audit of where each string renders does not.
 - [ ] S-C05 [P1] [Agent1] Prove the wishlist heart toggles and persists across reload in `src/routes/product.$slug.tsx` and `toggleWishlist`. TestSprite reported it never filling; that report is unconfirmed and may be a false negative.
@@ -38,6 +58,7 @@ No `git add -A`. No direct pushes to `main`. Separate worktrees.
 - [ ] S-C08 [P1] [Agent1] Audit `/orders` order history and tracking display for a member with at least one real order.
 - [ ] S-C09 [P2] [Agent1] Mobile (375px), RTL and keyboard/a11y pass over every customer Store route; record DOM measurements, not screenshots alone.
 - [ ] S-C10 [P2] [Agent1] Empty, loading, restricted, failed and success states for each customer Store route.
+- [ ] S-C11 [P1] [Agent1] Route errors are still serialized into the SSR payload even when they are no longer rendered. `654d50d2f` stopped `/wishlist/manage` from *displaying* the zod issue array — verified live, `invalid_type` absent from the rendered DOM — but the page source still carries `$R[13]=new Error("[ { \"code\": \"invalid_type\" ... } ]")` in TanStack's hydration script. Harmless for this particular validation message; the same mechanism would ship a loader or database error string to every visitor and crawler. Audit which routes serialize error text and decide whether to sanitize at the boundary rather than per-route.
 
 ## Phase 2 — Admin operations (Agent 2)
 

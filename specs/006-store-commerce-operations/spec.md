@@ -90,6 +90,42 @@ Counts are measured, not quoted. They bound the audit; they prove nothing about 
 | Store-related test files | **62** | green is not proven, see §1 |
 | Store server functions | 9 store, 4 cart, 8 orders, 4 guest, 74 admin | `admin.functions.ts` is 3,704 lines |
 
+### 4.1 Reservation model — corrected 2026-09-02
+
+**There is no `public.stock_reservations` table.** Draft v1 of this spec named one in three places.
+That was wrong; the identifier does not appear anywhere in the generated schema types (verified
+against a control that does resolve). The implemented model is columns on existing tables:
+
+| Element | Where |
+|---|---|
+| Held quantity | `public.product_variants.reserved` (`integer not null default 0 check (reserved >= 0)`) |
+| Hold expiry | `public.orders.reservation_expires_at` (`timestamptz`) |
+| Release marker | `public.orders.reservation_released` (`boolean not null default false`) |
+
+Lifecycle, per `supabase/migrations/20260821140000_stock_reservation.sql`:
+
+- `available(variant) = stock - reserved`
+- `reserve_order_stock` increments `reserved` with one atomic guarded UPDATE per line, and sets
+  `reservation_expires_at`. The `(stock - reserved) >= qty` predicate is evaluated under the row
+  lock the UPDATE takes, so two racers cannot both take the last unit.
+- `pending -> paid` **consumes** the hold: `stock -= q` and `reserved -= q`.
+- `failed` / `cancelled` / `abandoned`, or TTL expiry, **release** it: `reserved -= q`, exactly once.
+- Preorder lines are deliberately not reserved.
+- Retry is a no-op once the reservation window is set.
+
+### 4.2 Applied migrations (as of 2026-09-02)
+
+| Migration | DDL state | Behavioural state |
+|---|---|---|
+| `20260818160000_amount_freeship_promo.sql` | **APPLIED** (owner, Lovable SQL editor) | `unverified` — no checkout has redeemed an amount or free-shipping code on the deployed build |
+| `20260820000000_admin_order_management.sql` | **APPLIED** (owner, Lovable SQL editor) | `unverified` — and Mark Packed was observed failing *after* the enum and `order_notes` existed, so the DDL was never the whole story. See S-A01 |
+| `20260821140000_stock_reservation.sql` | applied (prior) | `unverified` — S-C02 |
+| `20260823160000_reserve_order_stock_guest_fix.sql` | reported applied | `unverified` — S-C02 step 1 |
+| `20260904030300_season_close_cron.sql` | **NOT applied — do not apply** | blocked on pg_cron, pg_net and the vault `cron_secret` |
+
+DDL applied is not the feature working. Every row above keeps its behavioural status until the
+§3 evidence standard is met.
+
 ---
 
 ## 5. Launch-truth matrix
@@ -106,7 +142,7 @@ Columns: Surface | Route | Role | CTA/input | Server fn or RPC | Tables | RLS/au
 | Wishlist manage | `/wishlist/manage?token=` | email link | preference toggles | `getWishlistByToken`, `updateWishlistPrefsByToken` | `wishlists` | token, not session | — | — | — | not checked | `wishlist-link-error.test.ts` | `partial` — **raw zod issue array leaked to the page; reproduced, fixed at HEAD** |
 | Cart | `/cart` | guest + member | qty +/-, remove | `getCart`, `addToCart`, `updateCartItem`, `clearCart` | `carts`, `cart_items` | owner or anon cart | — | — | — | not checked | yes | `unverified` |
 | Discount precedence | `/cart`, `/checkout` | all tiers | — | `computeStoreOrderTotals` + `orders_recompute_totals` | `orders` | server-authoritative | — | — | — | n/a | `store-order-totals.test.ts` | `broken (messaging)` — first-purchase welcome 10% (`cart.functions.ts:82`) renders beside "Unlock 5-10% off · upgrade". The discount is intended; the two messages contradict. **S-C04** |
-| Guest checkout | `/checkout/guest` | guest | place order | `createGuestOrder`, `startHitpayGuestCheckout`, `reserve_order_stock` | `orders`, `order_items`, `stock_reservations` | anon, null owner permitted | HitPay sandbox | receipt email | expected | not checked | `hitpay-preflight-certification.test.ts` | `unverified` — guest null-owner RPC fix reported applied; journey never walked |
+| Guest checkout | `/checkout/guest` | guest | place order | `createGuestOrder`, `startHitpayGuestCheckout`, `reserve_order_stock` | `orders` (`reservation_expires_at`, `reservation_released`), `order_items`, `product_variants.reserved` | anon, null owner permitted | HitPay sandbox | receipt email | expected | not checked | `hitpay-preflight-certification.test.ts` | `unverified` — guest null-owner RPC fix reported applied; journey never walked |
 | Member checkout | `/checkout` | member | place order | `createOrderFromCart`, `startHitpayCheckout`, `reserve_order_stock` | same | `user_id = auth.uid()` | HitPay sandbox | receipt + admin alert | expected | not checked | yes | `unverified` |
 | Payment authority | webhook | system | — | `api/public/webhooks/hitpay.ts` | `orders`, `payments`, `webhook_events`, `payment_audit_logs` | service_role only | HMAC + idempotency gate | admin push and email, buyer receipt | yes by design | n/a | `hitpay-idempotency.test.ts` | `unverified in prod` — architecture verified by the PHASE-A code audit; no live sandbox payment observed |
 | Order history | `/orders` | member | view, track | `getMyOrders`, `getOrderDetail` | `orders`, `order_items` | `user_id = auth.uid()` | — | — | — | not checked | yes | `unverified` |
@@ -126,7 +162,7 @@ Columns: Surface | Route | Role | CTA/input | Server fn or RPC | Tables | RLS/au
 | Draft / publish / rollback | `/admin/store/versions` | admin | publish, restore | `upsertProductDraftContent`, `publishProductContent` | draft plus audit tables | `assertStaff` | publish | — | required | not checked | yes | `unverified` |
 | Collections, Homepage, Offers, Boosts | 4 routes | admin | CRUD | various | various | `assertStaff` | — | — | — | not checked | partial | `unverified` |
 | Analytics, Brain, Audit, Settings | 4 routes | admin | read | `getAdminAnalytics` and others | various | `assertStaff` | — | — | — | not checked | partial | `unverified` |
-| Inventory reservations | none located | admin | — | `reserve_order_stock`, release, expiry | `stock_reservations` | service_role | — | — | — | n/a | migration tests | `unverified` — **no admin surface found for reservations, expiry or low-stock. S-A07** |
+| Inventory reservations | none located | admin | — | `reserve_order_stock`, release trigger, TTL sweep | `product_variants.reserved`, `orders.reservation_expires_at`, `orders.reservation_released` | `security definer`; authenticated callers may only reserve their own order, service_role trusted | — | — | — | n/a | migration tests | `unverified` — **no admin surface found for reservations, expiry or low-stock. S-A07** |
 
 ### 5.3 MCP (25 store tools)
 
@@ -151,8 +187,9 @@ Two tools are *named* for confirmation (`attach-product-media-with-confirmation`
 ## 6. Owner decisions required (blocking only the rows named)
 
 1. **Oversell policy.** PHASE-A §5.1 posed reserve-at-checkout (A) versus guarded-decrement-with-auto-refund (B).
-   Reservation code now exists and is called from both checkout paths, which reads as (A) chosen.
-   Confirm (A) is the intended final policy, and whether an expired reservation must notify the buyer.
+   The model in §4.1 is (A), implemented as an atomic guarded UPDATE under a row lock rather than a
+   separate reservations table. Confirm (A) is the intended final policy, and whether an expired
+   reservation must notify the buyer.
 2. **Welcome-discount messaging.** Keep the first-purchase 10% and fix the contradictory upgrade
    teaser, or gate the welcome discount by tier. This is revenue-facing copy.
 3. **HitPay live keys.** Stays sandbox until explicitly authorized. Not requested by this spec.
