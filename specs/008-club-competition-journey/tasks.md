@@ -50,3 +50,13 @@ Phase 4 — after Phase 1
 
 - [x] T016 Fix the production build-version emitter so `/version.json` reports a real SHA and branch instead of `"unknown"` / `"<no-branch>"` (plan §7). **Control:** a probe of the deployed `version.json` returns a 40-character SHA matching a real commit, with a nonsense-path 404 control alongside. Until this passes, no task in any spec may state a deployed SHA as fact
 
+
+## Phase 5: Convergence (2026-09-03, after A1 `622dc51cd` + A2 `fd65aa155` merged at `305f54d45`)
+
+Assessed against the merged codebase, not against the lanes' reports. Combined gate green:
+553 files / 5,127 tests / 0 failures, tsc 0 — a gate neither lane ran.
+
+- [ ] T017 Re-prove T012 club-session member notification **at the bell and the inbox**, not by a row in `notification_history`, per FR-010 (partial). The task text already demanded this and the delivered test asserts the row, which is the exact gap the spec names
+- [ ] T018 Regenerate `public/version.json` from the merged HEAD and confirm the deployed endpoint reports it, per T016 (partial). The emitter now produces a 40-char SHA on a lane branch, but the merge resolved a conflict by taking the lane's value, so the committed artifact names `feat/agent2-admin-lane`, not the merged commit. **Control:** probe the deployed `/version.json` after the owner publishes and assert the SHA matches a real commit on `main`
+- [ ] T019 Record the club-as-competitor participation decision in spec §2 once the owner answers, then unblock T007-T010 (missing). Four tasks and SC-004 have no path to completion until this single question is settled; it is the only remaining blocker in this spec
+- [ ] T020 Add a keyboard-reachability check to the club journey, per FR-001 and SC-002 (missing). The verification lane measured **keyboard reachability failing on all 28 visual rows** across the app; T004's back affordance was proven present and clickable but never proven reachable by Tab
