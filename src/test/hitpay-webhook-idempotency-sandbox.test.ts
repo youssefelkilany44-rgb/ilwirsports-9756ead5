@@ -52,22 +52,38 @@ if (!DOCKER_OK) {
 
 const esc = (s: unknown): string => String(s ?? "").replaceAll("'", "''");
 
-function psqlExec(sql: string): string {
-  return execFileSync(
-    "docker",
-    ["exec", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-v", "VERBOSITY=verbose", "-v", "ON_ERROR_STOP=1", "-c", sql],
-    { stdio: "pipe" },
-  ).toString("utf8");
+function psqlExec(sql: string, attempts = 5): string {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return execFileSync(
+        "docker",
+        ["exec", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-v", "VERBOSITY=verbose", "-v", "ON_ERROR_STOP=1", "-c", sql],
+        { stdio: "pipe" },
+      ).toString("utf8");
+    } catch (err: any) {
+      if (i === attempts - 1 || String(err?.stderr || err?.message).includes("23505")) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+    }
+  }
+  throw new Error("psqlExec failed after retries");
 }
 
-function psqlQuery(sql: string): string {
-  return execFileSync(
-    "docker",
-    ["exec", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-tAc", sql],
-    { stdio: "pipe" },
-  )
-    .toString("utf8")
-    .trim();
+function psqlQuery(sql: string, attempts = 5): string {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return execFileSync(
+        "docker",
+        ["exec", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-tAc", sql],
+        { stdio: "pipe" },
+      )
+        .toString("utf8")
+        .trim();
+    } catch (err) {
+      if (i === attempts - 1) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+    }
+  }
+  throw new Error("psqlQuery failed after retries");
 }
 
 function stanzaOf(err: unknown): string {
@@ -235,11 +251,18 @@ describePg("B7 / S-X02 / T033+T034: HitPay idempotency against self-provisioned 
       for (;;) {
         try {
           execFileSync("docker", ["exec", CONTAINER, "pg_isready", "-U", PG_USER], { stdio: "pipe" });
-          break;
+          const out = execFileSync(
+            "docker",
+            ["exec", CONTAINER, "psql", "-U", PG_USER, "-d", "postgres", "-tAc", "SELECT 1;"],
+            { stdio: "pipe" },
+          )
+            .toString()
+            .trim();
+          if (out === "1") break;
         } catch {
-          if (Date.now() > deadline) throw new Error("ephemeral postgres never became ready");
+          if (Date.now() > deadline) throw new Error("ephemeral postgres never became ready for queries");
         }
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
       }
       // DDL mirrors production migration 20260620051026 (same constraint name).
       psqlExec(`CREATE EXTENSION IF NOT EXISTS pgcrypto;`);
@@ -330,7 +353,7 @@ describePg("B7 / S-X02 / T033+T034: HitPay idempotency against self-provisioned 
     expect(pgState.ordersUpdates).toBe(updatesAfterFirst);
     expect(pgState.webhookEventsCalls).toBe(2);
     expect(psqlQuery(`SELECT count(*) FROM public.hitpay_webhook_events WHERE payment_request_id='${esc(paymentRequestId)}';`)).toBe("1");
-  });
+  }, 60_000);
 
   it("negative control 1: unsigned event is rejected fail-closed with HTTP 401", async () => {
     const { Route } = await import("@/routes/api.public.webhooks.hitpay");
@@ -344,7 +367,7 @@ describePg("B7 / S-X02 / T033+T034: HitPay idempotency against self-provisioned 
     expect(res.status).toBe(401);
     expect(await res.text()).toBe("Invalid signature");
     expect(pgState.ordersUpdates).toBe(0);
-  });
+  }, 60_000);
 
   it("negative control 2: tampered signature is rejected fail-closed with HTTP 401", async () => {
     const { Route } = await import("@/routes/api.public.webhooks.hitpay");
@@ -362,7 +385,7 @@ describePg("B7 / S-X02 / T033+T034: HitPay idempotency against self-provisioned 
     expect(res.status).toBe(401);
     expect(await res.text()).toBe("Invalid signature");
     expect(pgState.ordersUpdates).toBe(0);
-  });
+  }, 60_000);
 
   it("T033: the SERVER raises SQLSTATE 23505 on duplicate (payment_request_id, event_type)", () => {
     const key = `pr_server_23505_${Date.now()}`;
@@ -381,7 +404,7 @@ describePg("B7 / S-X02 / T033+T034: HitPay idempotency against self-provisioned 
     expect(dup.error?.message).toContain("hitpay_webhook_events_uniq");
 
     expect(psqlQuery(`SELECT count(*) FROM public.hitpay_webhook_events WHERE payment_request_id='${esc(key)}' AND event_type='completed';`)).toBe("1");
-  });
+  }, 60_000);
 
   it("T034 control: DROP the UNIQUE constraint and the duplicate is ACCEPTED — the 23505 comes from the constraint", () => {
     // Scratch table so the main-table proof above is never disturbed.
@@ -419,5 +442,5 @@ describePg("B7 / S-X02 / T033+T034: HitPay idempotency against self-provisioned 
     expect(main).toContain("hitpay_webhook_events_uniq");
 
     psqlExec(`DROP TABLE public.hitpay_events_control;`);
-  });
+  }, 60_000);
 });

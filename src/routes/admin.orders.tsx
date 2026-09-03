@@ -135,6 +135,7 @@ function OrdersPage() {
   const shownRevenue = shown.reduce((s: number, o: any) => s + (o.total_cents ?? 0), 0);
   const needsAction = shown.filter((o: any) => NEEDS_ACTION.has(o.status)).length;
   const late = lateCount(shown);
+  const driftCount = shown.filter((o: any) => Boolean(o.has_refund_drift)).length;
 
   return (
     <div className="p-6 md:p-10">
@@ -192,6 +193,11 @@ function OrdersPage() {
               {late} past dispatch deadline
             </span>
           )}
+          {driftCount > 0 && (
+            <span className="rounded-full bg-purple-500/20 px-3 py-1 text-xs font-semibold text-purple-200 ring-1 ring-purple-400/40">
+              {driftCount} refund drift
+            </span>
+          )}
         </div>
       )}
 
@@ -219,6 +225,14 @@ function OrdersPage() {
                       {o.status}
                     </span>
                     <PaymentModeBadge order={o} />
+                    {o.has_refund_drift && (
+                      <span
+                        title={o.refund_drift_message || "Refund drift detected between ledger and payment row"}
+                        className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-purple-200 ring-1 ring-purple-400/40"
+                      >
+                        Refund Drift
+                      </span>
+                    )}
                     {(() => {
                       if (o.status === "pending" || o.reservation_expires_at) {
                         if (o.reservation_released) {

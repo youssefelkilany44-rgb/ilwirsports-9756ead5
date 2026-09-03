@@ -1814,6 +1814,29 @@ export const listOrders = createServerFn({ method: "GET" })
         };
       }
     }
+
+    // Attach refund drift status (S-R14, FR-048)
+    const orderIds = list.map((o) => o.id).filter(Boolean);
+    if (orderIds.length) {
+      try {
+        const { reconcileRefundState } = await import("@/lib/refund/reconcile");
+        const driftResult = await reconcileRefundState(supabaseAdmin as any, orderIds);
+        const driftMap = new Map(driftResult.drifts.map((d) => [d.orderId, d]));
+        for (const o of list) {
+          const drift = driftMap.get(o.id);
+          if (drift) {
+            o.has_refund_drift = true;
+            o.refund_drift_type = drift.driftType;
+            o.refund_drift_message = drift.message;
+          } else {
+            o.has_refund_drift = false;
+          }
+        }
+      } catch (e) {
+        // Best-effort drift lookup, never fail listOrders
+      }
+    }
+
     return attachCustomerTier(list, profileMap);
   });
 
