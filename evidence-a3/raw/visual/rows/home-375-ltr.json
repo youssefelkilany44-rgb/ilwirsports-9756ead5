@@ -1,0 +1,30 @@
+{
+  "route": "Home",
+  "viewport": "375x667",
+  "dir": "ltr",
+  "overflowPx": 0,
+  "contrastViolations": [],
+  "contrastSampled": 3,
+  "tabStopsToContent": 1,
+  "keyboardDeadEnd": false,
+  "smallTapTargets": [
+    {
+      "label": "Switch",
+      "w": 68,
+      "h": 23
+    },
+    {
+      "label": "Locating",
+      "w": 103,
+      "h": 20
+    }
+  ],
+  "tapTargetSampled": 2,
+  "h1Count": 1,
+  "skippedHeadingLevels": [
+    "h1->h3: Flex League · Team League · To",
+    "sha:unknown"
+  ],
+  "emptyStateQuality": "content 1423 chars",
+  "pass": false
+}

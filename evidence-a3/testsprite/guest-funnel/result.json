@@ -1,0 +1,20 @@
+{
+  "testId": "3b806ab2-ab93-4f03-ae22-aebfefa5d805",
+  "status": "failed",
+  "startedAt": "2026-09-03T00:10:42.883Z",
+  "finishedAt": "2026-09-03T00:20:12.771Z",
+  "videoUrl": "https://testsprite-videos.s3.us-east-1.amazonaws.com/a4a844a8-9031-70da-df40-d1ef0b49b102/1788394809973596//tmp/ffd9b55e-3bcf-4528-9e5b-1d214224cd00/result.webm",
+  "failureAnalysisUrl": null,
+  "snapshotId": "snap_46d90ec471b2981d",
+  "runIdIfAvailable": "dd371ce2-1fd2-40c2-97c3-dcead75c46f7",
+  "codeVersion": "v1",
+  "targetUrl": "https://ilwirsports.app",
+  "targetUrlSource": "run",
+  "failedStepIndex": 11,
+  "failureKind": "assertion",
+  "verdict": "failed",
+  "executionStatus": "completed",
+  "summary": "Failed (assertion) on step 11: TEST FAILURE\n\nThe ILWIR Home Kit product could not be found in the store and the test cannot proceed.\n\nObservations:\n- The store search for \"Home Kit\" returned \"All 0 results\" on the Store page.\n- No product titled \"ILWIR Home Kit\" or a product link for it was found; the only MYR 79.00 item visible is \"ILWIR Obsidian Energy\".\n- Add-to-cart actions are gated for signed-out visitors (quick-add shows 'Sign in'), so even if the product existed it might require signing…",
+  "apiOutput": null,
+  "trace": null
+}

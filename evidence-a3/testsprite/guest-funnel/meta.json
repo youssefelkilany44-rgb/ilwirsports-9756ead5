@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "cli-v1",
+  "snapshotId": "snap_46d90ec471b2981d",
+  "testId": "3b806ab2-ab93-4f03-ae22-aebfefa5d805",
+  "projectId": "889b0e3a-12c8-45c0-8df1-c92072318442",
+  "codeVersion": "v1",
+  "runIdIfAvailable": "dd371ce2-1fd2-40c2-97c3-dcead75c46f7",
+  "targetUrl": "https://ilwirsports.app",
+  "failedStepIndex": 11,
+  "failureKind": "assertion",
+  "capturedAt": "2026-09-03T00:20:12.771Z",
+  "fetchedAt": "2026-09-03T00:20:57.881Z"
+}

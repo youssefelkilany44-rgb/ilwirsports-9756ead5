@@ -1,0 +1,23 @@
+{
+  "measuredSha": "unknown",
+  "rows": [
+    {
+      "tab": "Sessions",
+      "condition": "BREAK: offline reload",
+      "url": "chrome-error://chromewebdata/",
+      "sha": "unknown",
+      "role": "anon",
+      "viewport": "desktop-1280",
+      "action": "goto, then setOffline(true) + reload",
+      "expected": "cached shell or an explicit offline surface — never a frozen tab",
+      "actual": "body 0 chars",
+      "domAssertion": "body text length > 0 while offline",
+      "pass": false,
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_INTERNET_DISCONNECTED",
+        "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+      ],
+      "failedRequests": []
+    }
+  ]
+}

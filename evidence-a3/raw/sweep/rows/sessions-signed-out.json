@@ -1,0 +1,15 @@
+{
+  "tab": "Sessions",
+  "condition": "signed-out",
+  "url": "https://ilwirsports.app/login?redirect=%2Fsessions",
+  "sha": "unknown",
+  "role": "anon",
+  "viewport": "desktop-1280",
+  "action": "goto with sb- storage keys scrubbed",
+  "expected": "public surface or auth redirect, zero fatal console patterns",
+  "actual": "redirected to auth, 203 chars, fatal=0",
+  "domAssertion": "#main-content text length > 0 && no FATAL_PATTERNS",
+  "pass": true,
+  "consoleErrors": [],
+  "failedRequests": []
+}

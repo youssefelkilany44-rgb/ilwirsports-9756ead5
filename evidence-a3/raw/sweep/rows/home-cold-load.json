@@ -1,0 +1,15 @@
+{
+  "tab": "Home",
+  "condition": "cold-load",
+  "url": "https://ilwirsports.app/",
+  "sha": "unknown",
+  "role": "anon",
+  "viewport": "desktop-1280",
+  "action": "goto / (fresh context)",
+  "expected": "content renders, or a redirect to the auth surface for a gated tab",
+  "actual": "content, main-content 1449 chars, fatal=0",
+  "domAssertion": "#main-content text length > 0 && zero FATAL_PATTERNS",
+  "pass": true,
+  "consoleErrors": [],
+  "failedRequests": []
+}

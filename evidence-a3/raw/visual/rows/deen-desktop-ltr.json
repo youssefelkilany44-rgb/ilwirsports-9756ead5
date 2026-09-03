@@ -1,0 +1,27 @@
+{
+  "route": "Deen",
+  "viewport": "1280x800",
+  "dir": "ltr",
+  "overflowPx": 0,
+  "contrastViolations": [],
+  "contrastSampled": 4,
+  "tabStopsToContent": 1,
+  "keyboardDeadEnd": false,
+  "smallTapTargets": [
+    {
+      "label": "Forgot password?",
+      "w": 149,
+      "h": 17
+    },
+    {
+      "label": "Join ILWIR Sports",
+      "w": 180,
+      "h": 17
+    }
+  ],
+  "tapTargetSampled": 2,
+  "h1Count": 1,
+  "skippedHeadingLevels": [],
+  "emptyStateQuality": "content 203 chars",
+  "pass": false
+}
