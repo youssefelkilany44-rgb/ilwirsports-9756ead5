@@ -26,7 +26,8 @@ import {
   memberDiscountPct,
   formatPriceCents,
   eliteGetsFreeShipping,
-  computeStoreOrderTotals,
+  sequenceStoreDiscounts,
+  type DiscountSequencingResult,
 } from "@/lib/store-pricing";
 import { TIER_LABEL } from "@/lib/membership-perks";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
@@ -200,7 +201,7 @@ export function Cart({ source, mode }: CartProps) {
           const { logQueryError } = await import("@/lib/query-logger");
           logQueryError(queryKey, err, { source: "cart.query" });
         }
-        return {};
+        throw err;
       }
     },
   });
@@ -242,19 +243,28 @@ export function Cart({ source, mode }: CartProps) {
   const gwpState = computeGwpState(data?.subtotal_cents ?? 0, offers.data?.gwp ?? null);
   const volumeState = computeVolumeDiscount(cartLinesForOffers, offers.data?.tiers ?? []);
 
-  // Member (Pro/Elite) savings — computed via `computeStoreOrderTotals`, the
-  // SAME function the Checkout summary uses, which mirrors the
-  // `orders_recompute_totals` trigger EXACTLY (round(fixed × pct), not the
-  // off-by-one `fixed − round(fixed × (1−pct))` path). Cart == Checkout == server
-  // by construction now — one function, one rounding rule. The same value feeds
-  // BOTH the savings row and the Total below, so they can never diverge.
-  const memberSavedCents = computeStoreOrderTotals({
-    subtotalCents: data?.subtotal_cents ?? 0,
-    bundleCents: data?.bundle_discount ?? 0,
-    signupCents: data?.signup_discount ?? 0,
-    volumeCents: volumeState.discount_cents,
-    tier,
-  }).percentDiscountCents;
+  // Spec 006 §9.2 / S-D01: Sequenced discounts — max(welcome, member) with ONE
+  // sentence naming the winner. Stacking and competing upgrade teasers removed.
+  const currency = data?.currency ?? "MYR";
+  const eligibleSubtotal = useMemo(() => {
+    return Math.max(
+      0,
+      (data?.subtotal_cents ?? 0) - (data?.bundle_discount ?? 0) - volumeState.discount_cents,
+    );
+  }, [data?.subtotal_cents, data?.bundle_discount, volumeState.discount_cents]);
+
+  const sequencedDiscounts = useMemo(() => {
+    return sequenceStoreDiscounts({
+      subtotalCents: eligibleSubtotal,
+      welcomePct: data?.signup_pct ?? 0,
+      tier,
+      currency,
+    });
+  }, [eligibleSubtotal, data?.signup_pct, tier, currency]);
+
+  const cartTotalCents = useMemo(() => {
+    return Math.max(0, eligibleSubtotal - sequencedDiscounts.discountCents);
+  }, [eligibleSubtotal, sequencedDiscounts.discountCents]);
 
   const updateMut = useMutation({
     mutationFn: async (v: { id: string; quantity: number }) => {
@@ -297,14 +307,16 @@ export function Cart({ source, mode }: CartProps) {
     return (
       <div
         role="alert"
-        data-testid="cart-error"
+        data-testid="cart-failed"
         className="mx-auto max-w-2xl p-8 text-center"
       >
-        <p className="text-sm text-mist">{(error as Error)?.message || t("cart.loadError")}</p>
-        <Button variant="outline" className="mt-4" onClick={() => refetch()} disabled={isFetching}>
-          <RefreshCw className={isFetching ? "mr-2 h-4 w-4 animate-spin" : "mr-2 h-4 w-4"} />
-          {isFetching ? t("common.retrying") : t("common.tryAgain")}
-        </Button>
+        <div data-testid="cart-error">
+          <p className="text-sm text-mist">{(error as Error)?.message || t("cart.loadError")}</p>
+          <Button variant="outline" className="mt-4" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={isFetching ? "mr-2 h-4 w-4 animate-spin" : "mr-2 h-4 w-4"} />
+            {isFetching ? t("common.retrying") : t("common.tryAgain")}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -313,7 +325,7 @@ export function Cart({ source, mode }: CartProps) {
 
   if (source === "live" && lapsed && items.length === 0) {
     return (
-      <div data-testid="cart-empty" className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+      <div data-testid="cart-restricted" className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
         <div className="mb-1">
           <BackButton fallbackTo="/store" />
         </div>
@@ -323,10 +335,11 @@ export function Cart({ source, mode }: CartProps) {
     );
   }
 
-  const currency = data?.currency ?? "MYR";
-
   return (
-    <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+    <div
+      data-testid={items.length === 0 ? "cart-empty-container" : "cart-success"}
+      className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]"
+    >
       <div className="mb-1">
         <BackButton fallbackTo={source === "preview" ? "/admin/store/preview" : "/store"} />
       </div>
@@ -472,17 +485,11 @@ export function Cart({ source, mode }: CartProps) {
                     : t("cart.shippingAtAddress")
               }
             />
-            <MemberSavingsRow savedCents={memberSavedCents} currency={currency} />
+            <SequencedDiscountRow result={sequencedDiscounts} currency={currency} />
             {(data?.bundle_discount ?? 0) > 0 && (
               <Row
                 label={t("store.cart.bundleDiscount")}
                 value={`− ${fmt(data!.bundle_discount!, currency)}`}
-              />
-            )}
-            {(data?.signup_discount ?? 0) > 0 && (
-              <Row
-                label={t("store.cart.welcomeDiscount", { percent: data?.signup_pct ?? 0 })}
-                value={`− ${fmt(data!.signup_discount!, currency)}`}
               />
             )}
             {volumeState.discount_cents > 0 && (
@@ -496,25 +503,10 @@ export function Cart({ source, mode }: CartProps) {
             <div className="my-2 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
             <Row
               label={t("cart.total")}
-              value={fmt(
-                Math.max(
-                  0,
-                  (data?.total_cents ?? 0) -
-                    (data?.shipping_cents ?? 0) -
-                    volumeState.discount_cents -
-                    memberSavedCents,
-                ),
-                currency,
-              )}
+              value={fmt(cartTotalCents, currency)}
               bold
               testId="cart-total"
-              dataCents={Math.max(
-                0,
-                (data?.total_cents ?? 0) -
-                  (data?.shipping_cents ?? 0) -
-                  volumeState.discount_cents -
-                  memberSavedCents,
-              )}
+              dataCents={cartTotalCents}
             />
 
             <Button
@@ -584,42 +576,30 @@ function Row({
   );
 }
 
-function MemberSavingsRow({
-  savedCents,
+function SequencedDiscountRow({
+  result,
   currency,
 }: {
-  savedCents: number;
+  result: DiscountSequencingResult;
   currency: string;
 }) {
-  const { t } = useI18n();
-  const { tier } = useMembership();
-  const pct = memberDiscountPct(tier);
-  // Show the unlock teaser whenever there is nothing actually being saved —
-  // either the tier gives no discount, or the discountable subtotal is zero.
-  if (pct <= 0 || savedCents <= 0) {
-    return (
-      <Link
-        to="/membership"
-        data-testid="cart-member-unlock"
-        className="flex items-center justify-between rounded-lg px-2 py-1 text-[11px] text-mist hover:bg-amber-400/5 hover:text-amber-300"
-      >
-        <span className="inline-flex items-center gap-1 uppercase tracking-[0.18em] text-gold/80">
-          <Crown className="h-3 w-3" /> {t("store.cart.memberPrice")}
-        </span>
-        <span>{t("store.cart.unlockMemberPrice")}</span>
-      </Link>
-    );
+  if (result.winner === "none" || result.discountCents <= 0) {
+    return null;
   }
   return (
     <div
-      data-testid="cart-member-savings"
-      data-saved-cents={savedCents}
+      data-testid="cart-sequenced-discount"
+      data-winner={result.winner}
+      data-discount-cents={result.discountCents}
       className="flex items-center justify-between text-[12px] text-amber-200"
     >
-      <span className="inline-flex items-center gap-1 uppercase tracking-[0.18em]">
-        <Crown className="h-3 w-3" /> {t("store.cart.tierMemberDiscount", { tier: TIER_LABEL[tier], percent: pct })}
+      <span className="inline-flex items-center gap-1.5 uppercase tracking-[0.14em]">
+        <Crown className="h-3 w-3 text-gold shrink-0" aria-hidden="true" />
+        <span>{result.sentence}</span>
       </span>
-      <span className="font-mono">−{formatPriceCents(savedCents, currency)}</span>
+      <span className="font-mono tabular-nums font-semibold">
+        −{formatPriceCents(result.discountCents, currency)}
+      </span>
     </div>
   );
 }

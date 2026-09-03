@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { orderPaymentMode } from "@/lib/payment-mode";
-import { Mail } from "lucide-react";
+import { Mail, Crown } from "lucide-react";
 import { z } from "zod";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -12,6 +12,8 @@ import { getOrderByToken, resendGuestSignInLink } from "@/lib/guest-checkout.fun
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { getOrderReceiptStatus } from "@/lib/payment-debug.functions";
 import { trackPurchase } from "@/lib/commerce-events";
+import { useMembership } from "@/hooks/use-membership";
+import { computeMembershipUpsell } from "@/lib/store-pricing";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
@@ -56,6 +58,7 @@ type PurchaseItem = {
 };
 
 type PurchaseOrder = {
+  payment_mode?: string | null;
   payment_status?: string | null;
   status?: string | null;
   total_cents?: number | null;
@@ -66,6 +69,7 @@ type PurchaseOrder = {
 function SuccessPage() {
   const { order_id, token } = Route.useSearch();
   const nav = useNavigate();
+  const { tier } = useMembership();
   const getReceiptStatus = useServerFn(getOrderReceiptStatus);
 
   // Guest receipt: signed-token read, no auth required.
@@ -114,7 +118,7 @@ function SuccessPage() {
   // — an order with no recorded mode is almost always a real pre-migration one,
   // and stamping UNVERIFIED across a genuine receipt is worse than saying
   // nothing. Only an explicit sandbox order gets the banner.
-  const isSandboxOrder = orderPaymentMode(purchaseOrder as any) === "sandbox";
+  const isSandboxOrder = orderPaymentMode(purchaseOrder) === "sandbox";
   const sandboxNotice = isSandboxOrder ? (
     <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-left">
       <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300">
@@ -142,6 +146,11 @@ function SuccessPage() {
     );
   }
 
+  const upsell =
+    purchaseOrder?.total_cents && purchaseOrder.total_cents > 0
+      ? computeMembershipUpsell(purchaseOrder.total_cents, purchaseOrder.currency ?? "MYR", tier, "pro")
+      : null;
+
   // Signed-in view (existing behaviour).
   return (
     <CompletionScene
@@ -159,6 +168,9 @@ function SuccessPage() {
       <div className="flex flex-col gap-3">
         {sandboxNotice}
         {order_id ? <ReceiptStatusIndicator orderId={order_id} /> : null}
+        {upsell && (
+          <MembershipUpsellCard upsell={upsell} onExplore={() => nav({ to: "/membership" })} />
+        )}
         <PremiumButton variant="gold" onClick={() => nav({ to: "/orders" })} className="w-full">
           View my orders
         </PremiumButton>
@@ -242,6 +254,15 @@ function GuestReceiptView({
             ))}
           </div>
         ) : null}
+        {(() => {
+          const guestUpsell =
+            o?.total_cents && o.total_cents > 0
+              ? computeMembershipUpsell(o.total_cents, o.currency ?? "MYR", "free", "pro")
+              : null;
+          return guestUpsell ? (
+            <MembershipUpsellCard upsell={guestUpsell} onExplore={onStore} />
+          ) : null;
+        })()}
         <PremiumButton
           variant="gold"
           onClick={() => m.mutate()}
@@ -260,5 +281,36 @@ function GuestReceiptView({
         </PremiumButton>
       </div>
     </CompletionScene>
+  );
+}
+
+function MembershipUpsellCard({
+  upsell,
+  onExplore,
+}: {
+  upsell: NonNullable<ReturnType<typeof computeMembershipUpsell>>;
+  onExplore: () => void;
+}) {
+  return (
+    <div
+      data-testid="membership-upsell"
+      className="rounded-2xl border border-amber-400/30 bg-gradient-to-b from-amber-400/10 to-amber-400/5 p-4 text-left"
+    >
+      <div className="flex items-center gap-2">
+        <Crown className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold">
+          ILWIR Pro Membership
+        </p>
+      </div>
+      <p className="mt-2 text-sm font-semibold text-pearl">{upsell.headline}</p>
+      <p className="mt-1 text-xs text-mist">{upsell.subline}</p>
+      <button
+        type="button"
+        onClick={onExplore}
+        className="mt-3 inline-flex items-center justify-center rounded-full border border-gold/40 bg-gold/15 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-gold transition hover:bg-gold/25"
+      >
+        Unlock Pro
+      </button>
+    </div>
   );
 }

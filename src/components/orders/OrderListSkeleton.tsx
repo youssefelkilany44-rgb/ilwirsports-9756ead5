@@ -34,6 +34,10 @@ export function OrderListSkeleton() {
     <div
       className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]"
       data-order-list-skeleton
+      data-testid="orders-loading"
+      role="status"
+      aria-busy="true"
+      aria-label="Loading orders"
     >
       <div className="relative h-8 w-40 overflow-hidden rounded-full bg-muted/60">
         <Shimmer />

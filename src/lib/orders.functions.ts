@@ -853,7 +853,7 @@ export const getMyOrders = createServerFn({ method: "GET" })
         // whose order had shipped could not see that anywhere in the app — the
         // list rendered "SHIPPED" and nothing else. The parcel details live in
         // columns this query has to actually ask for.
-        "id, status, total_cents, currency, created_at, tracking_number, order_items(id, quantity, product_title, variant_label, unit_price_cents)",
+        "id, status, total_cents, member_discount_cents, currency, created_at, tracking_number, order_items(id, quantity, product_title, variant_label, unit_price_cents)",
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false });

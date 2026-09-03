@@ -1,7 +1,9 @@
 # Tasks: Connected Competition Platform
 
-Implements `spec.md` via `plan.md`. Paths are relative to the repo root
-`D:\app\ilwirsports2\_codex_work\workspace-move-recovery`.
+Implements `spec.md` via `plan.md`. Paths are relative to the repository root.
+
+**Downstream Operating Contract**: UNDERSTAND → TRACE → PLAN → IMPLEMENT → TEST → DIAGNOSE → REPAIR → VERIFY → AUDIT.  
+All tasks must enforce verified paths, exact dependencies, strict invariants, and failure-mode warnings naming incorrect paths a cheaper model would choose.
 
 **Baseline**: `67b6e5aa5` on `main` — 4,672 unit tests passing, TypeScript clean, build
 clean. Tests are included because Constitution Principle IV requires evidence and three

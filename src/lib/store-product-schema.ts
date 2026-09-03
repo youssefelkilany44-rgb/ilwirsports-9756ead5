@@ -11,13 +11,23 @@
  */
 import { z } from "zod";
 
+export const ALLOWED_STORE_CURRENCIES = ["MYR", "SGD", "USD"] as const;
+export type AllowedStoreCurrency = (typeof ALLOWED_STORE_CURRENCIES)[number];
+
 export const productSchema = z.object({
   id: z.string().uuid().optional(),
   title: z.string().min(1).max(200),
   slug: z.string().min(1).max(120),
   description: z.string().max(5000).nullable().optional(),
   price_cents: z.number().int().min(0),
-  currency: z.string().length(3).default("MYR"),
+  currency: z
+    .string()
+    .transform((s) => s.trim().toUpperCase())
+    .refine(
+      (c): c is AllowedStoreCurrency => (ALLOWED_STORE_CURRENCIES as readonly string[]).includes(c),
+      { message: `Invalid currency. Allowed currencies: ${ALLOWED_STORE_CURRENCIES.join(", ")}` },
+    )
+    .default("MYR"),
   is_active: z.boolean().optional(),
   product_kind: z.enum(["physical", "power_up"]).optional(),
   validation_intent: z.enum(["edit", "publish"]).optional(),

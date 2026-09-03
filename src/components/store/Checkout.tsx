@@ -22,6 +22,7 @@ import {
   ShoppingBag,
   Zap,
   Mail,
+  RefreshCw,
 } from "lucide-react";
 
 import { getCart } from "@/lib/cart.functions";
@@ -224,11 +225,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     queryKey: cartKey,
     enabled: source === "preview" || !!user,
     queryFn: async (): Promise<any> => {
-      try {
-        return ((source === "live" ? await fetchLive() : await fetchPreview()) ?? {}) as any;
-      } catch {
-        return {};
-      }
+      return ((source === "live" ? await fetchLive() : await fetchPreview()) ?? {}) as any;
     },
   });
 
@@ -412,12 +409,52 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     });
   }, [cart, total]);
 
-  if (cartQuery.isLoading) {
-    return <div className="p-8 text-center text-mist">{t("checkout.loading")}</div>;
+  if (source === "live" && !user) {
+    return (
+      <div data-testid="checkout-restricted" className="mx-auto max-w-md p-8 text-center">
+        <p className="font-display text-base font-bold text-pearl">{t("cart.signIn")}</p>
+        <p className="mt-2 text-xs text-mist">Sign in to complete checkout with your account.</p>
+        <Link
+          to="/login"
+          search={{ redirect: "/checkout" }}
+          className="mt-4 inline-block rounded-full border border-gold/40 bg-gold/10 px-5 py-2 text-xs font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
+        >
+          {t("common.signIn")}
+        </Link>
+      </div>
+    );
   }
+
+  if (cartQuery.isLoading) {
+    return (
+      <div data-testid="checkout-loading" className="p-8 text-center text-mist">
+        {t("checkout.loading")}
+      </div>
+    );
+  }
+
+  if (cartQuery.isError) {
+    return (
+      <div role="alert" data-testid="checkout-failed" className="mx-auto max-w-md p-8 text-center">
+        <p className="font-display text-base font-bold text-pearl">Couldn't load checkout</p>
+        <p className="mt-2 text-xs text-mist">
+          {(cartQuery.error as Error)?.message || "We couldn't load your checkout details. Please try again."}
+        </p>
+        <button
+          type="button"
+          onClick={() => cartQuery.refetch()}
+          className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-gold hover:bg-gold/20"
+        >
+          <RefreshCw className="mr-2 h-4 w-4" />
+          {t("common.tryAgain")}
+        </button>
+      </div>
+    );
+  }
+
   if (!cart || cart.items.length === 0) {
     return (
-      <div className="p-8 text-center">
+      <div data-testid="checkout-empty" className="p-8 text-center">
         <p className="text-mist">{t("checkout.empty")}</p>
         <Link
           to={source === "preview" ? "/admin/store/preview" : "/store"}
@@ -430,7 +467,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   }
 
   return (
-    <div className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+    <div data-testid="checkout-success" className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
       <div className="mb-1">
         <BackButton fallbackTo={source === "preview" ? "/admin/store/preview" : "/cart"} />
       </div>
@@ -990,38 +1027,44 @@ function RealPaymentStep({
             listed only the member rows, so a first-time buyer saw a reduced
             total with nothing explaining where the reduction came from — and no
             confirmation that the welcome discount had actually been granted. */}
-        {(order.member_discount_cents ?? 0) > 0 ||
-        (order.member_shipping_discount_cents ?? 0) > 0 ||
-        (order.signup_discount_cents ?? 0) > 0 ||
-        (order.bundle_discount_cents ?? 0) > 0 ? (
-          <div className="mt-3 space-y-1 border-t border-border pt-3">
-            {(order.signup_discount_cents ?? 0) > 0 && (
-              <Row
-                label={t("checkout.signupDiscount", {
-                  percent: order.signup_discount_pct ?? 0,
-                })}
-                value={`- ${fmt(order.signup_discount_cents, order.currency)}`}
-              />
-            )}
-            {(order.bundle_discount_cents ?? 0) > 0 && (
-              <Row
-                label={t("checkout.bundleDiscount")}
-                value={`- ${fmt(order.bundle_discount_cents, order.currency)}`}
-              />
-            )}
-            {(order.member_discount_cents ?? 0) > 0 && (
-              <Row
-                label={t("checkout.memberDiscount", {
-                  percent: order.member_discount_pct ?? 0,
-                })}
-                value={`- ${fmt(order.member_discount_cents, order.currency)}`}
-              />
-            )}
-            {(order.member_shipping_discount_cents ?? 0) > 0 && (
-              <Row label={t("checkout.freeShipping")} value={t("cart.free")} />
-            )}
-          </div>
-        ) : null}
+        {(() => {
+          const hasMember = (order.member_discount_cents ?? 0) > 0;
+          const hasSignup = (order.signup_discount_cents ?? 0) > 0;
+          const hasBundle = (order.bundle_discount_cents ?? 0) > 0;
+          const hasShipDiscount = (order.member_shipping_discount_cents ?? 0) > 0;
+          if (!hasMember && !hasSignup && !hasBundle && !hasShipDiscount) return null;
+
+          const memberBeats = (order.member_discount_cents ?? 0) >= (order.signup_discount_cents ?? 0);
+          return (
+            <div className="mt-3 space-y-1 border-t border-border pt-3">
+              {hasBundle && (
+                <Row
+                  label={t("checkout.bundleDiscount")}
+                  value={`- ${fmt(order.bundle_discount_cents, order.currency)}`}
+                />
+              )}
+              {hasMember && memberBeats && (
+                <Row
+                  label={t("checkout.memberDiscount", {
+                    percent: order.member_discount_pct ?? 0,
+                  })}
+                  value={`- ${fmt(order.member_discount_cents, order.currency)}`}
+                />
+              )}
+              {hasSignup && !memberBeats && (
+                <Row
+                  label={t("checkout.signupDiscount", {
+                    percent: order.signup_discount_pct ?? 0,
+                  })}
+                  value={`- ${fmt(order.signup_discount_cents, order.currency)}`}
+                />
+              )}
+              {hasShipDiscount && (
+                <Row label={t("checkout.freeShipping")} value={t("cart.free")} />
+              )}
+            </div>
+          );
+        })()}
         <p className="mt-1 text-2xl font-bold text-pearl">
           {fmt(order.total_cents, order.currency)}
         </p>

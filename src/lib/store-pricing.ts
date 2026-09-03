@@ -7,7 +7,8 @@
  * Keep in sync with the trigger:
  *   elite → 10%, pro → 5%, plus/free → 0
  */
-import type { MembershipTier } from "@/lib/membership-perks";
+import { type MembershipTier, MEMBERSHIP_PRICING, TIER_LABEL } from "@/lib/membership-perks";
+import { ALLOWED_STORE_CURRENCIES } from "@/lib/store-product-schema";
 
 export function memberDiscountPct(tier: MembershipTier): number {
   if (tier === "elite") return 10;
@@ -29,8 +30,9 @@ export function applyMemberPrice(priceCents: number, tier: MembershipTier): numb
 }
 
 export function formatPriceCents(cents: number, currency = "MYR"): string {
-  const cur = (currency || "MYR").toUpperCase();
-  return `${cur} ${(cents / 100).toFixed(2)}`;
+  const cur = (currency || "MYR").trim().toUpperCase();
+  const safeCur = (ALLOWED_STORE_CURRENCIES as readonly string[]).includes(cur) ? cur : "MYR";
+  return `${safeCur} ${(cents / 100).toFixed(2)}`;
 }
 
 export function eliteGetsFreeShipping(tier: MembershipTier): boolean {
@@ -162,3 +164,190 @@ export function computeStoreOrderTotals(input: StoreOrderTotalsInput): StoreOrde
     totalCents: productTotal + shippingCents,
   };
 }
+
+/**
+ * Spec 006 §9.2 / S-D01: Sequenced discounts for cart and checkout.
+ * Applies max(welcome, member) — never both, never stacking.
+ * Returns the winning discount and a single human-readable sentence.
+ */
+export type DiscountSequencingResult = {
+  winner: "member" | "welcome" | "none";
+  discountCents: number;
+  discountPct: number;
+  sentence: string;
+  memberCents: number;
+  welcomeCents: number;
+};
+
+export function sequenceStoreDiscounts({
+  subtotalCents,
+  welcomePct = 0,
+  tier = "free",
+  currency = "MYR",
+}: {
+  subtotalCents: number;
+  welcomePct?: number;
+  tier?: MembershipTier;
+  currency?: string;
+}): DiscountSequencingResult {
+  const subtotal = Math.max(0, subtotalCents || 0);
+  const memPct = memberDiscountPct(tier);
+  const memberCents = Math.round((subtotal * memPct) / 100);
+  const welcomeCents = Math.round((subtotal * Math.max(0, welcomePct || 0)) / 100);
+
+  if (memberCents <= 0 && welcomeCents <= 0) {
+    return {
+      winner: "none",
+      discountCents: 0,
+      discountPct: 0,
+      sentence: "",
+      memberCents: 0,
+      welcomeCents: 0,
+    };
+  }
+
+  // When member discount is equal to or beats welcome discount, member discount wins.
+  if (memberCents >= welcomeCents) {
+    const formatted = formatPriceCents(memberCents, currency);
+    return {
+      winner: "member",
+      discountCents: memberCents,
+      discountPct: memPct,
+      sentence: `${TIER_LABEL[tier]} member ${memPct}% discount applied (−${formatted})`,
+      memberCents,
+      welcomeCents,
+    };
+  }
+
+  const formatted = formatPriceCents(welcomeCents, currency);
+  return {
+    winner: "welcome",
+    discountCents: welcomeCents,
+    discountPct: welcomePct,
+    sentence: `First-purchase ${welcomePct}% welcome discount applied (−${formatted})`,
+    memberCents,
+    welcomeCents,
+  };
+}
+
+/**
+ * Spec 006 §9.2 / S-D03: Membership upsell on checkout.success.
+ * Computes what the member price would have been on this exact order total,
+ * and how many orders at this volume pay back the monthly membership fee.
+ * If the user is already a paying member (pro/elite), returns null (no upsell).
+ */
+export type MembershipUpsellCalculation = {
+  tier: "pro" | "elite";
+  orderTotalCents: number;
+  memberPriceCents: number;
+  savingCents: number;
+  ordersToRepay: number;
+  monthlyCostCents: number;
+  headline: string;
+  subline: string;
+};
+
+export function computeMembershipUpsell(
+  orderTotalCents: number,
+  currency = "MYR",
+  userTier: MembershipTier = "free",
+  targetTier: "pro" | "elite" = "pro",
+): MembershipUpsellCalculation | null {
+  // Existing paying members receive no upsell.
+  if (userTier === "pro" || userTier === "elite") {
+    return null;
+  }
+  if (orderTotalCents <= 0) {
+    return null;
+  }
+
+  const discountPct = memberDiscountPct(targetTier);
+  const savingCents = Math.round((orderTotalCents * discountPct) / 100);
+  const memberPriceCents = Math.max(0, orderTotalCents - savingCents);
+
+  const monthlyCostCents = (MEMBERSHIP_PRICING[targetTier]?.monthly ?? 29) * 100;
+  const ordersToRepay = savingCents > 0 ? Math.ceil(monthlyCostCents / savingCents) : 0;
+
+  const memberPriceFmt = formatPriceCents(memberPriceCents, currency);
+  const headline = `Your member price on this order would have been ${memberPriceFmt}.`;
+  const subline =
+    ordersToRepay > 0
+      ? `Membership pays for itself in ${ordersToRepay} ${ordersToRepay === 1 ? "order" : "orders"}.`
+      : `Unlock ${discountPct}% off every store purchase with ${TIER_LABEL[targetTier]}.`;
+
+  return {
+    tier: targetTier,
+    orderTotalCents,
+    memberPriceCents,
+    savingCents,
+    ordersToRepay,
+    monthlyCostCents,
+    headline,
+    subline,
+  };
+}
+
+/**
+ * Spec 006 §9.2 / S-D04: Cumulative savings for /orders.
+ * For members: calculates total saved across their orders.
+ * For non-members: calculates hypothetical "would have saved" as a Pro member.
+ * Zero-order accounts return null (negative control: no RM 0.00 figure).
+ */
+export type CumulativeOrderSavings = {
+  isMember: boolean;
+  totalSavedCents: number;
+  currency: string;
+  orderCount: number;
+  label: string;
+  formattedAmount: string;
+};
+
+export function computeCumulativeOrderSavings(
+  orders: Array<{
+    total_cents?: number | null;
+    member_discount_cents?: number | null;
+    currency?: string | null;
+  }>,
+  userTier: MembershipTier = "free",
+): CumulativeOrderSavings | null {
+  if (!orders || orders.length === 0) {
+    return null;
+  }
+
+  const isMember = userTier === "pro" || userTier === "elite";
+  const currency = orders[0]?.currency ?? "MYR";
+
+  if (isMember) {
+    const totalSavedCents = orders.reduce(
+      (sum, o) => sum + Math.max(0, o.member_discount_cents ?? 0),
+      0,
+    );
+    const formatted = formatPriceCents(totalSavedCents, currency);
+    return {
+      isMember: true,
+      totalSavedCents,
+      currency,
+      orderCount: orders.length,
+      label: `You have saved ${formatted} with your ${TIER_LABEL[userTier]} membership`,
+      formattedAmount: formatted,
+    };
+  }
+
+  // Non-member: hypothetical "would have saved" as Pro member (5%)
+  const discountPct = memberDiscountPct("pro");
+  const hypotheticalSavedCents = orders.reduce((sum, o) => {
+    const total = Math.max(0, o.total_cents ?? 0);
+    return sum + Math.round((total * discountPct) / 100);
+  }, 0);
+  const formatted = formatPriceCents(hypotheticalSavedCents, currency);
+
+  return {
+    isMember: false,
+    totalSavedCents: hypotheticalSavedCents,
+    currency,
+    orderCount: orders.length,
+    label: `You would have saved ${formatted} as a Pro member`,
+    formattedAmount: formatted,
+  };
+}
+
