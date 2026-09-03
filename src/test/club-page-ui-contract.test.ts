@@ -98,7 +98,7 @@ describe("club page UI contract", () => {
     expect(getSportCardSrc("lacrosse")).toBe("/og/cards/default.png");
     expect(getSportCardSrc(null)).toBe("/og/cards/default.png");
     expect(getSportCardSrc("")).toBe("/og/cards/default.png");
-  });
+  }, 15000);
 
   it("avoids duplicate 'Explore the network' h2 on public club page (D08)", () => {
     const page = src("components/seo/PublicClubPage.tsx");

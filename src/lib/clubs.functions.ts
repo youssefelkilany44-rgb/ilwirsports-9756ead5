@@ -759,6 +759,19 @@ export const postAnnouncement = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+
+    // T002: Authorize from the server boundary — only club owner or admin can post announcements
+    const { data: memberRecord } = await supabaseAdmin
+      .from("club_members")
+      .select("role")
+      .eq("club_id", data.clubId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    const role = (memberRecord as any)?.role;
+    if (role !== "owner" && role !== "admin") {
+      throw new Error("Only club captains and vice-captains can post announcements.");
+    }
+
     const { data: inserted, error } = await supabase
       .from("club_announcements")
       .insert({
@@ -772,6 +785,24 @@ export const postAnnouncement = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     const announcementId = (inserted as any)?.id as string | undefined;
+
+    // T002: Write audit row to admin_audit_log
+    try {
+      const { recordAdminAudit } = await import("@/lib/admin-audit.server");
+      await recordAdminAudit({
+        actorId: userId,
+        action: "club.announcement_created",
+        resourceType: "club_announcements",
+        resourceId: announcementId,
+        metadata: {
+          clubId: data.clubId,
+          title: data.title,
+          pinned: !!data.pinned,
+        },
+      });
+    } catch (auditErr) {
+      console.warn("[postAnnouncement] audit log failed", auditErr);
+    }
 
     // Notify all club members (except the author) via the full pipeline.
     try {

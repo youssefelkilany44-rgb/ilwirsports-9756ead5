@@ -11,6 +11,7 @@ describe("US4 — Club empty states & actionable creation links", () => {
 
   const KNOWN_ROUTES = [
     `/clubs/${CLUB_ID}/manage`,
+    `/clubs/${CLUB_ID}/announcements/new`,
     // T132: the team wizard route ships with the wizard package (BLOCKED on
     // M4); updated in the same change as emptyAction so they cannot drift.
     `/clubs/${CLUB_ID}/teams/new`,

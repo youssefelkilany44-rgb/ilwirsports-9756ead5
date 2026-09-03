@@ -7,12 +7,12 @@ file and its negative control.
 
 ## Phase 1: Verified defects — fix these first (P1)
 
-- [ ] T001 [P] [US5] Fix the announcement call to action in `src/lib/club-sections.ts:165`, which currently returns `to: /clubs/$clubId/manage` for the label "Post an announcement". It must open a composer (FR-002, SC-003). **Control:** a test asserting no `emptyAction` target is a settings route when its label names a create action
-- [ ] T002 [US5] Build the club announcement composer route at `src/routes/clubs_.$clubId.announcements.new.tsx`, authorised to club admins, writing an audit row (FR-003). **Control:** a non-admin member is refused, proven from the denied side
-- [ ] T003 [P] [US6] Change the club fee-plan currency default from `SGD` to `MYR` at `src/routes/clubs_.$clubId.manage.tsx:73` (FR-012, SC-006). **Control:** a test asserting no club pricing surface emits a non-MYR currency by default
-- [ ] T004 [P] [US3] Add a single-action return to club home on every club tab and child route in `src/routes/clubs.$clubId.tsx` and `src/routes/clubs_.$clubId.manage.tsx` (FR-001, SC-002). **Control:** an automated check walking every club route and asserting a back affordance is present and reachable by keyboard
-- [ ] T005 [P] [US6] Fix Golden Week legibility in `src/components/sessions/GoldenWeekTeaser.tsx:69` — `text-[10.5px] text-mist` sits below the app minimum size over a three-stop gradient. Measure computed contrast against the **actual gradient stop behind the text**, not a flat assumption. **Control:** `contrast-wcag-aa.test.ts` must fail if the old values are restored (FR-014, FR-015, SC-007)
-- [ ] T006 [US6] Replace "No description provided." on the club About tab with the club identity plus the ILWIR five pillars, clearly presented as ILWIR's shared standard and never as club-authored text, in `src/routes/clubs.$clubId.tsx` (FR-011). **Control:** a test asserting no generated sentence is attributed to the club
+- [x] T001 [P] [US5] Fix the announcement call to action in `src/lib/club-sections.ts:165`, which currently returns `to: /clubs/$clubId/manage` for the label "Post an announcement". It must open a composer (FR-002, SC-003). **Control:** a test asserting no `emptyAction` target is a settings route when its label names a create action
+- [x] T002 [US5] Build the club announcement composer route at `src/routes/clubs_.$clubId.announcements.new.tsx`, authorised to club admins, writing an audit row (FR-003). **Control:** a non-admin member is refused, proven from the denied side
+- [x] T003 [P] [US6] Change the club fee-plan currency default from `SGD` to `MYR` at `src/routes/clubs_.$clubId.manage.tsx:73` (FR-012, SC-006). **Control:** a test asserting no club pricing surface emits a non-MYR currency by default
+- [x] T004 [P] [US3] Add a single-action return to club home on every club tab and child route in `src/routes/clubs.$clubId.tsx` and `src/routes/clubs_.$clubId.manage.tsx` (FR-001, SC-002). **Control:** an automated check walking every club route and asserting a back affordance is present and reachable by keyboard
+- [x] T005 [P] [US6] Fix Golden Week legibility in `src/components/sessions/GoldenWeekTeaser.tsx:69` — `text-[10.5px] text-mist` sits below the app minimum size over a three-stop gradient. Measure computed contrast against the **actual gradient stop behind the text**, not a flat assumption. **Control:** `contrast-wcag-aa.test.ts` must fail if the old values are restored (FR-014, FR-015, SC-007)
+- [x] T006 [US6] Replace "No description provided." on the club About tab with the club identity plus the ILWIR five pillars, clearly presented as ILWIR's shared standard and never as club-authored text, in `src/routes/clubs.$clubId.tsx` (FR-011). **Control:** a test asserting no generated sentence is attributed to the club
 
 ## Phase 2: Club as competitor — the missing half (P1)
 
@@ -30,9 +30,9 @@ file and its negative control.
 
 ## Phase 4: Information architecture (P2)
 
-- [ ] T013 [US1] Reorder the club page so participation precedes administration (FR-004) (SC-001), **Control:** a test asserting no organiser control precedes the first participation control in document order, extending the action-tier grouping already built in `src/components/clubs/ClubActionTiersView.tsx`
-- [ ] T014 [P] [US1] Add a one-line purpose statement to each manage-console tab in `src/routes/clubs_.$clubId.manage.tsx` (FR-013). **Control:** a test asserting all four tabs carry a purpose line, failing if any is blank
-- [ ] T015 [US1] Walk the whole club journey as a first-time member at 375px and record it in `specs/008-club-competition-journey/evidence/first-time-member.md`, with URL, SHA, viewport, action, expected, actual, DOM assertion per step (SC-001). **Control:** the walk must record at least one deliberate break (bad club slug, signed out) proving the journey can fail visibly. If `/version.json` still reports `build: "unknown"`, the record states the SHA is UNKNOWN rather than naming one
+- [x] T013 [US1] Reorder the club page so participation precedes administration (FR-004) (SC-001), **Control:** a test asserting no organiser control precedes the first participation control in document order, extending the action-tier grouping already built in `src/components/clubs/ClubActionTiersView.tsx`
+- [x] T014 [P] [US1] Add a one-line purpose statement to each manage-console tab in `src/routes/clubs_.$clubId.manage.tsx` (FR-013). **Control:** a test asserting all four tabs carry a purpose line, failing if any is blank
+- [x] T015 [US1] Walk the whole club journey as a first-time member at 375px and record it in `specs/008-club-competition-journey/evidence/first-time-member.md`, with URL, SHA, viewport, action, expected, actual, DOM assertion per step (SC-001). **Control:** the walk must record at least one deliberate break (bad club slug, signed out) proving the journey can fail visibly. If `/version.json` still reports `build: "unknown"`, the record states the SHA is UNKNOWN rather than naming one
 
 ## Dependencies
 

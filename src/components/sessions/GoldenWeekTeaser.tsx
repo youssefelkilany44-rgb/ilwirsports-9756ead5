@@ -66,7 +66,7 @@ export function GoldenWeekTeaser({
               >
                 {t("sessions.golden.title")}
               </h2>
-              <p className="mt-0.5 truncate text-[10.5px] text-mist">
+              <p className="mt-0.5 truncate text-[12px] font-medium text-pearl/90">
                 {t("sessions.golden.subtitle")}
               </p>
             </div>
@@ -99,7 +99,7 @@ export function GoldenWeekTeaser({
                   <span className="line-clamp-2 text-[12.5px] font-semibold leading-snug text-pearl">
                     {s.title || s.sport_name || t("sessions.golden.fallbackSession")}
                   </span>
-                  <span className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] text-mist">
+                  <span className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-medium text-pearl/90">
                     {t("sessions.golden.open")} <ArrowRight className="h-3 w-3" aria-hidden />
                   </span>
                 </Link>

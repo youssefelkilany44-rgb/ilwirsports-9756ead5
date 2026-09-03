@@ -32,7 +32,7 @@ import { ClubFeeJoinSheet } from "@/components/clubs/ClubFeeJoinSheet";
 import { mergeSponsors, sponsorTierLabel, sponsorTierPillClass } from "@/lib/sponsor-tier";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Shimmer } from "@/components/ui/Shimmer";
-import { Users, Calendar, Megaphone } from "lucide-react";
+import { Users, Calendar, Megaphone, ArrowLeft } from "lucide-react";
 
 import {
   getClubDetail,
@@ -155,7 +155,7 @@ function legacyAuthority(meRole: string | null): Authority {
   return "visitor";
 }
 
-function ClubDetailPage() {
+export function ClubDetailPage() {
   const { clubId } = Route.useParams();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -683,6 +683,19 @@ function ClubDetailPage() {
         tabIndex={0}
         className="mt-5 px-5 space-y-6"
       >
+        {/* T004: Single-action return to club home from non-Overview tabs */}
+        {tab !== "Overview" && (
+          <button
+            type="button"
+            onClick={() => setTab("Overview")}
+            aria-label="Back to club overview"
+            className="group inline-flex items-center gap-1.5 rounded-xl border border-border/80 bg-card/60 px-3 py-1.5 text-xs font-semibold text-pearl hover:border-gold/50 hover:bg-card hover:text-gold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 transition group-hover:-translate-x-0.5" />
+            Back to club overview
+          </button>
+        )}
+
         {/* Overview Tab: Community dashboard (FR-008) or Directory overview */}
         {tab === "Overview" && (
           <>
@@ -791,11 +804,73 @@ function ClubDetailPage() {
         {tab === "Announcements" && slots.map((slot) => renderSection(slot, "announcements"))}
 
         {tab === "About" && (
-          <div className="space-y-4 text-sm text-mist leading-relaxed">
+          <div className="space-y-6 text-sm leading-relaxed">
             {c.description ? (
-              <p>{c.description}</p>
+              <p className="text-pearl/90">{c.description}</p>
             ) : (
-              <p className="italic text-mist">No description provided.</p>
+              <div className="space-y-6">
+                {/* Club Identity */}
+                <div className="rounded-2xl border border-border/70 bg-card/60 p-4 space-y-1.5">
+                  <h3 className="text-xs font-bold uppercase tracking-[0.2em] text-gold">
+                    {c.name}
+                  </h3>
+                  <p className="text-xs text-mist">
+                    Sports community organized on ILWIR{c.region ? ` in ${c.region}` : ""}.
+                  </p>
+                </div>
+
+                {/* ILWIR Community Charter: Five Pillars */}
+                <div className="rounded-2xl border border-gold/30 bg-gold/5 p-5 space-y-4">
+                  <div className="border-b border-gold/20 pb-3">
+                    <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-gold">
+                      ILWIR Community Standard
+                    </span>
+                    <h4 className="mt-1 font-display text-base font-bold text-pearl">
+                      The Five Pillars of ILWIR
+                    </h4>
+                    <p className="mt-1 text-xs text-mist">
+                      Every club on the platform adheres to our shared ethical and competitive charter:
+                    </p>
+                  </div>
+
+                  <ul className="space-y-3 text-xs">
+                    <li className="flex items-start gap-2.5">
+                      <span className="shrink-0 font-bold uppercase tracking-wider text-gold">1. Iman</span>
+                      <span className="text-pearl/90">
+                        <strong className="text-pearl">Faith &amp; Integrity</strong> — Absolute honesty, respect for truth, and fair play in victory or defeat.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="shrink-0 font-bold uppercase tracking-wider text-gold">2. Leadership</span>
+                      <span className="text-pearl/90">
+                        <strong className="text-pearl">Exemplary Conduct</strong> — Inspiring teammates, uplifting peers, and leading by personal discipline.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="shrink-0 font-bold uppercase tracking-wider text-gold">3. Workrate</span>
+                      <span className="text-pearl/90">
+                        <strong className="text-pearl">Relentless Effort</strong> — Sincere effort on every play, physical preparation, and active persistence.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="shrink-0 font-bold uppercase tracking-wider text-gold">4. Ikhlas</span>
+                      <span className="text-pearl/90">
+                        <strong className="text-pearl">Sincerity &amp; Humility</strong> — Competing with pure intention, sportsmanship, and mutual elevation over ego.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="shrink-0 font-bold uppercase tracking-wider text-gold">5. Respect</span>
+                      <span className="text-pearl/90">
+                        <strong className="text-pearl">Universal Dignity</strong> — Honouring opponents, officials, venues, and every member of our community.
+                      </span>
+                    </li>
+                  </ul>
+
+                  <p className="border-t border-gold/15 pt-3 text-[11px] text-mist italic">
+                    Platform standard published by ILWIR. Custom manifesto pending from club leadership.
+                  </p>
+                </div>
+              </div>
             )}
           </div>
         )}

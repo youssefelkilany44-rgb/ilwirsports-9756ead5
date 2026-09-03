@@ -66,16 +66,16 @@ type PlanDraft = {
   active: boolean;
 };
 
-const EMPTY: PlanDraft = {
+export const EMPTY: PlanDraft = {
   name: "",
   description: "",
   feeCents: 0,
-  currency: "SGD",
+  currency: "MYR",
   period: "monthly",
   active: true,
 };
 
-function ManageClubPage() {
+export function ManageClubPage() {
   const { clubId } = Route.useParams();
   const qc = useQueryClient();
   const getDetail = useServerFn(getClubDetail);
@@ -167,6 +167,9 @@ function ManageClubPage() {
     enabled: !!isAdmin && !!clubUuid,
   });
 
+  const { tier } = useMembership();
+  const isFreeTier = tier === "free";
+
   if (detail.isLoading) {
     return (
       <div className="grid min-h-screen place-items-center text-mist">
@@ -192,8 +195,6 @@ function ManageClubPage() {
   const pendingCount = (memsQ.data?.memberships ?? []).filter(
     (m: any) => m.status === "pending_payment",
   ).length;
-  const { tier } = useMembership();
-  const isFreeTier = tier === "free";
 
   async function savePlan() {
     if (!draft) return;
@@ -363,6 +364,9 @@ function ManageClubPage() {
 
         {/* MEMBERS TAB (roster & roles + fee plans + paid memberships) */}
         <TabsContent value="members" className="mt-5 space-y-8">
+          <p className="text-xs text-mist leading-relaxed">
+            Manage your club roster, assign leadership roles, and configure membership fee tiers.
+          </p>
           <section>
             <h2 className="mb-3 font-display text-base font-bold text-pearl">Roster &amp; roles</h2>
             {(detail.data?.members ?? []).length === 0 ? (
@@ -503,12 +507,18 @@ function ManageClubPage() {
         </TabsContent>
 
         {/* EARNINGS TAB */}
-        <TabsContent value="earnings" className="mt-5">
+        <TabsContent value="earnings" className="mt-5 space-y-4">
+          <p className="text-xs text-mist leading-relaxed">
+            Track membership revenue, active subscriptions, and platform payout distributions.
+          </p>
           <EarningsTab />
         </TabsContent>
 
         {/* CREATE COMPETITION TAB */}
         <TabsContent value="compete" className="mt-5 space-y-3">
+          <p className="text-xs text-mist leading-relaxed">
+            Spin up tournaments, launch ongoing league seasons, and organize club competition.
+          </p>
           <p className="text-[12px] text-mist">
             Spin up a tournament or league for <span className="text-pearl">{club.name}</span>.
             Members will see it on the club page.
@@ -549,6 +559,9 @@ function ManageClubPage() {
 
         {/* SETTINGS TAB */}
         <TabsContent value="settings" className="mt-5 space-y-3">
+          <p className="text-xs text-mist leading-relaxed">
+            Configure club admission rules, view profile identifiers, and manage ownership settings.
+          </p>
           <div className="rounded-2xl border border-border bg-card p-4">
             <div className="mb-3 flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-mist">
               <Shield className="h-3 w-3" /> Club profile
