@@ -32,7 +32,7 @@ filling it, and the published reasons for that are content-side.
 | `sitemap-clubs.xml` | 105 | **56** on a sampled club hub — thin |
 | `sitemap-venues.xml` | 80 | not sampled, expected thin |
 | `sitemap-blog.xml` | 17 | `/blog` index renders **52 words** server-side |
-| `sitemap-articles.xml` | **0** | a valid but **empty** urlset |
+| `sitemap-articles.xml` | **0** | a valid but **empty** urlset — the `articles` table itself holds **2 rows, both `draft`** (measured 2026-09-03), so the generator has produced work that never published |
 | `sitemap-pages.xml` | 28 | |
 
 **343 indexable URLs. Roughly 113 carry real content. Roughly 185 are thin.**
@@ -45,7 +45,7 @@ pages. Recommended baselines cluster at **15-30 original, substantial articles**
 page, a Privacy Policy, clear navigation, and one coherent niche.
 
 ILWIR has the niche, the pages and the policies. What it does not have is **enough substance
-per URL**, and its `articles` table has **zero rows** — a gap `OWNER_REQUEST_LEDGER` row H1
+per URL**, and its `articles` table holds **two drafts and nothing published** — a gap `OWNER_REQUEST_LEDGER` row H1
 has recorded as `TODO` since 2026-08-28.
 
 ### 1.2 The second gap: personalized ads need a certified CMP
@@ -98,7 +98,7 @@ never renders as an empty grey box.
 
 ### Content — the actual blocker
 
-- **FR-005** Publish at least **20 original, substantial articles** that demonstrate first-hand expertise, are specific to Malaysian grassroots sport, and are not restatements of widely available material. The `articles` table currently holds zero rows.
+- **FR-005** Publish at least **20 original, substantial articles** that demonstrate first-hand expertise, are specific to Malaysian grassroots sport, and are not restatements of widely available material. The `articles` table currently holds **two rows, both `draft`** — the generator works; publishing is what does not.
 - **FR-006** Every indexable URL either carries substantial original content or is **removed from the sitemap and marked `noindex`**. A thin page that stays indexed counts against the whole domain.
 - **FR-007** The 105 club hub pages and 80 venue pages are brought above the substance threshold with factual, generated-from-real-data summaries, or de-indexed. **Nothing is fabricated** — a club with no real data gets de-indexed, never invented prose.
 - **FR-008** The `/blog` index renders its post list server-side. It currently renders 52 words to a crawler.
