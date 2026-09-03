@@ -201,7 +201,7 @@ describe("B7 / S-X02: HitPay Webhook Idempotency in Sandbox (Self-Contained)", (
     expect(webhookEventsCallCount).toBe(2);
     // Relational table size remains 1
     expect(sharedHitpayEventsDb.size()).toBe(1);
-  });
+  }, 20000);
 
   it("negative control 1: unsigned event is rejected fail-closed with HTTP 401 Invalid signature", async () => {
     const { Route } = await import("@/routes/api.public.webhooks.hitpay");

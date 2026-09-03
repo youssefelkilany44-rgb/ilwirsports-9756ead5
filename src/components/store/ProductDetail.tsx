@@ -481,19 +481,21 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     return (
       <div
         role="alert"
-        data-testid="pdp-error"
+        data-testid="pdp-failed"
         className="mx-auto max-w-md px-5 py-20 text-center"
       >
-        <p className="font-display text-lg font-bold text-pearl">{t("store.loadError")}</p>
-        <p className="mt-2 text-xs text-mist">{(error as Error)?.message ?? t("store.loadErrorBody")}</p>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] text-onyx shadow-md transition hover:opacity-95 disabled:opacity-60"
-        >
-          {isFetching ? t("common.retrying") : t("common.retry")}
-        </button>
+        <div data-testid="pdp-error">
+          <p className="font-display text-lg font-bold text-pearl">{t("store.loadError")}</p>
+          <p className="mt-2 text-xs text-mist">{(error as Error)?.message ?? t("store.loadErrorBody")}</p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="mt-5 inline-flex items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] text-onyx shadow-md transition hover:opacity-95 disabled:opacity-60"
+          >
+            {isFetching ? t("common.retrying") : t("common.retry")}
+          </button>
+        </div>
       </div>
     );
   }
@@ -735,7 +737,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       };
 
   return (
-    <div className="relative min-h-screen bg-onyx pb-[calc(var(--action-bar-offset)+5.5rem)] text-pearl md:pb-32">
+    <div
+      data-testid="pdp-success"
+      className="relative min-h-screen bg-onyx pb-[calc(var(--action-bar-offset)+5.5rem)] text-pearl md:pb-32"
+    >
       {/* gold ambient — static, no animation */}
       <div
         aria-hidden

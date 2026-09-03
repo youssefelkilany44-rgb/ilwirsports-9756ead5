@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { LifeBuoy, Truck, ExternalLink } from "lucide-react";
+import { LifeBuoy, Truck, ExternalLink, Crown } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
@@ -14,6 +14,8 @@ import { OrderTimeline } from "@/components/orders/OrderTimeline";
 import { StaffOrderChip } from "@/components/staff/StaffOrderChip";
 import { BackButton } from "@/components/navigation/BackButton";
 import { summariseShipment } from "@/lib/shipping-carriers";
+import { useMembership } from "@/hooks/use-membership";
+import { computeCumulativeOrderSavings } from "@/lib/store-pricing";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
@@ -37,7 +39,8 @@ const STATUS_COLOR: Record<string, string> = {
 function OrdersPage() {
   const fn = useServerFn(getMyOrders);
   const lapsed = useIsAuthLapsed();
-  const { data, isLoading } = useQuery({
+  const { tier } = useMembership();
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["my-orders"],
     queryFn: withAuthFallbackArray<any>(() => fn() as any),
     // If the user's session has lapsed, don't fire the query — we'll redirect
@@ -55,7 +58,7 @@ function OrdersPage() {
           <BackButton fallbackTo="/profile" />
           <h1 className="font-display text-sm font-bold text-pearl">My orders</h1>
         </div>
-        <div className="p-5">
+        <div className="p-5" data-testid="orders-restricted">
           <AuthLapseEmpty />
         </div>
       </div>
@@ -63,10 +66,43 @@ function OrdersPage() {
   }
 
   if (isLoading) return <OrderListSkeleton />;
+
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]">
+        <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
+          <BackButton fallbackTo="/profile" />
+          <h1 className="font-display text-sm font-bold text-pearl">My orders</h1>
+        </div>
+        <div
+          role="alert"
+          data-testid="orders-failed"
+          className="mx-auto max-w-md p-8 text-center"
+        >
+          <p className="font-display text-base font-bold text-pearl">Couldn't load your orders</p>
+          <p className="mt-2 text-xs text-mist">
+            {(error as Error)?.message || "We couldn't load your order history. Please check your connection and try again."}
+          </p>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-gold hover:bg-gold/20"
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const orders = (data ?? []) as any[];
+  const cumulativeSavings = orders.length > 0 ? computeCumulativeOrderSavings(orders, tier) : null;
 
   return (
-    <div className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]">
+    <div
+      data-testid={orders.length === 0 ? "orders-empty" : "orders-success"}
+      className="mx-auto max-w-2xl pb-[calc(var(--bottom-nav-h)+3rem)]"
+    >
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/profile" />
         <h1 className="font-display text-sm font-bold text-pearl">My orders</h1>
@@ -82,7 +118,23 @@ function OrdersPage() {
         {orders.length === 0 ? (
           <p className="mt-2 text-mist">You don't have any orders yet.</p>
         ) : (
-          <OrdersVirtualList orders={orders} />
+          <>
+            {cumulativeSavings && (
+              <div
+                data-testid="orders-cumulative-savings"
+                className="mb-4 flex items-center justify-between rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-xs text-amber-200"
+              >
+                <div className="flex items-center gap-2">
+                  <Crown className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
+                  <span>{cumulativeSavings.label}</span>
+                </div>
+                <span className="font-mono font-bold text-pearl tabular-nums">
+                  {cumulativeSavings.formattedAmount}
+                </span>
+              </div>
+            )}
+            <OrdersVirtualList orders={orders} />
+          </>
         )}
       </div>
     </div>
@@ -111,6 +163,7 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
   return (
     <div
       ref={parentRef}
+      role="region"
       className="relative mt-5"
       style={{ height: totalSize }}
       data-orders-virtual-list
@@ -164,7 +217,8 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
                         href={shipment.trackingUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ml-auto inline-flex items-center gap-1 rounded-full border border-emerald-glow/35 bg-emerald-glow/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow"
+                        aria-label={`Track shipment for order ${o.id.slice(0, 8)}`}
+                        className="ml-auto inline-flex items-center gap-1 rounded-full border border-emerald-glow/35 bg-emerald-glow/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                       >
                         Track
                         <ExternalLink className="h-3 w-3" />
@@ -180,7 +234,7 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
                       {it.quantity} × {it.product_title}
                       {it.variant_label ? ` · ${it.variant_label}` : ""}
                     </span>
-                    <span className="text-mist">{fmt(it.unit_price_cents * it.quantity)}</span>
+                    <span className="text-mist">{fmt(it.unit_price_cents * it.quantity, o.currency)}</span>
                   </li>
                 ))}
               </ul>

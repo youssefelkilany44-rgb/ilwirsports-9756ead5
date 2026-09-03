@@ -30,9 +30,15 @@ describe("productSchema", () => {
     expect(productSchema.safeParse({ ...base, price_cents: 0 }).success).toBe(true);
   });
 
-  it("enforces a 3-char currency code", () => {
+  it("enforces currency from allowlist and rejects invalid currencies like XXX or MRM", () => {
     expect(productSchema.safeParse({ ...base, currency: "RM" }).success).toBe(false);
     expect(productSchema.safeParse({ ...base, currency: "usd" }).success).toBe(true);
+    expect(productSchema.safeParse({ ...base, currency: "USD" }).success).toBe(true);
+    expect(productSchema.safeParse({ ...base, currency: "MYR" }).success).toBe(true);
+    expect(productSchema.safeParse({ ...base, currency: "SGD" }).success).toBe(true);
+    // Negative control: invalid currency codes must be rejected at write boundary
+    expect(productSchema.safeParse({ ...base, currency: "XXX" }).success).toBe(false);
+    expect(productSchema.safeParse({ ...base, currency: "MRM" }).success).toBe(false);
   });
 
   it("restricts product_kind and validation_intent to their enums", () => {
