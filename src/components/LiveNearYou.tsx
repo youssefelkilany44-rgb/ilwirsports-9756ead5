@@ -967,7 +967,7 @@ function GpsBadge({
       type="button"
       onClick={onClick}
       className={
-        "relative inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.2em] shrink-0 transition hover:brightness-110 " +
+        "relative inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.2em] shrink-0 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-1 focus-visible:ring-offset-background " +
         tone.ring
       }
       aria-label={`Location: ${tone.label}. Tap for diagnostics`}

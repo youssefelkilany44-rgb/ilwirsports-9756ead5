@@ -580,7 +580,7 @@ function LoginPage() {
           <button
             type="button"
             onClick={() => setTab(tab === "signin" ? "signup" : "signin")}
-            className="group inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.3em] text-mist transition-colors hover:text-gold"
+            className="group inline-flex min-h-[44px] items-center justify-center rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.3em] text-mist transition-colors hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
           >
             {tab === "signin" ? (
               <>
@@ -598,8 +598,11 @@ function LoginPage() {
         {(["signin", "signup"] as Tab[]).map((t) => (
           <button
             key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className="relative flex-1 rounded-full px-3 py-2 text-[11px] font-bold uppercase tracking-[0.25em] transition-colors"
+            className="relative flex-1 min-h-[44px] flex items-center justify-center rounded-full px-3 py-2 text-[11px] font-bold uppercase tracking-[0.25em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
           >
             {tab === t && (
               <motion.span
@@ -660,7 +663,7 @@ function LoginPage() {
               <div className="flex justify-end">
                 <Link
                   to="/forgot-password"
-                  className="text-[11px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-gold"
+                  className="inline-flex min-h-[44px] items-center rounded-md px-2 py-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-mist transition-colors hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                 >
                   Forgot password?
                 </Link>

@@ -1,0 +1,46 @@
+{
+  "route": "Clubs",
+  "viewport": "1280x800",
+  "dir": "ltr",
+  "overflowPx": 0,
+  "contrastViolations": [
+    {
+      "text": "back",
+      "fg": "rgba(0, 0, 0, 0)",
+      "ratio": 1,
+      "required": 3
+    },
+    {
+      "text": "Sign in",
+      "fg": "lab(1.98454 0 0)",
+      "ratio": 1.02,
+      "required": 4.5
+    },
+    {
+      "text": "Sign in",
+      "fg": "lab(1.98454 0 0)",
+      "ratio": 1.01,
+      "required": 4.5
+    }
+  ],
+  "contrastSampled": 12,
+  "tabStopsToContent": 1,
+  "keyboardDeadEnd": false,
+  "smallTapTargets": [
+    {
+      "label": "Forgot password?",
+      "w": 149,
+      "h": 17
+    },
+    {
+      "label": "Join ILWIR Sports",
+      "w": 180,
+      "h": 17
+    }
+  ],
+  "tapTargetSampled": 2,
+  "h1Count": 2,
+  "skippedHeadingLevels": [],
+  "emptyStateQuality": "content 203 chars",
+  "pass": false
+}

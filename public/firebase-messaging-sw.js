@@ -4,9 +4,20 @@ importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js");
 
 // Bump on every SW change so error reports are versioned end-to-end.
-const SW_VERSION = "fcm-sw@2026.06.11-2";
+const SW_VERSION = "fcm-sw@2026.06.11-3";
+const OFFLINE_CACHE = "ilwir-offline-v1";
+const OFFLINE_URL = "/offline.html";
 
-self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(OFFLINE_CACHE)
+      .then((cache) => cache.add(OFFLINE_URL))
+      .catch(() => {})
+  );
+  self.skipWaiting();
+});
+
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 // P0 (audit 9.2): surface SW runtime crashes to our error pipeline. Without
@@ -49,12 +60,28 @@ self.addEventListener("unhandledrejection", (event) => {
   });
 });
 
-// Catch fetch failures inside the SW (push payload/asset fetches mostly).
-// We don't intercept all navigations — only report when our own SW-initiated
-// fetches throw. The listener stays passive (no respondWith).
+// Intercept navigations for offline shell fallback; catch fetch failures for push assets.
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (!req || req.method !== "GET") return;
+
+  // Offline shell fallback: if navigation fails when offline, serve the precached offline shell.
+  if (req.mode === "navigate") {
+    event.respondWith(
+      fetch(req).catch(async () => {
+        const cache = await caches.open(OFFLINE_CACHE);
+        const cached = await cache.match(OFFLINE_URL);
+        return (
+          cached ||
+          new Response("Offline — ILWIR Sports", {
+            status: 503,
+            headers: { "content-type": "text/plain" },
+          })
+        );
+      })
+    );
+    return;
+  }
   // Only monitor pushes' icon/image/sound fetches and our own /api endpoints.
   const u = (() => {
     try {

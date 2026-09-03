@@ -125,3 +125,119 @@ git worktree add ../ilwir-006-admin    -b feat/006-store-admin
 Applying the season-close cron migration (blocked on pg_cron, pg_net and the vault secret);
 anything on the PHASE-A "what is NOT wrong" list; live payment; the marketplace backlog in
 `spec.md` §7.
+
+---
+
+# Plan extension — 2026-09-04 (covers §9 clarifications, FR-044..FR-056)
+
+Extends this plan; supersedes nothing above it. Phase 0 research is `research.md`.
+
+## 8. Technical context
+
+| | |
+|---|---|
+| Stack | TanStack Start + React 19 SSR, TanStack Router flat routes, TanStack Query, Vite 7, Nitro/Cloudflare, Tailwind, vitest, zod |
+| Data | Supabase Postgres; **RLS is the security boundary**, `SECURITY DEFINER` RPCs for sanctioned projections |
+| Payments | HitPay **sandbox only** + manual DuitNow. Live keys are not requested and not in scope |
+| Existing HitPay surface | `hitpay-mode.ts`, `hitpay-idempotency.server.ts`, `hitpay-replay.functions.ts`, `hitpay-simulator.functions.ts`. **No refund code exists** — grep for `refund` across `src/lib/hitpay*.ts` returns zero, and the files exist, so the zero is real |
+| Unknowns | **None remain.** R1–R5 in `research.md` resolve all of them |
+
+## 9. Constitution check
+
+| Principle | Bearing on this work | Gate |
+|---|---|---|
+| I — Git ≠ Live | Every §5 row and every new row names **in main** vs **live for customers**, and the SHA it was measured against | A row without a SHA is not evidence |
+| II — One pricing formula | FR-052 forbids the membership upsell computing its own number. Cart, checkout, success screen and order history all read the same helper | A second pricing calculation anywhere is a hard fail |
+| III — RLS + column grants | Refund is admin-only (FR-044) — enforced server-side, proven from the **denied side** with a non-admin session, not by hiding a button | A UI-only gate does not pass |
+| IV — Live evidence, not green tests | SC-014 requires **four independent assertions** per refund: stock, notification, provider reference, commission reversal | Collapsing them into one claim is the failure this principle exists to stop |
+| V — Fail closed, no fabrication | FR-053 (no unobtainable saving claimed), FR-056 (failed read ≠ empty). A refund without a provider reference is `UNVERIFIED`, never `refunded` (FR-047) | Rendering a broken read as "none yet" is a hard fail |
+| VI — Owner-gated actions | Live keys, real payouts and any production migration stay with the owner | An agent may not cross this line under any framing |
+
+**Post-design re-evaluation:** no violation requires justification. The rail adapter (R2) adds one
+indirection, which is the minimum that "future payment terminals" makes necessary, not speculative
+generality — three concrete rails exist or are named today.
+
+## 10. Design — the refund rail
+
+One server function, three adapters. Callers never learn which rail ran.
+
+```
+refundOrder({ orderId, amount?, idempotencyKey })
+        │
+        ├── resolve the order's payment rail from `payments`
+        ├── check the idempotency ledger — a repeat key RETURNS THE FIRST RESULT, moves no money
+        ├── dispatch ──► hitpay-online   (Refund API, sandbox)
+        │                manual-duitnow  (records the operator's bank action; a peer, not a hack)
+        │                hitpay-terminal (In-Person; not built, the seam exists)
+        ├── persist the provider reference on `payments`   ← without it: UNVERIFIED, never refunded
+        └── the four effects, each asserted independently:
+               restock · notify buyer · payment status · commission reversal
+```
+
+The existing `updatePaymentStatus` already performs restock, reversal, audit and alert correctly.
+**It is not rewritten.** `refundOrder` executes the money movement and then delegates to the
+existing effects, so the sophisticated behaviour already shipped is reused rather than duplicated.
+
+Reconciliation (FR-048) is a **read** that compares provider state to `payments` and *displays*
+drift. It never writes a correction — an auto-correcting reconciler silently papers over exactly
+the bug it exists to reveal.
+
+## 11. Design — discount sequencing
+
+| Surface | Renders | Forbidden |
+|---|---|---|
+| Cart, checkout | `max(welcome, member)` applied automatically, one sentence naming the winner and the saving | Any upgrade CTA. Any second discount line. Any stacking |
+| Order success | Member-price comparison computed from the real order total, plus payback framing | A number not produced by the pricing helper |
+| Order history | Cumulative saved / would-have-saved | A saving the customer could not have obtained |
+
+No migration. No new pricing logic — the helper already exists and already has tests
+(`member-checkout-discount.test.ts`, `cart-member-savings.test.ts`); this is a **presentation
+change plus a deletion** of the competing cart CTA.
+
+## 12. Design — the 25-route sweep and the 4,184-line route
+
+**Sweep:** reuse the 009 W0 instrument unchanged — A genuinely empty · B broken read · C a control
+that does not control · D demo presented as real. One row per route, each naming the deployed SHA
+it was measured against. Output alongside the existing 009 inventory so all 116 admin routes finally
+compare.
+
+**Decomposition:** `admin.store.products.tsx` is **4,184 lines** against an 800 ceiling.
+Method is strictly mechanical: extract components and hooks, change no behaviour, and require the
+existing tests to pass **before and after with no edits to the tests**. A test that had to change is
+evidence the decomposition changed behaviour, and the change is reverted rather than the test.
+
+## 13. Sequencing
+
+| Wave | Work | Depends on |
+|---|---|---|
+| W1 | Sandbox credentials present (presence only, never printed); `refundOrder` + adapter seam + idempotency ledger | — |
+| W2 | HitPay online adapter; the four independent assertions; duplicate-key control | W1 |
+| W3 | Reconciliation read + admin drift display | W2 |
+| W4 | Discount sequencing: cart deletion + success-screen upsell + history | — (parallel with W1–W3) |
+| W5 | 25-route A/B/C/D sweep against one frozen SHA | a deployed build |
+| W6 | `admin.store.products.tsx` decomposition | W5 (so the sweep measures the route as it ships today) |
+| W7 | Empty/loading/restricted/failed/success across every store surface | W5 |
+
+W5 is the only wave that **requires the owner to publish first**. Everything else proceeds now.
+
+## 14. Lane ownership
+
+| Lane | Owns | Never touches |
+|---|---|---|
+| **A1 customer** | `src/routes/cart.tsx`, `checkout*.tsx`, `orders.tsx`, `product.$slug.tsx`, `src/components/store/**` | `admin.*`, `src/lib/admin.functions.ts` |
+| **A2 admin/server** | `src/lib/admin.functions.ts`, `src/lib/refund/**`, `src/routes/admin.orders*.tsx`, `src/routes/admin.store.*` | `src/routes/cart.tsx`, `checkout*` |
+| **A3 verification** | `specs/006-*/evidence/**`, `scripts/**`, `src/test/**` | application source, except a test |
+
+Rules that do not bend: name every staged file — **never `git add -A`**; no push to `main`; no
+production migration or cron from a lane; no `reset`/`checkout`/`restore`/`clean`/`stash`/force-push;
+no secret value in Git, SQL, a log, a prompt or a screenshot.
+
+## 15. Risks
+
+| Risk | Mitigation |
+|---|---|
+| The refund adapter is written against a stub and proves nothing | R1 establishes the sandbox mirrors live including refunds. A stubbed client is explicitly rejected — same regression class as replacing a real Postgres with a JS `Map` |
+| Decomposition quietly changes behaviour | Tests must pass **unedited** before and after. An edited test is the tell |
+| The sweep is stamped against two different builds | One frozen SHA for all 25 rows, as 009 T037 already requires for its 91 |
+| "Refund worked" claimed from one assertion | SC-014 requires four, independently |
+| Sandbox key leaks into evidence | Presence checks only. Never echo a value; fail closed when absent |

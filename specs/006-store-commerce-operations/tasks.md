@@ -169,7 +169,7 @@ contained the leak. It removed `invalid_type` and left the document structurally
 intact. The redaction logic is correct against reality, not only against its own
 fixtures. The findings below concern how it is mounted, not what it detects.
 
-- [ ] S-C11a CRITICAL — Stop buffering the SSR stream (contradicts). `sanitizeSsrHtmlResponse` calls `await response.text()` on every `text/html` response. Production serves SSR with `Transfer-Encoding: chunked`, and the pre-existing `normalizeCatastrophicSsrResponse` deliberately returns early for `status < 500` precisely so a normal page is never buffered. As mounted, every page render is now fully buffered before the first byte reaches the client, removing streaming SSR and raising TTFB app-wide on Cloudflare Workers. Re-implement as a streaming `TransformStream`, or scope the buffering to error responses only.
+- [x] S-C11a **RESOLVED 2026-09-04 — the checkbox was stale, the code was already correct.** `src/lib/ssr-error-sanitizer.ts:142` returns the response untouched for `status < 500`; only 5xx is buffered, so healthy SSR responses stream with zero buffering. Verified by reading the file, not the report.
 - [ ] S-C11b HIGH — Add a real-payload regression test (partial). All 14 cases in `src/test/ssr-error-sanitizer.test.ts` are hand-written synthetic HTML. Commit a captured production document as a fixture and assert against it, with a control that fails if the fixture stops containing the leak, so the suite cannot pass vacuously if the framework changes its serialization shape.
 - [ ] S-C11c HIGH — Prove the sanitized payload still hydrates (missing). `unescapeJsString` re-escapes with `str.replace(/"/g, '\\"')` before `JSON.parse`, which mis-handles content that already contains an escaped quote; a malformed replacement inside the seroval payload yields a blank page at hydration. No test loads a sanitized document in a browser. Add one, with a control that a deliberately corrupted payload does fail.
 - [ ] S-C11d MEDIUM — Bound the regex to hydration script blocks (partial). `sanitizeSsrHtml` rewrites `new Error("...")` anywhere in the document, including inside user-authored content such as a club or product description. Scope the replacement to the serialization script tags.
@@ -191,3 +191,161 @@ suite in the coordinator shell: 512 files / 4,986 tests / 0 failures.
 - [ ] S-C11g MEDIUM — Re-measure TTFB against a build that contains the change (contradicts). The lane cited 0.817s and 2.593s from `https://ilwirsports.app`, which serves `4733fd9e8` and does **not** contain the streaming fix. The fix is correct by inspection, but the cited measurement cannot evidence it. Re-measure locally or after deploy, with a before/after pair.
 - [ ] S-M02a MEDIUM — Strengthen the read-only invariant beyond a source-string grep (partial). `mcp-boundary-audit.test.ts` proves read tools contain no `.insert(` / `.update(` / `.delete(` / `.upsert(` literal. That is blind to a write performed through `.rpc()`, raw SQL, or a helper. Coordinator check: only `get-my-account-contact-status` and `get-my-profile-summary` call an RPC and both call a getter, so there is **no live violation** — but the method cannot prove the invariant it claims. Add an allowlist of permitted RPCs and fail on any other.
 - [ ] S-X07 MEDIUM — Require the skills-usage report from the admin lane too (process). Agent 1 returned one; Agent 2's report has none, so there is no way to tell which of its loadout was actually applied.
+
+---
+
+## Phase 9 — Finish the store (added 2026-09-04, covers FR-044..FR-056 / SC-014..SC-017)
+
+Appended by `/spec-tasks`. Nothing above is renumbered. ID prefixes follow this spec's existing
+convention: **S-R** refund rail · **S-D** discount sequencing · **S-W** the 25-route sweep ·
+**S-P** premium finish.
+
+**Standing constraints — restated because these tasks will be executed by an agent that has not
+read the rest of this file:**
+
+- **HitPay is SANDBOX ONLY.** Never a live key, never a real payout, never a real charge. A live
+  credential is not requested, not read, and not written anywhere.
+- **Refund is admin-only, and that is proven from the DENIED side.** Run the call as a non-admin
+  and record the refusal. A hidden button is not a gate.
+- **The four SC-014 effects are asserted independently.** Stock, notification, payment status,
+  commission reversal are four claims. One passing assertion is not a refund that worked.
+- **Decomposition tests must pass UNEDITED before and after.** If a test had to change, the
+  decomposition changed behaviour — revert the code, not the test.
+- **One frozen SHA for all 25 sweep rows.** Rows measured against different builds do not compare.
+- Name every staged file. **Never `git add -A`.** No push to `main`. No production migration or
+  cron from a lane. No `reset` / `checkout` / `restore` / `clean` / `stash` / force-push.
+- No secret value in Git, SQL, a log, a prompt or a screenshot. Verify **presence**, never content.
+
+### Phase 9.1 — Setup (W1)
+
+- [ ] S-R01 (FR-049) [A2] Verify HitPay **sandbox** credentials are present in the runtime env and readable by the server, without printing any value, in `src/lib/hitpay-mode.ts`. Report presence and mode only. **Negative control:** unset the variable and confirm the check fails closed with a named reason — never a silent no-op and never a fabricated success.
+- [ ] S-R02 (FR-046) [A2] Create the idempotency ledger for refunds in a new migration under `supabase/migrations/`, keyed on the refund idempotency key with a unique constraint. **Negative control:** drop the unique constraint and confirm the duplicate-refund test in S-R06 then FAILS. A constraint test that passes without the constraint proves nothing.
+
+### Phase 9.2 — Foundational: the rail seam (W1, blocks 9.3)
+
+- [ ] S-R03 (FR-045) [A2] Create `src/lib/refund/rail.ts` defining the adapter interface exactly as `contracts/refund-rail.md` specifies: `refund(paymentRow, amount, idempotencyKey) -> { providerRef, amount }`, throwing on failure. The adapter performs **no** database writes and **no** notifications. **Negative control:** grep the file for `.insert(`, `.update(`, `notifyUsers` — all must be absent, and the grep must be shown returning zero on a file that exists.
+- [ ] S-R04 (FR-045) [A2] Create `src/lib/refund/refund-order.ts` exporting `refundOrder({ orderId, amount?, idempotencyKey, reason? })`. It resolves the rail **from the order's own payment row** (never from a caller argument), checks the ledger, dispatches, persists the provider reference, then delegates the four effects to the existing code in `updatePaymentStatus` — which is **not rewritten**. **Negative control:** call with a rail argument and confirm it is ignored or rejected.
+- [ ] S-R05 (FR-044) [A2] Gate `refundOrder` to admin server-side in `src/lib/refund/refund-order.ts`. **Negative control (required, this is the acceptance):** invoke as an authenticated non-admin and record the refusal and its Postgres or application error code. Record the denial text in `specs/006-store-commerce-operations/evidence/refund-denied-side.md`.
+
+### Phase 9.3 — US-Refund (P0): an admin refunds a sandbox order (W2)
+
+**Independent test:** an admin refunds one sandbox order; four separate assertions pass; a repeat with the same key moves no second amount.
+
+- [ ] S-R06 (FR-045, FR-049) [A2] Implement the `hitpay-online` adapter in `src/lib/refund/adapters/hitpay-online.ts` against the HitPay Refund API, **sandbox base URL only**, supporting full and partial. **Negative control:** point it at a nonsense path and confirm it throws rather than reporting success.
+- [ ] S-R07 (FR-045) [A2] Implement the `manual-duitnow` adapter in `src/lib/refund/adapters/manual-duitnow.ts` recording the operator's completed bank action; `providerRef` is the operator-entered bank reference. This is a **peer adapter**, not a fallback. **Negative control:** submit with an empty reference and confirm it is rejected, not stored as refunded.
+- [ ] S-R08 (FR-045) [P] [A2] Leave `hitpay-terminal` as an unimplemented seam in `src/lib/refund/adapters/index.ts` — registered, throwing `not_implemented`. **Negative control:** confirm selecting it fails loudly rather than silently falling through to another rail.
+- [ ] S-R09 (FR-044, FR-046) [A2] Wire the admin refund control in `src/routes/admin.orders.$id.tsx` to `refundOrder`, generating `refund:{orderId}:{attempt}`. **Negative control:** double-click the control and confirm one refund, one ledger row, one notification.
+- [ ] S-R10 (SC-014) [A3] Execute one sandbox refund and assert the four effects **separately** in `specs/006-store-commerce-operations/evidence/refund-sandbox.md`: (1) stock restored under the existing paid/packed latch, (2) buyer notified in-app **and** by push, (3) `payments` carries the provider reference, (4) the commission reversal row exists. **Negative control:** assert a fifth thing that is false and confirm the harness reports it as a failure — a harness that cannot fail is not evidence.
+- [ ] S-R11 (FR-046, SC-014) [A3] Replay the same idempotency key against `src/lib/refund/refund-order.ts`, recording in `specs/006-store-commerce-operations/evidence/refund-sandbox.md`, and and confirm `alreadyApplied` is true, the first result is returned, and **no second amount moved**. Record in the same evidence file. **Negative control:** replay with a *different* key and confirm a second refund is attempted, proving the ledger is what stopped the first replay.
+- [ ] S-R12 (FR-047) [A2] A refund whose adapter returned no `providerRef` is recorded as `UNVERIFIED`, never `refunded`, in `src/lib/refund/refund-order.ts`. **Negative control:** stub the adapter to return an empty reference and confirm the status is not `refunded`.
+
+### Phase 9.4 — US-Reconcile (P1): drift is visible, never auto-fixed (W3)
+
+- [ ] S-R13 (FR-048) [A2] Build the reconciliation **read** in `src/lib/refund/reconcile.ts` comparing provider refund state to `payments`. It must contain no write path. **Negative control:** grep for `.insert(` / `.update(` / `.upsert(` and show zero on a file that exists.
+- [ ] S-R14 (FR-048) [A2] Surface drift in `src/routes/admin.orders.tsx` as a distinct state — not an error, not silence. **Negative control:** seed one artificially divergent row and confirm it renders as drift; remove it and confirm the surface returns to clean.
+
+### Phase 9.5 — US-Discount (P0): sequence, do not compete (W4, parallel with 9.1-9.4)
+
+**Independent test:** the cart shows exactly one discount line and no upgrade CTA; the success screen shows the member comparison from the real order total.
+
+- [ ] S-D01 (FR-050) [A1] In `src/components/store/Cart.tsx` and `src/components/store/Checkout.tsx`, apply `max(welcome, member)` and render **exactly one** sentence naming the winner and the saving. **Negative control:** construct a basket where the member discount is larger and confirm the member figure wins and is the one named.
+- [ ] S-D02 (FR-050) [A1] **Delete** the "Unlock 5-10% off · upgrade" membership CTA from the cart and checkout surfaces. **Negative control:** assert in `src/test/cart-member-savings.test.ts` that no upgrade CTA string renders in cart or checkout; the assertion must fail if the CTA is restored.
+- [ ] S-D03 (FR-051) [A1] Render the membership upsell on `src/routes/checkout.success.tsx` computed from the **real** order total: what the member price on this order would have been, and how many orders repay the membership. **Negative control:** render for an existing member and confirm no upsell appears.
+- [ ] S-D04 (FR-051) [P] [A1] Render cumulative saved / would-have-saved in `src/routes/orders.tsx`. **Negative control:** an account with zero orders shows no figure at all rather than `RM 0.00`.
+- [ ] S-D05 (FR-052) [A1] Every figure in S-D01..S-D04 derives from the single pricing helper in `src/lib/store-pricing.ts` — Constitution Principle II. **Negative control:** grep the touched files for arithmetic on price fields outside the helper and show zero.
+- [ ] S-D06 (FR-053) [A1] No surface claims a saving the customer could not have obtained; a hypothetical is labelled hypothetical, in `src/routes/checkout.success.tsx`. **Negative control:** a member-only price shown to a non-member must read as "would have been", never as "you saved".
+- [ ] S-D07 (SC-015) [A3] Measure the cart and the success screen at **375px** and desktop, recording DOM measurements — not screenshots alone — in `specs/006-store-commerce-operations/evidence/discount-sequencing.md`. **Negative control:** confirm the harness reports a failure when pointed at a deliberately broken selector.
+
+### Phase 9.6 — US-Sweep (P0): the 25 unclassified admin.store routes (W5)
+
+**Independent test:** 25 rows, zero `UNCLASSIFIED`, all stamped with one SHA.
+
+- [ ] S-W01 (FR-054) [A3] Record the deployed SHA once from `https://ilwirsports.app/version.json` and freeze it for the whole sweep, in `specs/006-store-commerce-operations/inventory/store-admin.md`. **Negative control:** probe a nonsense path on the same host and confirm 404 — a 200 on everything means the probe proves nothing.
+- [ ] S-W02 (FR-054, SC-016) [A3] Classify all 25 `src/routes/admin.store.*.tsx` routes **A/B/C/D** on the 009 model — A genuinely empty · B broken read · C a control that does not control · D demo presented as real — one row each in `specs/006-store-commerce-operations/inventory/store-admin.md`, naming the failing read for every B. Seed an admin session with `node scripts/qa-auth.mjs --json`; never drive the login form. **Negative control:** run one route as a non-admin and confirm the denial, so the sweep distinguishes "empty" from "not permitted".
+- [ ] S-W03 (FR-056, SC-016) [A2] Fix every class-B route found by S-W02, editing the affected `src/routes/admin.store.*.tsx` files and their server functions, one row per fix in `specs/006-store-commerce-operations/inventory/store-admin.md`. **Negative control:** for each fix, confirm the read now returns rows AND that the surface still renders a distinct "couldn't load" state when the read is forced to fail — Constitution Principle V.
+- [ ] S-W04 (SC-016) [A2] Every class-C control in `src/routes/admin.store.*.tsx` either acts or is removed, recorded in `specs/006-store-commerce-operations/inventory/store-admin.md`. **Negative control:** operate the control and observe the effect in the database; a control whose effect cannot be observed is class C still.
+- [ ] S-W05 (SC-016) [A2] Every class-D surface is labelled as demonstration at runtime, in its own `src/routes/admin.store.*.tsx` file, recorded in `specs/006-store-commerce-operations/inventory/store-admin.md`. **Negative control:** confirm the label renders in the browser, not merely in source.
+- [ ] S-W06 (SC-016) [A3] Merge the 25 rows into the 009 inventory so all **116** admin routes finally compare in one table, in `specs/009-admin-operating-surface/inventory/README.md`. **Negative control:** assert the merged count is exactly 116 and that no row is `UNCLASSIFIED`.
+
+### Phase 9.7 — US-Premium (P1): the finish (W6-W7)
+
+- [ ] S-P01 (FR-055, SC-017) [A2] Decompose `src/routes/admin.store.products.tsx` from **4,184 lines** to under **800**, extracting components and hooks into `src/components/admin/store/products/`. No behaviour change. **Negative control (this is the acceptance):** the existing tests must pass **UNEDITED** before and after. If a test had to change, revert the code — the change altered behaviour.
+- [ ] S-P02 (FR-055, SC-017) [P] [A2] Bring every remaining store route over 800 lines under the ceiling — `admin.store.offers.tsx` (1,169). **Negative control:** same unedited-tests rule.
+- [ ] S-P03 (FR-056) [A1] Every customer store surface renders distinct **empty / loading / restricted / failed / success** states, in `src/routes/cart.tsx`, `checkout.tsx`, `orders.tsx`, `product.$slug.tsx`. **Negative control:** force each read to fail and confirm "couldn't load" renders — never "none yet". A failed read rendered as absence is the exact defect Principle V names.
+- [ ] S-P04 (FR-056) [A2] The same five states across every `src/routes/admin.store.*.tsx` route. **Negative control:** as S-P03, per route.
+- [ ] S-P05 (FR-056) [A3] Keyboard and screen-reader pass over the refund control and the new discount surfaces, recorded in `specs/006-store-commerce-operations/evidence/store-a11y.md` with the axe version pinned and its ~50% WCAG coverage limit printed alongside the result. **Negative control:** introduce one known violation and confirm the run reports it.
+- [ ] S-P06 (SC-017) [A3] Re-run the full gate after every wave — `npx vitest run --project unit` and `./node_modules/.bin/tsc --noEmit --pretty false` — and record file/test/failure counts in `specs/006-store-commerce-operations/evidence/gates.md`. **Negative control:** never report a piped exit code; `cmd | head` returns head's status, not the command's.
+
+### Dependencies
+
+```
+S-R01 ─┐
+S-R02 ─┴─► S-R03 ─► S-R04 ─► S-R05 ─► S-R06..S-R09 ─► S-R10, S-R11, S-R12 ─► S-R13 ─► S-R14
+S-D01..S-D07   parallel from the start — no dependency on the refund rail
+S-W01 ─► S-W02 ─► S-W03, S-W04, S-W05 ─► S-W06        (S-W01 needs a deployed build)
+S-P01, S-P02  after S-W02, so the sweep measures the route as it ships today
+S-P03..S-P06  after S-W02
+```
+
+### Parallel opportunities
+
+| Lane | May run immediately | Blocked on |
+|---|---|---|
+| **A1 customer** | S-D01..S-D07, S-P03 | nothing |
+| **A2 admin/server** | S-R01..S-R09, S-R12..S-R14 | nothing |
+| **A3 verification** | S-R10, S-R11 (after S-R09), S-D07 | S-W01..S-W06 need the owner to publish |
+
+### MVP scope
+
+**US-Refund (Phase 9.3) plus US-Discount (Phase 9.5).** Between them they close the one decision
+the owner made this session and the one revenue surface that currently contradicts itself. The
+sweep and the decomposition are the finish, not the minimum.
+
+---
+
+## Phase 10: Convergence — the store green light (2026-09-04)
+
+Appended by `/spec-converge` across three agent lanes: A1 `a26e39aac`, A2 `bc554fc09`,
+A3 `2a0010ae7` — all three verified present in the repository before this phase was written,
+not taken from the reports. ID prefix **S-G** follows this file's own `S-` convention rather than
+`T###`, which would collide confusingly with the 009 numbering an agent reads alongside it.
+
+**Verdict on the owner's question — "is the store green, can I flip the keys and share the
+product links?"**
+
+> **NO. RED on two counts, and one of them takes a customer's money without ever fulfilling the
+> order.** Everything else is close. Do not share a product link until S-G01 and S-G02 are green.
+
+### CRITICAL — constitution violations first
+
+- [ ] S-G01 **CRITICAL — a paid member is silently priced as a non-member** per Constitution Principle V (contradicts). `resolveActiveMembershipTier` in `src/lib/membership.functions.ts:36` returns `"free"` on **both** the error branch and the `catch`. It therefore cannot distinguish *"this user is on the free tier"* from *"we failed to find out what tier this user is on"* — and the answer sets `member_tier_snapshot` and `member_discount_pct` on the order (`src/lib/orders.functions.ts:340-341, 480-481`). A membership read that fails for any reason — RPC error, revoked grant, transient network — charges a paying member the full price, writes `free` into the order as though it were fact, and emits no signal to anyone. This is exactly the failure Principle V names: **a failed read must not be rendered as absence**, and here the absence is money. Fix: return a discriminated result (`{ok:true, tier}` / `{ok:false, reason}`); on `ok:false` **fail closed** — refuse to price the order rather than pricing it as free — and surface the reason in admin. **Negative control:** force the RPC to error and confirm checkout now refuses with a named reason instead of quietly producing a full-price order. Then confirm the happy path still returns the real tier. Corroborating observation: A3's pro-tier QA account checked out with `member_tier_snapshot="free"` and `member_discount_pct=0` while the member-discount unit tests passed 16/16 — the tests mock the RPC, so they can never see this.
+
+- [ ] S-G02 **CRITICAL — orders are paid for and never confirmed** per FR-046 / SC-014 and Constitution Principle IV (missing, configuration). A3 walked the real journey: PDP → cart → checkout → **HitPay sandbox iframe proven** (`sandbox.hit-pay.com`, never live) → card submitted → success page "Awaiting payment". Order `22a49f6d` then sat at `status=pending` with no payment columns for **25+ minutes**, and three further probe orders behaved identically. **The webhook route exists** — `src/routes/api.public.webhooks.hitpay.ts` is present and registered — so this is **configuration, not code**. Owner action: HitPay dashboard → set the webhook URL to `https://ilwirsports.app/api/public/webhooks/hitpay`, then re-run `e2e/cuj-6-buy.spec.ts`. **Negative control:** after configuring, submit one sandbox payment and confirm the order reaches `paid`; then replay the same webhook event and confirm it is ignored, proving idempotency end to end rather than only in the (now genuine) unit suite.
+
+### HIGH
+
+- [ ] S-G03 **HIGH — the stale-order sweeper appears not to be firing either** (missing, inferred). `src/routes/api.public.hooks.sweep-pending-orders.ts` flips `pending` orders to `abandoned` after **15 minutes**. A3's probe orders were still `pending` at **25+ minutes**. If the sweeper cron were running they would read `abandoned`. **This is an inference from an observation, not a proof** — mark it `UNVERIFIED` until checked. Verify the scheduled hook is registered and firing; a customer whose payment silently fails should see an honest abandoned order, not an eternal "Awaiting payment". **Negative control:** create one pending order, wait past the threshold, and observe the transition — or observe that it does not happen, which confirms the finding.
+- [ ] S-G04 **HIGH — the 23505 harness loses a container-startup race** per SC-014 (partial). A3 verified A2's fix is genuine — the container really starts, the server really raises `23505`, and stripping the constraint really makes T033 and the handler fail — but single-shot readiness produced `FATAL: database system is starting up` in **2 of 7 runs**. Left alone, CI goes randomly red and someone will "fix" it by weakening the test. Add retry-with-timeout on readiness in the test's setup. **Negative control:** run the suite 10 times consecutively and require 10 passes; then strip the constraint and require a fail, proving the retry did not also mask the real signal.
+- [ ] S-G05 **HIGH — CUJ-6 has no guest leg and no `paid` leg** per SC-014 (partial). Both are blocked by S-G02 and share its root cause. Re-run the member leg to `paid` and then the guest leg once the webhook is configured. Do not execute further probe orders before then — A3 correctly declined to create a fifth for zero new information.
+- [ ] S-G06 **HIGH — A1's T038 hydration proof could not run** per 009 T038 (partial). The lane's dev server persistently 404s `/@id/virtual:tanstack-start-client-entry` while `main` serves 200, so hydration never ran locally and A1 honestly refused to claim it. That refusal was correct. Diagnose the lane's Vite entry resolution, or re-measure against a published build under T037's frozen SHA. **Negative control:** confirm `main`'s dev server still serves 200 on the same path, which is what isolates the fault to the lane.
+
+### MEDIUM
+
+- [ ] S-G07 **MEDIUM — the store accepts any currency string** (contradicts FR-053's truthfulness intent). A3 observed **"MRM 79.00"** on the PDP. Grepping `src/**` for `MRM` returns **zero** — it is not a code typo, it is a **data** value: a row carries `currency = "MRM"`, and `formatPriceCents` (`src/lib/store-pricing.ts:31`) upper-cases and renders whatever it is given. Two fixes, both needed: correct the data row, and constrain currency to an allow-list at the write boundary so an invalid code cannot be stored again. **Negative control:** attempt to save a product with `currency = "XXX"` and confirm it is rejected.
+- [ ] S-G08 **MEDIUM — four pending sandbox probe orders exist on the QA member account** (unrequested). `22a49f6d`, `9eda081e`, `8898c073`, `55dd22bc`. No real money moved. Void them from the admin console so they do not pollute the first real order metrics. **Negative control:** confirm the order list is clean afterwards, and that voiding wrote an audit row.
+- [ ] S-G09 **MEDIUM — prayer times are one minute late on two of five** per 004 (partial). A3 measured KL against e-Solat: 3/5 exact, **Asr 16:23 vs 16:22** and **Maghrib 19:20 vs 19:19**. No `+1` logic was found in the audited pipeline; truncation is confirmed and the IHTIYATI map is debug-only. Two live hypotheses — a stale cache, or an adjustment applied outside the audited path. This is worship content, so a minute matters more here than anywhere else in the product. **Negative control:** clear the cache and re-measure; if the drift persists, the adjustment is in code that the audit did not reach and the search widens.
+- [ ] S-G10 **MEDIUM — CUJ-2 Play cannot run** per SC-014 (missing fixtures). "No sessions in your area yet" near KL. The anon-refusal control passes and A3 fabricated no RSVP. Build the session fixtures named in `qa-fixtures.md` (S-X05) before spending further TestSprite credits — nine of the 38 checks on 2026-09-02 were blocked on missing fixtures, not on defects.
+
+### Green-light gate
+
+- [ ] S-G11 **The store is green only when every row below is true**, recorded in `specs/006-store-commerce-operations/evidence/green-light.md` against one frozen published SHA. Do not report the store as ready on a subset. (1) A sandbox order reaches `paid` via a real webhook. (2) A replayed webhook changes nothing. (3) A member order carries the member's real tier and a non-zero discount, and a failed tier read **refuses** rather than defaulting to free. (4) Mark Packed → Shipped → Delivered each write an audit row and notify the buyer. (5) One sandbox refund passes its four independent assertions. (6) Every price renders a valid currency. (7) Zero class-C or class-D rows remain in the 25-route sweep. **Negative control:** assert one row falsely and confirm the gate reports RED — a gate that cannot fail is not a gate.
+
+### Convergence metrics
+
+| | |
+|---|---|
+| Requirements / acceptance criteria checked | FR-044..056, SC-014..017, 009 T035-T039, 004 CUJ set |
+| Plan decisions checked | plan §10 rail, §11 sequencing, §12 sweep + decomposition |
+| Constitution principles checked | I, II, III, IV, V, VI — **2 violations found (S-G01 CRITICAL, S-G02)** |
+| Findings by gap type | missing 4 · partial 4 · contradicts 2 · unrequested 1 |
+| Findings by severity | **CRITICAL 2** · HIGH 4 · MEDIUM 4 · gate 1 |

@@ -1,0 +1,15 @@
+{
+  "projectId": "889b0e3a-12c8-45c0-8df1-c92072318442",
+  "type": "frontend",
+  "name": "Guest funnel: store to cart (Obsidian Energy)",
+  "description": "T030 corrected fixture: the catalogue product is ILWIR Obsidian Energy (renamed from 'ILWIR Home Kit' on 2026-08-19). Replaces stale test 3b806ab2 which failed searching for the retired name.",
+  "priority": "p0",
+  "planSteps": [
+    { "type": "action", "description": "Navigate to https://ilwirsports.app/store as anon guest" },
+    { "type": "action", "description": "Wait for the Storefront to render products" },
+    { "type": "assertion", "description": "Assert a product card titled 'ILWIR Obsidian Energy' is visible (the retired name 'ILWIR Home Kit' must NOT be expected)" },
+    { "type": "action", "description": "Open the ILWIR Obsidian Energy product page" },
+    { "type": "action", "description": "Select the first in-stock size variant and click Add to cart" },
+    { "type": "assertion", "description": "Assert the cart badge/count shows 1 item and /cart lists 'ILWIR Obsidian Energy' with the correct MYR price" }
+  ]
+}

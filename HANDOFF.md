@@ -1135,3 +1135,31 @@ pre-commit. Pushed: 46db1923f..42b538e9f.
 20260902010000 owner-gated; season-close readiness is read-only surface —
 closeLeagueSeason itself (Agent 1 file) does not yet hard-block on isReady,
 override enforcement lives in the UI prompt + audit.
+
+## Agent 3 PROOF lane — 2026-09-03 (branch feat/agent3-verification, pushed f4812ad52)
+
+**DID (spec 007 Phase 6 + Phase 10; proof only, zero product code):**
+- T043/T044: e2e/seven-tab-sweep.spec.ts — 7 tabs x cold/signed-out/signed-in/slow-network/375px
+  + break pass (bad slug x2, forged session, offline x2). 33 rows committed (URL/SHA/role/viewport/
+  action/expected/actual/DOM assertion). Against PRODUCTION, SHA measured at runtime.
+- T045: per-row console + failed-request capture -> seven-tab-console-network.md.
+- T067: e2e/a3-visual-a11y-pass.spec.ts — 21 rows (7 routes x 375/RTL/desktop): overflow 0 everywhere;
+  in-DOM computed contrast with oklch/lab->sRGB (21 findings, gradient-ground caveat); h1=2 on 6 routes;
+  18px tap chips on gated tabs; real-keyboard reachability. Unblocked the sibling pass's BLOCKED contrast.
+- T068: contrast gate bite proven (clean PASS -> mist/50 mutation FAIL with file:line -> reverted PASS).
+- TestSprite: 2 runs dispatched individually (no --all). 3b806ab2 REPRODUCED-FAILED but FALSE POSITIVE
+  (stale product name in test: Home Kit vs Obsidian Energy). 058e3dd4 rerun PASSED 16/16. Credits
+  334.8 -> 328.8 (sibling pass spent 2; this pass 4). Verified via usage.
+- Lanes audit: claims-audit.md addendum — A1/A2 byte-identical evidence file; unit tests presented as
+  'proven' runtime proof (A1 guest-store-journey S-C05/S-C07/S-C11); '1 H1' vs measured h1=2; '>=40px
+  tap targets' vs measured 18px chips; SHA fb4abd437 never observed (2a84ec89c -> ca24b534b drift).
+
+**REPRODUCED PRODUCTION DEFECTS (findings filed, not fixed — proof lane):**
+1. /profile React #418 hydration mismatch (signed-in + forged session, x3 runs)
+2. No offline shell — offline reload = blank (body 0 chars, x4 runs)
+3. Intermittent blank first paint on gated anon cold-loads (screenshot; matches known incident class)
+
+**NOT DONE:** 334.8-credit assumption broken by concurrent spend; TestSprite dispatched against a
+moving target (production republished mid-session) — rerun rows against the FINAL published SHA before
+certifying. e2e/a11y-pr-gate.spec.ts + admin-w0-runtime-inventory.spec.ts + 009 evidence in-tree are
+the sibling writer's uncommitted WIP — left untouched.

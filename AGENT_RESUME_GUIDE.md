@@ -605,6 +605,18 @@ worktree HANDOFF.md.
 
 ---
 
+## SESSION LEDGER APPEND — 2026-09-03 Codex (All-Spec Coordination)
+
+Created `specs/ALL-SPECS-COORDINATION.md` in the recovery checkout. It freezes the
+canonical map (003 competition operations, 006 Store), records the current local
+gate failures, and provides bounded Agent 1 customer/experience and Agent 2
+operations/admin/MCP packets using the converge, clarify, plan, analyze,
+implement, verify, convert cycle. No production data, secrets, migrations, or
+main branch were changed. NOT DONE: external Agent 1/2 dispatch, owner-gated
+proof, deployment, and authenticated TestSprite remain pending.
+
+---
+
 ## SESSION LEDGER APPEND — 2026-08-25 ox-alpha (Host Refund + Flex Badge + S1 SQL Seed)
 
 Worktree `_codex_work/join-hotfix`, branch `main`. Verified/completed: issueManualRefund host
