@@ -352,3 +352,75 @@ product links?"**
 | Constitution principles checked | I, II, III, IV, V, VI — **2 violations found (S-G01 CRITICAL, S-G02)** |
 | Findings by gap type | missing 4 · partial 4 · contradicts 2 · unrequested 1 |
 | Findings by severity | **CRITICAL 2** · HIGH 4 · MEDIUM 4 · gate 1 |
+
+---
+
+## Phase 11: Mobile shell audit — measured at 375px against production (2026-09-04)
+
+Owner report: *"some screens... the UI must not mobile friendly... the button is flying on the
+screen... when I go to session card also."* Rather than guess, the pages were opened at **375x812**
+against the deployed build and the DOM was measured. Three defects found, all in the **shell**,
+which is why they appear on more than one screen.
+
+Grep alone found only 8 fixed-width violations app-wide and **none** on `settings.account.tsx`, so
+the static scan would have reported this surface clean. It is not clean. This is the case
+Constitution Principle IV describes: green gates do not prove a screen.
+
+### CRITICAL — the bottom tab bar overlaps itself at 375px
+
+Seven tab items in a 375px viewport. Measured left edge, width and inter-item gap for all seven:
+
+| Item | x | width | gap to next |
+|---|---:|---:|---:|
+| Home | 8 | 50 | 0 |
+| Sessions | 58 | 60 | 0 |
+| Chats | 118 | 50 | **−1** |
+| Clubs | 167 | 50 | 0 |
+| Deen | 217 | 50 | 0 |
+| Store | 267 | 50 | **−1** |
+| Profile | 316 | 51 | — |
+
+**Two pairs overlap by one pixel** and the other four have exactly zero separation. The labels
+render as continuous text, so "STORE PROFILE" reads as a single phrase. Document scroll width equals
+the viewport, so the bar does not scroll — it crushes. Apple's own guidance caps an iPhone tab bar
+at five items and moves the remainder behind a "More" affordance; this ships seven.
+
+- [ ] S-U01 [A1] **CRITICAL — reduce the bottom navigation to at most five primary items at 375px**, in the app shell component that renders the tab bar. Every item must have a minimum 44x44pt hit area **and** non-zero separation from its neighbours. **Negative control:** re-measure all gaps at 320px, 375px and 414px and require every gap greater than zero at all three. A gap of exactly zero passes a "no overflow" check and still produces an ambiguous tap, so overflow is the wrong assertion here.
+- [ ] S-U02 [A1] **Confirm the tab bar respects the iOS home-indicator inset.** The bar measures 71px tall with no observed `env(safe-area-inset-bottom)` padding. **Negative control:** render in a viewport that reports a non-zero bottom inset and confirm the labels clear it.
+
+### HIGH — a guest is thrown off `/sessions` after the page has already painted
+
+Measured on production:
+
+| Observation | Value |
+|---|---|
+| Server status for `/sessions` | **200** |
+| Server-rendered bytes | 43,888 |
+| Server HTML contains the real page copy | **yes** |
+| Server HTML contains sign-in copy | **no** |
+| URL after hydration | `/login?redirect=%2Fsessions` |
+
+The server renders the whole Sessions page, then client JavaScript redirects the visitor to the
+login wall. This is the same shape as the historical AdSense problem, where a crawler is served
+content that a human never sees. It is also the visible half of the auth-boot race A1 has been
+working on: a signed-in user whose session has not yet resolved is bounced identically.
+
+Whether `/sessions` should require an account is a product decision. **Where the decision is taken
+is not.** It belongs on the server, before the first byte.
+
+- [ ] S-U03 [A2] **Move the `/sessions` authentication decision to the server**, in the route's loader rather than a client effect. A guest either receives a 302 before any HTML, or receives the page. Never both. **Negative control:** `curl` the route as a guest and confirm the response is either a redirect with no page body, or a 200 whose body the client does not then discard. Fetching 43,888 bytes of content and replacing it is the defect.
+- [ ] S-U04 [A1] **A signed-in user must never be bounced while auth is still resolving.** This is 009 D05 and the same root cause. **Negative control:** cold-load with a valid stored session and confirm zero navigations to `/login`.
+
+### MEDIUM — the sessions filter row presents the same choice twice
+
+At 375px the sessions page stacks three filter rows: a single "All" chip, then a
+"MY SESSIONS / NEARBY SESSIONS" segmented control, then a "NEARBY / TRENDING" pair. "Nearby"
+appears in two of the three. Three stacked filter rows consume roughly a third of the first screen
+before any session is visible.
+
+- [ ] S-U05 [A1] **Collapse the sessions filters into one row and remove the duplicated "Nearby" control**, in the sessions route. **Negative control:** count the interactive filter controls above the first session card at 375px; the count must fall, and the first card must appear within the first viewport.
+
+### The instrument this produced
+
+- [ ] S-U06 [A3] **Add a measured mobile-shell gate** that loads the shell at 320, 375 and 414px and asserts: zero negative gaps between navigation items, every hit area at least 44x44, no element wider than the viewport, and no client-side navigation to `/login` on a route the server returned 200 for. **Negative control:** restore the seven-item bar and require the gate to fail. A gate that passes on the current shell is not measuring anything.
+- [ ] S-U07 [A3] **Extend the measurement to every route in the tab bar** and record one row per route in `specs/006-store-commerce-operations/evidence/mobile-shell.md`, naming the SHA measured. **Negative control:** point the harness at a deliberately broken selector and confirm it reports failure rather than an empty pass.
