@@ -1,7 +1,7 @@
 # Spec 009 W0 consolidated runtime inventory
 
 Rows: 91 (required: 91)
-Classes: A=62; B=27; C=1; D=1
+Classes: A=64; B=25; C=1; D=1
 
 | Route file | Domain | Route | Class | Evidence |
 |---|---|---|---|---|
@@ -20,7 +20,7 @@ Classes: A=62; B=27; C=1; D=1
 | admin.competitions-queue.tsx | competition | /admin/competitions-queue | A | runtime open; final=/admin/competitions-queue; console=0; failed=0 |
 | admin.competitions.tsx | competition | /admin/competitions | B | runtime open; final=/admin/competitions; console=0; failed=0 |
 | admin.debug.tsx | system | /admin/debug | A | runtime open; final=/admin/debug; console=0; failed=0 |
-| admin.diagnostics.tsx | system | /admin/diagnostics | B | runtime open; final=/admin/diagnostics; console=1; failed=1 |
+| admin.diagnostics.tsx | system | /admin/diagnostics | A | runtime open; final=/admin/diagnostics; console=0; failed=0 |
 | admin.dm-security.tsx | people-access | /admin/dm-security | A | runtime open; final=/admin/dm-security; console=0; failed=0 |
 | admin.email-domains.tsx | system | /admin/email-domains | A | runtime open; final=/admin/email-domains; console=0; failed=0 |
 | admin.email-health.tsx | system | /admin/email-health | B | runtime open; final=/admin/email-health; console=0; failed=0 |
@@ -29,20 +29,20 @@ Classes: A=62; B=27; C=1; D=1
 | admin.features.tsx | shell-and-other | /admin/features | A | runtime open; final=/admin/features; console=0; failed=0 |
 | admin.flex-disputes.$matchId.tsx | competition | /admin/flex-disputes/__a3_missing__ | B | runtime open; final=/admin/flex-disputes/__a3_missing__; console=2; failed=0 |
 | admin.forgot-password.tsx | shell-and-other | /admin/forgot-password | A | runtime open; final=/admin/forgot-password; console=0; failed=0 |
-| admin.funnel.tsx | analytics | /admin/funnel | A | runtime open; final=/admin/funnel; console=0; failed=0 |
-| admin.import-audit.tsx | system | /admin/import-audit | B | runtime open; final=/admin/import-audit; console=2; failed=1 |
+| admin.funnel.tsx | analytics | /admin/funnel | B | runtime open; final=/admin/funnel; console=2; failed=1 |
+| admin.import-audit.tsx | system | /admin/import-audit | B | runtime open; final=/admin/import-audit; console=4; failed=4 |
 | admin.import-verify.tsx | system | /admin/import-verify | A | runtime open; final=/admin/import-verify; console=0; failed=0 |
 | admin.index.tsx | shell-and-other | /admin/ | A | runtime open; final=/admin; console=0; failed=0 |
 | admin.installs.tsx | system | /admin/installs | A | runtime open; final=/admin/installs; console=0; failed=0 |
 | admin.invite-analytics.tsx | people-access | /admin/invite-analytics | A | runtime open; final=/admin/invite-analytics; console=0; failed=0 |
 | admin.invite-tokens.tsx | people-access | /admin/invite-tokens | A | runtime open; final=/admin/invite-tokens; console=0; failed=0 |
 | admin.invite.$token.tsx | people-access | /admin/invite/__a3_missing__ | A | runtime open; final=/admin/invite/__a3_missing__; console=0; failed=0 |
-| admin.leagues.$leagueId.tsx | competition | /admin/leagues/__a3_missing__ | B | runtime open; final=/admin/login; console=0; failed=0 |
-| admin.leagues.index.tsx | competition | /admin/leagues/ | B | runtime open; final=/admin/leagues; console=1; failed=1 |
+| admin.leagues.$leagueId.tsx | competition | /admin/leagues/__a3_missing__ | A | runtime open; final=/admin/leagues/__a3_missing__; console=0; failed=0 |
+| admin.leagues.index.tsx | competition | /admin/leagues/ | A | runtime open; final=/admin/leagues; console=0; failed=0 |
 | admin.leagues.tsx | competition | /admin/leagues | A | runtime open; final=/admin/leagues; console=0; failed=0 |
-| admin.login.tsx | shell-and-other | /admin/login | B | runtime open; final=/; console=3; failed=2 |
-| admin.memberships.tsx | people-access | /admin/memberships | A | runtime open; final=/admin/memberships; console=0; failed=0 |
-| admin.mosque-metrics.tsx | venues | /admin/mosque-metrics | B | runtime open; final=/admin/mosque-metrics; console=2; failed=1 |
+| admin.login.tsx | shell-and-other | /admin/login | A | runtime open; final=/admin; console=0; failed=0 |
+| admin.memberships.tsx | people-access | /admin/memberships | B | runtime open; final=/admin/memberships; console=2; failed=1 |
+| admin.mosque-metrics.tsx | venues | /admin/mosque-metrics | A | runtime open; final=/admin/mosque-metrics; console=0; failed=0 |
 | admin.mvp.tsx | competition | /admin/mvp | A | runtime open; final=/admin/mvp; console=0; failed=0 |
 | admin.notifications.audit.tsx | notifications | /admin/notifications/audit | B | runtime open; final=/admin/notifications/campaigns; console=0; failed=0; navigation-timeout |
 | admin.notifications.campaigns.$campaignId.tsx | notifications | /admin/notifications/campaigns/__a3_missing__ | B | runtime open; final=/admin/notifications/campaigns; console=5; failed=0; navigation-timeout |
@@ -52,7 +52,7 @@ Classes: A=62; B=27; C=1; D=1
 | admin.notifications.monitoring.tsx | notifications | /admin/notifications/monitoring | B | runtime open; final=/admin/notifications/campaigns; console=5; failed=0; navigation-timeout |
 | admin.notifications.sw-failures.tsx | notifications | /admin/notifications/sw-failures | B | runtime open; final=/admin/notifications/campaigns; console=5; failed=0; navigation-timeout |
 | admin.notifications.tsx | notifications | /admin/notifications | B | runtime open; final=/admin/notifications/campaigns; console=5; failed=0; navigation-timeout |
-| admin.onboarding-diagnostics.tsx | system | /admin/onboarding-diagnostics | A | runtime open; final=/admin/onboarding-diagnostics; console=5; failed=0 |
+| admin.onboarding-diagnostics.tsx | system | /admin/onboarding-diagnostics | B | runtime open; final=/admin/onboarding-diagnostics; console=7; failed=1 |
 | admin.operations-coverage.tsx | system | /admin/operations-coverage | B | runtime open; final=/admin/operations-coverage; console=0; failed=0 |
 | admin.orders_.$id.slip.tsx | money | /admin/orders_/__a3_missing__/slip | B | runtime open; final=/admin/orders_/__a3_missing__/slip; console=0; failed=0 |
 | admin.orders.$id.tsx | money | /admin/orders/__a3_missing__ | A | runtime open; final=/admin/orders/__a3_missing__; console=0; failed=0 |
@@ -75,7 +75,7 @@ Classes: A=62; B=27; C=1; D=1
 | admin.reset-password.tsx | shell-and-other | /admin/reset-password | A | runtime open; final=/admin/reset-password; console=0; failed=0 |
 | admin.roles.tsx | people-access | /admin/roles | A | runtime open; final=/admin/roles; console=0; failed=0 |
 | admin.sandbox-checklist.tsx | system | /admin/sandbox-checklist | A | runtime open; final=/admin/sandbox-checklist; console=0; failed=0 |
-| admin.security-findings.tsx | system | /admin/security-findings | D | intentional localStorage demo data — labelled per T011, never delete; runtime open; final=/admin/security-findings; console=0; failed=0 |
+| admin.security-findings.tsx | system | /admin/security-findings | D | runtime open; final=/admin/security-findings; console=0; failed=0 |
 | admin.seo-audit.tsx | seo-content | /admin/seo-audit | A | runtime open; final=/admin/seo-audit; console=0; failed=0 |
 | admin.seo-dispatch.tsx | seo-content | /admin/seo-dispatch | A | runtime open; final=/admin/seo-dispatch; console=0; failed=0 |
 | admin.seo-findings.tsx | seo-content | /admin/seo-findings | B | runtime open; final=/admin/seo-findings; console=0; failed=0; navigation-timeout |

@@ -1,7 +1,7 @@
 # Spec 009 W0 runtime inventory
 
 Domain: money
-SHA: d2b1d7a46
+SHA: 6ba3ff3db
 
 | Route file | Opened route | Class | What renders | Controls | Runtime evidence |
 |---|---|---|---|---|---|
