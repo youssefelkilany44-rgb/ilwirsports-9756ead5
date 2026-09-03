@@ -689,7 +689,7 @@ export function ClubDetailPage() {
             type="button"
             onClick={() => setTab("Overview")}
             aria-label="Back to club overview"
-            className="group inline-flex items-center gap-1.5 rounded-xl border border-border/80 bg-card/60 px-3 py-1.5 text-xs font-semibold text-pearl hover:border-gold/50 hover:bg-card hover:text-gold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            className="group inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-border/80 bg-card/60 px-4 py-2.5 text-xs font-semibold text-pearl hover:border-gold/50 hover:bg-card hover:text-gold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-1 focus-visible:ring-offset-background active:scale-[0.98]"
           >
             <ArrowLeft className="h-3.5 w-3.5 transition group-hover:-translate-x-0.5" />
             Back to club overview

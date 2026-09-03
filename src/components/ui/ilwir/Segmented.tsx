@@ -28,7 +28,7 @@ export function Segmented<V extends string>({
 }: Props<V>) {
   const id = React.useId();
   const layoutId = `seg-${groupId ?? id}`;
-  const heightCls = size === "sm" ? "h-9" : "h-11";
+  const heightCls = size === "sm" ? "min-h-[40px] h-10" : "min-h-[44px] h-11";
   return (
     <LayoutGroup id={layoutId}>
       <div
@@ -44,11 +44,12 @@ export function Segmented<V extends string>({
           return (
             <button
               key={it.value}
+              type="button"
               role="tab"
               aria-selected={active}
               onClick={() => onChange(it.value)}
               className={cn(
-                "relative z-10 flex-1 rounded-full px-3 text-[12px] font-semibold uppercase tracking-[0.16em] transition-colors",
+                "relative z-10 flex-1 h-full min-h-[40px] flex items-center justify-center rounded-full px-3 text-[12px] font-semibold uppercase tracking-[0.16em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-1 focus-visible:ring-offset-background",
                 active ? "text-onyx" : "text-mist hover:text-pearl",
               )}
             >

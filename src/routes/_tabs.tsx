@@ -18,6 +18,19 @@ import { PushPromptBanner } from "@/components/notifications/PushPromptBanner";
 
 import { evaluateTabsAuthGuard } from "@/lib/tabs-auth-guard";
 
+function TabsPending() {
+  return (
+    <div className="flex min-h-[calc(100dvh-var(--bottom-nav-h))] items-center justify-center bg-background px-4">
+      <div className="flex flex-col items-center gap-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-emerald-glow/30 border-t-emerald-glow" />
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-mist">
+          Loading Arena…
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export const Route = createFileRoute("/_tabs")({
   // Optimistic fast-path + race-free fallback guard (D05 / T172).
   // Evaluates fast-paths synchronously and falls back to bounded await authBoot.ready() (<=900ms)
@@ -36,6 +49,7 @@ export const Route = createFileRoute("/_tabs")({
     }
   },
 
+  pendingComponent: TabsPending,
   component: TabsLayout,
 });
 

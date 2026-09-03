@@ -49,7 +49,7 @@ export function SmartRegionSuggestion({ className }: { className?: string }) {
           <button
             type="button"
             onClick={acceptSuggestion}
-            className="shrink-0 rounded-full bg-emerald px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-background active:scale-95"
+            className="shrink-0 min-h-[40px] inline-flex items-center justify-center rounded-full bg-emerald px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-background active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald focus-visible:ring-offset-1 focus-visible:ring-offset-background"
           >
             Switch
           </button>
@@ -57,9 +57,9 @@ export function SmartRegionSuggestion({ className }: { className?: string }) {
             type="button"
             onClick={dismissSuggestion}
             aria-label="Dismiss region suggestion"
-            className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-mist hover:bg-white/5 hover:text-pearl"
+            className="grid min-h-[40px] min-w-[40px] h-10 w-10 shrink-0 place-items-center rounded-full text-mist hover:bg-white/5 hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald focus-visible:ring-offset-1 focus-visible:ring-offset-background"
           >
-            <X className="h-3 w-3" />
+            <X className="h-4 w-4" />
           </button>
         </motion.div>
       )}
