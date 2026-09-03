@@ -51,9 +51,30 @@ independently broken reads. Those rows are NEEDS-RUNTIME, not fixed by editing.
 | 26 | `admin.seo-findings.tsx` | `listSeoFindings` reads a manifest + approvals (`lib/seo-findings.functions.ts:97-105`) — no Supabase projection to gap | None possible | SOUND → A (W0 timeout is harness-side). |
 | 27 | `admin.venue-signals.tsx` | `listVenueSignalsRunsFn`/`refreshVenueSignalsFn`/`previewVenueRerankFn`/`listVenueSignalsAlertsFn` (admin-gated, `requireAdminSession` in `beforeLoad`) | Not fully traced | NEEDS-RUNTIME (W0 `0/0` carries no failure; reads named for the re-probe). |
 
-**Counts after this pass:** SOUND→A: 16 · REDIRECT/STATIC-BY-DESIGN: 3 · HARNESS-ARTIFACT: 1 ·
-NEEDS-RUNTIME (re-probe with live admin session, each with the exact read to exercise): 7
-(rows 5, 10, 11, 15, 17, 18, 24 + row 12's two auth states).
+## Re-probe 2026-09-04 (production, qa-admin token-seeded session)
+
+EVIDENCE: `specs/009-admin-operating-surface/evidence/class-b-reprobe-2026-09-04.json`.
+Method fix vs W0: token minted per run via `scripts/qa-auth.mjs --json`
+(no form driving), production target (local dev lacks
+SUPABASE_SERVICE_ROLE_KEY so its server fns fail there — a local probe would
+measure the missing key, not the tabs).
+
+- GREEN with real content (reclassify A): diagnostics ("Admin Diagnostics",
+  0/0), leagues-index ("Leagues" + table, 0/0), leagues-detail with real id
+  ("KL Tennis Singles Flex League", 0/0), push-diagnostics (table, 0/0),
+  login-signed-out (form), login-signed-in (forwards to "Mission Control").
+- ROOT CAUSE FOUND for all 7 notification rows: `admin.notifications.tsx`
+  is the TanStack LAYOUT parent of every `/admin/notifications/*` child
+  (routeTree.gen.ts `getParentRoute`) and its beforeLoad redirected
+  UNCONDITIONALLY to /campaigns while rendering `() => null` (no Outlet).
+  Live trace: /monitoring → /campaigns → /monitoring → /campaigns settling
+  with stale login DOM at the campaigns URL. FIXED this pass: redirect fires
+  only for the exact index path; parent renders `<Outlet/>`
+  (`src/routes/admin.notifications.tsx`,
+  `src/test/notifications-parent-redirect.test.ts` 4/4). Same-class sweep:
+  the only other unconditional admin redirect is `admin.audit.tsx`, which has
+  no dot-children (safe). Runtime re-probe of the children needs the next
+  publish (fix is in-main, production still serves the hijack).
 
 **No fabricated fix:** rows marked SOUND were verified against the listed lines;
 rows that need a browser + admin session say so. The 7 NEEDS-RUNTIME rows are
