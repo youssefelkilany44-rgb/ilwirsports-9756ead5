@@ -75,7 +75,7 @@ Classes: A=62; B=27; C=1; D=1
 | admin.reset-password.tsx | shell-and-other | /admin/reset-password | A | runtime open; final=/admin/reset-password; console=0; failed=0 |
 | admin.roles.tsx | people-access | /admin/roles | A | runtime open; final=/admin/roles; console=0; failed=0 |
 | admin.sandbox-checklist.tsx | system | /admin/sandbox-checklist | A | runtime open; final=/admin/sandbox-checklist; console=0; failed=0 |
-| admin.security-findings.tsx | system | /admin/security-findings | D | runtime open; final=/admin/security-findings; console=0; failed=0 |
+| admin.security-findings.tsx | system | /admin/security-findings | D | intentional localStorage demo data — labelled per T011, never delete; runtime open; final=/admin/security-findings; console=0; failed=0 |
 | admin.seo-audit.tsx | seo-content | /admin/seo-audit | A | runtime open; final=/admin/seo-audit; console=0; failed=0 |
 | admin.seo-dispatch.tsx | seo-content | /admin/seo-dispatch | A | runtime open; final=/admin/seo-dispatch; console=0; failed=0 |
 | admin.seo-findings.tsx | seo-content | /admin/seo-findings | B | runtime open; final=/admin/seo-findings; console=0; failed=0; navigation-timeout |
