@@ -277,3 +277,52 @@ S-P03..S-P06  after S-W02
 **US-Refund (Phase 9.3) plus US-Discount (Phase 9.5).** Between them they close the one decision
 the owner made this session and the one revenue surface that currently contradicts itself. The
 sweep and the decomposition are the finish, not the minimum.
+
+---
+
+## Phase 10: Convergence — the store green light (2026-09-04)
+
+Appended by `/spec-converge` across three agent lanes: A1 `a26e39aac`, A2 `bc554fc09`,
+A3 `2a0010ae7` — all three verified present in the repository before this phase was written,
+not taken from the reports. ID prefix **S-G** follows this file's own `S-` convention rather than
+`T###`, which would collide confusingly with the 009 numbering an agent reads alongside it.
+
+**Verdict on the owner's question — "is the store green, can I flip the keys and share the
+product links?"**
+
+> **NO. RED on two counts, and one of them takes a customer's money without ever fulfilling the
+> order.** Everything else is close. Do not share a product link until S-G01 and S-G02 are green.
+
+### CRITICAL — constitution violations first
+
+- [ ] S-G01 **CRITICAL — a paid member is silently priced as a non-member** per Constitution Principle V (contradicts). `resolveActiveMembershipTier` in `src/lib/membership.functions.ts:36` returns `"free"` on **both** the error branch and the `catch`. It therefore cannot distinguish *"this user is on the free tier"* from *"we failed to find out what tier this user is on"* — and the answer sets `member_tier_snapshot` and `member_discount_pct` on the order (`src/lib/orders.functions.ts:340-341, 480-481`). A membership read that fails for any reason — RPC error, revoked grant, transient network — charges a paying member the full price, writes `free` into the order as though it were fact, and emits no signal to anyone. This is exactly the failure Principle V names: **a failed read must not be rendered as absence**, and here the absence is money. Fix: return a discriminated result (`{ok:true, tier}` / `{ok:false, reason}`); on `ok:false` **fail closed** — refuse to price the order rather than pricing it as free — and surface the reason in admin. **Negative control:** force the RPC to error and confirm checkout now refuses with a named reason instead of quietly producing a full-price order. Then confirm the happy path still returns the real tier. Corroborating observation: A3's pro-tier QA account checked out with `member_tier_snapshot="free"` and `member_discount_pct=0` while the member-discount unit tests passed 16/16 — the tests mock the RPC, so they can never see this.
+
+- [ ] S-G02 **CRITICAL — orders are paid for and never confirmed** per FR-046 / SC-014 and Constitution Principle IV (missing, configuration). A3 walked the real journey: PDP → cart → checkout → **HitPay sandbox iframe proven** (`sandbox.hit-pay.com`, never live) → card submitted → success page "Awaiting payment". Order `22a49f6d` then sat at `status=pending` with no payment columns for **25+ minutes**, and three further probe orders behaved identically. **The webhook route exists** — `src/routes/api.public.webhooks.hitpay.ts` is present and registered — so this is **configuration, not code**. Owner action: HitPay dashboard → set the webhook URL to `https://ilwirsports.app/api/public/webhooks/hitpay`, then re-run `e2e/cuj-6-buy.spec.ts`. **Negative control:** after configuring, submit one sandbox payment and confirm the order reaches `paid`; then replay the same webhook event and confirm it is ignored, proving idempotency end to end rather than only in the (now genuine) unit suite.
+
+### HIGH
+
+- [ ] S-G03 **HIGH — the stale-order sweeper appears not to be firing either** (missing, inferred). `src/routes/api.public.hooks.sweep-pending-orders.ts` flips `pending` orders to `abandoned` after **15 minutes**. A3's probe orders were still `pending` at **25+ minutes**. If the sweeper cron were running they would read `abandoned`. **This is an inference from an observation, not a proof** — mark it `UNVERIFIED` until checked. Verify the scheduled hook is registered and firing; a customer whose payment silently fails should see an honest abandoned order, not an eternal "Awaiting payment". **Negative control:** create one pending order, wait past the threshold, and observe the transition — or observe that it does not happen, which confirms the finding.
+- [ ] S-G04 **HIGH — the 23505 harness loses a container-startup race** per SC-014 (partial). A3 verified A2's fix is genuine — the container really starts, the server really raises `23505`, and stripping the constraint really makes T033 and the handler fail — but single-shot readiness produced `FATAL: database system is starting up` in **2 of 7 runs**. Left alone, CI goes randomly red and someone will "fix" it by weakening the test. Add retry-with-timeout on readiness in the test's setup. **Negative control:** run the suite 10 times consecutively and require 10 passes; then strip the constraint and require a fail, proving the retry did not also mask the real signal.
+- [ ] S-G05 **HIGH — CUJ-6 has no guest leg and no `paid` leg** per SC-014 (partial). Both are blocked by S-G02 and share its root cause. Re-run the member leg to `paid` and then the guest leg once the webhook is configured. Do not execute further probe orders before then — A3 correctly declined to create a fifth for zero new information.
+- [ ] S-G06 **HIGH — A1's T038 hydration proof could not run** per 009 T038 (partial). The lane's dev server persistently 404s `/@id/virtual:tanstack-start-client-entry` while `main` serves 200, so hydration never ran locally and A1 honestly refused to claim it. That refusal was correct. Diagnose the lane's Vite entry resolution, or re-measure against a published build under T037's frozen SHA. **Negative control:** confirm `main`'s dev server still serves 200 on the same path, which is what isolates the fault to the lane.
+
+### MEDIUM
+
+- [ ] S-G07 **MEDIUM — the store accepts any currency string** (contradicts FR-053's truthfulness intent). A3 observed **"MRM 79.00"** on the PDP. Grepping `src/**` for `MRM` returns **zero** — it is not a code typo, it is a **data** value: a row carries `currency = "MRM"`, and `formatPriceCents` (`src/lib/store-pricing.ts:31`) upper-cases and renders whatever it is given. Two fixes, both needed: correct the data row, and constrain currency to an allow-list at the write boundary so an invalid code cannot be stored again. **Negative control:** attempt to save a product with `currency = "XXX"` and confirm it is rejected.
+- [ ] S-G08 **MEDIUM — four pending sandbox probe orders exist on the QA member account** (unrequested). `22a49f6d`, `9eda081e`, `8898c073`, `55dd22bc`. No real money moved. Void them from the admin console so they do not pollute the first real order metrics. **Negative control:** confirm the order list is clean afterwards, and that voiding wrote an audit row.
+- [ ] S-G09 **MEDIUM — prayer times are one minute late on two of five** per 004 (partial). A3 measured KL against e-Solat: 3/5 exact, **Asr 16:23 vs 16:22** and **Maghrib 19:20 vs 19:19**. No `+1` logic was found in the audited pipeline; truncation is confirmed and the IHTIYATI map is debug-only. Two live hypotheses — a stale cache, or an adjustment applied outside the audited path. This is worship content, so a minute matters more here than anywhere else in the product. **Negative control:** clear the cache and re-measure; if the drift persists, the adjustment is in code that the audit did not reach and the search widens.
+- [ ] S-G10 **MEDIUM — CUJ-2 Play cannot run** per SC-014 (missing fixtures). "No sessions in your area yet" near KL. The anon-refusal control passes and A3 fabricated no RSVP. Build the session fixtures named in `qa-fixtures.md` (S-X05) before spending further TestSprite credits — nine of the 38 checks on 2026-09-02 were blocked on missing fixtures, not on defects.
+
+### Green-light gate
+
+- [ ] S-G11 **The store is green only when every row below is true**, recorded in `specs/006-store-commerce-operations/evidence/green-light.md` against one frozen published SHA. Do not report the store as ready on a subset. (1) A sandbox order reaches `paid` via a real webhook. (2) A replayed webhook changes nothing. (3) A member order carries the member's real tier and a non-zero discount, and a failed tier read **refuses** rather than defaulting to free. (4) Mark Packed → Shipped → Delivered each write an audit row and notify the buyer. (5) One sandbox refund passes its four independent assertions. (6) Every price renders a valid currency. (7) Zero class-C or class-D rows remain in the 25-route sweep. **Negative control:** assert one row falsely and confirm the gate reports RED — a gate that cannot fail is not a gate.
+
+### Convergence metrics
+
+| | |
+|---|---|
+| Requirements / acceptance criteria checked | FR-044..056, SC-014..017, 009 T035-T039, 004 CUJ set |
+| Plan decisions checked | plan §10 rail, §11 sequencing, §12 sweep + decomposition |
+| Constitution principles checked | I, II, III, IV, V, VI — **2 violations found (S-G01 CRITICAL, S-G02)** |
+| Findings by gap type | missing 4 · partial 4 · contradicts 2 · unrequested 1 |
+| Findings by severity | **CRITICAL 2** · HIGH 4 · MEDIUM 4 · gate 1 |
