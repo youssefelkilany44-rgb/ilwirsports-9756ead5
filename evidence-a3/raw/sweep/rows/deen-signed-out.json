@@ -1,0 +1,24 @@
+{
+  "tab": "Deen",
+  "condition": "signed-out",
+  "url": "https://ilwirsports.app/login?redirect=%2Fdeen",
+  "sha": "unknown",
+  "role": "anon",
+  "viewport": "desktop-1280",
+  "action": "goto with sb- storage keys scrubbed",
+  "expected": "public surface or auth redirect, zero fatal console patterns",
+  "actual": "redirected to auth, 203 chars, fatal=0",
+  "domAssertion": "#main-content text length > 0 && no FATAL_PATTERNS",
+  "pass": true,
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "TypeError: Cannot read properties of undefined (reading 'filter')\n    at Rr (https://ilwirsports.app/assets/_tabs.deen-QM5lbGep.js:9:26181)\n    at zb (https://ilwirsports.app/assets/main-DUZWY7u2.js:9:48793)\n    at ov (https://ilwirsports.app/assets/main-DUZWY7u2.js:9:71678)\n    at uS (https://ilwirsports.app/assets/main-DUZWY7u2.js:9:82098)\n    at zS (https://ilwirsports.app/assets/main-DUZWY7u2.js:9:117993)\n    at hz (https://ilwirsports.app/assets/main-DUZWY7u2.js:9:117030)\n    at jv (https://ilwirsports.app/assets/main-DUZWY7u2.js:9:116860)\n    at IS (https://ilwirsports.app/assets/main-DUZWY7u2.js:9:113626)\n    at tC (https://ilwirsports.app/assets/main-DUZWY7u2.js:9:125657)\n    at Bm (https://ilwirsports.app/assets/main-DUZWY7u2.js:9:124202)"
+  ],
+  "failedRequests": [
+    {
+      "status": 401,
+      "method": "POST",
+      "url": "https://ilwirsports.app/_serverFn/57a973242252883684ba42dc90289f980a73bbc7f091e6554fa27e75aa33b234"
+    }
+  ]
+}

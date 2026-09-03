@@ -1,0 +1,15 @@
+{
+  "tab": "Deen",
+  "condition": "375px viewport",
+  "url": "https://ilwirsports.app/deen",
+  "sha": "unknown",
+  "role": "anon",
+  "viewport": "375x667",
+  "action": "goto in 375px context",
+  "expected": "no horizontal overflow beyond 2px",
+  "actual": "scrollWidth - clientWidth = 0px",
+  "domAssertion": "documentElement.scrollWidth <= clientWidth + 2",
+  "pass": true,
+  "consoleErrors": [],
+  "failedRequests": []
+}

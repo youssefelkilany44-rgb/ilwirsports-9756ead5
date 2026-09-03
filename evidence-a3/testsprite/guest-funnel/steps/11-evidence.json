@@ -1,0 +1,8 @@
+[
+  {
+    "kind": "snapshot",
+    "stepIndex": 11,
+    "summary": "Step 11 'Expected the store search input to contain the query 'Home Kit'.' failed. Error: TEST FAILURE\n\nThe ILWIR Home Kit product could not be found in the store and the test cannot proceed.\n\nObservations:\n- The store search for \"Home Kit\" returned \"All 0 results\" on the Store page.\n- No product titled \"ILWIR Home Kit\" or a product link for it was found; the only MYR 79.00 item visible is \"ILWIR Obsidian Energy\".\n- Add-to-cart actions are gated for signed-out visitors (quick-add shows 'Sign in'), so even if the product existed it might require signing in to add to cart.",
+    "path": "steps/11-snapshot.html"
+  }
+]

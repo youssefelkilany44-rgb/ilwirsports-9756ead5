@@ -1,0 +1,240 @@
+{
+  "tab": "Profile",
+  "condition": "BREAK: revoked/forged session",
+  "url": "https://ilwirsports.app/login",
+  "sha": "unknown",
+  "role": "forged",
+  "viewport": "desktop-1280",
+  "action": "seed forged sb- token, goto /profile",
+  "expected": "recovery surface (sign-out / error state / public shell), no hang",
+  "actual": "body 477 chars, fatal=1",
+  "domAssertion": "body length > 40",
+  "pass": true,
+  "consoleErrors": [
+    "pageerror: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 403 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()"
+  ],
+  "failedRequests": [
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/dm_threads?select=id&or=%28user_a.eq.00000000-0000-0000-0000-000000000000%2Cuser_b.eq.00000000-0000-0000-0000-000000000000%29&limit=200"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/xp_events?select=amount&user_id=eq.00000000-0000-0000-0000-000000000000&limit=50000"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/profiles?select=display_tier&id=eq.00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/league_season_celebrations?select=id%2Cseason_id%2Cleague_id%2Ckind%2Cpayload&user_id=eq.00000000-0000-0000-0000-000000000000&order=created_at.asc&limit=20"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/profiles_private?select=terms_version_accepted%2Cprivacy_version_accepted%2Cguidelines_version_accepted&id=eq.00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/pwa_install_config?select=enabled%2Ccooldown_days%2Cmin_sessions%2Cmax_reminders%2Creminder_interval_hours%2Cdelay_seconds%2Cmin_page_views%2Cevery_visit%2Cplatform_filter%2Caggressive_mode%2Ctitle%2Csubtitle"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/profiles_private?select=barakah_mode%2Cglow_mode%2Cramadan_auto_detect%2Cfriday_reminder&id=eq.00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/pwa_install_config?select=update_prompt_enabled%2Cupdate_check_interval_seconds%2Cupdate_title%2Cupdate_subtitle"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/feature_flags?select=*"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/profiles?select=display_tier&id=eq.00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "status": 401,
+      "method": "POST",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/analytics_events"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/pwa_user_install?select=installed&user_id=eq.00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/tournament_celebrations?select=tournament_id%2Cwinner_user_id%2Cfired_at&winner_user_id=eq.00000000-0000-0000-0000-000000000000&order=fired_at.asc&limit=20"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/pwa_user_install?select=installed&user_id=eq.00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "status": 403,
+      "method": "POST",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/auth/v1/logout?scope=global"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/xp_events?select=amount&user_id=eq.00000000-0000-0000-0000-000000000000&limit=50000"
+    },
+    {
+      "status": 401,
+      "method": "HEAD",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/notification_history?select=id&user_id=eq.00000000-0000-0000-0000-000000000000&opened_at=is.null"
+    },
+    {
+      "status": 401,
+      "method": "HEAD",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/notifications?select=id&user_id=eq.00000000-0000-0000-0000-000000000000&read_at=is.null"
+    },
+    {
+      "status": 401,
+      "method": "HEAD",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/notifications?select=id&user_id=eq.00000000-0000-0000-0000-000000000000&read_at=is.null"
+    },
+    {
+      "status": 401,
+      "method": "HEAD",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/notification_history?select=id&user_id=eq.00000000-0000-0000-0000-000000000000&opened_at=is.null"
+    },
+    {
+      "status": 401,
+      "method": "HEAD",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/notifications?select=id&user_id=eq.00000000-0000-0000-0000-000000000000&read_at=is.null"
+    },
+    {
+      "status": 401,
+      "method": "HEAD",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/notification_history?select=id&user_id=eq.00000000-0000-0000-0000-000000000000&opened_at=is.null"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/session_participants?select=session_id%2Cstatus%2Csessions%21inner%28id%2Cstatus%2Cchat_status%2Cend_at%2Cstart_at%29&user_id=eq.00000000-0000-0000-0000-000000000000&status=in.%28joined%2Cattended%29&limit=200"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/3d211a38537186da899ed15aeadde9b33ff773ba5352b3a4d7ace06f8f033f8c"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/edcc2801c45e445c6fde2d7a64b5330a2d1b5303ebc6f8ff8500c0f038e1bdb9"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/6cf9dc9251f8a88f66f1fad78118b688dd0894706fae72bccbf0f858528eac64"
+    },
+    {
+      "status": 401,
+      "method": "POST",
+      "url": "https://ilwirsports.app/_serverFn/3f9da7495d8ba9c42db1f7e848b4c68f2f38d7dff2e8b4fc96d8b9fc99be3d4c"
+    },
+    {
+      "status": 401,
+      "method": "POST",
+      "url": "https://ilwirsports.app/_serverFn/ebd479c03df9f98fea601cd064a2f4480d9b7702ea15c1dff36d97caaf695c8b"
+    },
+    {
+      "status": 401,
+      "method": "POST",
+      "url": "https://ilwirsports.app/_serverFn/5e8a5b1d29a62fd1c4be64b7cc8646b6a8f56be838679c58c8c3aaa1f8650894"
+    },
+    {
+      "status": 401,
+      "method": "POST",
+      "url": "https://ilwirsports.app/_serverFn/b62006de06ce80887fde2982c634cc3ce44b724686f6e5a25e02c6e894c03cea"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/6f602d242a211117c1c6bdd7e559c6a568fab6fb032c40b2131f45c58acaed5a"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/3443c9193c6931f3edcecbc1076e3c4addd214e5e8ccb2a424789cef70aed106"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/0ebec1db3f8c366874e2a445c24a2e6c906386f1697d6dba3c5d6844196f41b3"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/1ea5dde69336e1235d6b69b20523199c2d08e7dd6a48267ae678994a6df2f681?payload=%7B%22t%22%3A%7B%22t%22%3A10%2C%22i%22%3A0%2C%22p%22%3A%7B%22k%22%3A%5B%22data%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A10%2C%22i%22%3A1%2C%22p%22%3A%7B%22k%22%3A%5B%22user_id%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A1%2C%22s%22%3A%2200000000-0000-0000-0000-000000000000%22%7D%5D%7D%2C%22o%22%3A0%7D%5D%7D%2C%22o%22%3A0%7D%2C%22f%22%3A63%2C%22m%22%3A%5B%5D%7D"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/723996147c7dec9e8a59fde84934ba3ab92dd223fb6e2143428aaef9d5a12f08"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/78a6a9f7da221f6e079246c8bfbe2629c07c632c15448c43605d17799e137a83?payload=%7B%22t%22%3A%7B%22t%22%3A10%2C%22i%22%3A0%2C%22p%22%3A%7B%22k%22%3A%5B%22data%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A10%2C%22i%22%3A1%2C%22p%22%3A%7B%22k%22%3A%5B%22cursor%22%2C%22limit%22%2C%22reasons%22%2C%22sort%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A2%2C%22s%22%3A0%7D%2C%7B%22t%22%3A0%2C%22s%22%3A30%7D%2C%7B%22t%22%3A2%2C%22s%22%3A0%7D%2C%7B%22t%22%3A1%2C%22s%22%3A%22newest%22%7D%5D%7D%2C%22o%22%3A0%7D%5D%7D%2C%22o%22%3A0%7D%2C%22f%22%3A63%2C%22m%22%3A%5B%5D%7D"
+    },
+    {
+      "status": 401,
+      "method": "HEAD",
+      "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/friendships?select=id&addressee_id=eq.00000000-0000-0000-0000-000000000000&status=eq.pending"
+    }
+  ]
+}
