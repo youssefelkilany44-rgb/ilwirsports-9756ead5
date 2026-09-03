@@ -359,7 +359,7 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
-async function buildReadinessReport(p: ReadinessInput) {
+export async function buildReadinessReport(p: ReadinessInput) {
   const checks: Check[] = [];
 
   // A product article has no city, club or session and never will. Scoring it
