@@ -425,9 +425,9 @@ function ArticleEditor() {
       <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold text-muted-foreground">AI Draft Generator</div>
+            <div className="text-sm font-semibold text-muted-foreground">AI Draft Generator (Manual On-Demand)</div>
             <div className="text-xs text-muted-foreground">
-              Pick sport + country + city below, then generate. Edit anything before publishing.
+              Pick sport + country + city below, then click generate on demand. No automated background cron runs.
             </div>
           </div>
           <button
@@ -436,7 +436,7 @@ function ArticleEditor() {
             disabled={aiBusy}
             className="rounded-md bg-emerald-500/20 px-4 py-2 text-sm font-medium text-foreground hover:bg-emerald-500/30 disabled:opacity-50"
           >
-            {aiBusy ? "Generating…" : "Generate with AI"}
+            {aiBusy ? "Generating…" : "Generate with AI (Manual)"}
           </button>
         </div>
         <input

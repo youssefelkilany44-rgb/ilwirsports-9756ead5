@@ -41,7 +41,10 @@ function ArticleClustersPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Run batch</CardTitle>
+          <CardTitle>Run Manual Batch</CardTitle>
+          <p className="text-xs text-amber-500/90 font-medium">
+            Manual Trigger Only — No automated background cron is active. Articles are created on demand upon admin dispatch.
+          </p>
         </CardHeader>
         <CardContent className="flex items-center gap-3">
           <label className="text-sm flex items-center gap-2">
@@ -65,7 +68,7 @@ function ArticleClustersPage() {
             Dry run
           </Button>
           <Button onClick={() => mutation.mutate(false)} disabled={mutation.isPending}>
-            {mutation.isPending ? "Running…" : "Generate"}
+            {mutation.isPending ? "Running…" : "Generate on demand"}
           </Button>
         </CardContent>
       </Card>
