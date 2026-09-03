@@ -60,3 +60,40 @@ Assessed against the merged codebase, not against the lanes' reports. Combined g
 - [x] T018 Regenerate `public/version.json` from the merged HEAD and confirm the deployed endpoint reports it, per T016 (partial). Regenerated `public/version.json` and `src/generated/repo-info.ts` via `scripts/bump-version.sh` for merged main HEAD `d2b1d7a461ef204baf44d086a693844154a271ad` on `main`. Verified with `scripts/verify-repo-info.sh`.
 - [ ] T019 Record the club-as-competitor participation decision in spec §2 once the owner answers, then unblock T007-T010 (missing). Four tasks and SC-004 have no path to completion until this single question is settled; it is the only remaining blocker in this spec
 - [ ] T020 Add a keyboard-reachability check to the club journey, per FR-001 and SC-002 (missing). The verification lane measured **keyboard reachability failing on all 28 visual rows** across the app; T004's back affordance was proven present and clickable but never proven reachable by Tab
+
+## Phase 6: Agent-2 lane — decided model build (2026-09-04)
+
+**Model (owner via coordinator — answers T019's question, recorded here): club as
+HUB of named teams.** The FIRST entry auto-creates exactly one team named after
+the club and asks NOTHING (no team-selection input exists on that path); further
+teams are added explicitly. No migration (`league_teams.club_id` +
+`UNIQUE(season_id, captain_user_id)` already shape this).
+
+- [x] T021 [US2] First entry asks nothing: `EnterClubInput` (`src/lib/club-league-entry.ts`)
+  carries ONLY `{season_id, club_id}` — a `team_name` is stripped by zod, never
+  used; `decideFirstEntry` names the team after the club (60-char trim).
+  Server: `enterClubInLeagueSeason` in `src/lib/leagues.functions.ts`.
+  **Control:** schema test asserts `team_name` is stripped + created team bears
+  the club name; UI half (zero team-selection controls rendered for a
+  first-time captain) stays with the club-page owner (T008 lane).
+- [x] T007 [US2] Club league-entry server function: `enterClubFirstTeam` core +
+  `enterClubInLeagueSeason` wrapper — season must be `open`, club must be
+  `community`, caller must be captain/vice-captain (strict reading: owner/admin
+  refused with a naming message — flagged for owner review), free→confirmed /
+  paid→pending_payment, `recordAdminAudit("club.league_entered")`, best-effort
+  captain notify. **Control:** ordinary member + non-member refused (denied
+  side, `assertClubEntryRole` behavioral tests); duplicate/own-team races map
+  `23505` to a friendly "already field a team" refusal.
+- [x] T023 [US2] "Add another team" gated twice: caller must be
+  captain/vice-captain AND the club must have entered once (`addClubTeam`;
+  "enter first" refusal otherwise). New team is captained by the caller so the
+  DB UNIQUE holds without a migration. Withdrawal (`withdrawClubTeam`) flips
+  `pending_payment|confirmed → withdrawn` (row preserved) while the season is
+  `open`; locked after start; club leader OR team captain may withdraw.
+  **Control:** member refused, never-entered refused, same-captain-twice
+  refused — all behavioral.
+- EVIDENCE: `src/test/club-league-entry.test.ts` 21/21 (RED first: shared
+  fixture reference + missing vice membership — both test bugs, fixed);
+  `server-fn-smoke` 186/186; tsc 0.
+- NOT DONE (out of this lane): T008/T009/T010 club-page UI (join affordance,
+  bidirectional surfaces, per-member status) — needs the club-page owner.
