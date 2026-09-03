@@ -1,14 +1,14 @@
 # Spec 009 W0 runtime inventory
 
 Domain: shell-and-other
-SHA: d2b1d7a46
+SHA: 6ba3ff3db
 
 | Route file | Opened route | Class | What renders | Controls | Runtime evidence |
 |---|---|---|---|---|---|
 | admin.features.tsx | /admin/features | A | Feature Control / Change history / Explore the network; empty-state signal; tables=0; inputs=19 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control; fresh-browser visible flag controls=0 (DEFAULTS/new-browser paint observed) | runtime open; final=/admin/features; console=0; failed=0 |
 | admin.forgot-password.tsx | /admin/forgot-password | A | Reset password / Explore the network; non-empty/no-empty signal; tables=0; inputs=1 | Send reset link / Hide playbook pill | runtime open; final=/admin/forgot-password; console=0; failed=0 |
 | admin.index.tsx | /admin/ | A | Mission Control / Platform KPIs / Recent admin activity; empty-state signal; tables=0; inputs=1 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control | runtime open; final=/admin; console=0; failed=0 |
-| admin.login.tsx | /admin/login | B | Your sports ecosystem for prayer-aware sessions, brotherhood, and venues. / Climbing fastest this week / Explore the network; empty-state signal; tables=0; inputs=0 | Lens OFF / Barakah / Dismiss verification journey / Retry / 🇺🇸US / Switch | runtime open; final=/; console=3; failed=2 |
+| admin.login.tsx | /admin/login | A | Mission Control / Platform KPIs / Recent admin activity; empty-state signal; tables=0; inputs=1 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control | runtime open; final=/admin; console=0; failed=0 |
 | admin.personal-motivation-errors.tsx | /admin/personal-motivation-errors | A | Personal Motivation · Runtime Errors / Explore the network; empty-state signal; tables=0; inputs=5 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control | runtime open; final=/admin/personal-motivation-errors; console=0; failed=0 |
 | admin.play-page-audit.tsx | /admin/play-page-audit | A | Play Page Audit / Access Verification Checklist / Explore the network; non-empty/no-empty signal; tables=1; inputs=1 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control | runtime open; final=/admin/play-page-audit; console=0; failed=0 |
 | admin.qr.tsx | /admin/qr | B | DuitNow QR / Jersey QR · Club Artifact / Explore the network; empty-state signal; tables=0; inputs=18 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control | runtime open; final=/admin/qr; console=0; failed=0 |
