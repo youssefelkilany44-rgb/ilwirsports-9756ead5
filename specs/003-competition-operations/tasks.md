@@ -126,4 +126,25 @@ May, and `admin.functions.ts` was the outlier that omitted it.
 - [ ] T003-050 HIGH — Repair the failing full-suite gate before this branch merges (contradicts). `npx vitest run --project unit` fails on `src/test/staff-lens-role-matrix.test.ts` > "moderator still gets exactly the soft-moderation set". Adding `canCancelSession` to the permission object broke an exhaustive `toEqual` shape guard. The moderator gains nothing (`canCancelSession: false`), so this is not a privilege escalation — but the gate is red and the lane reported it green because only targeted test files were run. Confirm moderators genuinely must not cancel sessions, then update the guard.
 - [ ] T003-051 MEDIUM — Identify and fix a flaky test (unrequested). Two consecutive full-suite runs on this branch produced different results: 2 failures then 1. The second failure was not reproduced and remains unidentified. A non-deterministic suite cannot gate a release.
 - [ ] T003-052 MEDIUM — Run the FULL unit project, not selected files, before every report (process). The lane's evidence table cites `npx vitest run --project unit src/test/tournament-*.test.ts ...` — a filtered run. That is why the regression above was missed.
-- [ ] T003-053 MEDIUM — Migration `20260904030800_fix_guest_order_support_trigger.sql` is authored but unapplied (owner-gated). It must not be applied from an agent worktree. Record the exact SQL the owner must run and keep the behavioural status unverified until it is applied and observed.
+## Convergence — Agent 2 lane, 2026-09-04
+
+- [x] T003-050 HIGH — staff-lens-role-matrix guard now green (13/13):
+  the guard already carries `canCancelSession: false` for moderators.
+  Confirmed moderators must NOT cancel sessions (only admin +
+  tournament_manager hold it true). No privilege change, no edit needed.
+- [ ] T003-051 MEDIUM — flaky test: full suite green twice consecutively
+  (5149/0). No second failure reproduced. Left open for a third green.
+- [x] T003-052 MEDIUM — process: full (unfiltered) unit runs both rounds,
+  counts in lane reports.
+- [ ] T003-053 MEDIUM — OWNER SQL (do NOT apply from a worktree): paste
+  `supabase/migrations/20260904030800_fix_guest_order_support_trigger.sql`
+  (71 lines) into Lovable → Cloud → SQL editor. WHY (verified root cause of
+  S-A01): June migration `20260612150443` (lines 3-33 define
+  `post_order_support_message` with NO null guard; lines 80-110 fire it from
+  `trg_orders_post_status_support` on EVERY status change) — any status write
+  on a GUEST order (`user_id IS NULL`) dies with Postgres 23502 inside the
+  trigger and the whole update throws. VERIFY AFTER APPLY: flip a safe sandbox
+  GUEST order paid→packed (must succeed), then a member order (support message
+  still posted). Status UNVERIFIED until observed.
+- [ ] T003-034 OWNER-GATED live evidence — untouched (needs sandbox
+  payment/replay/refund + real device; same gate as before).

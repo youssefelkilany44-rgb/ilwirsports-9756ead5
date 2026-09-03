@@ -116,8 +116,24 @@ The workspace holds only the anon key. No service-role key, no database password
 no connection string; Supabase is not linked and `psql` is not installed.
 
 - [ ] T032 OWNER — resolve spec §2.3 U1: `SELECT prosrc FROM pg_proc WHERE proname = 'has_role';` and report whether it is an exact role match. This decides whether `super_admin` is currently locked out of 25 tools.
+  > Agent-2 code-side answer 2026-09-04 (live SELECT still owner-gated):
+  > `has_role` IS exact match — `where user_id = _user_id and role = _role`
+  > (migration `20260510100008`, lines 44-51). Consequence: `requireAdmin`
+  > (`_admin.ts:44`, checks 'admin' only) refuses a pure super_admin in the
+  > ~26 tool files calling it; `requireStaff` loops an explicit list
+  > INCLUDING super_admin (`_staff.ts:25-31`) and is unaffected. Pinned by
+  > `src/test/mcp-registry-count.test.ts`.
 - [ ] T033 OWNER — decide spec §2.3 U2: whether to revoke `has_role` EXECUTE from `anon`. Do not write the migration before the decision.
 - [ ] T034 OWNER — report `SELECT role, count(*) FROM public.user_roles GROUP BY role;` so US1/US2 can be verified against a real role holder.
+
+## Agent-2 lane 2026-09-04 — registry lock (no new tools registered)
+
+- Registration stays 62 tools (`src/lib/mcp/index.ts`); the six
+  underscore-prefixed helpers (`_admin`, `_admin-audit`, `_mask`,
+  `_prayer-context`, `_staff`, `_store-catalog-guard`) are present on disk
+  and absent from the registry. Pinned by
+  `src/test/mcp-registry-count.test.ts` 4/4 — adding/removing a tool now
+  fails loudly for conscious review.
 
 ---
 

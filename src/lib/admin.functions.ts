@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { checkOrderTransition } from "@/lib/order-transitions";
+import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
 import { stampOrderShipment } from "@/lib/shipping-carriers";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -490,12 +491,16 @@ export const approveManualPayment = createServerFn({ method: "POST" })
       }
     }
 
-    await supabaseAdmin.rpc("create_notification", {
-      _user_id: payment.user_id,
-      _type: "payment_approved",
-      _title: "Payment approved ✅",
-      _body: `Your DuitNow payment has been verified. Your order is being prepared.`,
-      _link: `/orders`,
+    // Guarded like every other notify in this file: the rows above are
+    // written; a failed notification degrades to a log, never a 500
+    // (and guest payments carry no user to notify).
+    await notifyCustomerBestEffort(supabaseAdmin as any, {
+      userId: payment.user_id as string | null,
+      type: "payment_approved",
+      title: "Payment approved ✅",
+      body: `Your DuitNow payment has been verified. Your order is being prepared.`,
+      link: "/orders",
+      logTag: "approveManualPayment",
     });
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
@@ -544,12 +549,13 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
     const rejectBody = data.reason
       ? `Your receipt was not accepted: ${data.reason}. Please re-upload.`
       : "Your receipt was not accepted. Please re-upload a clearer image.";
-    await supabaseAdmin.rpc("create_notification", {
-      _user_id: payment.user_id,
-      _type: "payment_rejected",
-      _title: "Payment needs another look",
-      _body: rejectBody,
-      _link: `/orders`,
+    await notifyCustomerBestEffort(supabaseAdmin as any, {
+      userId: payment.user_id as string | null,
+      type: "payment_rejected",
+      title: "Payment needs another look",
+      body: rejectBody,
+      link: "/orders",
+      logTag: "rejectManualPayment",
     });
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
@@ -2105,7 +2111,7 @@ export const cancelOrder = createServerFn({ method: "POST" })
       }
     }
 
-    await supabaseAdmin.from("store_audit_log").insert({
+    const { error: cancelAuditErr } = await supabaseAdmin.from("store_audit_log").insert({
       actor: userId,
       action: "order_status_change",
       entity: "order",
@@ -2113,17 +2119,23 @@ export const cancelOrder = createServerFn({ method: "POST" })
       before: { status: prevStatus },
       after: { status: "cancelled", at: new Date().toISOString() },
     } as any);
+    // S-A01 class: an audit write must never fail silently — the next
+    // "Something went wrong" needs a server-side trail. Non-blocking.
+    if (cancelAuditErr) console.error("[cancelOrder] audit insert failed", cancelAuditErr.message);
 
     if (order.user_id) {
       const cancelBody = data.reason
         ? `Your order has been cancelled. Reason: ${data.reason}`
         : "Your order has been cancelled.";
-      await supabaseAdmin.rpc("create_notification", {
-        _user_id: order.user_id,
-        _type: "order_cancelled",
-        _title: "Order cancelled",
-        _body: cancelBody,
-        _link: "/orders",
+      // Notify must never fail the cancel itself: the status row above is
+      // already written, and a failed push must not turn that into a 500.
+      await notifyCustomerBestEffort(supabaseAdmin as any, {
+        userId: order.user_id as string,
+        type: "order_cancelled",
+        title: "Order cancelled",
+        body: cancelBody,
+        link: "/orders",
+        logTag: "cancelOrder",
       });
       try {
         const { notifyUsers } = await import("@/lib/notify.server");
@@ -2963,12 +2975,15 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
       }
     }
     if (payment?.user_id) {
-      await supabaseAdmin.rpc("create_notification", {
-        _user_id: payment.user_id,
-        _type: "payment_update",
-        _title: `Payment ${data.status}`,
-        _body: `Your payment was marked as ${data.status}.`,
-        _link: "/orders",
+      // Same rule as cancelOrder: the payment row above is already written;
+      // a failed notification must degrade to a log, never a 500.
+      await notifyCustomerBestEffort(supabaseAdmin as any, {
+        userId: payment.user_id as string,
+        type: "payment_update",
+        title: `Payment ${data.status}`,
+        body: `Your payment was marked as ${data.status}.`,
+        link: "/orders",
+        logTag: "updatePaymentStatus",
       });
       try {
         const { notifyUsers } = await import("@/lib/notify.server");

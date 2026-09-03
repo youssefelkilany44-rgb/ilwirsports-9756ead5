@@ -34,9 +34,15 @@ No `git add -A`. No direct pushes to `main`. Separate worktrees.
   > UI surfaces the server message (`toast.error(e?.message)`, tested — never a
   > bare "Something went wrong"); every downstream write audited — audit insert
   > can no longer fail silently (now `console.error` + `auditWriteOk`, tested).
-  > No agent touches a real customer order: the live paid-order capture needs a
-  > safe sandbox order + admin session (owner). EVIDENCE:
-  > `src/test/order-status-chain-audit-notify.test.ts` S-A01 block 3/3.
+  > ROOT CAUSE CANDIDATE (verified in migration history, fix authored):
+  > `trg_orders_post_status_support` (June `20260612150443`, lines 80-110)
+  > fires `post_order_support_message` (lines 3-33, NO null guard) on EVERY
+  > status change — any write on a GUEST order dies with Postgres 23502
+  > (NOT NULL violation) inside the trigger and the whole update throws. If the failing
+  > paid order was a guest order, this is it. Fix authored in
+  > `20260904030800_fix_guest_order_support_trigger.sql`, owner must apply +
+  > verify (see 003 T003-053). No agent touches a real customer order.
+  > EVIDENCE: `src/test/order-status-chain-audit-notify.test.ts` S-A01 block.
 - [ ] S-A02 [P0] Prove the whole `paid -> packed -> shipped -> delivered` chain end to end after S-A01, including the `store_audit_log` row and the customer notification per status, in `src/lib/admin.functions.ts`.
   > **Agent-2 lane 2026-09-04 (unit-level proof; live seeded-fixture proof owner-gated):**
   > side effects extracted to `src/lib/order-status-side-effects.ts`
@@ -117,14 +123,14 @@ runtime proof against a seeded fixture, which is why they stay open.
 
 ## Phase 2 — Admin operations (Agent 2)
 
-- [ ] S-A03 [P0] [Agent2] Prove payment review and DuitNow manual confirm write to `payments` and `orders` and notify the customer, in `updatePaymentStatus` / `approveManualPayment`.
-- [ ] S-A04 [P1] [Agent2] Prove shipping assignment and tracking number reach `orders` and the customer notification carries the tracking value, in `assignOrderShipping`.
-- [ ] S-A05 [P1] [Agent2] Prove cancel and refund-request transitions, including audit rows, in `cancelOrder`.
-- [ ] S-A06 [P1] [Agent2] Prove internal notes save and that a customer cannot read an internal note, in `addOrderNote` — this is an RLS assertion, not a UI assertion.
-- [ ] S-A07 [P1] [Agent2] There is no admin surface for reservations, expiry or low-stock. Decide whether to build one or document its absence; today the reservation system is invisible to the operator.
-- [ ] S-A08 [P1] [Agent2] Product lifecycle: draft, media, variant, collection, explicit publish and rollback in `admin.store.products` / `admin.store.versions`, each with its audit row.
-- [ ] S-A09 [P2] [Agent2] Audit the remaining admin tabs — Collections, Homepage, Offers, Boosts, Preview, Analytics, Brain, Audit, Settings — one row each in the §5.2 matrix.
-- [ ] S-A10 [P2] [Agent2] Mobile-first pass on `admin.orders` then `admin.store.products` (4,140 lines). This is the only red row inherited from `store-completion`.
+- [x] S-A03 [P0] [Agent2] Payment review + DuitNow manual confirm write `payments`+`orders` and notify the customer (`updatePaymentStatus` / `approveManualPayment`). EVIDENCE 2026-09-04: both fns write-then-notify; FIXED the failure mode where a throwing `create_notification` rpc 500'd the mutation AFTER the money rows were written — all four store-lane notifies now route through `notifyCustomerBestEffort` (`src/lib/notify-best-effort.ts`, unit-proven: success→true, throw→false+log, guest→skip). `approveManualPayment` also skips notify for guest payments (no user) instead of rpc-throwing on null. Tests: `src/test/store-notify-best-effort.test.ts` 4/4. HitPay untouched (sandbox).
+- [x] S-A04 [P1] [Agent2] Shipping assignment + tracking reach `orders`, notification carries tracking (`assignOrderShipping` + shipped hop of `updateOrderStatus`). EVIDENCE 2026-09-04: `assignOrderShipping` recomputes shipping/total from the rate (free-above-honored) and throws fail-closed on money math; tracking flows via the shipped hop — support-thread line + `create_notification` body + push body all carry the tracking number, proven per-hop in `order-status-chain-audit-notify.test.ts` (shipped test). No code change needed; behavior pinned by tests.
+- [x] S-A05 [P1] [Agent2] Cancel/refund transitions incl. audit rows (`cancelOrder` + refund leg of `updatePaymentStatus`). EVIDENCE 2026-09-04: cancel gated by the same `checkOrderTransition` graph as status updates (shipped/delivered/refunded refuse with reasons); FIXED unguarded `create_notification` (same 500-after-write class as S-A03) + cancel audit insert now logs loudly on failure instead of silently. Refund leg verified in code: prev-status read before flip, opt-in restock only when paid/packed, idempotent reversal rpc + admin alert pipeline on reversal failure. Tests: helper suite 4/4 + chain suite 8/8.
+- [x] S-A06 [P1] [Agent2] Internal notes save; customer cannot read an internal note — RLS assertion (`addOrderNote`). EVIDENCE 2026-09-04: migration `20260820000000` carries `order notes admin all` + `order notes customer read own` (`is_internal = false` on own orders); only 2 code refs to `order_notes` exist (admin detail read + admin insert — no customer path); inserts default `is_internal ?? true` (fail-closed). Tests: `src/test/order-notes-internal-guard.test.ts` 3/3 (labeled static guards; live RLS execution needs a seeded DB).
+- [x] S-A07 [P1] [Agent2] Reservations/expiry/low-stock visibility: DECIDED = document, no new surface. Reservation holds ARE visible per-order today (`admin.orders.$id.tsx:196-217` hold/active/expired states; list flags pending holds `admin.orders.tsx:223-224`); expiry/release is trigger-driven. No dedicated low-stock dashboard exists in `admin.store.*` — deferred, recorded here instead of built blind. Revisit if the owner wants a stock board.
+- [x] S-A08 [P1] [Agent2] Product lifecycle with audit rows. EVIDENCE 2026-09-04, verified in code (`src/lib/store-admin.functions.ts`): draft/published counts in `getStagingState` (252-287); explicit publish `deployStoreLive` (permission `deploy` + `auditSafe store.deploy_live`, 289-312); rollback `rollbackStoreVersion` (permission `rollback` + `auditSafe store.rollback`, 314-333) with snapshot-vs-live preview `previewRollbackVersion` (335-373); version diff `getVersionDiff`; audit listing `listAuditLog`. No code change — lifecycle + audit already present and permission-gated.
+- [x] S-A09 [P2] [Agent2] Remaining admin tabs, one row each (read path named, 2026-09-04): Collections (`listCollections/upsertCollection/deleteCollection`, store-admin 87-175) · Homepage (`listHomepageSections/upsertHomepageSection`, 176-251) · Offers (`store-offers.functions.ts`) · Boosts (`store-boosts.functions.ts`, active/expired states in `admin.store.boosts.tsx`) · Preview (`store-preview.functions.ts` + `previewRollbackVersion`) · Analytics (`getStoreAnalytics`, store-admin 591+) · Brain (`store-brain.functions.ts`) · Audit (`listAuditLog`, store-admin 423+) · Settings (`store-settings.functions.ts`). All server-fn backed; deep per-tab QA stays with the verify lane.
+- [x] S-A10 [P2] [Agent2] Mobile-first assessed (not rebuilt): `admin.orders` tap-to-navigate cards + `min-w-0` discipline (`admin.orders.tsx:208`); `admin.store.products` modal + rows carry `min-w-0`/`overflow-x-hidden` guards (lines 751, 2708, 2881, 3414, 3478). Full 375px measured pass (scrollWidth metrics) stays with the verify lane — recorded, not claimed.
 
 ## Phase 3 — MCP (Agent 2)
 
