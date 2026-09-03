@@ -1,0 +1,17 @@
+# Spec 009 W0 runtime inventory
+
+Domain: notifications
+SHA: d2b1d7a46
+
+| Route file | Opened route | Class | What renders | Controls | Runtime evidence |
+|---|---|---|---|---|---|
+| admin.notifications.audit.tsx | /admin/notifications/audit | B | Admin console / Explore the network; non-empty/no-empty signal; tables=0; inputs=3 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control | runtime open; final=/admin/notifications/campaigns; console=0; failed=0; navigation-timeout |
+| admin.notifications.campaigns.$campaignId.tsx | /admin/notifications/campaigns/__a3_missing__ | B | Admin console / Explore the network; non-empty/no-empty signal; tables=0; inputs=3 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control | runtime open; final=/admin/notifications/campaigns; console=5; failed=0; navigation-timeout |
+| admin.notifications.campaigns.status.tsx | /admin/notifications/campaigns/status | B | Admin console / Explore the network; non-empty/no-empty signal; tables=0; inputs=3 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control | runtime open; final=/admin/notifications/campaigns; console=5; failed=0; navigation-timeout |
+| admin.notifications.campaigns.tsx | /admin/notifications/campaigns | B | Admin console / Explore the network; non-empty/no-empty signal; tables=0; inputs=3 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control | runtime open; final=/admin/notifications/campaigns; console=5; failed=0; navigation-timeout |
+| admin.notifications.deep-link-tester.tsx | /admin/notifications/deep-link-tester | C | Admin console / Explore the network; non-empty/no-empty signal; tables=0; inputs=3 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control; invalid-route control: no visible refusal after invalid route | runtime open; final=/admin/notifications/campaigns; console=2; failed=0; navigation-timeout |
+| admin.notifications.monitoring.tsx | /admin/notifications/monitoring | B | Admin console / Explore the network; non-empty/no-empty signal; tables=0; inputs=3 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control | runtime open; final=/admin/notifications/campaigns; console=5; failed=0; navigation-timeout |
+| admin.notifications.sw-failures.tsx | /admin/notifications/sw-failures | B | Admin console / Explore the network; non-empty/no-empty signal; tables=0; inputs=3 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control | runtime open; final=/admin/notifications/campaigns; console=5; failed=0; navigation-timeout |
+| admin.notifications.tsx | /admin/notifications | B | Admin console / Explore the network; non-empty/no-empty signal; tables=0; inputs=3 | Pin Dashboard / Pin Analytics / Pin Join Funnel / Pin Performance / Pin Monitoring / Pin Feature Control | runtime open; final=/admin/notifications/campaigns; console=5; failed=0; navigation-timeout |
+
+A means no B/C/D runtime failure signal in this breadth pass; it may be empty or populated. Dynamic detail routes were opened with a deliberately absent identifier and are never presented as a successful data-read claim.

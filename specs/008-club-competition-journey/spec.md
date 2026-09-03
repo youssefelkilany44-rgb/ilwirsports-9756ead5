@@ -147,3 +147,76 @@ sections, not the contract of a section). Live HitPay. Any change to the XP engi
 Constitution and `progress.txt` §N apply unchanged: obsidian/gold/emerald; `display_tier` is
 visual only and never gating logic; worship is never paywalled; membership is never an entry
 fee; no QR means no competition points; never disable RLS; nothing fabricated.
+
+---
+
+## 9. RESOLVED — the participation model (owner decision, 2026-09-03)
+
+**Decision: Model B — the club is a hub that enters named teams — with a one-team default
+that never asks the question until a second team exists.**
+
+### 9.1 Why, from what actually won the market
+
+The two apps that dominate this category did not choose. **TeamSnap supports both a single-team
+setup and larger organisations managing multiple teams under one umbrella.** **Spond** ships a
+deliberate *dual layer* — a club dashboard over the teams — described as serving "both the coach
+on the ground and the treasurer managing the books." The published failure they both name is the
+opposite of over-modelling: a communication-first app used by a multi-team club produces
+**multiple disconnected app instances**, which is exactly the "maze" the owner reported.
+
+So the market answer is not A or B. It is **B underneath, A on the surface.**
+
+### 9.2 The conversion argument, stated plainly
+
+A picker with one option is friction. A picker with several is power. Model A (one club = one
+team) removes the decision but caps the club the day it fields a second side, and re-modelling
+later is a migration. Model B removes the cap but taxes every first-time captain with a choice
+they cannot yet make.
+
+**Take both:** store as B, present as A until the second team exists.
+
+- On a club's **first** competition entry, ILWIR creates one team automatically, named after the
+  club, and enters it. The captain is asked **nothing**.
+- A "add another team" affordance appears **only** once a club has entered at least one
+  competition, and only to a captain or vice-captain.
+- The moment a second team exists, the join flow gains a team picker. Never before.
+
+This is the same shape as the club page fix in §2: participation before administration. A team
+picker shown to someone who has never entered a competition *is* administration.
+
+### 9.3 What this settles
+
+| Question | Answer |
+|---|---|
+| Cardinality of `league_teams.club_id` | **Many** rows per club permitted; the schema already allows it, no migration |
+| First-entry UX | Auto-create one team named after the club; zero questions |
+| Roster pool | Club membership is the default pool for the auto-created team; additional teams draw from the same pool |
+| Who may enter | Captain or vice-captain only, authorised server-side, audited, reversible before season start |
+| When the picker appears | Only after a second team exists — never on first entry |
+
+### 9.4 Consequences for the blocked tasks
+
+T007-T010 are **unblocked**. Their acceptance is amended by this section:
+
+- **T007** creates the entry server function **and** the auto-create-one-team-on-first-entry
+  path. The single-team case must require no user input beyond "enter".
+- **T008**'s join affordance renders without a team picker on a club's first entry, and with one
+  thereafter. Both states are required.
+- **T009** shows entered clubs on the league surface and entered leagues on the club surface —
+  by **club**, with the team named underneath, so a club with one team never reads as two things.
+- **T010** shows a member their own status in their club's competitions, per team.
+
+### 9.5 Additional requirements
+
+- **FR-016** A club's first competition entry creates exactly one team, named after the club, with no team-selection step.
+- **FR-017** A team picker appears in the join flow only when the club already has more than one team. A picker is never shown with a single option.
+- **FR-018** "Add another team" is available only to a captain or vice-captain, and only after the club has entered at least one competition.
+- **FR-019** Every surface that lists a club's competitions groups by club first and names the team second. A single-team club never renders as two separate entities.
+
+### 9.6 Additional success criterion
+
+- **SC-008** A club captain enters their first competition without making any decision about teams, and a club with two teams chooses between them — both observed, at 375px and desktop.
+
+**Sources:** TeamSnap product positioning (single team and multi-team umbrella);
+Spond Club dual-layer dashboard; the multi-team "disconnected app instances" failure mode
+reported across club-management comparisons, 2026.

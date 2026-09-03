@@ -1,0 +1,300 @@
+{
+  "target": "https://ilwirsports.app",
+  "requestedSha": "fb4abd437",
+  "rows": [
+    {
+      "route": "Home",
+      "path": "/",
+      "locale": "en",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: Timeout 4000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Sessions",
+      "path": "/sessions",
+      "locale": "en",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: Timeout 4000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/sessions\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Chats",
+      "path": "/chats",
+      "locale": "en",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: Timeout 4000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/chats\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Clubs",
+      "path": "/clubs",
+      "locale": "en",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: Timeout 4000ms exceeded.\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/clubs\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Deen",
+      "path": "/deen",
+      "locale": "en",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/deen\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/deen\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Store",
+      "path": "/store",
+      "locale": "en",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/store\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/store\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Profile",
+      "path": "/profile",
+      "locale": "en",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/profile\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/profile\", waiting until \"domcontentloaded\"\u001b[22",
+      "computedContrast": null
+    },
+    {
+      "route": "Home",
+      "path": "/",
+      "locale": "en",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "chrome-error://chromewebdata/",
+      "error": null,
+      "computedContrast": {
+        "text": "Your Internet access is blocked",
+        "element": "H1",
+        "rect": {
+          "x": 420,
+          "y": 244,
+          "width": 600,
+          "height": 30,
+          "right": 1020,
+          "bottom": 274
+        },
+        "foreground": "rgb(32, 33, 36)",
+        "background": "rgba(0, 0, 0, 0)",
+        "ratio": 1.3
+      }
+    },
+    {
+      "route": "Sessions",
+      "path": "/sessions",
+      "locale": "en",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/sessions\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/sessions\", waiting until \"domcontentloaded\"\u001b[",
+      "computedContrast": null
+    },
+    {
+      "route": "Chats",
+      "path": "/chats",
+      "locale": "en",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/chats\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/chats\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Clubs",
+      "path": "/clubs",
+      "locale": "en",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/clubs\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/clubs\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Deen",
+      "path": "/deen",
+      "locale": "en",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/deen\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/deen\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Store",
+      "path": "/store",
+      "locale": "en",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/store\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/store\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Profile",
+      "path": "/profile",
+      "locale": "en",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/profile\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/profile\", waiting until \"domcontentloaded\"\u001b[22",
+      "computedContrast": null
+    },
+    {
+      "route": "Home",
+      "path": "/",
+      "locale": "ar",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Sessions",
+      "path": "/sessions",
+      "locale": "ar",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/sessions\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/sessions\", waiting until \"domcontentloaded\"\u001b[",
+      "computedContrast": null
+    },
+    {
+      "route": "Chats",
+      "path": "/chats",
+      "locale": "ar",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/chats\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/chats\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Clubs",
+      "path": "/clubs",
+      "locale": "ar",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/clubs\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/clubs\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Deen",
+      "path": "/deen",
+      "locale": "ar",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/deen\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/deen\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Store",
+      "path": "/store",
+      "locale": "ar",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/store\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/store\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Profile",
+      "path": "/profile",
+      "locale": "ar",
+      "viewport": "375x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/profile\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/profile\", waiting until \"domcontentloaded\"\u001b[22",
+      "computedContrast": null
+    },
+    {
+      "route": "Home",
+      "path": "/",
+      "locale": "ar",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Sessions",
+      "path": "/sessions",
+      "locale": "ar",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/sessions\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/sessions\", waiting until \"domcontentloaded\"\u001b[",
+      "computedContrast": null
+    },
+    {
+      "route": "Chats",
+      "path": "/chats",
+      "locale": "ar",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/chats\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/chats\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Clubs",
+      "path": "/clubs",
+      "locale": "ar",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/clubs\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/clubs\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Deen",
+      "path": "/deen",
+      "locale": "ar",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/deen\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/deen\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Store",
+      "path": "/store",
+      "locale": "ar",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/store\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/store\", waiting until \"domcontentloaded\"\u001b[22m\n",
+      "computedContrast": null
+    },
+    {
+      "route": "Profile",
+      "path": "/profile",
+      "locale": "ar",
+      "viewport": "1440x900",
+      "requestedSha": "fb4abd437",
+      "url": "about:blank",
+      "error": "page.goto: net::ERR_NETWORK_ACCESS_DENIED at https://ilwirsports.app/profile\nCall log:\n\u001b[2m  - navigating to \"https://ilwirsports.app/profile\", waiting until \"domcontentloaded\"\u001b[22",
+      "computedContrast": null
+    }
+  ]
+}

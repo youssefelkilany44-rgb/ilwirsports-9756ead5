@@ -1,0 +1,665 @@
+[
+  {
+    "route": "Home",
+    "viewport": "375x667",
+    "dir": "ltr",
+    "overflowPx": 0,
+    "contrastViolations": [],
+    "contrastSampled": 3,
+    "tabStopsToContent": 1,
+    "keyboardDeadEnd": false,
+    "smallTapTargets": [
+      {
+        "label": "Switch",
+        "w": 68,
+        "h": 23
+      },
+      {
+        "label": "Locating",
+        "w": 103,
+        "h": 20
+      }
+    ],
+    "tapTargetSampled": 2,
+    "h1Count": 1,
+    "skippedHeadingLevels": [
+      "h1->h3: Flex League · Team League · To",
+      "sha:unknown"
+    ],
+    "emptyStateQuality": "content 1423 chars",
+    "pass": false
+  },
+  {
+    "route": "Home",
+    "viewport": "375x667",
+    "dir": "rtl",
+    "overflowPx": 0,
+    "contrastViolations": [
+      {
+        "text": "🇺🇸",
+        "fg": "lab(96.5461 -0.0119209 1.90754)",
+        "ratio": 1.09,
+        "required": 4.5
+      },
+      {
+        "text": "Open Discovery Map",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Switch",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Unlock live discovery",
+        "fg": "lab(76.6915 -54.8967 26.899)",
+        "ratio": 1.87,
+        "required": 4.5
+      },
+      {
+        "text": "Discover sessions instantly near you",
+        "fg": "lab(96.5461 -0.0119209 1.90754)",
+        "ratio": 1.09,
+        "required": 4.5
+      },
+      {
+        "text": "We use your location only to surface live sessions, venues, ",
+        "fg": "lab(67.5459 -0.00935793 1.90923)",
+        "ratio": 2.48,
+        "required": 4.5
+      },
+      {
+        "text": "Takes one tap.",
+        "fg": "lab(67.5459 -0.00935793 1.90923)",
+        "ratio": 2.48,
+        "required": 4.5
+      },
+      {
+        "text": "PLAY",
+        "fg": "oklab(0.969999 -0.00000962615 0.00502241 / 0.035)",
+        "ratio": 1,
+        "required": 3
+      }
+    ],
+    "contrastSampled": 61,
+    "tabStopsToContent": 1,
+    "keyboardDeadEnd": false,
+    "smallTapTargets": [
+      {
+        "label": "Switch",
+        "w": 68,
+        "h": 23
+      },
+      {
+        "label": "Locating",
+        "w": 103,
+        "h": 20
+      }
+    ],
+    "tapTargetSampled": 2,
+    "h1Count": 2,
+    "skippedHeadingLevels": [
+      "h1->h3: Flex League · Team League · To"
+    ],
+    "emptyStateQuality": "content 1449 chars",
+    "pass": false
+  },
+  {
+    "route": "Home",
+    "viewport": "1280x800",
+    "dir": "ltr",
+    "overflowPx": 0,
+    "contrastViolations": [
+      {
+        "text": "🇺🇸",
+        "fg": "lab(96.5461 -0.0119209 1.90754)",
+        "ratio": 1.09,
+        "required": 4.5
+      },
+      {
+        "text": "Open Discovery Map",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Switch",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Unlock live discovery",
+        "fg": "lab(76.6915 -54.8967 26.899)",
+        "ratio": 1.87,
+        "required": 4.5
+      },
+      {
+        "text": "Discover sessions instantly near you",
+        "fg": "lab(96.5461 -0.0119209 1.90754)",
+        "ratio": 1.09,
+        "required": 4.5
+      },
+      {
+        "text": "We use your location only to surface live sessions, venues, ",
+        "fg": "lab(67.5459 -0.00935793 1.90923)",
+        "ratio": 2.48,
+        "required": 4.5
+      },
+      {
+        "text": "Takes one tap.",
+        "fg": "lab(67.5459 -0.00935793 1.90923)",
+        "ratio": 2.48,
+        "required": 4.5
+      },
+      {
+        "text": "PLAY",
+        "fg": "oklab(0.969999 -0.00000962615 0.00502241 / 0.035)",
+        "ratio": 1,
+        "required": 3
+      }
+    ],
+    "contrastSampled": 63,
+    "tabStopsToContent": 1,
+    "keyboardDeadEnd": false,
+    "smallTapTargets": [
+      {
+        "label": "Switch",
+        "w": 68,
+        "h": 23
+      },
+      {
+        "label": "Locating",
+        "w": 103,
+        "h": 20
+      }
+    ],
+    "tapTargetSampled": 2,
+    "h1Count": 2,
+    "skippedHeadingLevels": [
+      "h1->h3: Flex League · Team League · To"
+    ],
+    "emptyStateQuality": "content 1449 chars",
+    "pass": false
+  },
+  {
+    "route": "Chats",
+    "viewport": "375x667",
+    "dir": "ltr",
+    "overflowPx": 0,
+    "contrastViolations": [
+      {
+        "text": "back",
+        "fg": "rgba(0, 0, 0, 0)",
+        "ratio": 1,
+        "required": 3
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.02,
+        "required": 4.5
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.01,
+        "required": 4.5
+      }
+    ],
+    "contrastSampled": 12,
+    "tabStopsToContent": 1,
+    "keyboardDeadEnd": false,
+    "smallTapTargets": [
+      {
+        "label": "Forgot password?",
+        "w": 149,
+        "h": 17
+      },
+      {
+        "label": "Join ILWIR Sports",
+        "w": 180,
+        "h": 17
+      }
+    ],
+    "tapTargetSampled": 2,
+    "h1Count": 1,
+    "skippedHeadingLevels": [
+      "sha:unknown"
+    ],
+    "emptyStateQuality": "content 203 chars",
+    "pass": false
+  },
+  {
+    "route": "Chats",
+    "viewport": "375x667",
+    "dir": "rtl",
+    "overflowPx": 0,
+    "contrastViolations": [
+      {
+        "text": "back",
+        "fg": "rgba(0, 0, 0, 0)",
+        "ratio": 1,
+        "required": 3
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.02,
+        "required": 4.5
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.01,
+        "required": 4.5
+      }
+    ],
+    "contrastSampled": 12,
+    "tabStopsToContent": 1,
+    "keyboardDeadEnd": false,
+    "smallTapTargets": [
+      {
+        "label": "Forgot password?",
+        "w": 149,
+        "h": 17
+      },
+      {
+        "label": "Join ILWIR Sports",
+        "w": 180,
+        "h": 17
+      }
+    ],
+    "tapTargetSampled": 2,
+    "h1Count": 2,
+    "skippedHeadingLevels": [],
+    "emptyStateQuality": "content 203 chars",
+    "pass": false
+  },
+  {
+    "route": "Chats",
+    "viewport": "1280x800",
+    "dir": "ltr",
+    "overflowPx": 0,
+    "contrastViolations": [
+      {
+        "text": "back",
+        "fg": "rgba(0, 0, 0, 0)",
+        "ratio": 1,
+        "required": 3
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.02,
+        "required": 4.5
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.01,
+        "required": 4.5
+      }
+    ],
+    "contrastSampled": 12,
+    "tabStopsToContent": 1,
+    "keyboardDeadEnd": false,
+    "smallTapTargets": [
+      {
+        "label": "Forgot password?",
+        "w": 149,
+        "h": 17
+      },
+      {
+        "label": "Join ILWIR Sports",
+        "w": 180,
+        "h": 17
+      }
+    ],
+    "tapTargetSampled": 2,
+    "h1Count": 2,
+    "skippedHeadingLevels": [],
+    "emptyStateQuality": "content 203 chars",
+    "pass": false
+  },
+  {
+    "route": "Store",
+    "viewport": "375x667",
+    "dir": "ltr",
+    "overflowPx": 0,
+    "contrastViolations": [
+      {
+        "text": "Go Pro",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.02,
+        "required": 4.5
+      },
+      {
+        "text": "ILWIR · Atelier",
+        "fg": "oklab(0.780003 0.0166932 0.118842 / 0.8)",
+        "ratio": 1.01,
+        "required": 4.5
+      },
+      {
+        "text": "All",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Featured Drop",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Shop the Drop",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Latest Drop",
+        "fg": "oklab(0.780003 0.0166932 0.118842 / 0.8)",
+        "ratio": 1.01,
+        "required": 4.5
+      },
+      {
+        "text": "POWER-UPS",
+        "fg": "oklab(0.879003 -0.00473928 0.168942 / 0.9)",
+        "ratio": 1.01,
+        "required": 4.5
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      }
+    ],
+    "contrastSampled": 68,
+    "tabStopsToContent": 1,
+    "keyboardDeadEnd": false,
+    "smallTapTargets": [],
+    "tapTargetSampled": 0,
+    "h1Count": 2,
+    "skippedHeadingLevels": [
+      "sha:unknown"
+    ],
+    "emptyStateQuality": "content 1409 chars",
+    "pass": false
+  },
+  {
+    "route": "Store",
+    "viewport": "375x667",
+    "dir": "rtl",
+    "overflowPx": 0,
+    "contrastViolations": [
+      {
+        "text": "Go Pro",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.02,
+        "required": 4.5
+      },
+      {
+        "text": "ILWIR · Atelier",
+        "fg": "oklab(0.780003 0.0166932 0.118842 / 0.8)",
+        "ratio": 1.01,
+        "required": 4.5
+      },
+      {
+        "text": "All",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Featured Drop",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Shop the Drop",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Latest Drop",
+        "fg": "oklab(0.780003 0.0166932 0.118842 / 0.8)",
+        "ratio": 1.01,
+        "required": 4.5
+      },
+      {
+        "text": "POWER-UPS",
+        "fg": "oklab(0.879003 -0.00473928 0.168942 / 0.9)",
+        "ratio": 1.01,
+        "required": 4.5
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      }
+    ],
+    "contrastSampled": 68,
+    "tabStopsToContent": 1,
+    "keyboardDeadEnd": false,
+    "smallTapTargets": [],
+    "tapTargetSampled": 0,
+    "h1Count": 2,
+    "skippedHeadingLevels": [],
+    "emptyStateQuality": "content 1409 chars",
+    "pass": false
+  },
+  {
+    "route": "Store",
+    "viewport": "1280x800",
+    "dir": "ltr",
+    "overflowPx": 0,
+    "contrastViolations": [
+      {
+        "text": "Go Pro",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.02,
+        "required": 4.5
+      },
+      {
+        "text": "ILWIR · Atelier",
+        "fg": "oklab(0.780003 0.0166932 0.118842 / 0.8)",
+        "ratio": 1.01,
+        "required": 4.5
+      },
+      {
+        "text": "All",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Featured Drop",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Shop the Drop",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      },
+      {
+        "text": "Latest Drop",
+        "fg": "oklab(0.780003 0.0166932 0.118842 / 0.8)",
+        "ratio": 1.01,
+        "required": 4.5
+      },
+      {
+        "text": "POWER-UPS",
+        "fg": "oklab(0.879003 -0.00473928 0.168942 / 0.9)",
+        "ratio": 1.01,
+        "required": 4.5
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1,
+        "required": 4.5
+      }
+    ],
+    "contrastSampled": 71,
+    "tabStopsToContent": 1,
+    "keyboardDeadEnd": false,
+    "smallTapTargets": [],
+    "tapTargetSampled": 0,
+    "h1Count": 2,
+    "skippedHeadingLevels": [],
+    "emptyStateQuality": "content 1409 chars",
+    "pass": false
+  },
+  {
+    "route": "Profile",
+    "viewport": "375x667",
+    "dir": "ltr",
+    "overflowPx": 0,
+    "contrastViolations": [
+      {
+        "text": "back",
+        "fg": "rgba(0, 0, 0, 0)",
+        "ratio": 1,
+        "required": 3
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.02,
+        "required": 4.5
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.01,
+        "required": 4.5
+      }
+    ],
+    "contrastSampled": 12,
+    "tabStopsToContent": 1,
+    "keyboardDeadEnd": false,
+    "smallTapTargets": [
+      {
+        "label": "Forgot password?",
+        "w": 149,
+        "h": 17
+      },
+      {
+        "label": "Join ILWIR Sports",
+        "w": 180,
+        "h": 17
+      }
+    ],
+    "tapTargetSampled": 2,
+    "h1Count": 2,
+    "skippedHeadingLevels": [
+      "sha:unknown"
+    ],
+    "emptyStateQuality": "content 203 chars",
+    "pass": false
+  },
+  {
+    "route": "Profile",
+    "viewport": "375x667",
+    "dir": "rtl",
+    "overflowPx": 0,
+    "contrastViolations": [
+      {
+        "text": "back",
+        "fg": "rgba(0, 0, 0, 0)",
+        "ratio": 1,
+        "required": 3
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.02,
+        "required": 4.5
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.01,
+        "required": 4.5
+      }
+    ],
+    "contrastSampled": 12,
+    "tabStopsToContent": 1,
+    "keyboardDeadEnd": false,
+    "smallTapTargets": [
+      {
+        "label": "Forgot password?",
+        "w": 149,
+        "h": 17
+      },
+      {
+        "label": "Join ILWIR Sports",
+        "w": 180,
+        "h": 17
+      }
+    ],
+    "tapTargetSampled": 2,
+    "h1Count": 2,
+    "skippedHeadingLevels": [],
+    "emptyStateQuality": "content 203 chars",
+    "pass": false
+  },
+  {
+    "route": "Profile",
+    "viewport": "1280x800",
+    "dir": "ltr",
+    "overflowPx": 0,
+    "contrastViolations": [
+      {
+        "text": "back",
+        "fg": "rgba(0, 0, 0, 0)",
+        "ratio": 1,
+        "required": 3
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.02,
+        "required": 4.5
+      },
+      {
+        "text": "Sign in",
+        "fg": "lab(1.98454 0 0)",
+        "ratio": 1.01,
+        "required": 4.5
+      }
+    ],
+    "contrastSampled": 12,
+    "tabStopsToContent": 1,
+    "keyboardDeadEnd": false,
+    "smallTapTargets": [
+      {
+        "label": "Forgot password?",
+        "w": 149,
+        "h": 17
+      },
+      {
+        "label": "Join ILWIR Sports",
+        "w": 180,
+        "h": 17
+      }
+    ],
+    "tapTargetSampled": 2,
+    "h1Count": 2,
+    "skippedHeadingLevels": [],
+    "emptyStateQuality": "content 203 chars",
+    "pass": false
+  }
+]

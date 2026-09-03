@@ -193,8 +193,10 @@ Two tools are *named* for confirmation (`attach-product-media-with-confirmation`
 2. **Welcome-discount messaging.** Keep the first-purchase 10% and fix the contradictory upgrade
    teaser, or gate the welcome discount by tier. This is revenue-facing copy.
 3. **HitPay live keys.** Stays sandbox until explicitly authorized. Not requested by this spec.
-4. **Refund execution.** Is issuing a real refund in scope for launch, or is `refund_requested`
-   plus a manual bank action sufficient for v1?
+4. **Refund execution. — RESOLVED 2026-09-04, see §9.1.** The owner chose **real refund
+   execution, admin-initiated only**, rail-agnostic so a future payment terminal is an adapter
+   rather than a rewrite. `refund_requested` remains a customer-visible *request* state; it is no
+   longer the launch answer. Sandbox only until live keys are explicitly authorised.
 
 ## 7. Benchmarks to priority (Shopify and Shopee as reference, not as scope)
 
@@ -211,3 +213,123 @@ Two tools are *named* for confirmation (`attach-product-media-with-confirmation`
 
 Rebuilding anything on the PHASE-A "what is NOT wrong" list; multi-currency; partial refunds;
 fraud detection; any Flutter or mobile-native work; marketing content generation.
+
+---
+
+## 9. Clarifications
+
+### Session 2026-09-04
+
+- Q: For launch, does an admin issuing a refund need to move money from inside ILWIR, or is marking it refunded plus a manual bank transfer enough? → A: **Real refund execution, admin-initiated only, rail-agnostic for future terminals.** (owner, overriding the manual-only recommendation)
+- Q: The cart shows a first-purchase 10% welcome discount beside an "Unlock 5-10% off · upgrade" membership teaser. Which way should that resolve? → A: **Neither compete nor stack — sequence them.** Welcome closes the first order; membership is sold on the success screen. (owner asked for the researched answer, not the offered options)
+- Q: Given the store is mostly BUILT, what does "finish the store" mean? → A: **Proof and the unswept admin surface — not a rebuild.** (resolved from the code scan, §9.3)
+- Q: Oversell policy — reserve-at-checkout (A) or guarded-decrement-with-auto-refund (B)? → A: **(A), as already implemented.** §6.1 resolved.
+- Q: HitPay live keys? → A: **Sandbox only. Standing owner instruction, not re-opened by this spec.** §6.3 resolved.
+
+### 9.1 Refund execution — decided
+
+The owner chose real refund execution over the manual-only recommendation, **admin-initiated only**,
+and named future payment terminals as a design constraint. That last clause is the important one:
+it makes the refund a **rail-agnostic operation**, not a HitPay call with a button on it.
+
+What the market does, and what ILWIR therefore must do:
+
+| Practice | Source | Consequence for ILWIR |
+|---|---|---|
+| Idempotency key is **mandatory** on refund creation (Shopify Admin API 2026-07) | Shopify `refundCreate` | Every refund attempt carries a stable key — `refund:{order_id}:{attempt}` — so a retry after a timeout cannot double-refund |
+| Store the provider's own ids (`refund.id`, `payment_intent`, `charge`) | Stripe reconciliation guidance | Persist the HitPay refund reference on `payments`, not only our own status |
+| Pull refund data on a schedule to catch discrepancies, especially partials and disputes | Stripe reconciliation guidance | A reconciliation read that compares provider state to `payments`, and reports drift rather than silently trusting our row |
+| Test with a controlled order verifying **inventory, notification, transaction status and accounting** | Shopify refund testing guidance | Four independent assertions per refund — matching Constitution Principle IV, which already forbids treating them as one claim |
+
+- **FR-044** Refund execution is initiated **only** by an authenticated admin. No customer-facing
+  control issues a refund. A customer may request one; a request is not an execution.
+- **FR-045** Refund execution goes through a single rail-agnostic server function that takes the
+  order and an idempotency key and dispatches to a per-rail **adapter** (`src/lib/refund/adapters/`),
+  each implementing one operation and performing no database writes and no notifications of its own. HitPay is the first
+  implementation; manual DuitNow remains a rail, not a fallback hack; a future card terminal is a
+  third. No caller knows which rail ran.
+- **FR-046** Every refund attempt carries a stable idempotency key. A repeated attempt with the same
+  key returns the first result and performs no second money movement.
+- **FR-047** The provider's own refund reference is persisted alongside ILWIR's status. A refund
+  whose provider reference is absent is `UNVERIFIED`, never `refunded`.
+- **FR-048** A reconciliation read compares provider refund state against `payments` and surfaces
+  drift in admin. Divergence is displayed, never auto-corrected.
+- **FR-049** Refund remains **sandbox-only** until the owner explicitly authorises live keys. The
+  sandbox path must be provably exercised end to end before live is even discussed.
+- **SC-014** One sandbox refund is executed by an admin and four independent assertions pass:
+  stock restored, buyer notified, `payments` carries the provider reference, and the commission
+  reversal row exists. A duplicate attempt with the same key moves no second amount.
+
+### 9.2 Welcome discount vs membership — decided, and it is a sequencing answer
+
+The owner asked for the researched answer rather than the three options offered. The research does
+not support any of them, because the two offers are not competing for the same moment.
+
+**What the evidence says.** One-time discounts convert better **at the first purchase**;
+memberships win on **lifetime value** — brands pairing a membership with transactional commerce
+report members at **20–30% of customers but 60–70% of revenue**, and paying members stay
+**two to five times longer** than free-tier users. The mechanism is the **endowment effect**: once
+someone has paid for access they value the benefit more and use it more. Tiered VIP structures
+outperform flat discounts because they add exclusivity and progression, not just a lower number.
+And the documented conversion killer is precisely ILWIR's current cart: a shopper holding one offer
+meeting a second offer whose interaction rule they cannot see.
+
+**So: sequence, do not choose.**
+
+| Moment | What shows | Why there |
+|---|---|---|
+| **Cart / checkout** | The larger of welcome-10% or member-% applies automatically, with one sentence naming which won and by how much. No teaser, no upgrade CTA, no stacking. | This is the highest-drop-off moment. Every additional decision here costs orders. The teaser competes with the checkout and loses both. |
+| **Order success screen** | "Your member price on this order would have been RM X. Membership pays for itself in N orders." — with the real numbers from the order just placed. | Peak goodwill, zero purchase risk, and the endowment effect is live: they have just paid, so the value of belonging is felt rather than argued. |
+| **Order history** | Cumulative "you have saved / you would have saved" across all orders. | Turns the tier into progression rather than a one-off pitch. |
+
+- **FR-050** The cart and checkout apply the larger of the welcome discount and the member discount,
+  never both, and never present a competing upgrade CTA. Exactly one sentence states which applied
+  and what it saved.
+- **FR-051** The membership upsell is rendered on the order-success surface and in order history,
+  computed from that customer's real order totals. It never appears in cart or checkout.
+- **FR-052** Both figures derive from the single pricing helper required by Constitution
+  Principle II. The upsell may not compute its own number.
+- **FR-053** No surface claims a saving that a customer could not actually have obtained. A
+  hypothetical saving is labelled as hypothetical.
+- **SC-015** In the cart, exactly one discount line renders and no upgrade CTA is present, at 375px
+  and desktop. On the success screen, the member-price comparison renders using the real order
+  total, and its number matches the pricing helper's output for that basket.
+
+### 9.3 What "finish the store" means — resolved from the code, not from the ledger
+
+The store is substantially **built**. Measured this session against the working tree:
+
+| Claim | Verdict | Evidence |
+|---|---|---|
+| Order status → customer notification | **BUILT, production-grade** | `admin.functions.ts:1906-1957` — `rpc("create_notification")` **and** `notifyUsers` (push) **and** `post_order_support_message` carrying the tracking number, all with `dedupeKey`, all non-fatal |
+| Member discount | **BUILT** | `store-pricing.ts`, `MemberPrice.tsx`, `member-checkout-discount.test.ts`, `cart-member-savings.test.ts` |
+| Refund → restock → commission reversal | **BUILT, sophisticated** | `updatePaymentStatus` — opt-in restock latched to `paid`/`packed` only, `create_order_refund_reversal`, admin alert + audit + email on reversal failure |
+| Shipping / tracking | **BUILT** | `shipping-carriers.ts`, `order-transitions.ts`, `order-status-flow.ts` |
+| S-C11a SSR stream buffering | **ALREADY FIXED — the checkbox is stale** | `ssr-error-sanitizer.ts:142` returns the response untouched for `status < 500`; only 5xx is buffered |
+
+A methodological note worth keeping: a grep for `from("notifications").insert` in the order path
+returns **one** row, an admin alert, which reads as "customers are never notified." That conclusion
+is wrong. Customer notifications go through `rpc("create_notification")` and `notifyUsers`. **The
+negative control is what caught it.** No absence is recorded in this spec without one.
+
+Therefore "finish the store" is **not** a rebuild. It is three things:
+
+1. **Proof** — the built paths have never been walked against a deployed build. §5.2 is a column of
+   `unverified`, and that word is honest.
+2. **The unswept admin surface** — spec 009 classified 91 admin routes and *explicitly excluded* the
+   **25 `admin.store.*` routes**. They have never been classified A/B/C/D. This is the single
+   largest un-audited surface in the product.
+3. **Premium finish** — `admin.store.products.tsx` is **4,184 lines** against the 800-line ceiling in
+   the global coding standards, five times over. Size here is not a style complaint: a 4,184-line
+   route is where "every control does what its label says" stops being checkable.
+
+- **FR-054** All 25 `admin.store.*` routes are classified A/B/C/D on the 009 model — A genuinely
+  empty, B broken read, C a control that does not control, D demo presented as real — with one row
+  each, measured against a named deployed SHA.
+- **FR-055** `admin.store.products.tsx` is decomposed below the 800-line ceiling with no behaviour
+  change, proven by the existing tests passing before and after.
+- **FR-056** Every store surface, customer and admin, renders distinct empty, loading, restricted,
+  failed and success states. A failed read never renders as absence — Constitution Principle V.
+- **SC-016** Zero of the 25 `admin.store.*` rows remain `UNCLASSIFIED`, and every class-C and
+  class-D row is resolved or documented with the reason.
+- **SC-017** No route file in the store surface exceeds 800 lines.

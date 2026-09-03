@@ -1,0 +1,15 @@
+{
+  "tab": "Store",
+  "condition": "BREAK: bad product slug",
+  "url": "https://ilwirsports.app/product/no-such-product-xyz",
+  "sha": "unknown",
+  "role": "anon",
+  "viewport": "desktop-1280",
+  "action": "goto /product/no-such-product-xyz",
+  "expected": "graceful not-found surface, no crash",
+  "actual": "body 438 chars",
+  "domAssertion": "body length > 40 (error fallback rendered, not blank)",
+  "pass": true,
+  "consoleErrors": [],
+  "failedRequests": []
+}

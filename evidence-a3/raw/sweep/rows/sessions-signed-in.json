@@ -1,0 +1,15 @@
+{
+  "tab": "Sessions",
+  "condition": "signed-in",
+  "url": "https://ilwirsports.app/sessions",
+  "sha": "unknown",
+  "role": "member (qa throwaway, tier pro)",
+  "viewport": "desktop-1280",
+  "action": "seed sb- session via auth API, goto",
+  "expected": "tab renders, zero auth/RLS fatal patterns",
+  "actual": "rendered=true, fatal=0",
+  "domAssertion": "#main-content visible && no FATAL_PATTERNS",
+  "pass": true,
+  "consoleErrors": [],
+  "failedRequests": []
+}

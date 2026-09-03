@@ -11,3 +11,48 @@
 - Build mobile-first, accessible, reduced-motion-safe interfaces. Run focused regressions, TypeScript, and relevant lint; run a production build only when shared boundaries change, and never claim success without evidence.
 - A successful GitHub push is not deployment proof. Verify Lovable's reported commit separately, and verify the custom production domain separately again.
 - Never message, prompt, or invoke the Lovable agent unless Yusuf explicitly authorizes that exact action in the current request. General instructions such as "tell all agents", "continue", or "fix and push" are not authorization; use the file-based agent bus instead, and ask before any ambiguous Lovable-agent action that could spend credits.
+
+---
+
+<!-- BEGIN SPEC KIT LAW (owner-stated 2026-09-04, do not remove) -->
+# ⚖️ SPEC KIT LAW — every agent in this folder
+
+Canonical copy: `C:\Users\joo\.claude\rules\ecc\common\speckit-law.md` (loads globally).
+
+## The full chain, never a subset
+`/spec-specify → /spec-clarify → /spec-plan → /spec-tasks → /spec-analyze → /spec-implement → /spec-converge`
+
+Skipping a stage is the most common failure here. `specify + tasks` with no `plan` and no
+`analyze` is the shortcut that already shipped stale checkboxes and unreferenced requirements.
+`/spec-converge` runs **after** an implementing agent reports — never instead of reading its diff.
+
+## Proof of skill invocation is mandatory
+Naming a skill is not using it. Every report carries a **SKILLS TABLE**:
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+
+A row is valid only if the skill was actually loaded. An unbacked row is a fabricated claim.
+
+## Verify against the repository, never the report
+Open the file. Count the rows. Run the gate yourself. **Negative control before every reported
+absence** — a grep returning zero is usually a naming mismatch (customer order notifications go
+through `rpc("create_notification")`, so `from("notifications").insert` finds nothing and the
+wrong conclusion nearly got recorded).
+
+## "Documented" ≠ "installed" — and "not in the destination" ≠ "not on this machine"
+The 67 ECC agents sat in `C:\Users\joo\ecc\agents` while every session reported them missing.
+Look on disk before declaring a capability unavailable.
+
+## The finishing bar
+No customer ever reports an error. Every tab acts. Every control does what its label says. UI
+parity with the apps people already use. 375px is a first-class target. Empty / loading /
+restricted / failed / success states exist for every surface. Green gates do not prove a screen —
+open it and measure the DOM.
+
+## Reporting format
+`DID: / EVIDENCE: / FAILED: / BLOCKED: / NOT DONE: / NEXT: / SKILLS TABLE / self-score /10`
+
+`NOT DONE:` is mandatory. Unprovable claims are prefixed `UNVERIFIED —`. Git sync, HTTP 200, a
+passing build and data presence are not production proof. A push to `main` is not a deploy.
+<!-- END SPEC KIT LAW -->
