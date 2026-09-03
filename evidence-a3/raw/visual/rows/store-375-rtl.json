@@ -1,0 +1,65 @@
+{
+  "route": "Store",
+  "viewport": "375x667",
+  "dir": "rtl",
+  "overflowPx": 0,
+  "contrastViolations": [
+    {
+      "text": "Go Pro",
+      "fg": "lab(1.98454 0 0)",
+      "ratio": 1.02,
+      "required": 4.5
+    },
+    {
+      "text": "ILWIR · Atelier",
+      "fg": "oklab(0.780003 0.0166932 0.118842 / 0.8)",
+      "ratio": 1.01,
+      "required": 4.5
+    },
+    {
+      "text": "All",
+      "fg": "lab(1.98454 0 0)",
+      "ratio": 1,
+      "required": 4.5
+    },
+    {
+      "text": "Featured Drop",
+      "fg": "lab(1.98454 0 0)",
+      "ratio": 1,
+      "required": 4.5
+    },
+    {
+      "text": "Shop the Drop",
+      "fg": "lab(1.98454 0 0)",
+      "ratio": 1,
+      "required": 4.5
+    },
+    {
+      "text": "Latest Drop",
+      "fg": "oklab(0.780003 0.0166932 0.118842 / 0.8)",
+      "ratio": 1.01,
+      "required": 4.5
+    },
+    {
+      "text": "POWER-UPS",
+      "fg": "oklab(0.879003 -0.00473928 0.168942 / 0.9)",
+      "ratio": 1.01,
+      "required": 4.5
+    },
+    {
+      "text": "Sign in",
+      "fg": "lab(1.98454 0 0)",
+      "ratio": 1,
+      "required": 4.5
+    }
+  ],
+  "contrastSampled": 68,
+  "tabStopsToContent": 1,
+  "keyboardDeadEnd": false,
+  "smallTapTargets": [],
+  "tapTargetSampled": 0,
+  "h1Count": 2,
+  "skippedHeadingLevels": [],
+  "emptyStateQuality": "content 1409 chars",
+  "pass": false
+}

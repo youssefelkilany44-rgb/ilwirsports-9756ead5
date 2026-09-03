@@ -1,0 +1,47 @@
+name: a11y PR gate (axe-core, pinned)
+
+on:
+  pull_request:
+    paths:
+      - "src/routes/admin*"
+      - "src/routes/_tabs*"
+      - "src/components/**"
+      - "e2e/a11y-pr-gate.spec.ts"
+      - ".github/workflows/a11y-pr-gate.yml"
+      - "package.json"
+  workflow_dispatch: {}
+
+jobs:
+  a11y-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Run axe PR gate (negative control + blocking scan, version-pinned)
+        run: bunx playwright test e2e/a11y-pr-gate.spec.ts --reporter=line
+        env:
+          CI: "1"
+          PLAYWRIGHT_BASE_URL: ${{ vars.A11Y_GATE_BASE_URL || 'http://localhost:8080' }}
+      - name: Report
+        if: always()
+        run: |
+          echo "## a11y PR gate" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "LIMIT: axe-core with wcag2a+wcag2aa+wcag21aa tags covers ~50% of WCAG 2.x A/AA success criteria — a green gate is necessary, not sufficient." >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "axe-core version is pinned in e2e/a11y-pr-gate.spec.ts (AXE_PIN); a bump must re-run the negative control." >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a11y-gate-report
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 14

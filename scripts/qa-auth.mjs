@@ -72,6 +72,29 @@ async function main() {
 
   const { email, password } = credentials(roleArg);
 
+  // REACHABILITY PREFLIGHT (from the verification lane) — an unreachable target
+  // must fail LOUDLY as UNREACHABLE with exit 3, never as an auth failure. That
+  // confusion cost a whole wave: a dead dev server produced a 400 that was read
+  // as a rejected password.
+  const health = await fetch(`${url}/auth/v1/health`, {
+    headers: { apikey: anon },
+    signal: AbortSignal.timeout(15_000),
+  }).catch((e) => {
+    console.error(
+      `UNREACHABLE: Supabase auth endpoint not reachable from this machine (${e.cause?.code ?? e.message}). ` +
+        `This is an environment fault, NOT an auth failure. Do not classify anything in this state.`,
+    );
+    process.exit(3);
+  });
+  if (!health.ok) {
+    console.error(
+      `UNREACHABLE: auth /health returned HTTP ${health.status} — endpoint reachable but unhealthy. ` +
+        `Treat as environment, not credentials.`,
+    );
+    process.exit(3);
+  }
+
+
   const res = await fetch(`${url}/auth/v1/token?grant_type=password`, {
     method: "POST",
     headers: { apikey: anon, Authorization: `Bearer ${anon}`, "Content-Type": "application/json" },
@@ -83,8 +106,7 @@ async function main() {
     // Never echo the password. Surface the server's own reason.
     throw new Error(
       `Auth failed: HTTP ${res.status}. Server said: ${body.slice(0, 200)}\n` +
-        `A 400 here means the server rejected the credentials. A connection error means your target is down — ` +
-        `check the dev server is actually running before blaming the account.`,
+        `Reachability already passed, so a 400 here really is a credential rejection — not a dead server.`,
     );
   }
 

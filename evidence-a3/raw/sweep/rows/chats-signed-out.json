@@ -1,0 +1,29 @@
+{
+  "tab": "Chats",
+  "condition": "signed-out",
+  "url": "https://ilwirsports.app/login?redirect=%2Fchats",
+  "sha": "unknown",
+  "role": "anon",
+  "viewport": "desktop-1280",
+  "action": "goto with sb- storage keys scrubbed",
+  "expected": "public surface or auth redirect, zero fatal console patterns",
+  "actual": "redirected to auth, 203 chars, fatal=0",
+  "domAssertion": "#main-content text length > 0 && no FATAL_PATTERNS",
+  "pass": true,
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()"
+  ],
+  "failedRequests": [
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/8fc6ab17d2c037a9b38f70527497a593c814b4a1674ce6f33475c2171d8d14d6"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/567553eb7cef9c3e9bc4e49b3f7859b28d005d7b4cd9551d95d6b435c8a73649"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "tab": "Clubs",
+  "condition": "signed-out",
+  "url": "https://ilwirsports.app/login?redirect=%2Fclubs",
+  "sha": "unknown",
+  "role": "anon",
+  "viewport": "desktop-1280",
+  "action": "goto with sb- storage keys scrubbed",
+  "expected": "public surface or auth redirect, zero fatal console patterns",
+  "actual": "redirected to auth, 203 chars, fatal=0",
+  "domAssertion": "#main-content text length > 0 && no FATAL_PATTERNS",
+  "pass": true,
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 ()",
+    "Failed to load resource: the server responded with a status of 401 ()"
+  ],
+  "failedRequests": [
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/adcc0730b537cca971dbec9b39b3353f087d0ec4c73370906260277ce38a58fb"
+    },
+    {
+      "status": 401,
+      "method": "GET",
+      "url": "https://ilwirsports.app/_serverFn/fb05e66ea25ebecad0a3a70fc7008453e189b4e80f3afc325eb1d56f0e700766?payload=%7B%22t%22%3A%7B%22t%22%3A10%2C%22i%22%3A0%2C%22p%22%3A%7B%22k%22%3A%5B%22data%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A10%2C%22i%22%3A1%2C%22p%22%3A%7B%22k%22%3A%5B%22kind%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A1%2C%22s%22%3A%22community%22%7D%5D%7D%2C%22o%22%3A0%7D%5D%7D%2C%22o%22%3A0%7D%2C%22f%22%3A63%2C%22m%22%3A%5B%5D%7D"
+    }
+  ]
+}

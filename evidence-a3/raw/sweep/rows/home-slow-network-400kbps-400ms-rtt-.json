@@ -1,0 +1,15 @@
+{
+  "tab": "Home",
+  "condition": "slow-network (400kbps/400ms RTT)",
+  "url": "https://ilwirsports.app/",
+  "sha": "unknown",
+  "role": "anon",
+  "viewport": "desktop-1280",
+  "action": "CDP emulateNetworkConditions, goto",
+  "expected": "main content eventually renders (no infinite skeleton, no blank)",
+  "actual": "main-content 38 chars",
+  "domAssertion": "#main-content text length > 0 under throttle",
+  "pass": true,
+  "consoleErrors": [],
+  "failedRequests": []
+}
