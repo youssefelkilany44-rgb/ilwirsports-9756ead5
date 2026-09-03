@@ -93,3 +93,23 @@ does not hold.
 - [ ] T030 Retire the stale TestSprite fixture (partial). Case `3b806ab2` fails searching for **"ILWIR Home Kit"**; the catalogue product was renamed to **"ILWIR Obsidian Energy"** on 2026-08-19. The failure is a **false positive** on stale test data, not a defect. Update the fixture before any further billed run so credits are not spent reproducing it
 - [ ] T031 Re-run every production observation against a **frozen, published SHA** (partial). The verification lane observed production drift from `2a84ec89c` to `ca24b534b` mid-run, and the requested `fb4abd437` was **never observed at all**. Until 008 T018 lands and the owner publishes, no production row in this spec is deployment-confirmed
 - [ ] T032 De-duplicate lane evidence (unrequested). The verification lane found A1 and A2 presenting **byte-identical evidence files** — one measurement attributed to two lanes — and their "1 H1 / >= 40px tap targets" claims contradicted by direct measurement. Each lane's evidence must be its own observation or must cite the lane that made it
+
+## Phase 8: Convergence (2026-09-03, three lanes merged at `c811ee142`)
+
+Merged A1 `7012a03fa` + A2 `ad4daa4f5` + A3 `9a1514e58`. Combined gate green:
+**557 files / 5,136 tests / 0 failures**, tsc 0. Four merge conflicts resolved by the
+coordinator; no lane ran the combined result.
+
+**Verified real** (opened the files, not the reports): A3's `inventory/README.md` holds
+exactly **91 rows, A=62 B=27 C=1 D=1**, zero `UNCLASSIFIED`, matching its report to the row.
+`scripts/denied-side-sweep.mjs` exists and the evidence carries **52 `42501` occurrences**.
+A1's `public/offline.html` (4,535 bytes) is referenced by `firebase-messaging-sw.js`;
+`_tabs.profile.tsx` carries 16 mount guards; `_tabs.tsx` has `pendingComponent`.
+
+- [ ] T033 **CRITICAL — the "portable 23505" is a regression, not a fix** (contradicts). `src/test/hitpay-webhook-idempotency-sandbox.test.ts` replaced a **real Postgres** (`docker exec … psql`, genuine server-raised `23505`) with `class RelationalHitpayEventsTable` — a JavaScript `Map` plus a `Set` that throws a hand-written `{ code: "23505" }`. A `Set` cannot prove a Postgres unique constraint. The container coupling was a real problem, but the remedy is an **ephemeral Postgres the test starts itself** (testcontainers, or a disposable local instance), not a simulation. The skills table describing this as "raising real `23505`" is the claim to retract
+- [ ] T034 Restore genuine database proof for HitPay idempotency using a self-provisioned Postgres, asserting the constraint `(payment_request_id, event_type)` raises `23505` **from the server** (missing). **Control:** delete the unique index and watch the test fail; a constraint test that passes without the constraint is proving nothing
+- [ ] T035 [P] Reconcile the 27 class-B tabs into fixable work (missing). W0 classified **B=27** — broken reads — but Phase 2 T013 has no per-tab breakdown. Produce one row per class-B tab naming the failing read and its projection gap, then fix them. This is now the largest single block of real defects in the spec
+- [ ] T036 [P] Resolve the 1 class-C control and confirm the 1 class-D label (missing). C=1 must act or be removed per T014; D=1 is `admin.security-findings`, already labelled by T011 — confirm the label renders at runtime, not only in source
+- [ ] T037 Re-stamp every W0 row against one frozen published SHA (partial). The inventory stamps `d2b1d7a46` while the denied-side sweep stamps `c95ce747d`; production republished twice mid-verification. Each file honestly names its own build, which is correct — but SC-001 needs one build. Re-run after the owner's next publish and stamp once
+- [ ] T038 [P] Two residual hydration bounces are recorded as class B (partial). A1 shipped mount guards and `pendingComponent`; confirm those two rows clear on the next measured build, or reclassify with the reason
+- [ ] T039 [P] Agent lanes used `git checkout --` on generated artifacts despite the standing prohibition on `checkout/restore/reset/clean/stash` (unrequested). Add the four QA artifacts (`public/sport-hub-qa-*.json`, `reports/sport-hub-qa.json`, `public/version.json`) to a documented regeneration path so no lane needs a destructive command to get a clean tree
