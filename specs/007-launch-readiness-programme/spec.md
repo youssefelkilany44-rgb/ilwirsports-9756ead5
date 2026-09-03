@@ -268,3 +268,120 @@ function with its owner, `search_path` and grants.
 - Q: Where does player-facing outbound AI calling belong? → A: Deferred past launch. Existing admin controls stay; no player-facing rollout in this programme.
 
 These are settled. The requirements below reflect them.
+
+---
+
+## 9. Critical User Journeys and the testing doctrine
+
+Added 2026-09-03 after researching how large consumer engineering organisations actually
+test. Sources are named at the end of this section. This section is **normative**: it defines
+what ILWIR must name, measure and gate, and it supersedes any earlier assumption that a green
+unit suite is evidence a journey works.
+
+### 9.1 Why this section exists
+
+Today ILWIR has roughly **5,083 unit tests and no end-to-end coverage at all**. The published
+industry shape is the opposite emphasis: end-to-end should be **5-10% of the suite**, reserved
+for journeys whose wiring cannot be proven lower down, sitting on a wide unit base. ILWIR is
+not the "ice-cream cone" anti-pattern (a fat manual top over a thin base) — it is the rarer
+failure: **a pyramid with no tip.** Every layer is proven except the one a user actually
+touches. That is why a fully green gate shipped a literal "STEP NAN OF 11" to every guest,
+and why the owner keeps discovering defects by walking the app himself.
+
+The four practices below exist to move that discovery earlier than the owner.
+
+### 9.2 The eight Critical User Journeys (CUJs)
+
+Google SRE's method is to name, with product and UX, the small set of journeys that carry the
+product, then attach **one numeric indicator to each journey** and a target. Reliability is
+defined per journey, not per service. These are ILWIR's eight. This list is the contract:
+nothing may be added to it without the owner, and nothing may be removed because it is hard
+to test.
+
+| CUJ | The journey, stated as the user experiences it | Indicator | Owning spec |
+|---|---|---|---|
+| **CUJ-1 Arrive and belong** | A first-time visitor lands, understands what ILWIR is, signs up, and reaches a personalised home | Sign-up completes and home renders personalised content, no dead end | 007 |
+| **CUJ-2 Play** | A member finds a session, RSVPs, and it appears in their upcoming list | RSVP persists across reload and appears in both surfaces | 004 |
+| **CUJ-3 Pay to compete** | A member pays a competition entry and is registered | Payment reaches `paid`, registration exists, customer is notified | 003 |
+| **CUJ-4 Organise** | An organiser creates a competition, publishes it, and players can see and enter it | Published competition is visible and enterable by a second account | 003 |
+| **CUJ-5 Belong to a club** | A member finds a club, joins it, sees what it is doing next, and takes part | Join persists; club home answers "what can I do here" without a settings page | 008 |
+| **CUJ-6 Buy** | A guest or member completes a store purchase and receives confirmation | Order reaches `paid`, stock reserved, confirmation delivered | 006 |
+| **CUJ-7 Fulfil** | An admin moves an order paid to packed to shipped to delivered and the customer is told | Each transition writes `store_audit_log` and notifies the customer | 006 |
+| **CUJ-8 Worship** | A user opens Deen and gets correct prayer times for their location | Times match e-Solat for the resolved zone; never paywalled | 004 |
+
+**Rules binding on every CUJ:**
+
+- A CUJ is proven only by **opening the real product as a real user** — not by a unit test, not
+  by a mocked client, and never by `readFileSync` against a source or migration file.
+- Each CUJ is proven **signed out and signed in** where both states are reachable.
+- Each CUJ is proven at **375px** as well as desktop. Mobile is not a follow-up pass.
+- Each CUJ record names the **deployed SHA** it was observed against. A measurement taken
+  against a build that lacks the change is not evidence.
+
+### 9.3 The testing doctrine — four layers, each with its job
+
+**Layer 1 — Unit and contract tests (the base, already strong).**
+Push every test as far down the pyramid as it will go. Keep the existing 5,083. Their job is
+logic, not journeys. A unit test may never be cited as proof that a screen works.
+
+**Layer 2 — End-to-end, capped at 5-10% and limited to the eight CUJs above.**
+Short, focused transactions — never one giant test spanning a whole workflow, because a long
+test fails for reasons unrelated to what it is meant to prove and becomes flaky. Break each
+CUJ into its own transaction so a failure localises. Reserve full-system automation for
+journeys whose wiring genuinely cannot be proven at a lower level.
+
+**Layer 3 — Accessibility as a CI gate (axe-core plus Playwright).**
+Run on every pull request, not as a periodic audit.
+
+- **Fail the build** on: missing form labels, broken keyboard navigation, inaccessible modals,
+  and any text below the app's minimum size.
+- **Warn only** on: cosmetic ARIA improvements and borderline contrast.
+- **Record the limit honestly.** Automated tooling covers at most about half of WCAG A/AA
+  rules. A green axe run is not proof of accessibility, and must never be reported as one.
+- **Pin the axe version.** A recent release changed the luminance threshold used for contrast,
+  so borderline results shift between versions. An unpinned upgrade will silently change what
+  passes.
+- Contrast must be measured **against the actual background behind the text** — including the
+  specific gradient stop, not an assumed flat ground.
+
+**Layer 4 — Synthetic monitoring against production, continuously.**
+Replay each CUJ as a short scripted transaction after every publish and on a schedule
+thereafter, so breakage is found before a user reports it. This is the layer that directly
+serves the owner's standing bar: *no user should ever be the one to tell him there is an
+error.* TestSprite is the tool already owned and funded for this; it dispatches 0 frontend
+tests under `--all`, so tests must be dispatched individually.
+
+### 9.4 What must be true before a CUJ may be called proven
+
+Every CUJ evidence record carries, per step: URL, deployed SHA, role, viewport, action,
+expected, actual, a DOM assertion, console errors, and failed network requests. And every
+record carries a **negative control** — the deliberate break (bad slug, no token, offline,
+revoked session) that shows the check can fail. A check never observed failing is not a gate.
+
+### 9.5 Additional functional requirements
+
+- **FR-039** The eight CUJs in §9.2 are recorded in the repository as the named journey list,
+  and every CUJ has at least one task in some spec that proves it end to end.
+- **FR-040** End-to-end tests exist only for the eight CUJs and stay within 5-10% of total
+  suite size. Each CUJ is a separate focused transaction, never one combined test.
+- **FR-041** An accessibility gate runs on every pull request with the fail/warn split in
+  §9.3, its tool version pinned, and its coverage limit stated wherever its result is reported.
+- **FR-042** Every CUJ is replayed against production after each publish, and the result names
+  the deployed SHA.
+- **FR-043** No CUJ may be reported as proven on the strength of a unit test, a mocked client,
+  a source-file read, or a probe that returned an error before reaching the behaviour claimed.
+
+### 9.6 Additional success criteria
+
+- **SC-011** All eight CUJs have a recorded end-to-end proof against a named deployed SHA,
+  signed out and signed in where applicable, at 375px and desktop.
+- **SC-012** The accessibility gate blocks a pull request that introduces a missing label,
+  a keyboard trap, or text below the minimum size — demonstrated by seeing it fail.
+- **SC-013** Zero CUJ regressions are first reported by a user rather than by monitoring.
+
+### 9.7 Sources
+
+Google SRE Workbook, *Implementing SLOs* (sre.google/workbook/implementing-slos). Splunk,
+*Monitoring Critical User Journeys* and *Synthetic Test Best Practices*. Airbnb Engineering,
+*Building an Effective Test Pipeline in a Service Oriented World*. Playwright,
+*Accessibility testing*. Checkly, *Add Accessibility Checks to Playwright Tests with Axe*.
