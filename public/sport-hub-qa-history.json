@@ -1,192 +1,5 @@
 [
   {
-    "generatedAt": "2026-08-22T12:53:26.404Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T13:06:28.066Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T14:15:29.754Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T14:46:06.352Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T14:54:09.156Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T15:33:19.307Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T15:39:54.685Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T16:22:45.977Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T16:32:25.232Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T16:42:17.578Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T16:48:42.450Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T17:06:50.295Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T17:08:27.375Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T17:15:26.598Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T18:31:48.821Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T18:36:29.231Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-22T18:53:57.566Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
     "generatedAt": "2026-08-22T19:00:14.303Z",
     "totals": {
       "hubs": 38,
@@ -980,6 +793,193 @@
   },
   {
     "generatedAt": "2026-09-01T21:33:24.484Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-01T21:50:58.318Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-01T22:14:58.573Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-01T22:18:27.181Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-01T22:22:43.288Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-01T23:12:38.795Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-01T23:22:25.827Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-01T23:43:53.841Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-02T00:14:23.921Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-02T00:55:05.745Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-02T01:43:54.700Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-02T03:20:52.808Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-02T03:24:21.822Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-02T03:30:53.589Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-02T16:59:59.212Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-02T17:26:37.541Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-02T20:42:12.009Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-03T02:31:25.193Z",
     "totals": {
       "hubs": 38,
       "failing": 0,
