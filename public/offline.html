@@ -1,0 +1,146 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Offline — ILWIR SPORTS</title>
+    <meta name="theme-color" content="#0A0A0A" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <style>
+      *, *::before, *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background-color: #0A0A0A;
+        color: #F4F4F5;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+      }
+      .container {
+        max-width: 400px;
+        width: 100%;
+        background: radial-gradient(120% 120% at 50% 10%, rgba(14, 110, 104, 0.15) 0%, rgba(10, 10, 10, 0.8) 100%);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 28px;
+        padding: 36px 24px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(16px);
+      }
+      .icon-box {
+        width: 64px;
+        height: 64px;
+        margin: 0 auto 20px;
+        border-radius: 20px;
+        background: rgba(234, 179, 8, 0.1);
+        border: 1px solid rgba(234, 179, 8, 0.3);
+        display: grid;
+        place-items: center;
+      }
+      .icon-box svg {
+        width: 32px;
+        height: 32px;
+        color: #EAB308;
+      }
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(234, 179, 8, 0.1);
+        border: 1px solid rgba(234, 179, 8, 0.3);
+        border-radius: 9999px;
+        padding: 4px 12px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        color: #FACC15;
+        margin-bottom: 16px;
+      }
+      h1 {
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #FAFAFA;
+        margin-bottom: 10px;
+      }
+      p {
+        font-size: 13.5px;
+        line-height: 1.5;
+        color: #A1A1AA;
+        margin-bottom: 28px;
+      }
+      .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 48px;
+        padding: 12px 24px;
+        border-radius: 9999px;
+        background: linear-gradient(135deg, #0E6E68 0%, #3FBAB0 100%);
+        border: none;
+        color: #0A0A0A;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        cursor: pointer;
+        text-decoration: none;
+        box-shadow: 0 10px 25px -5px rgba(63, 186, 176, 0.4);
+        transition: transform 0.15s ease, filter 0.15s ease;
+      }
+      .btn-primary:active {
+        transform: scale(0.97);
+      }
+      .footer-tag {
+        margin-top: 32px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: #71717A;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container" id="main-content">
+      <div class="icon-box" aria-hidden="true">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <line x1="1" y1="1" x2="23" y2="23"></line>
+          <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>
+          <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>
+          <path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>
+          <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>
+          <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+          <line x1="12" y1="20" x2="12.01" y2="20"></line>
+        </svg>
+      </div>
+
+      <div class="status-pill">Offline Shell</div>
+      <h1>Connection Lost</h1>
+      <p>You are currently offline. ILWIR Sports needs an active network connection to sync games, chat rooms, and rankings.</p>
+
+      <button type="button" class="btn-primary" onclick="window.location.reload()">
+        Retry Connection
+      </button>
+
+      <div class="footer-tag">No Ego. Just ILWIR SPORTS.</div>
+    </div>
+
+    <script>
+      // Automatically reload when network returns
+      window.addEventListener('online', function () {
+        window.location.reload();
+      });
+    </script>
+  </body>
+</html>

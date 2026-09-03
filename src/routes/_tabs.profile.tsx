@@ -16,15 +16,18 @@ import { useUserId } from "@/hooks/use-user-id";
 
 function ProfileBellLink() {
   const { t } = useI18n();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const { count, hasUnread } = useUnreadNotifications();
+  const showUnread = mounted && hasUnread;
   return (
     <Link
       to="/notifications"
-      aria-label={hasUnread ? t("profile.accessibility.notificationsUnread", { count }) : t("profile.accessibility.notifications")}
+      aria-label={showUnread ? t("profile.accessibility.notificationsUnread", { count }) : t("profile.accessibility.notifications")}
       className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-emerald-glow/50 hover:text-emerald-glow"
     >
       <Bell className="h-4 w-4" />
-      {hasUnread && (
+      {showUnread && (
         <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] rounded-full bg-emerald-glow px-1 text-[10px] font-bold leading-[18px] text-onyx text-center">
           {count > 99 ? "99+" : count}
         </span>
@@ -365,7 +368,7 @@ function ProfilePage() {
   }
 
   return (
-    <div className="pb-[calc(env(safe-area-inset-bottom)+6rem)]">
+    <div className="pb-[calc(env(safe-area-inset-bottom)+6rem)]" suppressHydrationWarning>
       <LevelUpToast level={id?.level ?? 1} />
 
       {/* ============ Brand Header (single settings, +bell, +barakah) ============ */}
@@ -464,17 +467,17 @@ function ProfilePage() {
               />
               <div className="min-w-0">
                 <TierName
-                  name={profile?.display_name ?? profile?.username ?? "Your Identity"}
+                  name={mounted ? (profile?.display_name ?? profile?.username ?? "Your Identity") : "Your Identity"}
                   tier={asDisplayTier(membershipTier)}
                   verified={!!profile?.is_verified}
                   className="font-display text-xl"
                   fallbackColor="text-pearl"
                 />
                 <p className="truncate text-[11px] text-mist">
-                  @{profile?.username ?? "ilwir"}
-                  {profile?.location ? ` · ${profile.location}` : ""}
+                  @{mounted && profile?.username ? profile.username : "ilwir"}
+                  {mounted && profile?.location ? ` · ${profile.location}` : ""}
                 </p>
-                {user?.phone && (
+                {mounted && user?.phone && (
                   <Link
                     to="/settings/account/edit"
                     className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-glow/30 bg-background/40 px-2 py-0.5 font-mono text-[10px] tracking-wide text-emerald-glow/90 hover:border-emerald-glow/60"
@@ -486,7 +489,7 @@ function ProfilePage() {
                 <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
                   <DiamondIcon className="h-3 w-3" /> {id?.tier.name ?? t("profile.identity.rookie")}
                 </p>
-                {builderQ.data && builderQ.data.referrals > 0 && (
+                {mounted && builderQ.data && builderQ.data.referrals > 0 && (
                   <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-gold">
                     <Users className="h-3 w-3" /> Builder Lv {builderQ.data.level} · +
                     {Math.floor(builderQ.data.referrals / 3) * 10} XP
@@ -494,7 +497,7 @@ function ProfilePage() {
                 )}
               </div>
             </div>
-            {athleteStatsQ.data?.ilwirId && (
+            {mounted && athleteStatsQ.data?.ilwirId && (
               <span className="self-start rounded-full border border-gold/30 bg-background/50 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.22em] text-gold">
                 ILW-{athleteStatsQ.data.ilwirId}
               </span>
