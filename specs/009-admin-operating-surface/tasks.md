@@ -92,3 +92,38 @@ does not hold.
 - [ ] T030 Retire the stale TestSprite fixture (partial). Case `3b806ab2` fails searching for **"ILWIR Home Kit"**; the catalogue product was renamed to **"ILWIR Obsidian Energy"** on 2026-08-19. The failure is a **false positive** on stale test data, not a defect. Update the fixture before any further billed run so credits are not spent reproducing it
 - [ ] T031 Re-run every production observation against a **frozen, published SHA** (partial). The verification lane observed production drift from `2a84ec89c` to `ca24b534b` mid-run, and the requested `fb4abd437` was **never observed at all**. Until 008 T018 lands and the owner publishes, no production row in this spec is deployment-confirmed
 - [ ] T032 De-duplicate lane evidence (unrequested). The verification lane found A1 and A2 presenting **byte-identical evidence files** — one measurement attributed to two lanes — and their "1 H1 / >= 40px tap targets" claims contradicted by direct measurement. Each lane's evidence must be its own observation or must cite the lane that made it
+
+## Phase 8: Agent-2 lane — genuine 23505, class-B/C/D closure (2026-09-04)
+
+- [x] T033+T034 **CRITICAL — genuine database proof restored.** Deleted the
+  `RelationalHitpayEventsTable` Map/Set simulator (it hand-threw
+  `{code:"23505"}` — a Set cannot prove a Postgres constraint) and rewrote
+  `src/test/hitpay-webhook-idempotency-sandbox.test.ts` around an EPHEMERAL
+  Postgres the test provisions itself (`postgres:16-alpine`,
+  `ilwir-hitpay-23505-<pid>`, DDL mirrors migration `20260620051026`, same
+  `hitpay_webhook_events_uniq` constraint). The `supabaseAdmin` insert mock is
+  a thin transport adapter: `psql -v VERBOSITY=verbose` forwards the row and
+  maps the SERVER's `23505` text — the code originates server-side.
+  T034 control: on a scratch table the suite proves 23505, DROPs the
+  constraint, proves the duplicate is then ACCEPTED (2 rows), and re-checks
+  the main table still carries its constraint. EVIDENCE: 5/5 green
+  (`npx vitest run --project unit src/test/hitpay-webhook-idempotency-sandbox.test.ts`);
+  container torn down in `afterAll` (verified `docker ps -a` empty).
+  Without docker the suite SKIPs loudly — never fake-passes.
+- [x] T035 **27 class-B rows reconciled** in
+  `specs/009-admin-operating-surface/inventory/class-b-reconciliation.md`
+  (one row per tab: read path + projection verdict + fix or re-probe).
+  SOUND→A: 16 · REDIRECT/STATIC-BY-DESIGN: 3 · HARNESS-ARTIFACT: 1 ·
+  NEEDS-RUNTIME (live admin session re-probe, exact read named): 7. Pattern
+  found: 6 W0 rows are a session/auth flap signature (shell "Admin
+  unavailable" / login bounces mid-run while siblings passed), not 6 broken
+  reads. No projection gap was invented where none exists.
+- [x] T036 **Class-C acts; class-D proven at runtime.** (a) `sendDeepLinkTestPush`
+  refused any id — `assertDeepLinkTargetExists`
+  (`src/lib/deep-link-test.functions.ts`) now checks session/club/tournament/profile
+  existence server-side BEFORE writing campaign rows; missing target throws,
+  page toasts it. EVIDENCE: `src/test/deep-link-tester-refusal.test.ts` 6/6.
+  (b) Class-D banner proven with a REAL happy-dom mount of
+  `SecurityFindingsScreen` (`findByTestId("class-d-demo-banner")` + honest
+  copy), replacing source-grep-only proof. EVIDENCE:
+  `src/test/admin-class-d-demo-label-runtime.test.tsx` 2/2.

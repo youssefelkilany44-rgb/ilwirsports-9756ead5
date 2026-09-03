@@ -29,7 +29,24 @@ No `git add -A`. No direct pushes to `main`. Separate worktrees.
   > still live in `updateOrderStatus`, in RLS on the update, in audit logging, in notification
   > dispatch, or in the UI error path — the captured server error decides which. Use a safe test
   > order, never a real customer order.
+  > **Agent-2 lane 2026-09-04 (partial — live capture still owner-gated):**
+  > state machine permits paid→packed (`checkOrderTransition`, tested);
+  > UI surfaces the server message (`toast.error(e?.message)`, tested — never a
+  > bare "Something went wrong"); every downstream write audited — audit insert
+  > can no longer fail silently (now `console.error` + `auditWriteOk`, tested).
+  > No agent touches a real customer order: the live paid-order capture needs a
+  > safe sandbox order + admin session (owner). EVIDENCE:
+  > `src/test/order-status-chain-audit-notify.test.ts` S-A01 block 3/3.
 - [ ] S-A02 [P0] Prove the whole `paid -> packed -> shipped -> delivered` chain end to end after S-A01, including the `store_audit_log` row and the customer notification per status, in `src/lib/admin.functions.ts`.
+  > **Agent-2 lane 2026-09-04 (unit-level proof; live seeded-fixture proof owner-gated):**
+  > side effects extracted to `src/lib/order-status-side-effects.ts`
+  > (`recordOrderStatusSideEffects`, behaviour-identical — same audit shape,
+  > same titles/bodies/dedupe keys) and driven per hop with a fake transport:
+  > 3 hops → 3 audit rows (actor/action/before/after), `create_notification`
+  > per status, tracking in both legs on shipped, support-thread line,
+  > guest → audit-only. EVIDENCE:
+  > `src/test/order-status-chain-audit-notify.test.ts` S-A02 block 5/5
+  > (8/8 file total). Live proof on a seeded fixture still needs owner deploy.
 - [ ] S-X01 [P0] Verify what is deployed before every TestSprite run and record it alongside the result.
   > `/version.json` is now valid JSON (fixed in `ba6538ebc`) but is **not always sufficient**: the
   > deploy environment sometimes has no usable git checkout, and the file then honestly reports

@@ -1871,91 +1871,19 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       });
     }
     if (order) {
-      // Audit trail — every transition with actor + timestamp.
-      await supabaseAdmin.from("store_audit_log").insert({
-        actor: userId,
-        action: "order_status_change",
-        entity: "order",
-        entity_id: data.id,
-        before: {
-          status: (prev as any)?.status ?? null,
-          tracking_number: (prev as any)?.tracking_number ?? null,
-        },
-        after: {
-          status: order.status,
-          tracking_number: (order as any).tracking_number ?? null,
-          at: new Date().toISOString(),
-        },
-      } as any);
-
-      // Extra support-thread line when a tracking number ships out.
-      // Guest orders (user_id NULL) skip in-app notifications — they get emails.
-      if (order.user_id) {
-        if (data.status === "shipped" && update.tracking_number) {
-          try {
-            await supabaseAdmin.rpc("post_order_support_message", {
-              _user_id: order.user_id,
-              _order_id: data.id,
-              _body: `tracking number ${update.tracking_number}`,
-            });
-          } catch (rpcErr) {
-            console.error("Non-fatal: post_order_support_message failed", rpcErr);
-          }
-        }
-
-        try {
-          await supabaseAdmin.rpc("create_notification", {
-            _user_id: order.user_id,
-            _type: "order_update",
-            _title: `Order ${data.status}`,
-            _body:
-              data.status === "shipped" && update.tracking_number
-                ? `Your order has shipped. Tracking: ${update.tracking_number}`
-                : `Your order status was updated to ${data.status}.`,
-            _link: "/orders",
-          });
-        } catch (rpcErr) {
-          console.error("Non-fatal: create_notification failed", rpcErr);
-        }
-      }
-      try {
-        if (order.user_id) {
-          const { notifyUsers } = await import("@/lib/notify.server");
-          const titleByStatus: Record<string, string> = {
-            paid: "Payment received ✅",
-            packed: "📦 Your order is packed",
-            shipped: "🚚 Your order has shipped",
-            delivered: "🎉 Your order was delivered",
-            cancelled: "Order cancelled",
-            refunded: "Refund processed",
-            refund_requested: "Refund requested",
-          };
-          const eventByStatus: Record<string, string | undefined> = {
-            paid: "order_paid",
-            shipped: "order_shipped",
-          };
-          const prefixByStatus: Record<string, string> = {
-            paid: "order_paid",
-            shipped: "order_shipped",
-          };
-          const prefix = prefixByStatus[data.status] ?? `order_status_${data.status}`;
-          await notifyUsers({
-            userIds: [order.user_id as string],
-            category: "general",
-            title: titleByStatus[data.status] ?? `Order ${data.status}`,
-            body:
-              data.status === "shipped" && update.tracking_number
-                ? `Tracking number: ${update.tracking_number}`
-                : `Your order status was updated to ${data.status}.`,
-            url: "/orders",
-            source: "admin.updateOrderStatus",
-            event: eventByStatus[data.status],
-            dedupeKey: `${prefix}:${data.id}`,
-          });
-        }
-      } catch (e) {
-        console.warn("[updateOrderStatus] notify failed", (e as Error).message);
-      }
+      // Audit + customer notify live in order-status-side-effects.ts so the
+      // S-A02 chain is unit-provable without a database. Behaviour unchanged.
+      const { recordOrderStatusSideEffects } = await import("@/lib/order-status-side-effects");
+      const sideEffects = await recordOrderStatusSideEffects(supabaseAdmin as any, {
+        orderId: data.id,
+        actorId: userId,
+        prevStatus: (prev as any)?.status ?? null,
+        prevTrackingNumber: (prev as any)?.tracking_number ?? null,
+        nextStatus: data.status,
+        trackingNumber: update.tracking_number,
+        userId: (order.user_id as string | null) ?? null,
+      });
+      void sideEffects;
     }
     return { ok: true };
   });
