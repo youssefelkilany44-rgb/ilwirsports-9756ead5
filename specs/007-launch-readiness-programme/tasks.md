@@ -286,3 +286,50 @@ itself. Everything after it is incremental and independently shippable.
 | 9 Remaining | 12 | — |
 | 10 Polish | 5 | — |
 | **Total** | **70** | |
+
+## Phase 11: Critical User Journeys and the testing doctrine (added 2026-09-03)
+
+Implements spec §9. **Owner:** Agent 3 (verification lane) unless a row names another lane.
+Every row's proof must open the real product. A unit test, a mocked client, a `readFileSync`
+against source or SQL, or a probe that errored before reaching the behaviour, is **not** proof
+of any task in this phase (FR-043).
+
+### 11a. Name and record the journeys
+
+- [ ] T071 Record the eight CUJs from spec §9.2 as the repository's named journey list at `specs/007-launch-readiness-programme/cuj.md`, one file, each entry carrying its indicator, owning spec, and the routes it traverses (FR-039). **Control:** a test asserting the file names exactly eight journeys and that each names at least one real route that exists in the route tree
+- [ ] T072 [P] Map each of the eight CUJs to the task(s) that prove it, across specs 003, 004, 006, 007 and 008, and record any CUJ with no owning task as a gap in `cuj.md` (FR-039)
+
+### 11b. End-to-end proof, one focused transaction per journey
+
+Each row below is a **separate** transaction, never combined into one long test (FR-040). Each
+records URL, deployed SHA, role, viewport, action, expected, actual, DOM assertion, console
+errors, failed network requests, and its negative control (spec §9.4).
+
+- [ ] T073 [US4] CUJ-1 Arrive and belong — signed out, at 375px and desktop, in `specs/007-launch-readiness-programme/evidence/cuj-1-arrive.md`. **Control:** a revoked session must not reach personalised home
+- [ ] T074 [P] [US4] CUJ-2 Play — find a session, RSVP, confirm it survives reload and appears in the upcoming list, in `evidence/cuj-2-play.md`. **Control:** RSVP as a signed-out visitor must be refused
+- [ ] T075 [US4] CUJ-3 Pay to compete — HitPay **sandbox only**, entry payment reaches `paid`, registration row exists, customer notified, in `evidence/cuj-3-pay-entry.md`. **Control:** an unsigned webhook must not register anyone
+- [ ] T076 [US4] CUJ-4 Organise — create and publish a competition on one account, then see and enter it from a **second** account, in `evidence/cuj-4-organise.md`. **Control:** an unpublished competition must not be enterable
+- [ ] T077 [US4] CUJ-5 Belong to a club — depends on spec 008 Phase 2; record the journey as far as it exists today and name the exact step where it stops, in `evidence/cuj-5-club.md`
+- [ ] T078 [US4] CUJ-6 Buy — guest and member store purchase, sandbox only, order reaches `paid`, stock reserved, confirmation delivered, in `evidence/cuj-6-buy.md`. **Control:** a duplicate webhook delivery must not fulfil twice
+- [ ] T079 [US4] CUJ-7 Fulfil — admin moves one order paid → packed → shipped → delivered, each transition writing `store_audit_log` and notifying the customer, in `evidence/cuj-7-fulfil.md`. **Control:** a non-admin must be refused, proven from the denied side
+- [ ] T080 [P] [US4] CUJ-8 Worship — Deen prayer times match e-Solat for the resolved zone and are reachable without any paywall, in `evidence/cuj-8-deen.md`. **Control:** an unresolvable location must degrade honestly, never silently show another zone's times
+- [ ] T081 Assert the end-to-end share of the suite stays within 5-10% and that no CUJ test spans more than one journey (FR-040), as a repeatable check in `specs/007-launch-readiness-programme/analyze.mjs`
+
+### 11c. Accessibility as a CI gate
+
+- [ ] T082 Add axe-core plus Playwright as a pull-request gate with the fail/warn split in spec §9.3: **fail** on missing form labels, broken keyboard navigation, inaccessible modals and text below the app minimum size; **warn** on cosmetic ARIA and borderline contrast (FR-041)
+- [ ] T083 [P] Pin the axe-core version explicitly in `package.json` and record in the gate's own output that automated tooling covers at most about half of WCAG A/AA — the limit must appear wherever the result is reported (FR-041). **Control:** the reported summary must never read as a clean bill of accessibility
+- [ ] T084 Prove the gate can fail before trusting it: introduce a missing label, a keyboard trap, and text below minimum size, observe each one blocking, then revert (SC-012). A gate never seen failing is not a gate
+- [ ] T085 [P] Extend contrast measurement to resolve the **actual background behind the text**, including the specific gradient stop, replacing any flat-ground assumption in `src/test/contrast-wcag-aa.test.ts`. **Control:** restoring `text-[10.5px] text-mist` over the Golden Week gradient must fail
+
+### 11d. Synthetic monitoring against production
+
+- [ ] T086 Script each of the eight CUJs as a short synthetic transaction and run them after every publish, recording the deployed SHA with each result (FR-042). Dispatch TestSprite tests **individually** — `--all` silently dispatches 0 frontend tests
+- [ ] T087 [P] Record credits spent per run and separate reproduced defects from false positives with evidence; TestSprite has produced demonstrable false negatives on this repository before
+- [ ] T088 Establish the standing measure for SC-013 — zero CUJ regressions first reported by a user rather than by monitoring — and record where that count lives
+
+### Phase 11 task count
+
+18 tasks (T071-T088). T071 and T072 gate the rest. T073-T080 are the eight journeys and are
+parallel-safe with respect to each other, but each needs the deployed SHA recorded, so they
+must all run against the **same** publish or say plainly that they did not.
