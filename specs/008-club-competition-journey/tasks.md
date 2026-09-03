@@ -16,7 +16,9 @@ file and its negative control.
 
 ## Phase 2: Club as competitor — the missing half (P1)
 
-**Blocked on the owner answering the participation-model clarification in spec §2.**
+**UNBLOCKED 2026-09-03 — spec §9 settles it: Model B (club as hub) with a one-team default.**
+A club's first entry auto-creates ONE team named after the club and asks nothing. A team picker
+appears only once a second team exists. Read §9 before starting; it amends T007-T010's acceptance.
 
 - [ ] T007 [US2] Implement the club league-entry server function in `src/lib/leagues.functions.ts` using the existing `league_teams.club_id` column, authorised to captain or vice-captain, audited, and reversible before season start (FR-006, SC-004). **Control:** an ordinary member is refused, proven from the denied side
 - [ ] T008 [US2] Add the join affordance to the club page in `src/routes/clubs.$clubId.tsx`, visually distinct from "Run tournament" and "Launch league" so an organiser action is never mistaken for a participation action (FR-005). **Control:** a test asserting the join affordance and the two organiser actions never share a container or a visual treatment
@@ -60,3 +62,8 @@ Assessed against the merged codebase, not against the lanes' reports. Combined g
 - [x] T018 Regenerate `public/version.json` from the merged HEAD and confirm the deployed endpoint reports it, per T016 (partial). Regenerated `public/version.json` and `src/generated/repo-info.ts` via `scripts/bump-version.sh` for merged main HEAD `d2b1d7a461ef204baf44d086a693844154a271ad` on `main`. Verified with `scripts/verify-repo-info.sh`.
 - [ ] T019 Record the club-as-competitor participation decision in spec §2 once the owner answers, then unblock T007-T010 (missing). Four tasks and SC-004 have no path to completion until this single question is settled; it is the only remaining blocker in this spec
 - [ ] T020 Add a keyboard-reachability check to the club journey, per FR-001 and SC-002 (missing). The verification lane measured **keyboard reachability failing on all 28 visual rows** across the app; T004's back affordance was proven present and clickable but never proven reachable by Tab
+
+- [ ] T021 [US2] Auto-create exactly one team named after the club on a club's first competition entry, with no team-selection step, in `src/lib/leagues.functions.ts` (FR-016, SC-008). **Control:** a first-time captain completes entry without answering any team question; assert zero selection controls render
+- [ ] T022 [P] [US2] Show the team picker in the join flow **only** when the club already has more than one team, in `src/routes/clubs.$clubId.tsx` (FR-017). **Control:** a single-team club must render no picker — a picker with one option is a defect
+- [ ] T023 [P] [US2] Gate "add another team" to captain or vice-captain, and only after the club has entered at least one competition (FR-018). **Control:** an ordinary member is refused, proven from the denied side
+- [ ] T024 [P] [US2] Every club-competition listing groups by club first and names the team second, in `src/routes/leagues.$leagueId.tsx` and `src/routes/clubs.$clubId.tsx` (FR-019). **Control:** a single-team club must render as one entity, never two
