@@ -6,6 +6,9 @@ const root = process.cwd();
 const out = join(root, "specs/009-admin-operating-surface/inventory");
 const adminEmail = process.env.ADMIN_E2E_EMAIL;
 const adminPassword = process.env.ADMIN_E2E_PASSWORD;
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL;
+const SUPABASE_KEY =
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_PUBLISHABLE_KEY;
 
 type Domain = "system" | "seo-content" | "notifications" | "people-access" | "money" | "competition" | "venues" | "analytics" | "shell-and-other";
 type Class = "A" | "B" | "C" | "D";
@@ -75,33 +78,51 @@ function writeBlockedInventory(routes: ReturnType<typeof discoveredRoutes>, bloc
 async function login(page: Page) {
   const authResponses: string[] = [];
   const consoleErrors: string[] = [];
-  const onResponse = (response: { url(): string; status(): number }) => {
-    if (new URL(response.url()).pathname.startsWith("/auth/v1/")) authResponses.push(`${response.status()} ${new URL(response.url()).pathname}`);
-  };
-  page.on("response", onResponse);
-  const onConsole = (message: { type(): string; text(): string }) => { if (message.type() === "error") consoleErrors.push(safeText(message.text())); };
-  page.on("console", onConsole);
-  await page.goto("/admin/login", { waitUntil: "networkidle" });
-  // Vite's first route compile can finish after DOMContentLoaded; wait for React
-  // hydration before submitting, otherwise the browser performs a no-op native form submit.
-  await page.waitForTimeout(3_000);
-  await page.getByPlaceholder(/email/i).first().fill(adminEmail!);
-  await page.getByPlaceholder(/password/i).first().fill(adminPassword!);
-  const formState = await page.locator("form").evaluate((form) => ({
-    valid: (form as HTMLFormElement).checkValidity(),
-    emailLength: (form.querySelector('input[type="email"]') as HTMLInputElement | null)?.value.length ?? 0,
-    passwordLength: (form.querySelector('input[type="password"]') as HTMLInputElement | null)?.value.length ?? 0,
-  }));
-  await page.getByRole("button", { name: /sign in/i }).first().click();
+  // Owner directive: NEVER type a password. Mint the token and seed it via
+  // addInitScript BEFORE navigation. Reachability is asserted FIRST and a
+  // network outage fails LOUDLY as UNREACHABLE — never as an auth failure.
+  const base = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:8080";
   try {
-    await page.waitForURL((url) => url.pathname.startsWith("/admin") && url.pathname !== "/admin/login", { timeout: 15_000 });
-  } catch {
-    const alerts = await page.locator('[role="alert"], [data-sonner-toast]').allTextContents();
-    throw new Error(`admin login did not navigate; form=${JSON.stringify(formState)}; auth responses=${authResponses.join(",") || "none"}; alerts=${safeText(alerts.join(" ")) || "none"}; console=${consoleErrors.join(" / ") || "none"}`);
-  } finally {
-    page.off("response", onResponse);
-    page.off("console", onConsole);
+    const health = await fetch(`${base.replace(/\/$/, "")}/version.json`, { signal: AbortSignal.timeout(15_000) });
+    if (!health.ok) throw new Error(`UNREACHABLE: target answered HTTP ${health.status}`);
+  } catch (e) {
+    throw new Error(`UNREACHABLE: ${(e as Error).message} — network/CDN outage, NOT an auth failure. Do not classify anything in this state.`);
   }
+
+  const { request: pwRequest } = await import("@playwright/test");
+  const api = await pwRequest.newContext({
+    baseURL: SUPABASE_URL,
+    extraHTTPHeaders: { apikey: SUPABASE_KEY! },
+  });
+  const tokenRes = await api.post("/auth/v1/token?grant_type=password", {
+    data: { email: adminEmail!, password: adminPassword! },
+  });
+  if (!tokenRes.ok()) throw new Error(`token mint failed: HTTP ${tokenRes.status()} (credentials/environment — see w0-admin-auth-blocker.md)`);
+  const session = (await tokenRes.json()) as { access_token: string; user: { id: string } };
+  await api.dispose();
+  const projectRef = new URL(SUPABASE_URL!).hostname.split(".")[0];
+  const storageKey = `sb-${projectRef}-auth-token`;
+  await page.addInitScript(
+    ({ storageKey, session }) => {
+      localStorage.setItem(storageKey, JSON.stringify(session));
+    },
+    { storageKey, session },
+  );
+  void authResponses;
+  void consoleErrors;
+  // Cold-load hydration races production latency: retry the seeded landing a
+  // bounded number of times before declaring failure (measured: both raw and
+  // app-shaped sessions hold on /admin with networkidle + settle).
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await page.goto("/admin", { waitUntil: "networkidle", timeout: 60_000 });
+    await page.waitForTimeout(5_000);
+    const finalPath = new URL(page.url()).pathname;
+    if (finalPath.startsWith("/admin") && finalPath !== "/admin/login") return;
+    console.log(`seeded session bounce on attempt ${attempt} (final=${finalPath}); reloading login surface to re-hydrate`);
+    await page.goto("/admin/login", { waitUntil: "networkidle", timeout: 45_000 });
+    await page.waitForTimeout(3_000);
+  }
+  throw new Error(`seeded admin session did not hold after 3 attempts; final=${page.url()}`);
 }
 
 test.describe("Spec 009 W0 runtime inventory", () => {
