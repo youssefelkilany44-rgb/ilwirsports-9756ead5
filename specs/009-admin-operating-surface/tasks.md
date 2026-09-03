@@ -123,6 +123,11 @@ does not hold.
   (`src/lib/deep-link-test.functions.ts`) now checks session/club/tournament/profile
   existence server-side BEFORE writing campaign rows; missing target throws,
   page toasts it. EVIDENCE: `src/test/deep-link-tester-refusal.test.ts` 6/6.
+  FOLLOW-UP 2026-09-04: observable-effect half closed —
+  `src/test/deep-link-tester-observable.test.tsx` mounts the page and proves
+  sent rows render in Recent test events + the Send control is bound.
+  Render-half unblocked by the T035 parent-hijack fix (the tester never
+  rendered before — every child landed on /campaigns).
   (b) Class-D banner proven with a REAL happy-dom mount of
   `SecurityFindingsScreen` (`findByTestId("class-d-demo-banner")` + honest
   copy), replacing source-grep-only proof. EVIDENCE:
