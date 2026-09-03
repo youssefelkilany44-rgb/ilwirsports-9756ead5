@@ -32,7 +32,19 @@ esc() {
   printf '%s' "$s"
 }
 
-SHA="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null)" || SHA=""
+SHA="${GITHUB_SHA:-${CF_PAGES_COMMIT_SHA:-${VERCEL_GIT_COMMIT_SHA:-${COMMIT_REF:-}}}}"
+if [[ -z "$SHA" ]]; then
+  SHA="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" || SHA=""
+fi
+if [[ -z "$SHA" ]]; then
+  SHA="$(git -C "$ROOT" log -1 --format="%H" 2>/dev/null)" || SHA=""
+fi
+if [[ -z "$SHA" && -f "$OUT_ROOT/public/version.json" ]]; then
+  EXISTING_SHA="$(grep -E '"build":' "$OUT_ROOT/public/version.json" 2>/dev/null | sed -E 's/.*"build":[[:space:]]*"([^"]+)".*/\1/')"
+  if [[ -n "$EXISTING_SHA" && "$EXISTING_SHA" != "unknown" ]]; then
+    SHA="$EXISTING_SHA"
+  fi
+fi
 SHA="${SHA:-unknown}"
 TS="$(date +%s)"
 
@@ -51,6 +63,13 @@ else
     REPO_NAME="${BASH_REMATCH[2]}"
   fi
 fi
+if [[ -z "$REPO_OWNER" && -f "$OUT_ROOT/public/version.json" ]]; then
+  REPO_OWNER="$(grep -E '"repo_owner":' "$OUT_ROOT/public/version.json" 2>/dev/null | sed -E 's/.*"repo_owner":[[:space:]]*"([^"]+)".*/\1/')"
+fi
+if [[ -z "$REPO_NAME" && -f "$OUT_ROOT/public/version.json" ]]; then
+  REPO_NAME="$(grep -E '"repo_name":' "$OUT_ROOT/public/version.json" 2>/dev/null | sed -E 's/.*"repo_name":[[:space:]]*"([^"]+)".*/\1/')"
+fi
+
 
 DQ="$(printf '\042')"
 OWNER_JSON="null"

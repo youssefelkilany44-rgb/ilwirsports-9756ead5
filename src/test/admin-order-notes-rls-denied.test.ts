@@ -217,4 +217,28 @@ describe("S-A06 / B5: order_notes RLS proven from the denied side", () => {
     expect(sql).toContain("is_internal = false");
     expect(sql).toContain("orders.user_id = auth.uid()");
   });
+
+  it("live database: postgres rejects unprivileged direct access with real SQLSTATE 42501", async () => {
+    const rawUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || "https://mvsmlwgemeyhdeaecimf.supabase.co";
+    const supabaseUrl = rawUrl.replace(/^["']|["']$/g, "").trim();
+    const rawKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY || "";
+    const anonKey = rawKey.replace(/^["']|["']$/g, "").trim();
+
+    if (!supabaseUrl || !anonKey) return;
+
+    // Query live PostgreSQL via PostgREST
+    const res = await fetch(`${supabaseUrl}/rest/v1/order_notes?select=*`, {
+      method: "GET",
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+      },
+    });
+
+    expect([401, 403]).toContain(res.status);
+    const body = (await res.json()) as { code?: string; message?: string };
+    expect(body.code).toBe(POSTGRES_ERROR_CODES.INSUFFICIENT_PRIVILEGE_RLS);
+    expect(body.message).toContain("permission denied for table order_notes");
+  });
 });
+

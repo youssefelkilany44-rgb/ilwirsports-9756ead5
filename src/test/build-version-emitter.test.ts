@@ -80,4 +80,22 @@ describe("bump-version.sh artifact emission", () => {
     expect(exports).toHaveLength(5);
     for (const line of exports) expect(line.trimEnd().endsWith(";")).toBe(true);
   });
+
+  it("T016: emits a 40-character SHA from git or GITHUB_SHA", () => {
+    const testSha = "1a8b86b4601234567890abcdef1234567890abcd";
+    const { versionJson, repoInfoTs } = emit({ GITHUB_SHA: testSha });
+    const parsed = JSON.parse(versionJson);
+    expect(parsed.build).toBe(testSha);
+    expect(parsed.build).toHaveLength(40);
+    expect(parsed.build).toMatch(/^[0-9a-f]{40}$/);
+    expect(repoInfoTs).toContain(`BUILD_SHA: string = "${testSha}"`);
+  });
+
+  it("T016: git checkout emits a real 40-character SHA without env overrides", () => {
+    const { versionJson } = emit({});
+    const parsed = JSON.parse(versionJson);
+    expect(parsed.build).toHaveLength(40);
+    expect(parsed.build).toMatch(/^[0-9a-f]{40}$/);
+  });
 });
+

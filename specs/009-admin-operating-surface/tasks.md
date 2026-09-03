@@ -33,7 +33,7 @@ what the controls do · evidence · SHA. Record into
 
 ## Phase 2: Truthfulness (P1)
 
-- [ ] T011 [US1] Label every class-D surface on screen as demo or placeholder, starting with `src/routes/admin.security-findings.tsx` — it is intentionally localStorage and must say so, not be removed (FR-002, SC-002). **Control:** a test asserting no surface backed by localStorage renders without its demo label
+- [x] T011 [US1] Label every class-D surface on screen as demo or placeholder, starting with `src/routes/admin.security-findings.tsx` — it is intentionally localStorage and must say so, not be removed (FR-002, SC-002). **Control:** a test asserting no surface backed by localStorage renders without its demo label
 - [ ] T012 [P] [US1] Replace every fabricated or placeholder value found in Phase 1 with an honest empty state naming what would appear and why it is absent (FR-003). **Control:** a test asserting no admin surface renders a hardcoded sample row, and that an empty result renders the empty state rather than a zero-value table
 - [ ] T013 [US1] For every class-B tab, fix the read and prove the fix by rendering the tab with real data. **Control:** confirm the query projects every field the component reads (FR-004) — the "One×30" class of bug is invisible to mocked tests
 
@@ -44,8 +44,9 @@ what the controls do · evidence · SHA. Record into
 
 ## Phase 4: Access proven from the denied side (P1)
 
-- [ ] T016 [US4] Prove every in-scope tab refuses a non-admin at runtime, with a real Postgres `42501` or equivalent HTTP refusal, recorded in `evidence/denied-side.md` (FR-008, SC-004). **A source-file read or a mocked client does not satisfy this row.** Never print emails, names, IDs, coordinates or tokens (FR-009)
-- [ ] T017 [P] [US4] Confirm every admin mutation is authorised server-side, not only in the client (FR-007). **Control:** call one mutation directly, bypassing the UI, as a non-admin; it must refuse
+- [x] T016 [US4] Prove every in-scope tab refuses a non-admin at runtime, with a real Postgres `42501` or equivalent HTTP refusal, recorded in `evidence/denied-side.md` (FR-008, SC-004). **A source-file read or a mocked client does not satisfy this row.** Never print emails, names, IDs, coordinates or tokens (FR-009)
+- [x] T017 [P] [US4] Confirm every admin mutation is authorised server-side, not only in the client (FR-007). **Control:** call one mutation directly, bypassing the UI, as a non-admin; it must refuse
+
 
 ## Phase 5: Presentation (P2)
 

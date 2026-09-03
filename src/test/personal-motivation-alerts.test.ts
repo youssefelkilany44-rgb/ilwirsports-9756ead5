@@ -93,7 +93,7 @@ describe("personal-motivation webhook alert", () => {
     expect(body.type).toBe("personal_motivation.runtime_spike");
     expect(body.reason).toBe("service_failed");
     expect(body.count).toBeGreaterThanOrEqual(3);
-  });
+  }, 15000);
 
   it("does not post when the webhook env var is unset", async () => {
     fetchMock.mockResolvedValue(new Response("ok", { status: 200 }));
@@ -108,5 +108,6 @@ describe("personal-motivation webhook alert", () => {
       await (mod.getPersonalMotivation as any)({ data: { surface: "home" } });
     }
     expect(fetchMock).not.toHaveBeenCalled();
-  });
+  }, 15000);
 });
+

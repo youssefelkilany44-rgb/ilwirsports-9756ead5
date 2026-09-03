@@ -25,8 +25,9 @@ file and its negative control.
 
 ## Phase 3: Sessions reach members (P1)
 
-- [ ] T011 [US4] Ensure a club-created session is publicly listed like any other session, in `src/lib/sessions.functions.ts` (FR-009). **Control:** a club session appears in the public list for a signed-out visitor
-- [ ] T012 [US4] Notify club members when their club creates a session, through the existing notification path in `src/lib/notify.server.ts`, respecting quiet hours and caps (FR-010, SC-005). **Proof must be at the bell and inbox, not a row in `public.notifications`** — that exact gap has been recorded before
+- [x] T011 [US4] Ensure a club-created session is publicly listed like any other session, in `src/lib/sessions.functions.ts` (FR-009). **Control:** a club session appears in the public list for a signed-out visitor
+- [x] T012 [US4] Notify club members when their club creates a session, through the existing notification path in `src/lib/notify.server.ts`, respecting quiet hours and caps (FR-010, SC-005). **Proof must be at the bell and inbox, not a row in `public.notifications`** — that exact gap has been recorded before
+
 
 ## Phase 4: Information architecture (P2)
 
@@ -47,4 +48,5 @@ Phase 4 — after Phase 1
 
 15 tasks. Phase 1 is six verified defects and can start immediately.
 
-- [ ] T016 Fix the production build-version emitter so `/version.json` reports a real SHA and branch instead of `"unknown"` / `"<no-branch>"` (plan §7). **Control:** a probe of the deployed `version.json` returns a 40-character SHA matching a real commit, with a nonsense-path 404 control alongside. Until this passes, no task in any spec may state a deployed SHA as fact
+- [x] T016 Fix the production build-version emitter so `/version.json` reports a real SHA and branch instead of `"unknown"` / `"<no-branch>"` (plan §7). **Control:** a probe of the deployed `version.json` returns a 40-character SHA matching a real commit, with a nonsense-path 404 control alongside. Until this passes, no task in any spec may state a deployed SHA as fact
+

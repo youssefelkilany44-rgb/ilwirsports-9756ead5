@@ -27,6 +27,25 @@ const EventSchema = z.object({
   error_message: z.string().max(500).optional(),
 });
 
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_CALLS = 10;
+const ipCallCounts = new Map<string, { count: number; windowStart: number }>();
+
+export function resetAuthLogRateLimitForTest(): void {
+  ipCallCounts.clear();
+}
+
+function isRateLimited(key: string): boolean {
+  const now = Date.now();
+  const entry = ipCallCounts.get(key);
+  if (!entry || now - entry.windowStart >= RATE_LIMIT_WINDOW_MS) {
+    ipCallCounts.set(key, { count: 1, windowStart: now });
+    return false;
+  }
+  entry.count++;
+  return entry.count > RATE_LIMIT_MAX_CALLS;
+}
+
 export const logAuthEvent = createServerFn({ method: "POST" })
   .inputValidator((input) => EventSchema.parse(input))
   .handler(async ({ data }) => {
@@ -45,6 +64,14 @@ export const logAuthEvent = createServerFn({ method: "POST" })
           return null;
         }
       })();
+
+      // FR-032 / T008: Throttle logging per client key to prevent table flooding.
+      // Genuine user auth is completely independent and never blocked.
+      const rateLimitKey = ip || data.email || "anon_client";
+      if (isRateLimited(rateLimitKey)) {
+        return { ok: true as const, shed: true };
+      }
+
       await supabaseAdmin.from("auth_event_log").insert({
         event: data.event,
         email: data.email ?? null,
@@ -57,5 +84,6 @@ export const logAuthEvent = createServerFn({ method: "POST" })
       // Best-effort logging — never throw to the caller.
       console.warn("logAuthEvent insert failed", err);
     }
-    return { ok: true as const };
+    return { ok: true as const, shed: false };
   });
+
