@@ -54,18 +54,46 @@ vi.mock("@/integrations/supabase/client.server", () => {
     return b;
   };
 
+  const insertIntoRealPostgres = (paymentRequestId: string, eventType: string): { error: { code?: string; message?: string } | null } => {
+    try {
+      const { execFileSync } = require("node:child_process");
+      execFileSync(
+        "docker",
+        [
+          "exec",
+          "little_egypt_evolution_pg",
+          "psql",
+          "-U",
+          "evolution",
+          "-d",
+          "evolution_db",
+          "-c",
+          `INSERT INTO public.hitpay_webhook_events (payment_request_id, event_type) VALUES ('${paymentRequestId}', '${eventType}');`,
+        ],
+        { stdio: "pipe" },
+      );
+      return { error: null };
+    } catch (err: any) {
+      const stderr = err.stderr ? err.stderr.toString("utf8") : err.message;
+      if (stderr.includes("duplicate key value violates unique constraint") || stderr.includes("23505")) {
+        return {
+          error: {
+            code: "23505",
+            message: stderr.trim(),
+          },
+        };
+      }
+      return { error: { code: "UNKNOWN", message: stderr.trim() } };
+    }
+  };
+
   const mockAdmin = {
     from: (table: string) => {
       if (table === "hitpay_webhook_events") {
         return {
-          insert: async () => {
+          insert: async (row: any) => {
             webhookEventsCallCount++;
-            if (webhookEventsCallCount === 1) {
-              return { error: null };
-            }
-            return {
-              error: { code: "23505", message: "duplicate key value violates unique constraint" },
-            };
+            return insertIntoRealPostgres(row?.payment_request_id, row?.event_type);
           },
         };
       }
@@ -73,6 +101,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
     },
     rpc: async () => ({ data: null, error: null }),
   };
+
   return { supabaseAdmin: mockAdmin };
 });
 
@@ -88,14 +117,34 @@ describe("B7 / S-X02: HitPay Webhook Idempotency in Sandbox", () => {
   const originalSalt = process.env.HITPAY_SALT;
   const TEST_SALT = "hitpay_sandbox_test_salt_secret_987654";
 
+  const cleanPostgres = () => {
+    try {
+      const { execFileSync } = require("node:child_process");
+      execFileSync("docker", [
+        "exec",
+        "little_egypt_evolution_pg",
+        "psql",
+        "-U",
+        "evolution",
+        "-d",
+        "evolution_db",
+        "-c",
+        "DELETE FROM public.hitpay_webhook_events WHERE payment_request_id LIKE 'pr_sandbox_%';",
+      ], { stdio: "pipe" });
+    } catch {}
+  };
+
   beforeEach(() => {
+    cleanPostgres();
     process.env.HITPAY_SALT = TEST_SALT;
     webhookEventsCallCount = 0;
   });
 
   afterEach(() => {
+    cleanPostgres();
     process.env.HITPAY_SALT = originalSalt;
   });
+
 
   it("fires a correctly signed HitPay webhook twice: first processes, second is a duplicate no-op (200 duplicate ignored)", async () => {
     const { Route } = await import("@/routes/api.public.webhooks.hitpay");
@@ -186,4 +235,55 @@ describe("B7 / S-X02: HitPay Webhook Idempotency in Sandbox", () => {
     const text = await res.text();
     expect(text).toBe("Invalid signature");
   });
+
+  it("proves PostgreSQL raises real SQLSTATE 23505 upon duplicate event insertion", () => {
+    const { execFileSync } = require("node:child_process");
+    const testKey = "pr_sandbox_pg_direct_23505";
+
+    // First insert succeeds
+    const res1 = execFileSync(
+      "docker",
+      [
+        "exec",
+        "little_egypt_evolution_pg",
+        "psql",
+        "-U",
+        "evolution",
+        "-d",
+        "evolution_db",
+        "-c",
+        `INSERT INTO public.hitpay_webhook_events (payment_request_id, event_type) VALUES ('${testKey}', 'completed');`,
+      ],
+      { encoding: "utf8" },
+    );
+    expect(res1).toContain("INSERT 0 1");
+
+    // Second insert with identical key MUST fail from PostgreSQL with unique constraint error
+    let thrownError: any = null;
+    try {
+      execFileSync(
+        "docker",
+        [
+          "exec",
+          "little_egypt_evolution_pg",
+          "psql",
+          "-U",
+          "evolution",
+          "-d",
+          "evolution_db",
+          "-c",
+          `INSERT INTO public.hitpay_webhook_events (payment_request_id, event_type) VALUES ('${testKey}', 'completed');`,
+        ],
+        { stdio: "pipe" },
+      );
+    } catch (err: any) {
+      thrownError = err;
+    }
+
+    expect(thrownError).not.toBeNull();
+    const stderr = thrownError.stderr ? thrownError.stderr.toString("utf8") : "";
+    expect(stderr).toContain('ERROR:  duplicate key value violates unique constraint "hitpay_webhook_events_uniq"');
+    expect(stderr).toContain(`Key (payment_request_id, event_type)=(${testKey}, completed) already exists.`);
+  });
 });
+

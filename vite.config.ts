@@ -27,6 +27,19 @@ function createWindowsSafeMcpPlugin(): Plugin {
   return plugin;
 }
 
+function clientOnlyPlugins(plugins: PluginOption): PluginOption {
+  if (Array.isArray(plugins)) return plugins.map(clientOnlyPlugins);
+  if (plugins && typeof plugins === "object") {
+    return {
+      ...plugins,
+      applyToEnvironment(environment: { name: string }) {
+        return environment.name === "client";
+      },
+    };
+  }
+  return plugins;
+}
+
 // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
 // @cloudflare/vite-plugin builds from this — wrangler.jsonc main alone is insufficient.
 const createConfig = defineConfig({
@@ -55,15 +68,17 @@ const createConfig = defineConfig({
       // and NEVER in dev/preview/iframe/?sw=off. Coexists with the existing
       // firebase-messaging-sw.js (different filename + scope, and denylisted
       // from navigation fallback).
-      VitePWA({
-        // Custom filename to avoid clashing with any future /sw.js at root.
-        filename: "arena-sw.js",
-        registerType: "autoUpdate",
-        // The wrapper module is the ONLY registrar.
-        injectRegister: null,
-        devOptions: { enabled: false },
-        // No manifest here — the app already ships /manifest.webmanifest.
-        manifest: false,
+      clientOnlyPlugins(
+        VitePWA({
+          // Custom filename to avoid clashing with any future /sw.js at root.
+          filename: "arena-sw.js",
+          registerType: "autoUpdate",
+          // The wrapper module is the ONLY registrar.
+          injectRegister: null,
+          devOptions: { enabled: false },
+          // No manifest here — the app already ships /manifest.webmanifest.
+          manifest: false,
+
         workbox: {
           // Precache only what the arena needs: main entry HTML shell + hashed
           // JS/CSS chunks. Anything not matched is left to the network cache.
@@ -111,7 +126,9 @@ const createConfig = defineConfig({
           cleanupOutdatedCaches: true,
         },
       }),
+    ),
     ],
+
   },
 });
 

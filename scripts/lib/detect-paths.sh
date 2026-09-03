@@ -49,13 +49,45 @@ GIT_REMOTE="$(echo "$GIT_REMOTE_RAW" | sed -E 's#(https?://)[^@]+@#\1#')"
 # public/version.json and src/generated/repo-info.ts, and a newline inside a
 # JSON/TS string literal makes both unparseable — production shipped a
 # version.json that no JSON.parse could read. Capture first, then decide.
-GIT_BRANCH_RAW="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null)" || GIT_BRANCH_RAW=""
-GIT_BRANCH="${GITHUB_REF_NAME:-$GIT_BRANCH_RAW}"
-GIT_BRANCH="${GIT_BRANCH%%$'\n'*}"   # keep the first line only, whatever happened
-if [[ -z "$GIT_BRANCH" || "$GIT_BRANCH" == "HEAD" ]]; then
-  GIT_BRANCH="<no-branch>"           # detached or unresolvable HEAD is not a branch
+if [[ -n "${GITHUB_REF_NAME:-}" ]]; then
+  GIT_BRANCH="${GITHUB_REF_NAME%%$'\n'*}"
+  if [[ -z "$GIT_BRANCH" || "$GIT_BRANCH" == "HEAD" ]]; then
+    GIT_BRANCH="<no-branch>"
+  fi
+else
+  GIT_BRANCH_RAW="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null)" || GIT_BRANCH_RAW=""
+  GIT_BRANCH="${GIT_BRANCH_RAW%%$'\n'*}"
+
+  # If unresolvable or detached HEAD, try name-rev, branch -a --contains, or checked-in version.json
+  if [[ -z "$GIT_BRANCH" || "$GIT_BRANCH" == "HEAD" ]]; then
+    DETACHED_NAME="$(git -C "$ROOT" name-rev --name-only HEAD 2>/dev/null || true)"
+    DETACHED_NAME="${DETACHED_NAME%%$'\n'*}"
+    DETACHED_NAME="$(echo "$DETACHED_NAME" | sed -E -e 's#^(remotes/)?origin/##' -e 's#[~^][0-9]+$##')"
+    if [[ -n "$DETACHED_NAME" && "$DETACHED_NAME" != "undefined" && "$DETACHED_NAME" != "HEAD" ]]; then
+      GIT_BRANCH="$DETACHED_NAME"
+    fi
+  fi
+  if [[ -z "$GIT_BRANCH" || "$GIT_BRANCH" == "HEAD" ]]; then
+    BRANCH_CONTAINS="$(git -C "$ROOT" branch -a --contains HEAD 2>/dev/null | grep -v 'HEAD' | head -n1 | sed -E -e 's/^[ *]*//' -e 's#^(remotes/)?origin/##' || true)"
+    if [[ -n "$BRANCH_CONTAINS" ]]; then
+      GIT_BRANCH="$BRANCH_CONTAINS"
+    fi
+  fi
+  if [[ -z "$GIT_BRANCH" || "$GIT_BRANCH" == "HEAD" ]]; then
+    if [[ -f "$ROOT/public/version.json" ]]; then
+      EXISTING_BRANCH="$(grep -E '"branch":' "$ROOT/public/version.json" 2>/dev/null | sed -E 's/.*"branch":[[:space:]]*"([^"]+)".*/\1/')"
+      if [[ -n "$EXISTING_BRANCH" && "$EXISTING_BRANCH" != "<no-branch>" ]]; then
+        GIT_BRANCH="$EXISTING_BRANCH"
+      fi
+    fi
+  fi
+  if [[ -z "$GIT_BRANCH" || "$GIT_BRANCH" == "HEAD" ]]; then
+    GIT_BRANCH="<no-branch>"           # detached or unresolvable HEAD is not a branch
+  fi
 fi
 export GIT_REMOTE GIT_BRANCH
+
+
 
 # Shared bash hardening for any sourcing script
 set -euo pipefail

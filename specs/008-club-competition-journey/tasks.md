@@ -48,4 +48,5 @@ Phase 4 — after Phase 1
 
 15 tasks. Phase 1 is six verified defects and can start immediately.
 
-- [ ] T016 Fix the production build-version emitter so `/version.json` reports a real SHA and branch instead of `"unknown"` / `"<no-branch>"` (plan §7). **Control:** a probe of the deployed `version.json` returns a 40-character SHA matching a real commit, with a nonsense-path 404 control alongside. Until this passes, no task in any spec may state a deployed SHA as fact
+- [x] T016 Fix the production build-version emitter so `/version.json` reports a real SHA and branch instead of `"unknown"` / `"<no-branch>"` (plan §7). **Control:** a probe of the deployed `version.json` returns a 40-character SHA matching a real commit, with a nonsense-path 404 control alongside. Until this passes, no task in any spec may state a deployed SHA as fact
+

@@ -317,14 +317,39 @@ function SecurityFindingsScreen() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-6 pb-24">
       <AdminSurfaceGuide routePattern="/admin/security-findings" />
+      <div
+        className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-amber-200"
+        data-testid="class-d-demo-banner"
+      >
+        <div className="flex items-center gap-2">
+          <Badge
+            variant="outline"
+            className="border-amber-500/50 bg-amber-500/20 text-xs font-semibold uppercase tracking-wider text-amber-300"
+            data-testid="class-d-badge"
+          >
+            Class-D Demo / Local Register
+          </Badge>
+          <span className="font-semibold text-amber-100">Intentionally Local / Manual Tracker</span>
+        </div>
+        <p className="mt-1.5 text-xs text-amber-200/80">
+          This surface is a manual tracking demonstration and register (backed by local state/manual entries).
+          It does <strong>not</strong> execute live automated vulnerability scans or represent automated telemetry.
+        </p>
+      </div>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-300/60">
             ILWIR Admin
           </p>
-          <h1 className="mt-1 font-display text-3xl font-black text-foreground">
-            Security Register
-          </h1>
+          <div className="flex items-center gap-3">
+            <h1 className="mt-1 font-display text-3xl font-black text-foreground">
+              Security Register
+            </h1>
+            <Badge variant="outline" className="border-amber-500/40 bg-amber-500/20 text-amber-300">
+              Demo / Local Register
+            </Badge>
+          </div>
+
           <p className="mt-1 max-w-2xl text-sm text-foreground/60">
             Manual security register — <strong>not</strong> an automated scanner. Paste findings
             from the external Supabase security tool or pen-tests, and mark them fixed as they're
