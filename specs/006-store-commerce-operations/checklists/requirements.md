@@ -17,9 +17,10 @@
 - [x] Success criteria are technology-agnostic
 - [x] Scope is clearly bounded (§8 non-goals)
 - [x] Dependencies and assumptions identified (§2 reconciliation, §6 owner decisions)
-- [ ] **Edge cases are identified** — partial. Concurrency (oversell), expired reservation, duplicate
-      webhook and payment-cancel/retry are named; refund and return communication paths are not yet
-      enumerated. Closes with S-A05.
+- [x] **Edge cases are identified** — closed 2026-09-04 by §9.1. Concurrency (oversell), expired
+      reservation, duplicate webhook and payment-cancel/retry were already named; the refund paths
+      are now enumerated — duplicate attempt under one idempotency key, absent provider reference
+      (`UNVERIFIED`, never `refunded`), and reconciliation drift (displayed, never auto-corrected).
 - [ ] **All acceptance scenarios are defined** — partial by design. Most §5 rows are `unverified`;
       their acceptance is the §3 standard, but the per-row expected values are filled in as each
       journey is walked.
