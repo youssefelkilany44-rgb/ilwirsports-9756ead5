@@ -66,7 +66,7 @@ type PlanDraft = {
   active: boolean;
 };
 
-const EMPTY: PlanDraft = {
+export const EMPTY: PlanDraft = {
   name: "",
   description: "",
   feeCents: 0,
@@ -75,7 +75,7 @@ const EMPTY: PlanDraft = {
   active: true,
 };
 
-function ManageClubPage() {
+export function ManageClubPage() {
   const { clubId } = Route.useParams();
   const qc = useQueryClient();
   const getDetail = useServerFn(getClubDetail);
@@ -167,6 +167,9 @@ function ManageClubPage() {
     enabled: !!isAdmin && !!clubUuid,
   });
 
+  const { tier } = useMembership();
+  const isFreeTier = tier === "free";
+
   if (detail.isLoading) {
     return (
       <div className="grid min-h-screen place-items-center text-mist">
@@ -192,8 +195,6 @@ function ManageClubPage() {
   const pendingCount = (memsQ.data?.memberships ?? []).filter(
     (m: any) => m.status === "pending_payment",
   ).length;
-  const { tier } = useMembership();
-  const isFreeTier = tier === "free";
 
   async function savePlan() {
     if (!draft) return;

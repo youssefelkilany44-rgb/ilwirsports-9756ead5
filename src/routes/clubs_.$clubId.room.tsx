@@ -17,7 +17,7 @@ export const Route = createFileRoute("/clubs_/$clubId/room")({
   component: ClubRoomPage,
 });
 
-function ClubRoomPage() {
+export function ClubRoomPage() {
   const { clubId } = Route.useParams();
   const { t } = useI18n();
   const fetchDetail = useServerFn(getClubDetail);

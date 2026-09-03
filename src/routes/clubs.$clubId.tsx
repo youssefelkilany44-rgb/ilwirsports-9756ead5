@@ -155,7 +155,7 @@ function legacyAuthority(meRole: string | null): Authority {
   return "visitor";
 }
 
-function ClubDetailPage() {
+export function ClubDetailPage() {
   const { clubId } = Route.useParams();
   const nav = useNavigate();
   const qc = useQueryClient();

@@ -14,7 +14,7 @@ export const Route = createFileRoute("/clubs_/$clubId/announcements/new")({
   component: NewClubAnnouncementPage,
 });
 
-function NewClubAnnouncementPage() {
+export function NewClubAnnouncementPage() {
   const { clubId } = useParams({ from: "/clubs_/$clubId/announcements/new" });
   const navigate = useNavigate();
 
