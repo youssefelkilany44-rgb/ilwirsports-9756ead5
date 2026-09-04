@@ -979,3 +979,97 @@ Flex League and Team League each already own their own standings.
 
 - [ ] S-Z15 **HIGH — do not duplicate a competition's standings on the global leaderboard.** Audit which boards on `src/routes/leaderboards.tsx` restate something Flex or Team League already shows in place, and remove the duplicates. Keep XP, Streak and Club, which are global and have no other home. **Negative control:** for every remaining board, name the surface that would otherwise show it; if one exists, the board is a duplicate.
 - [ ] S-Z16 **MEDIUM — confirm the reading before deleting anything.** The instruction is unambiguous about the outcome and ambiguous about which boards it names. List the boards, state which are proposed for removal and why, and get one confirmation. Deleting a board is cheap; deleting the wrong one is a regression the owner will find on his own screen.
+
+---
+
+## Phase 18: What the merge exposed, and what the screenshots said
+
+Appended 2026-09-05 after merging all four lanes to `19b61c2f0`. Every item below was
+traced in the repository before it was written down.
+
+### The merge itself: green alone, red together
+
+Four lanes each reported green in their own worktree. Merged, the tree had **1 TypeScript
+error and 10 failing suites**. None of them existed in any single lane. That is not an
+agent failure — it is the cost of parallel lanes, and it means **a lane's own green is
+never evidence about main.**
+
+- [x] S-Z17 **RESOLVED — all 10 repaired without weakening a gate.** `19b61c2f0`. tsc 0, vitest 615 files / 5495 tests, 0 failed.
+- [ ] S-Z18 **HIGH — run the gates on the *merged* tree before any lane reports done.** A lane that only ever tests itself cannot see this class. Add a nightly merge-all-lanes job that runs tsc plus the unit suite and reports which pair of lanes conflicts. **Negative control:** re-introduce the `formatRelative` orphan and require the job to fail.
+
+### CRITICAL — every CI workflow on main is failing, and nobody looked
+
+The owner's inbox at 03:49 carried ~19 `Run failed:` emails, all for `main (a4619c8)`:
+Vite Build, Typecheck, Seven Tabs Smoke, RootShell hydration, Admin Auth E2E, SECDEF
+Reachability and RLS Audit, RLS inventory drift, console-threshold, and a dozen more.
+
+`a4619c8b9` changed **one file**, `specs/004-.../tasks.md`, +68 lines. A docs-only commit
+cannot break a Vite build. So the cause is shared and environmental, not this commit.
+
+Measured locally at the same tree: `scripts/audit-hardcoded-refs.sh` exits **0** with
+**0 hits**, and that workflow needs no npm at all — only `actions/checkout@v5`, a chmod,
+the script, and `actions/upload-artifact@v5`. A workflow with no dependencies failing at
+the same moment as eighteen others points at the runner or the account, not the code.
+
+- [ ] S-Z19 **CRITICAL — find out why every workflow fails, before trusting any gate again.** Open one failed run and read the **first red step**. If it is `Set up job` or `checkout`, this is billing, minutes, or permissions after the repo transfer — not code. If it is a later step, it is per-workflow. **Do not "fix" the workflows until the first red step is known.** Nineteen simultaneous failures with one shared cause is one fix; treated as nineteen bugs it is a week.
+- [ ] S-Z20 **HIGH — a red CI that nobody reads is worse than no CI.** Whatever the cause, the end state must be that a red main is visible in under a minute and cannot be mistaken for noise. Nineteen identical emails is how a real failure gets filtered.
+
+### HIGH — the new HitPay webhook may not match the handler it points at
+
+The owner created a webhook named `SAND BOX ILWIRSPORTS` pointing at
+`https://ilwirsports.app/api/public/webhooks/hitpay`, created 2026-09-05 04:47, with
+~25 topics subscribed (`charge.created`, `payment_request.completed`, `order.updated`,
+`transfer.paid`, and so on) and a per-endpoint **Salt**.
+
+The handler at `src/routes/api.public.webhooks.hitpay.ts` verifies a **form field named
+`hmac`**: HMAC-SHA256 over `key=value` pairs sorted alphabetically, keyed with
+`process.env.HITPAY_SALT` (lines 7-18, 76-77, 117). That is the classic payment-request
+webhook shape.
+
+Per-endpoint salts and topic subscriptions are the shape of the newer **event** webhooks,
+which post JSON and sign the raw body in a header. **UNVERIFIED —** this is inferred from
+the dashboard screenshot; HitPay's docs were not fetched. If it is right, the endpoint just
+created will be rejected by `verifyHmac` on every delivery and no order will ever reach
+`paid`.
+
+- [ ] S-Z21 **CRITICAL — prove the webhook shape before declaring checkout wired.** Send one sandbox payment and read what actually arrives: the request's content type, whether a field named `hmac` exists, and whether any signature header is present. One real delivery settles it; no amount of reading settles it. **Negative control:** a delivery that the handler rejects must leave an audit row, not a silent 200.
+- [ ] S-Z22 **CRITICAL — `HITPAY_SALT` must equal that endpoint's salt.** `hitpay-mode.ts:88` already fails closed with "Missing HITPAY_SALT in environment", but a *wrong* salt fails the same way a *missing* one does, from the customer's side. Verify presence and match, never print the value. The sandbox salt is visible in a screenshot; that is acceptable for sandbox and must never happen for live.
+- [ ] S-Z23 **HIGH — if the handler only speaks the classic shape, also set the classic webhook field.** HitPay's payment-request settings carry their own webhook URL. Setting that one costs nothing and is what today's code verifies. **Negative control:** with only the event webhook configured, a completed sandbox payment must still move an order to `paid`; if it does not, the classic field is required.
+- [ ] S-Z24 **MEDIUM — the endpoint subscribes to ~25 topics the handler does not implement.** Every unhandled topic still costs a request and a signature check. Confirm an unknown topic returns 2xx and is ignored rather than erroring — an endpoint that 500s makes HitPay retry and back off, which delays the topics that do matter.
+
+### HIGH — a whole class of test that measures file layout, not behaviour
+
+Four of the ten merge failures were **source-grep tests**: they `readFileSync` a route and
+assert a string is in it. They broke for reasons that had nothing to do with behaviour.
+
+| Test | What actually happened |
+|---|---|
+| `admin-order-status-update` | "Mark Packed" moved to `OrderDetailActions.tsx` when the route was split 990 to 617 lines |
+| `admin-orders-contact` | the handler was inlined, so `cancelOrder(o)` vanished as a string while the button still rendered |
+| `flex-entry-discount-badge` | the loading guard got **stronger** (five clauses, not two) and the regex pinned the weaker one |
+| `season-qualification-copy` | JSX wrapped "Goal Difference" across two lines, so `/goal difference/i` missed copy that was on screen the whole time |
+
+The failure mode that matters is the other direction: **a string can sit in dead code and
+the test stays green.** `admin.orders.tsx` proved it — `cancelOrder` was defined at line
+114 with no call site, and only the *sibling* assertion caught it.
+
+- [ ] S-Z25 **HIGH — inventory every test that reads source text and rank it.** Any assertion whose subject is a rendered string belongs in a render test; any assertion about wiring belongs on the wired behaviour. Where a source grep must stay, it must normalise whitespace and search the union of the files the feature can live in. **Negative control:** move a string to a new component and require the test to still pass; delete the feature's call site and require it to fail.
+
+### The defects the merge surfaced in product code
+
+- [x] S-Z26 **RESOLVED — club chat shipped below the accessibility floor.** `text-mist/60` and `text-mist/40` are under 4.5:1 on obsidian. Four call sites raised to `/80`. This was A1's new surface and the gate caught it on the way in, which is the gate working.
+- [x] S-Z27 **RESOLVED — the admin Cancel control had been quietly downgraded.** Inlining it to a bare `confirm()` dropped the `typeof window` guard, dropped the order id from the prompt, dropped "The customer is notified", and orphaned the named handler. Re-wired.
+- [ ] S-Z28 **HIGH — `getMyStreak` turns a failed membership read into "free".** `user-streaks.functions.ts` does `(tierData as MembershipTier | null) ?? "free"`. An RPC error and a genuinely free account are then the same value, so a paying member silently loses their streak freezes. The house helper `resolveActiveMembershipTier` returns `{ ok, tier }` for exactly this reason and is used in 18 other files. **This is the same class as the RM 0.00 receipt.** **Negative control:** force the RPC to error and assert the surface says "couldn't load", never "free".
+- [ ] S-Z29 **HIGH — head-to-head is advertised and never applied.** `leagues.$leagueId.tsx` tells players the ladder is "Points to Goal Difference to Goals Scored to Head-to-Head record to Name". `compareStandings` takes the head-to-head index as an *optional* argument, and **no caller anywhere supplies one** — both call sites pass two arguments. `ORDERING_VERSION` is nevertheless `"v1-pts-gd-gs-h2h"`, and that string is stamped onto every stored snapshot. Either wire it or stop claiming it; a table that breaks ties by *name* while the page says *head-to-head* will be discovered by the captain who finishes second. **Negative control:** two teams level on points, goal difference and goals scored, with an away win between them — assert the page's stated rule and the rendered order agree.
+
+### Evidence that stated a verdict for an inference
+
+`specs/009-.../evidence/denied-side.md` carried 91 rows. **66** were probed against the
+live database with a member token and returned real `403 / 42501` refusals. The other
+**25** were labelled "guarded upstream (assertAdmin / service role)" — which reads as a
+finding but is an inference: those routes touch no table directly, so nothing was probed.
+
+Relabelled `UNVERIFIED — Inferred from shell guard ...; not probed`, and the 66/25 split
+is now stated above the matrix. The count of 91 was verified by counting, not copied.
+
+- [ ] S-Z30 **MEDIUM — the 25 inferred rows still need a real probe.** A shell guard is code that can be edited. Reach them through their server functions with a member token and record the refusal, or leave them UNVERIFIED forever. **Negative control:** grant the member an admin role and require at least one of the 25 to stop refusing; a check that cannot flip is not a check.
