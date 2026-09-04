@@ -476,3 +476,79 @@ files, so the `git add -A` violation from `5adb10aa3` did not recur.
       a real signed-in browser and confirm the file lands and the preview renders.
       A green suite is not evidence here. (Owner-gated runtime verification).
 - [x] E03 [MEDIUM] Server-side constraints resolved: added `file_size_limit = 5242880` (5MB) and `allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']` directly on `storage.buckets WHERE id = 'club-media'` in `20260904040000_club_media_draft_uploads.sql` to bind direct API callers at the bucket level.
+
+---
+
+## Phase 12: Convergence — the identity system has four level curves and two of them are wrong
+
+Appended by `/spec-converge` 2026-09-04 across A1 `7eea15071`, A2 `f841dd17f`, A4 uncommitted.
+Triggered by the owner pointing at two stat tiles on one profile screen showing different numbers.
+Everything below was measured, not inferred.
+
+### CRITICAL — the same player is a different level on different screens
+
+`src/lib/xp-utils.ts` documents itself as the **single source of truth** and defines a deliberately
+piecewise curve: compounding 200 x 1.25 up to level 10, then **flat 1,400 per level to 20**, then
+flat 2,200. Its own comment says this "replaces unbounded x1.25".
+
+Four implementations of that curve exist:
+
+| File | Curve | Correct |
+|---|---|---|
+| `src/lib/xp-utils.ts:25` | piecewise, canonical | yes |
+| `src/lib/player-identity.functions.ts:74` | hand-copied mirror, comment admits the duplication | yes, today |
+| `src/lib/locked-motivation.functions.ts:39` | **unbounded x1.25** | **no** |
+| `src/lib/personal-motivation.functions.ts:49` | **unbounded x1.25** | **no** |
+
+The two wrong ones are running the exact formula the canonical file says was replaced. Measured
+divergence for one player, same stored XP:
+
+| Stored XP | Canonical | Unbounded | Levels apart |
+|---:|---|---|---:|
+| 5,168 | Lv10, 1/1400 | Lv10, 1/1493 | 0 |
+| 10,167 | Lv13, 800/1400 | Lv12, 1641/2333 | **1** |
+| 19,167 | Lv20, 0/2200 | Lv15, 1747/4556 | **5** |
+| 45,167 | Lv31, 1800/2200 | Lv19, 1478/11124 | **12** |
+
+Two things make this urgent. The divergence **begins exactly at level 10**, which is where the
+owner's own account sits, and it **widens with play**, so the most engaged players get the most
+wrong answer. Tier perks, reward unlocks and the Season Recalibration celebration all hang off
+level, so this is not cosmetic.
+
+- [ ] S-X01 **CRITICAL — delete both unbounded copies and import the canonical curve** in `src/lib/locked-motivation.functions.ts` and `src/lib/personal-motivation.functions.ts`. **Negative control:** before the fix, assert the three divergence rows above and watch the test FAIL; after, assert all four call sites return identical `{level, xpIntoLevel, xpForNext}` across 0 to 60,000 XP and watch it PASS. A test that only checks one XP value cannot see this bug.
+- [ ] S-X02 **CRITICAL — remove the hand-copied mirror** in `src/lib/player-identity.functions.ts:74`. Its own comment says "if the curve changes, update both", which is the failure mode written down and then shipped. If the server module graph genuinely cannot import the client util, move the curve into a shared module both can reach. **Negative control:** grep for `costForLevel` and require exactly one definition in the repository.
+- [ ] S-X03 **Add the drift gate.** One test enumerates every exported level function and asserts they agree across the full XP range. **Negative control:** reintroduce the unbounded curve in one file and require the gate to fail. Four copies of a curve is four chances to drift, and this one already did.
+
+### HIGH — "Consistency" is two different metrics wearing one name
+
+The owner's screenshots show two tiles on one profile screen reading **0%** and **17%**.
+Both are arithmetically correct. That is the problem.
+
+| Source | Formula | What it actually measures |
+|---|---|---|
+| `src/lib/profile.functions.ts:161` | `round((distinct days played / 30) * 100)` | how often you turned up, over 30 days |
+| `src/lib/athlete-stats.functions.ts` | attendance ratio, gated on `attended60` / `joined60`, achievement copy says "90% attendance over 60 days" | how reliably you honoured a booking, over 60 days |
+
+One is a frequency, the other a reliability ratio. No window adjustment reconciles them. A reader
+sees one word, one screen, two numbers, and the distinguishing label is in 9px type.
+
+- [ ] S-X04 **HIGH — give the two metrics different names and one definition each**, in `src/lib/profile.functions.ts` and `src/lib/athlete-stats.functions.ts`. Frequency is not reliability. Whatever the surface calls them, the same word may not denote both. **Negative control:** render both tiles for one seeded account and require either identical numbers under one definition, or visibly different labels. Two tiles reading "Consistency" with different values is the failure.
+- [ ] S-X05 **HIGH — the streak tile disagrees with itself too.** One card reads `LONGEST 1D`, the other `BEST 3` for the same account in the same session. Trace both to one derivation. **Negative control:** seed a known session history and assert both surfaces report the same longest streak.
+
+### MEDIUM — surfaces the owner photographed
+
+- [ ] S-X06 **The venue picker sheet has two close buttons.** The DOM shows an absolutely positioned `button.absolute.right-4.top-4` and, inside `[data-testid="venue-picker-gps-header"]`, a second `button[aria-label="Close"]`. Two controls, one action, overlapping corner. Remove one. **Negative control:** count elements with an accessible name of "Close" inside the sheet and require exactly one.
+- [ ] S-X07 **The tournament card crowds its badges.** In `klklkk` the status pill and the `INDEPENDENT` chip sit inside a single `justify-between` row with the title block, so at narrow widths they collide. **Negative control:** render a tournament with a long name at 375px and assert no overlap between the title block and either badge.
+- [ ] S-X08 **Session start and end render as `10/01/2026 09:02`** with no timezone and an ambiguous day-month order for a Malaysian audience. This product is Malaysia-first and the codebase already has a documented UTC-versus-Kuala-Lumpur bug class. **Negative control:** render one session for a user in Asia/Kuala_Lumpur and assert the displayed hour matches the local hour, not the UTC hour.
+
+### Lane audit
+
+| Lane | Head | Verified in the repository | Score |
+|---|---|---|---|
+| A1 customer | `7eea15071` | Nav really is 4 primary plus a More drawer, `PRIMARY_NAV_ITEMS = MAIN_NAV_ITEMS.slice(0,4)`. Club chat migration, server functions, three components and the route all present. 27 files, 2,763 insertions | **9/10** |
+| A2 admin | `f841dd17f` | Spec 010 phases 1 to 6 present, S-U03 loader guard present, and it restored the 24 dangling cross-references flagged last round. 31 files, 2,234 insertions | **8/10** |
+| A4 experience | none | Real findings and honest limits, but **nothing committed**, so none of it survives the session | **8/10** |
+
+- [ ] S-X09 **A1 reported "0 failures" while the Postgres idempotency suite SKIPPED.** Its edit was a defensible `timeout: 5000` on `docker info`, not a weakened constraint, so this is not the earlier regression. But a suite that skips is not a suite that passes, and the report reads as though it did. Report skips as skips.
+- [ ] S-X10 **A2 ran `git checkout -- public/version.json`.** That command is on the standing prohibited list for every lane, and this is the second lane to reach for it. Add `public/version.json` to the documented regeneration path so no lane needs a destructive command to get a clean tree. **Negative control:** dirty the file, run the documented path, and confirm a clean tree with no prohibited command.
+- [ ] S-X11 **A4's work is uncommitted and will be lost.** Mosque fabrication fix, three-city Qibla measurements, the worship-free guard and a contrast gate proven by a real failing probe. Commit it before anything else in that lane.
