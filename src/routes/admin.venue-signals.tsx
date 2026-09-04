@@ -153,6 +153,9 @@ function AdminVenueSignalsPage() {
           limit: 30,
         },
       }),
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Preview failed");
+    },
   });
 
   const refreshMut = useMutation({

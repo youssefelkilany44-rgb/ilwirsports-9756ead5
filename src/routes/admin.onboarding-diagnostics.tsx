@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CheckCircle2, XCircle, AlertTriangle, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/onboarding-diagnostics")({
   head: () => ({
@@ -31,6 +32,12 @@ function Page() {
   const [userId, setUserId] = useState("");
   const probe = useMutation({
     mutationFn: (uid?: string) => checkFn({ data: { userId: uid || undefined } }),
+    onSuccess: () => {
+      toast.success("Probe completed");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Probe failed");
+    },
   });
 
   return (

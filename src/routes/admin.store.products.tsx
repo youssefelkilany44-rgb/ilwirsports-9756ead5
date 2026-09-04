@@ -98,6 +98,10 @@ function ProductsPage() {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
+      toast.success("Product saved successfully");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to save product");
     },
   });
   const remove = useMutation({
@@ -105,6 +109,10 @@ function ProductsPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
+      toast.success("Product removed");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to remove product");
     },
   });
 

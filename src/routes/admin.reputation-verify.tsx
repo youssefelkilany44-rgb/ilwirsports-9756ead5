@@ -18,9 +18,12 @@ import {
   type ReputationVerifyResult,
 } from "@/lib/admin/reputation-verify.functions";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/reputation-verify")({
-  beforeLoad: ({ location }) => requireAdminSession("admin.reputation-verify", location.pathname),
+  beforeLoad: async ({ location }) => {
+    await requireAdminSession("admin.reputation-verify", location.pathname);
+  },
   head: () => ({
     meta: [
       { title: "Reputation Verifier · ILWIR Admin" },
@@ -35,6 +38,9 @@ function ReputationVerifierPage() {
   const [userId, setUserId] = useState("");
   const m = useMutation({
     mutationFn: (id: string) => verifyFn({ data: { userId: id } }),
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Reputation verification failed");
+    },
   });
 
   const result: ReputationVerifyResult | undefined = m.data;

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getStagingState, rollbackStoreVersion, getVersionDiff } from "@/lib/store-admin.functions";
 import { History, Undo2, CheckCircle2, GitCompare, X } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/store/versions")({ component: VersionsPage });
 
@@ -18,7 +19,13 @@ function VersionsPage() {
   });
   const rollbackMut = useMutation({
     mutationFn: (id: string) => rollback({ data: { version_id: id } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["staging-state"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["staging-state"] });
+      toast.success("Version rolled back successfully");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Rollback failed");
+    },
   });
 
   const activeId = data?.deployment?.active_version_id;

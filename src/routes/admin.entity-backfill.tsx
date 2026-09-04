@@ -25,6 +25,7 @@ import { batchGenerateArticleClusters } from "@/lib/admin-article-batch.function
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SPORTS } from "@/lib/seo-taxonomy";
+import { toast } from "sonner";
 
 function downloadCsv(filename: string, rows: Record<string, unknown>[]) {
   if (!rows.length) return;
@@ -90,10 +91,14 @@ function SessionBackfillPanel() {
         },
       }),
     onSuccess: () => {
+      toast.success("Sessions updated");
       setSelected(new Set());
       setCity("");
       setVenue("");
       q.refetch();
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to update sessions");
     },
   });
 
@@ -248,12 +253,28 @@ function ClubSeedingPanel() {
   const create = useServerFn(createClubs);
   const presetsQ = useQuery({ queryKey: ["seed-presets"], queryFn: () => presetsFn() });
 
-  const seedM = useMutation({ mutationFn: (country: string) => seed({ data: { country } }) });
+  const seedM = useMutation({
+    mutationFn: (country: string) => seed({ data: { country } }),
+    onSuccess: (res: any) => {
+      toast.success(`Seeded ${res?.created?.length ?? 0} clubs`);
+      presetsQ.refetch();
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Seeding failed");
+    },
+  });
 
   const [manual, setManual] = useState({ sport_slug: "football", city: "", name: "" });
   const createM = useMutation({
     mutationFn: () => create({ data: { clubs: [manual] } }),
-    onSuccess: () => setManual({ sport_slug: manual.sport_slug, city: "", name: "" }),
+    onSuccess: () => {
+      toast.success("Club created");
+      setManual({ sport_slug: manual.sport_slug, city: "", name: "" });
+      presetsQ.refetch();
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to create club");
+    },
   });
 
   return (
@@ -357,6 +378,15 @@ function ReadinessPanel() {
 
   const rerun = useMutation({
     mutationFn: (dry: boolean) => runBatch({ data: { max_per_sport: 15, dry_run: dry } }),
+    onSuccess: (res: any) => {
+      toast.success(
+        `Cluster run complete (${res?.summary?.articles_generated ?? 0} generated, ${res?.summary?.articles_skipped ?? 0} skipped)`,
+      );
+      q.refetch();
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Cluster generation failed");
+    },
   });
 
   return (
