@@ -855,3 +855,71 @@ security finding sitting in red at the top of an external scanner's output.
 **The rule:** when the owner attaches images, enumerate them one by one in the reply, name what each
 shows, and state the action or the deliberate non-action for each. An unmentioned photograph is an
 unacknowledged defect. Attachments are not context, they are a work queue.
+
+---
+
+## Phase 16: The XP total silently redefined itself, and the period control was removed instead of fixed
+
+Appended 2026-09-05 after the owner's leaderboard went from **5,168 XP to 26 XP** with no data change,
+and after he asked where Week / Month / All-time went. Both trace to this session's own work.
+
+### CRITICAL — honours were excluded from the displayed XP total, which nobody decided
+
+Two migrations touch `flex_honours`. They do different things, and only one of them was agreed.
+
+| Migration | What it excludes honours from | Was this decided? |
+|---|---|---|
+| `20260904000000_exclude_flex_honours_from_rewards_and_boosts` | **reward points** and **XP boosts** | Yes. Its own header states invariants 2 and 3 as exactly those two, and invariant 4 says *"Non-retroactive: NO DELETE, NO debit, NO balance rewrite of historical rows."* |
+| `20260904060000_server_side_xp_total` (`get_my_total_xp()`) | **the XP total the player sees**, via `AND x.reason::text IS DISTINCT FROM 'flex_honours'` | **No.** Nothing in the agreed scope said honours should vanish from the leaderboard |
+
+The first migration is careful to be non-retroactive in the **data**. The second is retroactive in
+**effect**: it filters historical honours rows at read time, so a player who earned most of their XP
+through peer recognition loses it from the board without a single row being deleted.
+
+Measured on the owner's own account: **5,168 to 26**, a 99.5% drop, and he fell from a leaderboard
+position that reflected years of play to below an account with 100 XP.
+
+Honours being separate from *reward currency* is a defensible product rule. Honours being erased
+from *the XP leaderboard* is a different rule, and it was never stated, discussed, or approved.
+
+- [ ] S-Z01 **CRITICAL — OWNER DECISION REQUIRED. Are Honours XP or not?** Three coherent answers exist and only the owner can pick: **(a)** honours count toward displayed XP and the leaderboard but never toward reward codes or boosts — this restores 5,168 and keeps the money separation; **(b)** honours are a separate scoreboard shown beside XP, never summed into it — this keeps 26 but requires a visible Honours figure so the player can see where the rest went; **(c)** honours are excluded everywhere, which is today's behaviour and silently deletes visible progress. **No agent may choose.** Until the answer lands, the app tells a player their history did not happen.
+- [ ] S-Z02 **CRITICAL — whichever answer wins, the drop must never be silent.** A player whose displayed total falls by 99.5% must be told why, in the app, once. **Negative control:** seed an account whose XP is mostly honours, apply the rule, and assert the surface explains the change rather than just showing a smaller number.
+- [ ] S-Z03 **HIGH — a read function must not redefine a product rule.** `get_my_total_xp()` introduced an exclusion its own parent migration never claimed. Any filter in a read path that changes what a number *means* belongs in the spec first. **Negative control:** grep every `get_*` and `list_*` SQL function for a `WHERE` clause that excludes a category, and confirm each exclusion is named in a spec.
+
+### HIGH — the XP period control was deleted rather than repaired
+
+S-X16 said the copy contradicts the filter, and offered two exits: make the copy period-aware, or drop
+the control. Agent 4 took the second. `leaderboards.tsx` now guards the whole period row with
+`board !== "xp" && board !== "streak" && board !== "club"`, and the card copy was rewritten to say
+*"shown all-time and global only (that's why period & scope are hidden)."*
+
+That was a legitimate reading of the task, and it is the wrong half. **The reason to hide the control
+is already gone**: Agent 4 itself fixed the underlying bug in the same round, guarding the live self
+override with `period !== "all_time"` at `leaderboards.tsx:413`. The snapshot table has always
+carried `weekly`, `monthly` and `all_time` rows, and the query already filters on the selected
+period. The data was never the problem — the self-inflation was, and it is fixed.
+
+- [ ] S-Z04 **HIGH — restore Week / Month / All-time on the XP board.** Remove `board !== "xp"` from the period-row guard in `src/routes/leaderboards.tsx` and revert the "period & scope are hidden" sentence for the XP board only. Leave streak and club as they are: those genuinely have no periodic snapshot. **Negative control:** seed a player with a large all-time total and a small weekly total, select Week, and assert the row shows the weekly figure and not the lifetime one. That assertion is exactly what S-X15 fixed, so it must pass now.
+- [ ] S-Z05 **MEDIUM — the board copy must be derived, not written twice.** Three board descriptions each hand-write whether period and scope are shown. Derive the sentence from the same condition that renders the control, so the two can never disagree again.
+
+### HIGH — the streak surface is not a product yet
+
+The owner: *"the streak thing is not on the app, it's not looking good, not premium, no UI. There is
+a streak on the leaderboard, but it looks bad, confusing."* Correct — a streak exists as a
+leaderboard column and as a number on a card, and nowhere as an experience. Two surfaces already
+disagreed about it in Phase 12 (`LONGEST 1D` on one card, `BEST 3` on another).
+
+- [ ] S-Z06 **HIGH — design and build the streak as a first-class surface.** Not a number in a list. It needs: the current run, the longest run, what breaks it, what protects it (Pro carries streak freezes and they are invisible today), and how many hours remain before it breaks. The last item is the whole mechanic and it is absent.
+- [ ] S-Z07 **HIGH — one derivation, one vocabulary.** `user_streaks` is now the canonical source after Agent 4's round. Every surface reads it, and "current", "longest" and "best" mean one thing each. **Negative control:** render every streak surface for one seeded account and assert all figures agree.
+- [ ] S-Z08 **MEDIUM — a streak with no visible expiry is not a streak.** Show the deadline. A player who cannot see when the chain breaks cannot protect it, which is the entire retention purpose of the mechanic.
+
+### The parallel-lane defect this merge exposed
+
+Merging three lanes required resolving **six** conflicts, and two were migration timestamp collisions:
+A2 wrote `20260904060000_season_close_jobs_rls.sql` when A4 already had
+`20260904060000_server_side_xp_total.sql`; renaming to `...070000` collided again with A4's
+`20260904070000_server_owned_chat_timestamps.sql`. Settled at `20260904080000`.
+
+Two files sharing a timestamp prefix is undefined apply order. For SQL that is not cosmetic.
+
+- [ ] S-Z09 **HIGH — assign each lane a timestamp band** (A1 `...01xxxx`, A2 `...02xxxx`, A3 `...03xxxx`, A4 `...04xxxx`) and add a gate that fails on any duplicate prefix. Four lanes picking their own timestamps will keep colliding. **Negative control:** add a duplicate prefix and require the gate to fail.
