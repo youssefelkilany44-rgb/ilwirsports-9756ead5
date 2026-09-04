@@ -552,3 +552,107 @@ sees one word, one screen, two numbers, and the distinguishing label is in 9px t
 - [ ] S-X09 **A1 reported "0 failures" while the Postgres idempotency suite SKIPPED.** Its edit was a defensible `timeout: 5000` on `docker info`, not a weakened constraint, so this is not the earlier regression. But a suite that skips is not a suite that passes, and the report reads as though it did. Report skips as skips.
 - [ ] S-X10 **A2 ran `git checkout -- public/version.json`.** That command is on the standing prohibited list for every lane, and this is the second lane to reach for it. Add `public/version.json` to the documented regeneration path so no lane needs a destructive command to get a clean tree. **Negative control:** dirty the file, run the documented path, and confirm a clean tree with no prohibited command.
 - [ ] S-X11 **A4's work is uncommitted and will be lost.** Mosque fabrication fix, three-city Qibla measurements, the worship-free guard and a contrast gate proven by a real failing probe. Commit it before anything else in that lane.
+
+---
+
+## Phase 13: Convergence round 2 — the XP curve reaches the money, and a club can never stop being a hub
+
+Appended by `/spec-converge` 2026-09-04, second pass, after the owner pointed at the leaderboard
+and at a "Your club" card that opens a hub page. Everything below was read in the repository and
+the divergences were computed by running both curves, not estimated.
+
+### Correction to Phase 12
+
+Phase 12 recorded **four** level implementations with **two** wrong. That count was low. The real
+figure, from a repo-wide grep for the unbounded compounding line:
+
+| Site | Curve | Correct |
+|---|---|---|
+| `src/lib/xp-utils.ts:25` | piecewise canonical | yes |
+| `src/lib/player-identity.functions.ts:74` | hand-copied mirror | yes, today |
+| `src/lib/locked-motivation.functions.ts:39` | unbounded x1.25 | **no** |
+| `src/lib/personal-motivation.functions.ts:49` | unbounded x1.25 | **no** |
+| `src/lib/rewards-intelligence.functions.ts:71` | unbounded x1.25 | **no** |
+| `src/routes/rewards.tsx:516` | unbounded x1.25 (`estimateXpToLevel`) | **no** |
+
+**Six sites, four of them wrong.** Phase 12's S-X01 to S-X03 must cover all four, not two.
+
+### CRITICAL — the store discount codes unlock on the wrong curve
+
+`rewards-intelligence.functions.ts` carries its own `levelFromXp` **and** its own `totalXpForLevel`,
+both unbounded, and its own copy of the rewards table (a second copy of `src/lib/rewards-catalog.ts`).
+Computed unlock thresholds:
+
+| Code | Discount | Canonical XP | Unbounded XP | Extra XP demanded |
+|---|---:|---:|---:|---:|
+| ILWIR5 | 5% | 450 | 450 | 0 |
+| ILWIR10 | 10% | 1,643 | 1,643 | 0 |
+| VANG15 | 15% | 7,967 | 8,526 | +559 |
+| CHAMP20 | 20% | 19,167 | 54,813 | **+35,646** |
+| LGND25 | 25% | 41,167 | 517,197 | **+476,030** |
+
+The 25% code demands **12.6x** the XP of the level the app displays. `XpGuidanceCard` renders the
+player's level from the **canonical** curve on the very same screen family that promises *"Hit a
+level and a real discount code unlocks in the store."* A player shown Level 30 is refused LGND25.
+This is a promise made on one surface and broken on another, and the thing withheld is money off a
+real order.
+
+- [ ] S-X12 **CRITICAL — the reward path must use the canonical curve.** Replace both `levelFromXp` and `totalXpForLevel` in `src/lib/rewards-intelligence.functions.ts` with imports from `src/lib/xp-utils.ts`, and delete the inline `REWARDS` array in favour of `src/lib/rewards-catalog.ts`. **Negative control:** assert the five unlock thresholds equal the canonical column above and watch the test fail before the fix. A test asserting only ILWIR5 and ILWIR10 cannot see this bug, because those two agree under both curves.
+- [ ] S-X13 **CRITICAL — `estimateXpToLevel` in `src/routes/rewards.tsx:516` is the same unbounded total** and is what tells a player how far they are from the next reward. It will quote 517,197 for LGND25 instead of 41,167. Import the canonical helper. **Negative control:** render the rewards page for a seeded account at 41,167 XP and assert LGND25 shows as unlocked, not as 476,030 XP away.
+- [ ] S-X14 **HIGH — decide what happens to players already past a canonical threshold.** Moving to the canonical curve retroactively unlocks codes for anyone between the two thresholds. That is correct, and it is also a batch of discount codes going live at once. The owner must choose grant-on-next-visit or a one-time backfill before the fix ships. This is a business decision, not an implementation detail.
+
+### CRITICAL — the leaderboard inflates only the signed-in player, on every filtered board
+
+`src/routes/leaderboards.tsx:408-415` maps the rows and, for the row where `is_self` is true,
+replaces the score with `Math.max(r.score, liveSelfXp)`.
+
+`useMyTotalXp` (`src/hooks/use-my-total-xp.ts:26-34`) sums **every** row in `xp_events` with no date
+filter. The override is applied whenever `board === "xp"`, with **no check on the selected period**.
+So on the Week and Month boards the signed-in player's row becomes their **lifetime** total while
+every other player keeps their real weekly score. The owner's own screenshot is the proof: under
+**Week**, Muhammad Sports 100, YUSUF 5,168, Fikri Mohd 21. 5,168 is a lifetime figure.
+
+The effect is structural, not cosmetic: the signed-in viewer is guaranteed a near-top rank on every
+time-boxed board, so the weekly board can never show them losing. Every other viewer sees the same
+inflation applied to themselves, so no two players see the same board.
+
+- [ ] S-X15 **CRITICAL — apply the live self override only when the selected period is `all_time`**, in `src/routes/leaderboards.tsx`. On `weekly` and `monthly` the snapshot score is the only correct value. **Negative control:** seed a player with a large lifetime total and a small weekly total, render the Week board, and assert their row shows the weekly figure. Asserting only the All-time board cannot see this bug.
+- [ ] S-X16 **HIGH — the board copy contradicts its own filter.** `leaderboards.tsx:34` says *"This board is your TOTAL XP"* while the same screen offers Week / Month / All-time. Either the copy is period-aware or the XP board drops the period control. The streak and club boards already handle this correctly by hiding the control and saying why (lines 66 and 70) — follow that pattern.
+- [ ] S-X17 **HIGH — `useMyTotalXp` renders a failed read as zero.** `if (error) return 0` at `src/hooks/use-my-total-xp.ts:33`. On the leaderboard a zero is absorbed by `Math.max`, but `XpGuidanceCard` and `XpRealtimeWatcher` both call this hook directly and will show a real player as 0 XP at Level 1. Same class as the membership tier failure closed in S-G01: a failed read must not be rendered as absence. **Negative control:** force the query to reject and assert the surfaces render an error or a retry, never a level.
+- [ ] S-X18 **MEDIUM — `useMyTotalXp` pulls up to 50,000 `xp_events` rows into the browser and sums them client-side**, and silently truncates above that. Move the sum server-side or to a stored aggregate. **Negative control:** seed 50,001 events and assert the reported total is complete.
+
+### CRITICAL — a club can be born a hub and there is no way back
+
+The owner's compete screen shows **"Your club - Kuala Lumpur Football Club"**, and the link opens
+`/clubs/94dd4e73-...` which renders the **hub** presentation, not the club dashboard.
+
+Three surfaces answer "is this your club" from three different sources:
+
+| Surface | Source | Filters `listing_kind` |
+|---|---|---|
+| Compete "Your club" card (`compete.tsx:195`) | first `club_members` row | **no** |
+| Clubs tab "My clubs" (`clubs.functions.ts:421`) | `belongsInMyClubs` | yes, drops a directory hub **when you are its owner** |
+| `/clubs/:id` (`clubs.$clubId.tsx:322`) | `listing_kind` maps to `isHub` | yes |
+
+So the one person who cannot see their own club in My Clubs is its owner, while the compete card
+still advertises it.
+
+The mechanism has two independent halves, and **either one alone produces the reported symptom**:
+
+1. `createClub` (`src/lib/clubs.functions.ts`) **never sets `listing_kind`**. The value comes only
+   from the column DEFAULT. If migration `20260828140000` is not applied in production, the column
+   does not exist, `c.listing_kind` is `undefined`, and the `?? "directory"` fallback makes **every
+   club a hub**.
+2. That migration backfills **every** pre-existing row to `directory` on the stated assumption
+   that *"every club that exists at this point was created as a directory page"*. Any real community
+   club created before 2026-08-28 was reclassified into a hub by that UPDATE.
+
+And there is no repair path. A repository-wide search for any write of `listing_kind` returns
+**zero** results outside the migration: no admin control, no server function, no owner action. The
+value is written once at insert and can never be corrected from inside the product.
+
+- [ ] S-X19 **CRITICAL — `createClub` must set `listing_kind` to `community` explicitly** in `src/lib/clubs.functions.ts`, rather than depending on a column default that does not exist until an unapplied migration lands. **Negative control:** run the insert against a schema without the column and assert a clear failure, not a silent hub. A default is not a contract when the schema is applied by hand.
+- [ ] S-X20 **CRITICAL — give an admin a way to set `listing_kind`.** Today a misclassified club is permanently a hub. One admin control, audit-logged, that flips a club between `community` and `directory`. **Negative control:** grep for writes of `listing_kind` and require at least one outside `supabase/migrations/`.
+- [ ] S-X21 **HIGH — the three "your club" definitions must agree.** `compete.tsx:195` reads `club_members` with no `listing_kind` filter and no `belongsInMyClubs` call, so it advertises a club the Clubs tab hides and the detail page renders as a hub. Route all three through one helper. **Negative control:** for a seeded owner of a `directory` row, assert all three surfaces agree, whichever answer they agree on.
+- [ ] S-X22 **HIGH — audit the backfill against reality before trusting it.** A directory seed row has no real members and no owner-created activity; a community club does. Produce the list of `directory` rows that have members other than the owner, or sessions, or announcements. Those are misclassified. **Negative control:** the owner's own club must appear in that list, or the query is wrong.
+- [ ] S-X23 **MEDIUM — the directory-hub default is re-implemented in five separate files** (`club-authority.ts:47`, `club-league-entry.ts:84`, `flex-leagues.functions.ts:266`, `leagues.functions.ts:368`, `ClubAffiliationBadge.tsx:35`), each repeating the same fallback expression. One helper, imported. A default repeated five times is five chances to change four of them.
