@@ -923,3 +923,59 @@ A2 wrote `20260904060000_season_close_jobs_rls.sql` when A4 already had
 Two files sharing a timestamp prefix is undefined apply order. For SQL that is not cosmetic.
 
 - [ ] S-Z09 **HIGH — assign each lane a timestamp band** (A1 `...01xxxx`, A2 `...02xxxx`, A3 `...03xxxx`, A4 `...04xxxx`) and add a gate that fails on any duplicate prefix. Four lanes picking their own timestamps will keep colliding. **Negative control:** add a duplicate prefix and require the gate to fail.
+
+---
+
+## Phase 17: A receipt that says RM 0.00, and the owner's XP decision
+
+Appended 2026-09-05 after the owner photographed an order email showing **0.00**.
+
+### CRITICAL — a receipt email can tell a customer they paid nothing
+
+Traced end to end. The webhook **does** project the right column: `api.public.webhooks.hitpay.ts:328`
+selects `id, user_id, notes, total_cents, currency, guest_email, guest_token, shipping_name`, and
+`total_cents` is the correct column name (17 references across the migrations; the only sibling is
+`subtotal_cents`). So the projection is not the bug.
+
+The defect is what happens when that value is missing. **Both** receipt paths do the same thing:
+
+```
+totalCents: (order as any).total_cents ?? 0     // lines 386 and 401
+```
+
+and `guest-account.server.ts:145` and `:197` then render
+`((args.totalCents ?? 0) / 100).toFixed(2)` → **"0.00"**.
+
+A null total becomes a confident **RM 0.00** in an email that has already left the building. This is
+the fourth instance of the house bug class — a failed or absent read rendered as a fact — and it is
+the worst placed of the four, because the other three were on screen and this one is in the
+customer's inbox and cannot be recalled.
+
+Whether the owner's specific email was a real order or a test send from the Lovable email panel is
+**not determined here** and must not be assumed. The code defect stands either way.
+
+- [ ] S-Z10 **CRITICAL — never send a receipt with an unproven total.** In `src/lib/guest-account.server.ts`, `totalCents` must be a required number, not `?? 0`. If the caller cannot supply it, **refuse to send** and write an audit row naming the order. A receipt stating 0.00 is worse than no receipt: it tells a paying customer their order was free and invites a chargeback. **Negative control:** call both senders with `total_cents: null` and assert zero emails dispatched and one audit row written. A test asserting the happy path cannot see this.
+- [ ] S-Z11 **CRITICAL — find out whether any order row actually carries a null or zero `total_cents`.** If `orders_recompute_totals` has ever failed to run, rows exist with no total and every downstream surface is guessing. **Negative control:** count `orders` where `total_cents IS NULL OR total_cents = 0` and `status = 'paid'`. Report the count before changing anything. This is a read-only query and needs no owner approval.
+- [ ] S-Z12 **HIGH — the money path needs one formatter.** The email builds its own string with `.toFixed(2)` while the app has `formatPriceCents`. Two formatters means two rounding rules and two currency conventions. Route the email through the app's formatter. **Negative control:** assert the email and the order-history row render byte-identical totals for the same order.
+- [ ] S-Z13 **HIGH — walk the whole checkout as a customer, with money on screen at every step.** PDP price, cart subtotal, discount line, shipping line, order total, payment amount, success screen, receipt email, order history. Nine surfaces, one number. **Negative control:** every pair must agree for one seeded order; any disagreement is a defect, including a rounding difference of one cent.
+
+### OWNER DECISION RECORDED — S-Z01 resolved
+
+Owner, 2026-09-05: *"for the XP, let it work as it's working."*
+
+**Honours stay excluded from the displayed XP total.** `get_my_total_xp()` keeps its
+`reason IS DISTINCT FROM 'flex_honours'` filter. Option (c) from Phase 16.
+
+- [x] S-Z01 **RESOLVED — honours remain excluded from displayed XP.** Owner decision 2026-09-05.
+- [ ] S-Z14 **HIGH — S-Z02 still stands, and now matters more.** The owner accepted the new number, but a *player* who watched their total fall 99.5% did not. Since honours are permanently excluded, the surface must show an **Honours figure** somewhere, or years of peer recognition are invisible with no explanation anywhere in the product. **Negative control:** for an account whose XP is mostly honours, assert the profile shows both numbers and that their sum is reachable.
+
+### OWNER DECISION RECORDED — organiser boards
+
+Owner, 2026-09-05: *"the owners will be only on the flex league and the team league… It got its
+leaderboard there in the flex league and team league already. Why need it again?"*
+
+Read as: the global Leaderboards screen should not carry organiser or owner-scoped boards, because
+Flex League and Team League each already own their own standings.
+
+- [ ] S-Z15 **HIGH — do not duplicate a competition's standings on the global leaderboard.** Audit which boards on `src/routes/leaderboards.tsx` restate something Flex or Team League already shows in place, and remove the duplicates. Keep XP, Streak and Club, which are global and have no other home. **Negative control:** for every remaining board, name the surface that would otherwise show it; if one exists, the board is a duplicate.
+- [ ] S-Z16 **MEDIUM — confirm the reading before deleting anything.** The instruction is unambiguous about the outcome and ambiguous about which boards it names. List the boards, state which are proposed for removal and why, and get one confirmation. Deleting a board is cheap; deleting the wrong one is a regression the owner will find on his own screen.
