@@ -16,6 +16,8 @@ import {
   cancelMyAutoRenew,
 } from "@/lib/membership-admin.functions";
 import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
+import { useMembership } from "@/hooks/use-membership";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/membership/billing")({
   head: () => ({
@@ -58,7 +60,9 @@ function StatusPill({ status }: { status: string }) {
 }
 
 function BillingPage() {
+  const { t } = useI18n();
   const qc = useQueryClient();
+  const membership = useMembership();
   const histFn = useServerFn(getMyBillingHistory);
   const detailFn = useServerFn(getMyMembershipDetail);
   const cancelFn = useServerFn(cancelMyAutoRenew);
@@ -83,7 +87,7 @@ function BillingPage() {
   });
 
   const m = detail.data as any;
-  const tier = (m?.tier ?? "free") as MembershipTier;
+  const tier = membership.tier;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-6">
@@ -110,21 +114,35 @@ function BillingPage() {
         <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
           Current plan
         </div>
-        <div className="mt-1 flex flex-wrap items-baseline gap-2">
-          <span className="font-display text-2xl font-bold">{TIER_LABEL[tier]}</span>
-          {m?.status ? <StatusPill status={m.status} /> : null}
-        </div>
-        {m?.period_end ? (
-          <p className="mt-2 text-sm text-mist">
-            {m.cancel_at_period_end ? "Ends" : "Renews"} on{" "}
-            <span className="text-pearl">{fmtDate(m.period_end)}</span>
+        {membership.isError ? (
+          <p role="status" className="mt-2 text-sm text-mist">
+            {t("membership.statusUnavailableRetry")}
           </p>
-        ) : null}
-        {m && tier !== "free" && !m.cancel_at_period_end && m.status === "active" ? (
+        ) : !membership.isResolved || detail.isLoading ? (
+          <p role="status" className="mt-2 text-sm text-mist">
+            {t("membership.statusChecking")}
+          </p>
+        ) : tier ? (
+          <>
+            <div className="mt-1 flex flex-wrap items-baseline gap-2">
+              <span className="font-display text-2xl font-bold">{TIER_LABEL[tier]}</span>
+              {m?.status ? <StatusPill status={m.status} /> : null}
+            </div>
+            {m?.period_end ? (
+              <p className="mt-2 text-sm text-mist">
+                {m.cancel_at_period_end ? "Ends" : "Renews"} on{" "}
+                <span className="text-pearl">{fmtDate(m.period_end)}</span>
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-mist">No active membership.</p>
+        )}
+        {m && tier && tier !== "free" && !m.cancel_at_period_end && m.status === "active" ? (
           <button
             onClick={() => {
               if (!confirm("Turn off auto-renew? You'll keep perks until the period ends.")) return;
-              cancel.mutate(tier as "plus" | "pro" | "elite");
+              cancel.mutate(tier);
             }}
             disabled={cancel.isPending}
             className="mt-3 rounded-md border border-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/10 disabled:opacity-60"

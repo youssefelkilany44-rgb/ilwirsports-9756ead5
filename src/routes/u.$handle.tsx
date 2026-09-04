@@ -9,7 +9,19 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Shield, Users, Trophy, Flame, Clock, ChevronRight, UserPlus, UserCheck, Check, Send, Award } from "lucide-react";
+import {
+  Shield,
+  Users,
+  Trophy,
+  Flame,
+  Clock,
+  ChevronRight,
+  UserPlus,
+  UserCheck,
+  Check,
+  Send,
+  Award,
+} from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -31,12 +43,12 @@ import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { getCardReferralCount } from "@/lib/player-share.functions";
 import { getPublicReputation } from "@/lib/reputation-public.functions";
 import { FlexProfileSection } from "@/components/flex/FlexProfileSection";
-import type { MembershipTier } from "@/lib/membership-perks";
 import { PerkGate } from "@/components/feature/PerkGate";
 
 import { APP_BRAND, shareUrl } from "@/lib/routes";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuthReady } from "@/hooks/use-user-id";
+import { useMembership } from "@/hooks/use-membership";
 import { cn } from "@/lib/utils";
 import { InternalLinkGraph, buildGraphHubs } from "@/components/seo/InternalLinkGraph";
 import { StaffUserChipWrapper } from "@/components/staff/StaffUserChip";
@@ -329,6 +341,12 @@ const SKILL_TONE: Record<string, string> = {
   pro: "border-gold/80 text-gold",
 };
 
+function normalizePublicTier(value: string | null | undefined) {
+  return value === "free" || value === "plus" || value === "pro" || value === "elite"
+    ? value
+    : null;
+}
+
 function ProfileView({
   handle,
   profile,
@@ -344,6 +362,12 @@ function ProfileView({
   const name = profile.display_name ?? fallbackName;
   const memberYear = profile.member_since ? new Date(profile.member_since).getFullYear() : null;
   const topSport = profile.sports[0] ?? null;
+  const membership = useMembership();
+  const tier = profile.mutual.is_self
+    ? membership.isResolved
+      ? membership.tier
+      : null
+    : normalizePublicTier(profile.display_tier);
 
   const fetchRep = useServerFn(getPublicReputation);
   const repQ = useQuery({
@@ -407,7 +431,7 @@ function ProfileView({
         <div className="relative px-4 pt-4">
           <EliteIdentityCard
             variant="full"
-            tier={(profile.display_tier as MembershipTier) ?? "free"}
+            tier={tier}
             name={name}
             handle={handle}
             avatarUrl={profile.avatar_url}

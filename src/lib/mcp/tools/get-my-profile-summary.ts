@@ -16,17 +16,20 @@ export default defineTool({
     if (!ctx.isAuthenticated()) return errorResult("Please sign in first.", "unauthenticated");
     const sb = supabaseForUser(ctx);
     const uid = ctx.getUserId() as string;
-    const [{ data: p, error }, { data: privateRows, error: privateError }] = await Promise.all([
+    const [
+      { data: p, error },
+      { data: privateRows, error: privateError },
+      { data: tierData, error: tierError },
+    ] = await Promise.all([
       sb
         .from("profiles")
-        .select(
-          "id, username, display_name, avatar_url, city, display_tier, is_verified, onboarded",
-        )
+        .select("id, username, display_name, avatar_url, city, is_verified, onboarded")
         .eq("id", uid)
         .maybeSingle(),
       sb.rpc("get_my_profile_sensitive_fields"),
+      sb.rpc("get_active_membership_tier", { _user_id: uid }),
     ]);
-    if (error || privateError)
+    if (error || privateError || tierError)
       return errorResult("Could not load your profile.", "profile_read_failed");
     const privateRow = Array.isArray(privateRows) ? privateRows[0] : privateRows;
 
@@ -60,7 +63,7 @@ export default defineTool({
         avatar_url: (p as any)?.avatar_url ?? null,
         city: (p as any)?.city ?? null,
         gender: privateRow?.gender ?? null,
-        tier: (p as any)?.display_tier ?? null,
+        tier: (tierData as string | null) ?? null,
         verified: !!(p as any)?.is_verified,
         onboarded: !!(p as any)?.onboarded,
       },

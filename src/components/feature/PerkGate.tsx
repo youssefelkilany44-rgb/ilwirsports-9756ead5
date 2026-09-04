@@ -4,13 +4,15 @@
  *
  * Single gating primitive. ALL membership-gated UI flows through here.
  * Fail-CLOSED on loading/read errors: gated children never render until tier
- * is confirmed and sufficient. Errors degrade to free via useMembership.
+ * is confirmed and sufficient. A failed read is reported as unavailable, not
+ * as a confirmed Free membership.
  */
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
 import { useFeatureFlag } from "@/lib/feature-flags";
+import { useI18n } from "@/lib/i18n";
 import { TIER_LABEL, requiredTierFor, type PerkKey } from "@/lib/membership-perks";
 
 export function PerkGate({
@@ -22,9 +24,20 @@ export function PerkGate({
   children: ReactNode;
   fallback?: ReactNode;
 }) {
-  const { has, isLoading } = useMembership();
+  const { t } = useI18n();
+  const { has, isLoading, isResolved, isError } = useMembership();
   const membershipsFlag = useFeatureFlag("memberships");
-  if (isLoading) return fallback ? <>{fallback}</> : null;
+  if (isError) {
+    return (
+      <div
+        role="status"
+        className="rounded-2xl border border-border/60 bg-card/30 p-4 text-sm text-mist"
+      >
+        {t("membership.statusUnavailableRetry")}
+      </div>
+    );
+  }
+  if (isLoading || !isResolved) return fallback ? <>{fallback}</> : null;
   if (has(perk)) return <>{children}</>;
   if (fallback) return <>{fallback}</>;
 

@@ -2,7 +2,18 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, Loader2, Check, X, Trash2, Trophy, ListOrdered, Crown, Users, Shield } from "lucide-react";
+import {
+  Plus,
+  Loader2,
+  Check,
+  X,
+  Trash2,
+  Trophy,
+  ListOrdered,
+  Crown,
+  Users,
+  Shield,
+} from "lucide-react";
 import { toast } from "sonner";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useAuth } from "@/lib/auth";
@@ -13,7 +24,11 @@ import {
   removeClubMember,
 } from "@/lib/clubs.functions";
 import { ClubJoinRequests } from "@/components/clubs/ClubJoinRequests";
-import { JOIN_POLICIES, setClubJoinPolicy, type ClubJoinPolicy } from "@/lib/club-join-requests.functions";
+import {
+  JOIN_POLICIES,
+  setClubJoinPolicy,
+  type ClubJoinPolicy,
+} from "@/lib/club-join-requests.functions";
 import { ClubMemberRow } from "@/components/clubs/ClubMemberRow";
 import {
   AlertDialog,
@@ -90,9 +105,11 @@ export function ManageClubPage() {
   const transferOwner = useServerFn(transferClubOwnership);
   const removeMember = useServerFn(removeClubMember);
   const { user } = useAuth();
-  const [confirmAction, setConfirmAction] = useState<
-    { kind: "transfer" | "remove"; userId: string; name: string } | null
-  >(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    kind: "transfer" | "remove";
+    userId: string;
+    name: string;
+  } | null>(null);
 
   const [draft, setDraft] = useState<PlanDraft | null>(null);
   const [memTab, setMemTab] = useState<"pending_payment" | "active" | "expired" | "all">(
@@ -119,9 +136,7 @@ export function ManageClubPage() {
     mutationFn: ({ userId, role }: { userId: string; role: "admin" | "member" }) =>
       setRole({ data: { clubId: clubUuid!, userId, role } }),
     onSuccess: (_res, vars) => {
-      toast.success(
-        vars.role === "admin" ? "Promoted to vice-captain" : "Changed to member",
-      );
+      toast.success(vars.role === "admin" ? "Promoted to vice-captain" : "Changed to member");
       qc.invalidateQueries({ queryKey: ["club", clubId] });
     },
     onError: (e: unknown) => {
@@ -167,8 +182,9 @@ export function ManageClubPage() {
     enabled: !!isAdmin && !!clubUuid,
   });
 
-  const { tier } = useMembership();
-  const isFreeTier = tier === "free";
+  const membership = useMembership();
+  const { tier } = membership;
+  const isFreeTier = membership.isResolved && tier === "free";
 
   if (detail.isLoading) {
     return (
@@ -321,7 +337,7 @@ export function ManageClubPage() {
               onClick={() =>
                 track(
                   "club_console_upgrade_cta_click",
-                  upgradeCtaAnalyticsPayload({ clubId, tier }),
+                  upgradeCtaAnalyticsPayload({ clubId, tier: tier ?? "unresolved" }),
                 )
               }
               className="mt-5 flex items-center gap-3 rounded-2xl border border-gold/40 bg-gradient-to-r from-amber-500/15 via-yellow-500/10 to-amber-600/15 p-3 transition hover:border-gold/70"
@@ -720,10 +736,7 @@ export function ManageClubPage() {
         </div>
       )}
 
-      <AlertDialog
-        open={confirmAction !== null}
-        onOpenChange={(o) => !o && setConfirmAction(null)}
-      >
+      <AlertDialog open={confirmAction !== null} onOpenChange={(o) => !o && setConfirmAction(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>

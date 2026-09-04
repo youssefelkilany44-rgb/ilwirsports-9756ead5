@@ -11,6 +11,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { BackButton } from "@/components/navigation/BackButton";
 import { ArrowRight, Crown, Zap } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
+import { useI18n } from "@/lib/i18n";
 import { hasPerk, TIER_LABEL, type MembershipTier, type PerkKey } from "@/lib/membership-perks";
 import { PremiumButton } from "@/components/ui/ilwir";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -169,8 +170,24 @@ const ALL_PERKS: PerkKey[] = Object.keys(GUIDE) as PerkKey[];
 const TIER_ICON = { plus: DiamondIcon, pro: Zap, elite: Crown } as const;
 
 function OverviewPage() {
-  const { tier } = useMembership();
-  const t = tier as MembershipTier;
+  const { t: translate } = useI18n();
+  const { tier, isResolved, isError } = useMembership();
+
+  if (isError || !isResolved || !tier) {
+    return (
+      <main
+        role="status"
+        className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center"
+      >
+        <h1 className="font-display text-2xl font-black text-pearl">
+          {translate("membership.statusUnavailable")}
+        </h1>
+        <p className="mt-2 text-sm text-mist">{translate("membership.statusBeforeOverview")}</p>
+      </main>
+    );
+  }
+
+  const t = tier;
 
   if (t === "free") {
     return (

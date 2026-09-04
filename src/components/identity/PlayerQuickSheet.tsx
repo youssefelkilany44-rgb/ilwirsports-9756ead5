@@ -33,7 +33,7 @@ import { getPublicReputation } from "@/lib/reputation-public.functions";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
 import { IdentityStatsStrip } from "@/components/identity/IdentityStatsStrip";
 import { pickSportsTitle } from "@/components/identity/SportsTitle";
-import { getMembershipTier } from "@/lib/membership-perks";
+import { useMembership } from "@/hooks/use-membership";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -108,6 +108,19 @@ function SheetBody({ profile, onClose }: { profile: PlayerQuickProfile; onClose:
   const memberYear = profile.member_since ? new Date(profile.member_since).getFullYear() : null;
   const handle = profile.username ?? profile.id.slice(0, 8);
   const topSport = profile.sports[0] ?? null;
+  const membership = useMembership();
+  const publicTier =
+    profile.display_tier === "free" ||
+    profile.display_tier === "plus" ||
+    profile.display_tier === "pro" ||
+    profile.display_tier === "elite"
+      ? profile.display_tier
+      : null;
+  const tier = profile.mutual.is_self
+    ? membership.isResolved
+      ? membership.tier
+      : null
+    : publicTier;
 
   const fetchRep = useServerFn(getPublicReputation);
   const repQ = useQuery({
@@ -137,7 +150,7 @@ function SheetBody({ profile, onClose }: { profile: PlayerQuickProfile; onClose:
     >
       <EliteIdentityCard
         variant="sheet"
-        tier={(profile.display_tier as any) ?? getMembershipTier(profile.id)}
+        tier={tier}
         name={profile.display_name ?? "Player"}
         handle={handle}
         avatarUrl={profile.avatar_url}
@@ -161,10 +174,7 @@ function SheetBody({ profile, onClose }: { profile: PlayerQuickProfile; onClose:
       />
 
       {/* Identity snapshot — Level / Tier / XP / Streak / Best rank. */}
-      <IdentityStatsStrip
-        identity={profile.identity}
-        tier={(profile.display_tier as any) ?? getMembershipTier(profile.id)}
-      />
+      <IdentityStatsStrip identity={profile.identity} tier={tier} />
 
       {/* Dynamic sports title chip */}
       <div className="mt-3 flex items-center justify-center">

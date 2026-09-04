@@ -178,7 +178,7 @@ function LeagueDetail() {
           }}
           leagueId={leagueId}
           uid={uid ?? null}
-          myTier={asDisplayTier(myTier)}
+          myTier={myTier}
         />
       </div>
     );
@@ -304,7 +304,7 @@ function LeagueDetail() {
         <StandingsTab
           seasonId={activeSeasonId}
           uid={uid ?? null}
-          myTier={asDisplayTier(myTier)}
+          myTier={myTier}
           onScoring={() => setScoringOpen(true)}
         />
       )}
@@ -408,7 +408,7 @@ function StandingsTab({
 }: {
   seasonId: string;
   uid: string | null;
-  myTier: "free" | "plus" | "pro" | "elite";
+  myTier: "free" | "plus" | "pro" | "elite" | null;
   onScoring: () => void;
 }) {
   const [rankUp, setRankUp] = useState<{ from: number; to: number; team: string } | null>(null);
@@ -436,7 +436,10 @@ function StandingsTab({
       // every badge on the table — club identity is filtered to community
       // clubs by the badge, and NULL club_id reads as Independent.
       const clubIds = [...new Set(teams.map((t) => t.club_id).filter(Boolean))] as string[];
-      const clubById: Record<string, { id: string; name: string; logo_url: string | null; listing_kind: string | null }> = {};
+      const clubById: Record<
+        string,
+        { id: string; name: string; logo_url: string | null; listing_kind: string | null }
+      > = {};
       if (clubIds.length) {
         const { data: clubRows } = await supabase
           .from("clubs")
@@ -462,7 +465,13 @@ function StandingsTab({
         const prevRank = prevRanksRef.current[row.team_id] ?? null;
         const rank = i + 1;
         const team = teamById[row.team_id];
-        return { ...row, rank, prevRank, team, club: team?.club_id ? clubById[team.club_id] ?? null : null };
+        return {
+          ...row,
+          rank,
+          prevRank,
+          team,
+          club: team?.club_id ? (clubById[team.club_id] ?? null) : null,
+        };
       }) as StandingRow[];
     },
   });
@@ -586,7 +595,7 @@ function StandingsTab({
         <AdvancedStandingsPanel seasonId={seasonId} />
       </PerkGate>
 
-      {rankUp && (
+      {rankUp && myTier && (
         <StandingsRankUp
           fromRank={rankUp.from}
           toRank={rankUp.to}
@@ -903,7 +912,10 @@ function ScorersTab({ seasonId }: { seasonId: string }) {
     <div className="px-4 mt-5">
       <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border">
         {scorers.map((p, i) => (
-          <li key={`${p.teamId}:${p.userId}`} className="flex items-center gap-3 bg-card/60 px-3 py-3">
+          <li
+            key={`${p.teamId}:${p.userId}`}
+            className="flex items-center gap-3 bg-card/60 px-3 py-3"
+          >
             <span className="w-6 shrink-0 text-right font-mono text-[13px] tabular-nums text-mist">
               {i + 1}
             </span>
@@ -998,7 +1010,11 @@ function ScoringSheet({
           <h3 className="font-semibold inline-flex items-center gap-2">
             <Info className="size-4 text-primary" /> How scoring works
           </h3>
-          <button onClick={onClose} aria-label="Close scoring explanation" className="p-1 -mr-1 text-muted-foreground">
+          <button
+            onClick={onClose}
+            aria-label="Close scoring explanation"
+            className="p-1 -mr-1 text-muted-foreground"
+          >
             <X className="size-4" aria-hidden />
           </button>
         </div>
@@ -1013,10 +1029,13 @@ function ScoringSheet({
         </div>
         <div className="space-y-1 pt-1 text-[11px] text-muted-foreground border-t border-border/40">
           <p>
-            <span className="font-semibold text-foreground">Tie-breaker ladder:</span> Points → Goal Difference → Goals Scored → Head-to-Head record → Name.
+            <span className="font-semibold text-foreground">Tie-breaker ladder:</span> Points → Goal
+            Difference → Goals Scored → Head-to-Head record → Name.
           </p>
           <p>
-            <span className="font-semibold text-foreground">Playoff qualification:</span> Top qualifying teams advance to the seeded knockout championship playoff upon season close. Only confirmed teams with settled registration are eligible.
+            <span className="font-semibold text-foreground">Playoff qualification:</span> Top
+            qualifying teams advance to the seeded knockout championship playoff upon season close.
+            Only confirmed teams with settled registration are eligible.
           </p>
         </div>
       </div>

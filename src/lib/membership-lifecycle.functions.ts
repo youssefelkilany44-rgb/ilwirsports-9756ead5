@@ -12,6 +12,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { MembershipTier } from "@/lib/membership-perks";
 
+const MEMBERSHIP_TIERS = new Set<MembershipTier>(["free", "plus", "pro", "elite"]);
+
 export const getMyMembershipReceiptStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -48,9 +50,19 @@ export const getMyEndedMembership = createServerFn({ method: "GET" })
     const { supabase, userId } = context as any;
     try {
       // Effective tier — if still active/cancelled (within period), no ended state.
-      const { data: tierData } = await supabase.rpc("get_active_membership_tier", {
-        _user_id: userId,
-      });
+      const { data: tierData, error: tierError } = await supabase.rpc(
+        "get_active_membership_tier",
+        {
+          _user_id: userId,
+        },
+      );
+      if (
+        tierError ||
+        (tierData !== null &&
+          (typeof tierData !== "string" || !MEMBERSHIP_TIERS.has(tierData as MembershipTier)))
+      ) {
+        return null;
+      }
       const tier = (tierData as MembershipTier | null) ?? "free";
       if (tier !== "free") return null;
 

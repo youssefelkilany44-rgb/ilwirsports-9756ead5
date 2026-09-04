@@ -24,12 +24,9 @@ import { shareImageWithCaption, type ShareTarget } from "@/lib/native-share";
 import { track } from "@/lib/analytics";
 import { shareUrl } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import {
-  TIER_ORDER,
-  TIER_LABEL,
-  type MembershipTier,
-  getMembershipTier,
-} from "@/lib/membership-perks";
+import { useI18n } from "@/lib/i18n";
+import { TIER_ORDER, TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
+import { useMembership } from "@/hooks/use-membership";
 import { recordPlayerCardShare, getCardReferralCount } from "@/lib/player-share.functions";
 import { PlayerCardArtwork, type PlayerCardData } from "@/components/identity/PlayerCardArtwork";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -59,9 +56,17 @@ const CAPTIONS = (data: {
   ];
 };
 
+function normalizeMembershipTier(value: unknown): MembershipTier | null {
+  return value === "free" || value === "plus" || value === "pro" || value === "elite"
+    ? value
+    : null;
+}
+
 export function PlayerCardExportSheet({ open, onOpenChange, userId, handle, displayName }: Props) {
+  const { t } = useI18n();
   const viewerId = useUserId();
   const isSelf = !!viewerId && viewerId === userId;
+  const membership = useMembership();
 
   const fetchQuick = useServerFn(getPlayerQuickProfile);
   const fetchStats = useServerFn(getAthleteStats);
@@ -123,7 +128,15 @@ export function PlayerCardExportSheet({ open, onOpenChange, userId, handle, disp
   }, [open, refUrl]);
 
   // Sheet-open analytics — fired once per open.
-  const resolvedTier = tierOverride ?? getMembershipTier(userId);
+  const resolvedTier =
+    tierOverride ??
+    (isSelf
+      ? membership.isResolved
+        ? membership.tier
+        : null
+      : normalizeMembershipTier(quick.data?.display_tier));
+  const membershipUnavailable =
+    isSelf && (membership.isError || (membership.isReady && !membership.isResolved));
   useEffect(() => {
     if (!open) return;
     track("share_card_opened", { tier: resolvedTier, aspect, surface: "player_card" });
@@ -140,7 +153,7 @@ export function PlayerCardExportSheet({ open, onOpenChange, userId, handle, disp
       .map((a) => ({ label: a.title, tier: a.tier }));
     const ovr = typeof s?.ovr === "number" ? s.ovr : null;
     const sports = (q.sports ?? []).map((sp) => sp.name).filter(Boolean);
-    const resolvedTier = tierOverride ?? getMembershipTier(userId);
+    if (!resolvedTier) return null;
     return {
       name: q.display_name ?? handle,
       handle: q.username ?? handle,
@@ -158,7 +171,7 @@ export function PlayerCardExportSheet({ open, onOpenChange, userId, handle, disp
       ovr,
       sports,
     };
-  }, [quick.data, stats.data, isSelf, handle, qrDataUrl, tierOverride, userId]);
+  }, [quick.data, stats.data, isSelf, handle, qrDataUrl, resolvedTier]);
 
   const captions = useMemo(
     () =>
@@ -343,9 +356,15 @@ export function PlayerCardExportSheet({ open, onOpenChange, userId, handle, disp
                   className="relative mx-auto overflow-hidden rounded-2xl border border-white/10 bg-black/40"
                   style={{ width: PREVIEW_W, height: previewH }}
                 >
-                  {quick.isLoading || !cardData ? (
+                  {quick.isLoading || (isSelf && membership.isLoading) ? (
                     <div className="flex h-full w-full items-center justify-center text-foreground/60">
                       <Loader2 className="h-5 w-5 animate-spin" />
+                    </div>
+                  ) : !cardData ? (
+                    <div className="flex h-full w-full items-center justify-center px-5 text-center text-xs text-foreground/60">
+                      {membershipUnavailable
+                        ? `${t("membership.statusUnavailable")} ${t("membership.statusCardPending")}`
+                        : "Card data unavailable right now."}
                     </div>
                   ) : (
                     <div

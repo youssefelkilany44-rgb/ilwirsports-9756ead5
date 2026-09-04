@@ -91,7 +91,7 @@ function StaffSessionChipInner({ sessionId }: { sessionId: string }) {
               <span className="inline-flex items-center gap-1">
                 {data.host?.display_name ?? data.host?.username ?? "—"}
                 {(data.host as any)?.is_verified ? <VerifiedTick size="xs" /> : null}
-                <span className="ml-2 text-mist">({data.hostTier})</span>
+                <span className="ml-2 text-mist">({data.hostTier ?? "Unavailable"})</span>
               </span>
             }
           />
@@ -120,7 +120,8 @@ function StaffSessionChipInner({ sessionId }: { sessionId: string }) {
           ) : (
             <div className="flex w-full flex-wrap items-center gap-2">
               <div className="w-full text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-500/20 rounded px-2 py-1">
-                Preview impact: {data.joinerCount} participant{data.joinerCount === 1 ? "" : "s"} will be notified of cancellation.
+                Preview impact: {data.joinerCount} participant{data.joinerCount === 1 ? "" : "s"}{" "}
+                will be notified of cancellation.
               </div>
               <input
                 type="text"

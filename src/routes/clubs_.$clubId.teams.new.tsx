@@ -13,6 +13,7 @@ import { CompletionScene } from "@/components/ui/ilwir";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useMembership } from "@/hooks/use-membership";
+import { useI18n } from "@/lib/i18n";
 import { useUserId } from "@/hooks/use-user-id";
 import { useAuth } from "@/lib/auth";
 import { WizardShell } from "@/lib/wizard/WizardShell";
@@ -31,6 +32,7 @@ export const Route = createFileRoute("/clubs_/$clubId/teams/new" as any)({
 });
 
 function NewClubTeamPage() {
+  const { t } = useI18n();
   const { clubId } = useParams({ from: "/clubs_/$clubId/teams/new" as any }) as { clubId: string };
   const navigate = useNavigate();
   const registerSeason = useServerFn(registerForLeagueSeason);
@@ -81,7 +83,7 @@ function NewClubTeamPage() {
       const { data, error } = await supabase
         .from("league_seasons")
         .select(
-          "id, name, status, entry_fee_cents, max_teams, currency, league:leagues(id, name, sport, format, city, currency)"
+          "id, name, status, entry_fee_cents, max_teams, currency, league:leagues(id, name, sport, format, city, currency)",
         )
         .eq("status", "open");
 
@@ -122,6 +124,16 @@ function NewClubTeamPage() {
       currentUserName: userName,
     });
   }, [clubId, club, seasons, tier, uid, userName]);
+
+  if (membership.isError || !membership.isResolved || !membership.tier) {
+    return (
+      <div className="grid min-h-[50vh] place-items-center p-6 text-center">
+        <p role="status" className="max-w-sm text-sm text-mist">
+          {membership.isError ? t("membership.statusBeforeTeam") : t("membership.statusChecking")}
+        </p>
+      </div>
+    );
+  }
 
   // T129 / FR-118: Team is created THROUGH season registration
   async function submit() {
@@ -168,7 +180,9 @@ function NewClubTeamPage() {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-5">
         <Loader2 className="h-7 w-7 animate-spin text-emerald-glow" />
-        <p className="mt-3 text-xs text-mist font-mono uppercase tracking-[0.2em]">Preparing Team Wizard...</p>
+        <p className="mt-3 text-xs text-mist font-mono uppercase tracking-[0.2em]">
+          Preparing Team Wizard...
+        </p>
       </div>
     );
   }

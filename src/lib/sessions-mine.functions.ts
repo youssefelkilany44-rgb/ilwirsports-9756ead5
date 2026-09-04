@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 /**
  * Returns the current user's sessions grouped into Active / Upcoming /
@@ -136,10 +137,13 @@ export const listMySessionsGrouped = createServerFn({ method: "POST" })
     // Pro/Elite see unlimited history; free/plus are capped at the last
     // 30 days. We surface `historyTruncated` so the UI can show an upsell.
     const { hasPerk, FREE_LIMITS } = await import("@/lib/membership-perks");
-    const { data: tierData } = await supabase.rpc("get_active_membership_tier", {
-      _user_id: userId,
-    });
-    const tier = (tierData as "free" | "plus" | "pro" | "elite" | null) ?? "free";
+    const tierResult = await resolveActiveMembershipTier(supabase, userId);
+    if (!tierResult.ok) {
+      throw new Error(
+        `MEMBERSHIP_RESOLUTION_FAILED: session history refused until membership is verified (${tierResult.reason})`,
+      );
+    }
+    const tier = tierResult.tier;
     const hasFullHistory = hasPerk(tier, "history.full");
     const cutoffMs = now - FREE_LIMITS.historyDays * 24 * 60 * 60 * 1000;
     const inWindow = (s: any) => new Date(s.start_at).getTime() >= cutoffMs;

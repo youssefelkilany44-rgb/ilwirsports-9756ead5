@@ -100,7 +100,7 @@ export const getStaffUserDetail = createServerFn({ method: "POST" })
       lastSignInAt: u?.last_sign_in_at ?? null,
       suspended: !!(suspRes.data && !(suspRes.data as any).lifted_at),
       suspendReason: (suspRes.data as any)?.reason ?? null,
-      tier: (memRes.data as any)?.tier ?? "free",
+      tier: memRes.error ? null : ((memRes.data as any)?.tier ?? "free"),
       tierStatus: (memRes.data as any)?.status ?? null,
       tierExpiresAt: (memRes.data as any)?.period_end ?? null,
       isVerified: !!(profRes.data as any)?.is_verified,
@@ -312,9 +312,7 @@ export const getStaffOrderDetail = createServerFn({ method: "POST" })
 
 export const previewStaffOrderRefund = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { orderId: string }) =>
-    z.object({ orderId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { orderId: string }) => z.object({ orderId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     await assertPermission(supabase, userId, "canRefund");
@@ -393,9 +391,7 @@ export const initiateOrderRefund = createServerFn({ method: "POST" })
 
 export const getStaffOrderRefundStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { orderId: string }) =>
-    z.object({ orderId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { orderId: string }) => z.object({ orderId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     if (!(await isStaff(supabase, userId))) {
@@ -481,7 +477,7 @@ export const getStaffSessionDetail = createServerFn({ method: "POST" })
     return {
       session: s,
       host: hostRes.data,
-      hostTier: (memRes.data as any)?.tier ?? "free",
+      hostTier: memRes.error ? null : ((memRes.data as any)?.tier ?? "free"),
       joinerCount: joiners.length,
       capacity: (s as any).capacity,
       revenueCents,
@@ -503,9 +499,7 @@ export const getStaffSessionDetail = createServerFn({ method: "POST" })
 
 export const previewCancelStaffSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { sessionId: string }) =>
-    z.object({ sessionId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { sessionId: string }) => z.object({ sessionId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     await assertPermission(supabase, userId, "canCancelSession");
@@ -891,9 +885,7 @@ export const transferStaffClubOwnership = createServerFn({ method: "POST" })
 
 export const getStaffEntityAudit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { targetId: string }) =>
-    z.object({ targetId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: { targetId: string }) => z.object({ targetId: z.string().uuid() }).parse(d))
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
     if (!(await isStaff(supabase, userId))) {
@@ -903,7 +895,9 @@ export const getStaffEntityAudit = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("admin_audit_log")
-      .select("id, actor_id, actor_email, action, target_table, target_id, before, after, metadata, created_at")
+      .select(
+        "id, actor_id, actor_email, action, target_table, target_id, before, after, metadata, created_at",
+      )
       .or(`target_id.eq.${data.targetId},resource_id.eq.${data.targetId}`)
       .order("created_at", { ascending: false })
       .limit(50);

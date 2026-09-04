@@ -6,7 +6,35 @@ import { showServerFnErrorToast } from "@/lib/serverfn-error-toast";
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Settings, Award, BarChart3, Image as ImageIcon, ChevronRight, LogOut, Flame, Trophy, Users, Crown, Zap, Calendar, Target, Gift, Activity, Brain, Loader2, RefreshCw, Moon, Dumbbell, ArrowUpDown, Bell, Info, ShieldCheck, FileText, Lock, Package } from "lucide-react";
+import {
+  Settings,
+  Award,
+  BarChart3,
+  Image as ImageIcon,
+  ChevronRight,
+  LogOut,
+  Flame,
+  Trophy,
+  Users,
+  Crown,
+  Zap,
+  Calendar,
+  Target,
+  Gift,
+  Activity,
+  Brain,
+  Loader2,
+  RefreshCw,
+  Moon,
+  Dumbbell,
+  ArrowUpDown,
+  Bell,
+  Info,
+  ShieldCheck,
+  FileText,
+  Lock,
+  Package,
+} from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,7 +51,11 @@ function ProfileBellLink() {
   return (
     <Link
       to="/notifications"
-      aria-label={showUnread ? t("profile.accessibility.notificationsUnread", { count }) : t("profile.accessibility.notifications")}
+      aria-label={
+        showUnread
+          ? t("profile.accessibility.notificationsUnread", { count })
+          : t("profile.accessibility.notifications")
+      }
       className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-emerald-glow/50 hover:text-emerald-glow"
     >
       <Bell className="h-4 w-4" />
@@ -77,6 +109,7 @@ import { ProgressionChart } from "@/components/profile/ProgressionChart";
 import { AchievementBadges } from "@/components/profile/AchievementBadges";
 import { ProfileTopAchievements } from "@/components/profile/ProfileTopAchievements";
 import { ProfileCardExport } from "@/components/identity/ProfileCardExport";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { MembershipProfileCard } from "@/components/membership/MembershipEntry";
 import { useMembership } from "@/hooks/use-membership";
 import { ProfileRanks } from "@/components/profile/ProfileRanks";
@@ -92,6 +125,7 @@ import { CountUpStatTile } from "@/components/profile/CountUpStatTile";
 import { ViewBreakdownCTA } from "@/components/profile/ViewBreakdownCTA";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { TierName } from "@/components/identity/TierName";
+import { TIER_LABEL } from "@/lib/membership-perks";
 import { ReferralInviteCard } from "@/components/growth/ReferralInviteCard";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
@@ -196,7 +230,11 @@ function ProfilePage() {
   const barakah = useApp((s) => s.barakah);
   const reduced = useReducedMotion();
   const fn = useServerFn(getIdentity);
-  const { tier: membershipTier } = useMembership();
+  const {
+    tier: membershipTier,
+    isResolved: membershipResolved,
+    isError: membershipError,
+  } = useMembership();
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["identity", user?.id],
     queryFn: () => callServerFnWithRetry("getIdentity", () => fn(), { maxRetries: 2 }),
@@ -402,7 +440,7 @@ function ProfilePage() {
 
         <Link
           to="/deen"
-              aria-label={t("profile.accessibility.barakah")}
+          aria-label={t("profile.accessibility.barakah")}
           className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-gold/50 hover:text-gold"
         >
           <Moon className="h-4 w-4" />
@@ -410,7 +448,7 @@ function ProfilePage() {
         <ThemeQuickToggle />
         <Link
           to="/settings"
-              aria-label={t("profile.accessibility.openSettings")}
+          aria-label={t("profile.accessibility.openSettings")}
           className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist transition hover:border-gold/50 hover:text-gold"
         >
           <Settings className="h-4 w-4" />
@@ -455,24 +493,48 @@ function ProfilePage() {
 
           <div className="relative flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <AvatarTier
-                userId={user?.id}
-                avatarUrl={profile?.avatar_url}
-                displayName={profile?.display_name ?? profile?.username}
-                tier={asDisplayTier(membershipTier)}
-                size={80}
-                level={id?.level}
-                verified={!!profile?.is_verified}
-                noOpen
-              />
-              <div className="min-w-0">
-                <TierName
-                  name={mounted ? (profile?.display_name ?? profile?.username ?? "Your Identity") : "Your Identity"}
+              {membershipResolved && membershipTier ? (
+                <AvatarTier
+                  userId={user?.id}
+                  avatarUrl={profile?.avatar_url}
+                  displayName={profile?.display_name ?? profile?.username}
                   tier={asDisplayTier(membershipTier)}
+                  size={80}
+                  level={id?.level}
                   verified={!!profile?.is_verified}
-                  className="font-display text-xl"
-                  fallbackColor="text-pearl"
+                  noOpen
                 />
+              ) : (
+                <PlayerAvatar
+                  userId={user?.id}
+                  avatarUrl={profile?.avatar_url}
+                  displayName={profile?.display_name ?? profile?.username}
+                  size={80}
+                  level={id?.level}
+                  verified={!!profile?.is_verified}
+                  noOpen
+                />
+              )}
+              <div className="min-w-0">
+                {membershipResolved && membershipTier ? (
+                  <TierName
+                    name={
+                      mounted
+                        ? (profile?.display_name ?? profile?.username ?? "Your Identity")
+                        : "Your Identity"
+                    }
+                    tier={asDisplayTier(membershipTier)}
+                    verified={!!profile?.is_verified}
+                    className="font-display text-xl"
+                    fallbackColor="text-pearl"
+                  />
+                ) : (
+                  <span className="font-display text-xl font-bold text-pearl">
+                    {mounted
+                      ? (profile?.display_name ?? profile?.username ?? "Your Identity")
+                      : "Your Identity"}
+                  </span>
+                )}
                 <p className="truncate text-[11px] text-mist">
                   @{mounted && profile?.username ? profile.username : "ilwir"}
                   {mounted && profile?.location ? ` · ${profile.location}` : ""}
@@ -481,13 +543,14 @@ function ProfilePage() {
                   <Link
                     to="/settings/account/edit"
                     className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-glow/30 bg-background/40 px-2 py-0.5 font-mono text-[10px] tracking-wide text-emerald-glow/90 hover:border-emerald-glow/60"
-                aria-label={t("profile.accessibility.editPhone")}
+                    aria-label={t("profile.accessibility.editPhone")}
                   >
                     <ShieldCheck className="h-3 w-3" />+{user.phone}
                   </Link>
                 )}
                 <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-border/70 bg-background/40 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-emerald-glow">
-                  <DiamondIcon className="h-3 w-3" /> {id?.tier.name ?? t("profile.identity.rookie")}
+                  <DiamondIcon className="h-3 w-3" />{" "}
+                  {id?.tier.name ?? t("profile.identity.rookie")}
                 </p>
                 {mounted && builderQ.data && builderQ.data.referrals > 0 && (
                   <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[10px] uppercase tracking-[0.22em] text-gold">
@@ -552,10 +615,10 @@ function ProfilePage() {
             })()}
           </div>
 
-          {/* consistency rings */}
+          {/* 60-day attendance ratio, current streak, and wins */}
           <div className="relative mt-5 grid grid-cols-3 gap-3">
             <Ring
-              label={t("profile.stats.consistency")}
+              label={`${t("settings.row.attendance")} · 60d`}
               value={athleteStatsQ.data?.consistency ?? 0}
               suffix="%"
               tone="emerald"
@@ -595,7 +658,6 @@ function ProfilePage() {
         position={(data as any)?.position ?? null}
         energy={(data as any)?.energy ?? null}
         verified={(profile as any)?.verified ?? false}
-        displayTier={asDisplayTier(membershipTier)}
         streak={{ currentDays: streakCurrent, longestDays: streakLongest }}
       />
 
@@ -649,7 +711,7 @@ function ProfilePage() {
       )}
 
       <section
-          aria-label={t("profile.accessibility.playerStats")}
+        aria-label={t("profile.accessibility.playerStats")}
         data-testid="profile-stat-tiles"
         className="mx-5 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
       >
@@ -804,10 +866,13 @@ function ProfilePage() {
           {
             icon: Award,
             label: t("profile.links.membership"),
-            value:
-              id && id.level >= 6
-                ? t("profile.links.membershipActive")
-                : t("profile.links.membershipLocked"),
+            value: membershipError
+              ? t("membership.statusUnavailable")
+              : !membershipResolved || !membershipTier
+                ? t("membership.statusChecking")
+                : membershipTier === "free"
+                  ? t("profile.links.membershipLocked")
+                  : `${TIER_LABEL[membershipTier]} · ${t("profile.links.membershipActive")}`,
             to: null,
           },
         ].map((row) => {
@@ -844,7 +909,7 @@ function ProfilePage() {
           onClick={signOut}
           className="flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 py-3.5 font-display text-sm font-semibold uppercase tracking-[0.2em] text-mist hover:text-pearl"
         >
-            <LogOut className="h-4 w-4" /> {t("profile.action.signOut")}
+          <LogOut className="h-4 w-4" /> {t("profile.action.signOut")}
         </button>
       </div>
 
@@ -1628,10 +1693,7 @@ function PlanColumn({
                     </span>
                   </div>
                   <p
-                    className={cn(
-                      "text-[11px] leading-relaxed",
-                      done ? "text-mist" : "text-mist",
-                    )}
+                    className={cn("text-[11px] leading-relaxed", done ? "text-mist" : "text-mist")}
                   >
                     {it.detail}
                   </p>
@@ -2957,7 +3019,11 @@ function CommunityBuilderSection({
                   className="grid h-8 w-8 place-items-center rounded-lg border border-emerald-core/40 bg-emerald-core/10 text-emerald-glow transition hover:bg-emerald-core/20 disabled:opacity-40"
                   aria-label="Copy invite link"
                 >
-                  {copied ? <CheckIcon className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? (
+                    <CheckIcon className="h-3.5 w-3.5" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
                 </button>
               )}
             </div>

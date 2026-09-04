@@ -21,7 +21,7 @@ export function PlaybookPill() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  const { tier: liveTier, membershipId, isReady } = useMembership();
+  const { tier: liveTier, membershipId, isResolved, isError } = useMembership();
   const uid = useUserId();
   const syncWithMembership = usePlaybookStore((s) => s.syncWithMembership);
   const setUserId = usePlaybookStore((s) => s.setUserId);
@@ -33,9 +33,11 @@ export function PlaybookPill() {
 
   // Reconcile playbook progress with the live membership state.
   useEffect(() => {
-    if (!isReady) return;
+    // Never reconcile persisted paid progress from an unavailable read: a
+    // transient failure must not clear or rewrite a member's local state.
+    if (isError || !isResolved || !liveTier) return;
     syncWithMembership(liveTier, membershipId, uid ?? null);
-  }, [isReady, liveTier, membershipId, uid, syncWithMembership]);
+  }, [isResolved, isError, liveTier, membershipId, uid, syncWithMembership]);
 
   const tier = usePlaybookStore((s) => s.tier);
   const done = usePlaybookStore((s) => s.done);
@@ -49,7 +51,7 @@ export function PlaybookPill() {
   // Permanently completed for this user — never show again, even on re-subscribe.
   if (isCompletedForUser(uid)) return null;
   // Non-member or no current cycle → never show.
-  if (liveTier === "free") return null;
+  if (isError || !isResolved || !liveTier || liveTier === "free") return null;
   if (!tier || dismissed || completed) return null;
   if (pathname.startsWith("/membership/playbook")) return null;
   if (pathname.startsWith("/membership/success")) return null;

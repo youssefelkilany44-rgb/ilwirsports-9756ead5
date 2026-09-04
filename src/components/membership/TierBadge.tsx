@@ -28,7 +28,9 @@ export function TierBadge({
   className?: string;
 }) {
   const me = useMembership();
-  const effective: MembershipTier = tier ?? me.tier;
+  // An explicit tier is a display-only value for another user. Without one,
+  // render the current user's badge only after the membership read succeeds.
+  const effective: MembershipTier | null = tier ?? (me.isResolved ? me.tier : null);
   if (!effective || effective === "free") return null;
 
   const sz =

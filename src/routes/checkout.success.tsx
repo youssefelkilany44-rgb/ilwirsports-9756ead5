@@ -26,7 +26,10 @@ export const Route = createFileRoute("/checkout/success")({
   head: () => ({
     meta: [
       { title: "Order Confirmed | ILWIR SPORTS" },
-      { name: "description", content: "Your order has been confirmed. Thank you for shopping with ILWIR SPORTS." },
+      {
+        name: "description",
+        content: "Your order has been confirmed. Thank you for shopping with ILWIR SPORTS.",
+      },
       { name: "robots", content: "noindex,nofollow" },
     ],
     scripts: [
@@ -69,7 +72,7 @@ type PurchaseOrder = {
 function SuccessPage() {
   const { order_id, token } = Route.useSearch();
   const nav = useNavigate();
-  const { tier } = useMembership();
+  const { tier, isResolved } = useMembership();
   const getReceiptStatus = useServerFn(getOrderReceiptStatus);
 
   // Guest receipt: signed-token read, no auth required.
@@ -121,9 +124,7 @@ function SuccessPage() {
   const isSandboxOrder = orderPaymentMode(purchaseOrder) === "sandbox";
   const sandboxNotice = isSandboxOrder ? (
     <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-left">
-      <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300">
-        Test order
-      </p>
+      <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-amber-300">Test order</p>
       <p className="mt-1 text-xs leading-relaxed text-amber-100/80">
         This was placed while the store was in sandbox mode. No real payment was taken and nothing
         will be shipped.
@@ -147,8 +148,13 @@ function SuccessPage() {
   }
 
   const upsell =
-    purchaseOrder?.total_cents && purchaseOrder.total_cents > 0
-      ? computeMembershipUpsell(purchaseOrder.total_cents, purchaseOrder.currency ?? "MYR", tier, "pro")
+    isResolved && tier && purchaseOrder?.total_cents && purchaseOrder.total_cents > 0
+      ? computeMembershipUpsell(
+          purchaseOrder.total_cents,
+          purchaseOrder.currency ?? "MYR",
+          tier,
+          "pro",
+        )
       : null;
 
   // Signed-in view (existing behaviour).

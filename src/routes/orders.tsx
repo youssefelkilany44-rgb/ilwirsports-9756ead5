@@ -39,7 +39,7 @@ const STATUS_COLOR: Record<string, string> = {
 function OrdersPage() {
   const fn = useServerFn(getMyOrders);
   const lapsed = useIsAuthLapsed();
-  const { tier } = useMembership();
+  const { tier, isResolved } = useMembership();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["my-orders"],
     queryFn: withAuthFallbackArray<any>(() => fn() as any),
@@ -74,14 +74,11 @@ function OrdersPage() {
           <BackButton fallbackTo="/profile" />
           <h1 className="font-display text-sm font-bold text-pearl">My orders</h1>
         </div>
-        <div
-          role="alert"
-          data-testid="orders-failed"
-          className="mx-auto max-w-md p-8 text-center"
-        >
+        <div role="alert" data-testid="orders-failed" className="mx-auto max-w-md p-8 text-center">
           <p className="font-display text-base font-bold text-pearl">Couldn't load your orders</p>
           <p className="mt-2 text-xs text-mist">
-            {(error as Error)?.message || "We couldn't load your order history. Please check your connection and try again."}
+            {(error as Error)?.message ||
+              "We couldn't load your order history. Please check your connection and try again."}
           </p>
           <button
             type="button"
@@ -96,7 +93,8 @@ function OrdersPage() {
   }
 
   const orders = (data ?? []) as any[];
-  const cumulativeSavings = orders.length > 0 ? computeCumulativeOrderSavings(orders, tier) : null;
+  const cumulativeSavings =
+    orders.length > 0 && isResolved && tier ? computeCumulativeOrderSavings(orders, tier) : null;
 
   return (
     <div
@@ -234,7 +232,9 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
                       {it.quantity} × {it.product_title}
                       {it.variant_label ? ` · ${it.variant_label}` : ""}
                     </span>
-                    <span className="text-mist">{fmt(it.unit_price_cents * it.quantity, o.currency)}</span>
+                    <span className="text-mist">
+                      {fmt(it.unit_price_cents * it.quantity, o.currency)}
+                    </span>
                   </li>
                 ))}
               </ul>

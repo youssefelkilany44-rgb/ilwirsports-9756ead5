@@ -7,7 +7,10 @@
  * subscription on the user's `memberships` rows invalidates the query so
  * admin actions reflect without a manual refresh.
  *
- * Fail-OPEN: any error returns tier="free" so callers can degrade gracefully.
+ * Read failures are fail-closed for membership presentation. The safe
+ * `has()` fallback still treats an unresolved user as free for gating, but
+ * callers receive `tier: null` so a failed read can never be presented as a
+ * confirmed Free membership.
  */
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +20,14 @@ import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { _setCachedTier, hasPerk, type MembershipTier, type PerkKey } from "@/lib/membership-perks";
 import { getMyMembership } from "@/lib/membership.functions";
 
+type MembershipQueryData = {
+  tier: MembershipTier | null;
+  membership_id: string | null;
+  period_start: string | null;
+  ok: boolean;
+  reason?: string;
+};
+
 export function useMembership() {
   const { user, isReady } = useAuthReady();
   const fetchFn = useServerFn(getMyMembership);
@@ -24,16 +35,25 @@ export function useMembership() {
 
   const q = useQuery({
     queryKey: ["membership", user?.id ?? null],
-    queryFn: async () => {
+    queryFn: async (): Promise<MembershipQueryData> => {
       try {
         const r = await fetchFn();
+        const ok = r?.ok === true;
         return {
-          tier: (r?.tier ?? "free") as MembershipTier,
+          tier: ok ? ((r?.tier ?? null) as MembershipTier | null) : null,
           membership_id: r?.membership_id ?? null,
           period_start: r?.period_start ?? null,
+          ok,
+          reason: ok ? undefined : "Membership status unavailable",
         };
       } catch {
-        return { tier: "free" as MembershipTier, membership_id: null, period_start: null };
+        return {
+          tier: null,
+          membership_id: null,
+          period_start: null,
+          ok: false,
+          reason: "Membership status unavailable",
+        };
       }
     },
     enabled: isReady && !!user?.id,
@@ -41,8 +61,8 @@ export function useMembership() {
   });
 
   useEffect(() => {
-    if (user?.id && q.data?.tier) _setCachedTier(user.id, q.data.tier);
-  }, [user?.id, q.data?.tier]);
+    if (user?.id && q.data?.ok && q.data.tier) _setCachedTier(user.id, q.data.tier);
+  }, [user?.id, q.data?.ok, q.data?.tier]);
 
   // Realtime: any change to this user's membership rows refreshes the query
   // so cancel / reset / re-subscribe propagate without a manual refresh.
@@ -80,13 +100,18 @@ export function useMembership() {
     };
   }, [user?.id, qc]);
 
-  const tier: MembershipTier = q.data?.tier ?? "free";
+  const tier = q.data?.tier ?? null;
+  const isReadyForMembership = isReady && q.isFetched;
+  const isResolved = isReadyForMembership && q.data?.ok === true && tier !== null;
+  const isError = isReadyForMembership && q.data?.ok === false;
   return {
     tier,
     membershipId: q.data?.membership_id ?? null,
     periodStart: q.data?.period_start ?? null,
-    isReady: isReady && q.isFetched,
+    isReady: isReadyForMembership,
+    isResolved,
+    isError,
     isLoading: q.isLoading,
-    has: (perk: PerkKey) => hasPerk(tier, perk),
+    has: (perk: PerkKey) => hasPerk(tier ?? "free", perk),
   };
 }

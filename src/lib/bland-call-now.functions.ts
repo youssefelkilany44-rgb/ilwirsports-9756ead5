@@ -6,7 +6,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import { hasPerk } from "@/lib/membership-perks";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { runPlaceConfirmCall, MAX_CALLS_PER_SESSION } from "@/lib/bland-calls.functions";
 
 export const callNowForSession = createServerFn({ method: "POST" })
@@ -23,10 +24,13 @@ export const callNowForSession = createServerFn({ method: "POST" })
     if ((session as any).host_id !== userId) throw new Error("Forbidden");
 
     // Perk / trial gate
-    const { data: tierData } = await supabase.rpc("get_active_membership_tier", {
-      _user_id: userId,
-    });
-    const tier = ((tierData as MembershipTier | null) ?? "free") as MembershipTier;
+    const tierResult = await resolveActiveMembershipTier(supabase as any, userId);
+    if (!tierResult.ok) {
+      throw new Error(
+        `MEMBERSHIP_RESOLUTION_FAILED: AI call access cannot be verified (${tierResult.reason})`,
+      );
+    }
+    const tier = tierResult.tier;
     let allowed = hasPerk(tier, "calls.aiConfirm");
     if (!allowed) {
       const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");

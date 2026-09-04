@@ -49,11 +49,6 @@ export type CanonicalReputationResult = {
 
 const clamp = (n: number, min = 0, max = 99) => Math.max(min, Math.min(max, Math.round(n)));
 
-const dayKey = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-};
-
 // ---- Bounded in-memory cache ----------------------------------------------
 // Repeated reputation reads across the same request lifecycle (profile tab +
 // PlayerCard + quick sheet + leaderboard preview, or a /u/$handle page mixing
@@ -123,7 +118,7 @@ async function computeCanonicalReputationUncached(
   const todayStart = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
   const todayEnd = new Date(new Date().setHours(23, 59, 59, 999)).toISOString();
 
-  const [xpRes, xpAllRes, partsRes, todayRes] = await Promise.all([
+  const [xpRes, xpAllRes, partsRes, todayRes, streakRes] = await Promise.all([
     supabase
       .from("xp_events")
       .select("amount,reason,created_at")
@@ -131,7 +126,9 @@ async function computeCanonicalReputationUncached(
       .gte("created_at", since90)
       .order("created_at", { ascending: false })
       .limit(800),
-    excludeNonXpReasons(supabase.from("xp_events").select("amount").eq("user_id", userId)).limit(50000),
+    excludeNonXpReasons(supabase.from("xp_events").select("amount").eq("user_id", userId)).limit(
+      50000,
+    ),
     supabase
       .from("session_participants")
       .select("status,joined_at,attended_at,session:session_id(start_at)")
@@ -145,7 +142,16 @@ async function computeCanonicalReputationUncached(
       .gte("session.start_at", todayStart)
       .lte("session.start_at", todayEnd)
       .limit(5),
+    supabase
+      .from("user_streaks")
+      .select("current_days, longest_days")
+      .eq("user_id", userId)
+      .maybeSingle(),
   ]);
+
+  if (streakRes.error) {
+    throw new Error(`Unable to load canonical streak: ${streakRes.error.message}`);
+  }
 
   const xpEvents: any[] = xpRes.data ?? [];
   const parts: any[] = partsRes.data ?? [];
@@ -174,6 +180,7 @@ async function computeCanonicalReputationUncached(
     }
     if (t >= since30Ms) sessions30++;
   }
+  // This is the 60-day attended/joined ratio; 30-day activity is a separate signal.
   const consistency = joined60 > 0 ? Math.round((attended60 / joined60) * 100) : 0;
   const xp30d = xpEvents
     .filter((e) => new Date(e.created_at).getTime() >= since30Ms)
@@ -184,30 +191,12 @@ async function computeCanonicalReputationUncached(
   );
   const { level } = levelFromXp(xpTotalAllTime);
 
-  const dayKeys = new Set<string>();
-  for (const e of xpEvents) dayKeys.add(dayKey(e.created_at));
-  let streakCurrent = 0;
-  const cursor = new Date();
-  while (dayKeys.has(`${cursor.getFullYear()}-${cursor.getMonth()}-${cursor.getDate()}`)) {
-    streakCurrent++;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  const sortedDays = [...dayKeys]
-    .map((k) => {
-      const [y, m, d] = k.split("-").map(Number);
-      return new Date(y, m, d).getTime();
-    })
-    .sort((a, b) => a - b);
-  let best = 0;
-  let run = 0;
-  let prev = 0;
-  for (const t of sortedDays) {
-    if (prev && t - prev === 86400_000) run++;
-    else run = 1;
-    if (run > best) best = run;
-    prev = t;
-  }
-  if (streakCurrent > best) best = streakCurrent;
+  // Streak is written by the streak service. XP-event dates are not a
+  // streak source: an XP event can be emitted by several unrelated actions,
+  // and deriving a second streak here made the profile disagree with the
+  // canonical user_streaks card.
+  const streakCurrent = Number(streakRes.data?.current_days ?? 0);
+  const best = Number(streakRes.data?.longest_days ?? streakCurrent);
 
   const values: Record<StatKey, number> = {
     ATT: clamp(40 + mvp * 5 + hosted * 2 + ratings * 1.5),
@@ -239,8 +228,8 @@ async function computeCanonicalReputationUncached(
       key: "STA",
       label: "Stamina",
       value: values.STA,
-      tip: "Improves from attendance consistency and session endurance.",
-      how: `Attended ${attended60}/${joined60} (60d) · ${consistency}% consistency`,
+      tip: "Improves from the 60-day attendance ratio and session endurance.",
+      how: `Attended ${attended60}/${joined60} (60d) · ${consistency}% attendance`,
     },
     {
       key: "ENG",

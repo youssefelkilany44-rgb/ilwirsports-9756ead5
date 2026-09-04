@@ -40,6 +40,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 import { AvatarTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { TIER_THEME } from "@/lib/tier-theme";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -212,8 +213,10 @@ function MembershipPage() {
 }
 
 function MembershipLanding() {
+  const { t } = useI18n();
   const flag = useFeatureFlag("memberships");
-  const { tier: currentTier } = useMembership();
+  const { tier: currentTier, isResolved, isError } = useMembership();
+  const membershipKnown = isResolved && currentTier !== null;
   const [cycle, setCycle] = useState<Cycle>("monthly");
   const [busy, setBusy] = useState<string | null>(null);
   const [handoff, setHandoff] = useState<{ tier: PaidTier; cycle: Cycle } | null>(null);
@@ -379,6 +382,12 @@ function MembershipLanding() {
           cycleLabel={handoff.cycle === "yearly" ? "Yearly" : "Monthly"}
         />
       )}
+      {isError && (
+        <p role="status" className="mx-auto mt-4 max-w-3xl px-6 text-sm text-muted-foreground">
+          {t("membership.statusUnavailable")} Current-plan indicators are hidden until it can be
+          verified.
+        </p>
+      )}
       {/* Ended-state banner — graceful state when last paid tier lapsed to free. */}
       {ended ? (
         <section className="mx-auto mt-6 max-w-3xl px-6">
@@ -402,7 +411,7 @@ function MembershipLanding() {
       ) : null}
 
       {/* Free-user 7-day trial CTA — one tap, no card. */}
-      {!ended && currentTier === "free" ? (
+      {!ended && membershipKnown && currentTier === "free" ? (
         <section className="mx-auto mt-6 max-w-3xl px-6">
           <div className="flex flex-col items-start gap-3 rounded-2xl border border-emerald-400/30 bg-gradient-to-br from-emerald-400/10 to-transparent px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -463,7 +472,9 @@ function MembershipLanding() {
           <span className="flex items-center gap-2">
             <Award className="h-4 w-4" /> Free · I'm here
           </span>
-          <span>{currentTier === "free" ? "Your current plan" : "Always available"}</span>
+          <span>
+            {membershipKnown && currentTier === "free" ? "Your current plan" : "Always available"}
+          </span>
         </div>
       </section>
 
@@ -475,8 +486,9 @@ function MembershipLanding() {
             const price = cycle === "yearly" ? d.yearly : d.monthly;
             const perMo = cycle === "yearly" ? Math.round((d.yearly / 12) * 10) / 10 : d.monthly;
             const yearlySave = d.monthly * 12 - d.yearly;
-            const isCurrent = currentTier === tier;
-            const isLower = TIER_RANK[currentTier] > TIER_RANK[tier];
+            const isCurrent = membershipKnown && currentTier === tier;
+            const isLower =
+              membershipKnown && currentTier ? TIER_RANK[currentTier] > TIER_RANK[tier] : false;
             const ctaLabel = isCurrent ? "Current plan" : isLower ? "Manage" : d.cta;
             const myDeltas = deltas[tier];
 

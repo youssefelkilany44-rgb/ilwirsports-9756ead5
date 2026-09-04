@@ -29,7 +29,20 @@ interface Props {
 }
 
 export function MemberPrice({ priceCents, currency = "MYR", compact, className }: Props) {
-  const { tier } = useMembership();
+  const { tier, isResolved } = useMembership();
+
+  // A missing membership read is not evidence of the Free tier. Show only
+  // the authoritative regular price until the current-user read resolves.
+  if (!isResolved || !tier) {
+    return (
+      <div className={className}>
+        <span className="font-display text-[13px] font-bold uppercase tracking-[0.18em] text-gold">
+          {formatPriceCents(priceCents, currency)}
+        </span>
+      </div>
+    );
+  }
+
   const pct = memberDiscountPct(tier);
   const memberCents = applyMemberPrice(priceCents, tier);
 

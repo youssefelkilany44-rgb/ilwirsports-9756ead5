@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { registerForLeagueSeason, startLeagueTeamCheckout } from "@/lib/leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { useMembership } from "@/hooks/use-membership";
+import { useI18n } from "@/lib/i18n";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { CompetitiveHero } from "@/components/competitive/PremiumSurfaceKit";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -35,10 +36,11 @@ const DEFAULT_CONDUCT = `By registering you and your roster agree to:
 • Bring proper sports attire & equipment`;
 
 function RegisterSeason() {
+  const { t } = useI18n();
   const { leagueId, seasonId } = Route.useParams();
   const navigate = useNavigate();
   const uid = useUserId();
-  const { tier } = useMembership();
+  const { tier, isResolved, isError } = useMembership();
   const register = useServerFn(registerForLeagueSeason);
   const startCheckout = useServerFn(startLeagueTeamCheckout);
 
@@ -61,7 +63,9 @@ function RegisterSeason() {
 
   const isFree = !season?.entry_fee_cents;
   const conduct = (season?.code_of_conduct_md?.trim() || DEFAULT_CONDUCT) as string;
-  const showUpsell = tier === "free" || tier === "plus";
+  const membershipKnown = isResolved && tier !== null;
+  const isElite = membershipKnown && tier === "elite";
+  const showUpsell = membershipKnown && (tier === "free" || tier === "plus");
 
   async function handleSubmit() {
     setBusy(true);
@@ -118,6 +122,15 @@ function RegisterSeason() {
       </div>
     );
   }
+  if (!membershipKnown) {
+    return (
+      <div className="min-h-screen grid place-items-center p-6 text-center">
+        <p role="status" className="max-w-sm text-sm text-muted-foreground">
+          {isError ? t("membership.statusBeforeRegister") : t("membership.statusChecking")}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+1.25rem)]">
@@ -156,7 +169,7 @@ function RegisterSeason() {
         </div>
       </div>
 
-      {tier === "elite" && (
+      {isElite && (
         <div className="mx-4 mt-4 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3 text-amber-100 text-xs inline-flex items-center gap-2">
           <Crown className="size-4" /> Elite priority slot — your team auto-confirms.
         </div>
@@ -260,7 +273,7 @@ function RegisterSeason() {
               value={isFree ? "Free" : `RM ${(season.entry_fee_cents / 100).toFixed(2)}`}
             />
             <Row label="Code of Conduct" value="Agreed" />
-            {tier === "elite" && <Row label="Status" value="Auto-confirmed (Elite)" />}
+            {isElite && <Row label="Status" value="Auto-confirmed (Elite)" />}
           </div>
 
           {!isFree && (
@@ -306,7 +319,7 @@ function RegisterSeason() {
             className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-            {isFree || tier === "elite" ? "Register team" : "Submit registration"}
+            {isFree || isElite ? "Register team" : "Submit registration"}
           </button>
         </div>
       )}

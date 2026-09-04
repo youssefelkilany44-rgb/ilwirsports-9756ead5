@@ -14,6 +14,7 @@ import { useMembership } from "@/hooks/use-membership";
 import { hasPerk, requiredTierFor, type MembershipTier } from "@/lib/membership-perks";
 import { cn } from "@/lib/utils";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { TierName } from "@/components/identity/TierName";
 import { TIER_THEME } from "@/lib/tier-theme";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -36,7 +37,6 @@ type Props = {
   position?: string | null;
   energy?: string | null;
   verified?: boolean;
-  displayTier?: "free" | "plus" | "pro" | "elite";
   streak: { currentDays: number; longestDays: number };
 };
 
@@ -49,7 +49,6 @@ export function PlayerCard({
   position,
   energy,
   verified = false,
-  displayTier = "free",
   streak,
 }: Props) {
   const { t } = useI18n();
@@ -81,10 +80,16 @@ export function PlayerCard({
   const stats = s?.stats ?? [];
   const rank = s?.rank ?? { title: "Rising Rookie", tier: "bronze" as const };
   const live = (s?.liveStatus ?? "idle") as "live" | "upcoming" | "idle";
-  const effectiveTier = (membership.tier ?? displayTier) as MembershipTier;
-  const visualTier = asDisplayTier(effectiveTier);
+  const membershipKnown = membership.isResolved && membership.tier !== null;
+  const membershipUnavailable =
+    membership.isError || (membership.isReady && !membershipKnown) || data?.membershipUnavailable;
+  const effectiveTier = membershipKnown ? membership.tier : null;
+  // The wrapper still needs a neutral theme while the membership read is
+  // unavailable. This is styling only; the avatar/name below stay unadorned.
+  const visualTier = effectiveTier ? asDisplayTier(effectiveTier) : "free";
   const tierTheme = TIER_THEME[visualTier];
-  const canSeeAdvancedInsights = hasPerk(effectiveTier, "ai.advancedInsights");
+  const canSeeAdvancedInsights =
+    membershipKnown && hasPerk(effectiveTier as MembershipTier, "ai.advancedInsights");
   const aiRequiredTier = requiredTierFor("ai.advancedInsights");
 
   const liveDot =
@@ -144,16 +149,29 @@ export function PlayerCard({
           {/* header row */}
           <div className="relative flex items-start gap-4">
             <div className="relative shrink-0">
-              <AvatarTier
-                userId={user?.id}
-                avatarUrl={avatarUrl}
-                displayName={name || initial}
-                tier={visualTier}
-                size={76}
-                level={level}
-                verified={verified}
-                noOpen
-              />
+              {membershipKnown ? (
+                <AvatarTier
+                  userId={user?.id}
+                  avatarUrl={avatarUrl}
+                  displayName={name || initial}
+                  tier={visualTier}
+                  size={76}
+                  level={level}
+                  verified={verified}
+                  noOpen
+                />
+              ) : (
+                <PlayerAvatar
+                  userId={user?.id}
+                  avatarUrl={avatarUrl}
+                  displayName={name || initial}
+                  size={76}
+                  level={level}
+                  verified={verified}
+                  noOpen
+                  tier={null}
+                />
+              )}
             </div>
 
             <div className="min-w-0 flex-1">
@@ -180,13 +198,17 @@ export function PlayerCard({
               </div>
 
               <h3 className="mt-1 flex min-w-0 items-center gap-1.5 font-display text-xl font-black leading-tight">
-                <TierName
-                  name={name}
-                  tier={visualTier}
-                  verified={verified}
-                  className="min-w-0 truncate text-xl"
-                  fallbackColor="text-pearl"
-                />
+                {membershipKnown ? (
+                  <TierName
+                    name={name}
+                    tier={visualTier}
+                    verified={verified}
+                    className="min-w-0 truncate text-xl"
+                    fallbackColor="text-pearl"
+                  />
+                ) : (
+                  <span className="min-w-0 truncate text-xl font-bold text-pearl">{name}</span>
+                )}
               </h3>
               <div className="mt-0.5 flex items-center gap-2 text-[10px]">
                 <span className="font-mono uppercase tracking-[0.2em] text-mist">
@@ -235,7 +257,7 @@ export function PlayerCard({
                 sub: `Longest ${streak.longestDays}`,
               },
               { k: "MVPs", v: `${s?.wins ?? 0}`, sub: "earned" },
-              { k: "Consistency", v: `${s?.consistency ?? 0}%`, sub: "60d" },
+              { k: "Attendance", v: `${s?.consistency ?? 0}%`, sub: "60d" },
             ].map((t) => (
               <div
                 key={t.k}
@@ -331,7 +353,16 @@ export function PlayerCard({
             </div>
           )}
 
-          {!canSeeAdvancedInsights && (
+          {membershipUnavailable ? (
+            <div className="relative mt-5 rounded-2xl border border-border/60 bg-background/30 px-3 py-3 text-center">
+              <p className="font-display text-[11px] font-bold uppercase tracking-[0.2em] text-mist">
+                {t("membership.statusUnavailable")}
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-mist">
+                {t("membership.insightsHidden")}
+              </p>
+            </div>
+          ) : !canSeeAdvancedInsights ? (
             <div className="relative mt-5 rounded-2xl border border-gold/30 bg-gold/[0.06] px-3 py-3 text-center">
               <p className="font-display text-[11px] font-bold uppercase tracking-[0.2em] text-gold">
                 🔒 AI Insights — unlock with {aiRequiredTier}
@@ -346,7 +377,7 @@ export function PlayerCard({
                 Unlock with {aiRequiredTier}
               </Link>
             </div>
-          )}
+          ) : null}
 
           {data?.tagline && (
             <p className="relative mt-4 border-t border-border/40 pt-3 text-center font-display text-[11px] italic text-mist">

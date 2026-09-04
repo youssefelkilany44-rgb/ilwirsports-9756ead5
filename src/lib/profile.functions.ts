@@ -84,7 +84,9 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
       .eq("user_id", userId)
       .limit(6),
     supabase.from("club_rankings").select("points,wins,losses,mvp_count").eq("user_id", userId),
-    excludeNonXpReasons(supabase.from("xp_events").select("amount").eq("user_id", userId)).limit(50000),
+    excludeNonXpReasons(supabase.from("xp_events").select("amount").eq("user_id", userId)).limit(
+      50000,
+    ),
     supabase
       .from("xp_events")
       .select("id,amount,reason,ref_type,ref_id,metadata,created_at")
@@ -152,7 +154,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
       xpIntoLevel,
       xpForNext,
       tier,
-      prayerConsistency30: Math.round((dates.size / 30) * 100),
+      prayerActivity30: Math.round((dates.size / 30) * 100),
     },
     stats: {
       sessions: sessionsCount,
@@ -400,7 +402,7 @@ User snapshot:
 - Tier: ${core.identity.tier.name} (Lv ${core.identity.level}, ${core.identity.xp} XP)
 - Sessions joined: ${core.stats.sessions}, hosted: ${core.stats.hosted}, MVPs: ${core.stats.mvps}
 - Prayer streak: ${core.stats.streak} days (${core.stats.prayerDays30}/30 this month)
-- Prayer activity (30d): ${core.identity.prayerConsistency30}%
+- Prayer activity (30d): ${core.identity.prayerActivity30}%
 - Coaching cue: ${streakNote}
 - Recent deen behavior:
 ${recentDeen}

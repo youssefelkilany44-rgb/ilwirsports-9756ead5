@@ -18,6 +18,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useMembership } from "@/hooks/use-membership";
 
 type Kind = "season_complete" | "champion" | "promotion";
 type Row = {
@@ -51,7 +52,7 @@ function saveSeen(seen: Set<string>) {
   }
 }
 
-function toneForTier(tier: DisplayTier): CompletionTone {
+function toneForTier(tier: DisplayTier | null): CompletionTone {
   if (tier === "elite") return "violet";
   if (tier === "pro") return "gold";
   if (tier === "plus") return "mixed";
@@ -60,25 +61,9 @@ function toneForTier(tier: DisplayTier): CompletionTone {
 
 export function LeagueSeasonCelebrationsHost() {
   const { user } = useAuth();
-  const [tier, setTier] = useState<DisplayTier>("free");
+  const membership = useMembership();
+  const tier = membership.isResolved ? asDisplayTier(membership.tier) : null;
   const [current, setCurrent] = useState<Row | null>(null);
-
-  // Resolve tier once per user.
-  useEffect(() => {
-    let alive = true;
-    if (!user?.id) return;
-    (async () => {
-      const { data } = await supabase
-        .from("profiles")
-        .select("display_tier")
-        .eq("id", user.id)
-        .maybeSingle();
-      if (alive && data) setTier(asDisplayTier(data.display_tier));
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [user?.id]);
 
   // Poll for unseen celebrations.
   useEffect(() => {

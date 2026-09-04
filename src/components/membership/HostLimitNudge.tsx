@@ -3,7 +3,8 @@
  *
  * Shows a soft banner when the current user is at the FREE host limit
  * (server still fail-CLOSED re-checks on createSession). Members with
- * host.unlimited see nothing. Fail-OPEN: renders nothing on errors.
+ * host.unlimited see nothing. Unavailable membership status renders nothing
+ * rather than claiming the viewer is on Free.
  */
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";

@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Clock, Crown } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
+import { useI18n } from "@/lib/i18n";
 import { hasPerk } from "@/lib/membership-perks";
 
 interface Props {
@@ -34,7 +35,8 @@ function fmtCountdown(ms: number): string {
 }
 
 export function EarlyAccessGate({ earlyAccessUntil, children }: Props) {
-  const { tier, isReady } = useMembership();
+  const { t } = useI18n();
+  const { tier, isResolved, isError } = useMembership();
   const until = useMemo(
     () => (earlyAccessUntil ? new Date(earlyAccessUntil).getTime() : 0),
     [earlyAccessUntil],
@@ -49,6 +51,19 @@ export function EarlyAccessGate({ earlyAccessUntil, children }: Props) {
 
   // No active window → render children unchanged.
   if (!until || until <= now) return <>{children}</>;
+
+  // Do not turn an unavailable membership read into an upgrade or Free
+  // decision while an early-access window is active.
+  if (isError || !isResolved || !tier) {
+    return (
+      <div
+        role="status"
+        className="rounded-2xl border border-border/60 bg-card/30 p-4 text-sm text-mist"
+      >
+        {t("membership.statusUnavailableRetry")}
+      </div>
+    );
+  }
 
   const isMember = hasPerk(tier, "store.earlyAccess48h");
   const remaining = until - now;
@@ -80,7 +95,6 @@ export function EarlyAccessGate({ earlyAccessUntil, children }: Props) {
       >
         <Crown className="h-3.5 w-3.5" /> Unlock early access
       </Link>
-      {!isReady && <p className="mt-2 text-[10px] text-mist">Checking your membership…</p>}
     </div>
   );
 }

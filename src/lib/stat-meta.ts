@@ -21,7 +21,7 @@ export const STAT_META: Record<StatKey, { label: string; meaning: string; raise:
   },
   STA: {
     label: "Stamina",
-    meaning: "Consistency over 60 days — attended vs joined sessions.",
+    meaning: "Attendance ratio over 60 days — attended vs joined sessions.",
     raise: "Attend every session you join. Avoid drop-outs.",
   },
   ENG: {

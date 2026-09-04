@@ -48,12 +48,13 @@ export function _setCachedTier(userId: string | null | undefined, tier: Membersh
 }
 
 /**
- * Synchronous tier lookup. Returns the cached tier (hydrated by `useMembership`)
- * or "free" as a safe fallback. Fail-OPEN — never throws.
+ * Synchronous tier lookup for legacy presentation callers. A cache miss is
+ * unknown, not Free; callers must not turn an unresolved read into a tier
+ * claim. New current-user surfaces should use `useMembership()` instead.
  */
-export function getMembershipTier(userId?: string | null): MembershipTier {
-  if (!userId) return "free";
-  return TIER_CACHE.get(userId) ?? "free";
+export function getMembershipTier(userId?: string | null): MembershipTier | null {
+  if (!userId) return null;
+  return TIER_CACHE.get(userId) ?? null;
 }
 
 // ============================================================================

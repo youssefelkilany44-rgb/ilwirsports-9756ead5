@@ -8,8 +8,9 @@ import {
   validateSportSettings,
   getDefaultSportSettings,
 } from "@/lib/sport-settings";
-import { FREE_LIMITS, hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import { FREE_LIMITS, hasPerk } from "@/lib/membership-perks";
 import { assertSessionPayment } from "@/lib/session-payment-rules";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
 type CallerSupabaseResult =
@@ -154,11 +155,13 @@ export const createSession = createServerFn({ method: "POST" })
     // MEM-5 — Server-side host limit re-check. Fail-CLOSED: blocks the write even
     // if the client-side gate is bypassed. Members with host.unlimited skip the check.
     try {
-      const { data: tierData } = await supabase.rpc("get_active_membership_tier", {
-        _user_id: userId,
-      });
-      const tier = ((tierData as MembershipTier) ?? "free") as MembershipTier;
-      if (!hasPerk(tier, "host.unlimited")) {
+      const tierResult = await resolveActiveMembershipTier(supabase, userId);
+      if (!tierResult.ok) {
+        throw new Error(
+          `MEMBERSHIP_RESOLUTION_FAILED: session creation refused until membership is verified (${tierResult.reason})`,
+        );
+      }
+      if (!hasPerk(tierResult.tier, "host.unlimited")) {
         const { count } = await supabase
           .from("sessions")
           .select("id", { count: "exact", head: true })
@@ -172,8 +175,13 @@ export const createSession = createServerFn({ method: "POST" })
         }
       }
     } catch (e: any) {
-      // Only re-throw our own gate; swallow RPC failures to fail-OPEN on infra issues
-      if (typeof e?.message === "string" && e.message.startsWith("MEMBERSHIP_REQUIRED:")) {
+      // Re-throw both the cap and a failed membership read. A failed read must
+      // never silently become a Free-tier write decision.
+      if (
+        typeof e?.message === "string" &&
+        (e.message.startsWith("MEMBERSHIP_REQUIRED:") ||
+          e.message.startsWith("MEMBERSHIP_RESOLUTION_FAILED:"))
+      ) {
         throw e;
       }
     }
@@ -198,9 +206,7 @@ export const createSession = createServerFn({ method: "POST" })
       if (mmErr) throw new Error(mmErr.message);
       const managed = new Set(((myMemberships ?? []) as any[]).map((m) => m.club_id));
       if (!managed.has(homeClubId) && !managed.has(awayClubId)) {
-        throw new Error(
-          "Only an owner or admin of one of the two clubs can create the challenge.",
-        );
+        throw new Error("Only an owner or admin of one of the two clubs can create the challenge.");
       }
       // Verify both clubs exist and capture names for the title fallback.
       const { data: clubsRows, error: clubsErr } = await supabase
@@ -265,7 +271,10 @@ export const createSession = createServerFn({ method: "POST" })
         // Fail-closed: a half-stamped fixture must not masquerade as a
         // challenge. Cancel the just-created session rather than leave an
         // ambiguous fixture live.
-        await supabase.from("sessions").update({ status: "cancelled" } as never).eq("id", row.id);
+        await supabase
+          .from("sessions")
+          .update({ status: "cancelled" } as never)
+          .eq("id", row.id);
         throw new Error("Challenge fixture stamping failed: " + fxErr.message);
       }
     }
@@ -301,11 +310,14 @@ export const createSession = createServerFn({ method: "POST" })
     // hard-capped, and it NEVER throws — a broadcast failure must not fail the
     // session that was already committed. Only reaches users after Publish.
     try {
-      const [{ data: tierData }, { data: hostProfile }] = await Promise.all([
-        supabase.rpc("get_active_membership_tier", { _user_id: userId }),
+      const [tierResult, { data: hostProfile }] = await Promise.all([
+        resolveActiveMembershipTier(supabase, userId),
         supabase.from("profiles").select("city").eq("id", userId).maybeSingle(),
       ]);
-      const hostTier = ((tierData as MembershipTier) ?? "free") as MembershipTier;
+      if (!tierResult.ok) {
+        throw new Error(`Membership resolution failed: ${tierResult.reason}`);
+      }
+      const hostTier = tierResult.tier;
       const { broadcastNewSession } = await import("@/lib/session-broadcast.server");
       await broadcastNewSession({
         sessionId: row.id,
@@ -359,7 +371,6 @@ export const createSession = createServerFn({ method: "POST" })
             event: "club_session_created",
             dedupeKey: `club_session:${cleaned.club_id}:${row.id}`,
           });
-
         }
       } catch (e) {
         console.warn("[createSession] club member notification skipped", (e as Error).message);
@@ -368,7 +379,6 @@ export const createSession = createServerFn({ method: "POST" })
 
     return row;
   });
-
 
 /**
  * Auth-only joined-count fetch for a session. Replaces the raw client HEAD
@@ -519,10 +529,7 @@ export const cancelParticipation = createServerFn({ method: "POST" })
         // promotion just stays pending until the migration lands.
         const code = (promoErr as { code?: string }).code ?? "";
         if (!["PGRST202", "42883", "42704"].includes(code)) {
-          console.warn(
-            "[cancelParticipation] waitlist promotion failed:",
-            promoErr.message,
-          );
+          console.warn("[cancelParticipation] waitlist promotion failed:", promoErr.message);
         }
       } else if (typeof promotedId === "string") {
         promotedUserId = promotedId;
@@ -813,9 +820,7 @@ export const setMySessionPosition = createServerFn({ method: "POST" })
  */
 export const autoBalanceSessionTeams = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ sessionId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ sessionId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { userId } = context as any;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -926,10 +931,7 @@ export const leaveSession = createServerFn({ method: "POST" })
         // Graceful fallback for preview envs without the migration yet.
         const code = (promoErr as { code?: string }).code ?? "";
         if (!["PGRST202", "42883", "42704"].includes(code)) {
-          console.warn(
-            "[leaveSession] waitlist promotion failed:",
-            promoErr.message,
-          );
+          console.warn("[leaveSession] waitlist promotion failed:", promoErr.message);
         }
       } else if (typeof promotedId === "string") {
         promotedUserId = promotedId;
@@ -1417,7 +1419,9 @@ export const getSessionDetail = createServerFn({ method: "POST" })
             const byId = new Map(((clubsRows ?? []) as any[]).map((c) => [c.id, c]));
             const mk = (id: string) => {
               const c = byId.get(id);
-              return c ? { id: c.id, name: c.name, logo_url: (c.logo_url as string) ?? null } : null;
+              return c
+                ? { id: c.id, name: c.name, logo_url: (c.logo_url as string) ?? null }
+                : null;
             };
             const { data: sideRows } = await supabase
               .from("session_participant_sides")

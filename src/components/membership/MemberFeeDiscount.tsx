@@ -9,8 +9,8 @@ import { useMembership } from "@/hooks/use-membership";
 import { hasPerk } from "@/lib/membership-perks";
 
 export function MemberFeeDiscount({ feeCents }: { feeCents: number }) {
-  const { tier, isLoading } = useMembership();
-  if (isLoading || !feeCents) return null;
+  const { tier, isLoading, isResolved, isError } = useMembership();
+  if (isLoading || isError || !isResolved || !tier || !feeCents) return null;
 
   // Show what the active discount IS for current member; otherwise teaser for free.
   let pct = 0;
