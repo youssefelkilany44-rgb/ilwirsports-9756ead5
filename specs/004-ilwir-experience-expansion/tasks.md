@@ -599,7 +599,7 @@ real order.
 
 - [ ] S-X12 **CRITICAL — the reward path must use the canonical curve.** Replace both `levelFromXp` and `totalXpForLevel` in `src/lib/rewards-intelligence.functions.ts` with imports from `src/lib/xp-utils.ts`, and delete the inline `REWARDS` array in favour of `src/lib/rewards-catalog.ts`. **Negative control:** assert the five unlock thresholds equal the canonical column above and watch the test fail before the fix. A test asserting only ILWIR5 and ILWIR10 cannot see this bug, because those two agree under both curves.
 - [ ] S-X13 **CRITICAL — `estimateXpToLevel` in `src/routes/rewards.tsx:516` is the same unbounded total** and is what tells a player how far they are from the next reward. It will quote 517,197 for LGND25 instead of 41,167. Import the canonical helper. **Negative control:** render the rewards page for a seeded account at 41,167 XP and assert LGND25 shows as unlocked, not as 476,030 XP away.
-- [ ] S-X14 **HIGH — decide what happens to players already past a canonical threshold.** Moving to the canonical curve retroactively unlocks codes for anyone between the two thresholds. That is correct, and it is also a batch of discount codes going live at once. The owner must choose grant-on-next-visit or a one-time backfill before the fix ships. This is a business decision, not an implementation detail.
+- [x] S-X14 **RESOLVED 2026-09-04 — grant on next visit.** Owner decision. No backfill, no bulk issuance; the curve fix ships alone and each player unlocks on their next visit to a reward surface. See the OWNER DECISION block at the end of this file for the three follow-on tasks it creates.
 
 ### CRITICAL — the leaderboard inflates only the signed-in player, on every filtered board
 
@@ -656,3 +656,20 @@ value is written once at insert and can never be corrected from inside the produ
 - [ ] S-X21 **HIGH — the three "your club" definitions must agree.** `compete.tsx:195` reads `club_members` with no `listing_kind` filter and no `belongsInMyClubs` call, so it advertises a club the Clubs tab hides and the detail page renders as a hub. Route all three through one helper. **Negative control:** for a seeded owner of a `directory` row, assert all three surfaces agree, whichever answer they agree on.
 - [ ] S-X22 **HIGH — audit the backfill against reality before trusting it.** A directory seed row has no real members and no owner-created activity; a community club does. Produce the list of `directory` rows that have members other than the owner, or sessions, or announcements. Those are misclassified. **Negative control:** the owner's own club must appear in that list, or the query is wrong.
 - [ ] S-X23 **MEDIUM — the directory-hub default is re-implemented in five separate files** (`club-authority.ts:47`, `club-league-entry.ts:84`, `flex-leagues.functions.ts:266`, `leagues.functions.ts:368`, `ClubAffiliationBadge.tsx:35`), each repeating the same fallback expression. One helper, imported. A default repeated five times is five chances to change four of them.
+
+### OWNER DECISION 2026-09-04 — S-X14 resolved: grant on next visit
+
+Youssef chose **grant on next visit**. No backfill job, no bulk issuance.
+
+What that means for S-X12 and S-X13:
+
+- The curve fix ships on its own. Nothing is granted at deploy time.
+- The next time a player opens a reward surface, their level is recomputed on the
+  canonical curve and any code they have now earned unlocks **then**, through the
+  existing unlock path, one player at a time.
+- No mass email, no mass notification, no migration that writes reward rows.
+
+- [x] S-X14 **RESOLVED — grant on next visit.** Owner decision, 2026-09-04.
+- [ ] S-X24 **The unlock path must be idempotent under the new curve.** A player crossing several thresholds at once (someone at 45,000 XP jumps from "Lv19 unbounded" to "Lv31 canonical") will unlock ILWIR5, ILWIR10, VANG15, CHAMP20 and LGND25 on a single visit. Every one of those must be issued exactly once, and a second visit must issue nothing. **Negative control:** run the unlock twice for a 45,000 XP account and assert five codes after the first pass and five after the second, not ten.
+- [ ] S-X25 **A multi-threshold unlock must not fire five separate notifications or five celebration animations.** Collapse a single visit into one "you unlocked N rewards" event. **Negative control:** count notifications written for that same 45,000 XP account and require one, not five.
+- [ ] S-X26 **Do not silently revoke.** The curve change moves thresholds in one direction only for the reward path (canonical is cheaper), so no player should lose a code. Assert it rather than assume it. **Negative control:** for XP values 0 to 60,000 in steps of 500, assert the canonical unlock set is always a superset of the unbounded one. If any value fails, the fix needs a grandfather clause before it ships.
