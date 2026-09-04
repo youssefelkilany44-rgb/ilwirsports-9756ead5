@@ -648,6 +648,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
       whatsappRowsRes,
       plansRowsRes,
       teamsRes,
+      clubChatRes,
     ] = await Promise.all([
       supabase
         .from("club_members")
@@ -762,6 +763,11 @@ export const getClubDetail = createServerFn({ method: "GET" })
 
         return { data: joinedTeams, error: null };
       })(),
+      ((supabase as any)
+        .from("club_chat_channels")
+        .select("id, enabled")
+        .eq("club_id", clubUuid)
+        .maybeSingle() as Promise<{ data: { id: string; enabled: boolean } | null; error: unknown }>),
     ]);
 
     const members = membersRes.data;
@@ -789,6 +795,21 @@ export const getClubDetail = createServerFn({ method: "GET" })
       clubReadOk: true,
       membershipReadOk: !membersRes.error,
     });
+
+    const clubChatState = (() => {
+      if (clubChatRes.error) return sectionState(clubChatRes);
+      if (clubChatRes.data && (clubChatRes.data as any).enabled === false) {
+        return "unavailable" as const;
+      }
+      return "ready" as const;
+    })();
+    const clubChatReason = (() => {
+      if (clubChatRes.error) return sectionReason(clubChatRes);
+      if (clubChatRes.data && (clubChatRes.data as any).enabled === false) {
+        return "restricted" as const;
+      }
+      return null;
+    })();
 
     return {
       club: { ...(club as object), current_division: currentDivision },
@@ -828,6 +849,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
         whatsapp: sectionState(whatsappRowsRes),
         plans: sectionState(plansRowsRes),
         teams: sectionState(teamsRes),
+        club_chat: clubChatState,
       },
       sectionReasons: {
         members: sectionReason(membersRes),
@@ -840,6 +862,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
         whatsapp: sectionReason(whatsappRowsRes),
         plans: sectionReason(plansRowsRes),
         teams: sectionReason(teamsRes),
+        club_chat: clubChatReason,
       },
     };
   });

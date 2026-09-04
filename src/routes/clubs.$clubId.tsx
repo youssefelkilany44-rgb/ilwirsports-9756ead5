@@ -29,6 +29,7 @@ import { SocialLinks } from "@/components/clubs/detail/SocialLinks";
 import { Roster } from "@/components/clubs/detail/Roster";
 import { Rankings } from "@/components/clubs/detail/Rankings";
 import { ClubFeeJoinSheet } from "@/components/clubs/ClubFeeJoinSheet";
+import { ClubChatSection } from "@/components/clubs/detail/ClubChatSection";
 import { mergeSponsors, sponsorTierLabel, sponsorTierPillClass } from "@/lib/sponsor-tier";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Shimmer } from "@/components/ui/Shimmer";
@@ -539,6 +540,17 @@ export function ClubDetailPage() {
             whatsappGroups={data.whatsapp ?? []}
           />
         );
+      case "club_chat":
+        return (
+          <ClubChatSection
+            key={id}
+            clubId={c.id}
+            authority={authority}
+            state={(sections.club_chat ?? slot.state) as SectionState}
+            reason={reasons.club_chat ?? (slot.reason ?? undefined)}
+            onRetry={() => refetch()}
+          />
+        );
       // identity (1), primary_action (2) and sport_location (3) are the
       // ClubHeader hero; summary_stats (4) and upcoming_sessions (9) fold into
       // NextSession/Competitions until their dedicated components exist.
@@ -549,7 +561,7 @@ export function ClubDetailPage() {
       case "upcoming_sessions":
         return null;
       default:
-        // club_chat (11), crew_leadership (12), history_achievements (15),
+        // crew_leadership (12), history_achievements (15),
         // about_membership (17) — no component yet; their slot state is
         // unavailable/unshipped and renders null here rather than a fabricated
         // placeholder (FR-017). SectionStateView renders the honest states for
