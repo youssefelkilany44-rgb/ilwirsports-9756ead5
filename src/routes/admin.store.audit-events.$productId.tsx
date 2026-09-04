@@ -14,6 +14,7 @@ import { listProductAuditTrail } from "@/lib/product-drafts.functions";
 import { downloadCSV } from "@/lib/admin-export";
 import { ArrowLeft, Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
 export const Route = createFileRoute("/admin/store/audit-events/$productId")({
   component: ProductAuditEventsPage,
@@ -34,7 +35,7 @@ function ProductAuditEventsPage() {
     }),
     [productId, from, to],
   );
-  const { data, isLoading, isFetching, refetch } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["admin-product-audit-events", productId, params],
     queryFn: () => load({ data: params }),
   });
@@ -109,15 +110,16 @@ function ProductAuditEventsPage() {
         </button>
       </div>
 
-      {isLoading ? (
-        <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-6 text-muted-foreground/80">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading events…
-        </div>
-      ) : rows.length === 0 ? (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100">
-          No restore or publish events for this product in the selected range.
-        </div>
-      ) : (
+      <StoreAdminSurfaceState
+        surfaceId="admin-store-audit-events"
+        surfaceName="Product audit events"
+        isLoading={isLoading}
+        error={error}
+        isEmpty={rows.length === 0}
+        emptyTitle="No audit events"
+        emptyMessage="No restore or publish events for this product in the selected range."
+        onRetry={() => refetch()}
+      >
         <ol className="space-y-2">
           {rows.map((r) => (
             <li
@@ -149,7 +151,7 @@ function ProductAuditEventsPage() {
             </li>
           ))}
         </ol>
-      )}
+      </StoreAdminSurfaceState>
     </div>
   );
 }

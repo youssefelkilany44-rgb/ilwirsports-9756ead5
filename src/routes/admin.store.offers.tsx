@@ -15,6 +15,7 @@ import { GwpSection } from "./admin.store.offers/gwp-section";
 import { TiersSection } from "./admin.store.offers/tiers-section";
 import { BannerSection } from "./admin.store.offers/banner-section";
 import { PromoCodesSection } from "./admin.store.offers/promo-codes-section";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
 export const Route = createFileRoute("/admin/store/offers")({
   component: AdminOffersPage,
@@ -26,6 +27,12 @@ function AdminOffersPage() {
 
   const list = useQuery({ queryKey: ["admin-offers"], queryFn: () => listFn() });
   const perf = useQuery({ queryKey: ["admin-offers-perf"], queryFn: () => perfFn() });
+
+  const hasOffers = Boolean(
+    (list.data?.gwp_offers?.length ?? 0) > 0 ||
+    (list.data?.tiers?.length ?? 0) > 0 ||
+    (list.data?.banners?.length ?? 0) > 0
+  );
 
   return (
     <div className="mx-auto max-w-4xl space-y-8 p-6 text-pearl">
@@ -39,15 +46,31 @@ function AdminOffersPage() {
 
       <PerformanceCard data={perf.data} loading={perf.isLoading} />
 
-      <GwpSection
-        offers={list.data?.gwp_offers ?? []}
-        suggested={list.data?.suggested}
-        onChanged={() => list.refetch()}
-      />
+      <StoreAdminSurfaceState
+        surfaceId="admin-store-offers"
+        surfaceName="Store offers & boosters"
+        isLoading={list.isLoading}
+        error={list.error}
+        isEmpty={!hasOffers}
+        emptyTitle="No booster offers active"
+        emptyMessage="Configure a gift with purchase, volume tier discount, or promo banner to boost average order value."
+        onRetry={() => {
+          list.refetch();
+          perf.refetch();
+        }}
+      >
+        <div className="space-y-8">
+          <GwpSection
+            offers={list.data?.gwp_offers ?? []}
+            suggested={list.data?.suggested}
+            onChanged={() => list.refetch()}
+          />
 
-      <TiersSection tiers={list.data?.tiers ?? []} onChanged={() => list.refetch()} />
+          <TiersSection tiers={list.data?.tiers ?? []} onChanged={() => list.refetch()} />
 
-      <BannerSection banners={list.data?.banners ?? []} onChanged={() => list.refetch()} />
+          <BannerSection banners={list.data?.banners ?? []} onChanged={() => list.refetch()} />
+        </div>
+      </StoreAdminSurfaceState>
 
       <PromoCodesSection />
     </div>

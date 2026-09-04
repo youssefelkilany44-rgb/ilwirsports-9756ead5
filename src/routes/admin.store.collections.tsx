@@ -6,6 +6,7 @@ import { listCollections, upsertCollection, deleteCollection } from "@/lib/store
 import { getStoreAssetUploadUrl } from "@/lib/admin.functions";
 import { Plus, Trash2, X, LayoutGrid } from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/store/collections")({ component: CollectionsPage });
@@ -26,7 +27,7 @@ function CollectionsPage() {
   const del = useServerFn(deleteCollection);
   const qc = useQueryClient();
 
-  const { data, isLoading } = useQuery({ queryKey: ["admin-collections"], queryFn: () => list() });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ["admin-collections"], queryFn: () => list() });
   const [editing, setEditing] = useState<any | null>(null);
 
   const save = useMutation({
@@ -76,61 +77,66 @@ function CollectionsPage() {
         </button>
       </div>
 
-      <div className="mt-8 grid gap-3 md:grid-cols-2">
-        {isLoading && <p className="text-muted-foreground">Loading…</p>}
-        {!isLoading && (data ?? []).length === 0 && (
-          <div className="col-span-full rounded-3xl border border-dashed border-border p-10 text-center">
-            <LayoutGrid className="mx-auto h-8 w-8 text-emerald-300/50" />
-            <p className="mt-3 text-sm text-muted-foreground">
-              No collections yet — create your first capsule.
-            </p>
-          </div>
-        )}
-        {(data ?? []).map((c: any) => (
-          <div
-            key={c.id}
-            className="group relative overflow-hidden rounded-2xl border border-border bg-card"
-          >
-            {c.hero_url && (
+      <div className="mt-8">
+        <StoreAdminSurfaceState
+          surfaceId="admin-store-collections"
+          surfaceName="Collections"
+          isLoading={isLoading}
+          error={error}
+          isEmpty={(data ?? []).length === 0}
+          emptyTitle="No collections yet"
+          emptyMessage="Create your first capsule or theme to group products for seasonal drops."
+          emptyIcon={<LayoutGrid className="mx-auto h-8 w-8 text-emerald-300/50" />}
+          onRetry={() => refetch()}
+        >
+          <div className="grid gap-3 md:grid-cols-2">
+            {(data ?? []).map((c: any) => (
               <div
-                className="h-32 w-full bg-cover bg-center opacity-60"
-                style={{ backgroundImage: `url(${c.hero_url})` }}
-              />
-            )}
-            <div className="p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-display text-base text-foreground">{c.title}</p>
-                  <p className="text-xs text-muted-foreground">/{c.slug}</p>
+                key={c.id}
+                className="group relative overflow-hidden rounded-2xl border border-border bg-card"
+              >
+                {c.hero_url && (
+                  <div
+                    className="h-32 w-full bg-cover bg-center opacity-60"
+                    style={{ backgroundImage: `url(${c.hero_url})` }}
+                  />
+                )}
+                <div className="p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-display text-base text-foreground">{c.title}</p>
+                      <p className="text-xs text-muted-foreground">/{c.slug}</p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ring-1 ${
+                        STATUS_BADGE[c.status] ?? STATUS_BADGE.draft
+                      }`}
+                    >
+                      {c.status}
+                    </span>
+                  </div>
+                  {c.subtitle && (
+                    <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{c.subtitle}</p>
+                  )}
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      onClick={() => setEditing(c)}
+                      className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => confirm(`Delete ${c.title}?`) && remove.mutate(c.id)}
+                      className="rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-                <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ring-1 ${
-                    STATUS_BADGE[c.status] ?? STATUS_BADGE.draft
-                  }`}
-                >
-                  {c.status}
-                </span>
               </div>
-              {c.subtitle && (
-                <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{c.subtitle}</p>
-              )}
-              <div className="mt-3 flex gap-2">
-                <button
-                  onClick={() => setEditing(c)}
-                  className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
-                >
-                  Edit
-                </button>
-                <button
-                  onClick={() => confirm(`Delete ${c.title}?`) && remove.mutate(c.id)}
-                  className="rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
+            ))}
           </div>
-        ))}
+        </StoreAdminSurfaceState>
       </div>
 
       {editing && (

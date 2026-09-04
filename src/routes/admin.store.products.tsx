@@ -25,6 +25,7 @@ import { ImportSourcesPanel } from "./admin.store.products/import-sources-panel"
 import { AuditModal } from "./admin.store.products/audit-modal";
 import { PublishDiffModal } from "./admin.store.products/publish-diff-modal";
 import { ReadyChecklist } from "./admin.store.products/ready-checklist";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
 /**
@@ -78,7 +79,7 @@ function ProductsPage() {
   const getDraft = useServerFn(getProductDraftContent);
   const qc = useQueryClient();
 
-  const { data, isLoading } = useQuery({ queryKey: ["admin-products"], queryFn: () => list() });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ["admin-products"], queryFn: () => list() });
   const { data: draftIds } = useQuery({
     queryKey: ["admin-product-draft-ids"],
     queryFn: () => listDrafts(),
@@ -290,114 +291,126 @@ function ProductsPage() {
 
       <ReadyChecklist products={rawProducts} pendingCount={draftSet.size} />
 
-      <div className="mt-4 space-y-3">
-        {isLoading && <p className="text-muted-foreground">Loading your products…</p>}
-        {filter === "pending" && filtered.length === 0 && !isLoading && (
-          <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
-            You're all caught up — every product's SEO draft is already live. Nothing to review
-            here.
-          </p>
-        )}
-
-        {filtered.map((p: any) => (
-          <div key={p.id} className="rounded-2xl border border-border bg-card">
-            <div className="flex w-full items-start gap-2 p-4">
-              <input
-                type="checkbox"
-                checked={selected.has(p.id)}
-                onChange={() => toggleSelected(p.id)}
-                onClick={(e) => e.stopPropagation()}
-                className="mt-1.5 accent-sky-500"
-                title="Select for audit export"
-              />
-              <button
-                onClick={() => setExpanded(expanded === p.id ? null : p.id)}
-                className="flex flex-1 items-center justify-between gap-3 text-left"
-              >
-                <div className="flex items-center gap-3">
-                  {expanded === p.id ? (
-                    <ChevronDown className="h-4 w-4" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" />
-                  )}
-                  <div>
-                    <p className="font-display text-base text-foreground">{p.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {p.currency} {(p.price_cents / 100).toFixed(2)} ·{" "}
-                      {p.product_variants?.length ?? 0} variants ·{" "}
-                      <span
-                        className={
-                          p.status === "published"
-                            ? "text-emerald-300"
-                            : p.status === "draft"
-                              ? "text-amber-300"
-                              : "text-muted-foreground"
-                        }
-                      >
-                        {p.status ?? (p.is_active ? "active" : "inactive")}
-                      </span>
-                    </p>
-                    {(() => {
-                      const missingImage = (p.product_images?.length ?? 0) === 0;
-                      const hasDraft = draftSet.has(p.id);
-                      if (!missingImage && !hasDraft) return null;
-                      return (
-                        <p className="mt-0.5 text-[10px] text-amber-300/90">
-                          {missingImage && "⚠ No image (share preview will use site logo). "}
-                          {hasDraft && "• Draft FAQ/pillars pending publish."}
-                        </p>
-                      );
-                    })()}
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setAuditFor({ id: p.id, title: p.title });
-                    }}
-                    className="cursor-pointer rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
-                    title="Audit SEO fields, FAQ, pillars, images"
-                  >
-                    Audit SEO
-                  </span>
-                  {draftSet.has(p.id) && (
-                    <span
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDiffFor({ id: p.id, title: p.title });
-                      }}
-                      className="cursor-pointer rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
-                      title="Review draft vs live before publishing"
+      <div className="mt-4">
+        <StoreAdminSurfaceState
+          surfaceId="admin-store-products"
+          surfaceName="Products"
+          isLoading={isLoading}
+          error={error}
+          isEmpty={rawProducts.length === 0}
+          emptyTitle="No products yet"
+          emptyMessage="Create your first product to start building your store catalog."
+          onRetry={() => refetch()}
+        >
+          {filter === "pending" && filtered.length === 0 ? (
+            <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
+              You're all caught up — every product's SEO draft is already live. Nothing to review
+              here.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {filtered.map((p: any) => (
+                <div key={p.id} className="rounded-2xl border border-border bg-card">
+                  <div className="flex w-full items-start gap-2 p-4">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(p.id)}
+                      onChange={() => toggleSelected(p.id)}
+                      onClick={(e) => e.stopPropagation()}
+                      className="mt-1.5 accent-sky-500"
+                      title="Select for audit export"
+                    />
+                    <button
+                      onClick={() => setExpanded(expanded === p.id ? null : p.id)}
+                      className="flex flex-1 items-center justify-between gap-3 text-left"
                     >
-                      Review & publish
-                    </span>
-                  )}
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setEditing(p);
-                    }}
-                    className="cursor-pointer rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
-                  >
-                    Edit
-                  </span>
-                  <GenerateArticleButton productId={p.id} />
-                  <span
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (confirm(`Delete ${p.title}?`)) remove.mutate(p.id);
-                    }}
-                    className="cursor-pointer rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </span>
+                      <div className="flex items-center gap-3">
+                        {expanded === p.id ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4" />
+                        )}
+                        <div>
+                          <p className="font-display text-base text-foreground">{p.title}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {p.currency} {(p.price_cents / 100).toFixed(2)} ·{" "}
+                            {p.product_variants?.length ?? 0} variants ·{" "}
+                            <span
+                              className={
+                                p.status === "published"
+                                  ? "text-emerald-300"
+                                  : p.status === "draft"
+                                    ? "text-amber-300"
+                                    : "text-muted-foreground"
+                              }
+                            >
+                              {p.status ?? (p.is_active ? "active" : "inactive")}
+                            </span>
+                          </p>
+                          {(() => {
+                            const missingImage = (p.product_images?.length ?? 0) === 0;
+                            const hasDraft = draftSet.has(p.id);
+                            if (!missingImage && !hasDraft) return null;
+                            return (
+                              <p className="mt-0.5 text-[10px] text-amber-300/90">
+                                {missingImage && "⚠ No image (share preview will use site logo). "}
+                                {hasDraft && "• Draft FAQ/pillars pending publish."}
+                              </p>
+                            );
+                          })()}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <span
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setAuditFor({ id: p.id, title: p.title });
+                          }}
+                          className="cursor-pointer rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
+                          title="Audit SEO fields, FAQ, pillars, images"
+                        >
+                          Audit SEO
+                        </span>
+                        {draftSet.has(p.id) && (
+                          <span
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDiffFor({ id: p.id, title: p.title });
+                            }}
+                            className="cursor-pointer rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
+                            title="Review draft vs live before publishing"
+                          >
+                            Review & publish
+                          </span>
+                        )}
+                        <span
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditing(p);
+                          }}
+                          className="cursor-pointer rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
+                        >
+                          Edit
+                        </span>
+                        <GenerateArticleButton productId={p.id} />
+                        <span
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (confirm(`Delete ${p.title}?`)) remove.mutate(p.id);
+                          }}
+                          className="cursor-pointer rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </span>
+                      </div>
+                    </button>
+                  </div>
+                  {expanded === p.id && <ProductDetails product={p} />}
                 </div>
-              </button>
+              ))}
             </div>
-            {expanded === p.id && <ProductDetails product={p} />}
-          </div>
-        ))}
+          )}
+        </StoreAdminSurfaceState>
       </div>
 
       {auditFor && (
