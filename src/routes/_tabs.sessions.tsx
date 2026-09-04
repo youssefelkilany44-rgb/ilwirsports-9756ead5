@@ -150,18 +150,10 @@ function SessionsErrorFallback({ error, reset }: { error: Error; reset: () => vo
   );
 }
 
-const PRIMARY_TABS = [
-  { value: "mine" as const, label: "sessions.tab.mine" },
-  { value: "nearby" as const, label: "sessions.tab.nearby" },
-];
 const MINE_SUBS = [
   { value: "active" as const, label: "sessions.sub.active" },
   { value: "hosting" as const, label: "sessions.sub.hosting" },
   { value: "history" as const, label: "sessions.sub.history" },
-];
-const NEARBY_SUBS = [
-  { value: "nearby" as const, label: "sessions.sub.nearby" },
-  { value: "trending" as const, label: "sessions.sub.trending" },
 ];
 type PrimaryTab = "mine" | "nearby";
 type MineSub = "active" | "hosting" | "history";
@@ -172,19 +164,35 @@ function SessionsPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/sessions" });
   const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = search;
-  // Two-level tab model: primary (mine|nearby), secondary (active|all|nearby|trending)
+  // Unified mode model: nearby | trending | mine
   const primaryTab: PrimaryTab = search.tab === "mine" ? "mine" : "nearby";
   const isMineTab = primaryTab === "mine";
   const subTab: MineSub | NearbySub = isMineTab
     ? ((["active", "hosting", "history"] as const).find((v) => v === search.sub) ?? "active")
-    : ((["nearby", "trending"] as const).find((v) => v === search.sub) ?? "nearby");
-  const setPrimaryTab = (t: PrimaryTab) => {
-    void navigate({
-      search: (prev: any) => ({ ...prev, tab: t === "nearby" ? undefined : t, sub: undefined }),
-      replace: true,
-      resetScroll: false,
-    });
+    : (search.sub === "trending" ? "trending" : "nearby");
+
+  const handleSelectMode = (mode: "nearby" | "trending" | "mine") => {
+    if (mode === "mine") {
+      void navigate({
+        search: (prev: any) => ({ ...prev, tab: "mine", sub: prev.sub ?? "active" }),
+        replace: true,
+        resetScroll: false,
+      });
+    } else if (mode === "trending") {
+      void navigate({
+        search: (prev: any) => ({ ...prev, tab: undefined, sub: "trending" }),
+        replace: true,
+        resetScroll: false,
+      });
+    } else {
+      void navigate({
+        search: (prev: any) => ({ ...prev, tab: undefined, sub: undefined }),
+        replace: true,
+        resetScroll: false,
+      });
+    }
   };
+
   const setSubTab = (t: string) => {
     void navigate({
       search: (prev: any) => ({ ...prev, sub: t }),
@@ -553,6 +561,10 @@ function SessionsPage() {
         })),
     [list],
   );
+  const listIdsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    listIdsRef.current = new Set(list.map((s: any) => s.id));
+  }, [list]);
 
   // List-level realtime: when ANY session_participants row changes for a
   // session in the current visible list, invalidate the joined_count for
@@ -560,8 +572,7 @@ function SessionsPage() {
   // reload. Per-card subscriptions also exist; this catches the case where
   // a card is virtualized out of view but still present in the data set.
   useEffect(() => {
-    if (typeof window === "undefined" || list.length === 0) return;
-    const ids = new Set(list.map((s: any) => s.id));
+    if (typeof window === "undefined") return;
     const ch = supabase
       .channel("sessions-list-participants")
       .on(
@@ -569,7 +580,7 @@ function SessionsPage() {
         { event: "*", schema: "public", table: "session_participants" },
         async (payload: any) => {
           const sid = payload?.new?.session_id ?? payload?.old?.session_id;
-          if (!sid || !ids.has(sid)) return;
+          if (!sid || !listIdsRef.current.has(sid)) return;
           const { count } = await supabase
             .from("session_participants")
             .select("id", { count: "exact", head: true })
@@ -596,14 +607,12 @@ function SessionsPage() {
     return () => {
       safeRemoveChannel(ch);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list.length]);
+  }, [qc]);
 
   // List-level realtime: reflect host lock/unlock (joins_locked) and
   // status changes on every visible card — no manual refresh needed.
   useEffect(() => {
-    if (typeof window === "undefined" || list.length === 0) return;
-    const ids = new Set(list.map((s: any) => s.id));
+    if (typeof window === "undefined") return;
     const ch = supabase
       .channel("sessions-list-updates")
       .on(
@@ -611,7 +620,7 @@ function SessionsPage() {
         { event: "UPDATE", schema: "public", table: "sessions" },
         (payload: any) => {
           const fresh = payload?.new;
-          if (!fresh?.id || !ids.has(fresh.id)) return;
+          if (!fresh?.id || !listIdsRef.current.has(fresh.id)) return;
           const patch = (prev: any) => {
             if (!prev?.pages) return prev;
             return {
@@ -648,8 +657,7 @@ function SessionsPage() {
     return () => {
       safeRemoveChannel(ch);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list.length]);
+  }, [qc]);
 
   // Sentinel-based infinite scroll.
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -674,7 +682,6 @@ function SessionsPage() {
     return () => clearTimeout(t);
   }, [highlight, list.length]);
 
-  const subOptions = isMineTab ? MINE_SUBS : NEARBY_SUBS;
   const mineCounts =
     isMineTab && grouped
       ? {
@@ -698,17 +705,9 @@ function SessionsPage() {
         <h1 className="font-display text-3xl font-bold text-pearl">{t("sessions.title")}</h1>
         <p className="mt-1 text-sm text-mist">{t("sessions.tagline")}</p>
 
-        <PersonalMotivation surface="sessions" className="mt-4" />
-        <MembershipInlineBanner
-          className="mt-4"
-          eyebrow={t("sessions.membership.eyebrow")}
-          title={t("sessions.membership.title")}
-          subtitle={t("sessions.membership.subtitle")}
-        />
-
-        {/* Premium glass search + map button */}
-        <div className="mt-5 flex items-center gap-2.5">
-          <div className="group relative flex flex-1 items-center gap-2.5 rounded-full bg-[var(--surface-glass)] px-4 py-3 backdrop-blur-md hairline-soft transition-shadow duration-300 focus-within:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent),0_0_28px_-6px_color-mix(in_oklab,var(--emerald-glow)_45%,transparent)]">
+        {/* Premium glass search + filter + map buttons */}
+        <div className="mt-3 flex items-center gap-2">
+          <div className="group relative flex flex-1 items-center gap-2.5 rounded-full bg-[var(--surface-glass)] px-4 py-2.5 backdrop-blur-md hairline-soft transition-shadow duration-300 focus-within:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent),0_0_28px_-6px_color-mix(in_oklab,var(--emerald-glow)_45%,transparent)]">
             <Search
               className="h-4 w-4 text-mist transition-colors group-focus-within:text-emerald-glow"
               aria-hidden="true"
@@ -731,6 +730,22 @@ function SessionsPage() {
               </button>
             )}
           </div>
+          <button
+            type="button"
+            onClick={() => setFilterSheetOpen(true)}
+            aria-label={t("sessions.filter.title")}
+            className={cn(
+              "relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-md hairline-soft transition active:scale-[0.94] hover:text-emerald-glow",
+              activeAdvanced > 0 && "text-emerald-glow border border-emerald-glow/50",
+            )}
+          >
+            <FilterIcon className="h-4 w-4" />
+            {activeAdvanced > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-glow text-[9px] font-bold text-onyx">
+                {activeAdvanced}
+              </span>
+            )}
+          </button>
           <Link
             to="/sessions/map"
             search={
@@ -744,18 +759,97 @@ function SessionsPage() {
             aria-label={
               isMineTab ? t("sessions.discoveryMapHosting") : t("sessions.discoveryMap")
             }
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-md hairline-soft transition active:scale-[0.94] hover:text-emerald-glow hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-md hairline-soft transition active:scale-[0.94] hover:text-emerald-glow hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
           >
-            <MapPinned className="h-[18px] w-[18px]" />
+            <MapPinned className="h-4 w-4" />
           </Link>
         </div>
 
-        {/* Single horizontal sport row — All + sport names, snap scroll */}
-        <LayoutGroup id="sessions-sports">
+        {/* S-U05: Single unified filter row at 375px — modes + sports snap-strip */}
+        <LayoutGroup id="sessions-unified-filters">
           <div
-            className="mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [scroll-snap-type:x_mandatory]"
+            className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [scroll-snap-type:x_mandatory]"
+            role="tablist"
             aria-label={t("sessions.filterBySport")}
           >
+            <button
+              role="tab"
+              aria-selected={!isMineTab && subTab === "nearby"}
+              onClick={() => handleSelectMode("nearby")}
+              type="button"
+              className={cn(
+                "relative shrink-0 snap-center min-h-[38px] inline-flex items-center justify-center overflow-hidden rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow",
+                !isMineTab && subTab === "nearby"
+                  ? "text-onyx"
+                  : "text-mist hover:text-pearl bg-card/60 border border-border/40",
+              )}
+            >
+              {!isMineTab && subTab === "nearby" && (
+                <motion.span
+                  layoutId="mode-pill-active"
+                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
+                  aria-hidden
+                />
+              )}
+              <span className="relative">{t("sessions.tab.nearby")}</span>
+            </button>
+
+            <button
+              role="tab"
+              aria-selected={!isMineTab && subTab === "trending"}
+              onClick={() => handleSelectMode("trending")}
+              type="button"
+              className={cn(
+                "relative shrink-0 snap-center min-h-[38px] inline-flex items-center justify-center overflow-hidden rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow",
+                !isMineTab && subTab === "trending"
+                  ? "text-onyx"
+                  : "text-mist hover:text-pearl bg-card/60 border border-border/40",
+              )}
+            >
+              {!isMineTab && subTab === "trending" && (
+                <motion.span
+                  layoutId="mode-pill-active"
+                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
+                  aria-hidden
+                />
+              )}
+              <span className="relative">{t("sessions.sub.trending")}</span>
+            </button>
+
+            <button
+              role="tab"
+              aria-selected={isMineTab}
+              onClick={() => handleSelectMode("mine")}
+              type="button"
+              className={cn(
+                "relative shrink-0 snap-center min-h-[38px] inline-flex items-center justify-center overflow-hidden rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow",
+                isMineTab
+                  ? "text-onyx"
+                  : "text-mist hover:text-pearl bg-card/60 border border-border/40",
+              )}
+            >
+              {isMineTab && (
+                <motion.span
+                  layoutId="mode-pill-active"
+                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                  className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
+                  aria-hidden
+                />
+              )}
+              <span className="relative">
+                {t("sessions.tab.mine")}
+                {typeof mineCounts?.active === "number" && mineCounts.active > 0 && (
+                  <span className={cn("ml-1.5", isMineTab ? "text-onyx/70" : "text-mist")}>
+                    {mineCounts.active}
+                  </span>
+                )}
+              </span>
+            </button>
+
+            <div className="h-4 w-px shrink-0 bg-pearl/20" aria-hidden="true" />
+
             <SportChip
               active={!sportId}
               onClick={() => setSportId(null)}
@@ -772,57 +866,47 @@ function SessionsPage() {
           </div>
         </LayoutGroup>
 
-        {/* Primary segmented: My Sessions vs Nearby Sessions */}
-        <div className="mt-5">
-          <Segmented
-            groupId="sessions-primary"
-            value={primaryTab}
-            onChange={setPrimaryTab}
-            items={PRIMARY_TABS.map((tab) => ({ value: tab.value, label: t(tab.label) }))}
-          />
-        </div>
-
-        {/* Secondary mini pills */}
-        <LayoutGroup id="sessions-sub">
-          <div className="mt-3 flex gap-2" role="tablist" aria-label={t("sessions.subTabAria")}>
-            {subOptions.map((o) => {
-              const active = subTab === o.value;
-              const count = isMineTab && mineCounts ? (mineCounts as any)[o.value] : undefined;
-              return (
-                <button
-                  key={o.value}
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setSubTab(o.value)}
-                  type="button"
-                  className={cn(
-                    "relative shrink-0 min-h-[40px] inline-flex items-center justify-center overflow-hidden rounded-full px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-1 focus-visible:ring-offset-background",
-                    active ? "text-onyx" : "text-mist hover:text-pearl",
-                  )}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="sub-pill"
-                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
-                      aria-hidden
-                    />
-                  )}
-                  <span className="relative">
-                    {t(o.label)}
-                    {typeof count === "number" && count > 0 && (
-                      <span className={cn("ml-1.5", active ? "text-onyx/70" : "text-mist")}>
-                        {count}
-                      </span>
+        {/* Secondary mini pills ONLY when My Sessions is selected */}
+        {isMineTab && (
+          <LayoutGroup id="sessions-sub">
+            <div className="mt-2 flex gap-2" role="tablist" aria-label={t("sessions.subTabAria")}>
+              {MINE_SUBS.map((o) => {
+                const active = subTab === o.value;
+                const count = isMineTab && mineCounts ? (mineCounts as any)[o.value] : undefined;
+                return (
+                  <button
+                    key={o.value}
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSubTab(o.value)}
+                    type="button"
+                    className={cn(
+                      "relative shrink-0 min-h-[36px] inline-flex items-center justify-center overflow-hidden rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow",
+                      active ? "text-onyx" : "text-mist hover:text-pearl bg-card/40 border border-border/30",
                     )}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </LayoutGroup>
-
-        <SessionBadgeLegend className="mt-4" />
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="sub-pill"
+                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                        className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
+                        aria-hidden
+                      />
+                    )}
+                    <span className="relative">
+                      {t(o.label)}
+                      {typeof count === "number" && count > 0 && (
+                        <span className={cn("ml-1.5", active ? "text-onyx/70" : "text-mist")}>
+                          {count}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
+        )}
       </section>
 
       {/* FR-079u — the map/list must state the origin it resolves distances
@@ -909,6 +993,16 @@ function SessionsPage() {
           />
         </motion.div>
       </AnimatePresence>
+
+      {/* Footer information banners moved below the list so Card 1 renders in the first viewport */}
+      <section className="px-5 mt-4 space-y-4">
+        <SessionBadgeLegend />
+        <MembershipInlineBanner
+          eyebrow={t("sessions.membership.eyebrow")}
+          title={t("sessions.membership.title")}
+          subtitle={t("sessions.membership.subtitle")}
+        />
+      </section>
 
       <div id="sessions-filter-sheet">
         <SessionsFilterSheet

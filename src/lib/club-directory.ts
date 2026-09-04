@@ -188,6 +188,16 @@ export function cityFilters(clubs: readonly ClubCardData[], limit = 8): string[]
 }
 
 /**
+ * A community club is a real club formed by members, not a seeded directory hub.
+ * Rejects NULL and 'directory'.
+ */
+export function isCommunityClub(
+  club: { listing_kind?: string | null } | null | undefined,
+): boolean {
+  return ((club?.listing_kind ?? "directory") as string) === "community";
+}
+
+/**
  * A directory hub is a public meeting place, not somebody's club.
  *
  * `listing_kind` is NULL on every row written before migration 20260828140000,
@@ -195,8 +205,10 @@ export function cityFilters(clubs: readonly ClubCardData[], limit = 8): string[]
  * here, exactly as the server-side filter treats it. Getting that backwards
  * would put an OWNER badge back on all 113.
  */
-export function isDirectoryHub(club: Pick<ClubCardData, "listing_kind">): boolean {
-  return (club.listing_kind ?? "directory") === "directory";
+export function isDirectoryHub(
+  club: { listing_kind?: string | null } | null | undefined,
+): boolean {
+  return !isCommunityClub(club);
 }
 
 /**
@@ -240,3 +252,27 @@ export function belongsInMyClubs(membership: {
 }): boolean {
   return !(isDirectoryHub(membership) && membership.role === "owner");
 }
+
+/**
+ * Does this membership qualify as the user's club / home club?
+ *
+ * Unifies the three surfaces:
+ * 1. listMyClubs (clubs.functions.ts)
+ * 2. my-club-brief rail (compete.tsx)
+ * 3. club detail surface (clubs.$clubId.tsx)
+ *
+ * Excludes directory hubs where the user was merely assigned the auto-generated
+ * 'owner' role by trg_clubs_after_insert during directory seeding.
+ */
+export function qualifiesAsMyClub(membership: {
+  role?: string | null;
+  listing_kind?: string | null;
+  club?: { listing_kind?: string | null } | null;
+}): boolean {
+  const listing_kind =
+    membership.club !== undefined
+      ? membership.club?.listing_kind
+      : membership.listing_kind;
+  return belongsInMyClubs({ role: membership.role, listing_kind });
+}
+

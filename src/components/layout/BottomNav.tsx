@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { motion, LayoutGroup } from "framer-motion";
+import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
+import { MoreHorizontal, X as XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { markTabSwitchStart } from "@/lib/perf";
 import { transitions, tap } from "@/lib/motion";
@@ -8,7 +9,12 @@ import { useFeatureFlags, type FeatureKey } from "@/lib/feature-flags";
 import { navLog } from "@/lib/nav-log";
 import { useChatsUnreadTotal } from "@/hooks/use-chats-unread-total";
 import { useCartCount } from "@/hooks/use-cart-count";
-import { MAIN_NAV_ITEMS, type MainNavAccent, type MainNavItem } from "@/lib/main-nav";
+import {
+  PRIMARY_NAV_ITEMS,
+  MORE_NAV_ITEMS,
+  type MainNavAccent,
+  type MainNavItem,
+} from "@/lib/main-nav";
 import { useI18n } from "@/lib/i18n";
 
 function useHydrated(): boolean {
@@ -16,8 +22,6 @@ function useHydrated(): boolean {
   useEffect(() => setH(true), []);
   return h;
 }
-
-const tabs: readonly MainNavItem[] = MAIN_NAV_ITEMS;
 
 const FEATURE_FOR_TAB: Partial<Record<MainNavAccent, FeatureKey>> = {
   home: "home",
@@ -36,6 +40,17 @@ export function BottomNav() {
   const chatsUnread = hydrated ? chatsUnreadRaw : 0;
   const cartCount = hydrated ? cartCountRaw : 0;
   const { t } = useI18n();
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
+
+  // Close more drawer on navigation
+  useEffect(() => {
+    setIsMoreOpen(false);
+  }, [path]);
+
+  // Is any item inside "More" currently active?
+  const isMoreActive = MORE_NAV_ITEMS.some((item) =>
+    item.exact ? path === item.to : path === item.to || path.startsWith(`${item.to}/`),
+  );
 
   return (
     <nav
@@ -46,8 +61,13 @@ export function BottomNav() {
       style={{ contain: "layout paint style" }}
     >
       <LayoutGroup id="bottom-nav">
-        <ul className="mx-auto flex max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl items-stretch justify-between px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
-          {tabs.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
+        <ul
+          data-testid="bottom-nav-list"
+          data-safe-area="env(safe-area-inset-bottom, 0px)"
+          className="mx-auto flex max-w-screen-sm items-stretch justify-around px-2 py-1.5 gap-1 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]"
+          style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.5rem)" }}
+        >
+          {PRIMARY_NAV_ITEMS.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
             const localizedLabel = t(`nav.${accent}`);
             const active = exact ? path === to : path === to || path.startsWith(`${to}/`);
             const fk = FEATURE_FOR_TAB[accent];
@@ -61,11 +81,11 @@ export function BottomNav() {
                   : "coming_soon";
 
             return (
-              <li key={to} className="flex-1" data-tab-accent={accent}>
+              <li key={to} className="flex-1 flex justify-center min-w-0" data-tab-accent={accent}>
                 <Link
                   to={to}
-                  preload={false}
                   onClick={() => {
+                    setIsMoreOpen(false);
                     navLog("tab", `click ${label}`, { to, from: path, disabled });
                     markTabSwitchStart(to);
                   }}
@@ -76,7 +96,7 @@ export function BottomNav() {
                       : (ariaLabel ?? label)
                   }
                   className={cn(
-                    "group relative flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors",
+                    "group relative flex w-full max-w-[64px] min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors",
                     active ? "text-pearl" : "text-mist hover:text-pearl",
                     disabled && "opacity-70",
                   )}
@@ -85,7 +105,7 @@ export function BottomNav() {
                     whileTap={tap}
                     transition={transitions.fast}
                     className={cn(
-                      "relative grid h-10 w-10 place-items-center rounded-2xl transition-colors",
+                      "relative grid h-9 w-9 place-items-center rounded-2xl transition-colors",
                       active ? "text-onyx" : "text-mist group-hover:text-pearl",
                     )}
                   >
@@ -115,16 +135,8 @@ export function BottomNav() {
                         {chatsUnread > 99 ? "99+" : chatsUnread}
                       </span>
                     )}
-                    {accent === "store" && status === "live" && cartCount > 0 && (
-                      <span
-                        aria-label={t("store.cartCount", { count: cartCount })}
-                        className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-gradient-gold px-1 font-mono text-[10px] font-bold tabular-nums text-onyx ring-2 ring-background"
-                      >
-                        {cartCount > 99 ? "99+" : cartCount}
-                      </span>
-                    )}
                   </motion.span>
-                  <span className="relative" dir="auto">
+                  <span className="relative truncate max-w-full text-center" dir="auto">
                     {localizedLabel}
                     {active && (
                       <motion.span
@@ -139,8 +151,144 @@ export function BottomNav() {
               </li>
             );
           })}
+
+          {/* 5th Tab: More affordance */}
+          <li className="flex-1 flex justify-center min-w-0" data-tab-accent="more">
+            <button
+              type="button"
+              onClick={() => setIsMoreOpen((prev) => !prev)}
+              aria-expanded={isMoreOpen}
+              aria-haspopup="dialog"
+              aria-label={t("nav.more") || "More"}
+              className={cn(
+                "group relative flex w-full max-w-[64px] min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors",
+                isMoreActive ? "text-pearl" : "text-mist hover:text-pearl",
+              )}
+            >
+              <motion.span
+                whileTap={tap}
+                transition={transitions.fast}
+                className={cn(
+                  "relative grid h-9 w-9 place-items-center rounded-2xl transition-colors",
+                  isMoreActive ? "text-onyx" : "text-mist group-hover:text-pearl",
+                )}
+              >
+                {isMoreActive && (
+                  <motion.span
+                    layoutId="bottom-nav-active"
+                    transition={transitions.fast}
+                    className="absolute inset-0 rounded-2xl bg-gradient-to-br from-[var(--tab-accent)] to-[var(--tab-accent-glow)]"
+                  />
+                )}
+                <MoreHorizontal
+                  className="relative h-[18px] w-[18px]"
+                  strokeWidth={isMoreActive ? 2.4 : 2}
+                />
+                {cartCount > 0 && (
+                  <span
+                    aria-label={`${cartCount} items in cart`}
+                    className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-gradient-gold px-1 font-mono text-[10px] font-bold tabular-nums text-onyx ring-2 ring-background"
+                  >
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                )}
+              </motion.span>
+              <span className="relative truncate max-w-full text-center" dir="auto">
+                {t("nav.more") || "More"}
+                {isMoreActive && (
+                  <motion.span
+                    layoutId="bottom-nav-underline"
+                    transition={transitions.fast}
+                    className="absolute -bottom-1 left-1/2 h-[2px] w-6 -translate-x-1/2 rounded-full"
+                    style={{ background: "var(--tab-accent)" }}
+                  />
+                )}
+              </span>
+            </button>
+          </li>
         </ul>
       </LayoutGroup>
+
+      {/* More Navigation Sheet */}
+      <AnimatePresence>
+        {isMoreOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsMoreOpen(false)}
+              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+              aria-hidden="true"
+            />
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="More navigation options"
+              initial={{ opacity: 0, y: 30, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 30, scale: 0.98 }}
+              transition={{ type: "spring", damping: 25, stiffness: 320 }}
+              className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-h,68px)+0.75rem)] z-50 mx-auto max-w-sm rounded-3xl border border-border/80 bg-background/95 p-4 shadow-2xl backdrop-blur-xl"
+            >
+              <div className="flex items-center justify-between border-b border-border/40 pb-3">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-mist">
+                  {t("nav.more") || "More"}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsMoreOpen(false)}
+                  aria-label="Close more navigation"
+                  className="grid h-8 w-8 place-items-center rounded-full text-mist hover:bg-white/10 hover:text-pearl"
+                >
+                  <XIcon className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mt-2 grid grid-cols-1 gap-1">
+                {MORE_NAV_ITEMS.map((item) => {
+                  const active = item.exact
+                    ? path === item.to
+                    : path === item.to || path.startsWith(`${item.to}/`);
+                  const localizedLabel = t(`nav.${item.accent}`);
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setIsMoreOpen(false)}
+                      className={cn(
+                        "flex items-center justify-between rounded-2xl px-4 py-3 text-sm font-semibold transition-colors min-h-[44px]",
+                        active
+                          ? "bg-pearl/10 text-pearl font-bold"
+                          : "text-mist hover:bg-white/5 hover:text-pearl",
+                      )}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={cn(
+                            "grid h-8 w-8 place-items-center rounded-xl",
+                            active
+                              ? "bg-gradient-to-br from-[var(--tab-accent)] to-[var(--tab-accent-glow)] text-onyx"
+                              : "bg-white/5 text-mist",
+                          )}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <span>{localizedLabel}</span>
+                      </div>
+                      {item.accent === "store" && cartCount > 0 && (
+                        <span className="grid h-5 min-w-[20px] place-items-center rounded-full bg-gradient-gold px-1.5 font-mono text-xs font-bold text-onyx">
+                          {cartCount}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </nav>
   );
 }

@@ -151,6 +151,7 @@ export const createClub = createServerFn({ method: "POST" })
         logo_url: data.logo_url ?? null,
         banner_url: data.banner_url ?? null,
         owner_id: userId,
+        listing_kind: "community",
       })
       .select("id, slug")
       .single();

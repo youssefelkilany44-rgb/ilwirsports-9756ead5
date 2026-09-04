@@ -1,0 +1,521 @@
+﻿import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+
+export interface ClubChatMessage {
+  id: string;
+  channel_id: string;
+  sender_id: string | null;
+  body: string;
+  deleted_at: string | null;
+  created_at: string;
+  sender?: {
+    id: string;
+    display_name: string | null;
+    avatar_url: string | null;
+  } | null;
+}
+
+export interface ClubChatChannel {
+  id: string;
+  club_id: string;
+  enabled: boolean;
+  retention_days: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ClubMemberMute {
+  club_id: string;
+  user_id: string;
+  muted_until: string;
+}
+
+/**
+ * Pure helper functions for testability and business rules (T-CH11)
+ */
+export function isUserMuted(
+  mute: { muted_until: string } | null | undefined,
+  now: number = Date.now()
+): boolean {
+  if (!mute?.muted_until) return false;
+  const until = new Date(mute.muted_until).getTime();
+  return until > now;
+}
+
+export function filterMessagesForViewer(
+  messages: ClubChatMessage[],
+  options: {
+    viewerId: string;
+    blockedUserIds?: string[];
+    retentionCutoff?: string | number | Date;
+  }
+): ClubChatMessage[] {
+  const blockedSet = new Set(options.blockedUserIds ?? []);
+  const cutoffMs = options.retentionCutoff
+    ? new Date(options.retentionCutoff).getTime()
+    : 0;
+
+  return messages.filter((m) => {
+    // 1. Soft-deleted messages are omitted from normal viewer feeds
+    if (m.deleted_at != null) return false;
+
+    // 2. Blocked senders are omitted
+    if (m.sender_id && blockedSet.has(m.sender_id)) return false;
+
+    // 3. Retention cutoff
+    if (cutoffMs > 0) {
+      const createdMs = new Date(m.created_at).getTime();
+      if (createdMs < cutoffMs) return false;
+    }
+
+    return true;
+  });
+}
+
+export function checkRateLimit(
+  recentTimestamps: number[],
+  now: number = Date.now(),
+  maxAllowed: number = 5,
+  windowMs: number = 10_000
+): { allowed: boolean; remainingMs?: number } {
+  const windowStart = now - windowMs;
+  const inWindow = recentTimestamps.filter((t) => t > windowStart);
+  if (inWindow.length >= maxAllowed) {
+    const oldestInWindow = Math.min(...inWindow);
+    const retryAfter = Math.max(0, oldestInWindow + windowMs - now);
+    return { allowed: false, remainingMs: retryAfter };
+  }
+  return { allowed: true };
+}
+
+// In-memory rate limiting map: key = `${clubId}:${userId}` -> timestamp[]
+const userRateLimits = new Map<string, number[]>();
+
+/**
+ * T-CH03: Get Channel & Message History
+ */
+export const getClubChatMessages = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        cursor: z.string().optional(),
+        limit: z.number().int().min(1).max(100).default(50),
+      })
+      .parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+
+    // Verify caller is active club member or admin
+    const { data: membership } = await (supabaseAdmin as any)
+      .from("club_members")
+      .select("role")
+      .eq("club_id", data.clubId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const { data: club } = await (supabaseAdmin as any)
+      .from("clubs")
+      .select("owner_id")
+      .eq("id", data.clubId)
+      .maybeSingle();
+
+    const isOwner = club?.owner_id === userId;
+    const isMember = !!membership || isOwner;
+
+    if (!isMember) {
+      return {
+        status: "restricted" as const,
+        reason: "restricted" as const,
+        channel: null,
+        messages: [] as ClubChatMessage[],
+        nextCursor: null,
+      };
+    }
+
+    // Get or auto-provision channel for club
+    let { data: channel } = await (supabaseAdmin as any)
+      .from("club_chat_channels")
+      .select("*")
+      .eq("club_id", data.clubId)
+      .maybeSingle();
+
+    if (!channel) {
+      // Auto-provision channel
+      const { data: newChan, error } = await (supabaseAdmin as any)
+        .from("club_chat_channels")
+        .insert({ club_id: data.clubId, enabled: true, retention_days: 90 })
+        .select()
+        .single();
+      if (!error && newChan) channel = newChan;
+    }
+
+    if (!channel || (!channel.enabled && !isOwner && membership?.role !== "admin")) {
+      return {
+        status: "disabled" as const,
+        reason: "unshipped" as const,
+        channel: channel ?? null,
+        messages: [] as ClubChatMessage[],
+        nextCursor: null,
+      };
+    }
+
+    // Fetch user blocks
+    const { data: blocks } = await (supabaseAdmin as any)
+      .from("user_blocks")
+      .select("blocked_id")
+      .eq("blocker_id", userId);
+    const blockedIds: string[] = (blocks ?? []).map((b: any) => b.blocked_id);
+
+    // Retention cutoff
+    const retentionCutoff = new Date(
+      Date.now() - (channel.retention_days ?? 90) * 24 * 60 * 60 * 1000
+    ).toISOString();
+
+    let query = (supabaseAdmin as any)
+      .from("club_chat_messages")
+      .select(
+        `
+        id,
+        channel_id,
+        sender_id,
+        body,
+        deleted_at,
+        created_at,
+        sender:profiles(id, display_name, avatar_url)
+      `
+      )
+      .eq("channel_id", channel.id)
+      .is("deleted_at", null)
+      .gte("created_at", retentionCutoff)
+      .order("created_at", { ascending: false })
+      .limit(data.limit);
+
+    if (data.cursor) {
+      query = query.lt("created_at", data.cursor);
+    }
+
+    const { data: rawMessages, error } = await query;
+    if (error) {
+      console.error("[getClubChatMessages] query error", error);
+      throw new Error("Could not load club chat messages");
+    }
+
+    const filtered = filterMessagesForViewer((rawMessages ?? []) as ClubChatMessage[], {
+      viewerId: userId,
+      blockedUserIds: blockedIds,
+      retentionCutoff,
+    });
+
+    // Check mute status for current user
+    const { data: muteRow } = await (supabaseAdmin as any)
+      .from("club_member_mutes")
+      .select("muted_until")
+      .eq("club_id", data.clubId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const muted = isUserMuted(muteRow);
+
+    const nextCursor =
+      filtered.length >= data.limit
+        ? filtered[filtered.length - 1].created_at
+        : null;
+
+    return {
+      status: "ok" as const,
+      channel: channel as ClubChatChannel,
+      messages: filtered.reverse(), // chronologically ascending for display
+      nextCursor,
+      isMuted: muted,
+      mutedUntil: muteRow?.muted_until ?? null,
+    };
+  });
+
+/**
+ * T-CH04: Send Message with Mute & Rate-Limit Enforcement
+ */
+export const sendClubChatMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        body: z
+          .string()
+          .trim()
+          .min(1, "Message cannot be empty")
+          .max(2000, "Message cannot exceed 2000 characters"),
+      })
+      .parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+
+    // Verify membership
+    const { data: member } = await (supabaseAdmin as any)
+      .from("club_members")
+      .select("role")
+      .eq("club_id", data.clubId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const { data: club } = await (supabaseAdmin as any)
+      .from("clubs")
+      .select("owner_id")
+      .eq("id", data.clubId)
+      .maybeSingle();
+
+    const isMember = !!member || club?.owner_id === userId;
+    if (!isMember) {
+      throw new Error("You must be an active member of this club to participate in chat.");
+    }
+
+    // Verify channel
+    const { data: channel } = await (supabaseAdmin as any)
+      .from("club_chat_channels")
+      .select("id, enabled")
+      .eq("club_id", data.clubId)
+      .maybeSingle();
+
+    if (!channel || !channel.enabled) {
+      throw new Error("Chat is currently disabled for this club.");
+    }
+
+    // Check mute
+    const { data: mute } = await (supabaseAdmin as any)
+      .from("club_member_mutes")
+      .select("muted_until")
+      .eq("club_id", data.clubId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (isUserMuted(mute)) {
+      throw new Error(
+        `You are muted from posting in this club until ${new Date(
+          mute!.muted_until
+        ).toLocaleString()}.`
+      );
+    }
+
+    // Check rate limit: max 5 messages per 10 seconds
+    const key = `${data.clubId}:${userId}`;
+    const now = Date.now();
+    const timestamps = userRateLimits.get(key) ?? [];
+    const limitCheck = checkRateLimit(timestamps, now, 5, 10_000);
+    if (!limitCheck.allowed) {
+      const waitSec = Math.ceil((limitCheck.remainingMs ?? 2000) / 1000);
+      throw new Error(`Rate limit exceeded. Please wait ${waitSec}s before sending another message.`);
+    }
+
+    // Insert message
+    const { data: inserted, error } = await (supabaseAdmin as any)
+      .from("club_chat_messages")
+      .insert({
+        channel_id: channel.id,
+        sender_id: userId,
+        body: data.body,
+      })
+      .select(
+        `
+        id,
+        channel_id,
+        sender_id,
+        body,
+        deleted_at,
+        created_at,
+        sender:profiles(id, display_name, avatar_url)
+      `
+      )
+      .single();
+
+    if (error || !inserted) {
+      console.error("[sendClubChatMessage] insert error", error);
+      throw new Error("Failed to send message");
+    }
+
+    // Record timestamp for rate limiting
+    timestamps.push(now);
+    userRateLimits.set(key, timestamps.filter((t) => t > now - 10_000));
+
+    return {
+      success: true as const,
+      message: inserted as ClubChatMessage,
+    };
+  });
+
+/**
+ * T-CH05: Moderation Mutations (Delete, Mute, Report)
+ */
+export const deleteClubChatMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        messageId: z.string().uuid(),
+        reason: z.string().trim().min(1, "Reason is required"),
+      })
+      .parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+
+    // Check admin authority
+    const { data: club } = await (supabaseAdmin as any)
+      .from("clubs")
+      .select("owner_id")
+      .eq("id", data.clubId)
+      .maybeSingle();
+
+    const { data: membership } = await (supabaseAdmin as any)
+      .from("club_members")
+      .select("role")
+      .eq("club_id", data.clubId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const isAdmin = club?.owner_id === userId || membership?.role === "admin";
+    if (!isAdmin) {
+      throw new Error("Unauthorized: Only club owners and administrators can delete messages.");
+    }
+
+    // Fetch existing message to capture target_id for audit
+    const { data: msg } = await (supabaseAdmin as any)
+      .from("club_chat_messages")
+      .select("sender_id")
+      .eq("id", data.messageId)
+      .maybeSingle();
+
+    // Soft delete
+    const { error: delError } = await (supabaseAdmin as any)
+      .from("club_chat_messages")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", data.messageId);
+
+    if (delError) {
+      throw new Error("Failed to delete message");
+    }
+
+    // Audit log
+    await (supabaseAdmin as any).from("club_chat_moderation_logs").insert({
+      club_id: data.clubId,
+      actor_id: userId,
+      target_id: msg?.sender_id ?? null,
+      action: "delete_message",
+      reason: data.reason,
+    });
+
+    return { success: true as const };
+  });
+
+export const muteClubMember = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        targetUserId: z.string().uuid(),
+        durationMinutes: z.number().int().min(1).max(10080), // up to 7 days
+        reason: z.string().trim().min(1, "Reason is required"),
+      })
+      .parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+
+    // Check admin authority
+    const { data: club } = await (supabaseAdmin as any)
+      .from("clubs")
+      .select("owner_id")
+      .eq("id", data.clubId)
+      .maybeSingle();
+
+    const { data: membership } = await (supabaseAdmin as any)
+      .from("club_members")
+      .select("role")
+      .eq("club_id", data.clubId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const isAdmin = club?.owner_id === userId || membership?.role === "admin";
+    if (!isAdmin) {
+      throw new Error("Unauthorized: Only club owners and administrators can mute members.");
+    }
+
+    const mutedUntil = new Date(
+      Date.now() + data.durationMinutes * 60 * 1000
+    ).toISOString();
+
+    const { error: muteError } = await (supabaseAdmin as any)
+      .from("club_member_mutes")
+      .upsert({
+        club_id: data.clubId,
+        user_id: data.targetUserId,
+        muted_until: mutedUntil,
+      });
+
+    if (muteError) {
+      throw new Error("Failed to mute club member");
+    }
+
+    // Audit log
+    await (supabaseAdmin as any).from("club_chat_moderation_logs").insert({
+      club_id: data.clubId,
+      actor_id: userId,
+      target_id: data.targetUserId,
+      action: "mute_member",
+      reason: data.reason,
+    });
+
+    return { success: true as const, mutedUntil };
+  });
+
+export const reportClubChatMessage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        messageId: z.string().uuid(),
+        reason: z.string().trim().min(1, "Reason is required"),
+      })
+      .parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+
+    // Verify member of club
+    const { data: member } = await (supabaseAdmin as any)
+      .from("club_members")
+      .select("role")
+      .eq("club_id", data.clubId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const { data: club } = await (supabaseAdmin as any)
+      .from("clubs")
+      .select("owner_id")
+      .eq("id", data.clubId)
+      .maybeSingle();
+
+    if (!member && club?.owner_id !== userId) {
+      throw new Error("You must be an active club member to report messages.");
+    }
+
+    const { error } = await (supabaseAdmin as any).from("club_chat_reports").insert({
+      message_id: data.messageId,
+      reporter_id: userId,
+      reason: data.reason,
+    });
+
+    if (error) {
+      throw new Error("Failed to submit message report");
+    }
+
+    return { success: true as const };
+  });

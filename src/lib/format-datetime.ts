@@ -11,29 +11,35 @@
  * invariant.
  */
 
-export const userTimeZone: string =
-  (typeof Intl !== "undefined" && Intl.DateTimeFormat().resolvedOptions().timeZone) || "UTC";
+export const DEFAULT_APP_TIMEZONE = "Asia/Kuala_Lumpur";
 
-const dateFmt = new Intl.DateTimeFormat(undefined, {
+export const userTimeZone: string =
+  (typeof Intl !== "undefined" && Intl.DateTimeFormat().resolvedOptions().timeZone) || DEFAULT_APP_TIMEZONE;
+
+const dateFmt = new Intl.DateTimeFormat("en-MY", {
   weekday: "short",
   day: "numeric",
   month: "short",
+  timeZone: DEFAULT_APP_TIMEZONE,
 });
 
-const dateLongFmt = new Intl.DateTimeFormat(undefined, {
+const dateLongFmt = new Intl.DateTimeFormat("en-MY", {
   weekday: "long",
   month: "short",
   day: "numeric",
+  timeZone: DEFAULT_APP_TIMEZONE,
 });
 
-const timeFmt = new Intl.DateTimeFormat(undefined, {
+const timeFmt = new Intl.DateTimeFormat("en-MY", {
   hour: "numeric",
   minute: "2-digit",
   hour12: true,
+  timeZone: DEFAULT_APP_TIMEZONE,
 });
 
-const tzShortFmt = new Intl.DateTimeFormat(undefined, {
+const tzShortFmt = new Intl.DateTimeFormat("en-MY", {
   timeZoneName: "short",
+  timeZone: DEFAULT_APP_TIMEZONE,
 });
 
 function toDate(iso: string | number | Date | null | undefined): Date | null {
@@ -42,30 +48,59 @@ function toDate(iso: string | number | Date | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function sameLocalDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
+function sameLocalDay(a: Date, b: Date, timeZone: string = DEFAULT_APP_TIMEZONE): boolean {
+  const fmt = new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone,
+  });
+  return fmt.format(a) === fmt.format(b);
 }
 
 /** Short weekday + day + month, e.g. "Mon, 12 May". */
-export function formatDate(iso: string | Date | null | undefined): string {
+export function formatDate(
+  iso: string | Date | null | undefined,
+  timeZone: string = DEFAULT_APP_TIMEZONE,
+): string {
   const d = toDate(iso);
-  return d ? dateFmt.format(d) : "";
+  if (!d) return "";
+  if (timeZone === DEFAULT_APP_TIMEZONE) return dateFmt.format(d);
+  return new Intl.DateTimeFormat("en-MY", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone,
+  }).format(d);
 }
 
 /** Local time, e.g. "6:00 PM" or "18:00" depending on locale. */
-export function formatTime(iso: string | Date | null | undefined): string {
+export function formatTime(
+  iso: string | Date | null | undefined,
+  timeZone: string = DEFAULT_APP_TIMEZONE,
+): string {
   const d = toDate(iso);
-  return d ? timeFmt.format(d) : "";
+  if (!d) return "";
+  if (timeZone === DEFAULT_APP_TIMEZONE) return timeFmt.format(d);
+  return new Intl.DateTimeFormat("en-MY", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone,
+  }).format(d);
 }
 
-/** Local timezone short name, e.g. "GMT+8", "PDT". */
-export function formatTimeZone(iso?: string | Date | null): string {
+/** Local timezone short name, e.g. "GMT+8", "MYT", "PDT". */
+export function formatTimeZone(
+  iso?: string | Date | null,
+  timeZone: string = DEFAULT_APP_TIMEZONE,
+): string {
   const d = toDate(iso) ?? new Date();
-  const parts = tzShortFmt.formatToParts(d);
+  const fmt =
+    timeZone === DEFAULT_APP_TIMEZONE
+      ? tzShortFmt
+      : new Intl.DateTimeFormat("en-MY", { timeZoneName: "short", timeZone });
+  const parts = fmt.formatToParts(d);
   return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
 }
 
@@ -81,20 +116,21 @@ export function formatTimeZone(iso?: string | Date | null): string {
 export function formatSessionRange(
   startIso: string | Date | null | undefined,
   endIso?: string | Date | null,
-  opts: { withTimeZone?: boolean } = {},
+  opts: { withTimeZone?: boolean; timeZone?: string } = {},
 ): string {
   const start = toDate(startIso);
   if (!start) return "";
   const end = toDate(endIso);
-  const tz = opts.withTimeZone === false ? "" : ` ${formatTimeZone(start)}`;
+  const tzStr = opts.timeZone ?? DEFAULT_APP_TIMEZONE;
+  const tz = opts.withTimeZone === false ? "" : ` ${formatTimeZone(start, tzStr)}`;
 
-  if (end && sameLocalDay(start, end)) {
-    return `${dateFmt.format(start)} · ${timeFmt.format(start)} – ${timeFmt.format(end)}${tz}`;
+  if (end && sameLocalDay(start, end, tzStr)) {
+    return `${formatDate(start, tzStr)} · ${formatTime(start, tzStr)} – ${formatTime(end, tzStr)}${tz}`;
   }
   if (end) {
-    return `${dateFmt.format(start)} ${timeFmt.format(start)} → ${dateFmt.format(end)} ${timeFmt.format(end)}${tz}`;
+    return `${formatDate(start, tzStr)} ${formatTime(start, tzStr)} → ${formatDate(end, tzStr)} ${formatTime(end, tzStr)}${tz}`;
   }
-  return `${dateFmt.format(start)} · ${timeFmt.format(start)}${tz}`;
+  return `${formatDate(start, tzStr)} · ${formatTime(start, tzStr)}${tz}`;
 }
 
 /**
@@ -103,18 +139,30 @@ export function formatSessionRange(
 export function formatSessionRangeLong(
   startIso: string | Date | null | undefined,
   endIso?: string | Date | null,
+  opts: { timeZone?: string } = {},
 ): string {
   const start = toDate(startIso);
   if (!start) return "";
   const end = toDate(endIso);
-  const tz = ` ${formatTimeZone(start)}`;
-  if (end && sameLocalDay(start, end)) {
-    return `${dateLongFmt.format(start)} · ${timeFmt.format(start)} – ${timeFmt.format(end)}${tz}`;
+  const tzStr = opts.timeZone ?? DEFAULT_APP_TIMEZONE;
+  const tz = ` ${formatTimeZone(start, tzStr)}`;
+  const dateFmtLong =
+    tzStr === DEFAULT_APP_TIMEZONE
+      ? dateLongFmt
+      : new Intl.DateTimeFormat("en-MY", {
+          weekday: "long",
+          month: "short",
+          day: "numeric",
+          timeZone: tzStr,
+        });
+
+  if (end && sameLocalDay(start, end, tzStr)) {
+    return `${dateFmtLong.format(start)} · ${formatTime(start, tzStr)} – ${formatTime(end, tzStr)}${tz}`;
   }
   if (end) {
-    return `${dateLongFmt.format(start)} ${timeFmt.format(start)} → ${dateLongFmt.format(end)} ${timeFmt.format(end)}${tz}`;
+    return `${dateFmtLong.format(start)} ${formatTime(start, tzStr)} → ${dateFmtLong.format(end)} ${formatTime(end, tzStr)}${tz}`;
   }
-  return `${dateLongFmt.format(start)} · ${timeFmt.format(start)}${tz}`;
+  return `${dateFmtLong.format(start)} · ${formatTime(start, tzStr)}${tz}`;
 }
 
 /** Relative countdown, used for live/upcoming pills. */

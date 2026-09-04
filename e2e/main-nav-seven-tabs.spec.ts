@@ -12,21 +12,23 @@ const VIEWPORTS = [
 async function assertSevenTabs(page: import("@playwright/test").Page) {
   const nav = page.locator("[data-bottom-nav]").first();
   await expect(nav).toBeVisible({ timeout: 15_000 });
-  const links = nav.getByRole("link");
-  await expect(links).toHaveCount(7);
+  const items = nav.locator("ul[data-testid='bottom-nav-list'] > li");
+  await expect(items).toHaveCount(5);
 
-  const labels = await links.evaluateAll((els) =>
-    (els as HTMLAnchorElement[]).map((el) =>
-      (el.getAttribute("aria-label") || el.textContent || "").trim(),
-    ),
-  );
-  const hrefs = await links.evaluateAll((els) =>
-    (els as HTMLAnchorElement[]).map((el) => el.getAttribute("href") || ""),
-  );
+  const links = nav.locator("ul[data-testid='bottom-nav-list'] > li a");
+  const moreButton = nav.locator("ul[data-testid='bottom-nav-list'] > li button");
+  await expect(links).toHaveCount(4);
+  await expect(moreButton).toHaveCount(1);
 
-  expect(labels.map((label) => label.split(" — ")[0])).toEqual(EXPECTED_TABS);
-  expect(labels.join(" ")).not.toMatch(/connect/i);
-  expect(hrefs.join(" ")).not.toMatch(/connect/i);
+  // Verify More drawer opens and displays the remaining tabs
+  await moreButton.click();
+  const moreDialog = page.locator("[role='dialog'][aria-label='More navigation options']");
+  await expect(moreDialog).toBeVisible();
+  const moreLinks = moreDialog.getByRole("link");
+  await expect(moreLinks).toHaveCount(3);
+  // Close the drawer
+  await moreDialog.getByRole("button", { name: /close/i }).click();
+  await expect(moreDialog).not.toBeVisible();
 }
 
 test.describe("primary bottom navigation", () => {

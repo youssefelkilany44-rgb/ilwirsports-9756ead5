@@ -6432,6 +6432,20 @@ const PROFILE_ROWS: Record<string, readonly [string, string, string, string, str
   "club.tier.explore": ["Explore", "Teroka", "استكشاف", "Jelajahi", "Keşfet", "دریافت کریں", "Explorer"],
   "club.tier.organize": ["Organize", "Anjur", "تنظيم", "Kelola", "Düzenle", "منظم کریں", "Organiser"],
   "club.tier.manage": ["Manage", "Urus", "إدارة", "Kelola", "Yönet", "انتظام کریں", "Gérer"],
+  "club.chat.title": ["Club Chat", "Sembang Kelab", "دردشة النادي", "Obrolan Klub", "Kulüp Sohbeti", "کلب چیٹ", "Discussion du club"],
+  "club.chat.placeholder": ["Write a message to the club...", "Tulis mesej kepada kelab...", "اكتب رسالة إلى النادي...", "Tulis pesan ke klub...", "Kulübe bir mesaj yazın...", "کلب کو ایک پیغام لکھیں...", "Écrire un message au club..."],
+  "club.chat.send": ["Send", "Hantar", "إرسال", "Kirim", "Gönder", "بھیجیں", "Envoyer"],
+  "club.chat.disabled": ["Club chat is currently disabled by club administrators.", "Sembang kelab kini dinyahdayakan oleh pentadbir kelab.", "دردشة النادي معطلة حالياً بواسطة مسؤولي النادي.", "Obrolan klub saat ini dinonaktifkan oleh administrator klub.", "Kulüp sohbeti şu anda kulüp yöneticileri tarafından devre dışı bırakılmıştır.", "کلب چیٹ فی الحال کلب کے منتظمین کی طرف سے غیر فعال ہے۔", "La discussion du club est actuellement désactivée par les administrateurs du club."],
+  "club.chat.membersOnly": ["Club chat is reserved for active club members.", "Sembang kelab dikhaskan untuk ahli aktif kelab.", "دردشة النادي مخصصة للأعضاء النشطين في النادي فقط.", "Obrolan klub hanya untuk anggota aktif klub.", "Kulüp sohbeti yalnızca aktif kulüp üyelerine özeldir.", "کلب چیٹ صرف فعال کلب کے ارکان کے لیے مخصوص ہے۔", "La discussion du club est réservée aux membres actifs du club."],
+  "club.chat.mutedNotice": ["You are currently muted until {time}", "Anda kini diredam sehingga {time}", "أنت مكتوم حالياً حتى {time}", "Anda saat ini dibisukan hingga {time}", "Şu anda {time} saatine kadar sessize alındınız", "آپ فی الحال {time} تک خاموش ہیں", "Vous êtes actuellement mis en sourdine jusqu'à {time}"],
+  "club.chat.report": ["Report message", "Lapor mesej", "إبلاغ عن الرسالة", "Laporkan pesan", "Mesajı bildir", "پیغام کی اطلاع دیں", "Signaler le message"],
+  "club.chat.delete": ["Delete message", "Padam mesej", "حذف الرسالة", "Hapus pesan", "Mesajı sil", "پیغام حذف کریں", "Supprimer le message"],
+  "club.chat.mute": ["Mute member", "Redam ahli", "كتم العضو", "Bisukan anggota", "Üyeyi sessize al", "رکن کو خاموش کریں", "Mettre le membre en sourdine"],
+  "club.chat.retentionNotice": ["Messages are automatically retained for 90 days.", "Mesej disimpan secara automatik selama 90 hari.", "يتم الاحتفاظ بالرسائل تلقائياً لمدة 90 يوماً.", "Pesan disimpan secara otomatis selama 90 hari.", "Mesajlar otomatik olarak 90 gün boyunca saklanır.", "پیغامات خود بخود 90 دنوں کے لیے محفوظ کیے جاتے ہیں۔", "Les messages sont automatiquement conservés pendant 90 jours."],
+  "club.chat.empty": ["No messages yet — start the conversation", "Tiada mesej lagi — mulakan perbualan", "لا توجد رسائل بعد — ابدأ المحادثة", "Belum ada pesan — mulai percakapan", "Henüz mesaj yok — sohbeti başlatın", "ابھی تک کوئی پیغام نہیں ہے — بات چیت شروع کریں", "Pas encore de message — lancez la conversation"],
+  "club.chat.failed": ["Couldn't load chat", "Tidak dapat memuatkan sembang", "تعذر تحميل الدردشة", "Tidak dapat memuat obrolan", "Sohbet yüklenemedi", "چیٹ لوڈ نہیں ہو سکی", "Impossible de charger la discussion"],
+  "club.chat.copy": ["Copy text", "Salin teks", "نسخ النص", "Salin teks", "Metni kopyala", "متن کاپی کریں", "Copier le texte"],
+  "club.chat.copied": ["Copied to clipboard", "Disalin ke papan keratan", "تم النسخ إلى الحافظة", "Disalin ke papan klip", "Panoya kopyalandı", "کلپ بورڈ پر کاپی ہو گیا", "Copié dans le presse-papier"],
 };
 
 const PROFILE_MESSAGES: Record<Locale, Dict> = Object.fromEntries(

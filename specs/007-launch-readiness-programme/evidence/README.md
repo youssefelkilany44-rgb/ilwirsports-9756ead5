@@ -23,3 +23,5 @@ Per Constitution Principle 1: **GIT ≠ LIVE**.
 | **T010** | Onboarding funnel telemetry preservation verification | `src/test/onboarding-funnel-events.test.ts` | 2026-09-03 | `ca24b534b` | `proven` |
 | **T011** | Evidence index mapping task ID to evidence, date, SHA | `specs/007-launch-readiness-programme/evidence/README.md` | 2026-09-03 | `ca24b534b` | `proven` |
 | **T012** | Analyze consistency gate script | `specs/007-launch-readiness-programme/analyze.mjs` | 2026-09-03 | `ca24b534b` | `proven` |
+| **T073** | CUJ-1 Arrive and belong journey verification | `specs/007-launch-readiness-programme/evidence/cuj-1-arrive.md` | 2026-09-04 | `c46e0ebbf` | `proven` |
+| **T078** | CUJ-6 Buy (guest & member store purchase) verification | `specs/007-launch-readiness-programme/evidence/cuj-6-buy.md` | 2026-09-04 | `c46e0ebbf` | `proven` |

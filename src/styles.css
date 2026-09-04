@@ -62,7 +62,7 @@
 
   /* Height of the global persistent bottom navigation, including safe-area inset.
      Used by pages with fixed bottom bars/FABs so they sit above the nav. */
-  --bottom-nav-h: calc(68px + env(safe-area-inset-bottom));
+  --bottom-nav-h: calc(68px + env(safe-area-inset-bottom, 0px));
 
   /* Standard offset between sticky action bars / FABs and the bottom nav.
      Keeps every floating element visually separated from the tabs and the
@@ -74,7 +74,7 @@
   --fab-content-gap: clamp(1rem, 4vw, 1.25rem);
   --action-bar-offset: calc(var(--bottom-nav-h) + var(--action-bar-gap));
   --fab-offset: max(
-    calc(env(safe-area-inset-bottom) + var(--fab-gap)),
+    calc(env(safe-area-inset-bottom, 0px) + var(--fab-gap)),
     calc(var(--bottom-nav-h) + var(--fab-gap))
   );
   --fab-clearance: calc(var(--fab-size) + var(--fab-gap) + var(--fab-content-gap));

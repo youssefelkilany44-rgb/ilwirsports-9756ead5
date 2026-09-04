@@ -80,10 +80,31 @@ function readSnapshot(): Snapshot | null {
   if (!s) return null;
   try {
     const raw = s.getItem(SNAPSHOT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Snapshot;
-    if (!parsed?.userId) return null;
-    return parsed;
+    if (raw) {
+      const parsed = JSON.parse(raw) as Snapshot;
+      if (parsed?.userId) return parsed;
+    }
+    // Also inspect Supabase auth token keys in localStorage
+    for (let i = 0; i < s.length; i++) {
+      const k = s.key(i);
+      if (k && k.startsWith("sb-") && k.endsWith("-auth-token")) {
+        const item = s.getItem(k);
+        if (item) {
+          const parsed = JSON.parse(item);
+          const u = parsed?.user ?? parsed?.currentSession?.user;
+          if (u?.id) {
+            return {
+              userId: u.id,
+              email: u.email ?? null,
+              emailConfirmedAt: u.email_confirmed_at ?? null,
+              displayName: (u.user_metadata?.display_name as string | undefined) ?? null,
+              savedAt: Date.now(),
+            };
+          }
+        }
+      }
+    }
+    return null;
   } catch {
     return null;
   }
@@ -168,12 +189,11 @@ function startBoot(): Promise<void> {
       })
       .catch((err) => {
         window.clearTimeout(timer);
-        setState({ session: null, user: null });
-        // P0 (audit 2.1): never let an auth-boot rejection silently lock the
-        // splash. Report so we get a signal, force-ready the UI, then
-        // navigate to /login so the user is never stranded on the splash
-        // when the initial session restore fails (offline, hung refresh,
-        // localStorage parse error, etc.).
+        // Only clear session if no optimistic user exists
+        if (!state.optimisticUser) {
+          setState({ session: null, user: null });
+        }
+        // Report client error to monitoring without interrupting user routing
         void import("@/lib/error-reporter")
           .then(({ reportClientError }) =>
             reportClientError({
@@ -184,46 +204,6 @@ function startBoot(): Promise<void> {
           )
           .catch(() => {});
         finish();
-        try {
-          const path = window.location.pathname;
-          // Don't bounce when already on a public/auth route — that would
-          // cause a flicker loop. /auth/callback handles its own recovery.
-          // Admin sign-in surfaces are public too — bouncing them to the
-          // user-facing /login makes /admin unreachable on cold-boot when
-          // Supabase getSession() times out (BUG 1 root cause).
-          const isPublic =
-            path === "/login" ||
-            path === "/auth" ||
-            path.startsWith("/auth/") ||
-            path === "/reset-password" ||
-            path === "/forgot-password" ||
-            path === "/admin/login" ||
-            path === "/admin/forgot-password" ||
-            path === "/admin/reset-password" ||
-            // /membership/success is the post-checkout landing from HitPay.
-            // The user IS authenticated — Supabase session just hasn't
-            // re-hydrated yet on the return navigation. Bouncing to /login
-            // here makes a paying customer think their payment failed.
-            // The success page handles its own auth-aware confirmation
-            // (bounded polling on confirmMembershipCheckoutReturn).
-            path === "/membership/success";
-          if (!isPublic) {
-            // Admin routes bounce to /admin/login (never /login) so non-staff
-            // recovery flows still reach the correct sign-in surface.
-            const target = path.startsWith("/admin") ? "/admin/login" : "/login";
-            // Preserve the URL we're bouncing FROM so /login can send the
-            // user back after sign-in — never silently to home.
-            const search = window.location.search ?? "";
-            const here = path + search;
-            const url =
-              target === "/login" && here && here !== "/"
-                ? `${target}?redirect=${encodeURIComponent(here)}`
-                : target;
-            window.location.assign(url);
-          }
-        } catch {
-          /* ignore */
-        }
       });
 
     // Keep state in sync with subsequent auth changes.

@@ -28,6 +28,7 @@ import { FivePillarsFooter } from "@/components/competitive/PremiumSurfaceKit";
 import { LeagueSeasonExplainer } from "@/components/compete/LeagueSeasonExplainer";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { leagueTier, leagueFormatShort } from "@/lib/competition-format";
+import { qualifiesAsMyClub } from "@/lib/club-directory";
 import { sportIcon } from "@/lib/sport-icons";
 
 export const Route = createFileRoute("/compete")({
@@ -198,11 +199,14 @@ function CompetePage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("club_members")
-        .select("club:clubs(id, name, logo_url)")
-        .eq("user_id", user!.id)
-        .limit(1)
-        .maybeSingle();
-      return ((data as any)?.club as { id: string; name: string; logo_url: string | null }) ?? null;
+        .select("role, club:clubs(id, name, logo_url, listing_kind)")
+        .eq("user_id", user!.id);
+      const eligible = (data ?? []).find((m: any) =>
+        qualifiesAsMyClub({ role: m.role, club: m.club }),
+      );
+      return (
+        (eligible?.club as { id: string; name: string; logo_url: string | null } | undefined) ?? null
+      );
     },
     staleTime: 60_000,
   });

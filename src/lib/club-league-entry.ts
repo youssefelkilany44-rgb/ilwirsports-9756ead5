@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isCommunityClub } from "@/lib/club-directory";
 
 /**
  * 008 T007 + T021 + T023 — club as hub of named teams.
@@ -81,7 +82,7 @@ async function readSeason(db: ClubEntryDb, seasonId: string) {
 async function readCommunityClub(db: ClubEntryDb, clubId: string) {
   const club = await readOne(db, "clubs", [["id", clubId]]);
   if (!club) throw new Error("Club not found");
-  if ((club.listing_kind ?? "directory") !== "community") {
+  if (!isCommunityClub(club)) {
     throw new Error("You can only enter a community club you lead.");
   }
   return club;
