@@ -587,6 +587,11 @@ export function ClubDetailPage() {
           if (myRequest?.request?.id) withdrawRequest.mutate(myRequest.request.id);
         }}
         onFeeSheetOpen={() => setFeeSheetOpen(true)}
+        onClubUpdated={() => {
+          refetch();
+          qc.invalidateQueries({ queryKey: ["club", clubId] });
+          qc.invalidateQueries({ queryKey: ["my-clubs"] });
+        }}
       />
 
       {/* Declined join request notice */}
