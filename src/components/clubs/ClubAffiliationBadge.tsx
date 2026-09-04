@@ -19,20 +19,24 @@
  * lookup (flex standings embed, the RPC, tournament_teams), so the badge
  * stays render-only and testable without a server.
  */
-export type AffiliationClub = {
+import { isCommunityClub } from "@/lib/club-directory";
+
+export type ClubAffiliation = {
   id: string;
   name: string;
   logo_url: string | null;
   listing_kind?: string | null;
 };
+export type AffiliationClub = ClubAffiliation;
 
 export const INDEPENDENT_LABEL = "Independent";
 
-/** A directory row is not a club anyone represents — only community is. */
+/** A directory row is not a club anyone represents — only "community" is. */
 export function isRepresentableClub(
   club: { listing_kind?: string | null } | null | undefined,
 ): boolean {
-  return ((club?.listing_kind ?? "directory") as string) === "community";
+  // Only listing_kind === "community" is representable, unified via isCommunityClub
+  return isCommunityClub(club);
 }
 
 export function ClubAffiliationBadge({

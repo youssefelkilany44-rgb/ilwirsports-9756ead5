@@ -61,6 +61,11 @@ describe("the club limit counts only real community clubs", () => {
     expect(body).not.toMatch(/from\("clubs"\)\.select\(.*count.*\)\s*\.eq\("owner_id"/);
   });
 
+  it("createClub explicitly sets listing_kind to 'community' on insert", () => {
+    const body = fnBody(clubs, "createClub");
+    expect(body).toContain('listing_kind: "community"');
+  });
+
   it("the new-club page only counts community clubs against the limit", () => {
     expect(newRoute).toContain('.eq("listing_kind", "community")');
   });

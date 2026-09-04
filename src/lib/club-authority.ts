@@ -37,15 +37,15 @@ export type ClubAuthorityInput = {
   membershipReadOk: boolean;
 };
 
+import { isCommunityClub } from "@/lib/club-directory";
+
 /**
  * A directory hub is nobody's club. Historic seeding left `owner_id` set on
  * directory rows, and club-model §1.1 forbids presenting that as a real owner,
  * so the `owner_id` path is gated on the same `listing_kind` test that
  * joinClub, the club-limit count and listRepresentableClubs already apply.
  */
-function isCommunity(club: { listing_kind?: string | null } | null): boolean {
-  return ((club?.listing_kind ?? "directory") as string) === "community";
-}
+const isCommunity = isCommunityClub;
 
 export function clubAuthority(input: ClubAuthorityInput): Authority {
   const { club, viewerId, meRole, clubReadOk, membershipReadOk } = input;

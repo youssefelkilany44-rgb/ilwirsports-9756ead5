@@ -1022,6 +1022,7 @@ export function VenuePickerSheet({
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="bottom"
+          hideDefaultClose
           overlayClassName="z-[120]"
           className={cn(
             "z-[120] p-0 border-emerald-core/30 bg-gradient-onyx",

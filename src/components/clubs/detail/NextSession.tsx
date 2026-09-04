@@ -4,6 +4,7 @@ import { SectionStateView } from "./SectionStateView";
 import type { SectionState, UnavailableReason } from "@/lib/club-sections";
 import { emptyAction } from "@/lib/club-sections";
 import type { Authority } from "@/lib/club-authority";
+import { formatDate, formatTime } from "@/lib/format-datetime";
 
 export interface SessionItem {
   id: string;
@@ -65,13 +66,7 @@ export function NextSession({
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mist">
                   <span className="inline-flex items-center gap-1">
                     <Calendar className="h-3 w-3 text-emerald-glow" />
-                    {new Date(s.start_at).toLocaleString(undefined, {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
+                    {formatDate(s.start_at)} · {formatTime(s.start_at)}
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <MapPin className="h-3 w-3 text-gold/80" />

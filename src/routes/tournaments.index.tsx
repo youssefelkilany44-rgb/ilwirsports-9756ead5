@@ -113,9 +113,9 @@ function TournamentsIndex() {
             params={{ tournamentId: t.id }}
             className="block rounded-2xl border border-border bg-card/60 p-4 hover:border-primary/40 transition"
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="font-semibold">{t.name}</div>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold truncate">{t.name}</div>
                 <div className="text-xs text-muted-foreground mt-0.5">
                   {tournamentFormatLabel(t.format)} · max {t.max_teams}
                 </div>
@@ -131,19 +131,22 @@ function TournamentsIndex() {
                         month: "short",
                         hour: "2-digit",
                         minute: "2-digit",
+                        timeZone: "Asia/Kuala_Lumpur",
                       })
                     : "Date to be announced"}
                 </div>
               </div>
-              <span className="text-[10px] uppercase tracking-wider px-2 py-1 rounded-full border border-border text-muted-foreground">
-                {t.status}
-              </span>
-              <ClubAffiliationBadge
-                clubId={(t as any).club?.id ?? null}
-                clubName={(t as any).club?.name ?? null}
-                logoUrl={(t as any).club?.logo_url ?? null}
-                size="xs"
-              />
+              <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                <span className="text-[10px] uppercase tracking-wider px-2 py-1 rounded-full border border-border text-muted-foreground">
+                  {t.status}
+                </span>
+                <ClubAffiliationBadge
+                  clubId={(t as any).club?.id ?? null}
+                  clubName={(t as any).club?.name ?? null}
+                  logoUrl={(t as any).club?.logo_url ?? null}
+                  size="xs"
+                />
+              </div>
             </div>
           </Link>
         ))}
