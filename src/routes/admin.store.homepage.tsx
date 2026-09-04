@@ -9,6 +9,7 @@ import {
 } from "@/lib/store-admin.functions";
 import { Plus, Trash2, X, Image as ImageIcon, LayoutGrid, Award, Timer, ListOrdered, FileText, ArrowUp, ArrowDown } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/store/homepage")({ component: HomepagePage });
@@ -43,7 +44,7 @@ function HomepagePage() {
   const del = useServerFn(deleteHomepageSection);
   const qc = useQueryClient();
 
-  const { data, isLoading } = useQuery({ queryKey: ["admin-homepage"], queryFn: () => list() });
+  const { data, isLoading, error, refetch } = useQuery({ queryKey: ["admin-homepage"], queryFn: () => list() });
   const [editing, setEditing] = useState<any | null>(null);
 
   const save = useMutation({
@@ -106,71 +107,76 @@ function HomepagePage() {
         </button>
       </div>
 
-      <div className="mt-8 space-y-3">
-        {isLoading && <p className="text-muted-foreground">Loading…</p>}
-        {!isLoading && sections.length === 0 && (
-          <div className="rounded-3xl border border-dashed border-border p-10 text-center">
-            <p className="text-sm text-muted-foreground">
-              Empty canvas. Add a hero banner to get started.
-            </p>
-          </div>
-        )}
-        {sections.map((s: any, i: number) => {
-          const meta = KIND_META[s.kind] ?? KIND_META.rich_text;
-          return (
-            <div
-              key={s.id}
-              className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4"
-            >
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 ring-1 ring-emerald-400/20">
-                <meta.icon className="h-5 w-5 text-emerald-300" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-display text-sm text-foreground">{meta.label}</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ring-1 ${
-                      STATUS_BADGE[s.status] ?? STATUS_BADGE.draft
-                    }`}
-                  >
-                    {s.status}
-                  </span>
+      <div className="mt-8">
+        <StoreAdminSurfaceState
+          surfaceId="admin-store-homepage"
+          surfaceName="Homepage sections"
+          isLoading={isLoading}
+          error={error}
+          isEmpty={sections.length === 0}
+          emptyTitle="Empty canvas"
+          emptyMessage="Add a hero banner, featured grid, or teaser to build your homepage."
+          onRetry={() => refetch()}
+        >
+          <div className="space-y-3">
+            {sections.map((s: any, i: number) => {
+              const meta = KIND_META[s.kind] ?? KIND_META.rich_text;
+              return (
+                <div
+                  key={s.id}
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4"
+                >
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 ring-1 ring-emerald-400/20">
+                    <meta.icon className="h-5 w-5 text-emerald-300" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-display text-sm text-foreground">{meta.label}</span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest ring-1 ${
+                          STATUS_BADGE[s.status] ?? STATUS_BADGE.draft
+                        }`}
+                      >
+                        {s.status}
+                      </span>
+                    </div>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {s.title || meta.hint} · sort {s.sort}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => move.mutate({ ...s, sort: Math.max(0, s.sort - 15) })}
+                      disabled={i === 0}
+                      className="rounded-full p-1.5 text-muted-foreground hover:bg-emerald-500/10 disabled:opacity-30"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => move.mutate({ ...s, sort: s.sort + 15 })}
+                      disabled={i === sections.length - 1}
+                      className="rounded-full p-1.5 text-muted-foreground hover:bg-emerald-500/10 disabled:opacity-30"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => setEditing(s)}
+                      className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => confirm("Delete section?") && remove.mutate(s.id)}
+                      className="rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-                <p className="truncate text-xs text-muted-foreground">
-                  {s.title || meta.hint} · sort {s.sort}
-                </p>
-              </div>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => move.mutate({ ...s, sort: Math.max(0, s.sort - 15) })}
-                  disabled={i === 0}
-                  className="rounded-full p-1.5 text-muted-foreground hover:bg-emerald-500/10 disabled:opacity-30"
-                >
-                  <ArrowUp className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  onClick={() => move.mutate({ ...s, sort: s.sort + 15 })}
-                  disabled={i === sections.length - 1}
-                  className="rounded-full p-1.5 text-muted-foreground hover:bg-emerald-500/10 disabled:opacity-30"
-                >
-                  <ArrowDown className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  onClick={() => setEditing(s)}
-                  className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30"
-                >
-                  Edit
-                </button>
-                <button
-                  onClick={() => confirm("Delete section?") && remove.mutate(s.id)}
-                  className="rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          );
-        })}
+              );
+            })}
+          </div>
+        </StoreAdminSurfaceState>
       </div>
 
       {editing && (

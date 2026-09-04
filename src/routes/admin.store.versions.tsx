@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { getStagingState, rollbackStoreVersion, getVersionDiff } from "@/lib/store-admin.functions";
 import { History, Undo2, CheckCircle2, GitCompare, X } from "lucide-react";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/store/versions")({ component: VersionsPage });
@@ -13,7 +14,7 @@ function VersionsPage() {
   const rollback = useServerFn(rollbackStoreVersion);
   const qc = useQueryClient();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["staging-state"],
     queryFn: () => fetchState(),
   });
@@ -44,66 +45,72 @@ function VersionsPage() {
         </div>
       </div>
 
-      <div className="mt-8 space-y-3">
-        {isLoading && <p className="text-muted-foreground">Loading…</p>}
-        {!isLoading && versions.length === 0 && (
-          <div className="rounded-3xl border border-dashed border-border p-10 text-center">
-            <p className="text-sm text-muted-foreground">
-              No deployments yet. Use the staging bar to deploy your first version.
-            </p>
-          </div>
-        )}
-        {versions.map((v: any, idx: number) => {
-          const active = v.id === activeId;
-          const previous = versions[idx + 1];
-          return (
-            <div
-              key={v.id}
-              className={`flex items-center gap-4 rounded-2xl border bg-card p-4 ${
-                active
-                  ? "border-emerald-400/40 shadow-[0_0_30px_rgba(52,211,153,0.15)]"
-                  : "border-border"
-              }`}
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 ring-1 ring-emerald-400/20">
-                {active ? (
-                  <CheckCircle2 className="h-5 w-5 text-emerald-300" />
-                ) : (
-                  <History className="h-5 w-5 text-emerald-300/60" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-display text-sm text-foreground">{v.label}</span>
-                  {active && (
-                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] uppercase tracking-widest text-muted-foreground ring-1 ring-emerald-400/30">
-                      Live
-                    </span>
+      <div className="mt-8">
+        <StoreAdminSurfaceState
+          surfaceId="admin-store-versions"
+          surfaceName="Store versions"
+          isLoading={isLoading}
+          error={error}
+          isEmpty={versions.length === 0}
+          emptyTitle="No deployments yet"
+          emptyMessage="Use the staging bar to deploy your first version and create an immutable catalog snapshot."
+          emptyIcon={<History className="mx-auto h-8 w-8 text-emerald-300/50" />}
+          onRetry={() => refetch()}
+        >
+          <div className="space-y-3">
+            {versions.map((v: any, idx: number) => {
+              const active = v.id === activeId;
+              const previous = versions[idx + 1];
+              return (
+                <div
+                  key={v.id}
+                  className={`flex items-center gap-4 rounded-2xl border bg-card p-4 ${
+                    active
+                      ? "border-emerald-400/40 shadow-[0_0_30px_rgba(52,211,153,0.15)]"
+                      : "border-border"
+                  }`}
+                >
+                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 ring-1 ring-emerald-400/20">
+                    {active ? (
+                      <CheckCircle2 className="h-5 w-5 text-emerald-300" />
+                    ) : (
+                      <History className="h-5 w-5 text-emerald-300/60" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-display text-sm text-foreground">{v.label}</span>
+                      {active && (
+                        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] uppercase tracking-widest text-muted-foreground ring-1 ring-emerald-400/30">
+                          Live
+                        </span>
+                      )}
+                    </div>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {new Date(v.created_at).toLocaleString()}
+                      {v.notes ? ` · ${v.notes}` : ""}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setDiffOpen({ id: v.id, compareTo: previous?.id })}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:bg-emerald-500/10"
+                  >
+                    <GitCompare className="h-3.5 w-3.5" /> Diff
+                  </button>
+                  {!active && (
+                    <button
+                      onClick={() => confirm(`Rollback to "${v.label}"?`) && rollbackMut.mutate(v.id)}
+                      disabled={rollbackMut.isPending}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-amber-900/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-100 hover:bg-amber-500/20 disabled:opacity-50"
+                    >
+                      <Undo2 className="h-3.5 w-3.5" /> Make active
+                    </button>
                   )}
                 </div>
-                <p className="truncate text-xs text-muted-foreground">
-                  {new Date(v.created_at).toLocaleString()}
-                  {v.notes ? ` · ${v.notes}` : ""}
-                </p>
-              </div>
-              <button
-                onClick={() => setDiffOpen({ id: v.id, compareTo: previous?.id })}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-foreground hover:bg-emerald-500/10"
-              >
-                <GitCompare className="h-3.5 w-3.5" /> Diff
-              </button>
-              {!active && (
-                <button
-                  onClick={() => confirm(`Rollback to "${v.label}"?`) && rollbackMut.mutate(v.id)}
-                  disabled={rollbackMut.isPending}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-amber-900/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-100 hover:bg-amber-500/20 disabled:opacity-50"
-                >
-                  <Undo2 className="h-3.5 w-3.5" /> Make active
-                </button>
-              )}
-            </div>
-          );
-        })}
+              );
+            })}
+          </div>
+        </StoreAdminSurfaceState>
       </div>
 
       {diffOpen && (

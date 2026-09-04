@@ -10,6 +10,7 @@ import { nextOrderAction, canCancelOrder, orderWaitingReason } from "@/lib/order
 import { filterOrders } from "@/lib/order-search";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight, Search } from "lucide-react";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/orders")({ component: OrdersPage });
@@ -70,7 +71,7 @@ function OrdersPage() {
   const [query, setQuery] = useState("");
   const list = useServerFn(listOrders);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-orders", status],
     queryFn: () => list({ data: status === "all" ? {} : { status } }),
   });
@@ -201,190 +202,190 @@ function OrdersPage() {
         </div>
       )}
 
-      <div className="mt-6 space-y-3">
-        {isLoading && <p className="text-muted-foreground">Loading…</p>}
-        {shown.map((o: any) => {
-          const action = nextOrderAction(o.status);
-          return (
-            <div
-              key={o.id}
-              className="rounded-2xl border border-border bg-card p-5 transition-colors hover:border-emerald-500/30"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <a
-                      href={`/admin/orders/${o.id}`}
-                      className="font-display text-sm uppercase tracking-widest text-muted-foreground/80 hover:text-foreground"
-                    >
-                      #{o.id.slice(0, 8)}
-                    </a>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${STATUS_COLORS[o.status] ?? "bg-gray-500/20 text-gray-300 ring-gray-400/30"}`}
-                    >
-                      {o.status}
-                    </span>
-                    <PaymentModeBadge order={o} />
-                    {o.has_refund_drift && (
-                      <span
-                        title={o.refund_drift_message || "Refund drift detected between ledger and payment row"}
-                        className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-purple-200 ring-1 ring-purple-400/40"
-                      >
-                        Refund Drift
-                      </span>
-                    )}
-                    {(() => {
-                      if (o.status === "pending" || o.reservation_expires_at) {
-                        if (o.reservation_released) {
-                          return (
-                            <span
-                              title="Stock hold was released"
-                              className="rounded-full bg-zinc-500/15 px-2 py-0.5 text-[10px] uppercase tracking-wider text-zinc-400 ring-1 ring-zinc-500/20"
-                            >
-                              Hold Released
-                            </span>
-                          );
-                        }
-                        if (o.reservation_expires_at) {
-                          const isExpired = new Date(o.reservation_expires_at).getTime() <= Date.now();
-                          return (
-                            <span
-                              title={`Reservation hold expires: ${new Date(o.reservation_expires_at).toLocaleTimeString()}`}
-                              className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${
-                                isExpired
-                                  ? "bg-rose-500/15 text-rose-300 ring-rose-400/30"
-                                  : "bg-amber-500/15 text-amber-300 ring-amber-400/30"
-                              }`}
-                            >
-                              {isExpired ? "Hold Expired" : "Hold Active"}
-                            </span>
-                          );
-                        }
-                      }
-                      return null;
-                    })()}
-                    {(() => {
-                      // Shopee shows a dispatch deadline, not just a status —
-                      // "where is this order" is not the question an operator has.
-                      const u = fulfilmentUrgency(o);
-                      if (!u.label) return null;
-                      const tone =
-                        u.state === "late"
-                          ? "bg-red-500/20 text-red-100 ring-red-400/40"
-                          : u.state === "due_soon"
-                            ? "bg-amber-500/20 text-amber-100 ring-amber-400/40"
-                            : "bg-emerald-500/10 text-muted-foreground ring-emerald-400/20";
-                      return (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ring-1 ${tone}`}
+      <div className="mt-6">
+        <StoreAdminSurfaceState
+          surfaceId="admin-orders"
+          surfaceName="Orders"
+          isLoading={isLoading}
+          error={error}
+          isEmpty={shown.length === 0}
+          emptyTitle={
+            query.trim()
+              ? `No orders match “${query.trim()}”.`
+              : status === "all"
+                ? "No orders yet."
+                : `No ${status} orders.`
+          }
+          emptyMessage={
+            query.trim()
+              ? "Try a different name, email, city, or order ID."
+              : status === "all"
+                ? "New paid orders land here instantly — you'll also get a push and an email the moment one comes in."
+                : "Nothing in this status right now. Try another filter above."
+          }
+          emptyIcon={<Receipt className="mx-auto h-8 w-8 text-emerald-300/40" />}
+          onRetry={() => refetch()}
+        >
+          <div className="space-y-3">
+            {shown.map((o: any) => {
+              const action = nextOrderAction(o.status);
+              return (
+                <div
+                  key={o.id}
+                  className="rounded-2xl border border-border bg-card p-5 transition-colors hover:border-emerald-500/30"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <a
+                          href={`/admin/orders/${o.id}`}
+                          className="font-display text-sm uppercase tracking-widest text-muted-foreground/80 hover:text-foreground"
                         >
-                          {u.label}
+                          #{o.id.slice(0, 8)}
+                        </a>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${STATUS_COLORS[o.status] ?? "bg-gray-500/20 text-gray-300 ring-gray-400/30"}`}
+                        >
+                          {o.status}
                         </span>
-                      );
-                    })()}
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
-                  </p>
-                  <div className="mt-2 flex items-center gap-2">
-                    <AvatarTier
-                      userId={o.user_id}
-                      avatarUrl={o.customer_avatar_url}
-                      displayName={o.customer_name ?? o.shipping_name ?? "Customer"}
-                      tier={asDisplayTier(o.customer_tier)}
-                      size={28}
-                      noOpen
-                    />
-                    <span className="text-sm text-foreground/80">
-                      {o.shipping_name} · {o.shipping_phone}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {[o.shipping_address, o.shipping_city, o.shipping_postcode, o.shipping_country]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </p>
-                  <ul className="mt-3 space-y-1 text-xs text-foreground/70">
-                    {(o.order_items ?? []).map((it: any) => (
-                      <li key={it.id}>
-                        {it.quantity}× {it.product_title}
-                        {it.variant_label ? ` (${it.variant_label})` : ""} —{" "}
-                        {money(it.unit_price_cents * it.quantity, o.currency)}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="flex flex-col items-end gap-2">
-                  <a
-                    href={`/admin/orders/${o.id}`}
-                    aria-label={`Open order ${o.id.slice(0, 8)}`}
-                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    View <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                  {mailtoLink(o.guest_email, o.id) && (
-                    <a
-                      href={mailtoLink(o.guest_email, o.id) as string}
-                      aria-label={`Email ${o.shipping_name ?? "customer"} about order ${o.id.slice(0, 8)}`}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
-                    >
-                      <Mail className="h-3.5 w-3.5" />
-                    </a>
-                  )}
-                  {action && (
-                    <button
-                      type="button"
-                      disabled={mutation.isPending}
-                      onClick={() => advance(o)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-foreground ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
-                    >
-                      {action.needsTracking ? (
-                        <Truck className="h-3.5 w-3.5" />
-                      ) : (
-                        <ChevronRight className="h-3.5 w-3.5" />
+                        <PaymentModeBadge order={o} />
+                        {o.has_refund_drift && (
+                          <span
+                            title={o.refund_drift_message || "Refund drift detected between ledger and payment row"}
+                            className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-purple-200 ring-1 ring-purple-400/40"
+                          >
+                            Refund Drift
+                          </span>
+                        )}
+                        {(() => {
+                          if (o.status === "pending" || o.reservation_expires_at) {
+                            if (o.reservation_released) {
+                              return (
+                                <span
+                                  title="Hold released"
+                                  className="rounded-full bg-zinc-500/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-zinc-300 ring-1 ring-zinc-400/30"
+                                >
+                                  Hold released
+                                </span>
+                              );
+                            }
+                            if (o.reservation_expires_at) {
+                              const diff = new Date(o.reservation_expires_at).getTime() - Date.now();
+                              const expired = diff <= 0;
+                              const mins = Math.max(0, Math.floor(diff / 60000));
+                              return (
+                                <span
+                                  title={
+                                    expired
+                                      ? "Hold expired — pending release"
+                                      : `Hold active: ${mins}m remaining`
+                                  }
+                                  className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${
+                                    expired
+                                      ? "bg-amber-500/20 text-amber-200 ring-amber-400/40"
+                                      : "bg-emerald-500/20 text-muted-foreground ring-emerald-400/40"
+                                  }`}
+                                >
+                                  {expired ? "Hold expired" : `Hold ${mins}m`}
+                                </span>
+                              );
+                            }
+                          }
+                          return null;
+                        })()}
+                        {(() => {
+                          const u = fulfilmentUrgency(o);
+                          if (!u.badge) return null;
+                          return (
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ring-1 ${u.badge}`}
+                            >
+                              {u.label}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
+                      </p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <AvatarTier
+                          userId={o.user_id}
+                          avatarUrl={o.customer_avatar_url}
+                          displayName={o.customer_name ?? o.shipping_name ?? "Customer"}
+                          tier={asDisplayTier(o.customer_tier)}
+                          size={28}
+                          noOpen
+                        />
+                        <span className="text-sm text-foreground/80">
+                          {o.shipping_name} · {o.shipping_phone}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {[o.shipping_address, o.shipping_city, o.shipping_postcode, o.shipping_country]
+                          .filter(Boolean)
+                          .join(", ")}
+                      </p>
+                      <ul className="mt-3 space-y-1 text-xs text-foreground/70">
+                        {(o.order_items ?? []).map((it: any) => (
+                          <li key={it.id}>
+                            {it.quantity}× {it.product_title}
+                            {it.variant_label ? ` (${it.variant_label})` : ""} —{" "}
+                            {money(it.unit_price_cents * it.quantity, o.currency)}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="flex flex-col items-end gap-2">
+                      <a
+                        href={`/admin/orders/${o.id}`}
+                        aria-label={`Open order ${o.id.slice(0, 8)}`}
+                        className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        View <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                      {mailtoLink(o.guest_email, o.id) && (
+                        <a
+                          href={mailtoLink(o.guest_email, o.id) as string}
+                          aria-label={`Email ${o.shipping_name ?? "customer"} about order ${o.id.slice(0, 8)}`}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/20"
+                        >
+                          <Mail className="h-3.5 w-3.5" /> Email buyer
+                        </a>
                       )}
-                      {action.label}
-                    </button>
-                  )}
-                  {!action && orderWaitingReason(o.status) && (
-                    <p className="max-w-xs text-right text-[11px] leading-snug text-muted-foreground">
-                      {orderWaitingReason(o.status)}
-                    </p>
-                  )}
-                  {canCancelOrder(o.status) && (
-                    <button
-                      type="button"
-                      disabled={mutation.isPending}
-                      onClick={() => cancelOrder(o)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-red-500/10 px-3 py-1.5 text-xs text-red-200 ring-1 ring-red-400/30 hover:bg-red-500/20 disabled:opacity-50"
-                    >
-                      <X className="h-3.5 w-3.5" /> Cancel
-                    </button>
-                  )}
+                      {action && (
+                        <button
+                          onClick={() => advance(o)}
+                          disabled={mutation.isPending}
+                          className="rounded-full bg-emerald-500/20 px-4 py-1.5 text-xs font-semibold text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30 disabled:opacity-50"
+                        >
+                          {mutation.isPending ? "Updating…" : action.label}
+                        </button>
+                      )}
+                      {orderWaitingReason(o.status) && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {orderWaitingReason(o.status)}
+                        </span>
+                      )}
+                      {canCancelOrder(o.status) && (
+                        <button
+                          onClick={() =>
+                            confirm("Cancel this order? Stock hold will be released.") &&
+                            mutation.mutate({ id: o.id, status: "cancelled" })
+                          }
+                          disabled={mutation.isPending}
+                          className="inline-flex items-center gap-1 text-[11px] text-red-300/70 hover:text-red-200 disabled:opacity-50"
+                        >
+                          <X className="h-3.5 w-3.5" /> Cancel
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-          );
-        })}
-        {!isLoading && shown.length === 0 && (
-          <div className="rounded-2xl border border-border bg-card p-8 text-center">
-            <Receipt className="mx-auto h-8 w-8 text-emerald-300/40" />
-            <p className="mt-3 text-foreground">
-              {query.trim()
-                ? `No orders match “${query.trim()}”.`
-                : status === "all"
-                  ? "No orders yet."
-                  : `No ${status} orders.`}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {query.trim()
-                ? "Try a different name, email, city, or order ID."
-                : status === "all"
-                  ? "New paid orders land here instantly — you'll also get a push and an email the moment one comes in."
-                  : "Nothing in this status right now. Try another filter above."}
-            </p>
+              );
+            })}
           </div>
-        )}
+        </StoreAdminSurfaceState>
       </div>
 
       {shipFor && (

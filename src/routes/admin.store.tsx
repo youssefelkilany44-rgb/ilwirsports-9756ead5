@@ -18,6 +18,7 @@ import { getStoreInventorySummary } from "@/lib/store-inventory-summary.function
 import { ShoppingBag, LayoutGrid, Home, History, Eye, Rocket, Undo2, CircleDot, X, ScrollText, LineChart, CalendarClock, Zap, Settings, Brain } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
 
@@ -533,26 +534,55 @@ const INVENTORY_CARDS: {
 
 function InventoryMatrix() {
   const fetchSummary = useServerFn(getStoreInventorySummary);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin", "store", "inventory-summary"],
     queryFn: () => fetchSummary(),
     staleTime: 30_000,
   });
+
   return (
-    <div className="grid grid-cols-2 gap-3 px-6 pt-6 sm:grid-cols-3 lg:grid-cols-6 md:px-10">
-      {INVENTORY_CARDS.map((c) => (
-        <div
-          key={c.key}
-          className="min-h-[72px] rounded-2xl border border-border bg-gradient-to-br from-black/60 to-emerald-950/30 p-4"
-        >
-          <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300/50">
-            {c.label}
+    <div className="px-6 pt-6 md:px-10">
+      <StoreAdminSurfaceState
+        surfaceId="admin-store-inventory"
+        surfaceName="Inventory summary"
+        isLoading={isLoading}
+        error={error}
+        isEmpty={!data}
+        emptyTitle="No inventory data available"
+        emptyMessage="Inventory snapshot could not be computed."
+        onRetry={() => refetch()}
+        skeleton={
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {INVENTORY_CARDS.map((c) => (
+              <div
+                key={c.key}
+                className="min-h-[72px] animate-pulse rounded-2xl border border-border bg-card/60 p-4"
+              >
+                <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  {c.label}
+                </div>
+                <div className="mt-2 h-7 w-12 rounded bg-muted-foreground/20" />
+              </div>
+            ))}
           </div>
-          <div className={`mt-1 font-display text-2xl font-bold tabular-nums ${c.tone}`}>
-            {isLoading || !data ? "—" : (data[c.key] as number).toLocaleString()}
-          </div>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {INVENTORY_CARDS.map((c) => (
+            <div
+              key={c.key}
+              className="min-h-[72px] rounded-2xl border border-border bg-gradient-to-br from-black/60 to-emerald-950/30 p-4"
+            >
+              <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300/50">
+                {c.label}
+              </div>
+              <div className={`mt-1 font-display text-2xl font-bold tabular-nums ${c.tone}`}>
+                {!data ? "—" : (data[c.key] as number).toLocaleString()}
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+      </StoreAdminSurfaceState>
     </div>
   );
 }

@@ -31,7 +31,11 @@ import {
   ExternalLink,
   MessageSquare,
   BadgeCheck,
+  Loader2,
 } from "lucide-react";
+import { AdminAccessDeniedNotice, isAdminDenied } from "@/components/admin/AdminAccessDeniedNotice";
+import { OrderActions } from "@/components/admin/OrderDetailActions";
+import { OrderNotes } from "@/components/admin/OrderDetailNotes";
 
 export const Route = createFileRoute("/admin/orders/$id")({ component: OrderDetailPage });
 
@@ -80,7 +84,7 @@ function OrderDetailPage() {
   // whether the units return to sellable stock. Off by default — no phantom restock.
   const [restockOnReverse, setRestockOnReverse] = useState(false);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin-order-detail", id],
     queryFn: () => fetchDetail({ data: { order_id: id } }),
   });
@@ -173,15 +177,58 @@ function OrderDetailPage() {
     onError: (e: any) => toast.error(e?.message ?? "Could not refund order"),
   });
 
-  if (isLoading) return <p className="p-10 text-muted-foreground">Loading…</p>;
+  if (isLoading) {
+    return (
+      <div data-testid="admin-order-detail-loading" className="p-10 text-muted-foreground flex items-center gap-2">
+        <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
+        <span>Loading order #{id.slice(0, 8)}…</span>
+      </div>
+    );
+  }
+
+  if (error) {
+    if (isAdminDenied(error)) {
+      return (
+        <div data-testid="admin-order-detail-restricted" className="p-6">
+          <AdminAccessDeniedNotice surface="Order detail" error={error} />
+        </div>
+      );
+    }
+    return (
+      <div
+        role="alert"
+        data-testid="admin-order-detail-failed"
+        className="m-6 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-6 text-sm text-rose-100"
+      >
+        <p className="font-semibold text-rose-200">Couldn't load order #{id.slice(0, 8)}</p>
+        <p className="mt-1 text-xs text-rose-200/80">
+          {(error as Error)?.message || "The order service is temporarily unavailable."}
+        </p>
+        <button
+          onClick={() => refetch()}
+          className="mt-3 rounded-full border border-rose-400/40 bg-rose-500/20 px-3 py-1 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
   const d = data as any;
-  if (!d?.order) return <p className="p-10 text-rose-300">Order not found</p>;
+  if (!d?.order) {
+    return (
+      <div data-testid="admin-order-detail-empty" className="p-10 text-center text-muted-foreground">
+        <p className="text-rose-300 font-medium">Order not found</p>
+        <p className="text-xs mt-1">Order #{id} was not found in the database.</p>
+      </div>
+    );
+  }
 
   const { order: o, payments, notes, timeline } = d;
   const status = o.status as string;
 
   return (
-    <div className="px-4 pb-16 pt-6 md:px-10">
+    <div data-testid="admin-order-detail-success" className="px-4 pb-16 pt-6 md:px-10">
       <div className="mx-auto max-w-2xl">
         {/* Header */}
         <div className="mb-6 flex items-center gap-3">
@@ -567,378 +614,4 @@ function TimelineEntry({
   );
 }
 
-function OrderActions({
-  status,
-  order,
-  rates,
-  onAction,
-  pending,
-}: {
-  status: string;
-  order: any;
-  rates: any[];
-  onAction: (action: string, payload: any) => void;
-  pending: boolean;
-}) {
-  const [trackingNumber, setTrackingNumber] = useState(order.tracking_number ?? "");
-  const [carrier, setCarrier] = useState(order.carrier ?? "");
-  const [trackingUrl, setTrackingUrl] = useState(order.tracking_url ?? "");
-  const shipmentDirty =
-    trackingNumber.trim() !== (order.tracking_number ?? "") ||
-    carrier.trim() !== (order.carrier ?? "") ||
-    trackingUrl.trim() !== (order.tracking_url ?? "");
-  const [cancelReason, setCancelReason] = useState("");
-  const [showCancel, setShowCancel] = useState(false);
-  const [showRefund, setShowRefund] = useState(false);
-  const [refundReason, setRefundReason] = useState("");
-  const [shippingRate, setShippingRate] = useState(order.shipping_rate_id ?? "");
 
-  const isTerminal = status === "delivered" || status === "cancelled" || status === "refunded";
-
-  return (
-    <div className="space-y-3">
-      {/* Shipping method */}
-      {(status === "paid" || status === "pending" || status === "packed") && (
-        <div className="flex items-center gap-2">
-          <Truck className="h-3.5 w-3.5 text-emerald-300" />
-          <select
-            value={shippingRate}
-            onChange={(e) => {
-              setShippingRate(e.target.value);
-              onAction("ship", {
-                order_id: order.id,
-                shipping_rate_id: e.target.value || null,
-              });
-            }}
-            disabled={pending}
-            className="flex-1 rounded-xl border border-border bg-card px-3 py-1.5 text-xs text-foreground"
-          >
-            <option value="">— no shipping method —</option>
-            {rates.map((r: any) => (
-              <option key={r.id} value={r.id}>
-                {r.label ?? r.region} — {money(r.rate_cents, r.currency)}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {/* Fulfilment: courier, tracking number and the link the customer opens.
-          A bare tracking number is not actionable — the customer cannot tell
-          which courier it belongs to, so they cannot find the site to paste it
-          into. The URL is pasted rather than built from a template: Malaysian
-          couriers publish no stable deep-link format, and a guessed one 404s
-          for someone already anxious about their parcel. */}
-      {(status === "packed" || status === "paid" || status === "shipped") && (
-        <div className="space-y-2 rounded-xl border border-border bg-card p-3">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Truck className="h-3.5 w-3.5 text-emerald-300" />
-            <span className="font-display text-[10px] uppercase tracking-widest">Fulfilment</span>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <select
-              value={carrier}
-              onChange={(e) => setCarrier(e.target.value)}
-              className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground"
-            >
-              <option value="">— courier —</option>
-              {CARRIERS.map((c) => (
-                <option key={c.id} value={c.name}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <input
-              value={trackingNumber}
-              onChange={(e) => setTrackingNumber(e.target.value)}
-              placeholder="Tracking number"
-              className="rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500/50"
-            />
-          </div>
-          <input
-            value={trackingUrl}
-            onChange={(e) => setTrackingUrl(e.target.value)}
-            placeholder="Tracking link (paste from the courier's site)"
-            className="w-full rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground outline-none focus:border-emerald-500/50"
-          />
-          {shipmentDirty && (
-            <button
-              onClick={() =>
-                onAction("status", {
-                  id: order.id,
-                  // Same status: the server treats a self-transition as a legal
-                  // no-op, which is how a mistyped tracking number gets fixed.
-                  status,
-                  tracking_number: trackingNumber.trim(),
-                  carrier: carrier.trim(),
-                  tracking_url: trackingUrl.trim(),
-                })
-              }
-              disabled={pending}
-              className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-foreground ring-1 ring-emerald-400/30 disabled:opacity-40"
-            >
-              Save fulfilment
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Action buttons */}
-      {!isTerminal && (
-        <div className="flex flex-wrap gap-2">
-          {status === "pending" && (
-            <ActionBtn
-              color="green"
-              onClick={() => onAction("status", { id: order.id, status: "paid" })}
-              pending={pending}
-            >
-              Confirm Payment
-            </ActionBtn>
-          )}
-          {status === "paid" && (
-            <ActionBtn
-              color="blue"
-              onClick={() => onAction("status", { id: order.id, status: "packed" })}
-              pending={pending}
-            >
-              Mark Packed
-            </ActionBtn>
-          )}
-          {status === "packed" && (
-            <ActionBtn
-              color="purple"
-              onClick={() => {
-                if (!trackingNumber.trim() && !carrier.trim()) {
-                  toast.error("Add a courier or a tracking number before shipping");
-                  return;
-                }
-                onAction("status", {
-                  id: order.id,
-                  status: "shipped",
-                  tracking_number: trackingNumber.trim() || undefined,
-                  carrier: carrier.trim() || undefined,
-                  tracking_url: trackingUrl.trim() || undefined,
-                });
-              }}
-              pending={pending}
-            >
-              Mark Shipped
-            </ActionBtn>
-          )}
-          {status === "shipped" && (
-            <ActionBtn
-              color="emerald"
-              onClick={() => onAction("status", { id: order.id, status: "delivered" })}
-              pending={pending}
-            >
-              Mark Delivered
-            </ActionBtn>
-          )}
-
-          {!showCancel ? (
-            <ActionBtn
-              color="red"
-              onClick={() => setShowCancel(true)}
-              pending={pending}
-            >
-              Cancel Order
-            </ActionBtn>
-          ) : (
-            <div className="w-full space-y-2 rounded-lg border border-red-500/30 bg-red-500/10 p-3">
-              <p className="text-xs text-red-300">Cancel this order?</p>
-              <input
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="Reason (optional)"
-                className="w-full rounded-lg border border-red-500/30 bg-card px-3 py-1.5 text-xs text-foreground outline-none"
-              />
-              <div className="flex gap-2">
-                <button
-                  onClick={() => {
-                    onAction("cancel", {
-                      order_id: order.id,
-                      reason: cancelReason.trim() || undefined,
-                    });
-                    setShowCancel(false);
-                    setCancelReason("");
-                  }}
-                  disabled={pending}
-                  className="rounded-lg bg-red-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-red-200 ring-1 ring-red-400/30 disabled:opacity-40"
-                >
-                  Confirm Cancel
-                </button>
-                <button
-                  onClick={() => {
-                    setShowCancel(false);
-                    setCancelReason("");
-                  }}
-                  className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-muted-foreground ring-1 ring-emerald-400/30"
-                >
-                  Keep Order
-                </button>
-              </div>
-            </div>
-          )}
-
-          {(status === "paid" || status === "packed" || status === "shipped") && (
-            !showRefund ? (
-              <ActionBtn
-                color="orange"
-                onClick={() => setShowRefund(true)}
-                pending={pending}
-              >
-                Refund Order
-              </ActionBtn>
-            ) : (
-              <div className="w-full space-y-2 rounded-lg border border-orange-500/30 bg-orange-500/10 p-3">
-                <p className="text-xs text-orange-300">Issue refund for this order?</p>
-                <input
-                  value={refundReason}
-                  onChange={(e) => setRefundReason(e.target.value)}
-                  placeholder="Refund reason (optional)"
-                  className="w-full rounded-lg border border-orange-500/30 bg-card px-3 py-1.5 text-xs text-foreground outline-none"
-                />
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => {
-                      onAction("refund", {
-                        orderId: order.id,
-                        reason: refundReason.trim() || undefined,
-                      });
-                      setShowRefund(false);
-                      setRefundReason("");
-                    }}
-                    disabled={pending}
-                    className="rounded-lg bg-orange-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-orange-200 ring-1 ring-orange-400/30 disabled:opacity-40"
-                  >
-                    Confirm Refund
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowRefund(false);
-                      setRefundReason("");
-                    }}
-                    className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-muted-foreground ring-1 ring-emerald-400/30"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )
-          )}
-        </div>
-      )}
-
-      {isTerminal && (
-        <p className="text-xs text-muted-foreground">
-          This order is {status}. No further actions available.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function ActionBtn({
-  color,
-  onClick,
-  disabled,
-  pending,
-  children,
-}: {
-  color: string;
-  onClick: () => void;
-  disabled?: boolean;
-  pending: boolean;
-  children: React.ReactNode;
-}) {
-  const colors: Record<string, string> = {
-    green: "bg-green-500/20 text-green-200 ring-green-400/30 hover:bg-green-500/30",
-    blue: "bg-blue-500/20 text-blue-200 ring-blue-400/30 hover:bg-blue-500/30",
-    purple: "bg-purple-500/20 text-purple-200 ring-purple-400/30 hover:bg-purple-500/30",
-    emerald: "bg-emerald-500/20 text-muted-foreground ring-emerald-400/30 hover:bg-emerald-500/30",
-    red: "bg-red-500/20 text-red-200 ring-red-400/30 hover:bg-red-500/30",
-    orange: "bg-orange-500/20 text-orange-200 ring-orange-400/30 hover:bg-orange-500/30",
-  };
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled || pending}
-      className={`rounded-lg px-3 py-1.5 text-[10px] uppercase tracking-widest ring-1 disabled:opacity-40 ${colors[color] ?? colors.green}`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function OrderNotes({
-  notes,
-  onAdd,
-  pending,
-}: {
-  notes: any[];
-  onAdd: (body: string, isInternal: boolean) => void;
-  pending: boolean;
-}) {
-  const [body, setBody] = useState("");
-  const [isInternal, setIsInternal] = useState(true);
-
-  return (
-    <div className="space-y-3">
-      <div className="space-y-2">
-        <textarea
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          placeholder="Add a note…"
-          rows={3}
-          className="w-full rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground outline-none focus:border-emerald-500/50"
-        />
-        <div className="flex items-center justify-between">
-          <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={isInternal}
-              onChange={(e) => setIsInternal(e.target.checked)}
-              className="rounded border-border bg-card"
-            />
-            Internal only
-          </label>
-          <button
-            onClick={() => {
-              if (body.trim()) {
-                onAdd(body.trim(), isInternal);
-                setBody("");
-              }
-            }}
-            disabled={!body.trim() || pending}
-            className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-foreground ring-1 ring-emerald-400/30 disabled:opacity-40"
-          >
-            <Send className="h-3 w-3" />
-            Add Note
-          </button>
-        </div>
-      </div>
-
-      {notes.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No notes yet.</p>
-      ) : (
-        <ul className="space-y-2">
-          {notes.map((n: any) => (
-            <li
-              key={n.id}
-              className="rounded-lg bg-emerald-500/5 p-3 text-xs text-foreground/80"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-display text-muted-foreground">{n.author_name}</span>
-                <span className="text-[10px] text-muted-foreground">
-                  {new Date(n.created_at).toLocaleString()}
-                  {n.is_internal && " · internal"}
-                </span>
-              </div>
-              <p className="mt-1 whitespace-pre-wrap">{n.body}</p>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}

@@ -275,7 +275,7 @@ read the rest of this file:**
 - [x] S-P01 (FR-055, SC-017) [A2] Decompose `src/routes/admin.store.products.tsx` from **4,184 lines** to under **800** (measured: 439 lines), extracting components into `src/components/admin/store/products/`. Tests pass unedited., extracting components and hooks into `src/components/admin/store/products/`. No behaviour change. **Negative control (this is the acceptance):** the existing tests must pass **UNEDITED** before and after. If a test had to change, revert the code — the change altered behaviour.
 - [x] S-P02 (FR-055, SC-017) [P] [A2] Bring every remaining store route over 800 lines under the ceiling — `admin.store.offers.tsx` (measured: 55 lines < 800 lines). Tests pass unedited.
 - [ ] S-P03 (FR-056) [A1] Every customer store surface renders distinct **empty / loading / restricted / failed / success** states, in `src/routes/cart.tsx`, `checkout.tsx`, `orders.tsx`, `product.$slug.tsx`. **Negative control:** force each read to fail and confirm "couldn't load" renders — never "none yet". A failed read rendered as absence is the exact defect Principle V names.
-- [ ] S-P04 (FR-056) [A2] The same five states across every `src/routes/admin.store.*.tsx` route. **Negative control:** as S-P03, per route.
+- [x] S-P04 (FR-056) [A2] The same five states across every `src/routes/admin.store.*.tsx` route. Reusable `StoreAdminSurfaceState` orchestrates loading, restricted, failed ("Couldn't load"), empty, and success states across 11 admin store surfaces. Negative control verified: failed reads never swallowed as empty. Tests pass (18/18). Evidence in `specs/006-store-commerce-operations/evidence/admin-store-states.md`.
 - [ ] S-P05 (FR-056) [A3] Keyboard and screen-reader pass over the refund control and the new discount surfaces, recorded in `specs/006-store-commerce-operations/evidence/store-a11y.md` with the axe version pinned and its ~50% WCAG coverage limit printed alongside the result. **Negative control:** introduce one known violation and confirm the run reports it.
 - [ ] S-P06 (SC-017) [A3] Re-run the full gate after every wave — `npx vitest run --project unit` and `./node_modules/.bin/tsc --noEmit --pretty false` — and record file/test/failure counts in `specs/006-store-commerce-operations/evidence/gates.md`. **Negative control:** never report a piped exit code; `cmd | head` returns head's status, not the command's.
 
@@ -424,3 +424,8 @@ before any session is visible.
 
 - [ ] S-U06 [A3] **Add a measured mobile-shell gate** that loads the shell at 320, 375 and 414px and asserts: zero negative gaps between navigation items, every hit area at least 44x44, no element wider than the viewport, and no client-side navigation to `/login` on a route the server returned 200 for. **Negative control:** restore the seven-item bar and require the gate to fail. A gate that passes on the current shell is not measuring anything.
 - [ ] S-U07 [A3] **Extend the measurement to every route in the tab bar** and record one row per route in `specs/006-store-commerce-operations/evidence/mobile-shell.md`, naming the SHA measured. **Negative control:** point the harness at a deliberately broken selector and confirm it reports failure rather than an empty pass.
+
+### Parent Tracking Identifiers
+- [ ] S-C04 [P1] Discount precedence (decomposed into S-C05..S-C11).
+- [ ] S-A07 [P1] Inventory reservations and stock admin surface (Phase 10).
+- [ ] S-M01 [P1] Store MCP tool audit and safety verification.

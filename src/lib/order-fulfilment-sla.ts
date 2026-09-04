@@ -32,6 +32,8 @@ export type FulfilmentUrgency = {
   label: string | null;
   /** Sort weight — higher is more urgent. Drives the queue order. */
   priority: number;
+  /** Visual badge class string for UI rendering; null when not waiting. */
+  badge: string | null;
 };
 
 const NOT_WAITING: FulfilmentUrgency = {
@@ -39,6 +41,7 @@ const NOT_WAITING: FulfilmentUrgency = {
   hoursRemaining: 0,
   label: null,
   priority: 0,
+  badge: null,
 };
 
 function hoursBetween(fromIso: string, now: Date): number | null {
@@ -66,7 +69,7 @@ export function fulfilmentUrgency(
   const since = order.paid_at ?? order.created_at ?? null;
   const elapsed = since ? hoursBetween(since, now) : null;
   if (elapsed === null) {
-    return { state: "on_time", hoursRemaining: slaHours, label: null, priority: 1 };
+    return { state: "on_time", hoursRemaining: slaHours, label: null, priority: 1, badge: null };
   }
 
   const remaining = Math.round(slaHours - elapsed);
@@ -78,6 +81,7 @@ export function fulfilmentUrgency(
       label: lateBy >= 48 ? `${Math.floor(lateBy / 24)}d late` : `${lateBy}h late`,
       // Lateness outranks everything, and more late sorts higher.
       priority: 1000 + lateBy,
+      badge: "bg-rose-500/15 text-rose-200 ring-rose-400/30",
     };
   }
   if (remaining <= DUE_SOON_HOURS) {
@@ -86,6 +90,7 @@ export function fulfilmentUrgency(
       hoursRemaining: remaining,
       label: `Ship within ${remaining}h`,
       priority: 500 + (DUE_SOON_HOURS - remaining),
+      badge: "bg-amber-500/15 text-amber-200 ring-amber-400/30",
     };
   }
   return {
@@ -93,6 +98,7 @@ export function fulfilmentUrgency(
     hoursRemaining: remaining,
     label: `${Math.floor(remaining / 24)}d to ship`,
     priority: 1,
+    badge: "bg-emerald-500/10 text-emerald-300 ring-emerald-400/20",
   };
 }
 
