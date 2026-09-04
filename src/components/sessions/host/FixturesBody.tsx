@@ -25,6 +25,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useMembership } from "@/hooks/use-membership";
+import { useI18n } from "@/lib/i18n";
 import { hasPerk } from "@/lib/membership-perks";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
@@ -45,11 +46,13 @@ type Props = {
 };
 
 export default function FixturesBody({ sessionId, sportSlug }: Props) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const membership = useMembership();
-  const tier = (membership?.tier ?? "free") as any;
-  const canShuffle = hasPerk(tier, "fixtures.balanced");
-  const canAI = hasPerk(tier, "fixtures.ai_balance");
+  const tier = membership.tier ?? "free";
+  const membershipResolved = membership.isResolved && membership.tier !== null;
+  const canShuffle = membershipResolved && hasPerk(tier, "fixtures.balanced");
+  const canAI = membershipResolved && hasPerk(tier, "fixtures.ai_balance");
 
   const snapshotFn = useServerFn(getSessionFixturesSnapshot);
   const generateFn = useServerFn(generateSessionFixtures);
@@ -226,6 +229,13 @@ export default function FixturesBody({ sessionId, sportSlug }: Props) {
           <p className="mt-2 text-sm text-mist">
             Let ILWIR pick balanced teams — or split them yourself. Captains step up. No ego.
           </p>
+          {!membershipResolved && (
+            <p role="status" className="mt-2 text-xs text-mist">
+              {membership.isError
+                ? t("membership.statusBeforeFixtures")
+                : t("membership.statusChecking")}
+            </p>
+          )}
           {/* Joined roster preview — host sees exactly who will be split. */}
           <div className="mt-3 rounded-2xl border border-white/10 bg-black/20 p-3 text-sm text-pearl">
             <p className="font-semibold">

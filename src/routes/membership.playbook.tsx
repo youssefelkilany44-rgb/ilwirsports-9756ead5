@@ -19,6 +19,7 @@ import { APP_ORIGIN } from "@/lib/routes";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { CompletionScene, PremiumButton, type CompletionTone } from "@/components/ui/ilwir";
 import { useMembership } from "@/hooks/use-membership";
+import { useI18n } from "@/lib/i18n";
 import { useAuthReady } from "@/hooks/use-user-id";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -138,8 +139,9 @@ const FINALE: Record<
 };
 
 function PlaybookPage() {
+  const { t: translate } = useI18n();
   const nav = useNavigate();
-  const { tier: liveTier, membershipId } = useMembership();
+  const { tier: liveTier, membershipId, isResolved, isError } = useMembership();
   const storeTier = usePlaybookStore((s) => s.tier);
   const start = usePlaybookStore((s) => s.start);
   const done = usePlaybookStore((s) => s.done);
@@ -166,11 +168,12 @@ function PlaybookPage() {
   const displayName = profile.data?.display_name ?? profile.data?.username ?? "Player";
 
   useEffect(() => {
+    if (isError || !isResolved || !liveTier) return;
     const hasPersisted = sync();
     if (storeTier || hasPersisted) return;
     if (liveTier === "free") return;
     start(liveTier as Exclude<MembershipTier, "free">, membershipId);
-  }, [storeTier, liveTier, start, sync, pathname]);
+  }, [isResolved, isError, storeTier, liveTier, membershipId, start, sync, pathname]);
 
   useEffect(() => {
     sync();
@@ -187,10 +190,9 @@ function PlaybookPage() {
     };
   }, [sync, pathname]);
 
-  const tier = (storeTier ?? (liveTier !== "free" ? liveTier : null)) as Exclude<
-    MembershipTier,
-    "free"
-  > | null;
+  const tier = (
+    isResolved && !isError && liveTier && liveTier !== "free" ? (storeTier ?? liveTier) : null
+  ) as Exclude<MembershipTier, "free"> | null;
 
   const plays = useMemo(() => (tier ? PLAYBOOK[tier] : []), [tier]);
   const progress = playbookProgress(tier, done);
@@ -209,6 +211,20 @@ function PlaybookPage() {
     const t = setTimeout(() => setCelebrateId(null), 1100);
     return () => clearTimeout(t);
   }, [celebrateId]);
+
+  if (isError || !isResolved) {
+    return (
+      <main
+        role="status"
+        className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center"
+      >
+        <h1 className="font-display text-2xl font-black text-pearl">
+          {translate("membership.statusUnavailable")}
+        </h1>
+        <p className="mt-2 text-sm text-mist">{translate("membership.statusBeforePlaybook")}</p>
+      </main>
+    );
+  }
 
   if (!tier) {
     return (

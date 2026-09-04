@@ -12,14 +12,14 @@ import { hasPerk } from "@/lib/membership-perks";
 import { usePlaybookStore } from "@/lib/playbook-store";
 
 export function EarlyAccessGreeting() {
-  const { tier, isReady } = useMembership();
+  const { tier, isResolved, isError } = useMembership();
   const celebrated = usePlaybookStore((s) => s.drops_celebrated);
   const setCelebrated = usePlaybookStore((s) => s.setDropsCelebrated);
   const markPlay = usePlaybookStore((s) => s.mark);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (!isReady) return;
+    if (isError || !isResolved || !tier) return;
     if (celebrated) return;
     const flag = window.sessionStorage.getItem("ilwir.drops.celebrate");
     if (flag !== "1") return;
@@ -35,7 +35,7 @@ export function EarlyAccessGreeting() {
       icon: <Unlock className="h-4 w-4 text-gold" />,
       duration: 4500,
     });
-  }, [isReady, tier, celebrated, setCelebrated, markPlay]);
+  }, [isResolved, isError, tier, celebrated, setCelebrated, markPlay]);
 
   return null;
 }

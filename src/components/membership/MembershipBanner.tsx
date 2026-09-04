@@ -6,7 +6,7 @@
  * - active + period_end within 3d (and auto-renew on) → soft "Renews in N days · {price}"
  * - first activation: one-shot toast (reduced-motion gated via prefers-reduced-motion).
  *
- * Mounted once in __root.tsx. Fail-OPEN: renders null on any error.
+ * Mounted once in __root.tsx. A failed membership read renders no paid claim.
  */
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +17,7 @@ import { useAuthReady } from "@/hooks/use-user-id";
 import { getMyMembershipDetail } from "@/lib/membership-admin.functions";
 import { startMembershipCheckout } from "@/lib/membership-billing.functions";
 import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
+import { useMembership } from "@/hooks/use-membership";
 
 const SEEN_KEY = "ilwir.mem.activation.seen.v1";
 
@@ -28,6 +29,7 @@ function daysUntil(iso: string | null): number | null {
 
 export function MembershipBanner() {
   const { user, isReady } = useAuthReady();
+  const membership = useMembership();
   const fetchFn = useServerFn(getMyMembershipDetail);
   const checkoutFn = useServerFn(startMembershipCheckout);
   const navigate = useNavigate();
@@ -48,7 +50,7 @@ export function MembershipBanner() {
 
   // One-shot celebration on first time we see active row
   useEffect(() => {
-    if (!data || data.status !== "active" || !data.tier) return;
+    if (!data || !membership.isResolved || !membership.tier || data.status !== "active") return;
     try {
       const seenRaw = localStorage.getItem(SEEN_KEY);
       const seen: Record<string, string> = seenRaw ? JSON.parse(seenRaw) : {};
@@ -57,7 +59,7 @@ export function MembershipBanner() {
       seen[key] = new Date().toISOString();
       localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
       const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-      toast.success(`Welcome to ${TIER_LABEL[data.tier as MembershipTier]} 🎉`, {
+      toast.success(`Welcome to ${TIER_LABEL[membership.tier as MembershipTier]} 🎉`, {
         description: reduced
           ? "Your membership is active."
           : "Your features are unlocked across the app.",
@@ -66,12 +68,12 @@ export function MembershipBanner() {
     } catch {
       /* fail silently */
     }
-  }, [data]);
+  }, [data, membership.isResolved, membership.tier]);
 
   const banner = useMemo(() => {
-    if (!data) return null;
-    const tier = data.tier as MembershipTier | undefined;
-    if (!tier || tier === "free") return null;
+    if (!data || !membership.isResolved || !membership.tier) return null;
+    const tier = membership.tier;
+    if (tier === "free") return null;
     const label = TIER_LABEL[tier];
 
     if (data.status === "past_due") {
@@ -97,7 +99,7 @@ export function MembershipBanner() {
       };
     }
     return null;
-  }, [data]);
+  }, [data, membership.isResolved, membership.tier]);
 
   if (!banner) return null;
 
@@ -110,11 +112,11 @@ export function MembershipBanner() {
 
   const onCta = async () => {
     if (!banner.cta) return;
-    if (banner.kind === "past_due" && data?.tier && data.tier !== "free") {
+    if (banner.kind === "past_due" && membership.tier && membership.tier !== "free") {
       setBusy(true);
       try {
         const r = await checkoutFn({
-          data: { tier: data.tier as "plus" | "pro" | "elite", cycle: "monthly" },
+          data: { tier: membership.tier as "plus" | "pro" | "elite", cycle: "monthly" },
         });
         if (!r?.url) throw new Error("Checkout couldn't start — please try again");
         window.location.href = r.url;

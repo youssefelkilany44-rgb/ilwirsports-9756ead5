@@ -9,7 +9,7 @@ type RewardUnlockStore = {
       rows: RewardUnlockRow[],
       options: { onConflict: string; ignoreDuplicates: boolean },
     ) => {
-      select: (columns?: string) => Promise<{
+      select: (columns?: string) => PromiseLike<{
         data: InsertedReward[] | null;
         error: { message: string } | null;
       }>;

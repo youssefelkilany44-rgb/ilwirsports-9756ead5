@@ -38,6 +38,7 @@ import {
   type ReminderWindow,
 } from "@/lib/reminder-copy";
 import { getVenuePrayerContext } from "@/lib/rsvp.functions";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 // Windows that also trigger a transactional email (premium operational cadence).
 const EMAIL_TEMPLATE_BY_WINDOW: Partial<Record<ReminderWindow, string>> = {
@@ -517,10 +518,9 @@ async function runAiConfirmCallsPass(
     if (!hostId) continue;
 
     // Pro+ OR active trial on THIS session.
-    const { data: tierData } = await supabaseAdmin.rpc("get_active_membership_tier", {
-      _user_id: hostId,
-    });
-    const tier = ((tierData as any) ?? "free") as any;
+    const tierResult = await resolveActiveMembershipTier(supabaseAdmin as any, hostId);
+    if (!tierResult.ok) continue;
+    const tier = tierResult.tier;
     let allowed = hasPerk(tier, "calls.aiConfirm");
     if (!allowed) {
       const { data: prof } = await supabaseAdmin

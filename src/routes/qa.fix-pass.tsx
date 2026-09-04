@@ -34,7 +34,7 @@ const ITEMS: Item[] = [
       "Open any /u/<handle> for a Pro or Elite user.",
       "EliteIdentityCard ring should match the user's tier (Pro = cyan/fuchsia, Elite = emerald/gold).",
       "Tier label under the avatar must NOT say FREE for a paying user.",
-      "Reads profile.display_tier (server-side), not the FIFO cache.",
+      "Self view resolves membership through the canonical membership hook; other profiles use the public display projection.",
     ],
   },
   {

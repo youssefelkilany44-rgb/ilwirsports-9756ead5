@@ -5,6 +5,7 @@
  *   Elite      →  5% (500 bps)
  */
 import type { MembershipTier } from "@/lib/membership-perks";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 export const DEFAULT_COMMISSION_BPS = 1000;
 
@@ -26,15 +27,13 @@ export async function resolveCommissionBpsForOrganizer(
   supabase: any,
   userId: string,
 ): Promise<number> {
-  try {
-    const { data } = await supabase.rpc("get_active_membership_tier", {
-      _user_id: userId,
-    });
-    const tier = (data as MembershipTier | null) ?? "free";
-    return bpsForTier(tier);
-  } catch {
-    return DEFAULT_COMMISSION_BPS;
+  const result = await resolveActiveMembershipTier(supabase, userId);
+  if (!result.ok) {
+    throw new Error(
+      `MEMBERSHIP_RESOLUTION_FAILED: commission rate refused until membership is verified (${result.reason})`,
+    );
   }
+  return bpsForTier(result.tier);
 }
 
 export function formatCommissionPct(bps: number | null | undefined): string {

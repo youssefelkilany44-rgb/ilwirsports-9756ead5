@@ -6,9 +6,9 @@
  * mutated only via the admin/console paths and the (future) HitPay webhook —
  * never directly from client UI.
  *
- * Fail-OPEN: any error returns `{ tier: "free", ok: false }` so the app never
- * crashes if the row/RPC is missing. Gated WRITES must server-side re-check
- * via `requireTier(perk)` (see below) — fail-CLOSED on writes.
+ * A failed or unauthenticated read returns `{ tier: null, ok: false }`. The UI
+ * must not turn an unavailable membership read into a confirmed Free label.
+ * Gated WRITES still server-side re-check via `requireTier(perk)` (see below).
  */
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
@@ -17,30 +17,39 @@ import type { Database } from "@/integrations/supabase/types";
 import type { MembershipTier, PerkKey } from "@/lib/membership-perks";
 import { hasPerk, requiredTierFor } from "@/lib/membership-perks";
 
-const FREE_MEMBERSHIP = {
-  tier: "free" as MembershipTier,
+const MEMBERSHIP_UNAVAILABLE = {
+  tier: null as MembershipTier | null,
   membership_id: null as string | null,
   period_start: null as string | null,
   ok: false as const,
+  reason: "Membership status unavailable",
 };
 
 const MEMBERSHIP_TIERS = new Set<MembershipTier>(["free", "plus", "pro", "elite"]);
 
-function normalizeTier(tier: unknown): MembershipTier {
+function normalizeTier(tier: unknown): MembershipTier | null {
+  // A null RPC value is the documented legitimate Free result. Any other
+  // unknown payload is an unavailable/invalid membership read, not Free.
+  if (tier === null) return "free";
   return typeof tier === "string" && MEMBERSHIP_TIERS.has(tier as MembershipTier)
     ? (tier as MembershipTier)
-    : "free";
+    : null;
 }
 
 export type MembershipTierResult =
   | { ok: true; tier: MembershipTier }
   | { ok: false; reason: string };
 
+type MembershipRpcClient = {
+  // Supabase's typed rpc method returns a thenable builder and restricts the
+  // function-name generic. Keep this boundary structural so the resolver can
+  // be used by both typed clients and small test doubles.
+  rpc: (...args: any[]) => PromiseLike<{ data: unknown; error: unknown }>;
+};
+
 /** Resolve the caller's effective tier from the database, failing closed. */
 export async function resolveActiveMembershipTier(
-  supabase: {
-    rpc: (name: string, args: Record<string, string>) => Promise<{ data: unknown; error: unknown }>;
-  },
+  supabase: MembershipRpcClient,
   userId: string,
 ): Promise<MembershipTierResult> {
   try {
@@ -54,7 +63,8 @@ export async function resolveActiveMembershipTier(
           : "Database RPC error resolving membership tier";
       return { ok: false, reason };
     }
-    return { ok: true, tier: normalizeTier(data) };
+    const tier = normalizeTier(data);
+    return tier ? { ok: true, tier } : { ok: false, reason: "Invalid membership tier response" };
   } catch (err: any) {
     const reason = err?.message ? String(err.message) : "Failed to resolve membership tier";
     return { ok: false, reason };
@@ -65,12 +75,12 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
   try {
     const SUPABASE_URL = process.env.SUPABASE_URL;
     const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
-    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return FREE_MEMBERSHIP;
+    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) return MEMBERSHIP_UNAVAILABLE;
 
     const authHeader = getRequestHeader("authorization");
-    if (!authHeader?.startsWith("Bearer ")) return FREE_MEMBERSHIP;
+    if (!authHeader?.startsWith("Bearer ")) return MEMBERSHIP_UNAVAILABLE;
     const token = authHeader.replace("Bearer ", "").trim();
-    if (!token) return FREE_MEMBERSHIP;
+    if (!token) return MEMBERSHIP_UNAVAILABLE;
 
     const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       global: { headers: { Authorization: `Bearer ${token}` } },
@@ -79,13 +89,14 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
 
     const { data: claimsData, error: claimsErr } = await supabase.auth.getClaims(token);
     const userId = claimsData?.claims?.sub;
-    if (claimsErr || !userId) return FREE_MEMBERSHIP;
+    if (claimsErr || !userId) return MEMBERSHIP_UNAVAILABLE;
 
     const { data: tierData, error: tierErr } = await supabase.rpc("get_active_membership_tier", {
       _user_id: userId,
     });
     if (tierErr) throw tierErr;
     const tier = normalizeTier(tierData);
+    if (!tier) return MEMBERSHIP_UNAVAILABLE;
     // Also resolve which row that effective tier comes from so the
     // Playbook can key its progress to a specific membership cycle.
     let membership_id: string | null = null;
@@ -105,10 +116,10 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
     }
     return { tier, membership_id, period_start, ok: true as const };
   } catch (error) {
-    console.warn("[membership] getMyMembership fell back to free tier", {
+    console.warn("[membership] getMyMembership could not resolve membership", {
       message: error instanceof Error ? error.message : String(error),
     });
-    return FREE_MEMBERSHIP;
+    return MEMBERSHIP_UNAVAILABLE;
   }
 });
 
@@ -121,7 +132,9 @@ export async function requireTier(context: any, perk: PerkKey): Promise<void> {
   const { supabase, userId } = context;
   const res = await resolveActiveMembershipTier(supabase, userId);
   if (!res.ok) {
-    throw new Error(`Membership resolution failed (${res.reason}): cannot verify access to ${perk}`);
+    throw new Error(
+      `Membership resolution failed (${res.reason}): cannot verify access to ${perk}`,
+    );
   }
   if (!hasPerk(res.tier, perk)) {
     throw new Error(`Upgrade required: ${perk} needs ${requiredTierFor(perk)}+`);

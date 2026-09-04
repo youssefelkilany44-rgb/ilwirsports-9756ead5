@@ -6,6 +6,7 @@ import { belongsInMyClubs } from "@/lib/club-directory";
 import { clubAuthority } from "@/lib/club-authority";
 import { sectionState, sectionReason } from "@/lib/club-sections";
 import { isMissingRelation } from "@/lib/supabase-errors";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 /**
  * Unauthenticated public preview for a club. Returns name, description, logo
@@ -113,10 +114,13 @@ export const createClub = createServerFn({ method: "POST" })
     // ── Tier limit (fail-CLOSED, authoritative). ────────────────────────
     // free → max 1, pro (clubs.three) → max 3, elite (clubs.unlimited) → ∞.
     const { hasPerk } = await import("@/lib/membership-perks");
-    const { data: tierData } = await supabase.rpc("get_active_membership_tier", {
-      _user_id: userId,
-    });
-    const tier = (tierData as "free" | "plus" | "pro" | "elite" | null) ?? "free";
+    const tierResult = await resolveActiveMembershipTier(supabase as any, userId);
+    if (!tierResult.ok) {
+      throw new Error(
+        `MEMBERSHIP_RESOLUTION_FAILED: club limit refused until membership is verified (${tierResult.reason})`,
+      );
+    }
+    const tier = tierResult.tier;
     // Only clubs you actually RUN count against the limit. The ~113 public
     // directory hubs carry an owner_id too — whoever seeded them — and counting
     // those locked that account out of creating a single real club forever.
@@ -417,9 +421,7 @@ export const listMyClubs = createServerFn({ method: "GET" })
     // is a seed hub.
     const rows = (mems ?? [])
       .filter((m) => m.club)
-      .filter((m) =>
-        belongsInMyClubs({ role: m.role, listing_kind: (m.club as any).listing_kind }),
-      )
+      .filter((m) => belongsInMyClubs({ role: m.role, listing_kind: (m.club as any).listing_kind }))
       .map((m) => ({ ...(m.club as object), role: m.role })) as any[];
     return attachNextSession(supabase, await attachDivisions(supabase, rows));
   });
@@ -489,9 +491,7 @@ export const listClubs = createServerFn({ method: "GET" })
     // If the directory ever grows past this cap, the answer is paging, not a
     // bigger number: raising it again would hide the problem for another year.
     const limit = kind === "directory" ? 200 : 60;
-    const { data: rows, error } = await q
-      .order("member_count", { ascending: false })
-      .limit(limit);
+    const { data: rows, error } = await q.order("member_count", { ascending: false }).limit(limit);
     if (error) {
       // Before the migration lands, `listing_kind` does not exist and the whole
       // query is rejected (42703). Fall back to an unfiltered browse rather
@@ -507,7 +507,10 @@ export const listClubs = createServerFn({ method: "GET" })
           .eq("suspended", false)
           .order("member_count", { ascending: false })
           .limit(60);
-        return attachNextSession(supabase, await attachDivisions(supabase, (fallback ?? []) as any[]));
+        return attachNextSession(
+          supabase,
+          await attachDivisions(supabase, (fallback ?? []) as any[]),
+        );
       }
       throw new Error(error.message);
     }
@@ -653,9 +656,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
               ? {
                   id: season.id,
                   name: season.name,
-                  league: season.league
-                    ? { id: season.league.id, name: season.league.name }
-                    : null,
+                  league: season.league ? { id: season.league.id, name: season.league.name } : null,
                 }
               : null,
           };
@@ -941,10 +942,13 @@ export const transferClubOwnership = createServerFn({ method: "POST" })
     const { supabase } = context;
     // `as never`: the RPC lands in generated types only after migration
     // 20260822020000 is applied (mirrors create_session_with_host_participant).
-    const { error } = await supabase.rpc("transfer_club_ownership" as never, {
-      _club_id: data.clubId,
-      _new_owner: data.newOwnerId,
-    } as never);
+    const { error } = await supabase.rpc(
+      "transfer_club_ownership" as never,
+      {
+        _club_id: data.clubId,
+        _new_owner: data.newOwnerId,
+      } as never,
+    );
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -1002,9 +1006,13 @@ async function assertClubAdmin(supabase: any, clubId: string, userId: string) {
   }
 }
 
-const httpUrl = z.string().trim().url().refine((u) => /^https?:\/\//i.test(u), {
-  message: "Must be an http(s) URL",
-});
+const httpUrl = z
+  .string()
+  .trim()
+  .url()
+  .refine((u) => /^https?:\/\//i.test(u), {
+    message: "Must be an http(s) URL",
+  });
 
 const SOCIAL_PLATFORMS = [
   "instagram",

@@ -4,12 +4,12 @@
  * viewers (free viewers see a teaser + upgrade nudge). Read-only client
  * queries; no server fn (data is non-sensitive per RLS).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Lock, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { currentUserId } from "@/lib/current-user";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useMembership } from "@/hooks/use-membership";
 
 type FlexPlayerRow = {
   id: string;
@@ -21,26 +21,7 @@ type FlexPlayerRow = {
 };
 
 export function FlexProfileSection({ userId }: { userId: string }) {
-  const [viewerTier, setViewerTier] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const uid = await currentUserId();
-      if (!uid) {
-        if (!cancelled) setViewerTier("free");
-        return;
-      }
-      const { data } = await supabase
-        .from("profiles")
-        .select("display_tier")
-        .eq("id", uid)
-        .maybeSingle();
-      if (!cancelled) setViewerTier(((data as any)?.display_tier as string) ?? "free");
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const membership = useMembership();
 
   const { data, isLoading } = useQuery({
     queryKey: ["flex-profile", userId],
@@ -86,7 +67,9 @@ export function FlexProfileSection({ userId }: { userId: string }) {
     },
   });
 
-  const isPro = viewerTier === "pro" || viewerTier === "elite";
+  const membershipKnown = membership.isResolved && membership.tier !== null;
+  const membershipUnavailable = membership.isError || (membership.isReady && !membershipKnown);
+  const isPro = membershipKnown && (membership.tier === "pro" || membership.tier === "elite");
 
   if (isLoading) {
     return (
@@ -144,13 +127,21 @@ export function FlexProfileSection({ userId }: { userId: string }) {
           <span className="text-[11px] uppercase tracking-wider text-muted-foreground inline-flex items-center gap-1">
             <TrendingUp className="size-3" /> Rating history
           </span>
-          {!isPro && (
+          {membershipUnavailable ? (
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Membership unavailable
+            </span>
+          ) : !isPro ? (
             <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-gold">
               <DiamondIcon className="size-3" /> Pro
             </span>
-          )}
+          ) : null}
         </div>
-        {isPro ? (
+        {membershipUnavailable ? (
+          <p className="text-xs text-muted-foreground">
+            Rating history is unavailable until membership status can be verified.
+          </p>
+        ) : isPro ? (
           <RatingChart points={data.history} />
         ) : (
           <ProTeaser pointsCount={data.history.length} />

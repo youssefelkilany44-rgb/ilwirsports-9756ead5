@@ -26,6 +26,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useMembership } from "@/hooks/use-membership";
 import { useFeatureFlag } from "@/lib/feature-flags";
+import { useI18n } from "@/lib/i18n";
 import { getCallReport, setSessionAiCallsEnabled } from "@/lib/bland-calls.functions";
 import { callNowForSession } from "@/lib/bland-call-now.functions";
 
@@ -99,7 +100,8 @@ export function AiConfirmCallsPanel({
   sessionId: string;
   initialEnabled: boolean;
 }) {
-  const { tier, has } = useMembership();
+  const { t } = useI18n();
+  const { has, isResolved, isError } = useMembership();
   const aiCallsFlag = useFeatureFlag("ai_calls");
   const proPlus = has("calls.aiConfirm");
   const setEnabled = useServerFn(setSessionAiCallsEnabled);
@@ -235,9 +237,15 @@ export function AiConfirmCallsPanel({
     );
   }
 
-  // Locked state for free / plus hosts who haven't used their trial.
-  if (!proPlus && tier !== "pro" && tier !== "elite") {
-    // still show enable button — it'll claim the trial server-side.
+  if (isError || !isResolved) {
+    return (
+      <div
+        role="status"
+        className="rounded-2xl border border-pearl/10 bg-onyx/40 p-4 text-sm text-mist"
+      >
+        {isError ? t("membership.statusBeforeAi") : t("membership.statusChecking")}
+      </div>
+    );
   }
 
   return (

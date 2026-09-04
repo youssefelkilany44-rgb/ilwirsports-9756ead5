@@ -13,7 +13,17 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { CheckCircle2, XCircle, Crown, Zap, IdCard, Tag, Share2, ShoppingBag, Receipt } from "lucide-react";
+import {
+  CheckCircle2,
+  XCircle,
+  Crown,
+  Zap,
+  IdCard,
+  Tag,
+  Share2,
+  ShoppingBag,
+  Receipt,
+} from "lucide-react";
 import { toast } from "sonner";
 import { APP_ORIGIN } from "@/lib/routes";
 import { confirmMembershipCheckoutReturn } from "@/lib/membership-billing.functions";
@@ -149,8 +159,8 @@ type PollState =
   | { status: "active"; tier: PaidTier; finalizing: boolean }
   | { status: "pending" };
 
-function paidTierFrom(raw: unknown, fallback: PaidTier = "pro"): PaidTier {
-  return raw === "plus" || raw === "pro" || raw === "elite" ? (raw as PaidTier) : fallback;
+function paidTierFrom(raw: unknown): PaidTier | null {
+  return raw === "plus" || raw === "pro" || raw === "elite" ? (raw as PaidTier) : null;
 }
 
 function tierLabel(tier: PaidTier) {
@@ -176,11 +186,9 @@ function MembershipSuccessPage() {
   const search = Route.useSearch();
   const qc = useQueryClient();
   const confirmReturn = useServerFn(confirmMembershipCheckoutReturn);
-  // Optimistic — HitPay already confirmed if status=active.
-  const optimisticTier: PaidTier | null =
-    search.status === "active" || search.status === "completed"
-      ? paidTierFrom((search as any).tier)
-      : null;
+  // The return URL is not an authority for the purchased tier. Wait for the
+  // server confirmation result so a missing/stale query value cannot paint Pro.
+  const optimisticTier: PaidTier | null = null;
   const [state, setState] = useState<PollState>(
     optimisticTier
       ? { status: "active", tier: optimisticTier, finalizing: true }
@@ -211,7 +219,7 @@ function MembershipSuccessPage() {
           if (cancelled) {
             // Fire late activation toast if user navigated away.
             const tier = paidTierFrom(result?.tier);
-            notifyActivationLive(tier, activationToastKey);
+            if (tier) notifyActivationLive(tier, activationToastKey);
             return;
           }
           qc.invalidateQueries({ queryKey: ["membership"] });
@@ -219,6 +227,10 @@ function MembershipSuccessPage() {
           qc.invalidateQueries({ queryKey: ["my-membership-detail-billing"] });
           qc.invalidateQueries({ queryKey: ["my-billing"] });
           const tier = paidTierFrom(result?.tier);
+          if (!tier) {
+            setState({ status: "pending" });
+            return;
+          }
           notifyActivationLive(tier, activationToastKey);
           setState({ status: "active", tier, finalizing: false });
           return;
@@ -247,7 +259,7 @@ function MembershipSuccessPage() {
   ]);
 
   if (state.status === "activating") {
-    return <ActivationProgress tier={paidTierFrom((search as any).tier, undefined as any)} />;
+    return <ActivationProgress />;
   }
   if (state.status === "pending") {
     return <PendingState />;

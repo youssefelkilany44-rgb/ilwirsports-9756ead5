@@ -5,6 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 const ENERGY = new Set(["casual", "balanced", "competitive"]);
 
@@ -16,15 +17,8 @@ type Output = {
   source: "ai" | "fallback";
   locked?: boolean;
   requiredTier?: MembershipTier;
+  membershipUnavailable?: boolean;
 };
-
-const MEMBERSHIP_TIERS = new Set<MembershipTier>(["free", "plus", "pro", "elite"]);
-
-function normalizeTier(tier: unknown): MembershipTier {
-  return typeof tier === "string" && MEMBERSHIP_TIERS.has(tier as MembershipTier)
-    ? (tier as MembershipTier)
-    : "free";
-}
 
 const ARCHETYPES = [
   "The Silent Finisher",
@@ -141,10 +135,18 @@ export const getPlayerInsights = createServerFn({ method: "POST" })
       level,
     };
 
-    const { data: tierData } = await supabase.rpc("get_active_membership_tier", {
-      _user_id: userId,
-    });
-    const tier = normalizeTier(tierData);
+    const tierResult = await resolveActiveMembershipTier(supabase, userId);
+    if (!tierResult.ok) {
+      const unavailableIdentity = fallbackIdentity(baseCtx);
+      return {
+        ...unavailableIdentity,
+        insights: [],
+        locked: true,
+        requiredTier: "pro" as const,
+        membershipUnavailable: true,
+      } satisfies Output;
+    }
+    const tier = tierResult.tier;
     if (!hasPerk(tier, "ai.advancedInsights")) {
       const freeIdentity = fallbackIdentity(baseCtx);
       return {

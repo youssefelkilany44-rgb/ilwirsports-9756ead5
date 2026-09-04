@@ -29,9 +29,16 @@ export default defineTool({
     if (error) {
       return { content: [{ type: "text", text: error.message }], isError: true };
     }
+    const { data: tierData, error: tierError } = await supabase.rpc("get_active_membership_tier", {
+      _user_id: ctx.getUserId() as string,
+    });
+    if (tierError) {
+      return { content: [{ type: "text", text: tierError.message }], isError: true };
+    }
+    const profile = data ? { ...data, display_tier: (tierData as string | null) ?? null } : null;
     return {
-      content: [{ type: "text", text: JSON.stringify(data ?? null) }],
-      structuredContent: { profile: data ?? null },
+      content: [{ type: "text", text: JSON.stringify(profile) }],
+      structuredContent: { profile },
     };
   },
 });

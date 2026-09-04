@@ -9,16 +9,14 @@
  * Reduced-motion users get the same scene but `CompletionScene` internally
  * gates its animation, so no extra branching here.
  */
-import { useEffect, useState } from "react";
 import { Trophy } from "lucide-react";
 import { CompletionScene, type CompletionTone } from "@/components/ui/ilwir/CompletionScene";
 import { useFlexCelebrations } from "@/hooks/use-flex-celebrations";
-import { useAuth } from "@/lib/auth";
-import { supabase } from "@/integrations/supabase/client";
 import { asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useMembership } from "@/hooks/use-membership";
 
-function toneForTier(tier: DisplayTier): CompletionTone {
+function toneForTier(tier: DisplayTier | null): CompletionTone {
   if (tier === "elite") return "violet";
   if (tier === "pro") return "gold";
   if (tier === "plus") return "mixed";
@@ -26,25 +24,9 @@ function toneForTier(tier: DisplayTier): CompletionTone {
 }
 
 export function FlexCelebrationsHost() {
-  const { user } = useAuth();
   const { event, dismiss } = useFlexCelebrations();
-  const [tier, setTier] = useState<DisplayTier>("free");
-
-  useEffect(() => {
-    let alive = true;
-    if (!user?.id) return;
-    (async () => {
-      const { data } = await supabase
-        .from("profiles")
-        .select("display_tier")
-        .eq("id", user.id)
-        .maybeSingle();
-      if (alive && data) setTier(asDisplayTier(data.display_tier));
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [user?.id]);
+  const membership = useMembership();
+  const tier = membership.isResolved ? asDisplayTier(membership.tier) : null;
 
   if (!event) return null;
   const tone = toneForTier(tier);

@@ -35,3 +35,31 @@ export function formatDmFullTimestamp(iso: string): string {
     minute: "2-digit",
   });
 }
+
+/**
+ * Compact timestamp for inbox rows. Future values are deliberately explicit:
+ * a client or clock defect must never look like an old message.
+ */
+export function formatDmTimestamp(
+  value: string | Date | null | undefined,
+  now: Date = new Date(),
+): string {
+  const d = value instanceof Date ? value : value ? new Date(value) : null;
+  if (!d || Number.isNaN(d.getTime())) return "";
+
+  const diffMs = d.getTime() - now.getTime();
+  if (diffMs > 0) {
+    if (diffMs < 60_000) return "in <1m";
+    if (diffMs < 3_600_000) return `in ${Math.ceil(diffMs / 60_000)}m`;
+    if (diffMs < 86_400_000) return `in ${Math.ceil(diffMs / 3_600_000)}h`;
+    return `in ${Math.ceil(diffMs / 86_400_000)}d`;
+  }
+
+  const absMs = Math.abs(diffMs);
+  if (absMs < 60_000) return "now";
+  if (absMs < 3_600_000) return `${Math.round(absMs / 60_000)}m`;
+  if (absMs < 86_400_000) return `${Math.round(absMs / 3_600_000)}h`;
+  const days = Math.round(absMs / 86_400_000);
+  if (days < 7) return `${days}d`;
+  return d.toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" });
+}

@@ -13,30 +13,39 @@ export default defineTool({
     if (!ctx.isAuthenticated()) return errorResult("Please sign in first.", "unauthenticated");
     const sb = supabaseForUser(ctx);
     const userId = ctx.getUserId() as string;
-    const [xpRes, profileRes, streaksRes, achievementsRes] =
-      await Promise.all([
-        excludeNonXpReasons(sb.from("xp_events").select("amount")).eq("user_id", userId).limit(2000),
-        sb.from("profiles").select("display_tier, is_verified").eq("id", userId).maybeSingle(),
-        sb
-          .from("user_streaks")
-          .select("kind, current_streak, longest_streak")
-          .eq("user_id", userId),
-        sb
-          .from("user_achievements")
-          .select("achievement_id, unlocked_at")
-          .eq("user_id", userId)
-          .limit(50),
-      ]);
+    const [xpRes, profileRes, streaksRes, achievementsRes, tierRes] = await Promise.all([
+      excludeNonXpReasons(sb.from("xp_events").select("amount")).eq("user_id", userId).limit(2000),
+      sb.from("profiles").select("is_verified").eq("id", userId).maybeSingle(),
+      sb.from("user_streaks").select("kind, current_streak, longest_streak").eq("user_id", userId),
+      sb
+        .from("user_achievements")
+        .select("achievement_id, unlocked_at")
+        .eq("user_id", userId)
+        .limit(50),
+      sb.rpc("get_active_membership_tier", { _user_id: userId }),
+    ]);
 
-    if (xpRes.error) return errorResult(`Failed to load XP progress: ${xpRes.error.message}`, "query_failed");
-    if (profileRes.error) return errorResult(`Failed to load profile: ${profileRes.error.message}`, "query_failed");
-    if (streaksRes.error) return errorResult(`Failed to load streaks: ${streaksRes.error.message}`, "query_failed");
-    if (achievementsRes.error) return errorResult(`Failed to load achievements: ${achievementsRes.error.message}`, "query_failed");
+    if (xpRes.error)
+      return errorResult(`Failed to load XP progress: ${xpRes.error.message}`, "query_failed");
+    if (profileRes.error)
+      return errorResult(`Failed to load profile: ${profileRes.error.message}`, "query_failed");
+    if (streaksRes.error)
+      return errorResult(`Failed to load streaks: ${streaksRes.error.message}`, "query_failed");
+    if (achievementsRes.error)
+      return errorResult(
+        `Failed to load achievements: ${achievementsRes.error.message}`,
+        "query_failed",
+      );
+    if (tierRes.error)
+      return errorResult(`Failed to load membership: ${tierRes.error.message}`, "query_failed");
 
-    const xpTotal = (xpRes.data ?? []).reduce((s: number, r: { amount?: number | null }) => s + (r.amount ?? 0), 0);
+    const xpTotal = (xpRes.data ?? []).reduce(
+      (s: number, r: { amount?: number | null }) => s + (r.amount ?? 0),
+      0,
+    );
     return jsonResult({
       xp_total: xpTotal,
-      tier: (profileRes.data as any)?.display_tier ?? null,
+      tier: (tierRes.data as string | null) ?? null,
       verified: (profileRes.data as any)?.is_verified ?? false,
       streaks: streaksRes.data ?? [],
       achievements: achievementsRes.data ?? [],

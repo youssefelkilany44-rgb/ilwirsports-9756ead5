@@ -18,6 +18,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { normalizeToE164, describeNormalizeError } from "@/lib/phone-e164";
 
 export const MAX_TRIES_PER_PLAYER = 3;
@@ -128,8 +129,13 @@ async function callBland(args: {
 }
 
 async function tierFor(supabase: any, userId: string): Promise<MembershipTier> {
-  const { data } = await supabase.rpc("get_active_membership_tier", { _user_id: userId });
-  return ((data as MembershipTier | null) ?? "free") as MembershipTier;
+  const result = await resolveActiveMembershipTier(supabase, userId);
+  if (!result.ok) {
+    throw new Error(
+      `MEMBERSHIP_RESOLUTION_FAILED: AI call access cannot be verified (${result.reason})`,
+    );
+  }
+  return result.tier;
 }
 
 /**

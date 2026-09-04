@@ -72,6 +72,15 @@ describe("S-G01: Fail-Closed Membership Tier Resolution", () => {
       expect(resFree).toEqual({ ok: true, tier: "free" });
     });
 
+    it("rejects an invalid RPC payload instead of normalizing it to free", async () => {
+      const mockSupabase = {
+        rpc: vi.fn().mockResolvedValue({ data: "not-a-membership-tier", error: null }),
+      };
+
+      const result = await resolveActiveMembershipTier(mockSupabase, "user-123");
+      expect(result).toEqual({ ok: false, reason: "Invalid membership tier response" });
+    });
+
     it("returns { ok: false, reason } when RPC returns an error object (does NOT return free)", async () => {
       const mockSupabase = {
         rpc: vi.fn().mockResolvedValue({
@@ -140,7 +149,10 @@ describe("S-G01: Fail-Closed Membership Tier Resolution", () => {
 
       // Direct simulation of checkout logic in createOrderFromCart lines 340-357
       const checkoutSimulation = async (supabase: any, userId: string, cartId: string) => {
-        const tierResult: MembershipTierResult = await resolveActiveMembershipTier(supabase, userId);
+        const tierResult: MembershipTierResult = await resolveActiveMembershipTier(
+          supabase,
+          userId,
+        );
         if (!tierResult.ok) {
           await (supabaseAdmin.from("store_audit_log") as any).insert({
             actor: userId,
@@ -197,7 +209,8 @@ describe("S-G01: Fail-Closed Membership Tier Resolution", () => {
 
   describe("NON-MOCKED Live RPC Test (Real PostgREST 42501 Control)", () => {
     it("calls live Supabase RPC get_active_membership_tier without session and observes fail-closed refusal", async () => {
-      const supabaseUrl = process.env.VITE_SUPABASE_URL || "https://mvsmlwgemeyhdeaecimf.supabase.co";
+      const supabaseUrl =
+        process.env.VITE_SUPABASE_URL || "https://mvsmlwgemeyhdeaecimf.supabase.co";
       const publishableKey =
         process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im12c21sd2dlbWV5aGRlYWVjaW1mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0NzkwOTAsImV4cCI6MjA5NDA1NTA5MH0._w_2bA-QPkWurWq0gy7C_9ZoPkh-xSnrP-JD1KxCJlg";
@@ -217,7 +230,9 @@ describe("S-G01: Fail-Closed Membership Tier Resolution", () => {
       // The new code MUST return ok: false with the server's permission denied reason.
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.reason.toLowerCase()).toMatch(/permission denied|function get_active_membership_tier/);
+        expect(result.reason.toLowerCase()).toMatch(
+          /permission denied|function get_active_membership_tier/,
+        );
       }
     });
   });

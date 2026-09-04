@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { BackButton } from "@/components/navigation/BackButton";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { useMembership } from "@/hooks/use-membership";
 import { PHONE_E164_RE, normalizePhoneInput } from "@/lib/phone-input";
 import { StickyActionBar } from "@/components/layout/StickyActionBar";
 import { SafeScrollPadding } from "@/components/layout/SafeBottomContainer";
@@ -55,7 +56,7 @@ async function fetchMyProfile(): Promise<ProfileRow | null> {
   const [{ data }, { data: privateRows }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, display_name, username, avatar_url, bio, display_tier, is_verified")
+      .select("id, display_name, username, avatar_url, bio, is_verified")
       .eq("id", __uid)
       .maybeSingle(),
     (supabase.rpc as any)("get_my_profile_sensitive_fields"),
@@ -81,6 +82,7 @@ async function fetchMyProfile(): Promise<ProfileRow | null> {
 function EditProfilePage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const membership = useMembership();
   const { data: profile, isLoading } = useQuery({
     queryKey: ["settings", "account", "edit-profile"],
     queryFn: fetchMyProfile,
@@ -361,14 +363,25 @@ function EditProfilePage() {
             >
               <div className="flex flex-col items-center gap-4">
                 <div className="relative">
-                  <AvatarTier
-                    userId={profile.id}
-                    avatarUrl={avatarUrl}
-                    displayName={displayName || username}
-                    size={112}
-                    tier={asDisplayTier((profile as any).display_tier)}
-                    noOpen
-                  />
+                  {membership.isResolved && membership.tier ? (
+                    <AvatarTier
+                      userId={profile.id}
+                      avatarUrl={avatarUrl}
+                      displayName={displayName || username}
+                      size={112}
+                      tier={asDisplayTier(membership.tier)}
+                      noOpen
+                    />
+                  ) : (
+                    <PlayerAvatar
+                      userId={profile.id}
+                      avatarUrl={avatarUrl}
+                      displayName={displayName || username}
+                      size={112}
+                      tier={null}
+                      noOpen
+                    />
+                  )}
                   {uploadingAvatar && (
                     <div className="absolute inset-0 grid place-items-center rounded-full bg-obsidian/70 backdrop-blur-sm">
                       <Loader2 className="h-6 w-6 animate-spin text-emerald-glow" />

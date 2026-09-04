@@ -32,10 +32,13 @@ function useClientMounted() {
 
 function useMembershipEntryState() {
   const flag = useFeatureFlag("memberships");
-  const { tier, isReady } = useMembership();
+  const { tier, isReady, isResolved, isError } = useMembership();
   const enabled = flag?.enabled !== false;
-  const isMember = tier !== "free";
-  return { enabled, isMember, tier, isReady };
+  // `tier: null` means the read is pending or failed. It is not proof that
+  // this user is Free, so presentation stays neutral until the read resolves.
+  const knownTier = isResolved && !isError && tier !== null;
+  const isMember = knownTier && tier !== "free";
+  return { enabled, isMember, tier, isReady, isResolved: knownTier, isError };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -43,8 +46,8 @@ function useMembershipEntryState() {
 /* -------------------------------------------------------------------------- */
 
 export function MembershipProfileCard() {
-  const { enabled, isMember, tier } = useMembershipEntryState();
-  if (!enabled) return null;
+  const { enabled, isMember, tier, isResolved } = useMembershipEntryState();
+  if (!enabled || !isResolved || !tier) return null;
 
   if (isMember) {
     const visual = TIER_VISUALS[tier];
@@ -125,8 +128,8 @@ export function MembershipProfileCard() {
 /* -------------------------------------------------------------------------- */
 
 export function MembershipHomeSpotlight() {
-  const { enabled, isMember } = useMembershipEntryState();
-  if (!enabled || isMember) return null;
+  const { enabled, isMember, isResolved, tier } = useMembershipEntryState();
+  if (!enabled || !isResolved || !tier || isMember) return null;
 
   return (
     <Link
@@ -161,8 +164,8 @@ export function MembershipHomeSpotlight() {
 /* -------------------------------------------------------------------------- */
 
 export function MembershipHeaderChip({ className }: { className?: string }) {
-  const { enabled, isMember, tier } = useMembershipEntryState();
-  if (!enabled) return null;
+  const { enabled, isMember, tier, isResolved } = useMembershipEntryState();
+  if (!enabled || !isResolved || !tier) return null;
 
   if (isMember) {
     const visual = TIER_VISUALS[tier as MembershipTier];
@@ -208,9 +211,9 @@ export function MembershipHeaderChip({ className }: { className?: string }) {
 /* -------------------------------------------------------------------------- */
 
 export function useMembershipSettingsTarget() {
-  const { enabled, isMember } = useMembershipEntryState();
+  const { enabled, isMember, isResolved } = useMembershipEntryState();
   return {
-    enabled,
+    enabled: enabled && isResolved,
     to: isMember ? ("/membership/billing" as const) : ("/membership" as const),
     label: isMember ? "Manage membership" : "Membership",
   };
@@ -234,8 +237,8 @@ export function MembershipInlineBanner({
   className?: string;
 }) {
   const mounted = useClientMounted();
-  const { enabled, isMember } = useMembershipEntryState();
-  if (!mounted || !enabled || isMember) return null;
+  const { enabled, isMember, isResolved, tier } = useMembershipEntryState();
+  if (!mounted || !enabled || !isResolved || !tier || isMember) return null;
   return (
     <Link
       to="/membership"

@@ -7,7 +7,8 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { FREE_LIMITS, hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import { FREE_LIMITS, hasPerk } from "@/lib/membership-perks";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 export const getHostLimitStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -21,10 +22,18 @@ export const getHostLimitStatus = createServerFn({ method: "GET" })
         .neq("status", "cancelled")
         .gte("start_at", new Date().toISOString());
 
-      const { data: tierRaw } = await supabase.rpc("get_active_membership_tier", {
-        _user_id: userId,
-      });
-      const tier: MembershipTier = ((tierRaw as MembershipTier) ?? "free") as MembershipTier;
+      const tierResult = await resolveActiveMembershipTier(supabase, userId);
+      if (!tierResult.ok) {
+        return {
+          active: count ?? 0,
+          max: null,
+          tier: null,
+          unlimited: false,
+          atLimit: false,
+          membershipUnavailable: true,
+        };
+      }
+      const tier = tierResult.tier;
 
       const unlimited = hasPerk(tier, "host.unlimited");
       const active = count ?? 0;
@@ -33,13 +42,16 @@ export const getHostLimitStatus = createServerFn({ method: "GET" })
 
       return { active, max, tier, unlimited, atLimit };
     } catch {
-      // Fail-OPEN: assume free, no limit-blocking on infra hiccups
+      // Do not invent a Free tier on an infrastructure failure. The client
+      // treats this neutral response as unavailable and renders no upgrade
+      // claim; createSession still performs its own server-side check.
       return {
         active: 0,
-        max: FREE_LIMITS.hostActiveMax,
-        tier: "free" as MembershipTier,
+        max: null,
+        tier: null,
         unlimited: false,
         atLimit: false,
+        membershipUnavailable: true,
       };
     }
   });

@@ -25,6 +25,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import type { Database } from "@/integrations/supabase/types";
 
 import { getArenaSportConfig } from "@/lib/arena-sport-config";
@@ -32,8 +33,6 @@ import { getArenaSportConfig } from "@/lib/arena-sport-config";
 type Sb = SupabaseClient<Database>;
 type MatchStateUpdate = Database["public"]["Tables"]["session_match_state"]["Update"];
 type GameLogUpdate = Database["public"]["Tables"]["session_game_log"]["Update"];
-type MembershipStatus = Database["public"]["Enums"]["membership_status"];
-
 async function loadSessionMeta(
   supabase: Sb,
   sessionId: string,
@@ -42,7 +41,7 @@ async function loadSessionMeta(
   host_id: string | null;
   status: string | null;
   is_golden: boolean;
-  host_tier: MembershipTier;
+  host_tier: MembershipTier | null;
   host_trial_session: string | null;
   sport: string | null;
   sport_id: string | null;
@@ -69,20 +68,11 @@ async function loadSessionMeta(
       /* ignore */
     }
   }
-  let host_tier: MembershipTier = "free";
+  let host_tier: MembershipTier | null = null;
   let host_trial_session: string | null = null;
-  try {
-    const { data: m } = await supabase
-      .from("memberships")
-      .select("tier,status")
-      .eq("user_id", (s as any).host_id)
-      .in("status", ["active"] as const satisfies readonly MembershipStatus[])
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (m && (m as any).tier) host_tier = (m as any).tier as MembershipTier;
-  } catch {
-    /* default free */
+  if ((s as any).host_id) {
+    const tierResult = await resolveActiveMembershipTier(supabase, (s as any).host_id);
+    if (tierResult.ok) host_tier = tierResult.tier;
   }
   try {
     const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");
@@ -113,12 +103,15 @@ async function loadSessionMeta(
 
 function hostHasProArena(
   meta: {
-    host_tier: MembershipTier;
+    host_tier: MembershipTier | null;
     host_trial_session: string | null;
   },
   sessionId: string,
 ): boolean {
-  return hasPerk(meta.host_tier, "arena.proMode") || meta.host_trial_session === sessionId;
+  return (
+    (meta.host_tier ? hasPerk(meta.host_tier, "arena.proMode") : false) ||
+    meta.host_trial_session === sessionId
+  );
 }
 
 async function ensureStateRow(supabase: Sb, sessionId: string, userId: string) {
@@ -677,21 +670,10 @@ export const getArenaState = createServerFn({ method: "POST" })
     // CALLER's real membership tier — server-side, RLS-safe.
     // Reads caller's own memberships row (always permitted by RLS); never
     // trusts the client cache, which can default to "free" while loading.
-    let myTier: MembershipTier = "free";
+    let myTier: MembershipTier | null = null;
     let myTrialSession: string | null = null;
-    try {
-      const { data: m } = await supabase
-        .from("memberships")
-        .select("tier,status")
-        .eq("user_id", userId)
-        .in("status", ["active"] as const satisfies readonly MembershipStatus[])
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (m && (m as any).tier) myTier = (m as any).tier as MembershipTier;
-    } catch {
-      /* default free */
-    }
+    const myTierResult = await resolveActiveMembershipTier(supabase, userId);
+    if (myTierResult.ok) myTier = myTierResult.tier;
     try {
       const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");
       const { data: p } = await sbAdmin
@@ -708,15 +690,16 @@ export const getArenaState = createServerFn({ method: "POST" })
     // For non-host viewers (scorekeepers, mirror), also honour host's trial /
     // tier so the live mirror unlocks for everyone in the session.
     const hostHasPro = hostHasProArena(meta, data.session_id);
-    const callerHasPro = hasPerk(myTier, "arena.proMode") || myTrialSession === data.session_id;
+    const callerHasPro =
+      (myTier ? hasPerk(myTier, "arena.proMode") : false) || myTrialSession === data.session_id;
     const hasProArena = callerHasPro || hostHasPro;
 
     // Trial CTA is ONLY for hosts who don't already have Pro (via any path)
     // and haven't burned their free trial yet.
     const trialAvailable =
       isHost &&
-      !hasPerk(myTier, "arena.proMode") &&
-      !hasPerk(meta.host_tier, "arena.proMode") &&
+      !(myTier && hasPerk(myTier, "arena.proMode")) &&
+      !(meta.host_tier && hasPerk(meta.host_tier, "arena.proMode")) &&
       myTrialSession === null &&
       meta.host_trial_session === null;
 
@@ -759,7 +742,7 @@ export const startProArenaTrial = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const meta = await loadSessionMeta(supabase, data.session_id);
     if (meta.host_id !== userId) throw new Error("HOST_ONLY");
-    if (hasPerk(meta.host_tier, "arena.proMode")) {
+    if (meta.host_tier && hasPerk(meta.host_tier, "arena.proMode")) {
       return { trialStarted: false, alreadyPro: true };
     }
     const { supabaseAdmin: sbAdmin } = await import("@/integrations/supabase/client.server");

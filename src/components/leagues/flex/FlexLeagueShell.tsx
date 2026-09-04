@@ -11,7 +11,22 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ChevronUp, ChevronDown, Info, Crown, X, Trophy, Users, Swords, ListChecks, Check, Activity, GitBranch, ChevronRight, Lock } from "lucide-react";
+import {
+  ChevronUp,
+  ChevronDown,
+  Info,
+  Crown,
+  X,
+  Trophy,
+  Users,
+  Swords,
+  ListChecks,
+  Check,
+  Activity,
+  GitBranch,
+  ChevronRight,
+  Lock,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identity/AvatarTier";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
@@ -57,7 +72,7 @@ export function FlexLeagueShell({
   };
   leagueId: string;
   uid: string | null;
-  myTier: DisplayTier;
+  myTier: DisplayTier | null;
 }) {
   const [tab, setTab] = useState<FlexTab>("overview");
   const [seasonId, setSeasonId] = useState<string | null>(null);
@@ -287,7 +302,7 @@ function OverviewBody({
   divisions: any[];
   isDoubles: boolean;
   sport: string;
-  myTier: DisplayTier;
+  myTier: DisplayTier | null;
   uid: string | null;
   seasonId: string | null;
   meDivisionId: string | null;
@@ -328,7 +343,7 @@ function OverviewBody({
       )}
 
       <ProInsightsCard
-        locked={myTier !== "pro"}
+        locked={myTier !== "pro" && myTier !== "elite"}
         uid={uid}
         seasonId={seasonId}
         divisionId={meDivisionId}

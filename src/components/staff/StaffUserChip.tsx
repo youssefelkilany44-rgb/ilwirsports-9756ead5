@@ -110,7 +110,7 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
           <StaffChipMetaRow k="Last login" v={fmt(data.lastSignInAt)} />
           <StaffChipMetaRow
             k="Tier"
-            v={`${data.tier ?? "free"}${data.tierExpiresAt ? ` · until ${fmt(data.tierExpiresAt)}` : ""}`}
+            v={`${data.tier ?? "Unavailable"}${data.tierExpiresAt ? ` · until ${fmt(data.tierExpiresAt)}` : ""}`}
           />
           <StaffChipMetaRow
             k="Verified"
@@ -183,7 +183,7 @@ export function StaffUserChip({ userId, handle }: { userId: string; handle?: str
               <DialogHeader>
                 <DialogTitle>Change membership tier</DialogTitle>
                 <DialogDescription>
-                  Currently: <strong>{data.tier ?? "free"}</strong>
+                  Currently: <strong>{data.tier ?? "Unavailable"}</strong>
                 </DialogDescription>
               </DialogHeader>
               <Select value={tier} onValueChange={(v) => setTier(v as any)}>

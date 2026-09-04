@@ -12,6 +12,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 const TRIAL_DAYS = 7;
 // Referrer milestone ladder (fires once each, when the Nth referral lands).
@@ -56,10 +57,11 @@ export const startTrial = createServerFn({ method: "POST" })
       return { ok: false as const, reason: "trial_used" as const };
     }
     // Already an active paid member at plus+? Don't downgrade the experience.
-    const { data: tierRaw } = await supabaseAdmin.rpc("get_active_membership_tier", {
-      _user_id: userId,
-    });
-    if (tierRaw && tierRaw !== "free") {
+    const tierResult = await resolveActiveMembershipTier(supabaseAdmin as any, userId);
+    if (!tierResult.ok) {
+      return { ok: false as const, reason: "membership_unavailable" as const };
+    }
+    if (tierResult.tier !== "free") {
       return { ok: false as const, reason: "already_member" as const };
     }
     const db = supabaseAdmin as unknown as PendingSchemaClient;
@@ -79,9 +81,7 @@ export const startTrial = createServerFn({ method: "POST" })
  */
 export const redeemReferral = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ referrerId: z.string().uuid() }).parse(d),
-  )
+  .inputValidator((d: unknown) => z.object({ referrerId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const refereeId = (context as { userId: string }).userId;
     const referrerId = data.referrerId;
@@ -119,10 +119,7 @@ export const redeemReferral = createServerFn({ method: "POST" })
       _days: TRIAL_DAYS,
       _ref: "referral",
     });
-    await db
-      .from("referral_events")
-      .update({ referee_rewarded: true })
-      .eq("referee_id", refereeId);
+    await db.from("referral_events").update({ referee_rewarded: true }).eq("referee_id", refereeId);
 
     // Referrer reward: milestone ladder. Grant EVERY reached-but-unclaimed
     // milestone, each claimed atomically via the referral_milestone_grants PK

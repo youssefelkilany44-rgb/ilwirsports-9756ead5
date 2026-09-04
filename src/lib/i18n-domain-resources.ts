@@ -1,6 +1,18 @@
 import type { Locale } from "@/lib/i18n";
 
 const en = {
+  "membership.statusUnavailable": "Membership status unavailable",
+  "membership.statusUnavailableRetry": "Membership status unavailable. Try again.",
+  "membership.statusChecking": "Checking membership status…",
+  "membership.statusBeforeClub": "Membership status unavailable. Try again before creating a club.",
+  "membership.statusBeforeTeam": "Membership status unavailable. Try again before creating a team.",
+  "membership.statusBeforeRegister": "Membership status unavailable. Try again before registering.",
+  "membership.statusBeforeAi": "Membership status unavailable. Try again before using AI Confirm Calls.",
+  "membership.statusBeforeFixtures": "Membership status unavailable. Try again to unlock tier-based fixture tools.",
+  "membership.statusBeforePlaybook": "Try again before opening a member Playbook.",
+  "membership.statusBeforeOverview": "Try again before opening your membership overview.",
+  "membership.statusCardPending": "The card will be ready after membership can be verified.",
+  "membership.insightsHidden": "AI insights remain hidden until membership status can be verified.",
   "common.retry": "Retry",
   "common.retrying": "Retrying...",
   "common.tryAgain": "Try again",

@@ -12,6 +12,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 const SOLO_SPORT_SLUGS = new Set(["running", "cycling", "hiking", "gym", "fitness"]);
 
@@ -27,7 +28,7 @@ async function loadSessionMeta(
   sport_slug: string | null;
   sport_name: string | null;
   play_format: string | null;
-  host_tier: MembershipTier;
+  host_tier: MembershipTier | null;
 }> {
   const { data: s } = await supabase
     .from("sessions")
@@ -35,19 +36,10 @@ async function loadSessionMeta(
     .eq("id", sessionId)
     .maybeSingle();
   if (!s) throw new Error("SESSION_NOT_FOUND");
-  let host_tier: MembershipTier = "free";
-  try {
-    const { data: m } = await supabase
-      .from("memberships")
-      .select("tier,status")
-      .eq("user_id", (s as any).host_id)
-      .in("status", ["active", "trialing", "grace"])
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (m && (m as any).tier) host_tier = (m as any).tier as MembershipTier;
-  } catch {
-    /* ignore — default free */
+  let host_tier: MembershipTier | null = null;
+  if ((s as any).host_id) {
+    const tierResult = await resolveActiveMembershipTier(supabase, (s as any).host_id);
+    if (tierResult.ok) host_tier = tierResult.tier;
   }
   return {
     title: (s as any).title ?? null,
@@ -156,10 +148,16 @@ export const generateSessionFixtures = createServerFn({ method: "POST" })
       throw new Error("FIXTURES_NOT_APPLICABLE");
     }
     // Tier gate — fail CLOSED.
-    if (data.method === "balanced_shuffle" && !hasPerk(meta.host_tier, "fixtures.balanced")) {
+    if (
+      data.method === "balanced_shuffle" &&
+      !(meta.host_tier && hasPerk(meta.host_tier, "fixtures.balanced"))
+    ) {
       throw new Error("MEMBERSHIP_REQUIRED:fixtures.balanced");
     }
-    if (data.method === "ai_smart_balance" && !hasPerk(meta.host_tier, "fixtures.ai_balance")) {
+    if (
+      data.method === "ai_smart_balance" &&
+      !(meta.host_tier && hasPerk(meta.host_tier, "fixtures.ai_balance"))
+    ) {
       throw new Error("MEMBERSHIP_REQUIRED:fixtures.ai_balance");
     }
 
@@ -200,7 +198,9 @@ export const generateSessionFixtures = createServerFn({ method: "POST" })
 
     const numTeams = parseNumTeams(meta.play_format);
     const useEliteNames =
-      data.method !== "manual" && hasPerk(meta.host_tier, "fixtures.elite_team_names");
+      data.method !== "manual" &&
+      !!meta.host_tier &&
+      hasPerk(meta.host_tier, "fixtures.elite_team_names");
     const colors = ["#10b981", "#f5c542", "#3b82f6", "#ef4444"];
     const eliteNames = ["Team Iman", "Team Workrate", "Team Sabr", "Team Niyyah"];
     const plainNames = ["Team A", "Team B", "Team C", "Team D"];

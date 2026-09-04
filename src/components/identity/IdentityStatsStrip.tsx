@@ -27,8 +27,8 @@ type Props = {
   };
   /** Optional streak (self only — other users' xp_events are private). */
   streak?: number | null;
-  /** Membership tier — defaults to "free" (Stage 5 will light up styling). */
-  tier?: MembershipTier;
+  /** Membership tier. Null means the membership read is unavailable. */
+  tier?: MembershipTier | null;
   className?: string;
 };
 
@@ -44,7 +44,7 @@ function fmtRank(n: number | null): string {
   return `#${n}`;
 }
 
-export function IdentityStatsStrip({ identity, streak, tier = "free", className }: Props) {
+export function IdentityStatsStrip({ identity, streak, tier = null, className }: Props) {
   const cells: Array<{ label: string; value: string; icon: React.ReactNode; tone: string }> = [
     {
       label: "Level",
@@ -54,7 +54,7 @@ export function IdentityStatsStrip({ identity, streak, tier = "free", className 
     },
     {
       label: identity.tier_name,
-      value: TIER_LABEL[tier],
+      value: tier ? TIER_LABEL[tier] : "Unavailable",
       icon: <DiamondIcon className="h-3 w-3" />,
       tone: "text-gold",
     },

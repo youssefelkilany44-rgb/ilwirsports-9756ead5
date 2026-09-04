@@ -3,7 +3,18 @@ import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { memo, useEffect, useMemo, useState } from "react";
-import { Search, UserPlus2, Mail, MessageCircle, Lock, Ban, CalendarClock, Radio, Users, MapPin } from "lucide-react";
+import {
+  Search,
+  UserPlus2,
+  Mail,
+  MessageCircle,
+  Lock,
+  Ban,
+  CalendarClock,
+  Radio,
+  Users,
+  MapPin,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { currentUserId } from "@/lib/current-user";
@@ -44,6 +55,7 @@ import {
   unreadCount,
   type SessionDmMessageRow,
 } from "@/lib/session-dm-inbox";
+import { formatDmTimestamp } from "@/lib/dm-format";
 
 export const Route = createFileRoute("/_tabs/chats")({
   component: () => (
@@ -530,7 +542,6 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
               row.title
             )}
           </h3>
-
         </div>
 
         {/* Context chips get their OWN line. Five of them shared the title row
@@ -552,9 +563,7 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
                 <span
                   className={cn(
                     "h-1.5 w-1.5 rounded-full",
-                    presence.state === "online"
-                      ? "bg-[var(--emerald-glow)]"
-                      : "bg-mist/50",
+                    presence.state === "online" ? "bg-[var(--emerald-glow)]" : "bg-mist/50",
                   )}
                   aria-hidden
                 />
@@ -607,9 +616,7 @@ const ChatRowBody = memo(function ChatRowBody({ row }: { row: ChatRow }) {
       </div>
       <div className="flex flex-col items-end gap-1">
         {row.ts && (
-          <span className={cn("text-[11px]", archived ? "text-mist" : "text-mist")}>
-            {row.ts}
-          </span>
+          <span className={cn("text-[11px]", archived ? "text-mist" : "text-mist")}>{row.ts}</span>
         )}
         {row.unread && !archived ? (
           <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-[var(--emerald-glow)] px-1.5 text-[10px] font-bold text-onyx">
@@ -711,13 +718,13 @@ function UniversalSearchResults({
             {t("chats.search.resultsFor", { query: q })}
           </p>
         </div>
-        {loading ? <span className="text-[11px] text-mist">{t("chats.search.searching")}</span> : null}
+        {loading ? (
+          <span className="text-[11px] text-mist">{t("chats.search.searching")}</span>
+        ) : null}
       </header>
 
       {!loading && totalCount === 0 ? (
-        <p className="px-3 pb-3 pt-2 text-[13px] text-mist">
-          {t("chats.search.noResults")}
-        </p>
+        <p className="px-3 pb-3 pt-2 text-[13px] text-mist">{t("chats.search.noResults")}</p>
       ) : null}
 
       {results && results.players.length > 0 && (
@@ -819,7 +826,7 @@ function UniversalSearchResults({
                       <span>·</span>
                     </>
                   )}
-                  <span>{formatRelative(new Date(s.start_at))}</span>
+                  <span>{formatDmTimestamp(s.start_at)}</span>
                 </p>
               </div>
             </Link>
@@ -1082,7 +1089,7 @@ async function fetchChats(): Promise<ChatRow[]> {
         previewParams: mine && previewBody ? { message: previewBody } : undefined,
         avatar: prof?.avatar_url ?? null,
         unread: unreadMap.get(t.id) ?? 0,
-        ts: ts ? formatRelative(new Date(ts)) : null,
+        ts: ts ? formatDmTimestamp(ts) : null,
         sortTs: ts ? new Date(ts).getTime() : 0,
         lifecycle: "active",
       });
@@ -1155,17 +1162,14 @@ async function fetchSessionDmRows(uid: string): Promise<ChatRow[]> {
       sessionId: t.sessionId,
       participantUserId: t.participantUserId,
       contextTitle: titleBySession.get(t.sessionId) ?? "Session",
-      title:
-        prof?.display_name ??
-        prof?.username ??
-        (t.viewerIsHost ? "Player" : "Host"),
+      title: prof?.display_name ?? prof?.username ?? (t.viewerIsHost ? "Player" : "Host"),
       preview: t.lastFromMe ? `You: ${preview}` : preview,
       avatar: prof?.avatar_url ?? null,
       otherUserId: t.peerUserId ?? undefined,
       otherTier: prof?.display_tier ?? null,
       otherVerified: !!prof?.is_verified,
       unread: unreadCount(messages, t, uid, lastRead),
-      ts: t.lastAt,
+      ts: formatDmTimestamp(t.lastAt),
       sortTs: new Date(t.lastAt).getTime(),
     } satisfies ChatRow;
   });
@@ -1233,7 +1237,7 @@ function sessionRow(s: any, isHost: boolean, partStatus: string): ChatRow {
     badge: "session",
     isGroup: true,
     isHost,
-    ts: start ? formatRelative(start) : null,
+    ts: start ? formatDmTimestamp(start) : null,
     unread: 0,
     lifecycle,
     readOnly,
@@ -1256,17 +1260,6 @@ function matchdayCountdown(startAtMs: number): string | null {
   const days = Math.round(hours / 24);
   if (days === 1) return "Kickoff tomorrow";
   return `Kickoff in ${days}d`;
-}
-
-function formatRelative(d: Date) {
-  const diff = (d.getTime() - Date.now()) / 1000;
-  const abs = Math.abs(diff);
-  if (abs < 60) return "now";
-  if (abs < 3600) return `${Math.round(abs / 60)}m`;
-  if (abs < 86400) return `${Math.round(abs / 3600)}h`;
-  const days = Math.round(abs / 86400);
-  if (days < 7) return `${days}d`;
-  return d.toLocaleDateString(undefined, { day: "2-digit", month: "2-digit" });
 }
 
 function initials(s: string) {

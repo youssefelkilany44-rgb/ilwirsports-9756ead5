@@ -3,7 +3,7 @@
  * Derives the 6 core ratings (ATT/PAC/STA/ENG/DIS/IMM) from real signals:
  *   - xp_events (reasons + amounts + timestamps)
  *   - session_participants (status: joined/attended/no_show)
- * Plus streak, wins, consistency, heatmap, progression, achievements,
+ * Plus streak, wins, attendance ratio, heatmap, progression, achievements,
  * and per-stat plain-English explanations for the tap-to-learn UI.
  *
  * No fake numbers. All values computed from the authenticated user's data.
@@ -53,7 +53,7 @@ export type AthleteStatsOutput = {
   liveStatus: "live" | "upcoming" | "idle";
   streak: { current: number; best: number };
   wins: number;
-  consistency: number; // 0..100
+  consistency: number; // 60-day attendance ratio, 0..100
   heatmap: number[]; // 12 weeks * 7 days = 84 cells, oldest first
   progression: { week: string; xp: number }[]; // last 8 weeks
   achievements: AthleteAchievement[];

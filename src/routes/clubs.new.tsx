@@ -14,11 +14,16 @@ import { CompletionScene } from "@/components/ui/ilwir";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { BackButton } from "@/components/navigation/BackButton";
 import { useMembership } from "@/hooks/use-membership";
+import { useI18n } from "@/lib/i18n";
 import { hasPerk } from "@/lib/membership-perks";
 import { useUserId } from "@/hooks/use-user-id";
 import { WizardShell } from "@/lib/wizard/WizardShell";
 import { useWizardDraft } from "@/lib/wizard/use-wizard-draft";
-import { clubDraftSchema, extractCreateClubPayload, type ClubDraft } from "@/lib/club-wizard.schema";
+import {
+  clubDraftSchema,
+  extractCreateClubPayload,
+  type ClubDraft,
+} from "@/lib/club-wizard.schema";
 import { createClubWizardSteps } from "@/components/clubs/club-wizard-steps";
 
 export const Route = createFileRoute("/clubs/new")({
@@ -32,6 +37,7 @@ export const Route = createFileRoute("/clubs/new")({
 });
 
 function NewClubPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const create = useServerFn(createClub);
   const checkUnique = useServerFn(checkClubNameUnique);
@@ -96,6 +102,16 @@ function NewClubPage() {
       }),
     [sports],
   );
+
+  if (membership.isError || !membership.isResolved || !membership.tier) {
+    return (
+      <div className="grid min-h-[50vh] place-items-center p-6 text-center">
+        <p role="status" className="max-w-sm text-sm text-mist">
+          {membership.isError ? t("membership.statusBeforeClub") : t("membership.statusChecking")}
+        </p>
+      </div>
+    );
+  }
 
   // T124 / FR-113: check duplicate club names before moving to the final step
   async function handleNext() {

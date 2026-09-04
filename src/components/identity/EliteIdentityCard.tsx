@@ -53,8 +53,8 @@ type Props = {
   topSport?: EliteCardSport | null;
   stats?: EliteCardStats;
   variant?: "sheet" | "full";
-  /** Membership tier — defaults to "free". Drives foil/holo/elite frame. */
-  tier?: MembershipTier;
+  /** Membership tier. Null means the membership read is unavailable. */
+  tier?: MembershipTier | null;
   /** Reputation radar to render inside the hero. null = loading, .public=false = locked placeholder. */
   reputation?: EliteCardRadar;
   className?: string;
@@ -96,11 +96,13 @@ function EliteIdentityCardInner({
   topSport,
   stats,
   variant = "sheet",
-  tier = "free",
+  tier: tierProp = null,
   reputation,
   className,
 }: Props) {
   const { reduced } = useMotionPreference();
+  const hasMembershipTier = tierProp !== null && tierProp !== undefined;
+  const tier = tierProp ?? "free";
   const initial = (name?.[0] ?? "?").toUpperCase();
   const badge = useMemo(() => pickBadge(stats), [stats]);
   const live = presence(lastSeenAt);
@@ -122,10 +124,10 @@ function EliteIdentityCardInner({
       className={cn(
         "elite-card relative isolate overflow-hidden",
         isFull ? "rounded-[28px]" : "rounded-3xl",
-        tier === "elite" && "ring-2 ring-gold/60",
+        hasMembershipTier && tier === "elite" && "ring-2 ring-gold/60",
         className,
       )}
-      data-tier={tier}
+      data-tier={hasMembershipTier ? tier : "unknown"}
       style={{
         background: visuals.frame,
         padding: 1.5,
@@ -183,7 +185,8 @@ function EliteIdentityCardInner({
               aria-hidden
             />
             <span className="font-display text-[10px] font-black uppercase tracking-[0.32em] text-gold">
-              ILWIR · {TIER_THEME[tier].label.toUpperCase()}
+              ILWIR ·{" "}
+              {hasMembershipTier ? TIER_THEME[tier].label.toUpperCase() : "MEMBERSHIP UNAVAILABLE"}
             </span>
           </span>
           <span className="font-mono text-[9px] uppercase tracking-[0.22em] text-mist/80">
@@ -270,7 +273,7 @@ function EliteIdentityCardInner({
                     />
                   </div>
                 </div>
-                {tier === "elite" && (
+                {hasMembershipTier && tier === "elite" && (
                   <span
                     aria-hidden
                     className="pointer-events-none absolute left-1/2 -translate-x-1/2 select-none leading-none"
@@ -318,14 +321,18 @@ function EliteIdentityCardInner({
             <h2
               className={cn(
                 "truncate font-display font-black leading-tight",
-                tier === "free" && "text-pearl",
+                (!hasMembershipTier || tier === "free") && "text-pearl",
                 isFull ? "text-[22px] sm:text-[26px]" : "text-[18px] sm:text-[20px]",
               )}
               style={{
                 textShadow: "0 1px 0 oklch(0 0 0 / 0.6)",
               }}
             >
-              <TierName name={name} tier={tier} fallbackColor="text-pearl" />
+              <TierName
+                name={name}
+                tier={hasMembershipTier ? tier : null}
+                fallbackColor="text-pearl"
+              />
             </h2>
             <p className="mt-0.5 font-mono text-[11px] uppercase tracking-[0.2em] text-gold/85">
               @{handle}

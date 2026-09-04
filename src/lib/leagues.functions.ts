@@ -12,6 +12,7 @@ import { seasonFinalsPath } from "@/lib/flex-links";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { notifyClubCompetitionPublished } from "./tournaments.functions";
 import { assertCanOrganize, loadCanOrganize } from "@/lib/organizer-capability";
 import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
@@ -306,7 +307,7 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     }
 
     if (data.roster_size !== undefined || data.player_ids !== undefined) {
-      const rosterCount = data.roster_size ?? ((data.player_ids?.length ?? 0) + 1); // +1 for captain
+      const rosterCount = data.roster_size ?? (data.player_ids?.length ?? 0) + 1; // +1 for captain
       const rosterErr = validateRosterSize(sportSlug, rosterCount);
       if (rosterErr) throw new Error(rosterErr);
     }
@@ -323,24 +324,22 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     let discount_pct = 0;
     let discount_source_tier: "pro" | "elite" | null = null;
     let amount = season.entry_fee_cents ?? 0;
-    let tier: MembershipTier = "free";
-    try {
-      const { data: tierRaw } = await supabase.rpc("get_active_membership_tier", {
-        _user_id: userId,
-      });
-      tier = (tierRaw as MembershipTier | null) ?? "free";
-      if (hasPerk(tier, "fees.leagueDiscount25")) {
-        discount_pct = 25;
-        discount_source_tier = "elite";
-      } else if (hasPerk(tier, "fees.leagueDiscount10")) {
-        discount_pct = 10;
-        discount_source_tier = "pro";
-      }
-      if (amount > 0 && discount_pct > 0) {
-        amount = Math.max(0, Math.round(amount * (1 - discount_pct / 100)));
-      }
-    } catch {
-      /* fail-open on discount lookup; priority-slot gate below is fail-closed */
+    const tierResult = await resolveActiveMembershipTier(supabase as any, userId);
+    if (!tierResult.ok) {
+      throw new Error(
+        `MEMBERSHIP_RESOLUTION_FAILED: league entry pricing refused until membership is verified (${tierResult.reason})`,
+      );
+    }
+    const tier: MembershipTier = tierResult.tier;
+    if (hasPerk(tier, "fees.leagueDiscount25")) {
+      discount_pct = 25;
+      discount_source_tier = "elite";
+    } else if (hasPerk(tier, "fees.leagueDiscount10")) {
+      discount_pct = 10;
+      discount_source_tier = "pro";
+    }
+    if (amount > 0 && discount_pct > 0) {
+      amount = Math.max(0, Math.round(amount * (1 - discount_pct / 100)));
     }
 
     // SERVER-SIDE PERK GATE — entry.prioritySlot / fees.prioritySlot (Elite).
@@ -365,7 +364,11 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
         .eq("club_id", data.club_id)
         .maybeSingle();
 
-      if (!memErr && mem?.clubs && ((mem.clubs as any).listing_kind ?? "directory") === "community") {
+      if (
+        !memErr &&
+        mem?.clubs &&
+        ((mem.clubs as any).listing_kind ?? "directory") === "community"
+      ) {
         verifiedClubId = data.club_id;
       } else {
         throw new Error("You can only represent a community club you belong to");

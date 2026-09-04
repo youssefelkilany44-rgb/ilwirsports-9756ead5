@@ -172,8 +172,7 @@ function normalizeLive(raw: any): NormalizedCart {
 
 function normalizePreview(raw: any): NormalizedCart {
   const items = (raw?.items ?? []) as any[];
-  const digital =
-    items.length > 0 && items.every((it) => it.product?.product_kind === "power_up");
+  const digital = items.length > 0 && items.every((it) => it.product?.product_kind === "power_up");
   const subtotal = raw?.subtotal_cents ?? 0;
   const shipping = digital ? 0 : subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1000;
   return {
@@ -214,6 +213,9 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   const qc = useQueryClient();
   const { user } = useAuth();
   const { tier } = useMembership();
+  // Used only for deterministic price math; no membership label is shown
+  // until the real tier read has resolved.
+  const pricingTier = tier ?? "free";
 
   const fetchLive = useServerFn(getCart);
   const fetchPreview = useServerFn(getPreviewCart);
@@ -319,9 +321,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   const submitShipping = (e: React.FormEvent) => {
     e.preventDefault();
     // Digital-only carts skip the postal address entirely.
-    const parsed = digital
-      ? DigitalContactSchema.safeParse(form)
-      : ShippingSchema.safeParse(form);
+    const parsed = digital ? DigitalContactSchema.safeParse(form) : ShippingSchema.safeParse(form);
     if (!parsed.success) {
       // Friendly, per-field guidance instead of Zod's raw "String must contain…".
       const fe = parsed.error.flatten().fieldErrors as Record<string, string[]>;
@@ -376,7 +376,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     ? computeStoreOrderTotals({
         subtotalCents: cart.subtotal,
         baseShippingCents,
-        tier,
+        tier: pricingTier,
         // The first-purchase welcome discount and the bundle discount are both
         // applied server-side at order creation and written to
         // signup_discount_cents / bundle_discount_cents. This preview omitted
@@ -438,7 +438,8 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
       <div role="alert" data-testid="checkout-failed" className="mx-auto max-w-md p-8 text-center">
         <p className="font-display text-base font-bold text-pearl">Couldn't load checkout</p>
         <p className="mt-2 text-xs text-mist">
-          {(cartQuery.error as Error)?.message || "We couldn't load your checkout details. Please try again."}
+          {(cartQuery.error as Error)?.message ||
+            "We couldn't load your checkout details. Please try again."}
         </p>
         <button
           type="button"
@@ -467,7 +468,10 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   }
 
   return (
-    <div data-testid="checkout-success" className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+    <div
+      data-testid="checkout-success"
+      className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]"
+    >
       <div className="mb-1">
         <BackButton fallbackTo={source === "preview" ? "/admin/store/preview" : "/cart"} />
       </div>
@@ -534,12 +538,8 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
             <div className="flex items-start gap-3 rounded-2xl border border-amber-400/25 bg-amber-500/5 p-4">
               <Zap className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
               <div className="space-y-1">
-                <p className="text-sm font-semibold text-pearl">
-                  {t("checkout.instantDelivery")}
-                </p>
-                <p className="text-[11px] leading-relaxed text-mist">
-                  {t("checkout.digitalNote")}
-                </p>
+                <p className="text-sm font-semibold text-pearl">{t("checkout.instantDelivery")}</p>
+                <p className="text-[11px] leading-relaxed text-mist">{t("checkout.digitalNote")}</p>
                 {user?.email && (
                   <p className="inline-flex items-center gap-1.5 text-[11px] text-amber-200/80">
                     <Mail className="h-3 w-3" />
@@ -678,7 +678,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
               appliedReward={appliedReward}
               total={total}
               totals={totals}
-              tier={tier}
+              tier={pricingTier}
             />
           </div>
 
@@ -815,17 +815,15 @@ function Summary({
               value={`- ${fmt(totals.percentDiscountCents, cart.currency)}`}
             />
           )}
-        {totals &&
-          totals.rewardAmountAppliedCents > 0 &&
-          appliedReward && (
-            <Row
-              label={t("checkout.rewardLine", {
-                code: appliedReward.code,
-                percent: appliedReward.percent,
-              })}
-              value={`- ${fmt(totals.rewardAmountAppliedCents, cart.currency)}`}
-            />
-          )}
+        {totals && totals.rewardAmountAppliedCents > 0 && appliedReward && (
+          <Row
+            label={t("checkout.rewardLine", {
+              code: appliedReward.code,
+              percent: appliedReward.percent,
+            })}
+            value={`- ${fmt(totals.rewardAmountAppliedCents, cart.currency)}`}
+          />
+        )}
         {!cart.digital && (
           <Row
             label={t("cart.shipping")}
@@ -1034,7 +1032,8 @@ function RealPaymentStep({
           const hasShipDiscount = (order.member_shipping_discount_cents ?? 0) > 0;
           if (!hasMember && !hasSignup && !hasBundle && !hasShipDiscount) return null;
 
-          const memberBeats = (order.member_discount_cents ?? 0) >= (order.signup_discount_cents ?? 0);
+          const memberBeats =
+            (order.member_discount_cents ?? 0) >= (order.signup_discount_cents ?? 0);
           return (
             <div className="mt-3 space-y-1 border-t border-border pt-3">
               {hasBundle && (
@@ -1059,9 +1058,7 @@ function RealPaymentStep({
                   value={`- ${fmt(order.signup_discount_cents, order.currency)}`}
                 />
               )}
-              {hasShipDiscount && (
-                <Row label={t("checkout.freeShipping")} value={t("cart.free")} />
-              )}
+              {hasShipDiscount && <Row label={t("checkout.freeShipping")} value={t("cart.free")} />}
             </div>
           );
         })()}

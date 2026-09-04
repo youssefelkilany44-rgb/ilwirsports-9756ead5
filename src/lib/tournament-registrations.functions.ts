@@ -16,6 +16,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { startEntryCheckout, entryTag, ENTRY_TAG_TOURNAMENT } from "@/lib/entry-checkout.server";
 import { MANUAL_RAIL_CLOSED_MESSAGE } from "@/lib/leagues.functions";
 import { matchWhenText } from "@/lib/tournament-schedule";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 const PaymentMethod = z.enum(["free", "hitpay", "duitnow_receipt"]);
 
@@ -62,23 +63,21 @@ export const registerForTournament = createServerFn({ method: "POST" })
     // Elite 25% (fees.discount25) > Pro 10% (fees.discount10).
     let discount_pct = 0;
     let discount_source_tier: "pro" | "elite" | null = null;
-    try {
-      const { data: tierRaw } = await supabase.rpc("get_active_membership_tier", {
-        _user_id: userId,
-      });
-      const tier = (tierRaw as string | null) ?? "free";
-      if (tier === "elite") {
-        discount_pct = 25;
-        discount_source_tier = "elite";
-      } else if (tier === "pro") {
-        discount_pct = 10;
-        discount_source_tier = "pro";
-      }
-      if (amount > 0 && discount_pct > 0) {
-        amount = Math.max(0, Math.round(amount * (1 - discount_pct / 100)));
-      }
-    } catch {
-      /* fail-open: no member discount */
+    const tierResult = await resolveActiveMembershipTier(supabase as any, userId);
+    if (!tierResult.ok) {
+      throw new Error(
+        `MEMBERSHIP_RESOLUTION_FAILED: tournament entry pricing refused until membership is verified (${tierResult.reason})`,
+      );
+    }
+    if (tierResult.tier === "elite") {
+      discount_pct = 25;
+      discount_source_tier = "elite";
+    } else if (tierResult.tier === "pro") {
+      discount_pct = 10;
+      discount_source_tier = "pro";
+    }
+    if (amount > 0 && discount_pct > 0) {
+      amount = Math.max(0, Math.round(amount * (1 - discount_pct / 100)));
     }
 
     // Create the team (captain = current user).

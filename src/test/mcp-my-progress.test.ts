@@ -66,7 +66,11 @@ describe("MCP get_my_progress tool", () => {
       return { select: vi.fn() };
     });
 
-    vi.spyOn(adminModule, "supabaseForUser").mockReturnValue({ from: mockFrom } as any);
+    const mockRpc = vi.fn().mockResolvedValue({ data: "pro", error: null });
+    vi.spyOn(adminModule, "supabaseForUser").mockReturnValue({
+      from: mockFrom,
+      rpc: mockRpc,
+    } as any);
 
     const ctx = {
       isAuthenticated: () => true,
@@ -135,7 +139,11 @@ describe("MCP get_my_progress tool", () => {
       return { select: vi.fn() };
     });
 
-    vi.spyOn(adminModule, "supabaseForUser").mockReturnValue({ from: mockFrom } as any);
+    const mockRpc = vi.fn().mockResolvedValue({ data: "free", error: null });
+    vi.spyOn(adminModule, "supabaseForUser").mockReturnValue({
+      from: mockFrom,
+      rpc: mockRpc,
+    } as any);
 
     const ctx = {
       isAuthenticated: () => true,
@@ -173,7 +181,11 @@ describe("MCP get_my_progress tool", () => {
       };
     });
 
-    vi.spyOn(adminModule, "supabaseForUser").mockReturnValue({ from: mockFrom } as any);
+    const mockRpc = vi.fn().mockResolvedValue({ data: "pro", error: null });
+    vi.spyOn(adminModule, "supabaseForUser").mockReturnValue({
+      from: mockFrom,
+      rpc: mockRpc,
+    } as any);
 
     const ctx = {
       isAuthenticated: () => true,

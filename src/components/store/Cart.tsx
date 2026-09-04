@@ -5,7 +5,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { ShoppingBag, Trash2, Minus, Plus, ArrowRight, RefreshCw, Gift, ShieldCheck, Truck, MessageCircle, Crown } from "lucide-react";
+import {
+  ShoppingBag,
+  Trash2,
+  Minus,
+  Plus,
+  ArrowRight,
+  RefreshCw,
+  Gift,
+  ShieldCheck,
+  Truck,
+  MessageCircle,
+  Crown,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FullPageLoader } from "@/components/ui/loading";
 import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
@@ -178,6 +190,9 @@ export function Cart({ source, mode }: CartProps) {
   const { user } = useAuth();
   const lapsed = useIsAuthLapsed();
   const { tier } = useMembership();
+  // Pricing helpers require a concrete tier. This fallback is calculation-only;
+  // membership presentation stays hidden until the authoritative read resolves.
+  const pricingTier = tier ?? "free";
 
   const queryKey = source === "live" ? ["cart"] : ["preview-cart"];
   const checkoutHref = source === "live" ? "/checkout" : "/admin/store/preview/checkout";
@@ -191,7 +206,14 @@ export function Cart({ source, mode }: CartProps) {
   // normalized `product`. Reading raw as if normalized threw "Cannot read
   // properties of undefined (reading 'id')". Normalizing on read makes Cart
   // robust to whatever shape sits in the cache.
-  const { data: raw, isLoading, isError, error, refetch, isFetching } = useQuery<any>({
+  const {
+    data: raw,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery<any>({
     queryKey,
     queryFn: async (): Promise<any> => {
       try {
@@ -257,10 +279,10 @@ export function Cart({ source, mode }: CartProps) {
     return sequenceStoreDiscounts({
       subtotalCents: eligibleSubtotal,
       welcomePct: data?.signup_pct ?? 0,
-      tier,
+      tier: pricingTier,
       currency,
     });
-  }, [eligibleSubtotal, data?.signup_pct, tier, currency]);
+  }, [eligibleSubtotal, data?.signup_pct, pricingTier, currency]);
 
   const cartTotalCents = useMemo(() => {
     return Math.max(0, eligibleSubtotal - sequencedDiscounts.discountCents);
@@ -305,14 +327,15 @@ export function Cart({ source, mode }: CartProps) {
 
   if (isError) {
     return (
-      <div
-        role="alert"
-        data-testid="cart-failed"
-        className="mx-auto max-w-2xl p-8 text-center"
-      >
+      <div role="alert" data-testid="cart-failed" className="mx-auto max-w-2xl p-8 text-center">
         <div data-testid="cart-error">
           <p className="text-sm text-mist">{(error as Error)?.message || t("cart.loadError")}</p>
-          <Button variant="outline" className="mt-4" onClick={() => refetch()} disabled={isFetching}>
+          <Button
+            variant="outline"
+            className="mt-4"
+            onClick={() => refetch()}
+            disabled={isFetching}
+          >
             <RefreshCw className={isFetching ? "mr-2 h-4 w-4 animate-spin" : "mr-2 h-4 w-4"} />
             {isFetching ? t("common.retrying") : t("common.tryAgain")}
           </Button>
@@ -325,7 +348,10 @@ export function Cart({ source, mode }: CartProps) {
 
   if (source === "live" && lapsed && items.length === 0) {
     return (
-      <div data-testid="cart-restricted" className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]">
+      <div
+        data-testid="cart-restricted"
+        className="mx-auto max-w-2xl p-5 pb-[calc(var(--bottom-nav-h)+3rem)]"
+      >
         <div className="mb-1">
           <BackButton fallbackTo="/store" />
         </div>
@@ -353,7 +379,7 @@ export function Cart({ source, mode }: CartProps) {
         <div className="flex items-center gap-2">
           {mode === "sandbox" && (
             <span className="rounded-full bg-amber-400/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-amber-100 ring-1 ring-amber-300/40">
-               {t("store.cart.sandbox")}
+              {t("store.cart.sandbox")}
             </span>
           )}
           {items.length > 0 && (
@@ -394,7 +420,11 @@ export function Cart({ source, mode }: CartProps) {
             >
               <div className="h-20 w-20 overflow-hidden rounded-xl bg-onyx/40 ring-1 ring-border">
                 {it.product.image_url && (
-                  <img src={it.product.image_url} alt={it.product.title} className="h-full w-full object-cover" />
+                  <img
+                    src={it.product.image_url}
+                    alt={it.product.title}
+                    className="h-full w-full object-cover"
+                  />
                 )}
               </div>
               <div className="flex flex-1 flex-col">
@@ -402,16 +432,16 @@ export function Cart({ source, mode }: CartProps) {
                   {it.product.title}
                   {it.product.kind === "power_up" && (
                     <span className="ml-2 rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amber-200">
-                       {t("store.cart.digitalNoShipping")}
+                      {t("store.cart.digitalNoShipping")}
                     </span>
                   )}
                 </p>
                 <p className="text-xs text-mist">
                   {it.product.kind === "power_up"
-                     ? t("store.cart.powerUpAfterPayment")
+                    ? t("store.cart.powerUpAfterPayment")
                     : [it.variant.package_title, it.variant.size, it.variant.color]
                         .filter(Boolean)
-                         .join(" / ") || t("store.cart.defaultVariant")}
+                        .join(" / ") || t("store.cart.defaultVariant")}
                 </p>
                 <p className="mt-auto text-sm font-bold text-pearl">
                   {fmt(it.line_cents, currency)}
@@ -467,7 +497,11 @@ export function Cart({ source, mode }: CartProps) {
           {/* CH1: GWP / Barakah progress — server-computed offer, honest thresholds */}
           <GwpProgress state={gwpState} currency={currency} />
 
-          <div role="region" aria-label="Order summary" className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-card/90 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md">
+          <div
+            role="region"
+            aria-label="Order summary"
+            className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-card/90 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
+          >
             {/* Free-shipping progress bar — threshold read from shipping_rates server-side */}
             <FreeShipBar
               subtotalCents={data?.subtotal_cents ?? 0}
@@ -478,7 +512,7 @@ export function Cart({ source, mode }: CartProps) {
             <Row
               label={t("cart.shipping")}
               value={
-                eliteGetsFreeShipping(tier)
+                eliteGetsFreeShipping(pricingTier)
                   ? t("store.cart.freeElite")
                   : data?.all_digital
                     ? t("cart.free")
@@ -517,9 +551,9 @@ export function Cart({ source, mode }: CartProps) {
             </Button>
 
             <div className="mt-3 grid grid-cols-3 gap-2 text-[10px] text-mist">
-               <TrustChip icon={ShieldCheck} label={t("store.cart.securePay")} />
-               <TrustChip icon={Truck} label={t("store.cart.trackedShip")} />
-               <TrustChip icon={MessageCircle} label={t("store.cart.whatsappCare")} />
+              <TrustChip icon={ShieldCheck} label={t("store.cart.securePay")} />
+              <TrustChip icon={Truck} label={t("store.cart.trackedShip")} />
+              <TrustChip icon={MessageCircle} label={t("store.cart.whatsappCare")} />
             </div>
           </div>
 
@@ -529,9 +563,9 @@ export function Cart({ source, mode }: CartProps) {
                 onClick={() => clearMut.mutate()}
                 className="text-xs text-mist hover:text-rose-400"
               >
-                 {t("store.cart.clearSandbox")}
+                {t("store.cart.clearSandbox")}
               </button>
-               <p className="text-[11px] text-amber-200/70">{t("store.cart.sandboxNoCharges")}</p>
+              <p className="text-[11px] text-amber-200/70">{t("store.cart.sandboxNoCharges")}</p>
             </div>
           )}
         </div>
