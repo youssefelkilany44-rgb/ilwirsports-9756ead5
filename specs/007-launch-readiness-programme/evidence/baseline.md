@@ -32,9 +32,21 @@ Every later `live` claim in this lane must name the deployed SHA below. GIT ≠ 
 - Boxes T001/T002 left unticked for the orchestrator: the literal path
   (`../ilwir-007-customer`) does not exist; the intent is satisfied by successors.
 
-## T003 — baseline gate (pending)
+## T003 — baseline gate (measured 2026-09-04, this branch @ `178d7b9fe`)
 
-- Full `npx vitest run --project unit` + `tsc --noEmit` running in background;
-  summary will be appended here on completion. Expected: 0 failures.
-- Shell note: 5 `build-version-emitter` failures = missing `bash`, not a defect;
-  do not "fix".
+- `npx vitest run --project unit`: **5134 passed / 2 failed / 180 skipped**
+  (575 files). `./node_modules/.bin/tsc --noEmit --pretty false`: **exit 0**.
+- Failure 1 (identified, PRE-EXISTING at HEAD — not caused by working-tree WIP):
+  `src/test/admin-91-tabs-denied-side.test.ts` expects
+  `evidence/denied-side.md` to contain `Total rows in matrix: **91**`; the
+  string is in NEITHER the HEAD version NOR the working-tree version (both
+  grepped, count 0). The test encodes a matrix format the evidence writer never
+  produced. Left red on purpose — weakening the assertion to match the thinner
+  file would be exactly the forbidden "fix by weakening the test". Regenerating
+  the 91-row denied-side matrix is 009 depth-lane work (live member-token
+  probe); flagged to orchestrator, not done here. No src/ or evidence edits made.
+- Failure 2 (unidentified — the basic-reporter filter surfaced only failure 1):
+  a JSON re-run (`test-results/a3-failhunt-2026-09-04.json`) is in flight to
+  name it. Boxes T001–T004 stay unticked until both failures are dispositioned.
+- NOT the `build-version-emitter` bash issue (this shell has bash; those tests
+  passed).
