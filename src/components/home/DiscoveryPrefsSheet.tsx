@@ -345,24 +345,27 @@ export function DiscoveryPrefsSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="max-h-[92vh] overflow-y-auto rounded-t-3xl border-emerald-core/20 bg-card"
+        className="flex max-h-[92vh] flex-col p-0 rounded-t-3xl border-emerald-core/20 bg-card overflow-hidden"
       >
-        <SheetHeader className="text-left">
-          <SheetTitle className="flex items-center gap-2 font-display text-pearl">
-            <DiamondIcon className="h-4 w-4 text-gold" />
-            {t("home.prefs.title")}
-          </SheetTitle>
-          <SheetDescription className="text-mist">
-            {t("home.prefs.description")}
-          </SheetDescription>
-        </SheetHeader>
+        <div className="shrink-0 px-6 pt-6 pb-3 border-b border-border/40">
+          <SheetHeader className="text-left">
+            <SheetTitle className="flex items-center gap-2 font-display text-pearl">
+              <DiamondIcon className="h-4 w-4 text-gold" />
+              {t("home.prefs.title")}
+            </SheetTitle>
+            <SheetDescription className="text-mist">
+              {t("home.prefs.description")}
+            </SheetDescription>
+          </SheetHeader>
+        </div>
 
         {isLoading ? (
-          <div className="flex justify-center py-10">
+          <div className="flex justify-center py-10 flex-1 items-center">
             <Loader2 className="h-5 w-5 animate-spin text-emerald-glow" />
           </div>
         ) : (
-          <div className="mt-4 space-y-6 pb-6">
+          <>
+            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6" data-testid="prefs-scroll-container">
             {/* Favorite sports */}
             <section id="prefs-field-sports">
               <Label className="text-[10px] font-semibold uppercase tracking-[0.25em] text-mist">
@@ -656,7 +659,12 @@ export function DiscoveryPrefsSheet({
               )}
             </AnimatePresence>
 
-            <div className="sticky bottom-0 -mx-6 flex flex-col gap-2 border-t border-border bg-card/95 px-6 py-3 backdrop-blur">
+            </div>
+
+            <div
+              data-testid="prefs-action-footer"
+              className="shrink-0 border-t border-border bg-card/95 px-6 py-3 backdrop-blur flex flex-col gap-2"
+            >
               <div className="flex gap-2">
                 <Button
                   variant="ghost"
@@ -683,7 +691,7 @@ export function DiscoveryPrefsSheet({
                       <AlertCircle className="h-4 w-4" /> {t("home.prefs.resolveError")}
                     </span>
                   ) : (
-                  t("home.prefs.save")
+                    t("home.prefs.save")
                   )}
                 </Button>
               </div>
@@ -704,7 +712,7 @@ export function DiscoveryPrefsSheet({
                 {confirmingReset ? t("home.prefs.hideReset") : t("home.prefs.resetDefaults")}
               </Button>
             </div>
-          </div>
+          </>
         )}
       </SheetContent>
     </Sheet>

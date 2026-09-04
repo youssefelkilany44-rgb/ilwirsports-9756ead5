@@ -27,6 +27,7 @@ import { SupportPinnedRows } from "@/components/support/SupportPinnedRow";
 import { ErrorState } from "@/components/ui/empty-state";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useI18n } from "@/lib/i18n";
+import { qualifiesAsMyClub } from "@/lib/club-directory";
 import {
   chatSegmentOf,
   filterBySegment,
@@ -428,7 +429,7 @@ function ChatsPage() {
                       </Link>
                     ) : row.kind === "club" ? (
                       <Link
-                        to="/clubs/$clubId/room"
+                        to="/clubs/$clubId/chat"
                         params={{ clubId: row.refId }}
                         className="flex items-center gap-3 px-4 py-3 active:bg-white/[0.03]"
                       >
@@ -889,13 +890,11 @@ async function fetchChats(): Promise<ChatRow[]> {
       .eq("user_id", uid)
       .in("status", ["joined", "attended", "kicked"])
       .limit(60),
-    // Club chats: not yet wired to a real messages/reads schema.
-    // We deliberately do NOT seed empty "No messages yet" club rows into the
-    // inbox (they used to flood it with every auto-joined club). When a real
-    // club_chat_messages + club_chat_reads pair lands, query them here using
-    // the same last_read_at pattern as DM/session above and only include a
-    // club row when it has ≥1 message OR an explicit user opt-in.
-    Promise.resolve({ data: [] as any[] }),
+    supabase
+      .from("club_members")
+      .select("role, clubs:clubs(id, name, logo_url, listing_kind)")
+      .eq("user_id", uid)
+      .in("role", ["member", "admin", "owner"]),
   ]);
 
   const sessionMap = new Map<string, ChatRow>();
@@ -953,8 +952,11 @@ async function fetchChats(): Promise<ChatRow[]> {
     }
   }
 
-  const clubRows: ChatRow[] = (clubs.data ?? []).map((row: any) => {
-    const c = row.clubs;
+  const qualifyingClubs = ((clubs.data ?? []) as any[])
+    .filter((row: any) => row?.clubs && qualifiesAsMyClub({ role: row.role, club: row.clubs }))
+    .map((row: any) => ({ ...row.clubs, role: row.role }));
+
+  const clubRows: ChatRow[] = qualifyingClubs.map((c: any) => {
     return {
       id: `club-${c.id}`,
       kind: "club",
@@ -968,6 +970,50 @@ async function fetchChats(): Promise<ChatRow[]> {
       lifecycle: "active",
     };
   });
+
+  const clubIds = qualifyingClubs.map((c: any) => c.id);
+  if (clubIds.length > 0) {
+    try {
+      const { data: channels, error: chanErr } = await (supabase as any)
+        .from("club_chat_channels")
+        .select("id, club_id")
+        .in("club_id", clubIds);
+
+      if (!chanErr && channels && channels.length > 0) {
+        const chanMap = new Map<string, string>();
+        for (const ch of channels) chanMap.set(ch.id, ch.club_id);
+        const chanIds = channels.map((ch: any) => ch.id);
+
+        const { data: latestMsgs, error: msgErr } = await (supabase as any)
+          .from("club_chat_messages")
+          .select("channel_id, body, created_at, deleted_at")
+          .in("channel_id", chanIds)
+          .is("deleted_at", null)
+          .order("created_at", { ascending: false });
+
+        if (!msgErr && latestMsgs) {
+          const latestByClub = new Map<string, any>();
+          for (const m of latestMsgs) {
+            const cid = chanMap.get(m.channel_id);
+            if (cid && !latestByClub.has(cid)) {
+              latestByClub.set(cid, m);
+            }
+          }
+          for (const r of clubRows) {
+            const m = latestByClub.get(r.refId);
+            if (m) {
+              r.preview = m.body ?? "";
+              r.previewKey = undefined;
+              r.ts = formatRelative(new Date(m.created_at));
+              r.sortTs = new Date(m.created_at).getTime();
+            }
+          }
+        }
+      }
+    } catch {
+      // Degrades gracefully if relations are pending migration
+    }
+  }
 
   // ---- DM threads --------------------------------------------------------
   const directRows: ChatRow[] = [];

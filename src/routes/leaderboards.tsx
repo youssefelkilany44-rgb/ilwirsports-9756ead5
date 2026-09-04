@@ -15,6 +15,7 @@ import {
   type LeaderboardRow,
 } from "@/lib/leaderboards.functions";
 import { getLeaderboardSoftFlags } from "@/lib/session-arena.functions";
+import { getMyStreak, type UserStreak } from "@/lib/user-streaks.functions";
 
 import { cn } from "@/lib/utils";
 import { asDisplayTier } from "@/components/identity/AvatarTier";
@@ -62,8 +63,8 @@ const BOARD_GUIDE: Record<string, { title: string; body: string }> = {
     body: "Wickets taken in FINALIZED cricket Arena sessions. Bowl tight lines, take the prize.",
   },
   streak: {
-    title: "How to climb Streak",
-    body: "Your CURRENT daily streak. Shown all-time, global only (that's why period & scope are hidden). One day off resets it — don't break the chain.",
+    title: "How Streak Works",
+    body: "Tracks consecutive calendar days with an attended or hosted session. Daily countdown expires at midnight local time. Pro carries 2 streak freezes per month to safeguard missed days.",
   },
   club: {
     title: "How to climb Club",
@@ -247,10 +248,12 @@ function Row({
   r,
   board,
   softFlag,
+  streakData,
 }: {
   r: LeaderboardRow;
   board: BoardType;
   softFlag?: { note?: string } | null;
+  streakData?: UserStreak | null;
 }) {
   const unit =
     board === "xp"
@@ -306,9 +309,31 @@ function Row({
           ⚠︎
         </span>
       )}
-      <div className="text-sm tabular-nums font-semibold">
-        {Math.round(r.score).toLocaleString()}{" "}
-        <span className="text-muted-foreground font-normal">{unit}</span>
+      <div className="flex flex-col items-end shrink-0">
+        <div className="text-sm tabular-nums font-semibold">
+          {Math.round(r.score).toLocaleString()}{" "}
+          <span className="text-muted-foreground font-normal">{unit}</span>
+        </div>
+        {board === "streak" && r.is_self && streakData && (
+          <div className="mt-0.5 flex items-center gap-1 text-[9.5px]" data-testid="streak-row-mechanic">
+            <span
+              className={cn(
+                "rounded-full px-1.5 py-0.2 font-mono font-semibold",
+                streakData.is_active_today
+                  ? "bg-emerald-500/15 text-emerald-glow border border-emerald-500/30"
+                  : "bg-amber-500/20 text-amber-200 border border-amber-500/40 animate-pulse",
+              )}
+            >
+              {streakData.is_active_today ? "Secured" : `⏳ ${streakData.hours_remaining}h left`}
+            </span>
+            <span
+              title={streakData.what_protects_it}
+              className="rounded-full bg-gold/10 px-1.5 py-0.2 text-gold border border-gold/20 font-mono"
+            >
+              🛡️ {streakData.freezes_available}/{streakData.freeze_cap}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -356,6 +381,14 @@ function LeaderboardsPage() {
   const optsFn = useServerFn(getLeaderboardFilterOptions);
   const boardFn = useServerFn(getLeaderboard);
   const friendsFn = useServerFn(getFriendsLeaderboard);
+  const streakFn = useServerFn(getMyStreak);
+
+  const streakQ = useQuery({
+    queryKey: ["user-streak", user?.id],
+    queryFn: () => streakFn({}),
+    enabled: !!user && board === "streak",
+    staleTime: 60_000,
+  });
 
   const { data: opts } = useQuery({
     queryKey: ["leaderboard-options", user?.id],
@@ -636,6 +669,7 @@ function LeaderboardsPage() {
                 r={r}
                 board={board}
                 softFlag={isScorerBoard ? flagMap[r.user_id] : null}
+                streakData={board === "streak" && r.is_self ? streakQ.data : undefined}
               />
             ))}
 
@@ -665,6 +699,7 @@ function LeaderboardsPage() {
               r={liveSelfRow}
               board={board}
               softFlag={isScorerBoard ? flagMap[liveSelfRow.user_id] : null}
+              streakData={board === "streak" ? streakQ.data : undefined}
             />
           </div>
         )}
