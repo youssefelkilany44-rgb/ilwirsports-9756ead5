@@ -37,6 +37,7 @@ type Props = {
   energy?: string | null;
   verified?: boolean;
   displayTier?: "free" | "plus" | "pro" | "elite";
+  streak: { currentDays: number; longestDays: number };
 };
 
 export function PlayerCard({
@@ -49,6 +50,7 @@ export function PlayerCard({
   energy,
   verified = false,
   displayTier = "free",
+  streak,
 }: Props) {
   const { t } = useI18n();
   const { user } = useAuth();
@@ -229,8 +231,8 @@ export function PlayerCard({
             {[
               {
                 k: "Streak",
-                v: `${s?.streak.current ?? 0}d`,
-                sub: `Best ${s?.streak.best ?? 0}`,
+                v: `${streak.currentDays}d`,
+                sub: `Longest ${streak.longestDays}`,
               },
               { k: "MVPs", v: `${s?.wins ?? 0}`, sub: "earned" },
               { k: "Consistency", v: `${s?.consistency ?? 0}%`, sub: "60d" },

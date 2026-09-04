@@ -1,34 +1,23 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const query = vi.hoisted(() => ({ result: { data: [], error: null as { message: string } | null } }));
-
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: {
-    from: vi.fn(() => ({
-      select: vi.fn(() => ({
-        eq: vi.fn(() => ({
-          not: vi.fn(() => ({ limit: vi.fn(async () => query.result) })),
-        })),
-      })),
-    })),
-  },
-}));
-
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: null, session: null }) }));
+import { describe, expect, it, vi } from "vitest";
+import { readMyTotalXp } from "@/lib/xp-total";
 
 describe("readMyTotalXp", () => {
-  beforeEach(() => {
-    query.result = { data: [], error: null };
+  it("reads the exact scalar returned by the server-side aggregate", async () => {
+    const rpc = vi.fn(async () => ({ data: 123_456, error: null }));
+
+    await expect(readMyTotalXp({ rpc })).resolves.toBe(123_456);
+    expect(rpc).toHaveBeenCalledWith("get_my_total_xp");
   });
 
-  it("returns an exact zero only for a successful empty read", async () => {
-    const { readMyTotalXp } = await import("@/hooks/use-my-total-xp");
-    await expect(readMyTotalXp("user-1")).resolves.toBe(0);
+  it("returns zero for a successful empty aggregate", async () => {
+    const rpc = vi.fn(async () => ({ data: null, error: null }));
+
+    await expect(readMyTotalXp({ rpc })).resolves.toBe(0);
   });
 
-  it("rejects a failed read instead of converting it to zero", async () => {
-    query.result = { data: null as never, error: { message: "permission denied" } };
-    const { readMyTotalXp } = await import("@/hooks/use-my-total-xp");
-    await expect(readMyTotalXp("user-1")).rejects.toThrow("permission denied");
+  it("rejects an aggregate error instead of converting it to zero", async () => {
+    const rpc = vi.fn(async () => ({ data: null, error: { message: "permission denied" } }));
+
+    await expect(readMyTotalXp({ rpc })).rejects.toThrow("permission denied");
   });
 });

@@ -11565,6 +11565,7 @@ export type Database = {
           phone_verified_at: string
         }[]
       }
+      get_my_total_xp: { Args: never; Returns: number }
       get_nearby_venues_with_sessions: {
         Args: { p_lat: number; p_lng: number; p_radius_km?: number }
         Returns: {

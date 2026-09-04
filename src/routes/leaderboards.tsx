@@ -31,7 +31,7 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 const BOARD_GUIDE: Record<string, { title: string; body: string }> = {
   xp: {
     title: "How to climb XP",
-    body: "Every action adds XP — join, attend, host, win awards, pray, keep your streak. This board is your TOTAL XP. Hosting and check-ins move it fastest.",
+    body: "Every action adds XP — join, attend, host, win awards, pray, keep your streak. This board is your TOTAL XP, shown all-time and global only (that's why period & scope are hidden). Hosting and check-ins move it fastest.",
   },
   sessions_hosted: {
     title: "How to climb Hosted",
@@ -407,17 +407,17 @@ function LeaderboardsPage() {
 
   const { totalXp: liveSelfXp } = useMyTotalXp();
   // Live self override: between 5-min snapshot refreshes, recompute the
-  // signed-in user's own XP score client-side so their row never lags.
+  // signed-in user's own all-time XP score so their row never lags.
   const rows: LeaderboardRow[] = useMemo(() => {
     const base = data?.rows ?? [];
-    if (board !== "xp" || !user || liveSelfXp == null) return base;
+    if (board !== "xp" || period !== "all_time" || !user || liveSelfXp == null) return base;
     return base.map((r) => (r.is_self ? { ...r, score: liveSelfXp } : r));
-  }, [data?.rows, board, user, liveSelfXp]);
+  }, [data?.rows, board, period, user, liveSelfXp]);
   const liveSelfRow: LeaderboardRow | null = useMemo(() => {
     if (!data?.selfRow) return null;
-    if (board !== "xp" || liveSelfXp == null) return data.selfRow;
+    if (board !== "xp" || period !== "all_time" || liveSelfXp == null) return data.selfRow;
     return { ...data.selfRow, score: liveSelfXp };
-  }, [data?.selfRow, board, liveSelfXp]);
+  }, [data?.selfRow, board, period, liveSelfXp]);
   const visible = rows.slice(0, visibleCount);
   const showSelfPin = liveSelfRow && !visible.some((r) => r.is_self);
 
@@ -511,8 +511,8 @@ function LeaderboardsPage() {
           </button>
         </div>
 
-        {/* Period + scope (hidden when friends/streak/club) */}
-        {board !== "streak" && board !== "club" && (
+        {/* Period + scope (hidden when friends/xp/streak/club) */}
+        {board !== "xp" && board !== "streak" && board !== "club" && (
           <div className="space-y-2">
             <div className="flex gap-2">
               {PERIODS.map((p) => (
