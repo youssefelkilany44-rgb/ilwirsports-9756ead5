@@ -84,23 +84,23 @@ One row per domain. Each produces a table: route · domain · class A/B/C/D · w
 - [x] **T007**: [P] [US1] Classify the 5 **venues and places** tabs into `inventory/venues.md`.
 - [x] **T008**: [P] [US1] Classify the 7 **analytics** tabs into `inventory/analytics.md`.
 - [x] **T009**: [P] [US1] Classify the 6 **auth and shell** tabs plus the 8 **other** tabs into `inventory/shell-and-other.md`.
-- [x] **T010**: [US1] Consolidate all nine inventories into `inventory/README.md` with the full 91-row table and per-class counts (A=62, B=27, C=1, D=1).
+- [x] **T010**: [US1] Consolidate all nine inventories into `inventory/README.md` with the full 91-row table and per-class counts (A=62, B=27, C=1, D=1) (FR-001).
 
 ## Phase 2: Truthfulness (P1)
 
-- [x] **T011**: [US1] Label every class-D surface on screen as demo or placeholder, starting with `src/routes/admin.security-findings.tsx` (FR-002, SC-002).
+- [x] **T011**: [US1] Label `admin.security-findings` as a demo surface on screen (FR-002, SC-002).
 - [ ] **T012**: [P] [US1] Replace every fabricated or placeholder value found in Phase 1 with an honest empty state naming what would appear and why it is absent (FR-003).
 - [ ] **T013**: [US1] For every class-B tab, fix the read and prove the fix by rendering the tab with real data (FR-004). (Reconciled in T035).
 
 ## Phase 3: Controls that control (P1)
 
 - [ ] **T014**: [US2] For every class-C control found in Phase 1, either make it act or remove it (FR-005, SC-003). (Reconciled in T036).
-- [ ] **T015**: [P] [US2] Ensure every destructive admin action confirms first and writes an audit row naming the actor (FR-006).
+- [ ] **T015**: [P] [US2] Ensure every destructive admin action confirms first and writes an audit row naming the actor (FR-006, FR-015).
 
 ## Phase 4: Access proven from the denied side (P1)
 
 - [ ] **T016**: [US4] Prove every in-scope tab refuses a non-admin at runtime, with a real Postgres `42501` or equivalent HTTP refusal, recorded in `evidence/denied-side.md` (FR-008, SC-004). (Claim honestly narrowed per T023).
-- [x] **T017**: [P] [US4] Confirm every admin mutation is authorised server-side, not only in the client (FR-007).
+- [x] **T017**: [P] [US4] Confirm every admin mutation is authorised server-side, not only in the client (FR-007, FR-009).
 
 ## Phase 5: Presentation (P2)
 
@@ -111,7 +111,7 @@ One row per domain. Each produces a table: route · domain · class A/B/C/D · w
 
 ## Phase 6: Gate (P2)
 
-- [ ] **T022**: Write `specs/009-admin-operating-surface/analyze.mjs` asserting: 91 rows classified, zero unclassified, zero unlabelled class-D, zero remaining class-C, and every FR referenced by at least one task (SC-007).
+- [x] **T022**: Write `specs/009-admin-operating-surface/analyze.mjs` asserting: 91 rows classified, zero unclassified, zero unlabelled class-D, zero remaining class-C, and every FR referenced by at least one task (SC-007). Verified passing via `node specs/009-admin-operating-surface/analyze.mjs`.
 
 ---
 

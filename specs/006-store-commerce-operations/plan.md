@@ -210,13 +210,15 @@ evidence the decomposition changed behaviour, and the change is reverted rather 
 
 | Wave | Work | Depends on |
 |---|---|---|
-| W1 | Sandbox credentials present (presence only, never printed); `refundOrder` + adapter seam + idempotency ledger | — |
-| W2 | HitPay online adapter; the four independent assertions; duplicate-key control | W1 |
-| W3 | Reconciliation read + admin drift display | W2 |
-| W4 | Discount sequencing: cart deletion + success-screen upsell + history | — (parallel with W1–W3) |
-| W5 | 25-route A/B/C/D sweep against one frozen SHA | a deployed build |
-| W6 | `admin.store.products.tsx` decomposition | W5 (so the sweep measures the route as it ships today) |
-| W7 | Empty/loading/restricted/failed/success across every store surface | W5 |
+| **W1** | S-R01, S-R02, S-R03, S-R04, S-R05, S-R06: Sandbox credentials; `refundOrder` + adapter seam + idempotency ledger | — |
+| **W2** | S-R07, S-R08, S-R09, S-R10, S-R11: HitPay online adapter; four assertions; duplicate-key control | W1 |
+| **W3** | S-R12, S-R13, S-R14, S-R15: Reconciliation read + admin drift display | W2 |
+| **W4** | S-C04, S-C05, S-C06, S-C07, S-C08, S-C09, S-C10, S-C11: Discount sequencing: cart deletion + success-screen upsell + history | — (parallel with W1–W3) |
+| **W5** | S-P01, S-A01, S-A02, S-A07, S-C01, S-C02, S-C03: 25-route A/B/C/D sweep against one frozen SHA | a deployed build |
+| **W6** | S-P02, S-M01: `admin.store.products.tsx` decomposition & MCP tool audit | W5 (so the sweep measures the route as it ships today) |
+| **W7** | S-P03, S-P04, S-P05, S-P06: Empty/loading/restricted/failed/success across every store surface | W5 |
+| **W8** | S-G01, S-G02, S-G03, S-G04, S-G05, S-G06, S-G07, S-G08, S-G09, S-G10, S-G11: Governance and constitution invariants | W1 |
+| **W9** | S-U01, S-U02, S-U03, S-U04, S-U05, S-U06, S-U07: Operational unknowns and runtime audit repairs | W7 |
 
 W5 is the only wave that **requires the owner to publish first**. Everything else proceeds now.
 

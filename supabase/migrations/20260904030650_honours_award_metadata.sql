@@ -22,6 +22,7 @@ DECLARE
   v_winner_user uuid;
   v_loser_user uuid;
   v_stb_won_by_loser boolean := false;
+  v_league uuid;
 BEGIN
   IF v_actor IS NULL THEN
     RAISE EXCEPTION 'not_authenticated' USING ERRCODE = '42501';
@@ -59,6 +60,14 @@ BEGIN
   IF r.reported_by = v_actor THEN
     RAISE EXCEPTION 'self_confirmation_forbidden' USING ERRCODE = '42501';
   END IF;
+
+  -- Deep links are keyed by LEAGUE, not season: the app routes are
+  -- /flexmatch/$leagueId/$matchId and /leagues/$leagueId. A flex match only
+  -- carries season_id, which is why both links this function wrote pointed at
+  -- paths that do not exist.
+  SELECT s.league_id INTO v_league
+  FROM public.league_seasons s
+  WHERE s.id = m.season_id;
 
   -- Resolve winner/loser user ids for Honours awarding.
   SELECT p.user_id INTO v_winner_user
@@ -127,13 +136,15 @@ BEGIN
     );
 
     -- Notify the submitter that their report was confirmed.
+    -- App route: /flexmatch/$leagueId/$matchId
     INSERT INTO public.notifications (user_id, type, title, body, link)
     VALUES (
       r.reported_by,
       'flex_match_confirmed',
       'Your match report was confirmed ✅',
       'Standings and ratings have been updated.',
-      '/flexmatch/' || m.season_id::text || '/' || r.match_id::text
+      CASE WHEN v_league IS NULL THEN '/leagues'
+           ELSE '/flexmatch/' || v_league::text || '/' || r.match_id::text END
     );
 
     RETURN jsonb_build_object('ok', true, 'status', 'confirmed');
@@ -166,7 +177,8 @@ BEGIN
         'flex_match_disputed',
         'Flex match disputed ⚠',
         'A reported result was disputed by the opponent. Your review is needed.',
-        '/leagues/season/' || m.season_id::text
+        CASE WHEN v_league IS NULL THEN '/leagues'
+             ELSE '/leagues/' || v_league::text || '/console?tab=disputes' END
       );
     END IF;
 

@@ -424,3 +424,8 @@ before any session is visible.
 
 - [ ] S-U06 [A3] **Add a measured mobile-shell gate** that loads the shell at 320, 375 and 414px and asserts: zero negative gaps between navigation items, every hit area at least 44x44, no element wider than the viewport, and no client-side navigation to `/login` on a route the server returned 200 for. **Negative control:** restore the seven-item bar and require the gate to fail. A gate that passes on the current shell is not measuring anything.
 - [ ] S-U07 [A3] **Extend the measurement to every route in the tab bar** and record one row per route in `specs/006-store-commerce-operations/evidence/mobile-shell.md`, naming the SHA measured. **Negative control:** point the harness at a deliberately broken selector and confirm it reports failure rather than an empty pass.
+
+### Parent Tracking Identifiers
+- [ ] S-C04 [P1] Discount precedence (decomposed into S-C05..S-C11).
+- [ ] S-A07 [P1] Inventory reservations and stock admin surface (Phase 10).
+- [ ] S-M01 [P1] Store MCP tool audit and safety verification.

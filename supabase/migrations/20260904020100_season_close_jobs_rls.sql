@@ -1,4 +1,4 @@
--- Migration: 20260904060000_season_close_jobs_rls.sql
+-- Migration: 20260904020100_season_close_jobs_rls.sql
 -- Description: Enable Row Level Security (RLS) on public.season_close_jobs with explicit policies.
 -- Journey: specs/001-connected-competition-platform/journeys.md (J9)
 -- Spec: specs/001-connected-competition-platform/spec.md (FR-080)
