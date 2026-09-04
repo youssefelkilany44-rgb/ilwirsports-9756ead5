@@ -32,7 +32,7 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 const BOARD_GUIDE: Record<string, { title: string; body: string }> = {
   xp: {
     title: "How to climb XP",
-    body: "Every action adds XP — join, attend, host, win awards, pray, keep your streak. This board is your TOTAL XP, shown all-time and global only (that's why period & scope are hidden). Hosting and check-ins move it fastest.",
+    body: "Every action adds XP — join, attend, host, win awards, pray, keep your streak. Compare this week's, this month's, or all-time XP with the period and scope filters below. Hosting and check-ins move it fastest.",
   },
   sessions_hosted: {
     title: "How to climb Hosted",
@@ -544,8 +544,8 @@ function LeaderboardsPage() {
           </button>
         </div>
 
-        {/* Period + scope (hidden when friends/xp/streak/club) */}
-        {board !== "xp" && board !== "streak" && board !== "club" && (
+        {/* Period + scope (hidden when friends/streak/club) */}
+        {board !== "streak" && board !== "club" && (
           <div className="space-y-2">
             <div className="flex gap-2">
               {PERIODS.map((p) => (

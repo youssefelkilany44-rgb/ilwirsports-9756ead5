@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 
 const leaderboardData = vi.hoisted(() => ({
@@ -104,8 +104,15 @@ describe("leaderboards XP period semantics", () => {
 
   afterEach(() => cleanup());
 
-  it("renders the weekly score instead of the larger lifetime total on Week", () => {
+  it("renders the weekly score instead of the larger lifetime total after selecting Week", () => {
+    window.localStorage.setItem(
+      "ilwir:leaderboards-prefs:v1",
+      JSON.stringify({ board: "xp", period: "all_time", scopeType: "global", scopeValue: "all" }),
+    );
     mount();
+
+    expect(document.body.textContent).toContain("10,000 XP");
+    fireEvent.click(screen.getByRole("button", { name: "Week" }));
 
     expect(document.body.textContent).toContain("7 XP");
     expect(document.body.textContent).not.toContain("10,000 XP");
@@ -122,12 +129,11 @@ describe("leaderboards XP period semantics", () => {
     expect(document.body.textContent).not.toContain("7 XP");
   });
 
-  it("does not render period controls for the lifetime-only XP board", () => {
+  it("renders period controls for the XP board", () => {
     mount();
 
-    expect(screen.queryByRole("button", { name: "Week" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Month" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "All-time" })).toBeNull();
-    expect(screen.getByText(/TOTAL XP, shown all-time and global only/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Week" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Month" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All-time" })).toBeInTheDocument();
   });
 });
