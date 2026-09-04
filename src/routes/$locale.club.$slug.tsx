@@ -8,7 +8,7 @@
  */
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { PublicClubPage } from "@/components/seo/PublicClubPage";
-import { getPublicClub } from "@/lib/seo-public.functions";
+import { getPublicClub, isSubstantialClub } from "@/lib/seo-public.functions";
 import { clubSummaryParagraph } from "@/lib/club-summary";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { parseLocale, DEFAULT_LOCALE, ALL_LOCALES, type Locale } from "@/lib/locales";
@@ -64,6 +64,12 @@ export const Route = createFileRoute("/$locale/club/$slug")({
           tournamentCount: loaderData?.tournaments?.length ?? 0,
         })
       : "";
+    const substantial = isSubstantialClub({
+      member_count: (club as any)?.member_count,
+      description: club?.description,
+      sessionsCount: loaderData?.sessions?.length ?? 0,
+      tournamentsCount: loaderData?.tournaments?.length ?? 0,
+    });
     const description =
       (club?.description ?? "").trim() ||
       summary ||
@@ -72,6 +78,7 @@ export const Route = createFileRoute("/$locale/club/$slug")({
       meta: [
         { title },
         { name: "description", content: description },
+        { name: "robots", content: substantial ? "index,follow" : "noindex,follow" },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:url", content: url },

@@ -178,6 +178,37 @@ export function AdSenseLoader() {
       window.setTimeout(run, 1200);
     }
 
+    // IAB Europe TCF v2.2 CMP Integration (Google Certified CMP Partner)
+    if (typeof window !== "undefined") {
+      const w = window as any;
+      if (typeof w.__tcfapi === "function") {
+        try {
+          w.__tcfapi("addEventListener", 2, (tcData: any, success: boolean) => {
+            if (
+              success &&
+              tcData &&
+              (tcData.eventStatus === "tcloaded" || tcData.eventStatus === "useractioncomplete")
+            ) {
+              const allowsPersonalization = Boolean(
+                tcData.purpose?.consents?.[1] &&
+                tcData.purpose?.consents?.[3] &&
+                tcData.purpose?.consents?.[4],
+              );
+              setAdsConsent(allowsPersonalization ? "granted" : "denied");
+              pushDebug({
+                ts: Date.now(),
+                level: "info",
+                message: `TCF v2.2 consent resolved: ${allowsPersonalization ? "personalized" : "non-personalized"}`,
+                detail: { gdprApplies: tcData.gdprApplies, eventStatus: tcData.eventStatus },
+              });
+            }
+          });
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
     const onConsent = (e: Event) => {
       const next = (e as CustomEvent<AdsConsent>).detail;
       if (next === "granted") injectOnce();

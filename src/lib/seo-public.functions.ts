@@ -547,4 +547,35 @@ export function parseSportCitySlug(slug: string): { sportSlug: string; citySlug:
   return null;
 }
 
+export function isSubstantialClub(club: {
+  member_count?: number | null;
+  description?: string | null;
+  sessionsCount?: number;
+  tournamentsCount?: number;
+}): boolean {
+  if (typeof club.member_count === "number" && club.member_count > 0) return true;
+  if (typeof club.sessionsCount === "number" && club.sessionsCount > 0) return true;
+  if (typeof club.tournamentsCount === "number" && club.tournamentsCount > 0) return true;
+  if (typeof club.description === "string" && club.description.trim().length >= 80) return true;
+  return false;
+}
+
+export function isSubstantialVenue(venue: {
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  sessionsCount?: number;
+}): boolean {
+  if (typeof venue.sessionsCount === "number" && venue.sessionsCount > 0) return true;
+  if (
+    typeof venue.address === "string" &&
+    venue.address.trim().length >= 10 &&
+    typeof venue.lat === "number" &&
+    typeof venue.lng === "number"
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export { slugToCityName, slugToSportName, sportNameToSlug };

@@ -196,29 +196,32 @@ describe("S-G01: Fail-Closed Membership Tier Resolution", () => {
   });
 
   describe("NON-MOCKED Live RPC Test (Real PostgREST 42501 Control)", () => {
-    it("calls live Supabase RPC get_active_membership_tier without session and observes fail-closed refusal", async () => {
-      const supabaseUrl = process.env.VITE_SUPABASE_URL || "https://mvsmlwgemeyhdeaecimf.supabase.co";
-      const publishableKey =
-        process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im12c21sd2dlbWV5aGRlYWVjaW1mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0NzkwOTAsImV4cCI6MjA5NDA1NTA5MH0._w_2bA-QPkWurWq0gy7C_9ZoPkh-xSnrP-JD1KxCJlg";
+    const liveSupabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+    const livePublishableKey =
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
+    const hasLiveCreds = Boolean(liveSupabaseUrl && livePublishableKey);
 
-      const liveClient = createClient(supabaseUrl, publishableKey, {
-        auth: { persistSession: false },
-      });
+    it.skipIf(!hasLiveCreds)(
+      "calls live Supabase RPC get_active_membership_tier without session and observes fail-closed refusal",
+      async () => {
+        const liveClient = createClient(liveSupabaseUrl!, livePublishableKey!, {
+          auth: { persistSession: false },
+        });
 
-      // Call resolveActiveMembershipTier with REAL live client and anon token
-      const result = await resolveActiveMembershipTier(
-        liveClient as any,
-        "00000000-0000-0000-0000-000000000000",
-      );
+        // Call resolveActiveMembershipTier with REAL live client and anon token
+        const result = await resolveActiveMembershipTier(
+          liveClient as any,
+          "00000000-0000-0000-0000-000000000000",
+        );
 
-      // The real server rejects anon RPC call with permission denied (SQLSTATE 42501)
-      // The old code returned "free" and swallowed this error.
-      // The new code MUST return ok: false with the server's permission denied reason.
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.reason.toLowerCase()).toMatch(/permission denied|function get_active_membership_tier/);
-      }
-    });
+        // The real server rejects anon RPC call with permission denied (SQLSTATE 42501)
+        // The old code returned "free" and swallowed this error.
+        // The new code MUST return ok: false with the server's permission denied reason.
+        expect(result.ok).toBe(false);
+        if (!result.ok) {
+          expect(result.reason.toLowerCase()).toMatch(/permission denied|function get_active_membership_tier/);
+        }
+      },
+    );
   });
 });

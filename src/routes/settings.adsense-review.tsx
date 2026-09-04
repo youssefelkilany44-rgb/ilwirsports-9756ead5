@@ -538,6 +538,31 @@ function AdsenseReviewPage() {
             Marked {elapsed} day(s) ago · since {new Date(since).toLocaleDateString()}
           </p>
 
+          {/* FR-002 Mandatory Explainer Notice */}
+          <div
+            data-testid="adsense-review-preview-explainer"
+            className="rounded-lg border border-sky-500/40 bg-sky-500/10 p-3 text-xs text-sky-200 space-y-1.5"
+          >
+            <p className="font-semibold flex items-center gap-1.5">
+              <span>ℹ️</span> Pre-approval notice: Blank ad units are expected
+            </p>
+            <p className="text-[11px] text-zinc-300 leading-relaxed">
+              Ad units on /play and other app surfaces will remain blank until Google AdSense finishes
+              reviewing and approving your domain. This is standard Google AdSense policy behavior and not
+              a configuration error.
+            </p>
+            <div className="pt-1">
+              <a
+                href={ADSENSE_SITES_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-emerald-400 underline hover:text-emerald-300"
+              >
+                Open Google AdSense Sites Review Dashboard ↗
+              </a>
+            </div>
+          </div>
+
           <div>
             <label htmlFor="status-select" className="block text-xs text-zinc-400 mb-1">
               Update status

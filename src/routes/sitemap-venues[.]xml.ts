@@ -13,17 +13,28 @@ export const Route = createFileRoute("/sitemap-venues.xml")({
         try {
           const { data, error } = await supabaseAdmin
             .from("venues")
-            .select("slug, name, city, updated_at")
+            .select("slug, name, city, address, lat, lng, updated_at")
             .eq("is_active", true)
             .eq("is_private", false)
             .not("slug", "is", null)
             .limit(5000);
           if (error) throw error;
-          // The same venue can be entered twice with different random slug
-          // suffixes — "best-bola-challenger-futsal-centre" shipped as two
-          // live pages with identical titles. Publish one URL per venue.
+          // FR-006 / FR-007 / SC-003: Substance gate.
+          // A venue must have a real street address or verified coordinates to be indexed.
+          // Phantoms with no facility data are de-indexed rather than padded with fake prose.
           const usable = (data ?? []).filter(
-            (venue: { slug: string | null }) => !!venue.slug && !isJunkSlug(venue.slug),
+            (venue: {
+              slug: string | null;
+              address?: string | null;
+              lat?: number | null;
+              lng?: number | null;
+            }) =>
+              !!venue.slug &&
+              !isJunkSlug(venue.slug) &&
+              Boolean(
+                (venue.address && venue.address.trim().length >= 8) ||
+                  (typeof venue.lat === "number" && typeof venue.lng === "number"),
+              ),
           );
           const unique = dedupeByIdentity(
             usable,

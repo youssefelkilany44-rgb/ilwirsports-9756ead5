@@ -7,6 +7,8 @@ import {
   type VenueProfileResult,
   type VenueProfileSession,
 } from "@/lib/venues.functions";
+import { isSubstantialVenue } from "@/lib/seo-public.functions";
+import { venueSummaryParagraph } from "@/lib/venue-summary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
@@ -28,9 +30,22 @@ export const Route = createFileRoute("/venues/$slug")({
     const title = venue
       ? `${displayName} sports sessions | ILWIR SPORTS`
       : "Venue unavailable | ILWIR SPORTS";
-    const description = venue
-      ? `Find upcoming sports sessions at ${displayName}${location ? ` in ${location}` : ""}. See trusted venue activity and join through ILWIR SPORTS.`
-      : "This ILWIR SPORTS venue is unavailable or no longer public.";
+    const summary = venue
+      ? venueSummaryParagraph({
+          name: displayName,
+          city: venue.city,
+          area_label: venue.area_label,
+          state: venue.state,
+          sports: (venue as any).sports ?? ((venue as any).primary_sport ? [(venue as any).primary_sport] : []),
+          address: venue.address,
+          sessionCount: result?.signals?.session_count ?? result?.upcoming?.length ?? 0,
+        })
+      : "";
+    const description =
+      summary ||
+      (venue
+        ? `Find upcoming sports sessions at ${displayName}${location ? ` in ${location}` : ""}. See trusted venue activity and join through ILWIR SPORTS.`
+        : "This ILWIR SPORTS venue is unavailable or no longer public.");
 
     const localBusiness = venue
       ? {
@@ -59,11 +74,18 @@ export const Route = createFileRoute("/venues/$slug")({
         }
       : null;
 
+    const substantial = isSubstantialVenue({
+      address: venue?.address,
+      lat: venue?.lat,
+      lng: venue?.lng,
+      sessionsCount: result?.signals?.session_count ?? result?.upcoming?.length ?? 0,
+    });
+
     return {
       meta: [
         { title },
         { name: "description", content: description },
-        { name: "robots", content: venue ? "index,follow" : "noindex,follow" },
+        { name: "robots", content: venue && substantial ? "index,follow" : "noindex,follow" },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:url", content: url },
