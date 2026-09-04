@@ -377,7 +377,9 @@ function ChatsPage() {
       <main className="mt-4">
         {tab === "requests" ? (
           requestCount > 0 ? (
-            <FriendRequestsCard />
+            <div className="max-w-[calc(100%-4.75rem)] sm:max-w-full">
+              <FriendRequestsCard />
+            </div>
           ) : (
             <RequestsEmpty />
           )
@@ -410,7 +412,10 @@ function ChatsPage() {
             ) : filtered.length === 0 && !searchActive ? (
               <ChatsEmpty segment={segment} />
             ) : filtered.length === 0 ? null : (
-              <ul className="divide-y divide-white/5">
+              <ul
+                className="divide-y divide-white/5 max-w-[calc(100%-4.75rem)] sm:max-w-full"
+                data-testid="chats-card-list"
+              >
                 {filtered.map((row) => (
                   <li key={row.id}>
                     {row.kind === "session" ? (

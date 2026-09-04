@@ -49,10 +49,8 @@ folder. The `league_teams` table already exists and already carries a `club_id` 
 for B** — only the journey is absent. This is a small build on an existing foundation, not a
 redesign.
 
-**[NEEDS CLARIFICATION: participation model]** Should a club enter a league as a single club
-team — one roster representing the club — or should the club act as a hub from which several
-teams may enter? The data supports either; the answer changes the join UI and the roster
-rules.
+**[DECIDED 2026-09-04 — Model B: Club as HUB of named teams]**
+The FIRST entry auto-creates exactly one team named after the club and asks NOTHING (no team-selection input exists on that path); further teams are added explicitly ("Add another team"). A team picker appears in the join flow ONLY when the club already has more than one team. Single-team clubs render as a single entity without duplicate club/team names; multi-team clubs group by club first and team second (`Club · Team`).
 
 ---
 

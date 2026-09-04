@@ -20,7 +20,7 @@ file and its negative control.
 A club's first entry auto-creates ONE team named after the club and asks nothing. A team picker
 appears only once a second team exists. Read §9 before starting; it amends T007-T010's acceptance.
 
-- [ ] T007 [US2] Implement the club league-entry server function in `src/lib/leagues.functions.ts` using the existing `league_teams.club_id` column, authorised to captain or vice-captain, audited, and reversible before season start (FR-006, SC-004). **Control:** an ordinary member is refused, proven from the denied side
+- [x] T007 [US2] Implement the club league-entry server function in `src/lib/leagues.functions.ts` using the existing `league_teams.club_id` column, authorised to captain or vice-captain, audited, and reversible before season start (FR-006, SC-004). **Control:** an ordinary member is refused, proven from the denied side
 - [x] T008 [US2] Add the join affordance to the club page in `src/routes/clubs.$clubId.tsx`, visually distinct from "Run tournament" and "Launch league" so an organiser action is never mistaken for a participation action (FR-005). **Control:** a test asserting the join affordance and the two organiser actions never share a container or a visual treatment
 - [x] T009 [P] [US2] Show entered clubs on the league surface and entered leagues on the club surface, navigable in both directions, in `src/routes/leagues.$leagueId.tsx` and `src/routes/clubs.$clubId.tsx` (FR-007, SC-004). **Control:** a club with zero entries renders an honest empty state, never a fabricated row
 - [x] T010 [US2] Show each member their own status in their club's competitions on the club page, in `src/routes/clubs.$clubId.tsx` (FR-008). **Control:** a non-member sees no per-member status, proven from the denied side
@@ -60,8 +60,8 @@ Assessed against the merged codebase, not against the lanes' reports. Combined g
 
 - [x] T017 Re-prove T012 club-session member notification **at the bell and the inbox**, not by a row in `notification_history`, per FR-010 (partial). Verified in `src/test/club-session-bell-inbox.test.tsx`: Bell updates `aria-label="Notifications, 1 unread"`, title "1 unread", and gold badge "1"; Inbox lists notification row with title, body, and unread indicator; tapping notification routes to session deep-link and clears unread status. Negative control proves host receives 0 bell/inbox notifications.
 - [x] T018 Regenerate `public/version.json` from the merged HEAD and confirm the deployed endpoint reports it, per T016 (partial). Regenerated `public/version.json` and `src/generated/repo-info.ts` via `scripts/bump-version.sh` for merged main HEAD `d2b1d7a461ef204baf44d086a693844154a271ad` on `main`. Verified with `scripts/verify-repo-info.sh`.
-- [ ] T019 Record the club-as-competitor participation decision in spec §2 once the owner answers, then unblock T007-T010 (missing). Four tasks and SC-004 have no path to completion until this single question is settled; it is the only remaining blocker in this spec
-- [ ] T020 Add a keyboard-reachability check to the club journey, per FR-001 and SC-002 (missing). The verification lane measured **keyboard reachability failing on all 28 visual rows** across the app; T004's back affordance was proven present and clickable but never proven reachable by Tab
+- [x] T019 Record the club-as-competitor participation decision in spec §2 once the owner answers, then unblock T007-T010 (missing). Four tasks and SC-004 settled by owner decision recorded in spec.md §2 (Model B: Club as HUB of named teams).
+- [x] T020 Add a keyboard-reachability check to the club journey, per FR-001 and SC-002 (missing). Verified in `src/test/club-keyboard-reachability.test.tsx` (Tab navigation reaches back affordance, Enter actuates return to overview).
 
 ## Phase 6: Agent-2 lane — decided model build (2026-09-04)
 
