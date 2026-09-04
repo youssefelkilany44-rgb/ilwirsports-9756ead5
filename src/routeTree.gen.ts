@@ -218,6 +218,7 @@ import { Route as AdminDiagnosticsRouteImport } from './routes/admin.diagnostics
 import { Route as AdminDebugRouteImport } from './routes/admin.debug'
 import { Route as AdminCompetitionsQueueRouteImport } from './routes/admin.competitions-queue'
 import { Route as AdminCompetitionsRouteImport } from './routes/admin.competitions'
+import { Route as AdminClubsRouteImport } from './routes/admin.clubs'
 import { Route as AdminBrandingRouteImport } from './routes/admin.branding'
 import { Route as AdminAuthorizationOutcomesRouteImport } from './routes/admin.authorization-outcomes'
 import { Route as AdminAuthEmailsRouteImport } from './routes/admin.auth-emails'
@@ -1455,6 +1456,11 @@ const AdminCompetitionsRoute = AdminCompetitionsRouteImport.update({
   path: '/competitions',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminClubsRoute = AdminClubsRouteImport.update({
+  id: '/clubs',
+  path: '/clubs',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminBrandingRoute = AdminBrandingRouteImport.update({
   id: '/branding',
   path: '/branding',
@@ -2474,6 +2480,7 @@ export interface FileRoutesByFullPath {
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
+  '/admin/clubs': typeof AdminClubsRoute
   '/admin/competitions': typeof AdminCompetitionsRoute
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/debug': typeof AdminDebugRoute
@@ -2853,6 +2860,7 @@ export interface FileRoutesByTo {
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
+  '/admin/clubs': typeof AdminClubsRoute
   '/admin/competitions': typeof AdminCompetitionsRoute
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/debug': typeof AdminDebugRoute
@@ -3234,6 +3242,7 @@ export interface FileRoutesById {
   '/admin/auth-emails': typeof AdminAuthEmailsRoute
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
+  '/admin/clubs': typeof AdminClubsRoute
   '/admin/competitions': typeof AdminCompetitionsRoute
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/debug': typeof AdminDebugRoute
@@ -3618,6 +3627,7 @@ export interface FileRouteTypes {
     | '/admin/auth-emails'
     | '/admin/authorization-outcomes'
     | '/admin/branding'
+    | '/admin/clubs'
     | '/admin/competitions'
     | '/admin/competitions-queue'
     | '/admin/debug'
@@ -3997,6 +4007,7 @@ export interface FileRouteTypes {
     | '/admin/auth-emails'
     | '/admin/authorization-outcomes'
     | '/admin/branding'
+    | '/admin/clubs'
     | '/admin/competitions'
     | '/admin/competitions-queue'
     | '/admin/debug'
@@ -4377,6 +4388,7 @@ export interface FileRouteTypes {
     | '/admin/auth-emails'
     | '/admin/authorization-outcomes'
     | '/admin/branding'
+    | '/admin/clubs'
     | '/admin/competitions'
     | '/admin/competitions-queue'
     | '/admin/debug'
@@ -6339,6 +6351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCompetitionsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/clubs': {
+      id: '/admin/clubs'
+      path: '/clubs'
+      fullPath: '/admin/clubs'
+      preLoaderRoute: typeof AdminClubsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/branding': {
       id: '/admin/branding'
       path: '/branding'
@@ -7805,6 +7824,7 @@ interface AdminRouteChildren {
   AdminAuthEmailsRoute: typeof AdminAuthEmailsRoute
   AdminAuthorizationOutcomesRoute: typeof AdminAuthorizationOutcomesRoute
   AdminBrandingRoute: typeof AdminBrandingRoute
+  AdminClubsRoute: typeof AdminClubsRoute
   AdminCompetitionsRoute: typeof AdminCompetitionsRoute
   AdminCompetitionsQueueRoute: typeof AdminCompetitionsQueueRoute
   AdminDebugRoute: typeof AdminDebugRoute
@@ -7888,6 +7908,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAuthEmailsRoute: AdminAuthEmailsRoute,
   AdminAuthorizationOutcomesRoute: AdminAuthorizationOutcomesRoute,
   AdminBrandingRoute: AdminBrandingRoute,
+  AdminClubsRoute: AdminClubsRoute,
   AdminCompetitionsRoute: AdminCompetitionsRoute,
   AdminCompetitionsQueueRoute: AdminCompetitionsQueueRoute,
   AdminDebugRoute: AdminDebugRoute,
@@ -8408,13 +8429,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

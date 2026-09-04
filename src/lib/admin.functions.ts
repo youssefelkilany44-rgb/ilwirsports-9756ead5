@@ -3686,3 +3686,81 @@ export const backfillProfileCitiesFromVenues = createServerFn({ method: "POST" }
       skipped: targets.length - updated,
     };
   });
+
+// ============ CLUB LISTING KIND MANAGEMENT (S-X20) ============
+
+export const listAdminClubs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { q?: string; limit?: number }) =>
+    z
+      .object({
+        q: z.string().optional(),
+        limit: z.number().int().min(1).max(150).optional().default(50),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin"]);
+
+    let query = supabaseAdmin!
+      .from("clubs")
+      .select("id, name, slug, listing_kind, verified, created_at")
+      .order("created_at", { ascending: false })
+      .limit(data.limit ?? 50);
+
+    if (data.q && data.q.trim()) {
+      query = query.ilike("name", `%${sanitizeLikeValue(data.q.trim())}%`);
+    }
+
+    const { data: rows, error } = await query;
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const updateClubListingKind = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { clubId: string; listingKind: "community" | "directory" }) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        listingKind: z.enum(["community", "directory"]),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin"]);
+
+    const { data: prevClub, error: readErr } = await supabaseAdmin!
+      .from("clubs")
+      .select("id, name, slug, listing_kind")
+      .eq("id", data.clubId)
+      .maybeSingle();
+
+    if (readErr || !prevClub) {
+      throw new Error(`Club not found: ${readErr?.message || data.clubId}`);
+    }
+
+    const { error: updateErr } = await supabaseAdmin!
+      .from("clubs")
+      .update({ listing_kind: data.listingKind } as never)
+      .eq("id", data.clubId);
+
+    if (updateErr) {
+      throw new Error(`Failed to update listing_kind: ${updateErr.message}`);
+    }
+
+    await auditSafe({
+      actorUserId: userId,
+      action: "club.update_listing_kind",
+      targetTable: "clubs",
+      targetId: data.clubId,
+      before: { listing_kind: prevClub.listing_kind },
+      after: { listing_kind: data.listingKind },
+      metadata: { club_name: prevClub.name, club_slug: prevClub.slug },
+    });
+
+    return { ok: true, clubId: data.clubId, listingKind: data.listingKind };
+  });
+

@@ -46,7 +46,15 @@ if [[ -z "$SHA" && -f "$OUT_ROOT/public/version.json" ]]; then
   fi
 fi
 SHA="${SHA:-unknown}"
-TS="$(date +%s)"
+COMMIT_TS="$(git -C "$ROOT" log -1 --format="%ct" 2>/dev/null)" || COMMIT_TS=""
+if [[ -n "$COMMIT_TS" ]]; then
+  TS="$COMMIT_TS"
+elif [[ -f "$OUT_ROOT/public/version.json" ]]; then
+  EXISTING_TS="$(grep -E '"timestamp":' "$OUT_ROOT/public/version.json" 2>/dev/null | sed -E 's/.*"timestamp":[[:space:]]*([0-9]+).*/\1/')"
+  TS="${EXISTING_TS:-$(date +%s)}"
+else
+  TS="$(date +%s)"
+fi
 
 # --- Repo discovery (owner/repo) ---
 REPO_OWNER=""

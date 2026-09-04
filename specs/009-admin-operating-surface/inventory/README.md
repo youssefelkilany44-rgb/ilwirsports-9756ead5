@@ -1,7 +1,7 @@
 # Spec 009 W0 consolidated runtime inventory
 
-Rows: 91 (required: 91)
-Classes: A=62; B=27; C=1; D=1
+Rows: 116 (required: 116)
+Classes: A=87; B=27; C=1; D=1
 
 | Route file | Domain | Route | Class | Evidence |
 |---|---|---|---|---|
@@ -54,9 +54,9 @@ Classes: A=62; B=27; C=1; D=1
 | admin.notifications.tsx | notifications | /admin/notifications | B | runtime open; final=/admin/notifications/campaigns; console=5; failed=0; navigation-timeout |
 | admin.onboarding-diagnostics.tsx | system | /admin/onboarding-diagnostics | A | runtime open; final=/admin/onboarding-diagnostics; console=5; failed=0 |
 | admin.operations-coverage.tsx | system | /admin/operations-coverage | B | runtime open; final=/admin/operations-coverage; console=0; failed=0 |
-| admin.orders_.$id.slip.tsx | money | /admin/orders_/__a3_missing__/slip | B | runtime open; final=/admin/orders_/__a3_missing__/slip; console=0; failed=0 |
 | admin.orders.$id.tsx | money | /admin/orders/__a3_missing__ | A | runtime open; final=/admin/orders/__a3_missing__; console=0; failed=0 |
 | admin.orders.tsx | money | /admin/orders | A | runtime open; final=/admin/orders; console=0; failed=0 |
+| admin.orders_.$id.slip.tsx | money | /admin/orders_/__a3_missing__/slip | B | runtime open; final=/admin/orders_/__a3_missing__/slip; console=0; failed=0 |
 | admin.organizers.tsx | competition | /admin/organizers | A | runtime open; final=/admin/organizers; console=0; failed=0 |
 | admin.payments-health.tsx | money | /admin/payments-health | A | runtime open; final=/admin/payments-health; console=0; failed=0 |
 | admin.payments.tsx | money | /admin/payments | A | runtime open; final=/admin/payments; console=0; failed=0 |
@@ -86,6 +86,31 @@ Classes: A=62; B=27; C=1; D=1
 | admin.shipping.tsx | money | /admin/shipping | A | runtime open; final=/admin/shipping; console=0; failed=0 |
 | admin.splash.tsx | shell-and-other | /admin/splash | A | runtime open; final=/admin/splash; console=0; failed=0 |
 | admin.sponsors.tsx | shell-and-other | /admin/sponsors | A | runtime open; final=/admin/sponsors; console=0; failed=0 |
+| admin.store.analytics.tsx | store | /admin/store/analytics | A | runtime open; final=/admin/store/analytics; console=0; failed=0 |
+| admin.store.audit-events.$productId.tsx | store | /admin/store/audit-events/__a3_missing__ | A | runtime open; final=/admin/store/audit-events/__a3_missing__; console=0; failed=0 |
+| admin.store.audit-trail.tsx | store | /admin/store/audit-trail | A | runtime open; final=/admin/store/audit-trail; console=0; failed=0 |
+| admin.store.audit.tsx | store | /admin/store/audit | A | runtime open; final=/admin/store/audit; console=0; failed=0 |
+| admin.store.boosts.tsx | store | /admin/store/boosts | A | runtime open; final=/admin/store/boosts; console=0; failed=0 |
+| admin.store.brain.tsx | store | /admin/store/brain | A | runtime open; final=/admin/store/brain; console=0; failed=0 |
+| admin.store.collections.tsx | store | /admin/store/collections | A | runtime open; final=/admin/store/collections; console=0; failed=0 |
+| admin.store.feed-diff.tsx | store | /admin/store/feed-diff | A | runtime open; final=/admin/store/feed-diff; console=0; failed=0 |
+| admin.store.homepage.tsx | store | /admin/store/homepage | A | runtime open; final=/admin/store/homepage; console=0; failed=0 |
+| admin.store.jsonld-check.tsx | store | /admin/store/jsonld-check | A | runtime open; final=/admin/store/jsonld-check; console=0; failed=0 |
+| admin.store.mcp-audit.tsx | store | /admin/store/mcp-audit | A | runtime open; final=/admin/store/mcp-audit; console=0; failed=0 |
+| admin.store.mcp-control.tsx | store | /admin/store/mcp-control | A | runtime open; final=/admin/store/mcp-control; console=0; failed=0 |
+| admin.store.offers.tsx | store | /admin/store/offers | A | runtime open; final=/admin/store/offers; console=0; failed=0 |
+| admin.store.pdp-check.tsx | store | /admin/store/pdp-check | A | runtime open; final=/admin/store/pdp-check; console=0; failed=0 |
+| admin.store.preview.cart.tsx | store | /admin/store/preview/cart | A | runtime open; final=/admin/store/preview/cart; console=0; failed=0 |
+| admin.store.preview.checkout.tsx | store | /admin/store/preview/checkout | A | runtime open; final=/admin/store/preview/checkout; console=0; failed=0 |
+| admin.store.preview.index.tsx | store | /admin/store/preview/ | A | runtime open; final=/admin/store/preview/; console=0; failed=0 |
+| admin.store.preview.order.$id.tsx | store | /admin/store/preview/order/__a3_missing__ | A | runtime open; final=/admin/store/preview/order/__a3_missing__; console=0; failed=0 |
+| admin.store.preview.product.$slug.tsx | store | /admin/store/preview/product/__a3_missing__ | A | runtime open; final=/admin/store/preview/product/__a3_missing__; console=0; failed=0 |
+| admin.store.preview.tsx | store | /admin/store/preview | A | runtime open; final=/admin/store/preview; console=0; failed=0 |
+| admin.store.products.tsx | store | /admin/store/products | A | runtime open; final=/admin/store/products; console=0; failed=0 |
+| admin.store.settings.tsx | store | /admin/store/settings | A | runtime open; final=/admin/store/settings; console=0; failed=0 |
+| admin.store.tsx | store | /admin/store | A | runtime open; final=/admin/store; console=0; failed=0 |
+| admin.store.versions.tsx | store | /admin/store/versions | A | runtime open; final=/admin/store/versions; console=0; failed=0 |
+| admin.store.wishlist.tsx | store | /admin/store/wishlist | A | runtime open; final=/admin/store/wishlist; console=0; failed=0 |
 | admin.support.tsx | shell-and-other | /admin/support | A | runtime open; final=/admin/support; console=0; failed=0 |
 | admin.tsx | shell-and-other | /admin | A | runtime open; final=/admin; console=0; failed=0 |
 | admin.users.tsx | people-access | /admin/users | A | runtime open; final=/admin/users; console=0; failed=0 |
@@ -97,4 +122,4 @@ Classes: A=62; B=27; C=1; D=1
 | admin.wishlist-alerts-preview.tsx | shell-and-other | /admin/wishlist-alerts-preview | A | runtime open; final=/admin/wishlist-alerts-preview; console=0; failed=0 |
 | admin.xp-audit.tsx | analytics | /admin/xp-audit | A | runtime open; final=/admin/xp-audit; console=0; failed=0 |
 
-Inventory reconciliation finding: the spec table lists `invite-analytics` in both people and analytics but omits `admin.session-edit-emails.tsx`. The runtime inventory uses all 91 non-store route files exactly once: invite analytics is people/access and session-edit-emails is shell/other.
+Inventory reconciliation finding: the spec table lists `invite-analytics` in both people and analytics but omits `admin.session-edit-emails.tsx`. The runtime inventory uses all 91 non-store route files plus 25 store route files exactly once across all domains: invite analytics is people/access, session-edit-emails is shell/other, and store admin comprises 25 store domain routes (total 116).
