@@ -10,12 +10,22 @@ export interface TabsAuthGuardResult {
   search?: Record<string, string>;
 }
 
+export function isPublicTabPath(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/store" ||
+    pathname.startsWith("/product/") ||
+    pathname === "/sessions" ||
+    pathname.startsWith("/sessions/")
+  );
+}
+
 /**
- * T172 / D05: Pure auth guard logic for authenticated tab routes.
+ * T172 / D05 / S-U03: Pure auth guard logic for tab routes.
  * Covers:
  * 1. Synchronous user fast-path (zero latency)
  * 2. Optimistic user snapshot fast-path (zero latency)
- * 3. Public route whitelist (/ , /store , /product/*) (zero latency)
+ * 3. Public route whitelist (/ , /store , /product/*, /sessions, /sessions/*) (zero latency)
  * 4. Async session recovery: awaits authBoot.ready() (bounded by 900ms in authBoot)
  *    - resolved-signed-in -> allows access
  *    - resolved-signed-out -> redirects to /login?redirect=...
@@ -34,8 +44,8 @@ export async function evaluateTabsAuthGuard({
 }): Promise<TabsAuthGuardResult> {
   if (!isClient) return { allow: true };
 
-  // Public tabs — guests from ads/QR/links land straight on store/home with zero auth barrier
-  if (pathname === "/" || pathname === "/store" || pathname.startsWith("/product/")) {
+  // Public tabs — guests from ads/QR/links/SEO land straight on store/home/sessions with zero auth barrier
+  if (isPublicTabPath(pathname)) {
     return { allow: true };
   }
 

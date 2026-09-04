@@ -16,7 +16,7 @@ import { bootFcmAfterAuth } from "@/lib/fcm";
 import { VerificationJourneyStrip } from "@/components/identity/VerificationJourneyStrip";
 import { PushPromptBanner } from "@/components/notifications/PushPromptBanner";
 
-import { evaluateTabsAuthGuard } from "@/lib/tabs-auth-guard";
+import { evaluateTabsAuthGuard, isPublicTabPath } from "@/lib/tabs-auth-guard";
 
 function TabsPending() {
   return (
@@ -65,9 +65,9 @@ function TabsLayout() {
   // keep the optimistic snapshot and let Supabase retry in the background.
   useEffect(() => {
     const goLogin = () => {
-      // Public tabs — never eject guests from home, store, or product pages.
+      // Public tabs — never eject guests from home, store, product, or sessions discovery pages.
       const p = window.location.pathname;
-      if (p === "/" || p === "/store" || p.startsWith("/product/")) return;
+      if (isPublicTabPath(p)) return;
       navigate({
         to: "/login",
         search: { redirect: window.location.pathname + window.location.search } as never,
@@ -78,7 +78,7 @@ function TabsLayout() {
       if (!s.ready) return;
       if (s.user && !s.user.email_confirmed_at) {
         const p = window.location.pathname;
-        if (p === "/" || p === "/store" || p.startsWith("/product/")) return;
+        if (isPublicTabPath(p)) return;
         void supabase.auth.signOut().finally(() => navigate({ to: "/login" }));
         return;
       }

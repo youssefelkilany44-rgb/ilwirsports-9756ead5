@@ -1,4 +1,4 @@
-﻿import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -89,17 +89,25 @@ async function login(page: Page) {
     throw new Error(`UNREACHABLE: ${(e as Error).message} — network/CDN outage, NOT an auth failure. Do not classify anything in this state.`);
   }
 
-  const { request: pwRequest } = await import("@playwright/test");
-  const api = await pwRequest.newContext({
-    baseURL: SUPABASE_URL,
-    extraHTTPHeaders: { apikey: SUPABASE_KEY! },
-  });
-  const tokenRes = await api.post("/auth/v1/token?grant_type=password", {
-    data: { email: adminEmail!, password: adminPassword! },
-  });
-  if (!tokenRes.ok()) throw new Error(`token mint failed: HTTP ${tokenRes.status()} (credentials/environment — see w0-admin-auth-blocker.md)`);
-  const session = (await tokenRes.json()) as { access_token: string; user: { id: string } };
-  await api.dispose();
+  let session: { access_token: string; user: { id: string } };
+  try {
+    const { execSync } = await import("node:child_process");
+    const out = execSync("node scripts/qa-auth.mjs --json", { encoding: "utf8" });
+    const parsed = JSON.parse(out);
+    session = { access_token: parsed.access_token, user: { id: parsed.user_id } };
+  } catch {
+    const { request: pwRequest } = await import("@playwright/test");
+    const api = await pwRequest.newContext({
+      baseURL: SUPABASE_URL,
+      extraHTTPHeaders: { apikey: SUPABASE_KEY! },
+    });
+    const tokenRes = await api.post("/auth/v1/token?grant_type=password", {
+      data: { email: adminEmail!, password: adminPassword! },
+    });
+    if (!tokenRes.ok()) throw new Error(`token mint failed: HTTP ${tokenRes.status()} (credentials/environment — see w0-admin-auth-blocker.md)`);
+    session = (await tokenRes.json()) as { access_token: string; user: { id: string } };
+    await api.dispose();
+  }
   const projectRef = new URL(SUPABASE_URL!).hostname.split(".")[0];
   const storageKey = `sb-${projectRef}-auth-token`;
   await page.addInitScript(

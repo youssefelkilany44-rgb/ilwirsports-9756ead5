@@ -1,4 +1,5 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
+import { authBoot } from "@/lib/auth-boot";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { ALLOWED_SPORTS } from "@/lib/allowed-sports";
 import { formatSessionRange } from "@/lib/format-datetime";
@@ -89,6 +90,23 @@ export const Route = createFileRoute("/_tabs/sessions")({
       q: pick("q"),
       visibility: pick("visibility"),
     };
+  },
+  beforeLoad: async ({ search, location }) => {
+    // S-U03: Route loader auth decision.
+    // Public nearby sessions discovery is fully readable anonymously.
+    // Direct navigation to "My Sessions" tab requires authentication.
+    if (search.tab === "mine") {
+      const { user } = authBoot.getState();
+      if (!user && !authBoot.hasOptimisticUser()) {
+        await authBoot.ready();
+        if (!authBoot.getState().user) {
+          throw redirect({
+            to: "/login",
+            search: { redirect: location.href } as never,
+          });
+        }
+      }
+    }
   },
   head: () => ({
     meta: [
@@ -378,7 +396,9 @@ function SessionsPage() {
         })) as any;
       } catch (err) {
         if (isAuthError(err)) {
-          markAuthLapse();
+          if (authBoot.getState().user) {
+            markAuthLapse();
+          }
           return { items: [], nextCursor: null };
         }
         // Structured logging for /sessions network failures so we can

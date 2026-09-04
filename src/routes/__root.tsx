@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
-import { AdSlot } from "@/components/ads/AdSlot";
+import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
 import { isArenaRoute } from "@/lib/arena-routes";
 
 import { reportClientError } from "@/lib/error-reporter";
@@ -648,10 +648,9 @@ function RootComponent() {
     // Full-screen ILWIR Arena scoreboard — true edge-to-edge, no nav, no ads.
     isArena;
 
-  // Ads are suppressed everywhere the bottom nav is hidden AND explicitly on
-  // every Arena surface — belt-and-braces so a future hideBottomNav tweak
-  // can never leak a Google ad into Arena.
-  const hideAdSlot = hideBottomNav || isArena;
+  // Ads are suppressed everywhere the bottom nav is hidden, explicitly on
+  // every Arena surface, and strictly on worship surfaces (FR-013 / SC-007).
+  const hideAdSlot = hideBottomNav || isArena || isWorshipSurface(pathname);
 
   return (
     <QueryClientProvider client={queryClient}>

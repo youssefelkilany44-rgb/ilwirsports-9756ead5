@@ -146,19 +146,41 @@ function PlaceholderCard({
   );
 }
 
-type BlockReason = "no-slot" | "consent" | "blocked" | null;
+export function isWorshipSurface(pathname?: string): boolean {
+  if (typeof window === "undefined" && !pathname) return false;
+  const p = (pathname || (typeof window !== "undefined" ? window.location.pathname : "")).toLowerCase();
+  return (
+    p.startsWith("/deen") ||
+    p.includes("/prayer") ||
+    p.includes("/qibla") ||
+    p.includes("/quran") ||
+    p.includes("match-day-prayer-scheduling")
+  );
+}
+
+type BlockReason = "no-slot" | "blocked" | null;
 
 export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
+  // FR-013 / SC-007: Worship routes are never monetized.
+  if (typeof window !== "undefined" && isWorshipSurface(window.location.pathname)) {
+    return null;
+  }
+
   const effectiveSlotId = isRealSlot(slotId) ? (slotId as string) : DEFAULT_AD_SLOT_ID;
   const hasRealSlot = isRealSlot(slotId);
   const [ready, setReady] = useState(false);
   const [blockReason, setBlockReason] = useState<BlockReason>(hasRealSlot ? null : "no-slot");
+  const [isNonPersonalized, setIsNonPersonalized] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const pushedRef = useRef(false);
   const insRef = useRef<HTMLModElement | null>(null);
   const debug = typeof window !== "undefined" && isDebugEnabled();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (isWorshipSurface(window.location.pathname)) {
+      return;
+    }
     if (!hasRealSlot) {
       debugLog("mount", { state: "no-slot" });
       setBlockReason("no-slot");
@@ -167,14 +189,16 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
     const consent = getAdsConsent();
     const blocked = !!(window as unknown as { __ilwirAdsBlocked?: boolean }).__ilwirAdsBlocked;
     debugLog("mount", { consent, blocked, path: window.location.pathname });
-    if (consent !== "granted") {
-      setBlockReason("consent");
-      return;
-    }
+
     if (blocked) {
       setBlockReason("blocked");
       return;
     }
+
+    // FR-011 / SC-006: Where consent is absent or refused, serve non-personalized ads
+    // rather than none, and never treat refusal as an error.
+    const nonPersonalized = consent !== "granted";
+    setIsNonPersonalized(nonPersonalized);
     setBlockReason(null);
     setReady(true);
   }, [hasRealSlot]);
@@ -185,23 +209,40 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
     try {
       const w = window as unknown as { adsbygoogle?: unknown[] };
       w.adsbygoogle = w.adsbygoogle || [];
+      if (isNonPersonalized) {
+        (w.adsbygoogle as any).requestNonPersonalizedAds = 1;
+      }
       w.adsbygoogle.push({});
-      debugLog("push", { ok: true });
+      debugLog("push", { ok: true, nonPersonalized: isNonPersonalized });
     } catch (err) {
       debugLog("push", { ok: false, err: String(err) });
     }
+  }, [ready, isNonPersonalized]);
+
+  // FR-014 / SC-008: Collapse cleanly if nothing fills
+  useEffect(() => {
+    const el = insRef.current;
+    if (!el || typeof MutationObserver === "undefined") return;
+    if (el.getAttribute("data-ad-status") === "unfilled") {
+      setCollapsed(true);
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      const status = el.getAttribute("data-ad-status");
+      if (status === "unfilled") {
+        setCollapsed(true);
+      }
+    });
+    observer.observe(el, { attributes: true, attributeFilter: ["data-ad-status"] });
+    return () => observer.disconnect();
   }, [ready]);
 
-  // Pre-approval / no real slot configured: render NOTHING. A visible
-  // placeholder ad container (even a branded one) reads as an empty/unfilled
-  // ad unit to the AdSense crawler and violates the pre-approval layout
-  // policy — it must not occupy layout space until a real slot is live.
-  if (blockReason === "no-slot") {
+  // Pre-approval / no real slot configured: render NOTHING.
+  if (blockReason === "no-slot" || collapsed) {
     return null;
   }
 
-  // Real slot exists but consent not granted / ads blocked → premium card
-  // stands in for the reserved ad space (post-approval edge states only).
+  // Real slot exists but ads blocked by adblocker → placeholder card stands in
   if (blockReason) {
     return (
       <PlaceholderCard
@@ -215,7 +256,7 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
 
   if (!ready) return null;
 
-  // Real ad render — only when a real slot ID exists AND consent granted.
+  // Real ad render — serves personalized or non-personalized depending on consent
   const wrapperStyle: React.CSSProperties = {
     paddingLeft: paddingX,
     paddingRight: paddingX,
@@ -225,6 +266,7 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
     boxSizing: "border-box",
     display: "flex",
     justifyContent: "center",
+    contain: "layout",
   };
   const cardStyle: React.CSSProperties = {
     width: "100%",
@@ -238,7 +280,11 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
     padding: 12,
   };
   return (
-    <div className={className} style={wrapperStyle} data-adslot-state="ready">
+    <div
+      className={className}
+      style={wrapperStyle}
+      data-adslot-state={isNonPersonalized ? "non-personalized" : "ready"}
+    >
       <div style={cardStyle}>
         <ins
           ref={insRef}
@@ -248,10 +294,11 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
           data-ad-slot={effectiveSlotId}
           data-ad-format="auto"
           data-full-width-responsive="true"
+          {...(isNonPersonalized ? { "data-ad-non-personalized-ads": "1" } : {})}
         />
         {debug && (
           <div style={{ marginTop: 8, fontSize: "0.65rem", opacity: 0.5, color: "#fff" }}>
-            debug: ready
+            debug: {isNonPersonalized ? "non-personalized" : "ready"}
           </div>
         )}
       </div>

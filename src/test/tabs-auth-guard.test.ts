@@ -56,8 +56,8 @@ describe("tabs beforeLoad auth guard (D05 / T172)", () => {
     };
 
     const result = await evaluateTabsAuthGuard({
-      pathname: "/sessions",
-      href: "https://ilwirsports.app/sessions",
+      pathname: "/profile",
+      href: "https://ilwirsports.app/profile",
       authBoot: mockAuthBoot,
       isClient: true,
     });
@@ -103,7 +103,7 @@ describe("tabs beforeLoad auth guard (D05 / T172)", () => {
     expect(result.allow).toBe(true);
   });
 
-  it("public routes: /store and /product/:slug pass through without awaiting auth", async () => {
+  it("public routes: /store, /product/:slug, and /sessions pass through without awaiting auth", async () => {
     const mockAuthBoot: AuthBootLike = {
       getState: () => ({ user: null }),
       hasOptimisticUser: () => false,
@@ -126,6 +126,15 @@ describe("tabs beforeLoad auth guard (D05 / T172)", () => {
       isClient: true,
     });
     expect(productResult.allow).toBe(true);
+    expect(mockAuthBoot.ready).not.toHaveBeenCalled();
+
+    const sessionsResult = await evaluateTabsAuthGuard({
+      pathname: "/sessions",
+      href: "https://ilwirsports.app/sessions",
+      authBoot: mockAuthBoot,
+      isClient: true,
+    });
+    expect(sessionsResult.allow).toBe(true);
     expect(mockAuthBoot.ready).not.toHaveBeenCalled();
   });
 });
