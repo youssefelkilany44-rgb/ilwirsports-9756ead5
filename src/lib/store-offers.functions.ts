@@ -697,6 +697,7 @@ export const upsertDiscountCode = createServerFn({ method: "POST" })
       ends_at?: string | null;
       max_uses?: number | null;
       min_subtotal_cents?: number;
+      currency?: string | null;
       notes?: string | null;
     }) =>
       z
@@ -715,6 +716,7 @@ export const upsertDiscountCode = createServerFn({ method: "POST" })
           ends_at: z.string().nullable().optional(),
           max_uses: z.number().int().min(1).max(1_000_000).nullable().optional(),
           min_subtotal_cents: z.number().int().min(0).max(100_000_000).default(0),
+          currency: z.string().trim().max(10).nullable().optional(),
           notes: z.string().max(200).nullable().optional(),
         })
         .refine(
@@ -734,6 +736,9 @@ export const upsertDiscountCode = createServerFn({ method: "POST" })
     // free_shipping carries no numeric value; store 0 so it can never be
     // misread as a percent/amount at redemption.
     const value = kind === "free_shipping" ? 0 : data.value;
+    const notesWithCurrency = data.currency && data.currency.trim().toUpperCase() !== "MYR"
+      ? (data.notes ? `${data.notes} currency:${data.currency.trim().toUpperCase()}` : `currency:${data.currency.trim().toUpperCase()}`)
+      : (data.notes ?? null);
     const row = {
       ...(data.id ? { id: data.id } : {}),
       code: data.code.trim().toUpperCase(),
@@ -744,7 +749,7 @@ export const upsertDiscountCode = createServerFn({ method: "POST" })
       ends_at: data.ends_at || null,
       max_uses: data.max_uses ?? null,
       min_subtotal_cents: data.min_subtotal_cents ?? 0,
-      notes: data.notes ?? null,
+      notes: notesWithCurrency,
       created_by: (context as any).userId,
     };
     const { data: saved, error } = await supabaseAdmin

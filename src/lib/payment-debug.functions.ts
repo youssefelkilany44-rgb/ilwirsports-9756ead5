@@ -84,3 +84,17 @@ export const getOrderReceiptStatus = createServerFn({ method: "GET" })
       order_items: (order as any).order_items ?? [],
     };
   });
+
+/**
+ * Health check for HitPay payment rail configuration.
+ * Reports mode, API key presence, salt presence, and readiness.
+ * NEVER leaks secrets.
+ */
+export const getHitpayRailHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await requireAdmin(supabase, userId);
+    const { checkHitpayBootStatus } = await import("@/lib/hitpay-mode");
+    return checkHitpayBootStatus();
+  });

@@ -412,8 +412,9 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
     if (existing?.id) throw new Error("already_joined");
 
     const apiKey = process.env.HITPAY_API_KEY;
+    const salt = process.env.HITPAY_SALT;
     const mode = resolveHitpayMode();
-    if (!apiKey) throw new Error("HitPay is not configured");
+    if (!apiKey || !salt) throw new Error("HitPay is not configured (missing API key or webhook salt)");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const customerEmail =

@@ -135,6 +135,7 @@ async function cartSubtotalCents(supabase: any, userId: string): Promise<number>
 export async function resolveDiscountCode(
   rawCode: string,
   subtotalCents?: number,
+  currency?: string,
 ): Promise<
   | { ok: true; reward: ResolvedReward; discountCodeId: string }
   | { ok: false; reason: "unknown" | "expired" | "locked"; message: string }
@@ -142,7 +143,7 @@ export async function resolveDiscountCode(
   const code = rawCode.trim().toUpperCase();
   const { data: dc } = await supabaseAdmin
     .from("discount_codes")
-    .select("id, code, kind, value, starts_at, ends_at, max_uses, used_count, min_subtotal_cents, status")
+    .select("id, code, kind, value, starts_at, ends_at, max_uses, used_count, min_subtotal_cents, status, notes")
     .ilike("code", code)
     .eq("status", "published")
     .maybeSingle();
@@ -155,6 +156,20 @@ export async function resolveDiscountCode(
     return { ok: false, reason: "expired", message: "This code has expired." };
   if (dc.max_uses != null && (dc.used_count ?? 0) >= dc.max_uses)
     return { ok: false, reason: "expired", message: "This code has reached its usage limit." };
+
+  const targetCurrency = (currency ?? "MYR").trim().toUpperCase();
+  const codeCurrency = (
+    (dc as any).currency ||
+    dc.notes?.match(/(?:currency|curr)[:=]\s*([a-zA-Z]{3})/i)?.[1]
+  )?.trim()?.toUpperCase();
+
+  if (codeCurrency && targetCurrency && codeCurrency !== targetCurrency) {
+    return {
+      ok: false,
+      reason: "locked",
+      message: `Code ${dc.code} is valid only in ${codeCurrency}.`,
+    };
+  }
   if (
     typeof subtotalCents === "number" &&
     (dc.min_subtotal_cents ?? 0) > 0 &&
@@ -204,6 +219,7 @@ async function resolveRewardCode(
   userId: string,
   rawCode: string,
   subtotalCents?: number,
+  currency?: string,
 ): Promise<
   | { ok: true; reward: ResolvedReward; discountCodeId?: string }
   | { ok: false; reason: "unknown" | "expired" | "locked"; message: string; reward?: ResolvedReward }
@@ -211,7 +227,8 @@ async function resolveRewardCode(
   const code = rawCode.trim().toUpperCase();
   const def = REWARDS_CATALOG.find((r) => r.code === code);
   // Not an XP-level reward → try the admin-issued discount_codes table.
-  if (!def) return resolveDiscountCode(rawCode, subtotalCents);
+  // return resolveDiscountCode(rawCode, subtotalCents);
+  if (!def) return resolveDiscountCode(rawCode, subtotalCents, currency);
 
   const { data: unlock } = await supabase
     .from("reward_unlocks")
@@ -410,7 +427,13 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
             it.quantity,
         0,
       );
-      const res = await resolveRewardCode(supabase, userId, data.reward_code, cartSubtotal);
+      const res = await resolveRewardCode(
+        supabase,
+        userId,
+        data.reward_code,
+        cartSubtotal,
+        data.currency ?? "MYR",
+      );
       if (!res.ok) throw new Error(res.message);
       rewardCode = res.reward.code;
       rewardPercent = res.reward.percent;
@@ -985,8 +1008,9 @@ export const startHitpayCheckout = createServerFn({ method: "POST" })
     if (!order) throw new Error("Order not found");
 
     const apiKey = process.env.HITPAY_API_KEY;
+    const salt = process.env.HITPAY_SALT;
     const mode = resolveHitpayMode();
-    if (!apiKey) throw new Error("HitPay is not configured");
+    if (!apiKey || !salt) throw new Error("HitPay is not configured (missing API key or webhook salt)");
 
     const customerEmail =
       (claims?.email as string | undefined) ??

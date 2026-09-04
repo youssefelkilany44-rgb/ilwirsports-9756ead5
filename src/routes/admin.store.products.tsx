@@ -16,7 +16,7 @@ import {
   listPendingDraftProductIds,
   auditProductSeo,
 } from "@/lib/admin.functions";
-import { Plus, Trash2, ChevronDown, ChevronRight, Loader2, Sparkles } from "lucide-react";
+import { Plus, Trash2, Archive, ArchiveRestore, ChevronDown, ChevronRight, Loader2, Sparkles } from "lucide-react";
 import { generateProductArticleDraft } from "@/lib/product-article.functions";
 import { upsertArticle } from "@/lib/admin-articles.functions";
 import { ProductDialog } from "./admin.store.products/product-dialog";
@@ -396,9 +396,32 @@ function ProductsPage() {
                         <span
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (p.is_active) {
+                              if (confirm(`Archive ${p.title}?`)) {
+                                save.mutate({ id: p.id, is_active: false, validation_intent: "edit" });
+                              }
+                            } else {
+                              if (confirm(`Unarchive ${p.title}?`)) {
+                                save.mutate({ id: p.id, is_active: true, validation_intent: "publish" });
+                              }
+                            }
+                          }}
+                          className={`cursor-pointer rounded-full p-1.5 ring-1 ${
+                            p.is_active
+                              ? "bg-amber-500/15 text-amber-200 ring-amber-400/30 hover:bg-amber-500/25"
+                              : "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30 hover:bg-emerald-500/25"
+                          }`}
+                          title={p.is_active ? `Archive ${p.title}` : `Unarchive ${p.title}`}
+                        >
+                          {p.is_active ? <Archive className="h-4 w-4" /> : <ArchiveRestore className="h-4 w-4" />}
+                        </span>
+                        <span
+                          onClick={(e) => {
+                            e.stopPropagation();
                             if (confirm(`Delete ${p.title}?`)) remove.mutate(p.id);
                           }}
                           className="cursor-pointer rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
+                          title={`Delete ${p.title}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </span>

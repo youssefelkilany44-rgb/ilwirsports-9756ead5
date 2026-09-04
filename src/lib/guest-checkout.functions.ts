@@ -68,6 +68,7 @@ const GuestOrderSchema = z.object({
 const GuestRewardSchema = z.object({
   code: z.string().trim().min(2).max(40),
   items: z.array(LineSchema).min(1).max(20),
+  currency: z.string().trim().max(10).optional().default("MYR"),
 });
 
 /**
@@ -107,7 +108,7 @@ export const validateGuestRewardCode = createServerFn({ method: "POST" })
       0,
     );
 
-    const res = await resolveDiscountCode(data.code, subtotal);
+    const res = await resolveDiscountCode(data.code, subtotal, data.currency);
     if (res.ok) {
       return {
         valid: true as const,
@@ -195,6 +196,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     // reward columns up-front so orders_recompute_totals applies them when the
     // item rows land. An unusable code fails the checkout loudly rather than
     // silently dropping a discount the customer was shown.
+    const currency = (variants[0] as any).products?.currency ?? "MYR";
     let rewardCode: string | null = null;
     let discountCodeId: string | null = null;
     let rewardPercent = 0;
@@ -202,7 +204,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
     let rewardFreeShipping = false;
     if (data.reward_code) {
       const { resolveDiscountCode } = await import("@/lib/orders.functions");
-      const res = await resolveDiscountCode(data.reward_code, subtotal);
+      const res = await resolveDiscountCode(data.reward_code, subtotal, currency);
       if (!res.ok) throw new Error(res.message);
       rewardCode = res.reward.code;
       discountCodeId = res.discountCodeId;
@@ -210,8 +212,6 @@ export const createGuestOrder = createServerFn({ method: "POST" })
       rewardAmountCents = res.reward.amountCents ?? 0;
       rewardFreeShipping = res.reward.freeShipping ?? false;
     }
-
-    const currency = (variants[0] as any).products?.currency ?? "MYR";
     const guestToken = crypto.randomUUID();
     const guestExpires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -335,8 +335,9 @@ export const startHitpayGuestCheckout = createServerFn({ method: "POST" })
     if (!order) throw new Error("Order not found");
 
     const apiKey = process.env.HITPAY_API_KEY;
+    const salt = process.env.HITPAY_SALT;
     const mode = resolveHitpayMode();
-    if (!apiKey) throw new Error("HitPay is not configured");
+    if (!apiKey || !salt) throw new Error("HitPay is not configured (missing API key or webhook salt)");
 
     const base = hitpayPaymentRequestsUrl(mode);
     const origin = resolveAppOrigin();

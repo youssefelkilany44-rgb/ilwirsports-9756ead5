@@ -97,3 +97,38 @@ export function checkHitpaySandboxCredentials(
   };
 }
 
+/**
+ * Quick boolean check whether HITPAY_SALT is present in the environment.
+ * NEVER prints or returns the secret value.
+ */
+export function hasHitpaySalt(
+  env: { HITPAY_SALT?: string } = process.env as never,
+): boolean {
+  return Boolean(env.HITPAY_SALT && env.HITPAY_SALT.trim().length > 0);
+}
+
+export interface HitpayBootStatus {
+  mode: HitpayMode;
+  hasApiKey: boolean;
+  hasSalt: boolean;
+  ready: boolean;
+}
+
+/**
+ * Boot check for HitPay credentials.
+ * Exposes presence/absence and mode only — NEVER prints secret keys or salts.
+ */
+export function checkHitpayBootStatus(
+  env: { HITPAY_MODE?: string; HITPAY_API_KEY?: string; HITPAY_SALT?: string } = process.env as never,
+): HitpayBootStatus {
+  const mode = resolveHitpayMode(env.HITPAY_MODE);
+  const hasApiKey = Boolean(env.HITPAY_API_KEY && env.HITPAY_API_KEY.trim().length > 0);
+  const hasSalt = Boolean(env.HITPAY_SALT && env.HITPAY_SALT.trim().length > 0);
+  return {
+    mode,
+    hasApiKey,
+    hasSalt,
+    ready: hasApiKey && hasSalt,
+  };
+}
+

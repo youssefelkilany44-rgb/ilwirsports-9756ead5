@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { getStoreAnalytics } from "@/lib/store-admin.functions";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import {
   LineChart,
   TrendingUp,
@@ -208,113 +209,103 @@ function AnalyticsPage() {
         </div>
       </div>
 
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-
-      {isError && (
-        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-rose-900/40 bg-rose-500/5 p-4 text-sm text-rose-100">
-          <AlertTriangle className="mt-0.5 h-4 w-4 text-rose-300" />
-          <div className="flex-1">
-            <p className="font-semibold">
-              {unauthorized ? "Staff access required" : "Couldn't load analytics"}
-            </p>
-            <p className="mt-1 text-xs text-rose-200/70">
-              {unauthorized
-                ? "Store analytics and funnel queries are limited to admins, store managers, and moderators. Ask an admin to grant you a store role."
-                : errMsg || "The analytics service is unavailable right now."}
-            </p>
-            {!unauthorized && (
-              <button
-                onClick={() => refetch()}
-                className="mt-3 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 py-1 text-xs text-rose-100 hover:bg-rose-500/20"
-              >
-                Retry
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {data && funnel && orders && (
-        <>
-          <div className="grid gap-4 md:grid-cols-1">
-            <FunnelCard
-              title={mode === "live" ? "Live" : "Preview · sandbox"}
-              tone={mode === "live" ? "emerald" : "amber"}
-              funnel={funnel}
-              orders={orders}
-            />
-          </div>
-
-          {(data as any).guest_vs_authed && (
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <GvaCard
-                label="Guest checkouts"
-                tone="amber"
-                row={(data as any).guest_vs_authed.guest}
-                conv={(data as any).guest_vs_authed.guest_conversion_pct}
-              />
-              <GvaCard
-                label="Authed checkouts"
-                tone="emerald"
-                row={(data as any).guest_vs_authed.authed}
-                conv={(data as any).guest_vs_authed.authed_conversion_pct}
+      <StoreAdminSurfaceState
+        surfaceId="admin-store-analytics"
+        surfaceName="Store Analytics"
+        isLoading={isLoading}
+        isRestricted={unauthorized}
+        error={error}
+        isEmpty={Boolean(
+          data &&
+            (orders?.order_count ?? orders?.count ?? funnel?.payment_success ?? 0) === 0 &&
+            (funnel?.views ?? 0) === 0,
+        )}
+        emptyTitle="There are no orders yet"
+        emptyMessage="No customer orders or checkout activity recorded for this period yet. As customers browse products and complete orders, conversion metrics and revenue will appear here."
+        onRetry={() => refetch()}
+      >
+        {data && funnel && orders && (
+          <>
+            <div className="grid gap-4 md:grid-cols-1">
+              <FunnelCard
+                title={mode === "live" ? "Live" : "Preview · sandbox"}
+                tone={mode === "live" ? "emerald" : "amber"}
+                funnel={funnel}
+                orders={orders}
               />
             </div>
-          )}
 
-          <div className="mt-8 overflow-hidden rounded-2xl border border-border bg-card">
-            <div className="border-b border-border px-5 py-3">
-              <h2 className="font-display text-sm font-semibold text-foreground">
-                Per-version funnel · {mode}
-              </h2>
-              <p className="text-[11px] text-muted-foreground">
-                store_events tagged with mode=<code className="text-muted-foreground">{mode}</code> and
-                version_id.
+            {(data as any).guest_vs_authed && (
+              <div className="mt-6 grid gap-4 md:grid-cols-2">
+                <GvaCard
+                  label="Guest checkouts"
+                  tone="amber"
+                  row={(data as any).guest_vs_authed.guest}
+                  conv={(data as any).guest_vs_authed.guest_conversion_pct}
+                />
+                <GvaCard
+                  label="Authed checkouts"
+                  tone="emerald"
+                  row={(data as any).guest_vs_authed.authed}
+                  conv={(data as any).guest_vs_authed.authed_conversion_pct}
+                />
+              </div>
+            )}
+
+            <div className="mt-8 overflow-hidden rounded-2xl border border-border bg-card">
+              <div className="border-b border-border px-5 py-3">
+                <h2 className="font-display text-sm font-semibold text-foreground">
+                  Per-version funnel · {mode}
+                </h2>
+                <p className="text-[11px] text-muted-foreground">
+                  store_events tagged with mode=<code className="text-muted-foreground">{mode}</code> and
+                  version_id.
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-sm">
+                  <thead className="bg-card text-[11px] uppercase tracking-widest text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-2 text-left">Version</th>
+                      <th className="px-4 py-2 text-right">Cart add</th>
+                      <th className="px-4 py-2 text-right">Checkout start</th>
+                      <th className="px-4 py-2 text-right">Paid</th>
+                      <th className="px-4 py-2 text-right">Failed</th>
+                      <th className="px-4 py-2 text-right">Conv %</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredRows.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-xs text-muted-foreground">
+                          No tagged {mode} events yet.
+                        </td>
+                      </tr>
+                    )}
+                    {filteredRows.map((v: any) => (
+                      <tr key={v.id} className="border-t border-border">
+                        <td className="px-4 py-2 text-foreground">{v.label ?? v.id.slice(0, 8)}</td>
+                        <td className="px-4 py-2 text-right text-muted-foreground/80">{v.cart_add}</td>
+                        <td className="px-4 py-2 text-right text-muted-foreground/80">
+                          {v.checkout_start}
+                        </td>
+                        <td className="px-4 py-2 text-right text-emerald-300">{v.payment_success}</td>
+                        <td className="px-4 py-2 text-right text-rose-300">{v.payment_failure}</td>
+                        <td className="px-4 py-2 text-right font-mono text-foreground">
+                          {v.conversion_pct}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="border-t border-border px-4 py-2 text-[10px] text-muted-foreground sm:hidden">
+                Swipe sideways to see all columns.
               </p>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-sm">
-                <thead className="bg-card text-[11px] uppercase tracking-widest text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-2 text-left">Version</th>
-                    <th className="px-4 py-2 text-right">Cart add</th>
-                    <th className="px-4 py-2 text-right">Checkout start</th>
-                    <th className="px-4 py-2 text-right">Paid</th>
-                    <th className="px-4 py-2 text-right">Failed</th>
-                    <th className="px-4 py-2 text-right">Conv %</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredRows.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-8 text-center text-xs text-muted-foreground">
-                        No tagged {mode} events yet.
-                      </td>
-                    </tr>
-                  )}
-                  {filteredRows.map((v: any) => (
-                    <tr key={v.id} className="border-t border-border">
-                      <td className="px-4 py-2 text-foreground">{v.label ?? v.id.slice(0, 8)}</td>
-                      <td className="px-4 py-2 text-right text-muted-foreground/80">{v.cart_add}</td>
-                      <td className="px-4 py-2 text-right text-muted-foreground/80">
-                        {v.checkout_start}
-                      </td>
-                      <td className="px-4 py-2 text-right text-emerald-300">{v.payment_success}</td>
-                      <td className="px-4 py-2 text-right text-rose-300">{v.payment_failure}</td>
-                      <td className="px-4 py-2 text-right font-mono text-foreground">
-                        {v.conversion_pct}%
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="border-t border-border px-4 py-2 text-[10px] text-muted-foreground sm:hidden">
-              Swipe sideways to see all columns.
-            </p>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </StoreAdminSurfaceState>
     </div>
   );
 }
@@ -389,6 +380,15 @@ function FunnelCard({
           icon={CreditCard}
         />
       </div>
+
+      {(funnel.payment_success ?? 0) === 0 && (orders.revenue_cents ?? 0) === 0 && (
+        <p
+          data-testid="funnel-no-orders"
+          className="mt-3 rounded-lg border border-border/50 bg-background/50 py-1.5 text-center text-xs text-muted-foreground"
+        >
+          There are no orders yet.
+        </p>
+      )}
     </div>
   );
 }
