@@ -476,6 +476,7 @@ export function ClubDetailPage() {
           <Competitions
             key={id}
             clubId={c.id}
+            clubName={c.name}
             tournaments={(data.tournaments as any) ?? []}
             leagues={data.leagues ?? []}
             teams={(data as any).teams ?? []}

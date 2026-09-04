@@ -777,7 +777,24 @@ function TeamsTab({ seasonId, leagueId }: { seasonId: string; leagueId: string }
       const teams = await listPublicLeagueTeams(supabase, {
         _season_id: seasonId,
       });
-      return teams.map(withCaptain);
+      const clubIds = [...new Set(teams.map((t) => t.club_id).filter(Boolean))] as string[];
+      const clubById: Record<
+        string,
+        { id: string; name: string; logo_url: string | null; listing_kind: string | null }
+      > = {};
+      if (clubIds.length) {
+        const { data: clubRows } = await (supabase as any)
+          .from("clubs")
+          .select("id, name, logo_url, listing_kind")
+          .in("id", clubIds);
+        (clubRows ?? []).forEach((c: any) => {
+          clubById[c.id] = c;
+        });
+      }
+      return teams.map((t) => ({
+        ...withCaptain(t),
+        club: t.club_id ? clubById[t.club_id] ?? null : null,
+      }));
     },
   });
   if (isLoading) return <div className="px-4 mt-6 text-sm text-muted-foreground">Loading…</div>;
@@ -804,15 +821,36 @@ function TeamsTab({ seasonId, leagueId }: { seasonId: string; leagueId: string }
           />
           <div className="flex-1 min-w-0">
             <div className="font-medium truncate flex items-center gap-2">
-              {t.name}
+              <span data-testid="league-team-entity">
+                {t.club && t.name.trim().toLowerCase() === t.club.name.trim().toLowerCase()
+                  ? t.name
+                  : t.club
+                    ? `${t.club.name} · ${t.name}`
+                    : t.name}
+              </span>
               {t.featured && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-amber-200">
                   <Crown className="size-3" /> Featured
                 </span>
               )}
             </div>
-            <div className="text-[11px] text-muted-foreground">
-              Captain · {t.captain?.display_name ?? "—"}
+            <div className="text-[11px] text-muted-foreground flex items-center gap-2 flex-wrap">
+              <span>Captain · {t.captain?.display_name ?? "—"}</span>
+              {t.club_id && (
+                <Link
+                  to="/clubs/$clubId"
+                  params={{ clubId: t.club_id }}
+                  data-testid="league-club-link"
+                  className="hover:underline inline-flex items-center"
+                >
+                  <ClubAffiliationBadge
+                    clubId={t.club_id}
+                    clubName={t.club?.name ?? null}
+                    logoUrl={t.club?.logo_url ?? null}
+                    size="xs"
+                  />
+                </Link>
+              )}
             </div>
           </div>
           {/* A captain gets into their own Team HQ from here — the roster and
