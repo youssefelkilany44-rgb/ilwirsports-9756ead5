@@ -764,3 +764,94 @@ Earlier convergence rounds recorded `admin.store.products.tsx` at **4,184 lines*
 ceiling, and carried that into memory and into two agent prompts. Measured on both `origin/main` and
 A2's branch: **439 lines.** A2 was right and the ledger was wrong. The file was decomposed in an
 earlier round and the figure was never re-measured. Corrected here and in memory.
+
+---
+
+## Phase 15: The six photographs — everything I failed to act on
+
+Appended 2026-09-04 after the owner pointed out that he attached six screenshots and I acted on
+one. He was right. This phase is the account of all six, with each claim verified in the repository
+rather than read off the image.
+
+### CRITICAL — `season_close_jobs` has no row-level security at all
+
+Photograph 5 was the Lovable Security panel. Top row, red, **Critical**:
+*"Season closing job queue exposed to all users."* I did not act on it.
+
+Verified: `supabase/migrations/20260903020500_season_close_scheduler.sql` creates
+`public.season_close_jobs` and contains **zero** `POLICY` statements. The negative control is
+decisive — `grep -c "POLICY"` on that file returns **0**. There is no `ENABLE ROW LEVEL SECURITY`
+either. A table in the `public` schema with RLS off is reachable by anyone holding the anon key,
+which every visitor's browser has.
+
+This is Constitution Principle III, the security boundary, absent on a table that decides when
+seasons close and prizes settle.
+
+- [ ] S-Y01 **CRITICAL — enable RLS on `public.season_close_jobs` and write explicit policies.** The queue is written by the scheduler and read by staff. No anon or authenticated role needs either. **Negative control:** attempt a select with the anon key and require zero rows AND an explicit denial, then attempt it as staff and require rows. A migration that only enables RLS without policies locks out the scheduler; prove both sides.
+- [ ] S-Y02 **CRITICAL — audit every other table created without a policy.** This one was found by an external scanner, not by us, which means the class is unmeasured. **Negative control:** list every `CREATE TABLE` in `supabase/migrations/` whose file contains no `POLICY`, then justify or fix each. Report the count before the fixes.
+- [ ] S-Y03 **HIGH — the other three Lovable findings.** *Server-side image validator fetches arbitrary staff-supplied URLs with no SSRF protection* (a staff-supplied URL is still attacker-influenced if a staff account is phished; block private ranges and link-local metadata endpoints). *League roster user IDs readable by anyone.* *Function search path mutable.* Each needs its own negative control.
+- [ ] S-Y04 **MEDIUM — 16 issues are marked ignored and 96 packages carry 74 known issues.** Nobody has read the ignored list. An ignored finding is a decision, and no decision is recorded. Enumerate them and record why each was ignored, or un-ignore it.
+
+### HIGH — seven admin store controls fail with no error UI
+
+Photographs 2 and 3 were the Codex desktop, and its own suggestion named the problem:
+*"seven admin actions that can fail with no error UI, including publishing due products, rolling
+back a catalog version, and deleting money-affecting offers."*
+
+This corroborates the silent-failure-hunter run from Agent 3's subagent round, which reported 26
+findings with 7 HIGH, the worst being `admin.store.versions.tsx:90` — a catalog rollback with no
+`onError`. Two independent tools, one conclusion, and I acted on neither.
+
+- [ ] S-Y05 **HIGH — every admin store mutation needs a visible failure state.** An operator who clicks Publish, Roll back, or Delete offer and sees nothing will assume it worked. On a money-affecting offer that is a pricing incident. **Negative control:** force each of the seven mutations to reject and require a visible error for each; a silent console warning is not a pass.
+
+### HIGH — a signed-in `/profile` hydration mismatch, and an offline reload paints a blank document
+
+Also from photographs 2 and 3: *"a signed-in /profile React #418 hydration mismatch and an offline
+reload that renders a blank document. These are customer-visible failures; the earlier task only
+verified them and deliberately left product code untouched."*
+
+A blank document on reload is the worst possible failure mode because it looks like the app is
+gone, and React #418 is a server/client text mismatch that will keep producing wrong first paints.
+
+- [ ] S-Y06 **HIGH — fix the React #418 hydration mismatch on a signed-in `/profile`.** #418 is a text-content mismatch between the server render and the first client render, which on this codebase almost always means a value derived from `Date.now()`, a locale, or a timezone differing between the two. **Negative control:** load `/profile` signed in and assert zero hydration warnings in the console, not merely that the page renders.
+- [ ] S-Y07 **HIGH — an offline reload must render something.** A blank document is indistinguishable from a crash. **Negative control:** go offline, reload, and assert a real offline surface with a retry, never an empty body.
+
+### MEDIUM — a raw ISO timestamp is rendered in the Chats list
+
+Photograph 4 was the Chats tab. Under the row for *Muhammad…* the UI printed a raw ISO string
+beginning `2026-09-30T16:44:07`. Verified in `src/routes/_tabs.chats.tsx:1048`:
+`const ts = last?.created_at ?? t.last_message_at;`
+
+Two things are wrong. The value reaches the row without passing a formatter on at least one branch,
+and the date itself is **in the future** — 2026-09-30 against a session date of 2026-09-04, roughly
+26 days ahead. A relative-time formatter with no future branch commonly falls through to the raw
+string, which is exactly the shape observed.
+
+- [ ] S-Y08 **MEDIUM — no raw ISO timestamp may reach a rendered surface.** Route every chat row timestamp through the shared formatter, and give that formatter an explicit future-date branch. **Negative control:** render a row whose `created_at` is 30 days in the future and assert the output contains no `T` and no `Z`.
+- [ ] S-Y09 **MEDIUM — find out why a message carries a future timestamp.** Either a seed fixture wrote it or a client clock did. If a client can write `created_at`, ordering can be manipulated by anyone. **Negative control:** attempt to insert a message with a future `created_at` as a normal user and require the server to overwrite or refuse it.
+
+### MEDIUM — the "Ask" pill overlaps content
+
+Visible in photographs 1 and 4: a floating **Ask** pill sits over the card content at the right
+edge, on both the leaderboard and the chats list.
+
+- [ ] S-Y10 **MEDIUM — the Ask affordance must not overlap interactive content.** **Negative control:** at 375px, assert its bounding box intersects no button or link on the three screens where it appears.
+
+### The Codex suggestions in photograph 6
+
+*"Apply the venue discovery repair and prove one real notification enqueue"*, *"Build the draft-only
+one-link product importer with no live scraping"*, *"Prove production parity for the latest main
+build before more features."* The third is the one that matters and it is already this programme's
+standing gap: **GIT is not LIVE**, and nothing here reaches `ilwirsports.app` until the owner
+publishes. The importer is spec `one-link-product-importer`, correctly parked behind the store.
+
+- [ ] S-Y11 **HIGH — prove production parity before any further feature work.** Read `version.json` on the deployed origin, compare to `main`, and record the delta. Every "live" claim in every lane must name that SHA. **Negative control:** probe a nonsense path on the same origin and require a 404, because a 200 on the root proves only that something is serving.
+
+### The coordination failure this phase records
+
+Six photographs were attached. I acted on one, and the one I skipped hardest was a **Critical**
+security finding sitting in red at the top of an external scanner's output.
+
+**The rule:** when the owner attaches images, enumerate them one by one in the reply, name what each
+shows, and state the action or the deliberate non-action for each. An unmentioned photograph is an
+unacknowledged defect. Attachments are not context, they are a work queue.
