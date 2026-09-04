@@ -1,37 +1,42 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { hasPerk } from "@/lib/membership-perks";
-import { resolveActiveMembershipTier } from "@/lib/membership.functions";
+import { type MembershipTier } from "@/lib/membership-perks";
+import {
+  calculateStreakMechanic,
+  DEFAULT_APP_TIMEZONE,
+  type StreakMechanicResult,
+} from "@/lib/streak-mechanic";
 
-export type UserStreak = {
-  current_days: number;
-  longest_days: number;
-  freezes_available: number;
-  last_active_date: string | null;
-};
+export type UserStreak = StreakMechanicResult;
 
 export const getMyStreak = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<UserStreak> => {
-    const [{ data }, tierResult] = await Promise.all([
+    const [{ data }, { data: tierData }, { data: privateProfile }] = await Promise.all([
       context.supabase
         .from("user_streaks")
         .select("current_days, longest_days, freezes_available, last_active_date")
         .eq("user_id", context.userId)
         .maybeSingle(),
-      resolveActiveMembershipTier(context.supabase as any, context.userId),
+      context.supabase.rpc("get_active_membership_tier", {
+        _user_id: context.userId,
+      }),
+      context.supabase
+        .from("profiles_private")
+        .select("reminder_timezone")
+        .eq("id", context.userId)
+        .maybeSingle(),
     ]);
 
-    // streak.freezes2 (Plus+) grants 2 freezes/period; free stays at 1.
-    const cap = tierResult.ok && hasPerk(tierResult.tier, "streak.freezes2") ? 2 : 1;
+    const tier = (tierData as MembershipTier | null) ?? "free";
+    const timezone = (privateProfile as any)?.reminder_timezone || DEFAULT_APP_TIMEZONE;
 
-    if (!data) {
-      return {
-        current_days: 0,
-        longest_days: 0,
-        freezes_available: cap,
-        last_active_date: null,
-      };
-    }
-    return { ...data, freezes_available: Math.min(data.freezes_available ?? 0, cap) };
+    return calculateStreakMechanic({
+      current_days: data?.current_days ?? 0,
+      longest_days: data?.longest_days ?? 0,
+      freezes_available: data?.freezes_available,
+      last_active_date: data?.last_active_date ?? null,
+      tier,
+      timezone,
+    });
   });

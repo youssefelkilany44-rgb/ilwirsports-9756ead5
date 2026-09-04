@@ -116,6 +116,7 @@ import { ProfileRanks } from "@/components/profile/ProfileRanks";
 import { LevelUpToast } from "@/components/profile/LevelUpToast";
 import { getAthleteStats } from "@/lib/athlete-stats.functions";
 import { getMyStreak } from "@/lib/user-streaks.functions";
+import { StreakMechanicCard } from "@/components/profile/StreakMechanicCard";
 import { isServerHiccupError, serverFnRetry, serverFnRetryDelay } from "@/lib/query-client";
 import { callServerFnWithRetry, useServerFnDebugSnapshot } from "@/lib/serverfn-client";
 import ilwirLogo from "@/assets/ilwir-sports-logo.png";
@@ -624,20 +625,7 @@ function ProfilePage() {
               tone="emerald"
               icon={Target}
             />
-            <div>
-              <Ring
-                label={t("profile.stats.streak")}
-                value={streakCurrent}
-                suffix="d"
-                tone="gold"
-                icon={Flame}
-              />
-              {streakLongest > 0 && (
-                <p className="mt-1 text-center text-[10px] uppercase tracking-[0.18em] text-mist">
-                  {t("profile.stats.longestStreak", { days: streakLongest })}
-                </p>
-              )}
-            </div>
+            <StreakMechanicCard streak={streakQ.data} isLoading={streakQ.isLoading} />
             <Ring
               label={t("profile.stats.wins")}
               value={stats?.wins ?? 0}
