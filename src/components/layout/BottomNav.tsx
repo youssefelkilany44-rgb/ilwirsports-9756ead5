@@ -159,7 +159,7 @@ export function BottomNav() {
               onClick={() => setIsMoreOpen((prev) => !prev)}
               aria-expanded={isMoreOpen}
               aria-haspopup="dialog"
-              aria-label={t("nav.more") || "More"}
+              aria-label={t("nav.more")}
               className={cn(
                 "group relative flex w-full max-w-[64px] min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors",
                 isMoreActive ? "text-pearl" : "text-mist hover:text-pearl",
@@ -194,7 +194,7 @@ export function BottomNav() {
                 )}
               </motion.span>
               <span className="relative truncate max-w-full text-center" dir="auto">
-                {t("nav.more") || "More"}
+                {t("nav.more")}
                 {isMoreActive && (
                   <motion.span
                     layoutId="bottom-nav-underline"
@@ -233,7 +233,7 @@ export function BottomNav() {
             >
               <div className="flex items-center justify-between border-b border-border/40 pb-3">
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-mist">
-                  {t("nav.more") || "More"}
+                  {t("nav.more")}
                 </p>
                 <button
                   type="button"
