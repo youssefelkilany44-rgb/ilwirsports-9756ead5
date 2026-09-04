@@ -32,7 +32,7 @@ import { Shimmer } from "@/components/ui/Shimmer";
 import { BackButton } from "@/components/navigation/BackButton";
 import { PerkGate } from "@/components/feature/PerkGate";
 import { getAdvancedStandings } from "@/lib/league-analytics.functions";
-import { compareStandings } from "@/lib/leagues/standings-order";
+import { compareStandings, buildHeadToHeadIndex } from "@/lib/leagues/standings-order";
 import {
   listPublicLeagueTeams,
   withCaptain,
@@ -422,11 +422,20 @@ function StandingsTab({
   } = useQuery({
     queryKey: ["league-standings", seasonId, tick],
     queryFn: async () => {
-      const { data: st } = await supabase
-        .from("league_standings")
-        .select("team_id, played, won, drawn, lost, goals_for, goals_against, points")
-        .eq("season_id", seasonId);
+      const [{ data: st }, { data: fx }] = await Promise.all([
+        supabase
+          .from("league_standings")
+          .select("team_id, played, won, drawn, lost, goals_for, goals_against, points")
+          .eq("season_id", seasonId),
+        supabase
+          .from("league_fixtures")
+          .select("home_team_id, away_team_id, home_score, away_score, status")
+          .eq("season_id", seasonId)
+          .eq("status", "played"),
+      ]);
       const standings = st ?? [];
+      const fixtures = fx ?? [];
+      const h2h = buildHeadToHeadIndex(fixtures);
       const ids = standings.map((row) => row.team_id);
       if (!ids.length) return [] as StandingRow[];
       const teams = await listPublicLeagueTeams(supabase, {
@@ -459,6 +468,7 @@ function StandingsTab({
         compareStandings(
           { ...a, name: teamById[a.team_id]?.name ?? null },
           { ...b, name: teamById[b.team_id]?.name ?? null },
+          h2h,
         ),
       );
       return sorted.map((row, i) => {

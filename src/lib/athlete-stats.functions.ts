@@ -53,6 +53,7 @@ export type AthleteStatsOutput = {
   liveStatus: "live" | "upcoming" | "idle";
   streak: { current: number; best: number };
   wins: number;
+  honours: number;
   consistency: number; // 60-day attendance ratio, 0..100
   heatmap: number[]; // 12 weeks * 7 days = 84 cells, oldest first
   progression: { week: string; xp: number }[]; // last 8 weeks
@@ -65,6 +66,7 @@ export type AthleteStatsOutput = {
     prayers: number;
     referrals: number;
     xp30d: number;
+    honours: number;
   };
 };
 
@@ -268,6 +270,15 @@ export const getAthleteStats = createServerFn({ method: "POST" })
     const hasToday = todaySessions > 0;
     const liveStatus: AthleteStatsOutput["liveStatus"] = hasToday ? "upcoming" : "idle";
 
+    // --- Honours from flex matches (peer recognition) ---
+    const { data: honoursRows } = await supabaseAdmin
+      .from("xp_events")
+      .select("amount")
+      .eq("user_id", userId)
+      .eq("reason", "flex_honours")
+      .limit(50000);
+    const honours = (honoursRows ?? []).reduce((acc: number, r: any) => acc + (r.amount ?? 0), 0);
+
     return {
       stats,
       ovr: reputation.ovr,
@@ -278,6 +289,7 @@ export const getAthleteStats = createServerFn({ method: "POST" })
       liveStatus,
       streak: { current: streakCurrent, best },
       wins: mvp,
+      honours,
       consistency,
       heatmap,
       progression,
@@ -290,6 +302,7 @@ export const getAthleteStats = createServerFn({ method: "POST" })
         prayers,
         referrals,
         xp30d,
+        honours,
       },
     } satisfies AthleteStatsOutput;
   });

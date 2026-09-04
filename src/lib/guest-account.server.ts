@@ -15,6 +15,16 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sendTransactionalEmailServer } from "@/lib/email/send.server";
+import { formatPriceCents } from "@/lib/store-pricing";
+
+export function isTotalProven(totalCents: unknown): totalCents is number {
+  return (
+    typeof totalCents === "number" &&
+    !Number.isNaN(totalCents) &&
+    Number.isFinite(totalCents) &&
+    totalCents >= 0
+  );
+}
 
 const CANONICAL_APP_ORIGIN = "https://ilwirsports.app";
 function appOrigin(): string {
@@ -31,8 +41,7 @@ function appOrigin(): string {
 }
 
 function formatMoney(cents: number, currency: string) {
-  const v = (cents ?? 0) / 100;
-  return `${currency.toUpperCase()} ${v.toFixed(2)}`;
+  return formatPriceCents(cents, currency);
 }
 
 async function fetchOrderItemsSummary(orderId: string): Promise<string> {
@@ -92,6 +101,27 @@ export interface GuestPaidArgs {
 }
 
 export async function handleGuestOrderPaid(args: GuestPaidArgs) {
+  if (!isTotalProven(args.totalCents)) {
+    try {
+      await supabaseAdmin.from("store_audit_log").insert({
+        action: "receipt_email_refused_unproven_total",
+        actor: args.guestEmail || "guest",
+        entity: "order",
+        entity_id: args.orderId,
+        after: {
+          order_id: args.orderId,
+          email: args.guestEmail,
+          total_cents: args.totalCents,
+          currency: args.currency,
+          reason: "totalCents is required and must be a proven non-negative number",
+        },
+      });
+    } catch (e) {
+      console.warn("[guest-account] audit log insert failed", (e as Error).message);
+    }
+    return;
+  }
+
   const email = args.guestEmail.trim().toLowerCase();
   const origin = appOrigin();
   const receiptRedirect = `${origin}/orders`;
@@ -142,7 +172,7 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs) {
 
   const magicLink = await generateMagicLink(email, receiptRedirect);
   const itemsSummary = await fetchOrderItemsSummary(args.orderId);
-  const totalFormatted = ((args.totalCents ?? 0) / 100).toFixed(2);
+  const totalFormatted = formatPriceCents(args.totalCents, args.currency);
 
   // (a) Order receipt email
   try {
@@ -190,11 +220,32 @@ export interface MemberReceiptArgs {
 }
 
 export async function sendMemberOrderReceipt(args: MemberReceiptArgs) {
+  if (!isTotalProven(args.totalCents)) {
+    try {
+      await supabaseAdmin.from("store_audit_log").insert({
+        action: "receipt_email_refused_unproven_total",
+        actor: args.userId || "member",
+        entity: "order",
+        entity_id: args.orderId,
+        after: {
+          order_id: args.orderId,
+          user_id: args.userId,
+          total_cents: args.totalCents,
+          currency: args.currency,
+          reason: "totalCents is required and must be a proven non-negative number",
+        },
+      });
+    } catch (e) {
+      console.warn("[guest-account] audit log insert failed", (e as Error).message);
+    }
+    return;
+  }
+
   // Look up email from auth.
   const { data, error } = await supabaseAdmin.auth.admin.getUserById(args.userId);
   if (error || !data.user?.email) return;
   const itemsSummary = await fetchOrderItemsSummary(args.orderId);
-  const totalFormatted = ((args.totalCents ?? 0) / 100).toFixed(2);
+  const totalFormatted = formatPriceCents(args.totalCents, args.currency);
   await sendTransactionalEmailServer({
     templateName: "order-receipt",
     recipientEmail: data.user.email,

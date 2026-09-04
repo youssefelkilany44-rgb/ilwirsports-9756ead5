@@ -98,7 +98,7 @@ const EMPTY: NormalizedCart = {
 };
 
 function fmt(cents: number, c = "MYR") {
-  return new Intl.NumberFormat("en-MY", { style: "currency", currency: c }).format(cents / 100);
+  return formatPriceCents(cents, c);
 }
 
 function normalizeLive(raw: any): NormalizedCart {
@@ -534,6 +534,7 @@ export function Cart({ source, mode }: CartProps) {
                 value={`− ${fmt(volumeState.discount_cents, currency)}`}
               />
             )}
+            <Row label="Tax" value={fmt(0, currency)} testId="cart-tax" dataCents={0} />
             <div className="my-2 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
             <Row
               label={t("cart.total")}

@@ -15,16 +15,12 @@ import { StaffOrderChip } from "@/components/staff/StaffOrderChip";
 import { BackButton } from "@/components/navigation/BackButton";
 import { summariseShipment } from "@/lib/shipping-carriers";
 import { useMembership } from "@/hooks/use-membership";
-import { computeCumulativeOrderSavings } from "@/lib/store-pricing";
+import { computeCumulativeOrderSavings, formatPriceCents } from "@/lib/store-pricing";
 
 export const Route = createFileRoute("/orders")({
   head: () => ({ meta: [{ title: "My Orders — ILWIR" }] }),
   component: OrdersPage,
 });
-
-function fmt(cents: number, c = "MYR") {
-  return new Intl.NumberFormat("en-MY", { style: "currency", currency: c }).format(cents / 100);
-}
 
 const STATUS_COLOR: Record<string, string> = {
   pending: "text-mist",
@@ -233,14 +229,14 @@ function OrdersVirtualList({ orders }: { orders: any[] }) {
                       {it.variant_label ? ` · ${it.variant_label}` : ""}
                     </span>
                     <span className="text-mist">
-                      {fmt(it.unit_price_cents * it.quantity, o.currency)}
+                      {formatPriceCents(it.unit_price_cents * it.quantity, o.currency)}
                     </span>
                   </li>
                 ))}
               </ul>
               <div className="mt-2 flex justify-between border-t border-border pt-2">
                 <span className="text-xs text-mist">Total</span>
-                <span className="font-bold text-pearl">{fmt(o.total_cents, o.currency)}</span>
+                <span className="font-bold text-pearl">{formatPriceCents(o.total_cents, o.currency)}</span>
               </div>
               <OrderTimeline orderId={o.id} />
               <StaffOrderChip orderId={o.id} />

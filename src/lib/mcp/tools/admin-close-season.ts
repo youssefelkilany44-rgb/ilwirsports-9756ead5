@@ -3,7 +3,7 @@ import { z } from "zod";
 import { COMPETITION_ROLES, guardStaffError, requireStaff } from "./_staff";
 import { supabaseServiceRole } from "./_admin";
 import { logAdminMutation } from "./_admin-audit";
-import { compareStandings } from "@/lib/leagues/standings-order";
+import { compareStandings, buildHeadToHeadIndex } from "@/lib/leagues/standings-order";
 
 export default defineTool({
   name: "admin_close_season",
@@ -51,10 +51,17 @@ export default defineTool({
       };
     }
 
-    const { data: standingsRows, error: stErr } = await sb
-      .from("league_standings")
-      .select("team_id, points, won, drawn, lost, goals_for, goals_against, league_teams(id, name)")
-      .eq("season_id", input.season_id);
+    const [{ data: standingsRows, error: stErr }, { data: fixturesRows }] = await Promise.all([
+      sb
+        .from("league_standings")
+        .select("team_id, points, won, drawn, lost, goals_for, goals_against, league_teams(id, name)")
+        .eq("season_id", input.season_id),
+      sb
+        .from("league_fixtures")
+        .select("home_team_id, away_team_id, home_score, away_score, status")
+        .eq("season_id", input.season_id)
+        .eq("status", "played"),
+    ]);
 
     if (stErr) {
       return {
@@ -62,6 +69,8 @@ export default defineTool({
         isError: true,
       };
     }
+
+    const h2h = buildHeadToHeadIndex(fixturesRows);
 
     const rows = (standingsRows || []).map((r: any) => ({
       team_id: r.team_id,
@@ -71,7 +80,7 @@ export default defineTool({
       name: r.league_teams?.name || "Unknown Team",
     }));
 
-    const sorted = [...rows].sort(compareStandings);
+    const sorted = [...rows].sort((a, b) => compareStandings(a, b, h2h));
 
     // Update season status
     const { error: uErr } = await sb

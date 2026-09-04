@@ -45,6 +45,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
     xpSumRes,
     xpFeedRes,
     duaRes,
+    honoursRes,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -99,6 +100,12 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(3),
+    supabase
+      .from("xp_events")
+      .select("amount")
+      .eq("user_id", userId)
+      .eq("reason", "flex_honours")
+      .limit(50000),
   ]);
 
   // Consecutive days with ≥1 logged prayer, anchored to Kuala Lumpur so the
@@ -110,6 +117,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
   );
 
   const xp = (xpSumRes.data ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
+  const honours = (honoursRes.data ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
   const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
   const tier = tierFromLevel(level);
 
@@ -151,6 +159,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
     identity: {
       level,
       xp,
+      honours,
       xpIntoLevel,
       xpForNext,
       tier,
@@ -165,6 +174,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
       streak,
       prayerDays30: dates.size,
       clubPoints: totalPoints,
+      honours,
     },
     clubs: clubsRes.data ?? [],
     achievements: [

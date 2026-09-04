@@ -46,7 +46,7 @@ import {
 import { openWhatsAppShare } from "@/lib/external-open";
 import { useOnceAction } from "@/hooks/use-once-action";
 import { useMembership } from "@/hooks/use-membership";
-import { computeStoreOrderTotals } from "@/lib/store-pricing";
+import { computeStoreOrderTotals, formatPriceCents } from "@/lib/store-pricing";
 import {
   resolveShippingRegion,
   computeShippingFromRate,
@@ -91,7 +91,7 @@ const DigitalContactSchema = z.object({
 });
 
 function fmt(cents: number, c = "MYR") {
-  return new Intl.NumberFormat("en-MY", { style: "currency", currency: c }).format(cents / 100);
+  return formatPriceCents(cents, c);
 }
 
 type NormalizedCartItem = {
@@ -834,6 +834,7 @@ function Summary({
             }
           />
         )}
+        <Row label="Tax" value={fmt(0, cart.currency)} />
         <div className="my-2 h-px bg-border" />
         <Row label={t("cart.total")} value={fmt(total, cart.currency)} bold />
       </div>

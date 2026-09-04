@@ -38,11 +38,19 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
 }) => {
   const trackHref = magicLink ?? deepLink("/orders");
   const shortRef = orderId.slice(0, 8).toUpperCase();
+  const curUpper = (currency || "MYR").toUpperCase();
+  const displayTotal =
+    totalFormatted !== "—" && totalFormatted.includes(curUpper)
+      ? totalFormatted
+      : totalFormatted !== "—"
+        ? `${curUpper} ${totalFormatted}`
+        : "—";
+
   return (
     <Html lang="en" dir="ltr">
       <Head />
       <Preview>
-        Bismillah — order {shortRef} confirmed · {totalFormatted}
+        Bismillah — order {shortRef} confirmed · {displayTotal}
       </Preview>
       <Body style={s.body}>
         <Container style={s.container}>
@@ -59,7 +67,7 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
             <Text style={s.eyebrow}>Summary</Text>
             <Text style={s.text}>{itemsSummary}</Text>
             <Text style={s.emphasis}>
-              Total · {currency.toUpperCase()} {totalFormatted}
+              Total · {displayTotal}
             </Text>
           </Section>
 

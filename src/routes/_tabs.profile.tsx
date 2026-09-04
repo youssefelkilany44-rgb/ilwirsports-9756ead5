@@ -572,16 +572,27 @@ function ProfilePage() {
 
           <BoostDetailsCard className="mt-4" />
 
-          {/* XP rail */}
-          <div className="relative mt-5">
+          {/* XP & Honours rail */}
+          <div className="relative mt-5" data-testid="profile-progression-rail">
             <div className="flex items-baseline justify-between">
               <p className="font-display text-[11px] uppercase tracking-[0.28em] text-mist">
                 {t("profile.identity.progression")}
               </p>
-              <p className="font-mono text-[11px] text-pearl/80">
-                {id?.xpIntoLevel ?? 0}
-                <span className="text-mist"> / {id?.xpForNext ?? 0} XP</span>
-              </p>
+              <div className="flex items-center gap-2 font-mono text-[11px]">
+                <span data-testid="profile-xp-total" className="text-pearl/80">
+                  {id?.xp ?? 0} <span className="text-mist">XP</span>
+                </span>
+                <span className="text-mist/40">·</span>
+                <Link
+                  to={"/leagues" as never}
+                  data-testid="profile-honours-total"
+                  className="text-gold hover:underline"
+                  title="Flex match honours earned from peers"
+                >
+                  {id?.honours ?? athleteStatsQ.data?.totals?.honours ?? 0}{" "}
+                  <span className="text-gold/70">Honours</span>
+                </Link>
+              </div>
             </div>
             <div className="relative mt-2 h-3 overflow-hidden rounded-full border border-border/60 bg-background/60">
               <motion.div
@@ -598,20 +609,34 @@ function ProfilePage() {
               {/* XP bar shimmer — static per motion policy */}
             </div>
             {(() => {
+              const honoursTotal = id?.honours ?? athleteStatsQ.data?.totals?.honours ?? 0;
+              const xpTotal = id?.xp ?? 0;
+              const sumRecognition = xpTotal + honoursTotal;
               if (!id) return <p className="mt-2 text-[10px] text-mist">—</p>;
               const remaining = id.xpForNext - id.xpIntoLevel;
               const nearMiss = remaining > 0 && remaining <= 80;
-              return nearMiss ? (
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/10 px-2.5 py-1 text-[10px] font-semibold text-gold">
-                  <span className="font-mono tabular-nums">{remaining} XP</span>
-                  <span className="text-gold/80">
-                    {t("profile.identity.nearMiss", { next: id.level + 1 })}
+              return (
+                <div className="mt-2 flex items-center justify-between gap-2 text-[10px]">
+                  {nearMiss ? (
+                    <p className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/10 px-2.5 py-0.5 font-semibold text-gold">
+                      <span className="font-mono tabular-nums">{remaining} XP</span>
+                      <span className="text-gold/80">
+                        {t("profile.identity.nearMiss", { next: id.level + 1 })}
+                      </span>
+                    </p>
+                  ) : (
+                    <p className="text-mist">
+                      {t("profile.identity.xpToNext", { remaining, next: id.level + 1 })}
+                    </p>
+                  )}
+                  <span
+                    data-testid="profile-recognition-sum"
+                    className="font-mono tabular-nums text-mist/80"
+                    title={`${xpTotal} XP + ${honoursTotal} Honours`}
+                  >
+                    Total: {sumRecognition} pts
                   </span>
-                </p>
-              ) : (
-                <p className="mt-2 text-[10px] text-mist">
-                  {t("profile.identity.xpToNext", { remaining, next: id.level + 1 })}
-                </p>
+                </div>
               );
             })()}
           </div>
@@ -625,7 +650,12 @@ function ProfilePage() {
               tone="emerald"
               icon={Target}
             />
-            <StreakMechanicCard streak={streakQ.data} isLoading={streakQ.isLoading} />
+            <StreakMechanicCard
+              streak={streakQ.data}
+              isLoading={streakQ.isLoading}
+              isError={streakQ.isError}
+              onRetry={() => streakQ.refetch()}
+            />
             <Ring
               label={t("profile.stats.wins")}
               value={stats?.wins ?? 0}
@@ -701,7 +731,7 @@ function ProfilePage() {
       <section
         aria-label={t("profile.accessibility.playerStats")}
         data-testid="profile-stat-tiles"
-        className="mx-5 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
+        className="mx-5 mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5"
       >
         {[
           {
@@ -728,15 +758,37 @@ function ProfilePage() {
             accent: "emerald" as const,
             Icon: DiamondIcon,
           },
-        ].map(({ l, v, accent, Icon }) => (
-          <CountUpStatTile
-            key={l}
-            label={l}
-            value={!mounted || isLoading ? 0 : v}
-            accent={accent}
-            icon={<Icon className="h-3.5 w-3.5" />}
-          />
-        ))}
+          {
+            l: "Honours",
+            v: stats?.honours ?? athleteStatsQ.data?.totals?.honours ?? 0,
+            accent: "gold" as const,
+            Icon: Award,
+            href: "/leagues",
+          },
+        ].map(({ l, v, accent, Icon, href }) => {
+          const tile = (
+            <CountUpStatTile
+              key={l}
+              label={l}
+              value={!mounted || isLoading ? 0 : v}
+              accent={accent}
+              icon={<Icon className="h-3.5 w-3.5" />}
+            />
+          );
+          if (href) {
+            return (
+              <Link
+                key={l}
+                to={href as never}
+                className="block transition hover:opacity-90"
+                title="View competitions and honours"
+              >
+                {tile}
+              </Link>
+            );
+          }
+          return tile;
+        })}
       </section>
 
       <section className="mx-5 mt-3" data-testid="profile-view-breakdown">

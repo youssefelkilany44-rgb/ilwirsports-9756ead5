@@ -4,7 +4,7 @@
  * Contract C4 (004-ilwir-experience-expansion) & FR-080/081/082/E20.
  */
 
-import { compareStandings, type StandingRow } from "./standings-order";
+import { compareStandings, buildHeadToHeadIndex, type StandingRow } from "./standings-order";
 
 export interface SeasonCloseOptions {
   seasonId: string;
@@ -116,11 +116,18 @@ export async function executeSeasonCloseWorkflow(
     };
   }
 
-  // 3. Fetch standings and sort with compareStandings
-  const { data: standingsData, error: standErr } = await sb
-    .from("league_standings")
-    .select("team_id, played, won, drawn, lost, goals_for, goals_against, points, league_teams(name)")
-    .eq("season_id", seasonId);
+  // 3. Fetch standings and fixtures, then sort with compareStandings + h2h
+  const [{ data: standingsData, error: standErr }, { data: fixturesData }] = await Promise.all([
+    sb
+      .from("league_standings")
+      .select("team_id, played, won, drawn, lost, goals_for, goals_against, points, league_teams(name)")
+      .eq("season_id", seasonId),
+    sb
+      .from("league_fixtures")
+      .select("home_team_id, away_team_id, home_score, away_score, status")
+      .eq("season_id", seasonId)
+      .eq("status", "played"),
+  ]);
 
   if (standErr) {
     return {
@@ -137,6 +144,8 @@ export async function executeSeasonCloseWorkflow(
     };
   }
 
+  const h2h = buildHeadToHeadIndex(fixturesData);
+
   const rawRows: StandingRow[] = (standingsData || []).map((s: any) => ({
     team_id: s.team_id,
     name: s.league_teams?.name || "Unknown Team",
@@ -145,7 +154,7 @@ export async function executeSeasonCloseWorkflow(
     goals_against: s.goals_against ?? 0,
   }));
 
-  const sortedStandings = [...rawRows].sort(compareStandings);
+  const sortedStandings = [...rawRows].sort((a, b) => compareStandings(a, b, h2h));
 
   const promoSlots = 2;
   const relSlots = 2;
