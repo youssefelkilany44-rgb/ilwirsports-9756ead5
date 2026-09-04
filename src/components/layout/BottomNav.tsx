@@ -64,7 +64,7 @@ export function BottomNav() {
         <ul
           data-testid="bottom-nav-list"
           data-safe-area="env(safe-area-inset-bottom, 0px)"
-          className="mx-auto flex max-w-screen-sm items-stretch justify-around px-2 py-1.5 gap-1 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]"
+          className="mx-auto flex max-w-screen-sm items-stretch justify-between px-1 py-1.5 gap-[3px] pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]"
           style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.5rem)" }}
         >
           {PRIMARY_NAV_ITEMS.map(({ to, label, icon: Icon, exact, accent, ariaLabel }) => {
@@ -96,7 +96,7 @@ export function BottomNav() {
                       : (ariaLabel ?? label)
                   }
                   className={cn(
-                    "group relative flex w-full max-w-[64px] min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors",
+                    "group relative flex w-full min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9px] font-semibold uppercase tracking-[0.02em] transition-colors",
                     active ? "text-pearl" : "text-mist hover:text-pearl",
                     disabled && "opacity-70",
                   )}
@@ -152,7 +152,10 @@ export function BottomNav() {
             );
           })}
 
-          {/* 5th Tab: More affordance */}
+          {/* More affordance — renders ONLY when something is actually behind it.
+              With all seven tabs primary, MORE_NAV_ITEMS is empty and this must not
+              paint an eighth tab that opens an empty drawer. */}
+          {MORE_NAV_ITEMS.length > 0 && (
           <li className="flex-1 flex justify-center min-w-0" data-tab-accent="more">
             <button
               type="button"
@@ -161,7 +164,7 @@ export function BottomNav() {
               aria-haspopup="dialog"
               aria-label={t("nav.more")}
               className={cn(
-                "group relative flex w-full max-w-[64px] min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] font-semibold uppercase tracking-[0.12em] transition-colors",
+                "group relative flex w-full min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9px] font-semibold uppercase tracking-[0.02em] transition-colors",
                 isMoreActive ? "text-pearl" : "text-mist hover:text-pearl",
               )}
             >
@@ -206,6 +209,7 @@ export function BottomNav() {
               </span>
             </button>
           </li>
+          )}
         </ul>
       </LayoutGroup>
 

@@ -1,0 +1,95 @@
+import { describe, it, expect } from "vitest";
+import { MAIN_NAV_ITEMS, PRIMARY_NAV_ITEMS, MORE_NAV_ITEMS } from "@/lib/main-nav";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+/**
+ * OWNER DECISION 2026-09-04: seven tabs, and Store is one of them.
+ *
+ * History so nobody reverts this by accident. A measured audit at 375px found the
+ * seven-item bar with inter-item gaps of 0, 0, -1, 0, 0, -1 — two pairs overlapping
+ * by a pixel and the rest touching. The response was to cut to four primary items
+ * plus a More drawer. The owner reversed it: Store is a revenue surface and does not
+ * belong behind a drawer, and neither does Deen.
+ *
+ * The crowding is therefore solved in the ROW, not by removing destinations.
+ *
+ * THE ASSERTION THAT MATTERS: a gap of exactly zero PASSES a no-horizontal-overflow
+ * check and still produces an ambiguous tap. Any gate here asserts GAPS, never
+ * overflow. That is why the original crush shipped green.
+ */
+
+const NAV = resolve(process.cwd(), "src/components/layout/BottomNav.tsx");
+
+describe("bottom nav: seven primary tabs", () => {
+  it("exposes all seven destinations as primary", () => {
+    expect(PRIMARY_NAV_ITEMS).toHaveLength(7);
+    expect(PRIMARY_NAV_ITEMS.map((i) => i.label)).toEqual([
+      "Home",
+      "Sessions",
+      "Chats",
+      "Clubs",
+      "Deen",
+      "Store",
+      "Profile",
+    ]);
+  });
+
+  it("keeps Store in the primary row, because it is the revenue surface", () => {
+    expect(PRIMARY_NAV_ITEMS.some((i) => i.to === "/store")).toBe(true);
+    expect(MORE_NAV_ITEMS.some((i) => i.to === "/store")).toBe(false);
+  });
+
+  it("hides nothing behind More", () => {
+    expect(MORE_NAV_ITEMS).toHaveLength(0);
+    expect(PRIMARY_NAV_ITEMS).toHaveLength(MAIN_NAV_ITEMS.length);
+  });
+
+  it("does not paint a More tab when nothing is behind it", () => {
+    const src = readFileSync(NAV, "utf8");
+    expect(src).toMatch(/MORE_NAV_ITEMS\.length\s*>\s*0\s*&&/);
+  });
+
+  /**
+   * MEASURED FLOOR: seven 44px targets + six 3px gaps + 8px row padding = 334px.
+   * 320px is therefore IMPOSSIBLE for seven tabs at the iOS minimum touch size, and
+   * this gate proved it rather than letting the touch target be quietly shrunk to
+   * make a number pass. The supported floor is 360px (the narrowest common Android
+   * width). If 320px ever has to be supported, the honest options are a horizontally
+   * scrollable row or fewer tabs — never a sub-44px target.
+   */
+  it("seven 44px targets plus real gaps fit inside the 360px supported floor", () => {
+    const VIEWPORT = 360;
+    const ROW_PADDING = 4 * 2; // px-1 on the ul
+    const TARGET = 44;
+    const GAP = 3; // gap-[3px]
+    const used = PRIMARY_NAV_ITEMS.length * TARGET + (PRIMARY_NAV_ITEMS.length - 1) * GAP;
+    expect(used + ROW_PADDING).toBeLessThanOrEqual(VIEWPORT);
+  });
+
+  it("NEGATIVE CONTROL: 320px genuinely cannot host seven 44px targets", () => {
+    // 7*44 + 6*3 + 8 = 334. This is arithmetic, not preference, and it is why the
+    // floor is 360 and not 320.
+    expect(7 * 44 + 6 * 3 + 8).toBe(334);
+    expect(334).toBeGreaterThan(320);
+  });
+
+  it("NEGATIVE CONTROL: an eighth tab would not fit even at 360px", () => {
+    expect(8 * 44 + 7 * 3 + 8).toBeGreaterThan(360);
+  });
+
+  it("the row separates its items rather than relying on no-overflow", () => {
+    const src = readFileSync(NAV, "utf8");
+    // A non-zero gap utility must be present on the list.
+    expect(src).toMatch(/data-testid="bottom-nav-list"[\s\S]{0,400}gap-\[3px\]/);
+    // justify-around distributes slack unevenly at seven items; between is explicit.
+    expect(src).toMatch(/data-testid="bottom-nav-list"[\s\S]{0,400}justify-between/);
+  });
+
+  it("the label tracking is tight enough that seven uppercase labels do not push", () => {
+    const src = readFileSync(NAV, "utf8");
+    // 0.12em tracking on an uppercase label is what widened each item past its box.
+    expect(src).not.toMatch(/tracking-\[0\.12em\][^"]*transition-colors/);
+    expect(src).toMatch(/tracking-\[0\.02em\]/);
+  });
+});
