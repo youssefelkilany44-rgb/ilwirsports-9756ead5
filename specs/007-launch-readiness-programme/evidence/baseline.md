@@ -45,8 +45,13 @@ Every later `live` claim in this lane must name the deployed SHA below. GIT ≠ 
   file would be exactly the forbidden "fix by weakening the test". Regenerating
   the 91-row denied-side matrix is 009 depth-lane work (live member-token
   probe); flagged to orchestrator, not done here. No src/ or evidence edits made.
-- Failure 2 (unidentified — the basic-reporter filter surfaced only failure 1):
-  a JSON re-run (`test-results/a3-failhunt-2026-09-04.json`) is in flight to
-  name it. Boxes T001–T004 stay unticked until both failures are dispositioned.
+- Failure 2 (resolved as flaky non-repro): the JSON re-run
+  (`test-results/a3-failhunt-2026-09-04.json`, committed) shows
+  **numFailedTests: 1 of 5316** — only the denied-side test above. The second
+  failure from the earlier run passed on retry and was not named by either
+  reporter output; it is recorded as an unidentified flake, not as a fix.
+  If it recurs, the JSON artifact gives the per-file baseline to diff against.
+- Boxes T001–T004 stay unticked: T003's expected 0 failures is not met (1
+  persistent pre-existing failure owned by the 009 depth lane).
 - NOT the `build-version-emitter` bash issue (this shell has bash; those tests
   passed).
