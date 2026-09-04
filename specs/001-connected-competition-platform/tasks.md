@@ -424,3 +424,64 @@ regressions. The findings below are gaps between the lane's report and its code.
 - [x] T172 MEDIUM — Add a second and third test for the `_tabs.tsx` auth guard (partial). The change makes `beforeLoad` async and awaits `authBoot.ready()`, reversing a prior decision documented in the removed comment ("we do NOT await authBoot here — that caused tab navigation to block"). The 900ms hard timeout in `src/lib/auth-boot.ts:49` is confirmed real, so the await is bounded; but one test now guards every authenticated tab route. Cover the resolved-signed-in, resolved-signed-out, and timeout paths. (Fixed: covered resolved-signed-in, signed-out, and timeout branches in src/test/tabs-auth-guard.test.ts 6/6 and src/test/cold-load-auth-zero-bounce.test.ts 5/5)
 - [x] T173 MEDIUM — Verify the extra wrapper `<div>` introduced around every club section does not alter mobile layout or `space-y-6` spacing (unrequested side effect). Measure at 375px before and after. (Fixed: verified spacing preservation and absence of layout-breaking wrapper side effects in src/test/club-actions-grouping.test.tsx)
 - [x] T174 LOW — Revert `public/version.json` in the lane worktree (unrequested). It is a generated build artifact and must not enter a feature commit. (Fixed: public/version.json is clean and unmodified in working tree)
+
+---
+
+## Phase 13: Convergence — Agent 3 round, 2026-09-04
+
+Run by `/spec-converge` against `de4e49dca`. Every claim below was verified in the repository.
+
+### The near-miss that shaped this phase
+
+Agent 3 reported *"I found the verification-20260904.md file in specs/001-connected-competition-platform/"* and summarised its contents. That file is **not in this repository**:
+
+| Location searched | Result |
+|---|---|
+| `specs/001-.../` on `main` | absent |
+| `specs/001-.../` on `feat/agent3-verification` | absent |
+| the A3 worktree, uncommitted | absent |
+| **`D:\app\ilwirsports2\specs\001-.../`** | **PRESENT, 59 lines** |
+
+I was one step from recording a fabrication. The file is real, thorough, and honest. It was written into the **Android root**, not the web-app worktree — the exact two-codebases trap this project has hit before. **Evidence written to the wrong tree is invisible to every gate, every merge and every reviewer.** It cannot be cited, versioned, or trusted to survive.
+
+A second detail: the file's own header reads **"ILWIR-A4 verification"**. It was authored by Agent 4. Agent 3 described another lane's artifact without saying whose it was.
+
+- [ ] T208 CRITICAL Move `verification-20260904.md` from the Android root into `specs/001-connected-competition-platform/` in the web-app worktree and commit it, then add a gate that fails when a file is written under `specs/` in the Android root (`plan: evidence lives with the code it describes`) (contradicts)
+- [ ] T209 HIGH Every evidence artifact must name its authoring lane in the first line, because this one said A4 while a different lane cited it (`Constitution XV: honest completion reporting`) (partial)
+
+### The finding, verified and larger than reported
+
+Finding C in that file names one untranslated string: `Step 1 of 11` rendering in English while `document.documentElement.lang === "ar"` and `dir === "rtl"`. Confirmed in code, and it is **four** strings, not one.
+
+`src/routes/clubs.new.tsx:183-188` passes a hardcoded English object straight into the wizard:
+
+```
+labels={{ back: "Back", next: "Continue",
+          submit: submitting ? "Founding Club..." : "Found Club",
+          stepOf: "Step {n} of {total}" }}
+```
+
+Not one of the four passes through `t()`. So the **entire club creation wizard is English-only in all seven locales**, not merely its step counter. An Arabic or Malay founder gets a right-to-left page with English controls.
+
+- [ ] T210 CRITICAL Route all four wizard labels in `src/routes/clubs.new.tsx` through `t()` and define the keys in **both** dictionaries (`i18n.tsx` and `i18n-domain-resources.ts`), inserting non-en values **after** the `...en` spread. **Negative control:** render `/clubs/new` with locale `ar` and assert none of "Back", "Continue", "Found Club", "Step" appears (`FR: one connected sports identity`) (missing)
+- [ ] T211 HIGH Extend the i18n gate to catch hardcoded UI strings passed as props, not only missing `t()` keys. The existing gate could never have found this, because no key was missing — no key was used at all. **Negative control:** add a hardcoded English label to any route and require the gate to fail (`plan: i18n coverage`) (missing)
+- [ ] T212 HIGH Sweep every other component that receives a `labels` or `copy` prop object for the same pattern. **Negative control:** report the count of such prop objects found before fixing any (`FR: localisation`) (missing)
+
+### Findings A and B are real and are owner-blocked, not agent-blocked
+
+`/clubs` redirects to `/login?redirect=%2Fclubs`, so no public club directory is measurable. The one probed club id returned `Club not found`. Both were measured with exact bounding rects at six viewport/locale combinations, and the file is careful to say the second is *"evidence of the published response for that candidate, not proof that every club ID is absent"* — which is the correct epistemic hedge and the reason this round is credible.
+
+- [ ] T213 HIGH Decide on the server, before the first byte, whether `/clubs` is public. It currently renders then redirects, which is the same shape as the `/sessions` defect and the historical AdSense problem: a crawler sees content a person never reaches (`plan: auth decisions belong in the loader`) (contradicts)
+- [ ] T214 MEDIUM Provide a disposable published club fixture so the public detail journey can be measured at all. Until one exists, this journey is permanently INCONCLUSIVE and no lane can close it (`SC: public club detail`) (missing)
+
+### Process finding — the verification lane silently changed models
+
+Agent 3's report carried two disclosures: `muse-spark-1.3-contributor-free` unavailable (rate limit) → `deepseek-v4-pro-0813` via nvidia → unavailable (timeout) → `nemotron-3.5-lightning:free` via openrouter.
+
+**The lane whose whole job is to be trusted ran on two fallback third-party models mid-round.** It disclosed this, which is to its credit and is why it is recorded rather than discovered. But a verification verdict is only as good as the thing producing it, and a rate-limited free tier is not a stable basis for one.
+
+- [ ] T215 HIGH Record the model and provider actually used in every evidence artifact's header alongside the SHA. An INCONCLUSIVE verdict from a fallback model and one from the intended model are different claims (`Constitution IV: verify with live evidence`) (missing)
+
+### Not a finding: the unresolvable identifier
+
+Agent 3 could not resolve `20260904_105301_254d71` to any commit, file, or run, said so plainly, and asked what kind of identifier it was rather than inventing a match. Confirmed: `grep -rl` across the repository returns nothing. **Refusing to resolve an identifier that does not exist is correct behaviour** and is recorded here so it is not mistaken for a gap.
