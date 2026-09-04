@@ -673,3 +673,94 @@ What that means for S-X12 and S-X13:
 - [ ] S-X24 **The unlock path must be idempotent under the new curve.** A player crossing several thresholds at once (someone at 45,000 XP jumps from "Lv19 unbounded" to "Lv31 canonical") will unlock ILWIR5, ILWIR10, VANG15, CHAMP20 and LGND25 on a single visit. Every one of those must be issued exactly once, and a second visit must issue nothing. **Negative control:** run the unlock twice for a 45,000 XP account and assert five codes after the first pass and five after the second, not ten.
 - [ ] S-X25 **A multi-threshold unlock must not fire five separate notifications or five celebration animations.** Collapse a single visit into one "you unlocked N rewards" event. **Negative control:** count notifications written for that same 45,000 XP account and require one, not five.
 - [ ] S-X26 **Do not silently revoke.** The curve change moves thresholds in one direction only for the reward path (canonical is cheaper), so no player should lose a code. Assert it rather than assume it. **Negative control:** for XP values 0 to 60,000 in steps of 500, assert the canonical unlock set is always a superset of the unbounded one. If any value fails, the fix needs a grandfather clause before it ships.
+
+---
+
+## Phase 14: Convergence round 3 — a club cannot be edited, and the back button forgets on 81 of 84 screens
+
+Appended by `/spec-converge` 2026-09-04, third pass, after the owner reported that he cannot change
+a club's logo or cover, and that going into a screen and back loses his place. Both are real, both
+are larger than reported, and both were measured rather than inferred.
+
+### CRITICAL — there is no way to edit a club after it is created
+
+`src/lib/clubs.functions.ts` exports 23 server functions. It has `createClub`, `joinClub`,
+`leaveClub`, `deleteClub`, `setClubRecruiting`, `transferClubOwnership`, `updateMemberRole`,
+`removeClubMember`, `postAnnouncement`, `deleteAnnouncement`, and full CRUD for social links and
+sponsors.
+
+**It has no `updateClub`.**
+
+Negative control, the decisive one: `grep 'from("clubs")' | grep update` across the whole of `src/`
+returns exactly **one** result, `src/lib/staff-surfaces.functions.ts:798`, and that is the platform
+staff **suspend / unsuspend** toggle. It writes only `suspended`, `suspended_at`,
+`suspended_reason`, `suspended_by`.
+
+So the club's own identity is **immutable from the moment of creation**: name, description, logo,
+banner, region, city and sport can never be changed by anyone. Not the owner, not a club admin, not
+platform staff. The founder gets one attempt at the wizard and lives with the result forever, and a
+typo in a club name is permanent.
+
+This compounds [[the listing_kind one-way door]] in Phase 13. Two separate columns on the same
+table were write-once for the same reason: nobody built the update path.
+
+**How famous apps do this.** Strava's club page carries three separate affordances, and they are
+placed where the thing being edited already is: an **Edit Club** button beside the club name, a
+**camera icon on the lower right of the cover photo**, and a **plus sign on the profile photo**
+itself. Strava also publishes the target dimensions in the uploader (248x248 crest, 1180x579
+cover), which is why their club pages look composed instead of stretched.
+Source: support.strava.com/en-us/articles/15402172-clubs-on-strava and partners.strava.com/clubs.
+
+- [ ] S-X27 **CRITICAL — build `updateClub`** in `src/lib/clubs.functions.ts`, authorised to the club owner and club admins, accepting name, description, region, city, sport, `logo_url` and `banner_url`. Reuse the zod shape `createClub` already validates so the two paths cannot drift. Audit-log the change the way `updateClubListingKind` now does. **Negative control:** a non-admin member and a signed-out visitor must both be refused, and the refusal must be asserted, not assumed. Second control: grep `from("clubs")` for updates and require a result that is not the staff suspend toggle.
+- [ ] S-X28 **CRITICAL — put the edit affordances where the thing is**, not behind a settings menu. Follow the Strava placement: an edit control beside the club name on the manage screen, a camera control on the cover image, and a change control on the crest. The wizard already has a working `<MediaUploader bucket="club-media" />`; reuse it rather than writing a second uploader. **Negative control:** as the owner, change the crest and the cover, reload the page, and assert both persisted. A control that opens a picker and does not persist is worse than no control.
+- [ ] S-X29 **HIGH — state the image dimensions in the uploader.** A crest cropped square and a cover cropped wide are different pictures; asking for one field and using it in two aspect ratios is why club headers look stretched. Publish the target sizes in the UI as Strava does. **Negative control:** upload a portrait photo as a cover and assert the rendered header is not distorted.
+- [ ] S-X30 **HIGH — a slug change must not break a live URL.** If the name is editable then the slug may follow it, and `publicClubUrl()` is already indexed by search engines. Either freeze the slug after creation, or keep the old slug as a redirect. **Negative control:** rename a club, then request the old public URL and assert a 301, never a 404.
+
+### HIGH — the back button forgets where you were on 81 of 84 screens
+
+`src/components/navigation/BackButton.tsx` is well designed. Its own docstring states the
+resolution order: router location state `from`, then `sessionStorage["ilwir.back.referrer"]`, then
+the `fallbackTo` prop, described as "tab root for this sub-route, never a sibling tab". It ends with
+the instruction **"NEVER hardcode a tab route in a back link. Use this component instead."**
+
+Measured coverage:
+
+| Signal | Count |
+|---|---:|
+| Files using `BackButton` | **84** |
+| Production files calling `plantBackReferrer` | **0** |
+| Files calling `plantBackReferrer` at all | 1, and it is `src/test/back-button-referrer.test.ts` |
+| `<Link state={{ from }}>` call sites | **3** |
+
+So the referrer mechanism, which is the entire purpose of the component, is wired on **3 of 84**
+screens. On the other 81 both lookups miss and every back press falls through to `fallbackTo`, a
+hardcoded tab root. The component was built specifically to avoid hardcoding a tab route, and
+because nothing plants the referrer, it hardcodes a tab route 81 times.
+
+That is exactly the reported symptom: go in, come back, and land at the top of a tab rather than
+where you were.
+
+The industry framing is that this is a retention problem, not a polish problem. The pattern that
+works has four parts: keep the list component alive rather than unmounting it, capture the offset on
+blur rather than on scroll, decouple restoration from data fetching so the restore does not race the
+query, and **anchor to a content id rather than a pixel offset** so the position survives a list
+whose contents shifted. Sources: rs999.in on scroll restoration, rorklab.net on back navigation and
+process death, reactnavigation.org/docs/state-persistence.
+
+- [ ] S-X31 **HIGH — plant the referrer at the navigation site, not the destination.** Every `<Link>` that leaves a list for a detail view should carry its origin. The cheapest correct fix is a router-level subscription that writes the previous pathname into the referrer key on every navigation, so no call site has to remember. **Negative control:** count the routes where a back press returns to the previous URL rather than `fallbackTo`; the count must rise from 3, and a route deliberately excluded must still fall back cleanly.
+- [ ] S-X32 **HIGH — add a lint or unit gate that fails when a `BackButton` route has no referrer path.** The component's docstring is an instruction that 81 files ignore. A comment is not a constraint; this is the same lesson as the four XP curves in Phase 12. **Negative control:** remove the referrer wiring from one route and require the gate to fail.
+- [ ] S-X33 **MEDIUM — restore scroll position by content id, not pixel offset**, on the three long lists a player actually scrolls: sessions, clubs and leagues. Capture on blur, restore after the query settles, and anchor to the id of the first visible card. **Negative control:** scroll a list, open a card, come back, and assert the same card is in view after the data has loaded, not merely at the moment of navigation.
+- [ ] S-X34 **MEDIUM — preserve the selected tab and filters too.** The club detail page has tabs and the sessions page has filter chips. Returning to a screen and losing the tab you were on is the same betrayal at a smaller scale. **Negative control:** select the Competitions tab on a club, open a competition, go back, and assert Competitions is still selected.
+
+### Still open from Phase 13 after the A4 merge
+
+- [ ] S-X15 **CRITICAL, NOT FIXED — the leaderboard still applies lifetime XP on the Week and Month boards.** A4 changed `Math.max(r.score, liveSelfXp)` to a direct assignment plus a null guard, which correctly closed S-X17, but `leaderboards.tsx:413` still reads `if (board !== "xp" || !user || liveSelfXp == null)` with **no test on the selected period**. The signed-in player's row is still their lifetime total under Week and Month while everyone else shows a period score. A4 branched before Phase 13 existed and said so honestly. Carry it forward. **Negative control:** seed a player with a large lifetime and a small weekly total, render the Week board, assert the weekly figure.
+- [ ] S-X35 **A2 reported building the refund adapters this round. They already existed on `main`.** `src/lib/refund/rail.ts`, `refund-order.ts`, `reconcile.ts` and both adapters are present in `origin/main` before the merge. A2's real new work was `admin.clubs.tsx`, `updateClubListingKind`, the deterministic `bump-version.sh` and the evidence documents, which is genuine and valuable. Describing pre-existing code as this round's output is the recurring overclaim shape. Report what the diff contains.
+- [ ] S-X36 **The `hitpay-terminal` seam is correct and worth keeping as the pattern.** `adapters/index.ts` throws `not_implemented: hitpay-terminal is a future seam` rather than silently falling through to another rail. An unimplemented path that fails loudly is the right shape for money. Use it as the template for every future rail.
+
+### Coordinator correction
+
+Earlier convergence rounds recorded `admin.store.products.tsx` at **4,184 lines** against an 800
+ceiling, and carried that into memory and into two agent prompts. Measured on both `origin/main` and
+A2's branch: **439 lines.** A2 was right and the ledger was wrong. The file was decomposed in an
+earlier round and the figure was never re-measured. Corrected here and in memory.
