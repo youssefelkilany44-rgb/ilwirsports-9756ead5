@@ -17,6 +17,7 @@ import {
 import { getStoreInventorySummary } from "@/lib/store-inventory-summary.functions";
 import { ShoppingBag, LayoutGrid, Home, History, Eye, Rocket, Undo2, CircleDot, X, ScrollText, LineChart, CalendarClock, Zap, Settings, Brain } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
 
@@ -212,6 +213,10 @@ function StagingBar() {
       setShowDeploy(false);
       setLabel("");
       setNotes("");
+      toast.success("Catalog deployed live successfully");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Deploy failed");
     },
   });
 
@@ -221,6 +226,10 @@ function StagingBar() {
       qc.invalidateQueries({ queryKey: ["staging-state"] });
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       setRollbackTarget(null);
+      toast.success("Version rolled back successfully");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Rollback failed");
     },
   });
 
@@ -237,6 +246,10 @@ function StagingBar() {
       qc.invalidateQueries({ queryKey: ["store-schedule"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
       qc.invalidateQueries({ queryKey: ["admin-products"] });
+      toast.success("Scheduled release published");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Publishing scheduled release failed");
     },
   });
 

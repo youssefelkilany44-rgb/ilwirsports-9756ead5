@@ -9,6 +9,7 @@ import {
 } from "@/lib/store-admin.functions";
 import { Plus, Trash2, X, Image as ImageIcon, LayoutGrid, Award, Timer, ListOrdered, FileText, ArrowUp, ArrowDown } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/store/homepage")({ component: HomepagePage });
 
@@ -51,15 +52,31 @@ function HomepagePage() {
       qc.invalidateQueries({ queryKey: ["admin-homepage"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
       setEditing(null);
+      toast.success("Homepage section saved successfully");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to save homepage section");
     },
   });
   const remove = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-homepage"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-homepage"] });
+      toast.success("Homepage section removed");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to remove homepage section");
+    },
   });
   const move = useMutation({
     mutationFn: (v: any) => upsert({ data: v }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-homepage"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-homepage"] });
+      toast.success("Order updated");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to reorder homepage section");
+    },
   });
 
   const sections = data ?? [];

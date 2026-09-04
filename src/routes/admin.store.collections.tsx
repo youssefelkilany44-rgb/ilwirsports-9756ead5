@@ -6,6 +6,7 @@ import { listCollections, upsertCollection, deleteCollection } from "@/lib/store
 import { getStoreAssetUploadUrl } from "@/lib/admin.functions";
 import { Plus, Trash2, X, LayoutGrid } from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/store/collections")({ component: CollectionsPage });
 
@@ -34,11 +35,21 @@ function CollectionsPage() {
       qc.invalidateQueries({ queryKey: ["admin-collections"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
       setEditing(null);
+      toast.success("Collection saved successfully");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to save collection");
     },
   });
   const remove = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-collections"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-collections"] });
+      toast.success("Collection removed");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to remove collection");
+    },
   });
 
   return (

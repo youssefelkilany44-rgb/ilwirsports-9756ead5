@@ -13,6 +13,7 @@ import { useState } from "react";
 import { batchGenerateArticleClusters } from "@/lib/admin-article-batch.functions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/article-clusters")({
   component: ArticleClustersPage,
@@ -24,6 +25,12 @@ function ArticleClustersPage() {
   const [maxPerSport, setMaxPerSport] = useState(15);
   const mutation = useMutation({
     mutationFn: (dry: boolean) => run({ data: { max_per_sport: maxPerSport, dry_run: dry } }),
+    onSuccess: (data, dry) => {
+      toast.success(dry ? "Dry run completed" : "Article generation completed");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Batch generation failed");
+    },
   });
 
   const report = mutation.data;

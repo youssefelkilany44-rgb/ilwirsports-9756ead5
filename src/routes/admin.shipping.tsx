@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Truck, Trash2, Plus } from "lucide-react";
 import { listShippingRates, upsertShippingRate, deleteShippingRate } from "@/lib/admin.functions";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/shipping")({ component: ShippingPage });
 
@@ -44,11 +45,21 @@ function ShippingPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-shipping"] });
       setDraft({ region: "MY", rate_cents: 0, free_above_cents: null, currency: "MYR", label: "" });
+      toast.success("Shipping rate saved successfully");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to save shipping rate");
     },
   });
   const remove = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-shipping"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-shipping"] });
+      toast.success("Shipping rate deleted");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to delete shipping rate");
+    },
   });
 
   return (

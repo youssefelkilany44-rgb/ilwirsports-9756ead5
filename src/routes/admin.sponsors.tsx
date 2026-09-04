@@ -202,7 +202,13 @@ function SponsorsPage() {
 
   const remove = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-sponsors"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-sponsors"] });
+      toast.success("Sponsor removed");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to remove sponsor");
+    },
   });
 
   async function uploadAsset(kind: UploadKind, rawFile: File) {

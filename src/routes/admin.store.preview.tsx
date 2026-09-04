@@ -18,6 +18,7 @@ import {
   Smartphone,
   Monitor,
 } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/store/preview")({ component: PreviewShell });
 
@@ -44,10 +45,14 @@ function PreviewShell() {
 
   const pinMut = useMutation({
     mutationFn: (version_id: string | null) => setPref({ data: { version_id } }),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ["preview-version-pref"] });
       qc.invalidateQueries({ queryKey: ["preview-storefront"] });
       qc.invalidateQueries({ queryKey: ["preview-product"] });
+      toast.success(vars ? "Preview version pinned" : "Preview reset to live");
+    },
+    onError: (e: any) => {
+      toast.error(e?.message ?? "Failed to update pinned preview");
     },
   });
 
