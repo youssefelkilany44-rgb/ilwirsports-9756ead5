@@ -1,5 +1,5 @@
 export interface AuthBootLike {
-  getState: () => { user: any | null };
+  getState: () => { user: unknown };
   hasOptimisticUser: () => boolean;
   ready: () => Promise<void>;
 }
@@ -47,6 +47,7 @@ export async function evaluateTabsAuthGuard({
   await authBoot.ready();
   const resolvedUser = authBoot.getState().user;
   if (resolvedUser) return { allow: true };
+  if (authBoot.hasOptimisticUser()) return { allow: true };
 
   return {
     allow: false,

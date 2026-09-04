@@ -279,6 +279,7 @@ import { Route as FlexmatchLeagueIdMatchIdRouteImport } from './routes/flexmatch
 import { Route as DeepWalkthroughIdRouteImport } from './routes/deep.walkthrough.$id'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as ClubsClubIdManageRouteImport } from './routes/clubs_.$clubId.manage'
+import { Route as ClubsClubIdChatRouteImport } from './routes/clubs.$clubId.chat'
 import { Route as ApiPublicSwErrorRouteImport } from './routes/api.public.sw-error'
 import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
 import { Route as ApiPublicSeoDispatchRouteImport } from './routes/api/public/seo-dispatch'
@@ -1778,6 +1779,11 @@ const ClubsClubIdManageRoute = ClubsClubIdManageRouteImport.update({
   path: '/clubs/$clubId/manage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClubsClubIdChatRoute = ClubsClubIdChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => ClubsClubIdRoute,
+} as any)
 const ApiPublicSwErrorRoute = ApiPublicSwErrorRouteImport.update({
   id: '/api/public/sw-error',
   path: '/api/public/sw-error',
@@ -2563,7 +2569,7 @@ export interface FileRoutesByFullPath {
   '/checkout/guest': typeof CheckoutGuestRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/club/$clubId': typeof ClubClubIdRoute
-  '/clubs/$clubId': typeof ClubsClubIdRoute
+  '/clubs/$clubId': typeof ClubsClubIdRouteWithChildren
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
@@ -2674,6 +2680,7 @@ export interface FileRoutesByFullPath {
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
+  '/clubs/$clubId/chat': typeof ClubsClubIdChatRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
@@ -2941,7 +2948,7 @@ export interface FileRoutesByTo {
   '/checkout/guest': typeof CheckoutGuestRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/club/$clubId': typeof ClubClubIdRoute
-  '/clubs/$clubId': typeof ClubsClubIdRoute
+  '/clubs/$clubId': typeof ClubsClubIdRouteWithChildren
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
@@ -3051,6 +3058,7 @@ export interface FileRoutesByTo {
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
+  '/clubs/$clubId/chat': typeof ClubsClubIdChatRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs/$clubId/room': typeof ClubsClubIdRoomRoute
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
@@ -3323,7 +3331,7 @@ export interface FileRoutesById {
   '/checkout/guest': typeof CheckoutGuestRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/club/$clubId': typeof ClubClubIdRoute
-  '/clubs/$clubId': typeof ClubsClubIdRoute
+  '/clubs/$clubId': typeof ClubsClubIdRouteWithChildren
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
@@ -3435,6 +3443,7 @@ export interface FileRoutesById {
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
+  '/clubs/$clubId/chat': typeof ClubsClubIdChatRoute
   '/clubs_/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
@@ -3818,6 +3827,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
     | '/api/public/sw-error'
+    | '/clubs/$clubId/chat'
     | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
     | '/deep/walkthrough/$id'
@@ -4195,6 +4205,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
     | '/api/public/sw-error'
+    | '/clubs/$clubId/chat'
     | '/clubs/$clubId/manage'
     | '/clubs/$clubId/room'
     | '/deep/walkthrough/$id'
@@ -4578,6 +4589,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
     | '/api/public/sw-error'
+    | '/clubs/$clubId/chat'
     | '/clubs_/$clubId/manage'
     | '/clubs_/$clubId/room'
     | '/deep/walkthrough/$id'
@@ -4762,7 +4774,7 @@ export interface RootRouteChildren {
   BlogSunwayPickleballSceneRoute: typeof BlogSunwayPickleballSceneRoute
   BlogWomenSportsMalaysiaRoute: typeof BlogWomenSportsMalaysiaRoute
   ClubClubIdRoute: typeof ClubClubIdRoute
-  ClubsClubIdRoute: typeof ClubsClubIdRoute
+  ClubsClubIdRoute: typeof ClubsClubIdRouteWithChildren
   ClubsNewRoute: typeof ClubsNewRoute
   CountryCodeRoute: typeof CountryCodeRoute
   DebugDropoutsRoute: typeof DebugDropoutsRoute
@@ -6766,6 +6778,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClubsClubIdManageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/clubs/$clubId/chat': {
+      id: '/clubs/$clubId/chat'
+      path: '/chat'
+      fullPath: '/clubs/$clubId/chat'
+      preLoaderRoute: typeof ClubsClubIdChatRouteImport
+      parentRoute: typeof ClubsClubIdRoute
+    }
     '/api/public/sw-error': {
       id: '/api/public/sw-error'
       path: '/api/public/sw-error'
@@ -8130,6 +8149,18 @@ const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
   SettingsRouteChildren,
 )
 
+interface ClubsClubIdRouteChildren {
+  ClubsClubIdChatRoute: typeof ClubsClubIdChatRoute
+}
+
+const ClubsClubIdRouteChildren: ClubsClubIdRouteChildren = {
+  ClubsClubIdChatRoute: ClubsClubIdChatRoute,
+}
+
+const ClubsClubIdRouteWithChildren = ClubsClubIdRoute._addFileChildren(
+  ClubsClubIdRouteChildren,
+)
+
 interface LeaguesLeagueIdRouteChildren {
   LeaguesLeagueIdConsoleRoute: typeof LeaguesLeagueIdConsoleRoute
   LeaguesLeagueIdRegisterSeasonIdRoute: typeof LeaguesLeagueIdRegisterSeasonIdRoute
@@ -8287,7 +8318,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogSunwayPickleballSceneRoute: BlogSunwayPickleballSceneRoute,
   BlogWomenSportsMalaysiaRoute: BlogWomenSportsMalaysiaRoute,
   ClubClubIdRoute: ClubClubIdRoute,
-  ClubsClubIdRoute: ClubsClubIdRoute,
+  ClubsClubIdRoute: ClubsClubIdRouteWithChildren,
   ClubsNewRoute: ClubsNewRoute,
   CountryCodeRoute: CountryCodeRoute,
   DebugDropoutsRoute: DebugDropoutsRoute,
@@ -8408,13 +8439,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

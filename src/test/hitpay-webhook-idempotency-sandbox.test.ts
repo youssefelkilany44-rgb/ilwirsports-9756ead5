@@ -37,7 +37,7 @@ const PG_PASSWORD = "hitpay_test_pw_23505";
 
 const DOCKER_OK: boolean = (() => {
   try {
-    execFileSync("docker", ["info"], { stdio: "pipe" });
+    execFileSync("docker", ["info"], { stdio: "pipe", timeout: 5000 });
     return true;
   } catch {
     return false;
