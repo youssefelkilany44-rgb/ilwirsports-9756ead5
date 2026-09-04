@@ -35,5 +35,13 @@ export function levelFromXp(xp: number) {
   return { level, xpIntoLevel: safe - acc, xpForNext: need };
 }
 
+/** Total XP required to enter `targetLevel`; level 1 starts at zero XP. */
+export function xpRequiredForLevel(targetLevel: number): number {
+  const target = Math.max(1, Math.floor(targetLevel));
+  let total = 0;
+  for (let level = 1; level < target; level += 1) total += costForLevel(level);
+  return total;
+}
+
 // Exported for tests/tools only — product code must use levelFromXp().
 export const __xpInternals = { costForLevel };

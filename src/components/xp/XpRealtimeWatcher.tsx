@@ -111,7 +111,7 @@ type RevealItem =
 export function XpRealtimeWatcher() {
   const { user, session } = useAuth();
   const userId = user?.id ?? null;
-  const totalXp = useMyTotalXp();
+  const { totalXp } = useMyTotalXp();
   const seenIdsRef = useRef<Set<string>>(new Set());
   const seenBadgesRef = useRef<Set<string>>(new Set());
   const queueRef = useRef<RevealItem[]>([]);
@@ -271,7 +271,7 @@ export function XpRealtimeWatcher() {
 
   // ---- One-shot level-up celebration ----
   useEffect(() => {
-    if (!userId || typeof window === "undefined") return;
+    if (!userId || totalXp == null || typeof window === "undefined") return;
     const lvl = levelFromXp(totalXp);
     const currentLevel = lvl.level;
     let lastSeen = 0;

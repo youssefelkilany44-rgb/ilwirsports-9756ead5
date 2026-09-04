@@ -84,7 +84,7 @@ function haversineMeters(aLat: number, aLng: number, bLat: number, bLng: number)
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-type OverpassElement = {
+export type OverpassElement = {
   type: "node" | "way" | "relation";
   id: number;
   lat?: number;
@@ -316,6 +316,36 @@ export type NearbyMosquesResult = {
   overpass_latency_ms: number | null;
 };
 
+/**
+ * Convert raw Overpass elements into map markers without inventing identity.
+ * OSM elements without a name are deliberately omitted: a generic label such
+ * as "Mosque" would present an unnamed place as verified mosque data.
+ */
+export function normaliseNearbyMosques(
+  elements: OverpassElement[],
+  lat: number,
+  lng: number,
+  limit: number,
+): NearbyMosque[] {
+  const mosques: NearbyMosque[] = [];
+  for (const el of elements) {
+    const mlat = el.lat ?? el.center?.lat;
+    const mlng = el.lon ?? el.center?.lon;
+    const name = el.tags?.name?.trim();
+    if (typeof mlat !== "number" || typeof mlng !== "number" || !name) continue;
+    mosques.push({
+      name,
+      lat: mlat,
+      lng: mlng,
+      distance_m: Math.round(haversineMeters(lat, lng, mlat, mlng)),
+      osm_url: `https://www.openstreetmap.org/${el.type}/${el.id}`,
+      address: buildAddress(el.tags),
+    });
+  }
+  mosques.sort((a, b) => a.distance_m - b.distance_m);
+  return mosques.slice(0, limit);
+}
+
 const listCache = new Map<string, { at: number; ttl: number; value: NearbyMosquesResult }>();
 const listInflight = new Map<string, Promise<NearbyMosquesResult>>();
 
@@ -461,24 +491,7 @@ async function runList(
     return miss;
   }
 
-  const elements = json?.elements ?? [];
-  const mosques: NearbyMosque[] = [];
-  for (const el of elements) {
-    const mlat = el.lat ?? el.center?.lat;
-    const mlng = el.lon ?? el.center?.lon;
-    if (typeof mlat !== "number" || typeof mlng !== "number") continue;
-    const name = el.tags?.name?.trim() || "Mosque";
-    mosques.push({
-      name,
-      lat: mlat,
-      lng: mlng,
-      distance_m: Math.round(haversineMeters(lat, lng, mlat, mlng)),
-      osm_url: `https://www.openstreetmap.org/${el.type}/${el.id}`,
-      address: buildAddress(el.tags),
-    });
-  }
-  mosques.sort((a, b) => a.distance_m - b.distance_m);
-  const trimmed = mosques.slice(0, limit);
+  const trimmed = normaliseNearbyMosques(json?.elements ?? [], lat, lng, limit);
 
   const value: NearbyMosquesResult = {
     mosques: trimmed,

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { resolveShippingRegion } from "@/lib/store-shipping";
@@ -69,14 +70,7 @@ export const getDuitnowQrPublicUrl = createServerFn({ method: "GET" }).handler(a
   return { url: data.publicUrl ? `${data.publicUrl}?v=${Date.now()}` : null };
 });
 
-const REWARDS = [
-  { level: 3, code: "ILWIR5", percent: 5, label: "Rising Discount" },
-  { level: 6, code: "ILWIR10", percent: 10, label: "ILWIR+ Welcome" },
-  { level: 12, code: "VANG15", percent: 15, label: "Vanguard Drop" },
-  { level: 20, code: "CHAMP20", percent: 20, label: "Champion Tier" },
-  { level: 30, code: "LGND25", percent: 25, label: "Legend Status" },
-] as const;
-type RewardDef = (typeof REWARDS)[number];
+type RewardDef = (typeof REWARDS_CATALOG)[number];
 // Structural shape returned to callers — an XP-unlocked reward and an
 // admin-issued discount code both resolve to the same percent-off contract,
 // so the existing `reward_percent` order column + totals trigger apply either
@@ -215,7 +209,7 @@ async function resolveRewardCode(
   | { ok: false; reason: "unknown" | "expired" | "locked"; message: string; reward?: ResolvedReward }
 > {
   const code = rawCode.trim().toUpperCase();
-  const def = REWARDS.find((r) => r.code === code);
+  const def = REWARDS_CATALOG.find((r) => r.code === code);
   // Not an XP-level reward → try the admin-issued discount_codes table.
   if (!def) return resolveDiscountCode(rawCode, subtotalCents);
 

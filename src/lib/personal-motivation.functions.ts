@@ -18,6 +18,9 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { levelFromXp } from "@/lib/xp-utils";
+import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
+import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
 
 const SURFACES = [
   "profile",
@@ -38,25 +41,6 @@ type MotivationFallbackCode =
   | "SERVER_CONFIG_MISSING"
   | "SERVICE_FAILED";
 
-const REWARDS = [
-  { level: 3, percent: 5, label: "Rising Discount" },
-  { level: 6, percent: 10, label: "ILWIR+ Welcome" },
-  { level: 12, percent: 15, label: "Vanguard Drop" },
-  { level: 20, percent: 20, label: "Champion Tier" },
-  { level: 30, percent: 25, label: "Legend Status" },
-];
-
-function levelFromXp(xp: number) {
-  let level = 1,
-    need = 200,
-    acc = 0;
-  while (acc + need <= xp) {
-    acc += need;
-    level += 1;
-    need = Math.round(need * 1.25);
-  }
-  return { level, xpIntoLevel: xp - acc, xpForNext: need };
-}
 function tierFromLevel(level: number) {
   if (level >= 30) return "Legend";
   if (level >= 20) return "Champion";
@@ -121,7 +105,7 @@ async function logMotivationEvent(supabase: any, userId: string, props: Record<s
 }
 
 function fallbackLine(surface: Surface, level: number, tier: string): string {
-  const next = REWARDS.find((r) => r.level > level);
+  const next = REWARDS_CATALOG.find((r) => r.level > level);
   if (surface === "store" && next)
     return `${next.percent}% off waits ${next.level - level} levels away — keep earning.`;
   if (surface === "rewards" && next)
@@ -290,7 +274,7 @@ function safeFallback(surface: Surface, code: MotivationFallbackCode, message: s
     level: 1,
     tier: "Rookie",
     xp: 0,
-    next: REWARDS[0],
+    next: REWARDS_CATALOG[0],
   };
 }
 
@@ -349,10 +333,12 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
       // Pull user context in parallel. All queries are tolerant — missing
       // tables/rows just collapse to neutral defaults.
       const [xpRes, partsRes, profileRes, achRes, rewardsHistRes] = await Promise.all([
-        supabase
-          .from("xp_events")
-          .select("amount,reason,created_at")
-          .eq("user_id", userId)
+        excludeNonXpReasons(
+          supabase
+            .from("xp_events")
+            .select("amount,reason,created_at")
+            .eq("user_id", userId),
+        )
           .order("created_at", { ascending: false })
           // Match getIdentity/getRewards. The previous 60-event cap made
           // established players appear at a lower level on this surface.
@@ -380,7 +366,7 @@ export const getPersonalMotivation = createServerFn({ method: "POST" })
       const xp = xpRows.reduce((a, r) => a + (r.amount ?? 0), 0);
       const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
       const tier = tierFromLevel(level);
-      const next = REWARDS.find((r) => r.level > level);
+      const next = REWARDS_CATALOG.find((r) => r.level > level);
 
       // Sport tally + streak signal (distinct days in last 14d).
       const tally = new Map<string, number>();

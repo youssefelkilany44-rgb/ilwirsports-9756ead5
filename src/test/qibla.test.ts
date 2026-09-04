@@ -58,6 +58,21 @@ describe("qiblaBearingDeg", () => {
     const b = qiblaBearingDeg(3.139, 101.6869);
     expect(Number.isInteger(b * 10)).toBe(true);
   });
+
+  it("stays within one degree of published references in three cities (T046)", () => {
+    const cases = [
+      { city: "Kuala Lumpur", lat: 3.139, lng: 101.6869, reference: 292.5 },
+      { city: "Cairo", lat: 30.0444, lng: 31.2357, reference: 136.1 },
+      { city: "London", lat: 51.5074, lng: -0.1278, reference: 119.0 },
+    ];
+    const measured = cases.map((item) => ({
+      ...item,
+      bearing: qiblaBearingDeg(item.lat, item.lng),
+      deviation: Math.abs(qiblaBearingDeg(item.lat, item.lng) - item.reference),
+    }));
+    console.log("T046_QIBLA_MEASUREMENTS", JSON.stringify(measured));
+    for (const item of measured) expect(item.deviation, item.city).toBeLessThanOrEqual(1);
+  });
 });
 
 describe("compass labels", () => {

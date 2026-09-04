@@ -556,7 +556,7 @@ function ProfilePage() {
           <div className="relative mt-5 grid grid-cols-3 gap-3">
             <Ring
               label={t("profile.stats.consistency")}
-              value={id?.consistency ?? 0}
+              value={athleteStatsQ.data?.consistency ?? 0}
               suffix="%"
               tone="emerald"
               icon={Target}

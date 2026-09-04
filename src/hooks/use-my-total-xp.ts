@@ -12,6 +12,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useAuth } from "@/lib/auth";
+import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
+
+export async function readMyTotalXp(userId: string): Promise<number> {
+  const { data, error } = await excludeNonXpReasons(
+    supabase.from("xp_events").select("amount").eq("user_id", userId),
+  ).limit(50_000);
+  if (error) throw new Error(`Unable to read total XP: ${error.message}`);
+  return (data ?? []).reduce((sum, row) => sum + (row.amount ?? 0), 0);
+}
 
 export function useMyTotalXp() {
   const { user, session } = useAuth();
@@ -23,16 +32,7 @@ export function useMyTotalXp() {
     queryKey: key,
     enabled: !!userId && !!session?.access_token,
     staleTime: 30_000,
-    queryFn: async () => {
-      if (!userId) return 0;
-      const { data, error } = await supabase
-        .from("xp_events")
-        .select("amount")
-        .eq("user_id", userId)
-        .limit(50_000);
-      if (error) return 0;
-      return (data ?? []).reduce((s, r) => s + (r.amount ?? 0), 0);
-    },
+    queryFn: () => readMyTotalXp(userId!),
   });
 
   useEffect(() => {
@@ -47,5 +47,9 @@ export function useMyTotalXp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
-  return query.data ?? 0;
+  return {
+    totalXp: query.data ?? null,
+    isLoading: query.isLoading,
+    isError: query.isError,
+  };
 }

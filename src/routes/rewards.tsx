@@ -26,6 +26,7 @@ import { LockTile } from "@/components/rewards/LockTile";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
 import { BackButton } from "@/components/navigation/BackButton";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { xpRequiredForLevel } from "@/lib/xp-utils";
 
 function useNowTick(intervalMs = 30_000): [number, () => void] {
   const [now, setNow] = useState(() => Date.now());
@@ -166,7 +167,7 @@ function RewardsPage() {
 
   const pct = data ? Math.min(100, Math.round((data.xpIntoLevel / data.xpForNext) * 100)) : 0;
   const next = data?.next;
-  const xpToNextReward = next && data ? Math.max(0, estimateXpToLevel(next.level) - data.xp) : 0;
+  const xpToNextReward = next && data ? Math.max(0, xpRequiredForLevel(next.level) - data.xp) : 0;
 
   return (
     <div
@@ -511,16 +512,6 @@ function RewardRow({
       )}
     </div>
   );
-}
-
-function estimateXpToLevel(target: number): number {
-  let need = 200,
-    acc = 0;
-  for (let i = 1; i < target; i++) {
-    acc += need;
-    need = Math.round(need * 1.25);
-  }
-  return acc;
 }
 
 function HistoryList({
