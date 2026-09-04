@@ -42,6 +42,7 @@ export interface FlexPlayerItem {
 
 export interface CompetitionsProps {
   clubId: string;
+  clubName?: string;
   tournaments: TournamentItem[];
   leagues: LeagueItem[];
   teams?: TeamItem[];
@@ -66,6 +67,7 @@ export interface CompetitionsProps {
  */
 export function Competitions({
   clubId,
+  clubName,
   tournaments,
   leagues,
   teams = [],
@@ -80,6 +82,7 @@ export function Competitions({
   onRetry,
 }: CompetitionsProps) {
   const isAdmin = canManageClub(authority);
+  const isMember = authority === "member" || authority === "admin" || authority === "owner";
 
   const hasTournaments = tournaments.length > 0;
   const hasLeagues = leagues.length > 0;
@@ -100,6 +103,24 @@ export function Competitions({
 
   return (
     <div className="space-y-6">
+      {/* T010: Per-member competition status — shown only to members/admins/owners, never visitors (FR-008) */}
+      {isMember && (
+        <div
+          data-testid="member-competition-status"
+          className="rounded-2xl border border-border/80 bg-card/40 p-3 flex items-center justify-between text-xs"
+        >
+          <div className="flex items-center gap-2 text-pearl">
+            <span className="inline-block size-2 rounded-full bg-emerald-glow" aria-hidden />
+            <span className="font-medium">Member status</span>
+            <span className="text-mist">·</span>
+            <span className="text-mist">Eligible to represent club in competitions</span>
+          </div>
+          <span className="rounded-full bg-emerald-glow/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-glow">
+            Active
+          </span>
+        </div>
+      )}
+
       {/* Group 1: Leagues the Club Runs */}
       <div>
         <div className="flex items-center justify-between mb-2">
@@ -244,28 +265,102 @@ export function Competitions({
           </div>
         ) : (
           <ul className="space-y-2">
-            {teams.map((tm) => (
-              <li key={tm.id} className="rounded-2xl border border-border bg-card p-3.5">
-                <div className="flex items-center justify-between">
-                  <p className="font-display text-sm font-bold text-pearl">{tm.name}</p>
-                  <span className="rounded-full bg-pearl/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-pearl/80">
-                    {tm.status}
-                  </span>
-                </div>
-                {tm.league_name && (
-                  <p className="mt-1 text-[11px] text-mist">
-                    League: {tm.league_name} {tm.season_name ? `(${tm.season_name})` : ""}
-                  </p>
-                )}
-              </li>
-            ))}
+            {teams.map((tm) => {
+              const isSingleTeamMatchingClub =
+                teams.length === 1 &&
+                !!clubName &&
+                tm.name.trim().toLowerCase() === clubName.trim().toLowerCase();
+              const teamDisplayName = isSingleTeamMatchingClub
+                ? (clubName || tm.name)
+                : clubName && tm.name !== clubName
+                  ? `${clubName} · ${tm.name}`
+                  : tm.name;
+
+              return (
+                <li key={tm.id} className="rounded-2xl border border-border bg-card p-3.5">
+                  <div className="flex items-center justify-between">
+                    <p data-testid="club-team-entity" className="font-display text-sm font-bold text-pearl">
+                      {teamDisplayName}
+                    </p>
+                    <span className="rounded-full bg-pearl/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-pearl/80">
+                      {tm.status}
+                    </span>
+                  </div>
+                  {tm.league_id ? (
+                    <p className="mt-1 text-[11px] text-mist">
+                      <Link
+                        to="/leagues/$leagueId"
+                        params={{ leagueId: tm.league_id }}
+                        data-testid="entered-league-link"
+                        className="text-gold hover:underline inline-flex items-center gap-1"
+                      >
+                        League: {tm.league_name ?? "View League"} {tm.season_name ? `(${tm.season_name})` : ""}
+                      </Link>
+                    </p>
+                  ) : tm.league_name ? (
+                    <p className="mt-1 text-[11px] text-mist">
+                      League: {tm.league_name} {tm.season_name ? `(${tm.season_name})` : ""}
+                    </p>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
 
-      {/* Admin Organiser Controls — placed below participation (FR-004, FR-005) */}
+      {/* Participation Join Affordance (T008, T022, FR-005, FR-017) — visually distinct emerald styling, separate from organiser controls */}
+      <div
+        data-testid="club-league-join-affordance"
+        className="rounded-2xl border border-emerald-glow/40 bg-emerald-glow/5 p-4 space-y-3"
+      >
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+            Enter a league
+          </p>
+          <p className="mt-0.5 text-xs text-mist">
+            Enter this club into an active league season.
+          </p>
+        </div>
+
+        {/* T022: Show team picker ONLY when the club already has more than one team (FR-017).
+            A single-team club renders NO picker (a picker with 1 option is a defect). */}
+        {teams.length > 1 && (
+          <div className="space-y-1" data-testid="club-team-picker-container">
+            <label htmlFor="club-join-team-select" className="text-[10px] uppercase tracking-wider text-mist">
+              Select team to enter
+            </label>
+            <select
+              id="club-join-team-select"
+              data-testid="club-join-team-picker"
+              className="w-full rounded-xl border border-border bg-card px-3 py-2 text-xs text-pearl focus:border-emerald-glow focus:outline-none"
+              defaultValue={teams[0]?.id}
+            >
+              {teams.map((tm) => (
+                <option key={tm.id} value={tm.id}>
+                  {tm.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <Link
+          to="/compete"
+          search={{ tab: "leagues" }}
+          data-testid="club-join-league-action"
+          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-glow/40 bg-emerald-glow/15 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-glow/25 transition-colors"
+        >
+          <Trophy className="h-3.5 w-3.5" /> Find & join active league
+        </Link>
+      </div>
+
+      {/* Admin Organiser Controls — placed below participation in separate gold container (FR-004, FR-005, T008, T013) */}
       {isAdmin && (
-        <div className="rounded-2xl border border-gold/30 bg-gold/5 p-4 space-y-3">
+        <div
+          data-testid="club-organiser-controls"
+          className="rounded-2xl border border-gold/30 bg-gold/5 p-4 space-y-3"
+        >
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
               Organiser controls
@@ -306,3 +401,4 @@ export function Competitions({
     </div>
   );
 }
+

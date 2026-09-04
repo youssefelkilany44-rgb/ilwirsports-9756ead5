@@ -7,6 +7,7 @@ import { createRouter, useRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { createAppQueryClient } from "./lib/query-client";
 import { reportClientError } from "./lib/error-reporter";
+import { plantBackReferrer } from "./components/navigation/BackButton";
 
 function DefaultErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   // Belt-and-braces: this only renders if the root errorComponent itself fails.
@@ -92,14 +93,12 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    // Restore scroll keyed by pathname instead of history entry — so tapping
-    // a bottom-tab pill returns you to the exact scroll position you left,
-    // even though it creates a fresh history entry. Combined with the warm
-    // query cache (2-min stale / 30-min gc, no refetch-on-mount) this gives
-    // the felt experience of true tab keep-alive: instant content + your
-    // place restored, without the risk of bypassing route-tied hooks like
-    // Route.useSearch().
-    getScrollRestorationKey: (location) => location.pathname,
+    // Restore scroll keyed by full location path + search params + hash.
+    // Keying by pathname + searchStr + hash ensures tab changes (?tab=fixtures vs ?tab=overview)
+    // and filtered lists maintain independent scroll positions, while tapping a tab pill or returning
+    // to the exact URL restores the user's scroll state.
+    getScrollRestorationKey: (location) =>
+      `${location.pathname}${location.searchStr || ""}${location.hash ? `#${location.hash}` : ""}`,
     // Preload route code + data on hover/touchstart for instant transitions.
     defaultPreload: "intent",
     defaultPreloadDelay: 30,
@@ -112,6 +111,21 @@ export const getRouter = () => {
     // root errorComponent itself throws. Always reports + offers recovery.
     defaultErrorComponent: DefaultErrorComponent,
   });
+
+  // Router-level referrer tracking: automatically record in-app navigations
+  // so BackButton can resolve genuine referrer across all pages without manual planting.
+  if (typeof window !== "undefined") {
+    router.subscribe("onResolved", (event) => {
+      if (event.fromLocation && event.toLocation) {
+        const fromPath = event.fromLocation.pathname;
+        const toPath = event.toLocation.pathname;
+        if (fromPath && fromPath !== toPath) {
+          const fullFrom = `${fromPath}${event.fromLocation.searchStr || ""}${event.fromLocation.hash ? `#${event.fromLocation.hash}` : ""}`;
+          plantBackReferrer(fullFrom);
+        }
+      }
+    });
+  }
 
   return router;
 };

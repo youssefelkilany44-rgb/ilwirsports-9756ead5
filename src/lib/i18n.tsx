@@ -6446,6 +6446,9 @@ const PROFILE_ROWS: Record<string, readonly [string, string, string, string, str
   "club.chat.failed": ["Couldn't load chat", "Tidak dapat memuatkan sembang", "تعذر تحميل الدردشة", "Tidak dapat memuat obrolan", "Sohbet yüklenemedi", "چیٹ لوڈ نہیں ہو سکی", "Impossible de charger la discussion"],
   "club.chat.copy": ["Copy text", "Salin teks", "نسخ النص", "Salin teks", "Metni kopyala", "متن کاپی کریں", "Copier le texte"],
   "club.chat.copied": ["Copied to clipboard", "Disalin ke papan keratan", "تم النسخ إلى الحافظة", "Disalin ke papan klip", "Panoya kopyalandı", "کلپ بورڈ پر کاپی ہو گیا", "Copié dans le presse-papier"],
+  "club.section.club_chat": ["Club Chat", "Sembang Kelab", "دردشة النادي", "Obrolan Klub", "Kulüp Sohbeti", "کلب چیٹ", "Discussion du club"],
+  "club.chat.open": ["Open Chat", "Buka Sembang", "فتح الدردشة", "Buka Obrolan", "Sohbeti Aç", "چیٹ کھولیں", "Ouvrir la discussion"],
+  "club.chat.subtitle": ["Connect and discuss with fellow club members", "Berhubung dan berbincang dengan rakan ahli kelab", "تواصل وناقش مع زملائك أعضاء النادي", "Terhubung dan berdiskusi dengan sesama anggota klub", "Diğer kulüp üyeleriyle bağlantı kurun ve sohbet edin", "ساتھی کلب ممبران کے ساتھ جڑیں اور بات چیت کریں", "Connectez-vous et échangez avec les membres du club"],
 };
 
 const PROFILE_MESSAGES: Record<Locale, Dict> = Object.fromEntries(

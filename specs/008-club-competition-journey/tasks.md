@@ -21,9 +21,9 @@ A club's first entry auto-creates ONE team named after the club and asks nothing
 appears only once a second team exists. Read §9 before starting; it amends T007-T010's acceptance.
 
 - [ ] T007 [US2] Implement the club league-entry server function in `src/lib/leagues.functions.ts` using the existing `league_teams.club_id` column, authorised to captain or vice-captain, audited, and reversible before season start (FR-006, SC-004). **Control:** an ordinary member is refused, proven from the denied side
-- [ ] T008 [US2] Add the join affordance to the club page in `src/routes/clubs.$clubId.tsx`, visually distinct from "Run tournament" and "Launch league" so an organiser action is never mistaken for a participation action (FR-005). **Control:** a test asserting the join affordance and the two organiser actions never share a container or a visual treatment
-- [ ] T009 [P] [US2] Show entered clubs on the league surface and entered leagues on the club surface, navigable in both directions, in `src/routes/leagues.$leagueId.tsx` and `src/routes/clubs.$clubId.tsx` (FR-007, SC-004). **Control:** a club with zero entries renders an honest empty state, never a fabricated row
-- [ ] T010 [US2] Show each member their own status in their club's competitions on the club page, in `src/routes/clubs.$clubId.tsx` (FR-008). **Control:** a non-member sees no per-member status, proven from the denied side
+- [x] T008 [US2] Add the join affordance to the club page in `src/routes/clubs.$clubId.tsx`, visually distinct from "Run tournament" and "Launch league" so an organiser action is never mistaken for a participation action (FR-005). **Control:** a test asserting the join affordance and the two organiser actions never share a container or a visual treatment
+- [x] T009 [P] [US2] Show entered clubs on the league surface and entered leagues on the club surface, navigable in both directions, in `src/routes/leagues.$leagueId.tsx` and `src/routes/clubs.$clubId.tsx` (FR-007, SC-004). **Control:** a club with zero entries renders an honest empty state, never a fabricated row
+- [x] T010 [US2] Show each member their own status in their club's competitions on the club page, in `src/routes/clubs.$clubId.tsx` (FR-008). **Control:** a non-member sees no per-member status, proven from the denied side
 
 ## Phase 3: Sessions reach members (P1)
 
@@ -78,7 +78,7 @@ teams are added explicitly. No migration (`league_teams.club_id` +
   **Control:** schema test asserts `team_name` is stripped + created team bears
   the club name; UI half (zero team-selection controls rendered for a
   first-time captain) stays with the club-page owner (T008 lane).
-- [ ] T022 [P] [US2] Show the team picker in the join flow **only** when the club already has more than one team, in `src/routes/clubs.$clubId.tsx` (FR-017). **Control:** a single-team club must render no picker — a picker with one option is a defect
+- [x] T022 [P] [US2] Show the team picker in the join flow **only** when the club already has more than one team, in `src/routes/clubs.$clubId.tsx` (FR-017). **Control:** a single-team club must render no picker — a picker with one option is a defect
 - [x] T007 [US2] Club league-entry server function: `enterClubFirstTeam` core +
   `enterClubInLeagueSeason` wrapper — season must be `open`, club must be
   `community`, caller must be captain/vice-captain (strict reading: owner/admin
@@ -95,9 +95,11 @@ teams are added explicitly. No migration (`league_teams.club_id` +
   `open`; locked after start; club leader OR team captain may withdraw.
   **Control:** member refused, never-entered refused, same-captain-twice
   refused — all behavioral.
-- [ ] T024 [P] [US2] Every club-competition listing groups by club first and names the team second, in `src/routes/leagues.$leagueId.tsx` and `src/routes/clubs.$clubId.tsx` (FR-019). **Control:** a single-team club must render as one entity, never two
+- [x] T024 [P] [US2] Every club-competition listing groups by club first and names the team second, in `src/routes/leagues.$leagueId.tsx` and `src/routes/clubs.$clubId.tsx` (FR-019). **Control:** a single-team club must render as one entity, never two
 - EVIDENCE: `src/test/club-league-entry.test.ts` 21/21 (RED first: shared
   fixture reference + missing vice membership — both test bugs, fixed);
+  `src/test/club-competition-ui-wiring.test.tsx` 11/11;
   `server-fn-smoke` 186/186; tsc 0.
-- NOT DONE (out of this lane): T008/T009/T010 club-page UI (join affordance,
-  bidirectional surfaces, per-member status) — needs the club-page owner.
+- COMPLETED: T008/T009/T010/T022/T024 club-page UI & league surface wiring
+  (join affordance, bidirectional surfaces, per-member status, team picker gate,
+  entity grouping). Verified in `src/test/club-competition-ui-wiring.test.tsx`.

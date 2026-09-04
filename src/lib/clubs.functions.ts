@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { belongsInMyClubs } from "@/lib/club-directory";
+import { belongsInMyClubs, isCommunityClub } from "@/lib/club-directory";
 import { clubAuthority } from "@/lib/club-authority";
 import { sectionState, sectionReason } from "@/lib/club-sections";
 import { isMissingRelation } from "@/lib/supabase-errors";
@@ -157,6 +157,104 @@ export const createClub = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message);
     return club;
+  });
+
+/** Best-effort audit logger for club mutations. Never throws, never blocks. */
+async function auditSafe(args: {
+  actorUserId: string;
+  action: string;
+  targetTable: string;
+  targetId?: string | null;
+  before?: unknown;
+  after?: unknown;
+  metadata?: Record<string, unknown>;
+}) {
+  try {
+    const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+    await writeAdminAudit(args);
+  } catch (e) {
+    console.warn("[clubs.audit] failed", e);
+  }
+}
+
+/**
+ * S-X27..S-X30: Owner and admin club updater.
+ * Gated to owner of community club or club_members with role 'owner' | 'admin'.
+ * Slug is explicitly frozen to preserve URLs and SEO stability.
+ * Writes audit log entry with before/after snapshots.
+ */
+export const updateClub = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        clubId: z.string().uuid(),
+        name: z.string().trim().min(2).max(60).optional(),
+        sport_id: z.string().uuid().nullable().optional(),
+        description: z.string().max(1000).nullable().optional(),
+        region: z.string().max(80).nullable().optional(),
+        logo_url: z.string().url().nullable().optional(),
+        banner_url: z.string().url().nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    // Fetch existing club row
+    const { data: club, error: clubErr } = await (supabase as any)
+      .from("clubs")
+      .select("id, name, slug, owner_id, listing_kind, sport_id, description, region, logo_url, banner_url")
+      .eq("id", data.clubId)
+      .maybeSingle();
+
+    if (clubErr || !club) throw new Error("Club not found");
+
+    // Authorization: caller must be owner of a community club OR hold admin/owner role in club_members
+    const isOwner = isCommunityClub(club) && club.owner_id === userId;
+    const { data: memberRow } = await (supabase as any)
+      .from("club_members")
+      .select("role")
+      .eq("club_id", data.clubId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    const isAdmin = memberRow?.role === "owner" || memberRow?.role === "admin";
+    if (!isOwner && !isAdmin) {
+      throw new Error("Only club owners and admins can edit this club");
+    }
+
+    // Slug is frozen by design: never updated to preserve permanent deep links and SEO URLs.
+    const updates: Record<string, any> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (data.name !== undefined) updates.name = data.name;
+    if (data.sport_id !== undefined) updates.sport_id = data.sport_id;
+    if (data.description !== undefined) updates.description = data.description;
+    if (data.region !== undefined) updates.region = data.region;
+    if (data.logo_url !== undefined) updates.logo_url = data.logo_url;
+    if (data.banner_url !== undefined) updates.banner_url = data.banner_url;
+
+    const { data: updatedClub, error: updateErr } = await (supabase as any)
+      .from("clubs")
+      .update(updates)
+      .eq("id", data.clubId)
+      .select("id, name, slug, sport_id, description, region, logo_url, banner_url, updated_at")
+      .single();
+
+    if (updateErr) throw new Error(updateErr.message);
+
+    await auditSafe({
+      actorUserId: userId,
+      action: "club.update",
+      targetTable: "clubs",
+      targetId: data.clubId,
+      before: club,
+      after: updatedClub,
+      metadata: { fields: Object.keys(updates).filter((k) => k !== "updated_at") },
+    });
+
+    return updatedClub;
   });
 
 /**
@@ -550,6 +648,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
       whatsappRowsRes,
       plansRowsRes,
       teamsRes,
+      clubChatRes,
     ] = await Promise.all([
       supabase
         .from("club_members")
@@ -664,6 +763,11 @@ export const getClubDetail = createServerFn({ method: "GET" })
 
         return { data: joinedTeams, error: null };
       })(),
+      ((supabase as any)
+        .from("club_chat_channels")
+        .select("id, enabled")
+        .eq("club_id", clubUuid)
+        .maybeSingle() as Promise<{ data: { id: string; enabled: boolean } | null; error: unknown }>),
     ]);
 
     const members = membersRes.data;
@@ -691,6 +795,21 @@ export const getClubDetail = createServerFn({ method: "GET" })
       clubReadOk: true,
       membershipReadOk: !membersRes.error,
     });
+
+    const clubChatState = (() => {
+      if (clubChatRes.error) return sectionState(clubChatRes);
+      if (clubChatRes.data && (clubChatRes.data as any).enabled === false) {
+        return "unavailable" as const;
+      }
+      return "ready" as const;
+    })();
+    const clubChatReason = (() => {
+      if (clubChatRes.error) return sectionReason(clubChatRes);
+      if (clubChatRes.data && (clubChatRes.data as any).enabled === false) {
+        return "restricted" as const;
+      }
+      return null;
+    })();
 
     return {
       club: { ...(club as object), current_division: currentDivision },
@@ -730,6 +849,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
         whatsapp: sectionState(whatsappRowsRes),
         plans: sectionState(plansRowsRes),
         teams: sectionState(teamsRes),
+        club_chat: clubChatState,
       },
       sectionReasons: {
         members: sectionReason(membersRes),
@@ -742,6 +862,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
         whatsapp: sectionReason(whatsappRowsRes),
         plans: sectionReason(plansRowsRes),
         teams: sectionReason(teamsRes),
+        club_chat: clubChatReason,
       },
     };
   });
