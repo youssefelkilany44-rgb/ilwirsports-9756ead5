@@ -59,7 +59,7 @@ export function ChatMessageActions({
         aria-label="Message options"
         aria-haspopup="menu"
         aria-expanded={open}
-        className="grid h-8 w-8 min-h-[44px] min-w-[44px] place-items-center rounded-full text-mist/60 hover:text-pearl transition active:scale-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-pearl"
+        className="grid h-8 w-8 min-h-[44px] min-w-[44px] place-items-center rounded-full text-mist/80 hover:text-pearl transition active:scale-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-pearl"
         data-testid={`msg-actions-${messageId}`}
       >
         <MoreVertical className="h-3.5 w-3.5" />

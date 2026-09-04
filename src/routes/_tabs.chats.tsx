@@ -1011,7 +1011,7 @@ async function fetchChats(): Promise<ChatRow[]> {
             if (m) {
               r.preview = m.body ?? "";
               r.previewKey = undefined;
-              r.ts = formatRelative(new Date(m.created_at));
+              r.ts = formatDmTimestamp(m.created_at);
               r.sortTs = new Date(m.created_at).getTime();
             }
           }

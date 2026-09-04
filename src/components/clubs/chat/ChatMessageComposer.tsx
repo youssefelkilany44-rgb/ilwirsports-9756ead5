@@ -112,7 +112,7 @@ export function ChatMessageComposer({
                 "grid h-11 w-11 min-h-[44px] min-w-[44px] place-items-center rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow active:scale-95",
                 canSend
                   ? "bg-gradient-emerald text-onyx shadow-md hover:brightness-110"
-                  : "bg-pearl/10 text-mist/40 cursor-not-allowed"
+                  : "bg-pearl/10 text-mist/80 cursor-not-allowed"
               )}
             >
               {isSending ? (

@@ -369,10 +369,7 @@ function OrdersPage() {
                       )}
                       {canCancelOrder(o.status) && (
                         <button
-                          onClick={() =>
-                            confirm("Cancel this order? Stock hold will be released.") &&
-                            mutation.mutate({ id: o.id, status: "cancelled" })
-                          }
+                          onClick={() => cancelOrder(o)}
                           disabled={mutation.isPending}
                           className="inline-flex items-center gap-1 text-[11px] text-red-300/70 hover:text-red-200 disabled:opacity-50"
                         >

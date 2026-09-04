@@ -72,6 +72,14 @@ describe("MemberFeeDiscount — tier contract integrity", () => {
   });
 
   it("renders nothing while membership loads (no flash of wrong price)", () => {
-    expect(badge).toMatch(/if \(isLoading \|\| !feeCents\) return null/);
+    // The guard is stronger than the original two-clause version: an errored or
+    // unresolved membership read must also render nothing, because a failed read
+    // that falls back to "free" would print a price the member does not pay.
+    // Assert every clause is present rather than pinning one exact string.
+    const guard = badge.match(/if \(([^)]*)\) return null;/);
+    expect(guard).not.toBeNull();
+    for (const clause of ["isLoading", "isError", "!isResolved", "!tier", "!feeCents"]) {
+      expect(guard![1]).toContain(clause);
+    }
   });
 });

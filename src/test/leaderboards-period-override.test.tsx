@@ -42,9 +42,24 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, ...props }: { children: React.ReactNode }) => <a {...props}>{children}</a>,
 }));
 
-vi.mock("@tanstack/react-start", () => ({
-  useServerFn: (fn: unknown) => fn,
-}));
+// The merged tree pulls @/lib/user-streaks.functions into this module graph, which
+// imports the auth middleware. Mocking only useServerFn left createMiddleware and
+// createServerFn undefined, so the file failed to load at all. Both are stubbed as
+// chainable builders because call sites use .middleware(...).handler(...).
+vi.mock("@tanstack/react-start", () => {
+  const chain: any = {
+    middleware: () => chain,
+    validator: () => chain,
+    handler: (fn: unknown) => fn,
+    server: () => chain,
+    client: () => chain,
+  };
+  return {
+    useServerFn: (fn: unknown) => fn,
+    createServerFn: () => chain,
+    createMiddleware: () => chain,
+  };
+});
 
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => {

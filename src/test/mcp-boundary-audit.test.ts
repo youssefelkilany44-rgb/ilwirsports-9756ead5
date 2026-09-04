@@ -23,7 +23,14 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   });
 
   // ---------------- S-M02 & S-M02a: Read-Only Tools Invariant & RPC Guard ----------------
-  const ALLOWED_READ_RPCS = new Set(["get_my_profile_sensitive_fields"]);
+  // Each entry must be provably non-mutating: Postgres STABLE (or IMMUTABLE) functions
+  // cannot modify the database, so volatility is the evidence, not the name.
+  //   get_my_profile_sensitive_fields  - STABLE SECURITY DEFINER
+  //   get_active_membership_tier       - STABLE SECURITY DEFINER (20260614203132)
+  const ALLOWED_READ_RPCS = new Set([
+    "get_my_profile_sensitive_fields",
+    "get_active_membership_tier",
+  ]);
 
   function verifyReadOnlyTool(src: string): { ok: boolean; violations: string[] } {
     const violations: string[] = [];

@@ -78,9 +78,12 @@ describe("S-U04: zero-bounce auth on cold load", () => {
       }),
     };
 
+    // NOT /sessions: that path is deliberately public (isPublicTabPath) so guests
+    // from ads, QR codes and Googlebot land on it without an auth wall - the fix
+    // that unblocked AdSense. A negative control must use a genuinely gated tab.
     const result = await evaluateTabsAuthGuard({
-      pathname: "/sessions",
-      href: "https://ilwirsports.app/sessions",
+      pathname: "/chats",
+      href: "https://ilwirsports.app/chats",
       authBoot: mockAuthBoot,
       isClient: true,
     });

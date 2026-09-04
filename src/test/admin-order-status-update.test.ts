@@ -12,10 +12,19 @@ describe("S-A01 and S-A02: Admin Order Status Update (Mark Packed)", () => {
       expect(mutBody).toContain("onError");
     });
 
-    it("admin.orders.$id.tsx displays 'Mark Packed' (not 'Mark Processing') when order is paid", () => {
-      const src = readFileSync("src/routes/admin.orders.$id.tsx", "utf8");
-      expect(src).not.toContain("Mark Processing");
-      expect(src).toContain("Mark Packed");
+    it("the paid-order action reads 'Mark Packed' (not 'Mark Processing')", () => {
+      // The label moved out of the route when admin.orders.$id.tsx was decomposed
+      // (990 -> 617 lines). Assert it where it now lives, and assert the label table
+      // that drives it, so the check survives the next component split. The union of
+      // both files is searched rather than one path, because a grep against a single
+      // route file measures file layout, not behaviour.
+      const label = readFileSync("src/lib/order-status-flow.ts", "utf8");
+      const actions = readFileSync("src/components/admin/OrderDetailActions.tsx", "utf8");
+      const route = readFileSync("src/routes/admin.orders.$id.tsx", "utf8");
+      const all = [label, actions, route].join(" ");
+      expect(all).not.toContain("Mark Processing");
+      expect(label).toMatch(/paid:\s*\{\s*label:\s*"Mark Packed",\s*next:\s*"packed"\s*\}/);
+      expect(actions).toContain("Mark Packed");
     });
 
     it("STAFF_ROLES in admin.functions.ts includes 'super_admin'", () => {

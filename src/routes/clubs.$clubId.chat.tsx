@@ -170,7 +170,7 @@ function ClubChatPage() {
           </div>
         </div>
 
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-mist/60">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-mist/80">
           {t("club.chat.retentionNotice")}
         </span>
       </header>
@@ -227,7 +227,7 @@ function ClubChatPage() {
             data-testid="chat-disabled"
             role="status"
           >
-            <MessageCircle className="h-10 w-10 text-mist/40" />
+            <MessageCircle className="h-10 w-10 text-mist/80" />
             <h2 className="text-base font-bold text-pearl">{t("club.chat.disabled")}</h2>
             <Link
               to="/clubs/$clubId"
