@@ -9,6 +9,7 @@ export const CANONICAL_PILLAR_KEYS = [
 type ProductVariantTruth = {
   size?: string | null;
   color?: string | null;
+  stock?: number | null;
 };
 
 export type ProductCatalogTruth = {
@@ -16,6 +17,7 @@ export type ProductCatalogTruth = {
   slug?: string | null;
   description?: string | null;
   price_cents?: number | null;
+  stock?: number | null;
   video_poster_url?: string | null;
   product_images?: Array<{ url?: string | null }> | null;
   product_variants?: ProductVariantTruth[] | null;

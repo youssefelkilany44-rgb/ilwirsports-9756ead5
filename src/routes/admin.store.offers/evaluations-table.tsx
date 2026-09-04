@@ -148,8 +148,14 @@ export function EvaluationsTable() {
             ))}
             {rows.length === 0 && !loading && (
               <tr>
-                <td colSpan={8} className="p-3 text-center text-mist">
-                  No rows match the filters.
+                <td
+                  colSpan={8}
+                  className="p-6 text-center text-sm text-mist"
+                  data-testid="evaluations-empty-message"
+                >
+                  {offerId || orderId || from || to || outcome !== "any"
+                    ? "No evaluations match the active filters."
+                    : "No evaluations yet. Offers are evaluated live when customers view cart or checkout."}
                 </td>
               </tr>
             )}

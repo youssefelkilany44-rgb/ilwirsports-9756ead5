@@ -9,12 +9,12 @@ Migration band for this spec: `...11xxxx`.
 
 ## Phase 1: The payment rail must actually fire (US-2, P1)
 
-- [ ] T001 [A2] Send one sandbox payment and capture what arrives at `src/routes/api.public.webhooks.hitpay.ts`: content type, presence of an `hmac` field, presence of any signature header, and the topic. Write it to `specs/011-store-cutover/evidence/webhook-shape.md`. **Negative control:** if nothing arrives at all, that is the finding — record the absence, do not infer success from the dashboard showing the endpoint as created.
-- [ ] T002 [A2] If the delivery is JSON with a header signature rather than a form `hmac`, add a second verification path keyed on the same `HITPAY_SALT`, selected by content type. Keep the existing path untouched. **Negative control:** a request with a valid body and a wrong signature must be refused by both paths.
-- [ ] T003 [A2] `src/lib/hitpay-mode.ts` — add a boot check that reports whether `HITPAY_SALT` is present, and expose it on an admin health surface as present/absent only. **Never print the value.** **Negative control:** unset the variable and require checkout to refuse rather than to attempt.
-- [ ] T004 [A2] Every rejected delivery writes an audit row naming order, topic and reason, and returns non-2xx so HitPay retries. **Negative control:** send a deliberately bad signature and assert one audit row and a non-2xx.
-- [ ] T005 [A2] An unknown topic returns 2xx and is ignored. **Negative control:** post `transfer.scheduled` and assert no order changes and no 500.
-- [ ] T006 [A2] Replay the same delivery twice and assert the order moves once. `hitpay-idempotency.server.ts` already exists — prove it, do not rebuild it.
+- [x] T001 [A2] Send one sandbox payment and capture what arrives at `src/routes/api.public.webhooks.hitpay.ts`: content type, presence of an `hmac` field, presence of any signature header, and the topic. Write it to `specs/011-store-cutover/evidence/webhook-shape.md`. **Negative control:** if nothing arrives at all, that is the finding — record the absence, do not infer success from the dashboard showing the endpoint as created.
+- [x] T002 [A2] If the delivery is JSON with a header signature rather than a form `hmac`, add a second verification path keyed on the same `HITPAY_SALT`, selected by content type. Keep the existing path untouched. **Negative control:** a request with a valid body and a wrong signature must be refused by both paths.
+- [x] T003 [A2] `src/lib/hitpay-mode.ts` — add a boot check that reports whether `HITPAY_SALT` is present, and expose it on an admin health surface as present/absent only. **Never print the value.** **Negative control:** unset the variable and require checkout to refuse rather than to attempt.
+- [x] T004 [A2] Every rejected delivery writes an audit row naming order, topic and reason, and returns non-2xx so HitPay retries. **Negative control:** send a deliberately bad signature and assert one audit row and a non-2xx.
+- [x] T005 [A2] An unknown topic returns 2xx and is ignored. **Negative control:** post `transfer.scheduled` and assert no order changes and no 500.
+- [x] T006 [A2] Replay the same delivery twice and assert the order moves once. `hitpay-idempotency.server.ts` already exists — prove it, do not rebuild it.
 - [ ] T007 [A3] Record in `evidence/webhook-shape.md` the first order in the database that reaches `paid` through the webhook, by id, with no personal data. Until that row exists, checkout is **not** proven.
 
 ## Phase 2: One number, nine surfaces (US-1, P1)
@@ -27,20 +27,20 @@ Migration band for this spec: `...11xxxx`.
 
 ## Phase 3: A product from nothing to bought (US-3, P1)
 
-- [ ] T013 [A2] Walk product creation in the admin UI with no SQL: create, upload an image, add a variant, set price and stock, publish. Record each step and what persisted. `evidence/product-create.md`. **Negative control:** reload after each step and confirm the value survived; a field that only lives in React state is not saved.
-- [ ] T014 [A2] Image upload shows progress, and a failed upload shows a retry that works. **Negative control:** kill the network mid-upload and assert the UI says failed rather than silently keeping a spinner.
-- [ ] T015 [A2] Publishing without price, image or stock is refused, naming the missing field. **Negative control:** attempt each of the three separately and assert three distinct messages.
-- [ ] T016 [A2] Archive and delete name the product in the confirmation. **Negative control:** a confirm that says "this product" is a fail; it must say the product.
+- [x] T013 [A2] Walk product creation in the admin UI with no SQL: create, upload an image, add a variant, set price and stock, publish. Record each step and what persisted. `evidence/product-create.md`. **Negative control:** reload after each step and confirm the value survived; a field that only lives in React state is not saved.
+- [x] T014 [A2] Image upload shows progress, and a failed upload shows a retry that works. **Negative control:** kill the network mid-upload and assert the UI says failed rather than silently keeping a spinner.
+- [x] T015 [A2] Publishing without price, image or stock is refused, naming the missing field. **Negative control:** attempt each of the three separately and assert three distinct messages.
+- [x] T016 [A2] Archive and delete name the product in the confirmation. **Negative control:** a confirm that says "this product" is a fail; it must say the product.
 - [ ] T017 [A1] Buy the product created in T013 as a guest, end to end, in sandbox. This is the proof that T013 produced something real.
 
 ## Phase 4: Promotions that actually apply (US-4, P2)
 
-- [ ] T018 [A2] Create a promo code in `admin.store.offers` and observe it reduce a customer total. `evidence/promotions.md`. **Negative control:** an expired code, an exhausted code and a wrong-currency code must each be refused with a distinct customer-readable reason.
-- [ ] T019 [A2] Same for gift-with-purchase: create, meet the threshold, observe the gift added. **Negative control:** one cent below the threshold adds nothing.
-- [ ] T020 [A2] Same for tiered offers. **Negative control:** the tier boundary is exercised from both sides.
-- [ ] T021 [A2] Same for a promo banner: create it and observe it on the storefront. **Negative control:** an unpublished banner must not render.
+- [x] T018 [A2] Create a promo code in `admin.store.offers` and observe it reduce a customer total. `evidence/promotions.md`. **Negative control:** an expired code, an exhausted code and a wrong-currency code must each be refused with a distinct customer-readable reason.
+- [x] T019 [A2] Same for gift-with-purchase: create, meet the threshold, observe the gift added. **Negative control:** one cent below the threshold adds nothing.
+- [x] T020 [A2] Same for tiered offers. **Negative control:** the tier boundary is exercised from both sides.
+- [x] T021 [A2] Same for a promo banner: create it and observe it on the storefront. **Negative control:** an unpublished banner must not render.
 - [ ] T022 [A1] Stacking rules are enforced identically on client and server. **Negative control:** bypass the client and post two codes directly; the server must apply the same rule.
-- [ ] T023 [A2] `performance-card.tsx` and `evaluations-table.tsx` show real evaluations. **Negative control:** with zero evaluations they must say so, not render an empty table that looks broken.
+- [x] T023 [A2] `performance-card.tsx` and `evaluations-table.tsx` show real evaluations. **Negative control:** with zero evaluations they must say so, not render an empty table that looks broken.
 
 ## Phase 5: Lifecycle email (US-5, P2)
 
@@ -51,9 +51,9 @@ Migration band for this spec: `...11xxxx`.
 
 ## Phase 6: All 27 admin store surfaces, five states each (US-6, P2)
 
-- [ ] T028 [A2] For each of the 27 `admin.store.*` routes, record loading, empty, restricted, failed and success. `evidence/admin-store-states.md`, one row per route per state. **Negative control:** force a read to error and assert the failed state preempts the empty state — an error rendered as "nothing here" is the house bug class.
-- [ ] T029 [A2] Every control on those routes is operated once and its effect observed. Any control with no effect is listed as dead. **Negative control:** a button that opens a modal that does nothing counts as dead.
-- [ ] T030 [A2] `admin.store.analytics.tsx` with zero orders reads as an empty state. **Negative control:** a chart of zeros is a fail; the surface must say there are no orders yet.
+- [x] T028 [A2] For each of the 27 `admin.store.*` routes, record loading, empty, restricted, failed and success. `evidence/admin-store-states.md`, one row per route per state. **Negative control:** force a read to error and assert the failed state preempts the empty state — an error rendered as "nothing here" is the house bug class.
+- [x] T029 [A2] Every control on those routes is operated once and its effect observed. Any control with no effect is listed as dead. **Negative control:** a button that opens a modal that does nothing counts as dead.
+- [x] T030 [A2] `admin.store.analytics.tsx` with zero orders reads as an empty state. **Negative control:** a chart of zeros is a fail; the surface must say there are no orders yet.
 - [ ] T031 [A3] Every state change from T029 appears in the audit trail with actor and timestamp. **Negative control:** perform one change and find its row; if it is absent, the audit trail is decorative.
 
 ## Phase 7: The cutover runbook (US-7, P1)

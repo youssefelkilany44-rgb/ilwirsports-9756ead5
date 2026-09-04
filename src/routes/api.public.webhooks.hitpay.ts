@@ -22,6 +22,43 @@ function verifyHmac(payload: Record<string, string>, salt: string): boolean {
   }
 }
 
+// HitPay Header HMAC: SHA256 over raw request body, key = salt (for JSON event webhooks)
+function verifyHeaderHmac(rawBody: string, headerSig: string | null | undefined, salt: string): boolean {
+  if (!headerSig) return false;
+  const cleanSig = headerSig.trim().toLowerCase();
+  const expected = createHmac("sha256", salt).update(rawBody).digest("hex").toLowerCase();
+  try {
+    return (
+      cleanSig.length === expected.length && timingSafeEqual(Buffer.from(cleanSig), Buffer.from(expected))
+    );
+  } catch {
+    return false;
+  }
+}
+
+const RECOGNIZED_STORE_TOPICS = new Set([
+  "completed",
+  "succeeded",
+  "failed",
+  "pending",
+  "payment.created",
+  "payment.succeeded",
+  "payment.failed",
+  "charge.succeeded",
+  "charge.failed",
+]);
+
+const RECOGNIZED_MEMBERSHIP_TOPICS = new Set([
+  "completed",
+  "succeeded",
+  "charged",
+  "active",
+  "failed",
+  "past_due",
+  "cancelled",
+  "canceled",
+]);
+
 async function logEvent(row: {
   event_type?: string | null;
   order_id?: string | null;
@@ -84,10 +121,18 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // intermediary proxies; reject cleanly with 400 so HitPay's retry
         // schedule handles redelivery instead of our error budget.
         const ct = request.headers.get("content-type") || "";
+        const headerSig =
+          request.headers.get("hitpay-signature") ||
+          request.headers.get("x-hitpay-signature") ||
+          request.headers.get("x-signature") ||
+          null;
+
+        let rawBody = "";
         let payload: Record<string, string> = {};
         try {
+          rawBody = await request.text();
           if (ct.includes("application/json")) {
-            const parsed = await request.json();
+            const parsed = JSON.parse(rawBody || "{}");
             if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
               throw new Error("payload_not_object");
             }
@@ -100,7 +145,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                     : String(v);
             }
           } else {
-            const form = await request.formData();
+            const form = new URLSearchParams(rawBody);
             form.forEach((v, k) => {
               payload[k] = String(v);
             });
@@ -114,22 +159,59 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           return new Response("Bad request", { status: 400 });
         }
 
+        // Dual verification path (Spec 011 T002):
+        // Path A: Form / JSON delivery with payload.hmac (sorted key concat HMAC)
+        // Path B: JSON delivery with signature header (raw body HMAC)
+        const isHeaderDelivery = Boolean(headerSig && ct.includes("application/json"));
+        const validHeader = isHeaderDelivery ? verifyHeaderHmac(rawBody, headerSig, salt) : false;
         const valid = verifyHmac(payload, salt);
+        const signatureVerified = valid || validHeader;
         const orderId = payload.reference_number || payload.reference || null;
-        const eventType = (payload.status || payload.event || "").toLowerCase() || null;
+        const eventType = (
+          payload.status ||
+          payload.event ||
+          payload.topic ||
+          request.headers.get("hitpay-topic") ||
+          ""
+        ).toLowerCase().trim() || null;
         const providerRef = payload.payment_request_id || payload.payment_id || payload.id || null;
         const recurringBillingId = payload.recurring_billing_id || payload.subscription_id || null;
 
-        if (!valid) {
+        if (!signatureVerified) {
           await logEvent({
             event_type: eventType,
             order_id: orderId,
             signature_valid: false,
             http_status: 401,
             payload,
-            error: "Invalid HMAC",
+            error: "Invalid signature",
+          });
+          await logAudit({
+            payment_id: providerRef,
+            action: "webhook_rejected",
+            reason: `Invalid signature for order ${orderId ?? "unknown"}, topic ${eventType ?? "unknown"}`,
           });
           return new Response("Invalid signature", { status: 401 });
+        }
+
+        // ---- Unknown topic gate (Spec 011 T005) ----
+        // Unknown topics return 2xx and are ignored without mutating orders or payments.
+        const isRecognized =
+          !eventType ||
+          RECOGNIZED_STORE_TOPICS.has(eventType) ||
+          RECOGNIZED_MEMBERSHIP_TOPICS.has(eventType);
+
+        if (!isRecognized) {
+          await logEvent({
+            event_type: eventType,
+            order_id: orderId,
+            payment_id: providerRef,
+            signature_valid: true,
+            http_status: 200,
+            payload,
+            error: `unknown_topic_ignored:${eventType}`,
+          });
+          return new Response("Unknown topic ignored", { status: 200 });
         }
 
         // ---- Idempotency gate (Batch 4) ----

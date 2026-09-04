@@ -5,6 +5,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getVerificationStats } from "@/lib/payments-flow.functions";
 import { evaluateVerificationAlerts } from "@/lib/payments-alerts.functions";
+import { getHitpayRailHealth } from "@/lib/payment-debug.functions";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { AlertTriangle, RefreshCw, Bell } from "lucide-react";
@@ -33,11 +34,17 @@ const SEVERITY_COLOR: Record<string, string> = {
 function PaymentsHealthPage() {
   const stats = useServerFn(getVerificationStats);
   const evalAlerts = useServerFn(evaluateVerificationAlerts);
+  const fetchRailHealth = useServerFn(getHitpayRailHealth);
   const [hours, setHours] = useState(24);
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["verify-stats", hours],
     queryFn: () => stats({ data: { hours } }),
+  });
+
+  const { data: railHealth } = useQuery({
+    queryKey: ["hitpay-rail-health"],
+    queryFn: () => fetchRailHealth({}),
   });
 
   const evalMut = useMutation({
@@ -131,6 +138,49 @@ function PaymentsHealthPage() {
         <p className="text-destructive">{(error as Error).message ?? "Failed to load stats"}</p>
       ) : (
         <>
+          {/* HitPay Rail Configuration Health (Spec 011 T003) */}
+          <section className="mb-6 rounded-2xl border border-border bg-card p-4" data-testid="hitpay-rail-health">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-mist">Payment Rail 1</p>
+                <h2 className="text-base font-bold text-pearl">HitPay Integration (Card / FPX / E-Wallet)</h2>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  railHealth?.ready
+                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                    : "bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                }`}
+              >
+                {railHealth?.ready ? "Rail Ready" : "Rail Degraded"}
+              </span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-mist">Mode</p>
+                <p className="mt-0.5 font-mono text-xs text-pearl uppercase">{railHealth?.mode ?? "sandbox"}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-mist">API Key</p>
+                <p className={`mt-0.5 text-xs font-medium ${railHealth?.hasApiKey ? "text-emerald-400" : "text-amber-400"}`}>
+                  {railHealth?.hasApiKey ? "Configured" : "Absent"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-mist">Webhook Salt</p>
+                <p className={`mt-0.5 text-xs font-medium ${railHealth?.hasSalt ? "text-emerald-400" : "text-amber-400"}`}>
+                  {railHealth?.hasSalt ? "Configured" : "Absent"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-mist">Checkout Posture</p>
+                <p className="mt-0.5 text-xs text-pearl">
+                  {railHealth?.ready ? "Accepting Payments" : "Fails Closed (Protected)"}
+                </p>
+              </div>
+            </div>
+          </section>
+
           <section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             <Metric label="OCR started" value={ocrStarted} />
             <Metric
