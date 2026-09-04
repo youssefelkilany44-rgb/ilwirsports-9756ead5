@@ -29,6 +29,35 @@ model is **half-built**, and the missing half is exactly the half a user looks f
 
 ---
 
+## Clarifications
+
+### Session 2026-09-04
+
+- Q: Should a club enter a league as a single club team, or act as a hub from which several teams may enter? → A: **Neither — the question was already closed.** §9 records the owner's 2026-09-03 decision (store as B, present as A) and `src/lib/club-league-entry.ts` implements it. The `[NEEDS CLARIFICATION]` marker in §2 was a stale leftover that survived the decision.
+
+**Verified in the repository at `19908ea4e`, not inferred.** `enterClubFirstTeam` creates one team
+from the club name with no prompt. `addClubTeam` refuses a duplicate first entry with the message
+*"This club has already entered this season — add another team instead"*. `withdrawClubTeam`
+exists. Entry is gated to captain or vice-captain by `assertClubEntryRole`, which throws for every
+other role. `readCommunityClub` refuses a directory hub, so a club misclassified by the
+`listing_kind` backfill cannot enter a competition at all — that is the mechanism behind
+[[the club journey being half-built]], and it is now repairable through the admin control merged
+at `8996258f9`.
+
+**Process note.** This is the drift the clarify gate exists to catch, running in the direction
+nobody watches: the spec said *open* while the decision was taken, written into the same file, and
+shipped in code. **An unresolved marker is not proof that a question is unresolved.** Read the rest
+of the spec and the implementation before asking a human anything.
+
+**Carried forward, not a question.** Migration `20260903010000_league_teams_club_id.sql` records
+that its own backfill set `league_teams.club_id = leagues.club_id`, equating the league organiser's
+club with the team's represented club, and states it *"cannot be cleanly reversed without guessing"*
+because no previous-state snapshot was written. Any team row whose `club_id` equals its league's
+`club_id` may be a backfill artefact rather than a real affiliation. The migration ships the
+diagnostic query; running it is an owner action.
+
+---
+
 ## 2. The core model question
 
 Today a club can **create** a league or tournament. Nothing lets a club **enter** one.
@@ -49,10 +78,13 @@ folder. The `league_teams` table already exists and already carries a `club_id` 
 for B** — only the journey is absent. This is a small build on an existing foundation, not a
 redesign.
 
-**[NEEDS CLARIFICATION: participation model]** Should a club enter a league as a single club
-team — one roster representing the club — or should the club act as a hub from which several
-teams may enter? The data supports either; the answer changes the join UI and the roster
-rules.
+**RESOLVED — see §9.** The participation model question that stood here was answered by the
+owner on 2026-09-03 and is implemented in `src/lib/club-league-entry.ts`. The answer is
+**stored as B, presented as A**: the first entry auto-creates exactly one team named after the
+club and asks nothing; `addClubTeam` opens a second and further teams only after a club has
+entered once. The binding invariant is `UNIQUE (season_id, captain_user_id)` — **one team per
+captain per season, not one per club** — and `league_teams.club_id` carries no unique
+constraint, so the schema already permits many teams per club and needed no change.
 
 ---
 
