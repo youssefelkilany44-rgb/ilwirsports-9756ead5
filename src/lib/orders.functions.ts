@@ -337,7 +337,32 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
 
     // Early-access gate — server-side enforcement of `store.earlyAccess48h`.
     // Non-members (free tier) cannot purchase products still in their member-only window.
-    const tier = await resolveActiveMembershipTier(supabase, userId);
+    const tierResult = await resolveActiveMembershipTier(supabase, userId);
+    if (!tierResult.ok) {
+      try {
+        const { error: auditErr } = await (supabaseAdmin.from("store_audit_log") as any).insert({
+          actor: userId,
+          action: "order_pricing_refused",
+          entity: "order",
+          entity_id: cart.id,
+          after: {
+            user_id: userId,
+            cart_id: cart.id,
+            reason: tierResult.reason,
+            timestamp: new Date().toISOString(),
+          },
+        });
+        if (auditErr) {
+          console.warn("[createOrderFromCart] Failed to write store_audit_log entry", auditErr.message);
+        }
+      } catch (auditCatchErr) {
+        console.warn("[createOrderFromCart] Failed to write audit log for membership refusal", auditCatchErr);
+      }
+      throw new Error(
+        `MEMBERSHIP_RESOLUTION_FAILED: Could not verify membership status (${tierResult.reason}). Order pricing refused to prevent incorrect charging.`,
+      );
+    }
+    const tier = tierResult.tier;
     const memberDiscountPct = hasPerk(tier, "store.discount10")
       ? 10
       : hasPerk(tier, "store.discount5")
@@ -510,7 +535,10 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         : null,
     }));
     const { error: oiErr } = await supabase.from("order_items").insert(rows);
-    if (oiErr) throw new Error(oiErr.message);
+    if (oiErr) {
+      await supabaseAdmin.from("orders").delete().eq("id", order.id);
+      throw new Error(oiErr.message);
+    }
 
     // Atomic stock reservation — closes the concurrent-checkout oversell race
     // (specs/store-inventory-reservation). Per-line guarded UPDATE under a row

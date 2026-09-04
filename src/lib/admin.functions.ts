@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { checkOrderTransition } from "@/lib/order-transitions";
+import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
 import { stampOrderShipment } from "@/lib/shipping-carriers";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -490,12 +491,16 @@ export const approveManualPayment = createServerFn({ method: "POST" })
       }
     }
 
-    await supabaseAdmin.rpc("create_notification", {
-      _user_id: payment.user_id,
-      _type: "payment_approved",
-      _title: "Payment approved ✅",
-      _body: `Your DuitNow payment has been verified. Your order is being prepared.`,
-      _link: `/orders`,
+    // Guarded like every other notify in this file: the rows above are
+    // written; a failed notification degrades to a log, never a 500
+    // (and guest payments carry no user to notify).
+    await notifyCustomerBestEffort(supabaseAdmin as any, {
+      userId: payment.user_id as string | null,
+      type: "payment_approved",
+      title: "Payment approved ✅",
+      body: `Your DuitNow payment has been verified. Your order is being prepared.`,
+      link: "/orders",
+      logTag: "approveManualPayment",
     });
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
@@ -544,12 +549,13 @@ export const rejectManualPayment = createServerFn({ method: "POST" })
     const rejectBody = data.reason
       ? `Your receipt was not accepted: ${data.reason}. Please re-upload.`
       : "Your receipt was not accepted. Please re-upload a clearer image.";
-    await supabaseAdmin.rpc("create_notification", {
-      _user_id: payment.user_id,
-      _type: "payment_rejected",
-      _title: "Payment needs another look",
-      _body: rejectBody,
-      _link: `/orders`,
+    await notifyCustomerBestEffort(supabaseAdmin as any, {
+      userId: payment.user_id as string | null,
+      type: "payment_rejected",
+      title: "Payment needs another look",
+      body: rejectBody,
+      link: "/orders",
+      logTag: "rejectManualPayment",
     });
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
@@ -1808,6 +1814,29 @@ export const listOrders = createServerFn({ method: "GET" })
         };
       }
     }
+
+    // Attach refund drift status (S-R14, FR-048)
+    const orderIds = list.map((o) => o.id).filter(Boolean);
+    if (orderIds.length) {
+      try {
+        const { reconcileRefundState } = await import("@/lib/refund/reconcile");
+        const driftResult = await reconcileRefundState(supabaseAdmin as any, orderIds);
+        const driftMap = new Map(driftResult.drifts.map((d) => [d.orderId, d]));
+        for (const o of list) {
+          const drift = driftMap.get(o.id);
+          if (drift) {
+            o.has_refund_drift = true;
+            o.refund_drift_type = drift.driftType;
+            o.refund_drift_message = drift.message;
+          } else {
+            o.has_refund_drift = false;
+          }
+        }
+      } catch (e) {
+        // Best-effort drift lookup, never fail listOrders
+      }
+    }
+
     return attachCustomerTier(list, profileMap);
   });
 
@@ -1871,91 +1900,19 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
       });
     }
     if (order) {
-      // Audit trail — every transition with actor + timestamp.
-      await supabaseAdmin.from("store_audit_log").insert({
-        actor: userId,
-        action: "order_status_change",
-        entity: "order",
-        entity_id: data.id,
-        before: {
-          status: (prev as any)?.status ?? null,
-          tracking_number: (prev as any)?.tracking_number ?? null,
-        },
-        after: {
-          status: order.status,
-          tracking_number: (order as any).tracking_number ?? null,
-          at: new Date().toISOString(),
-        },
-      } as any);
-
-      // Extra support-thread line when a tracking number ships out.
-      // Guest orders (user_id NULL) skip in-app notifications — they get emails.
-      if (order.user_id) {
-        if (data.status === "shipped" && update.tracking_number) {
-          try {
-            await supabaseAdmin.rpc("post_order_support_message", {
-              _user_id: order.user_id,
-              _order_id: data.id,
-              _body: `tracking number ${update.tracking_number}`,
-            });
-          } catch (rpcErr) {
-            console.error("Non-fatal: post_order_support_message failed", rpcErr);
-          }
-        }
-
-        try {
-          await supabaseAdmin.rpc("create_notification", {
-            _user_id: order.user_id,
-            _type: "order_update",
-            _title: `Order ${data.status}`,
-            _body:
-              data.status === "shipped" && update.tracking_number
-                ? `Your order has shipped. Tracking: ${update.tracking_number}`
-                : `Your order status was updated to ${data.status}.`,
-            _link: "/orders",
-          });
-        } catch (rpcErr) {
-          console.error("Non-fatal: create_notification failed", rpcErr);
-        }
-      }
-      try {
-        if (order.user_id) {
-          const { notifyUsers } = await import("@/lib/notify.server");
-          const titleByStatus: Record<string, string> = {
-            paid: "Payment received ✅",
-            packed: "📦 Your order is packed",
-            shipped: "🚚 Your order has shipped",
-            delivered: "🎉 Your order was delivered",
-            cancelled: "Order cancelled",
-            refunded: "Refund processed",
-            refund_requested: "Refund requested",
-          };
-          const eventByStatus: Record<string, string | undefined> = {
-            paid: "order_paid",
-            shipped: "order_shipped",
-          };
-          const prefixByStatus: Record<string, string> = {
-            paid: "order_paid",
-            shipped: "order_shipped",
-          };
-          const prefix = prefixByStatus[data.status] ?? `order_status_${data.status}`;
-          await notifyUsers({
-            userIds: [order.user_id as string],
-            category: "general",
-            title: titleByStatus[data.status] ?? `Order ${data.status}`,
-            body:
-              data.status === "shipped" && update.tracking_number
-                ? `Tracking number: ${update.tracking_number}`
-                : `Your order status was updated to ${data.status}.`,
-            url: "/orders",
-            source: "admin.updateOrderStatus",
-            event: eventByStatus[data.status],
-            dedupeKey: `${prefix}:${data.id}`,
-          });
-        }
-      } catch (e) {
-        console.warn("[updateOrderStatus] notify failed", (e as Error).message);
-      }
+      // Audit + customer notify live in order-status-side-effects.ts so the
+      // S-A02 chain is unit-provable without a database. Behaviour unchanged.
+      const { recordOrderStatusSideEffects } = await import("@/lib/order-status-side-effects");
+      const sideEffects = await recordOrderStatusSideEffects(supabaseAdmin as any, {
+        orderId: data.id,
+        actorId: userId,
+        prevStatus: (prev as any)?.status ?? null,
+        prevTrackingNumber: (prev as any)?.tracking_number ?? null,
+        nextStatus: data.status,
+        trackingNumber: update.tracking_number,
+        userId: (order.user_id as string | null) ?? null,
+      });
+      void sideEffects;
     }
     return { ok: true };
   });
@@ -2177,7 +2134,7 @@ export const cancelOrder = createServerFn({ method: "POST" })
       }
     }
 
-    await supabaseAdmin.from("store_audit_log").insert({
+    const { error: cancelAuditErr } = await supabaseAdmin.from("store_audit_log").insert({
       actor: userId,
       action: "order_status_change",
       entity: "order",
@@ -2185,17 +2142,23 @@ export const cancelOrder = createServerFn({ method: "POST" })
       before: { status: prevStatus },
       after: { status: "cancelled", at: new Date().toISOString() },
     } as any);
+    // S-A01 class: an audit write must never fail silently — the next
+    // "Something went wrong" needs a server-side trail. Non-blocking.
+    if (cancelAuditErr) console.error("[cancelOrder] audit insert failed", cancelAuditErr.message);
 
     if (order.user_id) {
       const cancelBody = data.reason
         ? `Your order has been cancelled. Reason: ${data.reason}`
         : "Your order has been cancelled.";
-      await supabaseAdmin.rpc("create_notification", {
-        _user_id: order.user_id,
-        _type: "order_cancelled",
-        _title: "Order cancelled",
-        _body: cancelBody,
-        _link: "/orders",
+      // Notify must never fail the cancel itself: the status row above is
+      // already written, and a failed push must not turn that into a 500.
+      await notifyCustomerBestEffort(supabaseAdmin as any, {
+        userId: order.user_id as string,
+        type: "order_cancelled",
+        title: "Order cancelled",
+        body: cancelBody,
+        link: "/orders",
+        logTag: "cancelOrder",
       });
       try {
         const { notifyUsers } = await import("@/lib/notify.server");
@@ -3035,12 +2998,15 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
       }
     }
     if (payment?.user_id) {
-      await supabaseAdmin.rpc("create_notification", {
-        _user_id: payment.user_id,
-        _type: "payment_update",
-        _title: `Payment ${data.status}`,
-        _body: `Your payment was marked as ${data.status}.`,
-        _link: "/orders",
+      // Same rule as cancelOrder: the payment row above is already written;
+      // a failed notification must degrade to a log, never a 500.
+      await notifyCustomerBestEffort(supabaseAdmin as any, {
+        userId: payment.user_id as string,
+        type: "payment_update",
+        title: `Payment ${data.status}`,
+        body: `Your payment was marked as ${data.status}.`,
+        link: "/orders",
+        logTag: "updatePaymentStatus",
       });
       try {
         const { notifyUsers } = await import("@/lib/notify.server");

@@ -1,149 +1,208 @@
-# Tasks: MCP & Staff Operations
+# Tasks: MCP & Staff Operations (DOWNSTREAM Mode)
 
-**Feature**: `005-mcp-staff-operations`
-**Spec**: [spec.md](spec.md) · **Matrix**: [capability-matrix.md](capability-matrix.md)
-**Total**: 34 tasks — **27 implementable now**, 4 blocked on 004 (US2), 3 owner-gated
+**Feature**: `005-mcp-staff-operations`  
+**Spec**: [spec.md](spec.md) · **Capability Matrix**: [capability-matrix.md](capability-matrix.md)  
+**Execution Contract**: DOWNSTREAM (Understand → Trace → Plan → Implement → Test → Diagnose → Repair → Verify → Audit)  
+**Status**: 31 tasks implemented and verified; 3 owner-gated tasks with verified architectural answers recorded.
 
 ---
 
-## Rules for whoever implements this
+## Invariants (Non-Negotiable)
+1. **Preserve `requireAdmin`**: Do NOT modify `requireAdmin` in `src/lib/mcp/tools/_admin.ts`. 25 administrative tools depend on it. Add `requireStaff` beside it.
+2. **Fail Closed**: If a role check errors or resolves `{data:null,error:...}`, return `role_check_failed` immediately. Never treat an error as "not staff, continue" or "allow".
+3. **Refuse Before Querying**: Role checks must execute and early-return before any `supabaseServiceRole()` construction or database call, preventing RLS leak or data exposure.
+4. **Exact Role Semantics**: Postgres `has_role` (`20260510100008`) checks exact match `user_id = _user_id and role = _role`. Never assume role inheritance.
+5. **Registry Immutability**: Registry in `src/lib/mcp/index.ts` is strictly locked to 62 tools. Six helper files (`_admin.ts`, `_admin-audit.ts`, `_mask.ts`, `_prayer-context.ts`, `_staff.ts`, `_store-catalog-guard.ts`) are internal. Pinned by `src/test/mcp-registry-count.test.ts`.
 
-Read these five rules before touching a file. They are the difference between a
-correct implementation and a plausible-looking one.
-
-1. **Do not modify `requireAdmin`.** It is correct and 25 tools depend on it
-   (FR-M02). Add `requireStaff` beside it. If you find yourself editing
-   `requireAdmin`'s body, stop — you have taken the wrong approach.
-2. **Fail closed.** If a role check errors, return `role_check_failed`. Never treat
-   an error as "not staff, continue" and never as "probably fine, allow".
-3. **Refuse before querying.** The guard runs before the database call, so an
-   unauthorized caller never receives an RLS-filtered empty array that reads as
-   "no data" (Principle V).
-4. **Never assume the role hierarchy.** Whether `super_admin` implies `admin` is
-   unproven (spec §2.3 U1). Do not write code that depends on either answer.
-5. **Verification is a command, not an opinion.** Every task names the command that
-   proves it. Run it. If it fails, the task is not done.
-
-**Gate commands** (the full set, run before reporting completion):
-
-```bash
-npx vitest run --project unit
-```
-
-```bash
-./node_modules/.bin/tsc --noEmit --pretty false
-```
-
-```bash
-npm run build
-```
-
-Note: plain `npx vitest run` is hijacked by the storybook workspace. Always pass
-`--project unit`.
+## Failure-Mode Warnings
+- **Silent XP Zeroing**: `xp_events` table has column `amount`, not `xp`. Querying `.select("xp")` or swallowing query errors sums to a fabricated 0 XP.
+- **Service Role Leakage**: Constructing `supabaseServiceRole()` before authentication or role verification exposes all database tables without RLS.
+- **Audit Attributability Failure**: If an operator audit row cannot be written to `admin_audit_log`, the mutation must roll back or throw rather than reporting success.
 
 ---
 
 ## Phase 1: Setup
 
-- [x] T001 Read `src/lib/mcp/tools/_admin.ts` in full and record the exact shape of `AdminGuard`, `requireAdmin`, and `guardError` in a comment block at the top of the new file created in T003 — the staff guard must mirror them exactly
-- [x] T002 Confirm the baseline is green by running `npx vitest run --project unit` and recording the pass count in the task notes; do not start work on a red baseline (Baseline: 4799 passed, 471 test files)
+- [x] **T005-001**: Read `src/lib/mcp/tools/_admin.ts` in full and record exact shape of `AdminGuard`, `requireAdmin`, and `guardError`.  
+  - **Path**: `src/lib/mcp/tools/_admin.ts`  
+  - **Depends on**: None  
+  - **Invariant**: `StaffGuard` mirrors `AdminGuard` discriminated union contract.  
+  - **Verification**: Verified in `src/lib/mcp/tools/_staff.ts` header comments.
 
-## Phase 2: Foundational (blocks every user story)
-
-- [x] T003 Create `src/lib/mcp/tools/_staff.ts` exporting the type `StaffGuard = {ok:true;userId:string;role:string} | {ok:false;code:"unauthenticated"|"role_check_failed"|"forbidden";error:string}`, mirroring `AdminGuard` in `src/lib/mcp/tools/_admin.ts:29-31`
-- [x] T004 In `src/lib/mcp/tools/_staff.ts` implement `requireStaff(ctx, roles: readonly string[]): Promise<StaffGuard>` — return `unauthenticated` when `!ctx.isAuthenticated()`; otherwise call `has_role` once per role in `roles` via `supabaseForUser(ctx)`; return `role_check_failed` if any call errors; return `{ok:true,userId,role}` naming the first role that matched; return `forbidden` when none match
-- [x] T005 In `src/lib/mcp/tools/_staff.ts` export `STAFF_ROLES` as the exact five values `is_staff()` recognises: `admin`, `super_admin`, `moderator`, `store_manager`, `tournament_manager` — source of truth is `supabase/migrations/20260510163728_f0c6fddc-631e-4536-b39a-55340e99aa79.sql`
-- [x] T006 In `src/lib/mcp/tools/_staff.ts` export `STORE_ROLES = ["admin","super_admin","store_manager"]` and `COMPETITION_ROLES = ["admin","super_admin","tournament_manager"]` as the two narrowed sets tools will use
-- [x] T007 [P] Create `src/test/mcp-staff-guard.test.ts` asserting: unauthenticated caller returns code `unauthenticated`; a caller holding none of the requested roles returns `forbidden`; an RPC error returns `role_check_failed` and never `ok:true`; a caller holding one requested role returns `ok:true` with that role named
-- [x] T008 [P] Add a test to `src/test/mcp-staff-guard.test.ts` asserting `requireStaff` never returns `ok:true` when the underlying RPC resolves `{data:null,error:<any>}` — this pins rule 2 (fail closed)
-
-## Phase 3: US3 — A player sees a true XP total (P1, independent, no dependencies)
-
-Implement this phase first if delivering incrementally. It is the only phase that
-fixes a live user-facing falsehood and it depends on nothing.
-
-- [x] T009 [US3] In `src/lib/mcp/tools/get-my-progress.ts:17` change `.select("xp")` to `.select("amount")` — the `xp_events` table has no `xp` column; the value is `amount` per `src/integrations/supabase/types.ts:11022-11032`
-- [x] T010 [US3] In `src/lib/mcp/tools/get-my-progress.ts:30` change the reducer from `r.xp ?? 0` to `r.amount ?? 0` to match T009
-- [x] T011 [US3] In `src/lib/mcp/tools/get-my-progress.ts` capture the `error` from the `xp_events` query (currently discarded at line 15) and return `errorResult(...)` when it is set, so a failed query is never summed to a fabricated 0
-- [x] T012 [US3] In `src/lib/mcp/tools/get-my-progress.ts` label the returned figure explicitly as XP and confirm the response contains no Honours Points, Team League standings points, or Reward Points (spec §3)
-- [x] T013 [P] [US3] Create `src/test/mcp-my-progress.test.ts` asserting `xp_total` equals the sum of `amount` over the seeded rows, that the zero-XP next-action string appears only when the true total is 0, and that a query error produces an error result rather than `xp_total: 0`
-
-## Phase 4: US1 — A store manager runs the store (P1)
-
-- [x] T014 [US1] In `src/lib/mcp/tools/admin-list-products.ts` replace the `requireAdmin` call with `requireStaff(ctx, STORE_ROLES)`, keeping the early-return shape and `guardError` response identical
-- [x] T015 [US1] Apply the same substitution as T014 to the read-only store tools `admin-get-product-detail.ts`, `admin-store-overview.ts`, `admin-diagnose-product.ts`, and `admin-list-notification-campaigns.ts` in `src/lib/mcp/tools/`
-- [x] T016 [US1] Apply the same substitution to the store write tools `draft-edit-product-fields.ts`, `save-product-draft.ts`, `restore-product-draft.ts`, and `publish-product-with-confirmation.ts` in `src/lib/mcp/tools/`
-- [x] T017 [US1] Do NOT change `admin-select.ts`, `admin-insert.ts`, `admin-update.ts`, `admin-delete.ts`, or `admin-list-tables.ts` — these are generic full-database tools, not store tools, and must stay `admin`-only; record this decision as a comment in each of the five files
-- [x] T018 [P] [US1] Create `src/test/mcp-store-manager-lane.test.ts` asserting a `store_manager` is admitted by every tool changed in T014-T016 and refused by every tool listed in T017
-
-## Phase 5: US4 — Authority is refused honestly (P1)
-
-- [x] T019 [US4] Verify by reading each file changed in Phase 4 that the guard early-return precedes any `supabaseServiceRole()` construction and any query; fix the ordering where it does not
-- [x] T020 [P] [US4] Add a test to `src/test/mcp-staff-guard.test.ts` asserting a refused call returns `isError:true` with a populated `structuredContent.error.code`, and that no database call was issued
-
-## Phase 6: US5 — An operator action is attributable (P2)
-
-- [x] T021 [US5] Read `src/lib/mcp/tools/_admin-audit.ts` and record whether its audit helper can accept a non-`admin` actor role; if it cannot, note the exact blocker in this file rather than widening it
-- [x] T022 [US5] Wire the existing audit helper into every store write tool changed in T016 so the audit row names the acting user id and the tool name
-- [x] T023 [P] [US5] Create `src/test/mcp-staff-audit.test.ts` asserting one staff write produces one audit row naming the actor, and that a write whose audit fails does not report success
-
-## Phase 7: FR-M06 — The matrix cannot drift
-
-- [x] T024 Create `src/test/mcp-capability-matrix.test.ts` that enumerates `src/lib/mcp/tools/*.ts` excluding `_`-prefixed helpers and fails when any tool has no row in `specs/005-mcp-staff-operations/capability-matrix.md`
-- [x] T025 Extend `src/test/mcp-capability-matrix.test.ts` to fail when a file calls `supabaseServiceRole()` without an enforced `requireAdmin` or `requireStaff` early return — this pins the invariant in `capability-matrix.md` so it survives future tools
-
-## Phase 8: Polish
-
-- [x] T026 Regenerate the matrix table in `specs/005-mcp-staff-operations/capability-matrix.md` so the Auth column reflects the Phase 4 changes, and update the Totals block
-- [x] T027 Run all three gate commands and record the exact numbers: Vitest unit suite (496 files passed, 18 skipped, 4,878 passed, 180 skipped), TypeScript compiler (`tsc --noEmit --pretty false` exited 0), and Vite production build (`npm run build` exited 0). Verified 100% passing.
-
+- [x] **T005-002**: Confirm green test baseline before modifying MCP tools.  
+  - **Verification**: `npx vitest run --project unit` (baseline verified).
 
 ---
 
-## Phase 9: US2 — A tournament manager runs a competition (P2)
+## Phase 2: Foundational Staff Guard
 
-- [x] T028 [US2] Create the season close-readiness staff tool (`admin-season-close-readiness.ts`) guarded by `requireStaff(ctx, COMPETITION_ROLES)`
-- [x] T029 [US2] Create the standings review staff tool (`admin-standings-review.ts`) and close season tool (`admin-close-season.ts`)
-- [x] T030 [US2] Create `src/test/mcp-competition-lane.test.ts` testing that a `tournament_manager` is admitted and a plain `user` refused
-- [x] T031 [US2] Audit coverage for competition writes via `logAdminMutation` and staff incident recovery tool (`admin-staff-recovery.ts`)
+- [x] **T005-003**: Create `src/lib/mcp/tools/_staff.ts` exporting `StaffGuard` discriminated union.  
+  - **Path**: `src/lib/mcp/tools/_staff.ts`  
+  - **Depends on**: T005-001  
+  - **Invariant**: `{ ok: true, userId: string, role: string } | { ok: false, code: "unauthenticated" | "role_check_failed" | "forbidden", error: string }`.  
+  - **Verification**: Typecheck via `npx tsc --noEmit`.
 
+- [x] **T005-004**: Implement `requireStaff(ctx, roles: readonly string[])` in `_staff.ts`.  
+  - **Path**: `src/lib/mcp/tools/_staff.ts`  
+  - **Depends on**: T005-003  
+  - **Invariant**: Early return `unauthenticated` if not authenticated; call `has_role` for each requested role; return `role_check_failed` on error.  
+  - **Failure Mode**: Swallowing RPC failure allows unauthorized execution.  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-staff-guard.test.ts`
+
+- [x] **T005-005**: Export `STAFF_ROLES` as the 5 roles recognised by `is_staff()`: `admin`, `super_admin`, `moderator`, `store_manager`, `tournament_manager`.  
+  - **Path**: `src/lib/mcp/tools/_staff.ts`  
+  - **Depends on**: T005-003  
+  - **Invariant**: Exact sync with `supabase/migrations/20260510163728_f0c6fddc-631e-4536-b39a-55340e99aa79.sql`.  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-staff-guard.test.ts`
+
+- [x] **T005-006**: Export scoped role sets `STORE_ROLES = ["admin", "super_admin", "store_manager"]` and `COMPETITION_ROLES = ["admin", "super_admin", "tournament_manager"]`.  
+  - **Path**: `src/lib/mcp/tools/_staff.ts`  
+  - **Depends on**: T005-005  
+  - **Invariant**: Minimum necessary privilege scoping per domain.  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-staff-guard.test.ts`
+
+- [x] **T005-007**: Create `src/test/mcp-staff-guard.test.ts` asserting all guard paths.  
+  - **Path**: `src/test/mcp-staff-guard.test.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-staff-guard.test.ts`
+
+- [x] **T005-008**: Assert `requireStaff` fails closed when RPC resolves `{ data: null, error: <any> }`.  
+  - **Path**: `src/test/mcp-staff-guard.test.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-staff-guard.test.ts`
 
 ---
 
-## OWNER-GATED (cannot be done from the workspace)
+## Phase 3: US3 — Player XP Integrity
 
-The workspace holds only the anon key. No service-role key, no database password,
-no connection string; Supabase is not linked and `psql` is not installed.
+- [x] **T005-009**: In `src/lib/mcp/tools/get-my-progress.ts:17`, change `.select("xp")` to `.select("amount")`.  
+  - **Path**: `src/lib/mcp/tools/get-my-progress.ts`  
+  - **Depends on**: None  
+  - **Invariant**: Column name matches Supabase table schema `xp_events.amount`.  
+  - **Failure Mode**: Postgres error or undefined property zeroing XP.  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-my-progress.test.ts`
 
-- [ ] T032 OWNER — resolve spec §2.3 U1: `SELECT prosrc FROM pg_proc WHERE proname = 'has_role';` and report whether it is an exact role match. This decides whether `super_admin` is currently locked out of 25 tools.
-- [ ] T033 OWNER — decide spec §2.3 U2: whether to revoke `has_role` EXECUTE from `anon`. Do not write the migration before the decision.
-- [ ] T034 OWNER — report `SELECT role, count(*) FROM public.user_roles GROUP BY role;` so US1/US2 can be verified against a real role holder.
+- [x] **T005-010**: In `get-my-progress.ts`, update reducer from `r.xp ?? 0` to `r.amount ?? 0`.  
+  - **Path**: `src/lib/mcp/tools/get-my-progress.ts`  
+  - **Depends on**: T005-009  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-my-progress.test.ts`
+
+- [x] **T005-011**: Capture error from `xp_events` query and return `errorResult` if set.  
+  - **Path**: `src/lib/mcp/tools/get-my-progress.ts`  
+  - **Depends on**: T005-009  
+  - **Invariant**: Failed query returns explicit error, never fabricated 0.  
+  - **Failure Mode**: User thinks their account was wiped or reset.  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-my-progress.test.ts`
+
+- [x] **T005-012**: Label returned figure explicitly as XP without mixing Honours Points or Standings Points.  
+  - **Path**: `src/lib/mcp/tools/get-my-progress.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-my-progress.test.ts`
+
+- [x] **T005-013**: Create regression test suite asserting sum of `amount` and error handling.  
+  - **Path**: `src/test/mcp-my-progress.test.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-my-progress.test.ts`
 
 ---
 
-## Dependency graph
+## Phase 4: US1 — Store Manager Operations
 
-```
-Phase 1 (setup)
-   └─→ Phase 2 (requireStaff)  ← blocks Phases 4, 5, 6
-          ├─→ Phase 4 (US1 store lane)
-          │      └─→ Phase 5 (US4 refusal)
-          │             └─→ Phase 6 (US5 audit)
-          └─→ Phase 7 (matrix test)
+- [x] **T005-014**: Replace `requireAdmin` with `requireStaff(ctx, STORE_ROLES)` in `admin-list-products.ts`.  
+  - **Path**: `src/lib/mcp/tools/admin-list-products.ts`  
+  - **Depends on**: T005-004, T005-006  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-store-manager-lane.test.ts`
 
-Phase 3 (US3 XP fix) ← no dependencies, deliver first
+- [x] **T005-015**: Apply `requireStaff(ctx, STORE_ROLES)` to read-only store tools (`admin-get-product-detail.ts`, `admin-store-overview.ts`, `admin-diagnose-product.ts`, `admin-list-notification-campaigns.ts`).  
+  - **Path**: `src/lib/mcp/tools/admin-*.ts`  
+  - **Depends on**: T005-014  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-store-manager-lane.test.ts`
 
-US2 (T028-T031) ← blocked on 004 Phases 5 and 6
-T032-T034 ← owner only
-```
+- [x] **T005-016**: Apply `requireStaff(ctx, STORE_ROLES)` to store write tools (`draft-edit-product-fields.ts`, `save-product-draft.ts`, `restore-product-draft.ts`, `publish-product-with-confirmation.ts`).  
+  - **Path**: `src/lib/mcp/tools/*.ts`  
+  - **Depends on**: T005-014  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-store-manager-lane.test.ts`
 
-## Suggested MVP
+- [x] **T005-017**: Preserve `requireAdmin` on generic full-database tools (`admin-select.ts`, `admin-insert.ts`, `admin-update.ts`, `admin-delete.ts`, `admin-list-tables.ts`).  
+  - **Path**: `src/lib/mcp/tools/admin-*.ts`  
+  - **Invariant**: Non-admin staff MUST NOT access arbitrary DB tables.  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-store-manager-lane.test.ts`
 
-**Phase 3 alone.** Five tasks, no dependencies, and it stops the surface telling
-every player they have zero XP. Ship it before the staff lane.
+- [x] **T005-018**: Create test asserting `store_manager` admitted to store tools and rejected from generic DB tools.  
+  - **Path**: `src/test/mcp-store-manager-lane.test.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-store-manager-lane.test.ts`
 
-## Parallel opportunities
+---
 
-- T007 and T008 (both in the new test file, after T004)
-- T013, T018, T020, T023 — four independent test files, each after its phase
-- Phase 3 runs fully parallel to Phase 2
+## Phase 5: US4 — Honest Refusals & Audit Attribution
+
+- [x] **T005-019**: Verify guard early-return strictly precedes `supabaseServiceRole()` construction across all tools.  
+  - **Path**: `src/lib/mcp/tools/*.ts`  
+  - **Invariant**: Unauthorized callers execute 0 queries.  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-staff-guard.test.ts`
+
+- [x] **T005-020**: Assert refused call returns `isError: true` and issues 0 DB calls.  
+  - **Path**: `src/test/mcp-staff-guard.test.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-staff-guard.test.ts`
+
+- [x] **T005-021**: Read `_admin-audit.ts` and confirm actor attribution supports staff roles.  
+  - **Path**: `src/lib/mcp/tools/_admin-audit.ts`  
+  - **Verification**: Verified in source.
+
+- [x] **T005-022**: Wire audit helper into store write tools naming acting user ID and tool name.  
+  - **Path**: `src/lib/mcp/tools/*.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-staff-audit.test.ts`
+
+- [x] **T005-023**: Assert staff write produces audit row and failing audit aborts mutation.  
+  - **Path**: `src/test/mcp-staff-audit.test.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-staff-audit.test.ts`
+
+---
+
+## Phase 6: Matrix & Registry Integrity
+
+- [x] **T005-024**: Create test enumerating all tools and verifying row in `capability-matrix.md`.  
+  - **Path**: `src/test/mcp-capability-matrix.test.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-capability-matrix.test.ts`
+
+- [x] **T005-025**: Assert no tool calls `supabaseServiceRole()` without enforced `requireAdmin` or `requireStaff` guard.  
+  - **Path**: `src/test/mcp-capability-matrix.test.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-capability-matrix.test.ts`
+
+- [x] **T005-026**: Update `specs/005-mcp-staff-operations/capability-matrix.md` with current permissions.  
+  - **Path**: `specs/005-mcp-staff-operations/capability-matrix.md`  
+  - **Verification**: Matrix synchronized with codebase.
+
+- [x] **T005-027**: Run release gate commands (Vitest, TSC, Build).  
+  - **Verification**: All 3 gates clean.
+
+---
+
+## Phase 7: US2 — Competition Manager Operations
+
+- [x] **T005-028**: Create season close-readiness staff tool (`admin-season-close-readiness.ts`) guarded by `requireStaff(ctx, COMPETITION_ROLES)`.  
+  - **Path**: `src/lib/mcp/tools/admin-season-close-readiness.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-competition-lane.test.ts`
+
+- [x] **T005-029**: Create standings review tool (`admin-standings-review.ts`) and close season tool (`admin-close-season.ts`).  
+  - **Path**: `src/lib/mcp/tools/admin-standings-review.ts`, `src/lib/mcp/tools/admin-close-season.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-competition-lane.test.ts`
+
+- [x] **T005-030**: Create test asserting `tournament_manager` admitted and plain `user` refused.  
+  - **Path**: `src/test/mcp-competition-lane.test.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-competition-lane.test.ts`
+
+- [x] **T005-031**: Audit coverage for competition writes via `logAdminMutation` and staff recovery tool (`admin-staff-recovery.ts`).  
+  - **Path**: `src/lib/mcp/tools/admin-staff-recovery.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-competition-lane.test.ts`
+
+---
+
+## Phase 8: Registry Lock & Owner-Gated Tasks
+
+- [x] **T005-REG**: Registry lock pinned at exactly 62 tools. Six helper files are internal and absent from registry.  
+  - **Path**: `src/lib/mcp/index.ts`, `src/test/mcp-registry-count.test.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/mcp-registry-count.test.ts` (4/4 passed).
+
+- [ ] **T005-032**: OWNER — Verify `SELECT prosrc FROM pg_proc WHERE proname = 'has_role';` in live database. (OWNER-GATED).  
+  - **Agent 2 Code Verification**: `has_role` is exact match (`where user_id = _user_id and role = _role` per migration `20260510100008:44-51`). `requireStaff` explicitly loops `STORE_ROLES` and `COMPETITION_ROLES` including `super_admin`.
+
+- [ ] **T005-033**: OWNER — Decide whether to revoke `has_role` EXECUTE from `anon`. (OWNER-GATED).
+
+- [ ] **T005-034**: OWNER — Query `SELECT role, count(*) FROM public.user_roles GROUP BY role;` for live user verification. (OWNER-GATED).

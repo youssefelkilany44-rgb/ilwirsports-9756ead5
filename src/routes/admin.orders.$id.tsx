@@ -12,6 +12,7 @@ import {
   assignOrderShipping,
   updatePaymentStatus,
 } from "@/lib/admin.functions";
+import { refundOrder } from "@/lib/refund/refund-order";
 import { CARRIERS, summariseShipment } from "@/lib/shipping-carriers";
 import { orderPaymentMode, paymentModeBadge } from "@/lib/payment-mode";
 import {
@@ -143,6 +144,33 @@ function OrderDetailPage() {
       toast.success(`Payment marked ${v.status}`);
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not update payment"),
+  });
+
+  const refundFn = useServerFn(refundOrder);
+  const [refundAttempt, setRefundAttempt] = useState(0);
+  const refundMut = useMutation({
+    mutationFn: (v: { orderId: string; reason?: string }) => {
+      const nextAttempt = refundAttempt + 1;
+      setRefundAttempt(nextAttempt);
+      const idempotencyKey = `refund:${v.orderId}:${nextAttempt}`;
+      return refundFn({
+        data: {
+          orderId: v.orderId,
+          idempotencyKey,
+          reason: v.reason,
+        },
+      });
+    },
+    onSuccess: (res: any) => {
+      qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      if (res?.status === "UNVERIFIED") {
+        toast.warning("Refund recorded as UNVERIFIED (provider reference missing)");
+      } else {
+        toast.success("Order refunded successfully");
+      }
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not refund order"),
   });
 
   if (isLoading) return <p className="p-10 text-muted-foreground">Loading…</p>;
@@ -286,8 +314,10 @@ function OrderDetailPage() {
               else if (action === "ship") shipMut.mutate(payload as any);
               else if (action === "cancel")
                 cancelMutation.mutate({ ...(payload as any), restock: restockOnReverse });
+              else if (action === "refund")
+                refundMut.mutate(payload as any);
             }}
-            pending={statusMut.isPending || shipMut.isPending || cancelMutation.isPending}
+            pending={statusMut.isPending || shipMut.isPending || cancelMutation.isPending || refundMut.isPending}
           />
         </Section>
 
@@ -304,6 +334,15 @@ function OrderDetailPage() {
                 .filter(Boolean)
                 .join(", ")}
             </p>
+            <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
+              <span>Member Tier:</span>
+              <span className="font-semibold uppercase text-emerald-400">
+                {o.member_tier_snapshot ?? "free"}
+              </span>
+              {(o.member_discount_pct ?? 0) > 0 && (
+                <span>({o.member_discount_pct}% discount applied)</span>
+              )}
+            </div>
             <div className="mt-2 flex flex-wrap gap-2">
               {o.user_id && (
                 <Link
@@ -550,6 +589,8 @@ function OrderActions({
     trackingUrl.trim() !== (order.tracking_url ?? "");
   const [cancelReason, setCancelReason] = useState("");
   const [showCancel, setShowCancel] = useState(false);
+  const [showRefund, setShowRefund] = useState(false);
+  const [refundReason, setRefundReason] = useState("");
   const [shippingRate, setShippingRate] = useState(order.shipping_rate_id ?? "");
 
   const isTerminal = status === "delivered" || status === "cancelled" || status === "refunded";
@@ -738,6 +779,53 @@ function OrderActions({
               </div>
             </div>
           )}
+
+          {(status === "paid" || status === "packed" || status === "shipped") && (
+            !showRefund ? (
+              <ActionBtn
+                color="orange"
+                onClick={() => setShowRefund(true)}
+                pending={pending}
+              >
+                Refund Order
+              </ActionBtn>
+            ) : (
+              <div className="w-full space-y-2 rounded-lg border border-orange-500/30 bg-orange-500/10 p-3">
+                <p className="text-xs text-orange-300">Issue refund for this order?</p>
+                <input
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  placeholder="Refund reason (optional)"
+                  className="w-full rounded-lg border border-orange-500/30 bg-card px-3 py-1.5 text-xs text-foreground outline-none"
+                />
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => {
+                      onAction("refund", {
+                        orderId: order.id,
+                        reason: refundReason.trim() || undefined,
+                      });
+                      setShowRefund(false);
+                      setRefundReason("");
+                    }}
+                    disabled={pending}
+                    className="rounded-lg bg-orange-500/20 px-3 py-1.5 text-[10px] uppercase tracking-widest text-orange-200 ring-1 ring-orange-400/30 disabled:opacity-40"
+                  >
+                    Confirm Refund
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowRefund(false);
+                      setRefundReason("");
+                    }}
+                    className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-[10px] uppercase tracking-widest text-muted-foreground ring-1 ring-emerald-400/30"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )
+          )}
         </div>
       )}
 
@@ -769,6 +857,7 @@ function ActionBtn({
     purple: "bg-purple-500/20 text-purple-200 ring-purple-400/30 hover:bg-purple-500/30",
     emerald: "bg-emerald-500/20 text-muted-foreground ring-emerald-400/30 hover:bg-emerald-500/30",
     red: "bg-red-500/20 text-red-200 ring-red-400/30 hover:bg-red-500/30",
+    orange: "bg-orange-500/20 text-orange-200 ring-orange-400/30 hover:bg-orange-500/30",
   };
   return (
     <button

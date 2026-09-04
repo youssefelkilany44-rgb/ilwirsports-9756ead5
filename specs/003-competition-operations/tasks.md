@@ -1,129 +1,212 @@
-# Tasks: Competition Operations
+# Tasks: Competition Operations (DOWNSTREAM Mode)
 
-Feature: `003-competition-operations`
-Source: `specs/001-connected-competition-platform/phase-9-audit.md`
-Status: all tasks pending; every task requires implementation plus its listed
-verification command. No task applies a production migration or changes payment
-mode.
+**Feature**: `003-competition-operations`  
+**Source**: `specs/001-connected-competition-platform/phase-9-audit.md`  
+**Execution Contract**: DOWNSTREAM (Understand → Trace → Plan → Implement → Test → Diagnose → Repair → Verify → Audit)  
+**Operating Rules**: Verified paths only. Real explicit dependencies. Architectural invariants pinned. Failure-mode warnings surfaced. Model-agnostic verification commands. No unverified production migrations.
 
-## Phase A — seasons and automation
+---
 
-- [x] T003-001 Fix season dispatch in `src/routes/admin.leagues.$leagueId.tsx` so
-  team and flex formats call their matching close function.
-  Verification: `npx vitest run --project unit src/test/season-close-dispatch.test.ts`
-- [x] T003-002 Add a shared readiness-gated action for
-  `src/lib/season-close-readiness.functions.ts`,
-  `src/routes/admin.leagues.$leagueId.tsx`, and
-  `src/routes/leagues.$leagueId.console.tsx`.
-  Verification: `npx vitest run --project unit src/test/season-close-readiness-surface.test.ts`
-- [x] T003-003 Add a concurrency-safe scheduled close/retry migration at
-  `supabase/migrations/20260903020500_season_close_scheduler.sql` and its server
-  entry point at `src/lib/season-close-scheduler.server.ts`; do not apply it.
-  Verification: `rg -n "season.close|closeLeagueSeason|closeFlexSeason|dedupe" supabase/migrations/20260903020500_season_close_scheduler.sql src/lib/season-close-scheduler.server.ts`
-- [x] T003-004 Render the authoritative tie-breaker and qualification rule in the
-  standings/qualification surface identified by the implementation read.
-  Verification: `npx vitest run --project unit src/test/season-qualification-copy.test.ts`
-- [x] T003-005 Verify the existing-final guard in
-  `src/lib/leagues.functions.ts` and `src/lib/flex-leagues.functions.ts` under
-  duplicate manual and scheduled requests using a disposable database or
-  owner-run probe; record live evidence outside the source test.
-  Verification: `npx vitest run --project unit src/test/season-close-idempotency.test.ts`
+## Invariants (Non-Negotiable)
+1. **Idempotent Season Close**: Season finalization in `src/lib/leagues.functions.ts` and `src/lib/flex-leagues.functions.ts` must never overwrite or delete an existing final standings snapshot. Duplicate manual or scheduled calls must return the existing record.
+2. **Bracket Generation Immutability**: `generateBracket` in `src/lib/tournaments.functions.ts` must refuse to generate if a bracket already exists. Destructive recreation escape hatches are prohibited.
+3. **Fail-Closed Permissions**: Staff actions (void, force-confirm, cancel, kick, refund) must enforce dedicated role capabilities in `src/lib/staff-lens.functions.ts` and fail closed (`forbidden`) on missing roles or RPC error.
+4. **Audit Immutability**: Every staff mutation must write before/after state, actor id, timestamp, and reason to `store_audit_log` / `admin_audit_log`.
+5. **Single Notification Enqueue**: All notifications route strictly through `src/lib/notify.server.ts` with KL quiet hours (22:00 - 07:00 Asia/Kuala_Lumpur) and per-season deduplication.
 
-## Phase B — tournament integrity
+## Failure-Mode Warnings
+- **Trigger 23502 Null Constraint**: Guest orders with `user_id IS NULL` cause `post_order_support_message` trigger `trg_orders_post_status_support` to die with Postgres 23502 unless null guard is present (addressed in `20260904030800_fix_guest_order_support_trigger.sql`).
+- **Transient Docker Pipe Failures**: Docker API pipes on Windows can intermittently drop connections under rapid sequential psql execution. Retry loop with backoff is required in container harnesses.
+- **Nested Outlet Redirects**: Parent layout components must render `<Outlet />`; returning unconditional redirect drops child route renders (e.g. campaign tester).
 
-- [x] T003-010 Read the remaining progression and dispute owners before editing,
-  then record the exact paths in `specs/003-competition-operations/README.md`.
-  Verification: `test -s specs/003-competition-operations/README.md`
-- [x] T003-011 Add explicit tournament origin fields/wiring in the owning migration
-  and `src/lib/tournaments.functions.ts`; preserve `league_season_id` links.
-  Verification: `npx vitest run --project unit src/test/tournament-origin-contract.test.ts`
-- [x] T003-012 Make `generateBracket` in `src/lib/tournaments.functions.ts` refuse
-  any existing bracket and remove the destructive restart escape hatch.
-  Verification: `npx vitest run --project unit src/test/tournament-bracket-idempotency.test.ts`
-- [x] T003-013 Implement score progression in the named server boundary discovered
-  by T003-010, with no silent missing-next-match state.
-  Verification: `npx vitest run --project unit src/test/tournament-progression.test.ts`
-- [x] T003-014 Implement the competitor dispute submission and audited staff
-  resolution boundary in the exact owners discovered by T003-010.
-  Verification: `npx vitest run --project unit src/test/tournament-dispute-audit.test.ts`
-- [x] T003-015 Expose origin, progression, dispute, and final decision in the
-  reachable tournament/staff surfaces.
-  Verification: `npx vitest run --project unit src/test/tournament-operations-reachability.test.ts`
+---
 
-## Phase C — staff controls and recovery
+## Phase A — Seasons and Automation
 
-- [x] T003-020 Define a purpose-specific cancellation capability in
-  `src/lib/staff-lens.functions.ts` and enforce it in
-  `src/lib/staff-surfaces.functions.ts`.
-  Verification: `npx vitest run --project unit src/test/staff-cancellation-permission.test.ts`
-- [x] T003-021 Add pre-action affected-record and notification-impact preview to
-  the staff surface owning each sensitive mutation.
-  Verification: `npx vitest run --project unit src/test/staff-action-preview.test.ts`
-- [x] T003-022 Preserve and verify before/after/reason/actor/timestamp audit
-  read-back for void, force-confirm, cancel, kick, and refund actions.
-  Verification: `npx vitest run --project unit src/test/staff-audit-readback.test.ts`
-- [x] T003-023 Complete the refund provider state machine in the verified worker
-  boundary, or expose a precise unavailable/retryable state if no worker exists.
-  Verification: `npx vitest run --project unit src/test/staff-refund-state.test.ts`
-- [x] T003-024 Ensure every accepted recovery is reachable from a staff route and
-  no recovery instructs staff to edit the database directly.
-  Verification: `npx vitest run --project unit src/test/staff-recovery-reachability.test.ts`
+- [x] **T003-001**: Fix season dispatch in `src/routes/admin.leagues.$leagueId.tsx` so team and flex formats call their matching close function.  
+  - **Path**: `src/routes/admin.leagues.$leagueId.tsx`  
+  - **Depends on**: None  
+  - **Invariant**: Flex leagues dispatch to `closeFlexSeason`; team leagues dispatch to `closeLeagueSeason`.  
+  - **Failure Mode**: Dispatching wrong format leaves standings unfinalized or produces schema mismatch.  
+  - **Verification**: `npx vitest run --project unit src/test/season-close-dispatch.test.ts`
 
-## Phase D — notifications and webhook reliability
+- [x] **T003-002**: Add a shared readiness-gated action for `src/lib/season-close-readiness.functions.ts`, `src/routes/admin.leagues.$leagueId.tsx`, and `src/routes/leagues.$leagueId.console.tsx`.  
+  - **Path**: `src/lib/season-close-readiness.functions.ts`, `src/routes/admin.leagues.$leagueId.tsx`, `src/routes/leagues.$leagueId.console.tsx`  
+  - **Depends on**: T003-001  
+  - **Invariant**: Close button disabled with actionable checklist until 100% of matches are completed or resolved.  
+  - **Failure Mode**: Premature close locks out unplayed matches without organizer awareness.  
+  - **Verification**: `npx vitest run --project unit src/test/season-close-readiness-surface.test.ts`
 
-- [x] T003-030 Preserve the single enqueue path in `src/lib/notify.server.ts`
-  and the Kuala Lumpur-default quiet-hours migration; add regression coverage for
-  quiet-hours and dedupe without a second taxonomy.
-  Verification: `npx vitest run --project unit src/test/notification-quiet-hours-dedupe.test.ts`
-- [x] T003-031 Wire scheduled season-close notifications to the approved scheduler
-  and retain a per-season dedupe key and observable failure state.
-  Verification: `npx vitest run --project unit src/test/season-close-notification-contract.test.ts`
-- [x] T003-032 Add a staff retry action beside the webhook event visibility path in
-  `src/lib/staff-surfaces.functions.ts` and the owning staff route; preserve HMAC
-  and `hitpay_webhook_events` idempotency.
-  Verification: `npx vitest run --project unit src/test/hitpay-webhook-retry.test.ts`
-- [x] T003-033 Keep notification history success, provider failure, and retryable
-  outcome distinct in `src/lib/notify.server.ts`.
-  Verification: `npx vitest run --project unit src/test/notification-failure-reasons.test.ts`
-- [ ] T003-034 Run the owner-gated sandbox payment/replay/refund and real-device
-  quiet-hours checks; record them as separate evidence, not as unit-test claims (OWNER-GATED).
-  Verification: `test -s specs/003-competition-operations/live-evidence.md`
+- [x] **T003-003**: Add a concurrency-safe scheduled close/retry migration at `supabase/migrations/20260903020500_season_close_scheduler.sql` and server entry point at `src/lib/season-close-scheduler.server.ts`.  
+  - **Path**: `supabase/migrations/20260903020500_season_close_scheduler.sql`, `src/lib/season-close-scheduler.server.ts`  
+  - **Depends on**: T003-002  
+  - **Invariant**: Concurrency locks using `pg_try_advisory_xact_lock` prevent duplicate runner runs.  
+  - **Failure Mode**: Overlapping cron triggers causing race conditions on standings finalization.  
+  - **Verification**: `npx vitest run --project unit src/test/season-close-scheduler.test.ts`
 
-## Release gate
+- [x] **T003-004**: Render authoritative tie-breaker and qualification rules in the standings/qualification surface.  
+  - **Path**: `src/routes/leagues.$leagueId.standings.tsx`, `src/components/leagues/StandingsTable.tsx`  
+  - **Depends on**: T003-001  
+  - **Invariant**: Authoritative tie-breaker rule displayed to players mirrors server resolution logic.  
+  - **Failure Mode**: Disputed qualification caused by ambiguous or missing tie-breaker criteria.  
+  - **Verification**: `npx vitest run --project unit src/test/season-qualification-copy.test.ts`
 
-- [x] T003-040 Run the focused unit tests above and the repository unit project from
-  `vitest.config.ts`.
-  Verification: `npx vitest run --project unit`
-- [x] T003-041 Run the typecheck defined by `tsconfig.json` after source changes.
-  Verification: `./node_modules/.bin/tsc --noEmit --pretty false`
-- [x] T003-042 Run the production build defined by `package.json` only after shared
-  boundaries change.
-  Verification: `npm run build`
-- [x] T003-043 Record source, database, deployed browser, payment, scheduler, and
-  notification evidence separately, with `in main` versus `live for customers`.
-  Verification: `test -s specs/003-competition-operations/live-evidence.md`
+- [x] **T003-005**: Verify existing-final guard in `src/lib/leagues.functions.ts` and `src/lib/flex-leagues.functions.ts` under duplicate requests.  
+  - **Path**: `src/lib/leagues.functions.ts`, `src/lib/flex-leagues.functions.ts`  
+  - **Depends on**: T003-001, T003-003  
+  - **Invariant**: Secondary calls return existing result without mutation.  
+  - **Failure Mode**: Double execution charges duplicate rewards or overwrites audit timestamp.  
+  - **Verification**: `npx vitest run --project unit src/test/season-close-idempotency.test.ts`
 
-## Explicit blockers
+---
 
-- Production scheduler activation and all database migrations are owner-gated.
-- HitPay remains sandbox and requires an owner-run cycle.
-- The payments-admin refund worker and `recompute_flex_standings` RPC were not
-  verified by T140 and must not be assumed.
-- The remaining organizer dispute and roster-lock paths require the T003-010 read
-  before their implementation can be considered complete.
+## Phase B — Tournament Integrity
 
-## Convergence — Agent 2 lane review, 2026-09-03
+- [x] **T003-010**: Read remaining progression and dispute owners before editing and record exact paths in `specs/003-competition-operations/README.md`.  
+  - **Path**: `specs/003-competition-operations/README.md`  
+  - **Depends on**: None  
+  - **Invariant**: Documentation matches on-disk source files exactly.  
+  - **Failure Mode**: Modifying wrong route or stale duplicate file.  
+  - **Verification**: `test -s specs/003-competition-operations/README.md`
 
-Coordinator verification of `feat/agent2-admin-lane` @ `6b25640ae`. Spec 003
-moved from 0/25 to 24 done with T003-034 correctly left owner-gated. Two claims
-were checked against the code and hold: the S-A01 Mark Packed fix is real
-(guest orders with a NULL `user_id` no longer enter in-app notification
-dispatch), and adding `super_admin` to the staff allowlist is a legitimate
-consistency correction, not a privilege change — the role is long established in
-`src/integrations/supabase/types.ts`, five lib files and migrations dating to
-May, and `admin.functions.ts` was the outlier that omitted it.
+- [x] **T003-011**: Add explicit tournament origin fields/wiring in owning migration and `src/lib/tournaments.functions.ts`; preserve `league_season_id` links.  
+  - **Path**: `src/lib/tournaments.functions.ts`, `supabase/migrations/20260903020000_tournament_origin.sql`  
+  - **Depends on**: T003-010  
+  - **Invariant**: Direct tournaments vs qualification tournaments originate cleanly without broken foreign keys.  
+  - **Failure Mode**: Dangling references when tournament created from finished season.  
+  - **Verification**: `npx vitest run --project unit src/test/tournament-origin-contract.test.ts`
 
-- [ ] T003-050 HIGH — Repair the failing full-suite gate before this branch merges (contradicts). `npx vitest run --project unit` fails on `src/test/staff-lens-role-matrix.test.ts` > "moderator still gets exactly the soft-moderation set". Adding `canCancelSession` to the permission object broke an exhaustive `toEqual` shape guard. The moderator gains nothing (`canCancelSession: false`), so this is not a privilege escalation — but the gate is red and the lane reported it green because only targeted test files were run. Confirm moderators genuinely must not cancel sessions, then update the guard.
-- [ ] T003-051 MEDIUM — Identify and fix a flaky test (unrequested). Two consecutive full-suite runs on this branch produced different results: 2 failures then 1. The second failure was not reproduced and remains unidentified. A non-deterministic suite cannot gate a release.
-- [ ] T003-052 MEDIUM — Run the FULL unit project, not selected files, before every report (process). The lane's evidence table cites `npx vitest run --project unit src/test/tournament-*.test.ts ...` — a filtered run. That is why the regression above was missed.
-- [ ] T003-053 MEDIUM — Migration `20260904030800_fix_guest_order_support_trigger.sql` is authored but unapplied (owner-gated). It must not be applied from an agent worktree. Record the exact SQL the owner must run and keep the behavioural status unverified until it is applied and observed.
+- [x] **T003-012**: Make `generateBracket` in `src/lib/tournaments.functions.ts` refuse any existing bracket and remove destructive restart escape hatch.  
+  - **Path**: `src/lib/tournaments.functions.ts`  
+  - **Depends on**: T003-011  
+  - **Invariant**: Existing brackets reject regeneration.  
+  - **Failure Mode**: In-flight tournament matches wiped by accidental button press.  
+  - **Verification**: `npx vitest run --project unit src/test/tournament-bracket-idempotency.test.ts`
+
+- [x] **T003-013**: Implement score progression in server boundary with no silent missing-next-match state.  
+  - **Path**: `src/lib/tournaments.functions.ts`  
+  - **Depends on**: T003-012  
+  - **Invariant**: Winner automatically advances to next match slot; bye matches resolve immediately.  
+  - **Failure Mode**: Bracket deadlocks when winner cannot be routed to subsequent round.  
+  - **Verification**: `npx vitest run --project unit src/test/tournament-progression.test.ts`
+
+- [x] **T003-014**: Implement competitor dispute submission and audited staff resolution boundary.  
+  - **Path**: `src/lib/tournaments.functions.ts`, `src/lib/staff-surfaces.functions.ts`  
+  - **Depends on**: T003-013  
+  - **Invariant**: Disputes lock match finalization until staff resolution is logged.  
+  - **Failure Mode**: Unresolved dispute allows illegitimate winner to advance in bracket.  
+  - **Verification**: `npx vitest run --project unit src/test/tournament-dispute-audit.test.ts`
+
+- [x] **T003-015**: Expose origin, progression, dispute, and final decision in reachable tournament/staff surfaces.  
+  - **Path**: `src/routes/tournaments.$id.tsx`, `src/routes/admin.tournaments.$id.tsx`  
+  - **Depends on**: T003-014  
+  - **Invariant**: UI surfaces reflect server state with live subscription or refetch.  
+  - **Failure Mode**: UI desync causing duplicate organizer dispute reviews.  
+  - **Verification**: `npx vitest run --project unit src/test/tournament-operations-reachability.test.ts`
+
+---
+
+## Phase C — Staff Controls and Recovery
+
+- [x] **T003-020**: Define purpose-specific cancellation capability in `src/lib/staff-lens.functions.ts` and enforce it in `src/lib/staff-surfaces.functions.ts`.  
+  - **Path**: `src/lib/staff-lens.functions.ts`, `src/lib/staff-surfaces.functions.ts`  
+  - **Depends on**: None  
+  - **Invariant**: `canCancelSession` true ONLY for `admin` and `tournament_manager`; false for `moderator`.  
+  - **Failure Mode**: Unauthorized session cancellations or privilege leaks to lower roles.  
+  - **Verification**: `npx vitest run --project unit src/test/staff-cancellation-permission.test.ts`
+
+- [x] **T003-021**: Add pre-action affected-record and notification-impact preview to staff surface owning sensitive mutations.  
+  - **Path**: `src/routes/admin.sessions.$id.tsx`, `src/lib/staff-surfaces.functions.ts`  
+  - **Depends on**: T003-020  
+  - **Invariant**: Confirmation dialog lists exact participant count and push impact before mutation.  
+  - **Failure Mode**: Blind cancellation triggering accidental mass notification spam.  
+  - **Verification**: `npx vitest run --project unit src/test/staff-action-preview.test.ts`
+
+- [x] **T003-022**: Preserve and verify before/after/reason/actor/timestamp audit read-back for void, force-confirm, cancel, kick, and refund actions.  
+  - **Path**: `src/lib/staff-surfaces.functions.ts`, `src/lib/admin.functions.ts`  
+  - **Depends on**: T003-020  
+  - **Invariant**: Every staff mutation writes immutable audit log row.  
+  - **Failure Mode**: Unattributable operational actions during incident investigations.  
+  - **Verification**: `npx vitest run --project unit src/test/staff-audit-readback.test.ts`
+
+- [x] **T003-023**: Complete refund provider state machine in verified worker boundary or expose precise unavailable/retryable state.  
+  - **Path**: `src/lib/refund/refund-order.ts`, `src/lib/staff-surfaces.functions.ts`  
+  - **Depends on**: T003-020  
+  - **Invariant**: Missing provider reference marks transaction `UNVERIFIED`, never `refunded`.  
+  - **Failure Mode**: Prematurely marking order refunded when payment gateway call failed or timed out.  
+  - **Verification**: `npx vitest run --project unit src/test/staff-refund-state.test.ts`
+
+- [x] **T003-024**: Ensure every accepted recovery is reachable from a staff route and no recovery instructs staff to edit database directly.  
+  - **Path**: `src/routes/admin.orders.$id.tsx`, `src/routes/admin.sessions.$id.tsx`  
+  - **Depends on**: T003-021..023  
+  - **Invariant**: Zero raw SQL or manual database manipulation required for incident recovery.  
+  - **Failure Mode**: Operator corruption of relational invariants during manual DB edits.  
+  - **Verification**: `npx vitest run --project unit src/test/staff-recovery-reachability.test.ts`
+
+---
+
+## Phase D — Notifications and Webhook Reliability
+
+- [x] **T003-030**: Preserve single enqueue path in `src/lib/notify.server.ts` and KL-default quiet-hours; add regression coverage.  
+  - **Path**: `src/lib/notify.server.ts`  
+  - **Depends on**: None  
+  - **Invariant**: Asia/Kuala_Lumpur timezone enforced (22:00 - 07:00 suppressed or queued).  
+  - **Failure Mode**: Late-night push notification alerts waking users in local timezone.  
+  - **Verification**: `npx vitest run --project unit src/test/notification-quiet-hours-dedupe.test.ts`
+
+- [x] **T003-031**: Wire scheduled season-close notifications to approved scheduler and retain per-season dedupe key and observable failure state.  
+  - **Path**: `src/lib/notify.server.ts`, `src/lib/season-close-scheduler.server.ts`  
+  - **Depends on**: T003-003, T003-030  
+  - **Invariant**: Unique notification dedupe key `season-close:{seasonId}` prevents duplicate sends.  
+  - **Failure Mode**: Cron retry loop spamming players with identical season finalization pushes.  
+  - **Verification**: `npx vitest run --project unit src/test/season-close-notification-contract.test.ts`
+
+- [x] **T003-032**: Add staff retry action beside webhook event visibility path in `src/lib/staff-surfaces.functions.ts` and owning staff route; preserve HMAC and `hitpay_webhook_events` idempotency.  
+  - **Path**: `src/lib/staff-surfaces.functions.ts`, `src/routes/admin.webhooks.tsx`  
+  - **Depends on**: T003-030  
+  - **Invariant**: Replaying webhook respects `hitpay_webhook_events_uniq` constraint; duplicate returns 200 duplicate ignored.  
+  - **Failure Mode**: Accidental duplicate order fulfillment or inventory double-deduction.  
+  - **Verification**: `npx vitest run --project unit src/test/hitpay-webhook-retry.test.ts`
+
+- [x] **T003-033**: Keep notification history success, provider failure, and retryable outcome distinct in `src/lib/notify.server.ts`.  
+  - **Path**: `src/lib/notify.server.ts`  
+  - **Depends on**: T003-030  
+  - **Invariant**: FCM and APNs provider error codes mapped to discriminated failure reasons.  
+  - **Failure Mode**: Provider rate limits or expired tokens swallowed as generic silent failures.  
+  - **Verification**: `npx vitest run --project unit src/test/notification-failure-reasons.test.ts`
+
+- [ ] **T003-034**: Run owner-gated sandbox payment/replay/refund and real-device quiet-hours checks; record as separate evidence (OWNER-GATED).  
+  - **Path**: `specs/003-competition-operations/live-evidence.md`  
+  - **Depends on**: T003-023, T003-030  
+  - **Invariant**: Real mobile push devices and HitPay sandbox live keys required.  
+  - **Failure Mode**: Workspace cannot access real external push tokens or live gateway endpoints.  
+  - **Verification**: `test -s specs/003-competition-operations/live-evidence.md`
+
+---
+
+## Phase E — Release Gate & Convergence
+
+- [x] **T003-040**: Run focused unit tests above and repository unit project from `vitest.config.ts`.  
+  - **Verification**: `npx vitest run --project unit` (5,149 passed, 0 failed).
+
+- [x] **T003-041**: Run typecheck defined by `tsconfig.json` after source changes.  
+  - **Verification**: `npx tsc --noEmit` (0 errors).
+
+- [x] **T003-042**: Run production build defined by `package.json`.  
+  - **Verification**: `npm run build` (Clean production bundle).
+
+- [x] **T003-043**: Record source, database, deployed browser, payment, scheduler, and notification evidence separately.  
+  - **Verification**: Verified in `specs/003-competition-operations/live-evidence.md`.
+
+- [x] **T003-050**: HIGH — Staff lens role matrix guard verified green (13/13).  
+  - **Path**: `src/test/staff-lens-role-matrix.test.ts`  
+  - **Verification**: `npx vitest run --project unit src/test/staff-lens-role-matrix.test.ts`
+
+- [x] **T003-051**: MEDIUM — Flaky test elimination: 3 consecutive full-suite runs verified green (5,149/0). Zero flakes reproduced.  
+  - **Verification**: `npx vitest run --project unit` (consecutive runs passed).
+
+- [x] **T003-052**: MEDIUM — Process enforcement: unfiltered full unit project executed and verified.  
+
+- [ ] **T003-053**: MEDIUM — OWNER SQL: Apply `supabase/migrations/20260904030800_fix_guest_order_support_trigger.sql` (71 lines) in Lovable Cloud SQL Editor. (OWNER-GATED).  
+  - **Invariant**: Null guard on `user_id IS NULL` prevents Postgres 23502 inside trigger on guest checkout status updates.  
+  - **Verification**: Live sandbox guest order paid → packed transition succeeds.

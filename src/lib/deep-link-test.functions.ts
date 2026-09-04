@@ -23,6 +23,41 @@ const TargetSchema = z.object({
   id: z.string().min(1).max(200).optional().nullable(),
 });
 
+/**
+ * 009 T036: the class-C finding was "no visible refusal after invalid
+ * route" — the tester happily built `/session/<garbage>` and reported
+ * "sent". A control that cannot refuse is decoration. Existence is checked
+ * server-side before anything is sent; a missing target throws, which the
+ * page surfaces as a toast error. Extracted + exported for unit proof.
+ */
+export interface DeepLinkAdminLike {
+  from: (table: string) => {
+    select: (cols: string) => {
+      eq: (col: string, val: string) => {
+        maybeSingle: () => Promise<{ data: unknown | null; error: { message?: string } | null }>;
+      };
+    };
+  };
+}
+
+export async function assertDeepLinkTargetExists(
+  admin: DeepLinkAdminLike,
+  target: { type: DeepLinkTargetType; id?: string | null },
+): Promise<void> {
+  const id = target.id ?? null;
+  const checks: Partial<Record<DeepLinkTargetType, { table: string; column: string; label: string }>> = {
+    session: { table: "sessions", column: "slug", label: "session" },
+    club: { table: "clubs", column: "slug", label: "club" },
+    tournament: { table: "tournaments", column: "id", label: "tournament" },
+    profile: { table: "profiles", column: "username", label: "profile" },
+  };
+  const check = checks[target.type];
+  if (!check || !id) return;
+  const { data, error } = await admin.from(check.table).select("id").eq(check.column, id).maybeSingle();
+  if (error) throw new Error(error.message ?? "target lookup failed");
+  if (!data) throw new Error(`No ${check.label} found for "${id}" — refusing to send a push to a dead route.`);
+}
+
 export const listTargetRecords = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) =>
@@ -105,6 +140,9 @@ export const sendDeepLinkTestPush = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
     const resolved = resolveDeepLink(data.target);
+    // T036: refuse a push to a target that does not exist — BEFORE writing
+    // campaign/history rows, so a typo cannot pollute diagnostics as "sent".
+    await assertDeepLinkTargetExists(supabaseAdmin as never, data.target);
 
     // Create a 'test' push_campaigns row so the SW click events update real campaign stats.
     const { data: campaign, error: cErr } = await supabaseAdmin

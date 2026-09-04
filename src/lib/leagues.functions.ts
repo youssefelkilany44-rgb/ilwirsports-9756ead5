@@ -10,6 +10,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { seasonFinalsPath } from "@/lib/flex-links";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { hasPerk, type MembershipTier } from "@/lib/membership-perks";
 import { notifyClubCompetitionPublished } from "./tournaments.functions";
 import { assertCanOrganize, loadCanOrganize } from "@/lib/organizer-capability";
@@ -402,6 +403,59 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
       priority_slot: priority,
       featured: team.featured ?? featured,
     };
+  });
+
+// ─── Club as competitor (008 T007 + T021 + T023) ────────────────────────────
+// Decided model: club as hub of named teams. The FIRST entry auto-creates
+// exactly one team named after the club and asks NOTHING (EnterClubInput has
+// no team field); further teams are added explicitly and only after the club
+// has entered once. Captain/vice-captain only, audited, reversible while the
+// season is open. Logic lives in `@/lib/club-league-entry.ts` (unit-proven);
+// these are thin authorized wrappers using the service client because the
+// reads span other captains' rows (base table SELECT is captain-reads-own).
+export const enterClubInLeagueSeason = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(async (d) => {
+    const { EnterClubInput } = await import("@/lib/club-league-entry");
+    return EnterClubInput.parse(d);
+  })
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const { enterClubFirstTeam } = await import("@/lib/club-league-entry");
+    return enterClubFirstTeam(supabaseAdmin as never, {
+      seasonId: data.season_id,
+      clubId: data.club_id,
+      userId,
+    });
+  });
+
+export const addClubTeamToLeagueSeason = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(async (d) => {
+    const { AddClubTeamInput } = await import("@/lib/club-league-entry");
+    return AddClubTeamInput.parse(d);
+  })
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const { addClubTeam } = await import("@/lib/club-league-entry");
+    return addClubTeam(supabaseAdmin as never, {
+      seasonId: data.season_id,
+      clubId: data.club_id,
+      teamName: data.team_name,
+      userId,
+    });
+  });
+
+export const withdrawClubTeamFromLeagueSeason = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(async (d) => {
+    const { WithdrawClubTeamInput } = await import("@/lib/club-league-entry");
+    return WithdrawClubTeamInput.parse(d);
+  })
+  .handler(async ({ data, context }) => {
+    const { userId } = context;
+    const { withdrawClubTeam } = await import("@/lib/club-league-entry");
+    return withdrawClubTeam(supabaseAdmin as never, { teamId: data.team_id, userId });
   });
 
 // ─── listRegistrations (organizer) ──────────────────────────────────────────

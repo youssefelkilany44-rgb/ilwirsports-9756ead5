@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+
+/**
+ * 005 capability matrix — registration + super_admin answers (code side).
+ *
+ *  - Registration is 62 tools; the six underscore-prefixed helper modules
+ *    (`_admin`, `_admin-audit`, `_mask`, `_prayer-context`, `_staff`,
+ *    `_store-catalog-guard`) must NEVER be registered as tools. Pinned here
+ *    so adding/removing a tool is a conscious, reviewed act.
+ *  - T032 (code half): `has_role` is EXACT match
+ *    (`role = _role`, migration 20260510163628 lines 44-51), so
+ *    `requireAdmin` (checks 'admin' only, `_admin.ts:44`) refuses a pure
+ *    super_admin. Tools on `requireStaff` loop the role list (which includes
+ *    super_admin) and are unaffected. The live `SELECT prosrc` + role census
+ *    stay owner-gated; this file pins the code-side consequences.
+ */
+describe("005: MCP registry is 62 tools, helpers unregistered", () => {
+  it("exactly 62 tool modules imported, none underscore-prefixed", () => {
+    const src = readFileSync("src/lib/mcp/index.ts", "utf8");
+    const imports = [...src.matchAll(/from "\.\/tools\/([^"]+)"/g)].map((m) => m[1]);
+    expect(imports).toHaveLength(62);
+    expect(imports.filter((n) => n.startsWith("_"))).toEqual([]);
+  });
+
+  it("the six helper modules exist and stay out of the registry", () => {
+    const helpers = ["_admin", "_admin-audit", "_mask", "_prayer-context", "_staff", "_store-catalog-guard"];
+    const onDisk = readdirSync("src/lib/mcp/tools");
+    for (const h of helpers) {
+      expect(onDisk).toContain(`${h}.ts`);
+      const src = readFileSync("src/lib/mcp/index.ts", "utf8");
+      expect(src).not.toContain(`./tools/${h}`);
+    }
+  });
+});
+
+describe("005 T032 code half: requireAdmin is admin-exact, requireStaff loops roles", () => {
+  it("has_role compares exact (migration source)", () => {
+    const m = readFileSync(
+      "supabase/migrations/20260510100008_38c3c6cc-1060-4223-9939-275b12961428.sql",
+      "utf8",
+    );
+    expect(m).toMatch(/where user_id = _user_id and role = _role/);
+  });
+
+  it("requireAdmin checks 'admin' only — the super_admin exclusion set is explicit", () => {
+    const guard = readFileSync("src/lib/mcp/tools/_admin.ts", "utf8");
+    expect(guard).toContain('_role: "admin"');
+    // requireStaff loops an explicit list INCLUDING super_admin.
+    const staff = readFileSync("src/lib/mcp/tools/_staff.ts", "utf8");
+    expect(staff).toContain('"super_admin"');
+  });
+});

@@ -28,3 +28,72 @@ export function hitpayApiBase(mode: HitpayMode = resolveHitpayMode()): string {
 export function hitpayPaymentRequestsUrl(mode: HitpayMode = resolveHitpayMode()): string {
   return `${hitpayApiBase(mode)}/v1/payment-requests`;
 }
+
+export interface HitpayCredentialCheck {
+  ok: boolean;
+  mode: HitpayMode;
+  hasApiKey: boolean;
+  hasSalt: boolean;
+  reason?: string;
+}
+
+/**
+ * Verify HitPay sandbox credentials in the runtime environment.
+ * Reports presence and mode only — NEVER prints or returns secret values.
+ * Fails closed when credentials are missing or mode is not sandbox.
+ */
+export function checkHitpaySandboxCredentials(
+  env: { HITPAY_MODE?: string; HITPAY_API_KEY?: string; HITPAY_SALT?: string } = process.env as never,
+): HitpayCredentialCheck {
+  const mode = resolveHitpayMode(env.HITPAY_MODE);
+  const hasApiKey = Boolean(env.HITPAY_API_KEY && env.HITPAY_API_KEY.trim().length > 0);
+  const hasSalt = Boolean(env.HITPAY_SALT && env.HITPAY_SALT.trim().length > 0);
+
+  if (mode !== "sandbox") {
+    return {
+      ok: false,
+      mode,
+      hasApiKey,
+      hasSalt,
+      reason: `HitPay is configured for mode "${mode}", but sandbox mode is required for this operation.`,
+    };
+  }
+
+  if (!hasApiKey && !hasSalt) {
+    return {
+      ok: false,
+      mode,
+      hasApiKey,
+      hasSalt,
+      reason: "Missing both HITPAY_API_KEY and HITPAY_SALT in environment.",
+    };
+  }
+
+  if (!hasApiKey) {
+    return {
+      ok: false,
+      mode,
+      hasApiKey,
+      hasSalt,
+      reason: "Missing HITPAY_API_KEY in environment.",
+    };
+  }
+
+  if (!hasSalt) {
+    return {
+      ok: false,
+      mode,
+      hasApiKey,
+      hasSalt,
+      reason: "Missing HITPAY_SALT in environment.",
+    };
+  }
+
+  return {
+    ok: true,
+    mode: "sandbox",
+    hasApiKey: true,
+    hasSalt: true,
+  };
+}
+

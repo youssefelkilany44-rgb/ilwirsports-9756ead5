@@ -32,20 +32,32 @@ function normalizeTier(tier: unknown): MembershipTier {
     : "free";
 }
 
+export type MembershipTierResult =
+  | { ok: true; tier: MembershipTier }
+  | { ok: false; reason: string };
+
 /** Resolve the caller's effective tier from the database, failing closed. */
 export async function resolveActiveMembershipTier(
   supabase: {
     rpc: (name: string, args: Record<string, string>) => Promise<{ data: unknown; error: unknown }>;
   },
   userId: string,
-): Promise<MembershipTier> {
+): Promise<MembershipTierResult> {
   try {
     const { data, error } = await supabase.rpc("get_active_membership_tier", {
       _user_id: userId,
     });
-    return error ? "free" : normalizeTier(data);
-  } catch {
-    return "free";
+    if (error) {
+      const reason =
+        typeof error === "object" && error && "message" in error
+          ? String((error as any).message)
+          : "Database RPC error resolving membership tier";
+      return { ok: false, reason };
+    }
+    return { ok: true, tier: normalizeTier(data) };
+  } catch (err: any) {
+    const reason = err?.message ? String(err.message) : "Failed to resolve membership tier";
+    return { ok: false, reason };
   }
 }
 
@@ -107,11 +119,11 @@ export const getMyMembership = createServerFn({ method: "GET" }).handler(async (
  */
 export async function requireTier(context: any, perk: PerkKey): Promise<void> {
   const { supabase, userId } = context;
-  const { data } = await supabase.rpc("get_active_membership_tier", {
-    _user_id: userId,
-  });
-  const tier: MembershipTier = (data as MembershipTier | null) ?? "free";
-  if (!hasPerk(tier, perk)) {
+  const res = await resolveActiveMembershipTier(supabase, userId);
+  if (!res.ok) {
+    throw new Error(`Membership resolution failed (${res.reason}): cannot verify access to ${perk}`);
+  }
+  if (!hasPerk(res.tier, perk)) {
     throw new Error(`Upgrade required: ${perk} needs ${requiredTierFor(perk)}+`);
   }
 }

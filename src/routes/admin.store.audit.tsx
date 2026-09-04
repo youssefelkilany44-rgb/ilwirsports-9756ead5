@@ -46,6 +46,7 @@ const COLORS: Record<string, string> = {
   delete: "text-rose-300",
   scheduled_publish: "text-teal-300",
   scheduled_publish_failed: "text-rose-300",
+  order_pricing_refused: "text-amber-400 font-bold",
 };
 const ACTIONS = [
   "",
@@ -56,9 +57,11 @@ const ACTIONS = [
   "delete",
   "scheduled_publish",
   "scheduled_publish_failed",
+  "order_pricing_refused",
 ];
 const ENTITIES = [
   "",
+  "order",
   "products",
   "product_variants",
   "product_images",

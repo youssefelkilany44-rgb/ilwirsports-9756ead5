@@ -1,0 +1,750 @@
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  getProductImageUploadUrl,
+  upsertProduct,
+  addProductImage,
+} from "@/lib/admin.functions";
+import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
+import {
+  importProductsFromApify,
+  importProductFromUrl,
+  rehostImageToStore,
+  polishProductCopy,
+  generateProductContent,
+} from "@/lib/product-import.functions";
+import { brandImageForStore } from "@/lib/brand-image.functions";
+import {
+  Download,
+  Loader2,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { inputCls } from "./constants";
+
+export type SingleImportPreview = {
+  source_url: string;
+  title: string;
+  description: string;
+  price_cents: number;
+  currency: string;
+  brand: string;
+  product_type: string;
+  gtin: string;
+  mpn: string;
+  images: string[];
+  benefits: string[];
+  seo_title: string;
+  seo_description: string;
+  degraded: boolean;
+  message: string | null;
+  provider: string;
+  attempts: Array<{
+    stage: string;
+    status: "success" | "skipped" | "failed";
+    detail: string;
+  }>;
+  recovery: string[];
+};
+
+export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
+  const apifyFn = useServerFn(importProductsFromApify);
+  const importUrlFn = useServerFn(importProductFromUrl);
+  const upsertFn = useServerFn(upsertProduct);
+  const brandFn = useServerFn(brandImageForStore);
+  const polishFn = useServerFn(polishProductCopy);
+  const addImg = useServerFn(addProductImage);
+  const getUpload = useServerFn(getProductImageUploadUrl);
+
+  const [apifyUrl, setApifyUrl] = useState("");
+  const [apifyLoading, setApifyLoading] = useState(false);
+  const [items, setItems] = useState<any[] | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [autoPolish, setAutoPolish] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+
+  const [singleUrl, setSingleUrl] = useState("");
+  const [singleLoading, setSingleLoading] = useState(false);
+  const [singleSaving, setSingleSaving] = useState(false);
+  const [singlePreview, setSinglePreview] = useState<SingleImportPreview | null>(null);
+
+  function slugify(s: string) {
+    return (
+      s
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 80) || `p-${Date.now()}`
+    );
+  }
+
+  async function fetchApify() {
+    if (!apifyUrl) return;
+    setApifyLoading(true);
+    setItems(null);
+    setPicked(new Set());
+    try {
+      const r: any = await apifyFn({ data: { url: apifyUrl, limit: 60 } });
+      setItems(r.items ?? []);
+      setPicked(new Set((r.items ?? []).map((_: any, i: number) => i)));
+      if (!r.items?.length) toast.warning(r.message || "No items in dataset");
+      else toast.success(`Fetched ${r.items.length} items`);
+    } catch (e: any) {
+      toast.error(e?.message || "Apify import failed");
+    } finally {
+      setApifyLoading(false);
+    }
+  }
+
+  async function createSelected() {
+    if (!items || picked.size === 0) return;
+    setCreating(true);
+    const chosen = Array.from(picked)
+      .map((i) => items[i])
+      .filter(Boolean);
+    setProgress({ done: 0, total: chosen.length });
+    let ok = 0;
+    for (const it of chosen) {
+      try {
+        let copy: any = {
+          title: it.title,
+          description: it.description ?? "",
+          seo_title: null as string | null,
+          seo_description: null as string | null,
+          benefits: [] as string[],
+        };
+        if (autoPolish) {
+          try {
+            const p: any = await polishFn({
+              data: {
+                title: it.title || "",
+                description: it.description || "",
+                brand: it.brand || "",
+              },
+            });
+            copy = {
+              title: p.title || copy.title,
+              description: p.description || copy.description,
+              seo_title: p.seo_title || null,
+              seo_description: p.seo_description || null,
+              benefits: Array.isArray(p.benefits) ? p.benefits : [],
+            };
+          } catch {
+            /* fail-soft: keep raw */
+          }
+        }
+        const saved: any = await upsertFn({
+          data: {
+            title: copy.title,
+            slug: slugify(copy.title),
+            description: copy.description,
+            price_cents: it.price_cents ?? 0,
+            currency: it.currency || "MYR",
+            is_active: false,
+            metadata: {
+              benefits: copy.benefits,
+              limited: false,
+              seo_title: copy.seo_title,
+              seo_description: copy.seo_description,
+              imported_from: it.source_url || apifyUrl,
+            },
+          },
+        });
+        const pid = saved?.id;
+        if (pid && Array.isArray(it.images)) {
+          let pos = 1;
+          for (const url of it.images.slice(0, 6)) {
+            try {
+              const b: any = await brandFn({ data: { url } });
+              await addImg({
+                data: { product_id: pid, url: b.plainUrl, position: pos++, alt: "original" },
+              });
+              if (b.brandedUrl) {
+                await addImg({
+                  data: { product_id: pid, url: b.brandedUrl, position: pos++, alt: "branded" },
+                });
+              }
+            } catch {
+              /* fail-soft per image */
+            }
+          }
+        }
+        ok++;
+      } catch (e: any) {
+        toast.error(`Failed: ${it.title?.slice(0, 40)} — ${e?.message ?? "error"}`);
+      }
+      setProgress((prev) => (prev ? { ...prev, done: prev.done + 1 } : prev));
+    }
+    setCreating(false);
+    setProgress(null);
+    setItems(null);
+    setPicked(new Set());
+    setApifyUrl("");
+    onCreated();
+    toast.success(`Created ${ok} draft${ok === 1 ? "" : "s"}`);
+  }
+
+  async function fetchSingle() {
+    if (!singleUrl) return;
+    setSingleLoading(true);
+    setSinglePreview(null);
+    try {
+      const r: any = await importUrlFn({ data: { url: singleUrl } });
+      // Auto-polish for ILWIR voice
+      let copy: any = {
+        title: r.title,
+        description: r.description,
+        seo_title: null,
+        seo_description: null,
+        benefits: [],
+      };
+      try {
+        const p: any = await polishFn({
+          data: { title: r.title || "", description: r.description || "", brand: r.brand || "" },
+        });
+        copy = {
+          title: p.title || copy.title,
+          description: p.description || copy.description,
+          seo_title: p.seo_title || null,
+          seo_description: p.seo_description || null,
+          benefits: Array.isArray(p.benefits) ? p.benefits : [],
+        };
+      } catch {
+        /* fail-soft */
+      }
+      setSinglePreview({
+        source_url: r.source_url || singleUrl,
+        title: copy.title || r.title || "",
+        description: copy.description || r.description || "",
+        price_cents: Number(r.price_cents ?? 0),
+        currency: r.currency || "MYR",
+        brand: r.brand || "",
+        product_type: r.product_type || "",
+        gtin: r.gtin || "",
+        mpn: r.mpn || "",
+        images: Array.isArray(r.images) ? r.images.slice(0, 6) : [],
+        benefits: copy.benefits,
+        seo_title: copy.seo_title || "",
+        seo_description: copy.seo_description || "",
+        degraded: Boolean(r.degraded),
+        message: r.message || null,
+        provider: r.provider || "generic",
+        attempts: Array.isArray(r.attempts) ? r.attempts : [],
+        recovery: Array.isArray(r.recovery) ? r.recovery : [],
+      });
+      if (!r.title && !r.description && !r.images?.length) {
+        toast.warning("Source checked — choose a recovery path in the import report");
+      } else {
+        toast.success("Import preview ready — review before saving");
+      }
+    } catch (e: any) {
+      toast.error(e?.message || "Import failed");
+    } finally {
+      setSingleLoading(false);
+    }
+  }
+
+  async function saveSingleDraft() {
+    if (!singlePreview) return;
+    if (!singlePreview.title.trim()) {
+      toast.error("Add a product title before saving the draft");
+      return;
+    }
+    setSingleSaving(true);
+    try {
+      const saved: any = await upsertFn({
+        data: {
+          title: singlePreview.title.trim(),
+          slug: slugify(singlePreview.title),
+          description: singlePreview.description.trim(),
+          price_cents: Math.max(0, Math.round(singlePreview.price_cents)),
+          currency: singlePreview.currency.trim().toUpperCase() || "MYR",
+          is_active: false,
+          metadata: {
+            benefits: singlePreview.benefits,
+            limited: false,
+            seo_title: singlePreview.seo_title || null,
+            seo_description: singlePreview.seo_description || null,
+            imported_from: singlePreview.source_url,
+            source_brand: singlePreview.brand || null,
+            product_type: singlePreview.product_type || null,
+            gtin: singlePreview.gtin || null,
+            mpn: singlePreview.mpn || null,
+          },
+        },
+      });
+      const pid = saved?.id;
+      let copiedImages = 0;
+      if (pid) {
+        let pos = 1;
+        for (const url of singlePreview.images) {
+          try {
+            const branded: any = await brandFn({ data: { url } });
+            await addImg({
+              data: { product_id: pid, url: branded.plainUrl, position: pos++, alt: "original" },
+            });
+            copiedImages++;
+            if (branded.brandedUrl) {
+              await addImg({
+                data: {
+                  product_id: pid,
+                  url: branded.brandedUrl,
+                  position: pos++,
+                  alt: "ILWIR branded variation",
+                },
+              });
+              copiedImages++;
+            }
+          } catch {
+            // Preserve the draft when one remote image is blocked or disappears.
+          }
+        }
+      }
+      onCreated();
+      setSingleUrl("");
+      setSinglePreview(null);
+      toast.success(
+        copiedImages > 0
+          ? `Draft saved with ${copiedImages} stored image${copiedImages === 1 ? "" : "s"}`
+          : "Draft saved — add product media before publishing",
+      );
+    } catch (e: any) {
+      toast.error(e?.message || "Couldn't save import draft");
+    } finally {
+      setSingleSaving(false);
+    }
+  }
+
+  async function getPreviewUploadUrl(ext: string, opts?: { contentType?: string; size?: number }) {
+    return await getUpload({ data: { ext, ...(opts ?? {}) } as any });
+  }
+
+  return (
+    <div className="mt-6 grid gap-4 md:grid-cols-2">
+      {/* A — Apify dataset */}
+      <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
+        <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-amber-200/80">
+          <Download className="h-3.5 w-3.5" /> Import from Apify dataset
+        </div>
+        <p className="mt-1 text-[11px] text-amber-200/60">
+          Paste a dataset JSON URL (Shopee · Lazada · AliExpress · Amazon · any actor).
+        </p>
+        <div className="mt-2 flex gap-2">
+          <input
+            value={apifyUrl}
+            onChange={(e) => setApifyUrl(e.target.value)}
+            placeholder="https://api.apify.com/v2/datasets/…/items?format=json"
+            className={`${inputCls} flex-1`}
+          />
+          <button
+            type="button"
+            onClick={fetchApify}
+            disabled={apifyLoading || !apifyUrl}
+            className="rounded-full bg-amber-500/20 px-4 py-2 text-xs text-amber-100 ring-1 ring-amber-400/40 hover:bg-amber-500/30 disabled:opacity-50"
+          >
+            {apifyLoading ? "Fetching…" : "Fetch"}
+          </button>
+        </div>
+
+        {items && (
+          <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-amber-500/20 bg-card p-2">
+            {items.length === 0 && <p className="p-2 text-xs text-amber-200/60">No items.</p>}
+            {items.map((it: any, i: number) => (
+              <label
+                key={i}
+                className="flex cursor-pointer items-start gap-2 rounded-lg p-2 hover:bg-amber-500/5"
+              >
+                <input
+                  type="checkbox"
+                  checked={picked.has(i)}
+                  onChange={(e) => {
+                    setPicked((prev) => {
+                      const next = new Set(prev);
+                      if (e.target.checked) next.add(i);
+                      else next.delete(i);
+                      return next;
+                    });
+                  }}
+                  className="mt-1 accent-amber-400"
+                />
+                {it.images?.[0] ? (
+                  <img
+                    src={it.images[0]}
+                    alt=""
+                    className="h-10 w-10 rounded object-cover"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded bg-amber-500/10 text-[9px] text-amber-200/60">
+                    no img
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs text-amber-50">
+                    {it.title || <span className="text-amber-300">Untitled</span>}
+                  </p>
+                  <p className="text-[10px] text-amber-200/50">
+                    {it.currency} {((it.price_cents ?? 0) / 100).toFixed(2)} ·{" "}
+                    {it.images?.length ?? 0} img
+                  </p>
+                  {(() => {
+                    const missing: string[] = [];
+                    if (!it.title) missing.push("title");
+                    if (!it.description) missing.push("description");
+                    if (!it.price_cents) missing.push("price");
+                    if (!it.images?.length) missing.push("images");
+                    return missing.length ? (
+                      <p className="mt-0.5 text-[10px] text-amber-300/80">
+                        Missing: {missing.join(" · ")}
+                      </p>
+                    ) : (
+                      <p className="mt-0.5 text-[10px] text-emerald-300/70">
+                        All fields ok — saves as draft
+                      </p>
+                    );
+                  })()}
+                </div>
+              </label>
+            ))}
+          </div>
+        )}
+
+        {items && items.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 text-[11px] text-amber-200/80">
+              <input
+                type="checkbox"
+                checked={autoPolish}
+                onChange={(e) => setAutoPolish(e.target.checked)}
+                className="accent-amber-400"
+              />
+              <DiamondIcon className="h-3 w-3" /> Auto-polish with ILWIR voice
+            </label>
+            <button
+              type="button"
+              onClick={createSelected}
+              disabled={creating || picked.size === 0}
+              className="ml-auto rounded-full bg-emerald-500 px-4 py-2 text-xs font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
+            >
+              {creating
+                ? `Creating ${progress?.done ?? 0}/${progress?.total ?? 0}…`
+                : `Import ${picked.size} as drafts`}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* B — Single URL */}
+      <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+        <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-muted-foreground/80">
+          <Download className="h-3.5 w-3.5" /> Import from any website URL
+        </div>
+        <p className="mt-1 text-[11px] text-muted-foreground">
+          URL → extract → ILWIR polish → media protection → editable draft. Nothing publishes
+          automatically.
+        </p>
+        <div className="mt-2 flex min-w-0 flex-col gap-2 sm:flex-row">
+          <input
+            value={singleUrl}
+            onChange={(e) => {
+              setSingleUrl(e.target.value);
+              setSinglePreview(null);
+            }}
+            placeholder="https://brand.com/products/…"
+            className={`${inputCls} min-w-0 flex-1`}
+          />
+          <button
+            type="button"
+            onClick={fetchSingle}
+            disabled={singleLoading || singleSaving || !singleUrl}
+            className="min-h-11 shrink-0 rounded-full bg-emerald-500/20 px-4 py-2 text-xs text-foreground ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
+          >
+            {singleLoading ? "Building preview…" : "Fetch preview"}
+          </button>
+        </div>
+        <p className="mt-2 text-[10px] text-muted-foreground">
+          Public pages use direct HTML or a public reader. Login/CAPTCHA marketplaces switch to a
+          guided dataset or media fallback without inventing facts.
+        </p>
+
+        {singlePreview && (
+          <div className="mt-4 min-w-0 border-t border-emerald-500/20 pt-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-foreground">Review imported draft</p>
+                <p className="mt-0.5 break-all text-[10px] text-muted-foreground">
+                  Source: {singlePreview.source_url}
+                </p>
+                <p className="mt-1 text-[9px] uppercase tracking-widest text-emerald-300/70">
+                  {singlePreview.provider} pipeline
+                </p>
+              </div>
+              <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-widest text-muted-foreground">
+                Draft only
+              </span>
+            </div>
+
+            {(singlePreview.degraded || singlePreview.message) && (
+              <p className="mt-3 rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-100">
+                {singlePreview.message ||
+                  "The source blocked part of the import. Review every field before saving."}
+              </p>
+            )}
+
+            {singlePreview.attempts.length > 0 && (
+              <div className="mt-3 rounded-xl border border-emerald-500/15 bg-black/25 p-3">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                  Import report
+                </p>
+                <div className="mt-2 grid gap-2">
+                  {singlePreview.attempts.map((attempt, index) => (
+                    <div
+                      key={`${attempt.stage}-${index}`}
+                      className="grid grid-cols-[0.55rem_minmax(0,1fr)] items-start gap-2"
+                    >
+                      <span
+                        className={`mt-1 h-2 w-2 rounded-full ${
+                          attempt.status === "success"
+                            ? "bg-emerald-400"
+                            : attempt.status === "skipped"
+                              ? "bg-amber-300"
+                              : "bg-rose-400"
+                        }`}
+                        aria-hidden
+                      />
+                      <p className="min-w-0 text-[10px] leading-relaxed text-foreground/70">
+                        <span className="font-semibold capitalize text-foreground">
+                          {attempt.stage.replaceAll("_", " ")}
+                        </span>{" "}
+                        · {attempt.detail}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {singlePreview.recovery.length > 0 && (
+              <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/5 p-3">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-amber-200">
+                  Finish the draft
+                </p>
+                <ol className="mt-2 grid gap-1.5 text-[10px] leading-relaxed text-amber-50/75">
+                  {singlePreview.recovery.map((step, index) => (
+                    <li key={step} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-2">
+                      <span className="font-semibold text-amber-300">{index + 1}</span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
+            <div className="mt-3 grid min-w-0 gap-3">
+              <label className="min-w-0 text-[10px] uppercase tracking-widest text-muted-foreground">
+                Product title
+                <input
+                  value={singlePreview.title}
+                  onChange={(e) =>
+                    setSinglePreview((prev) => (prev ? { ...prev, title: e.target.value } : prev))
+                  }
+                  className={`${inputCls} mt-1 w-full min-w-0 normal-case tracking-normal`}
+                />
+              </label>
+              <label className="min-w-0 text-[10px] uppercase tracking-widest text-muted-foreground">
+                Description
+                <textarea
+                  value={singlePreview.description}
+                  onChange={(e) =>
+                    setSinglePreview((prev) =>
+                      prev ? { ...prev, description: e.target.value } : prev,
+                    )
+                  }
+                  rows={4}
+                  className={`${inputCls} mt-1 w-full min-w-0 resize-y normal-case tracking-normal`}
+                />
+              </label>
+              <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+                <label className="min-w-0 text-[10px] uppercase tracking-widest text-muted-foreground">
+                  Price
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={(singlePreview.price_cents / 100).toString()}
+                    onChange={(e) =>
+                      setSinglePreview((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              price_cents: Math.max(
+                                0,
+                                Math.round(Number(e.target.value || 0) * 100),
+                              ),
+                            }
+                          : prev,
+                      )
+                    }
+                    className={`${inputCls} mt-1 w-full min-w-0 normal-case tracking-normal`}
+                  />
+                </label>
+                <label className="min-w-0 text-[10px] uppercase tracking-widest text-muted-foreground">
+                  Currency
+                  <input
+                    value={singlePreview.currency}
+                    maxLength={3}
+                    onChange={(e) =>
+                      setSinglePreview((prev) =>
+                        prev ? { ...prev, currency: e.target.value.toUpperCase() } : prev,
+                      )
+                    }
+                    className={`${inputCls} mt-1 w-full min-w-0 uppercase tracking-normal`}
+                  />
+                </label>
+              </div>
+              <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
+                {(
+                  [
+                    ["Product type", "product_type"],
+                    ["GTIN", "gtin"],
+                    ["MPN", "mpn"],
+                  ] as const
+                ).map(([label, key]) => (
+                  <label
+                    key={key}
+                    className="min-w-0 text-[10px] uppercase tracking-widest text-muted-foreground"
+                  >
+                    {label}
+                    <input
+                      value={singlePreview[key]}
+                      onChange={(e) =>
+                        setSinglePreview((prev) =>
+                          prev ? { ...prev, [key]: e.target.value } : prev,
+                        )
+                      }
+                      className={`${inputCls} mt-1 w-full min-w-0 normal-case tracking-normal`}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                  Selected media
+                </p>
+                <span className="text-[10px] text-muted-foreground">
+                  {singlePreview.images.length} source image
+                  {singlePreview.images.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              {singlePreview.images.length > 0 ? (
+                <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                  {singlePreview.images.map((url, index) => (
+                    <div
+                      key={`${url}-${index}`}
+                      className="group relative aspect-square min-w-0 overflow-hidden rounded-lg border border-emerald-400/20 bg-card"
+                    >
+                      <img
+                        src={url}
+                        alt={`Imported product view ${index + 1}`}
+                        className="h-full w-full object-cover"
+                        loading="lazy"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSinglePreview((prev) =>
+                            prev
+                              ? { ...prev, images: prev.images.filter((_, i) => i !== index) }
+                              : prev,
+                          )
+                        }
+                        className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/80 text-white ring-1 ring-white/20 hover:bg-rose-500"
+                        aria-label={`Remove imported image ${index + 1}`}
+                        title="Remove image"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-2 rounded-lg border border-amber-400/25 bg-amber-400/10 px-3 py-2 text-[11px] text-amber-100">
+                  This marketplace did not expose a usable public image. Upload the real product
+                  photos below; ILWIR keeps the draft inactive until its media and price are ready.
+                </p>
+              )}
+              <div className="mt-3 rounded-xl border border-emerald-400/20 bg-card p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-foreground">
+                  Add real product photos
+                </p>
+                <p className="mt-1 text-[10px] leading-relaxed text-foreground/55">
+                  Fast recovery for Shopee, AliExpress, and other login-protected pages. Images are
+                  compressed, stored in ILWIR, and remain draft-only.
+                </p>
+                <div className="mt-3">
+                  <StoreImageDrop
+                    getSignedUrl={getPreviewUploadUrl}
+                    onUploaded={({ publicUrl }) => {
+                      setSinglePreview((prev) =>
+                        prev && !prev.images.includes(publicUrl)
+                          ? { ...prev, images: [...prev.images, publicUrl].slice(0, 8) }
+                          : prev,
+                      );
+                    }}
+                    multiple
+                    label="Drop product photos here or choose from your device"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-1 text-[10px] text-foreground/60">
+              <p>
+                Saving stores a plain source copy plus an ILWIR-framed catalog variation when the
+                source image can be safely fetched.
+              </p>
+              <p>ILWIR copy and SEO fields are prepared for review in the full product editor.</p>
+              <p>
+                Variants are not invented. Add real size, color, stock, shipping, and identifiers
+                after saving.
+              </p>
+              {singlePreview.brand && <p>Source brand retained for audit: {singlePreview.brand}</p>}
+              {singlePreview.price_cents <= 0 && (
+                <p className="text-amber-200">Price is missing. Add it before publishing.</p>
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSinglePreview(null)}
+                disabled={singleSaving}
+                className="min-h-11 rounded-full border border-white/10 px-4 py-2 text-xs text-white/70 hover:bg-white/5 disabled:opacity-50"
+              >
+                Discard preview
+              </button>
+              <button
+                type="button"
+                onClick={saveSingleDraft}
+                disabled={singleSaving || !singlePreview.title.trim()}
+                className="min-h-11 rounded-full bg-emerald-400 px-5 py-2 text-xs font-semibold text-emerald-950 shadow-[0_10px_30px_rgba(52,211,153,0.2)] hover:bg-emerald-300 disabled:opacity-50"
+              >
+                {singleSaving ? "Saving draft…" : "Save as draft"}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+

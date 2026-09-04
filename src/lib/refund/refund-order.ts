@@ -1,0 +1,202 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { updatePaymentStatus } from "@/lib/admin.functions";
+import type { PaymentRow, RefundRailId } from "./rail";
+import { getRefundAdapter } from "./adapters";
+
+export interface RefundOrderInput {
+  orderId: string;
+  amount?: number;
+  idempotencyKey: string;
+  reason?: string;
+  rail?: never; // Negative control: rail passed by caller must be rejected
+  [key: string]: unknown;
+}
+
+export interface RefundOrderResult {
+  status: "refunded" | "UNVERIFIED" | "processing" | "failed";
+  providerRef: string | null;
+  railId: RefundRailId;
+  amount: number;
+  alreadyApplied: boolean;
+}
+
+/**
+ * Server-side Admin Authorization Gate (FR-044, S-R05)
+ * Refuses non-admin callers server-side.
+ */
+export async function assertRefundAdmin(supabase: any, userId: string): Promise<void> {
+  const { data, error } = await supabase.rpc("has_role", {
+    _user_id: userId,
+    _role: "admin",
+  });
+  if (error) {
+    throw new Error(`AUTH_CHECK_FAILED: ${error.message}`);
+  }
+  if (!data) {
+    throw new Error("FORBIDDEN_NOT_ADMIN: Only administrators can execute refunds.");
+  }
+}
+
+/**
+ * Core refund execution logic.
+ * Resolves rail from the order's payment row, checks idempotency ledger,
+ * dispatches to adapter, persists providerRef, and delegates effects to updatePaymentStatus.
+ */
+export async function executeRefundOrder(
+  input: RefundOrderInput,
+  context: { supabase: any; userId: string },
+): Promise<RefundOrderResult> {
+  const { supabase, userId } = context;
+
+  // 1. Enforce Admin Authorization server-side (S-R05)
+  await assertRefundAdmin(supabase, userId);
+
+  // 2. Reject caller-supplied rail (S-R04 negative control)
+  if ("rail" in input && (input as any).rail !== undefined) {
+    throw new Error(
+      "INVALID_ARGUMENT: Caller cannot specify 'rail'. Rail is resolved strictly from the order's payment row.",
+    );
+  }
+
+  if (!input.idempotencyKey || !input.idempotencyKey.trim()) {
+    throw new Error("INVALID_ARGUMENT: idempotencyKey is required for refund execution.");
+  }
+
+  // 3. Check idempotency ledger (FR-046)
+  const { data: existing } = await (supabaseAdmin as any)
+    .from("refund_requests")
+    .select("*")
+    .eq("idempotency_key", input.idempotencyKey)
+    .maybeSingle();
+
+  if (existing) {
+    return {
+      status: existing.status as any,
+      providerRef: existing.provider_ref,
+      railId: existing.rail_id as RefundRailId,
+      amount: existing.amount_cents,
+      alreadyApplied: true,
+    };
+  }
+
+  // 4. Resolve payment row from orderId (never from caller)
+  const { data: paymentRow, error: pErr } = await (supabaseAdmin.from("payments") as any)
+    .select("*")
+    .eq("order_id", input.orderId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (pErr || !paymentRow) {
+    throw new Error(`ORDER_PAYMENT_NOT_FOUND: No payment row found for order "${input.orderId}".`);
+  }
+
+  // 5. Validate amount
+  const totalCaptured = paymentRow.amount_cents ?? 0;
+  const refundAmount = input.amount !== undefined ? input.amount : totalCaptured;
+
+  if (refundAmount <= 0) {
+    throw new Error("INVALID_AMOUNT: Refund amount must be greater than zero.");
+  }
+  if (refundAmount > totalCaptured) {
+    throw new Error(
+      `INVALID_AMOUNT: Refund amount (${refundAmount}) exceeds total captured amount (${totalCaptured}).`,
+    );
+  }
+
+  // 6. Resolve rail from payment row
+  let railId: RefundRailId;
+  const method = String(paymentRow.payment_method || "").toLowerCase();
+  if (method === "duitnow" || method === "manual_duitnow") {
+    railId = "manual-duitnow";
+  } else if (paymentRow.hitpay_payment_id || method === "hitpay" || method === "card") {
+    railId = "hitpay-online";
+  } else {
+    railId = "hitpay-online";
+  }
+
+  // 7. Insert processing state into refund ledger
+  await (supabaseAdmin as any).from("refund_requests").insert({
+    order_id: input.orderId,
+    idempotency_key: input.idempotencyKey,
+    rail_id: railId,
+    amount_cents: refundAmount,
+    reason: input.reason ?? null,
+    status: "processing",
+  });
+
+  // 8. Dispatch to rail adapter
+  const adapter = getRefundAdapter(railId);
+  let adapterResult: { providerRef: string; amount: number };
+  try {
+    adapterResult = await adapter.refund(paymentRow as PaymentRow, refundAmount, input.idempotencyKey);
+  } catch (err: any) {
+    await (supabaseAdmin as any)
+      .from("refund_requests")
+      .update({
+        status: "failed",
+        response_payload: { error: err.message },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("idempotency_key", input.idempotencyKey);
+    throw err;
+  }
+
+  // 9. Status verification: no providerRef means UNVERIFIED, never refunded (FR-047, S-R12)
+  const hasProviderRef = Boolean(adapterResult.providerRef && adapterResult.providerRef.trim().length > 0);
+  const finalStatus = hasProviderRef ? "refunded" : "UNVERIFIED";
+
+  // 10. Persist provider reference in ledger
+  await (supabaseAdmin as any)
+    .from("refund_requests")
+    .update({
+      status: finalStatus,
+      provider_ref: adapterResult.providerRef || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("idempotency_key", input.idempotencyKey);
+
+  // 11. Delegate the four effects to updatePaymentStatus (S-R04)
+  if (finalStatus === "refunded") {
+    await (updatePaymentStatus as any).handler({
+      data: {
+        id: paymentRow.id,
+        status: "refunded",
+        provider_ref: adapterResult.providerRef,
+        restock: true,
+      },
+      context: { supabase, userId },
+    });
+  }
+
+  return {
+    status: finalStatus,
+    providerRef: adapterResult.providerRef || null,
+    railId,
+    amount: refundAmount,
+    alreadyApplied: false,
+  };
+}
+
+/**
+ * Server Function wrapper for refundOrder (FR-044)
+ */
+export const refundOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: any) =>
+    z
+      .object({
+        orderId: z.string().uuid(),
+        amount: z.number().int().positive().optional(),
+        idempotencyKey: z.string().min(3).max(120),
+        reason: z.string().max(300).optional(),
+      })
+      .passthrough()
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    return executeRefundOrder(data as RefundOrderInput, context);
+  });
