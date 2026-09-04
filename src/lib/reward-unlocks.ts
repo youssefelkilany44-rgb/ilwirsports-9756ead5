@@ -9,7 +9,10 @@ type RewardUnlockStore = {
       rows: RewardUnlockRow[],
       options: { onConflict: string; ignoreDuplicates: boolean },
     ) => {
-      select: (columns?: string) => Promise<{
+      // PromiseLike, not Promise: Supabase's PostgrestFilterBuilder is a thenable
+      // that lacks catch/finally, so requiring the full Promise shape rejects the
+      // real client. This function only awaits the result, so `then` is enough.
+      select: (columns?: string) => PromiseLike<{
         data: InsertedReward[] | null;
         error: { message: string } | null;
       }>;
