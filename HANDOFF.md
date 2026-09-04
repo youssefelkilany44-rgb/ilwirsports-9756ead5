@@ -1163,3 +1163,44 @@ override enforcement lives in the UI prompt + audit.
 moving target (production republished mid-session) — rerun rows against the FINAL published SHA before
 certifying. e2e/a11y-pr-gate.spec.ts + admin-w0-runtime-inventory.spec.ts + 009 evidence in-tree are
 the sibling writer's uncommitted WIP — left untouched.
+
+## 2026-09-04 S-W01/S-W02 store sweep (agent3 lane — complete, uncommitted)
+
+- New: e2e/admin-store-routes-sweep.spec.ts (mirrors W0 method; qa-auth.mjs token seeding, absolute production URLs, doc-200 hold-check), specs/009-admin-operating-surface/inventory/store.md (25 rows @ d2b1d7a46: A=21 B=4 C=0 D=0, zero UNCLASSIFIED), specs/009-admin-operating-surface/evidence/store-sweep-notes.md (run notes + voided-runs record + B-row follow-up).
+- Gate re-run green: `npx playwright test e2e/admin-store-routes-sweep.spec.ts --project=chromium --workers=1` (1 passed). Member control: /admin/store/products → final=/admin/login (Restricted area · staff only) — conclusive.
+- Caution for other lanes: two early runs silently classified localhost:8080's 404s (fixture-relative URLs + empty PLAYWRIGHT_BASE_URL); voided and documented in the notes. B-row follow-up: mcp-audit + settings were transient; mcp-control + wishlist are body-regex hits on benign copy — kept B per method, depth lane to disambiguate.
+- NOT DONE (left to orchestrator): S-W06 merge + 116-total assertion. Nothing under src/ touched; inventory/README.md and all other inventory/*.md untouched.
+
+## 2026-09-04 A3 verify lane, session 2 (branch feat/agent3-verification)
+
+- S-W01/S-W02 sweep RE-RUN green this session against republished production
+  (`npx playwright test e2e/admin-store-routes-sweep.spec.ts --project=chromium
+  --workers=1` → 1 passed, 3.2m); inventory restamped @ `9b390be1a` (25 rows,
+  A=21 B=4) + member control. Committed: `932cc017f`. The d2b1d7a46 stamp above
+  is superseded.
+- 007 T004: deployed SHA `9b390be1a3676aeb3b4cdc7d320644ce7ca4cad1` recorded in
+  `specs/007-launch-readiness-programme/evidence/baseline.md`; T001/T002 intent
+  satisfied by successor lane worktrees (a1 @ 3288bf188, a2 @ f09165801, both
+  clean) — literal `../ilwir-007-*` paths do not exist, boxes left unticked.
+  Committed: `fadcfb9ea`. T003 gate finished: vitest 5134 passed / 2 failed /
+  180 skipped, tsc exit 0 — the 2 failures are under identification via a
+  failure-filter re-run still in flight; baseline.md will be updated, boxes stay
+  unticked until then.
+- S-G02: `scripts/check-probe-orders.mjs` row-read harness committed +
+  `specs/006-store-commerce-operations/evidence/sg02-row-read-2026-09-04.md`:
+  all probe orders still `pending` (~9h unmoved) → webhook still owner-blocked;
+  5th order `0b662fc1` observed, recorded, not touched. Committed: `34000f3b9`.
+  S-G08 void deferred (live mutation, needs explicit go-ahead).
+- MERGE-GAP (orchestrator decision needed): this branch does NOT contain
+  `28fea57c6` (on origin/main + A1/A2/A4). So S-G01's fail-closed resolver and
+  S-G04's 23505 retry (psql SELECT-1 readiness + 5×300ms exec retry, 60s
+  timeouts) exist upstream but are absent here. Verified genuine by reading
+  A1's tree (discriminated `{ok:true,tier}|{ok:false,reason}` + audit-logged
+  `MEMBERSHIP_RESOLUTION_FAILED` refusal). No src/ edits made; no merge
+  attempted — orchestrator decides rebase vs cherry-pick.
+- Branch note: directive named `feat/agent3-verify-lane`; actual checkout is
+  `feat/agent3-verification` (pre-existing). No switch performed with
+  uncommitted work present.
+- Untouched (not mine / not attributed): 009 inventory `M` hunks + analyze.mjs
+  + denied-side.md, 004/007/010 tasks.md `M` hunks, remaining untracked probe
+  scripts, `evidence-a3/raw/cuj/`, `test-results/`, `inventory-formlogin-run/`.
