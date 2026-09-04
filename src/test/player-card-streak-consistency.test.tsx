@@ -34,8 +34,12 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("framer-motion", () => ({
   motion: {
-    div: ({ children, ...props }: { children: React.ReactNode }) => <div {...props}>{children}</div>,
-    span: ({ children, ...props }: { children: React.ReactNode }) => <span {...props}>{children}</span>,
+    div: ({ children, ...props }: { children: React.ReactNode }) => (
+      <div {...props}>{children}</div>
+    ),
+    span: ({ children, ...props }: { children: React.ReactNode }) => (
+      <span {...props}>{children}</span>
+    ),
   },
   useReducedMotion: () => true,
 }));
@@ -43,8 +47,12 @@ vi.mock("@/components/identity/AvatarTier", () => ({
   AvatarTier: () => <div aria-hidden="true" />,
   asDisplayTier: (tier: string) => tier,
 }));
-vi.mock("@/components/identity/TierName", () => ({ TierName: ({ name }: { name: string }) => <span>{name}</span> }));
-vi.mock("@/components/ui/ilwir/DiamondIcon", () => ({ DiamondIcon: () => <span aria-hidden="true" /> }));
+vi.mock("@/components/identity/TierName", () => ({
+  TierName: ({ name }: { name: string }) => <span>{name}</span>,
+}));
+vi.mock("@/components/ui/ilwir/DiamondIcon", () => ({
+  DiamondIcon: () => <span aria-hidden="true" />,
+}));
 vi.mock("@/lib/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 
 import { PlayerCard } from "@/components/profile/PlayerCard";

@@ -596,6 +596,7 @@ function ProfilePage() {
         energy={(data as any)?.energy ?? null}
         verified={(profile as any)?.verified ?? false}
         displayTier={asDisplayTier(membershipTier)}
+        streak={{ currentDays: streakCurrent, longestDays: streakLongest }}
       />
 
       {user && profile ? (

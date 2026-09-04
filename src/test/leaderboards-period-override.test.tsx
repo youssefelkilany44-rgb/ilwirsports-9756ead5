@@ -79,7 +79,9 @@ vi.mock("@/components/ui/empty-state", () => ({
   ErrorState: () => <div>Error</div>,
 }));
 vi.mock("@/lib/ilwir-quotes", () => ({ pickIlwirQuote: () => "Keep showing up." }));
-vi.mock("@/hooks/use-motion-preference", () => ({ useMotionPreference: () => ({ reduced: false }) }));
+vi.mock("@/hooks/use-motion-preference", () => ({
+  useMotionPreference: () => ({ reduced: false }),
+}));
 vi.mock("@/components/identity/AvatarTier", () => ({ asDisplayTier: (tier: string) => tier }));
 vi.mock("@/components/identity/PlayerChip", () => ({
   PlayerChip: ({ displayName }: { displayName: string }) => <span>{displayName}</span>,
@@ -90,7 +92,7 @@ import { Route } from "@/routes/leaderboards";
 
 function mount() {
   const Component = (Route.options as { component?: React.ComponentType }).component;
-  expect(Component).toBeTruthy();
+  if (!Component) throw new Error("leaderboards route component is missing");
   render(<Component />);
 }
 
@@ -126,6 +128,6 @@ describe("leaderboards XP period semantics", () => {
     expect(screen.queryByRole("button", { name: "Week" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Month" })).toBeNull();
     expect(screen.queryByRole("button", { name: "All-time" })).toBeNull();
-    expect(screen.getByText(/TOTAL XP across your account/i)).toBeInTheDocument();
+    expect(screen.getByText(/TOTAL XP, shown all-time and global only/i)).toBeInTheDocument();
   });
 });

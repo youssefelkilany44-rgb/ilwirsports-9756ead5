@@ -1,38 +1,29 @@
 /**
- * Client-side live total XP for the signed-in user.
+ * Live total XP for the signed-in user.
  *
- * The leaderboard snapshot refreshes every ~5 min — between refreshes the
- * user's own row would otherwise lag. This hook sums their xp_events on
- * mount and on every realtime INSERT so the "self" row stays live.
- *
- * READ-ONLY against XP logic: we only read, we never award.
+ * The leaderboard snapshot refreshes every ~5 min. The authenticated server
+ * function aggregates the caller's XP in the database, while this hook
+ * invalidates that scalar after realtime inserts so the self row stays live.
  */
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useAuth } from "@/lib/auth";
-import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
-
-export async function readMyTotalXp(userId: string): Promise<number> {
-  const { data, error } = await excludeNonXpReasons(
-    supabase.from("xp_events").select("amount").eq("user_id", userId),
-  ).limit(50_000);
-  if (error) throw new Error(`Unable to read total XP: ${error.message}`);
-  return (data ?? []).reduce((sum, row) => sum + (row.amount ?? 0), 0);
-}
+import { useServerFn } from "@tanstack/react-start";
+import { getMyTotalXp } from "@/lib/xp-total.functions";
 
 export function useMyTotalXp() {
   const { user, session } = useAuth();
   const userId = user?.id ?? null;
   const qc = useQueryClient();
+  const totalXpFn = useServerFn(getMyTotalXp);
   const key = ["my-total-xp", userId];
 
   const query = useQuery({
     queryKey: key,
     enabled: !!userId && !!session?.access_token,
     staleTime: 30_000,
-    queryFn: () => readMyTotalXp(userId!),
+    queryFn: () => totalXpFn(),
   });
 
   useEffect(() => {
