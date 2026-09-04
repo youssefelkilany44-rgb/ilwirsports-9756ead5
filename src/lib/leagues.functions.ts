@@ -17,7 +17,7 @@ import { notifyClubCompetitionPublished } from "./tournaments.functions";
 import { assertCanOrganize, loadCanOrganize } from "@/lib/organizer-capability";
 import { startEntryCheckout, entryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 import { sanitizeLeaguePlayFormat } from "@/lib/play-format";
-import { compareStandings } from "@/lib/leagues/standings-order";
+import { compareStandings, buildHeadToHeadIndex } from "@/lib/leagues/standings-order";
 import { validateRosterSize } from "@/lib/roster-rules";
 
 /**
@@ -860,11 +860,19 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
       return { tournamentId: existing.id as string, seeded: 0, alreadyClosed: true };
     }
 
-    const { data: standings } = await supabase
-      .from("league_standings")
-      .select("team_id, points, goals_for, goals_against")
-      .eq("season_id", data.season_id);
+    const [{ data: standings }, { data: fixtures }] = await Promise.all([
+      supabase
+        .from("league_standings")
+        .select("team_id, points, goals_for, goals_against")
+        .eq("season_id", data.season_id),
+      supabase
+        .from("league_fixtures")
+        .select("home_team_id, away_team_id, home_score, away_score, status")
+        .eq("season_id", data.season_id)
+        .eq("status", "played"),
+    ]);
     if (!standings?.length) throw new Error("No standings yet — play some fixtures first");
+    const h2h = buildHeadToHeadIndex(fixtures);
 
     // Only teams that actually took part in the season.
     const { data: teams } = await supabase
@@ -879,7 +887,7 @@ export const closeLeagueSeason = createServerFn({ method: "POST" })
     const ranked = (standings as any[])
       .filter((row) => teamById.has(row.team_id))
       .map((row) => ({ ...row, name: teamById.get(row.team_id)?.name ?? null }))
-      .sort((a, b) => compareStandings(a, b))
+      .sort((a, b) => compareStandings(a, b, h2h))
       .slice(0, data.top_n);
 
     if (ranked.length < 2) throw new Error("Need at least 2 confirmed teams to run a playoff");

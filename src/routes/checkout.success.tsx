@@ -13,7 +13,7 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { getOrderReceiptStatus } from "@/lib/payment-debug.functions";
 import { trackPurchase } from "@/lib/commerce-events";
 import { useMembership } from "@/hooks/use-membership";
-import { computeMembershipUpsell } from "@/lib/store-pricing";
+import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
@@ -236,7 +236,7 @@ function GuestReceiptView({
       title={o ? `Bismillah — order #${ref_} is in.` : "Order received"}
       subtitle={
         o
-          ? `${(o.currency ?? "MYR").toUpperCase()} ${((o.total_cents ?? 0) / 100).toFixed(2)} · shipping to ${o.shipping_city ?? "you"}. Check your email for the magic-link sign-in and full receipt.`
+          ? `${formatPriceCents(o.total_cents ?? 0, o.currency ?? "MYR")} · shipping to ${o.shipping_city ?? "you"}. Check your email for the magic-link sign-in and full receipt.`
           : guestOrder.isError
             ? "We couldn't load this receipt. Please check the link from your email."
             : "Loading your receipt…"
@@ -253,8 +253,7 @@ function GuestReceiptView({
                   {it.variant_label ? ` · ${it.variant_label}` : ""} × {it.quantity}
                 </span>
                 <span className="tabular-nums">
-                  {(o.currency ?? "MYR").toUpperCase()}{" "}
-                  {(((it.unit_price_cents ?? 0) * it.quantity) / 100).toFixed(2)}
+                  {formatPriceCents((it.unit_price_cents ?? 0) * (it.quantity ?? 1), o.currency ?? "MYR")}
                 </span>
               </div>
             ))}

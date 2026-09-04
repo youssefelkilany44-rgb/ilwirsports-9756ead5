@@ -383,7 +383,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 guestEmail: String((order as any).guest_email),
                 guestToken: String((order as any).guest_token ?? ""),
                 shippingName: (order as any).shipping_name ?? null,
-                totalCents: (order as any).total_cents ?? 0,
+                totalCents: (order as any).total_cents,
                 currency: (order as any).currency ?? "MYR",
               });
             } catch (e) {
@@ -398,7 +398,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 userId: order.user_id as string,
                 orderId,
                 shippingName: (order as any).shipping_name ?? null,
-                totalCents: (order as any).total_cents ?? 0,
+                totalCents: (order as any).total_cents,
                 currency: (order as any).currency ?? "MYR",
               });
             } catch (e) {

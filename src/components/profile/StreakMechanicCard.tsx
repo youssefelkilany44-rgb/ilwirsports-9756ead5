@@ -10,22 +10,82 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 type Props = {
   streak?: UserStreak | null;
   isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
   className?: string;
 };
 
-export function StreakMechanicCard({ streak, isLoading, className }: Props) {
+export function StreakMechanicCard({
+  streak,
+  isLoading,
+  isError,
+  onRetry,
+  className,
+}: Props) {
   const { t } = useI18n();
   const [detailsOpen, setDetailsOpen] = useState(false);
 
-  const current = streak?.current_days ?? 0;
-  const longest = streak?.longest_days ?? current;
-  const freezes = streak?.freezes_available ?? 1;
-  const cap = streak?.freeze_cap ?? 1;
-  const hoursRemaining = streak?.hours_remaining ?? 0;
-  const minutesRemaining = streak?.minutes_remaining ?? 0;
-  const isActiveToday = streak?.is_active_today ?? false;
-  const status = streak?.streak_status ?? "inactive";
-  const tier = streak?.tier ?? "free";
+  if (isLoading) {
+    return (
+      <div
+        aria-busy="true"
+        aria-label="Loading streak"
+        className={cn(
+          "group relative flex flex-col items-center justify-center rounded-2xl border border-gold/20 bg-gold/5 p-2.5 text-center animate-pulse",
+          className,
+        )}
+      >
+        <div className="h-14 w-14 rounded-full bg-graphite/60 border border-gold/20" />
+        <div className="mt-2 h-3 w-12 rounded bg-muted/40" />
+        <div className="mt-1.5 h-3 w-16 rounded bg-muted/30" />
+      </div>
+    );
+  }
+
+  if (isError || streak == null) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className={cn(
+          "group relative flex flex-col items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/5 p-2.5 text-center",
+          className,
+        )}
+      >
+        <div className="relative grid h-14 w-14 place-items-center rounded-full border-2 border-rose-500/40 bg-graphite/60 shadow-inner">
+          <AlertTriangle className="h-6 w-6 text-rose-400" />
+        </div>
+
+        <p className="mt-1.5 font-display text-xs font-bold text-pearl">
+          {t("profile.stats.streak")}
+        </p>
+
+        <span className="mt-1 text-[11px] font-medium text-rose-300">
+          Couldn't load
+        </span>
+
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-rose-200 hover:bg-rose-500/20 active:scale-95 transition"
+          >
+            Retry
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const current = streak.current_days ?? 0;
+  const longest = streak.longest_days ?? current;
+  const freezes = streak.freezes_available ?? 1;
+  const cap = streak.freeze_cap ?? 1;
+  const hoursRemaining = streak.hours_remaining ?? 0;
+  const minutesRemaining = streak.minutes_remaining ?? 0;
+  const isActiveToday = streak.is_active_today ?? false;
+  const status = streak.streak_status ?? "inactive";
+  const tier = streak.tier;
   const isPro = tier === "pro" || tier === "plus" || tier === "elite";
 
   return (

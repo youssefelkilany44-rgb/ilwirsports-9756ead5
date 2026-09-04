@@ -6,21 +6,20 @@ import {
   DEFAULT_APP_TIMEZONE,
   type StreakMechanicResult,
 } from "@/lib/streak-mechanic";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 export type UserStreak = StreakMechanicResult;
 
 export const getMyStreak = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<UserStreak> => {
-    const [{ data }, { data: tierData }, { data: privateProfile }] = await Promise.all([
+    const [{ data }, tierResult, { data: privateProfile }] = await Promise.all([
       context.supabase
         .from("user_streaks")
         .select("current_days, longest_days, freezes_available, last_active_date")
         .eq("user_id", context.userId)
         .maybeSingle(),
-      context.supabase.rpc("get_active_membership_tier", {
-        _user_id: context.userId,
-      }),
+      resolveActiveMembershipTier(context.supabase as any, context.userId),
       context.supabase
         .from("profiles_private")
         .select("reminder_timezone")
@@ -28,7 +27,11 @@ export const getMyStreak = createServerFn({ method: "GET" })
         .maybeSingle(),
     ]);
 
-    const tier = (tierData as MembershipTier | null) ?? "free";
+    if (!tierResult.ok) {
+      throw new Error(tierResult.reason);
+    }
+
+    const tier = tierResult.tier;
     const timezone = (privateProfile as any)?.reminder_timezone || DEFAULT_APP_TIMEZONE;
 
     return calculateStreakMechanic({

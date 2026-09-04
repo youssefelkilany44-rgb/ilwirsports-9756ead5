@@ -210,7 +210,7 @@ export function PlayerCard({
                   <span className="min-w-0 truncate text-xl font-bold text-pearl">{name}</span>
                 )}
               </h3>
-              <div className="mt-0.5 flex items-center gap-2 text-[10px]">
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[10px]">
                 <span className="font-mono uppercase tracking-[0.2em] text-mist">
                   ID · ILW-{s?.ilwirId ?? "•••••"}
                 </span>
@@ -221,6 +221,19 @@ export function PlayerCard({
                 >
                   {rank.title}
                 </span>
+                {(s?.honours ?? 0) > 0 && (
+                  <>
+                    <span className="text-gold">·</span>
+                    <Link
+                      to={"/leagues" as never}
+                      className="font-mono uppercase tracking-[0.18em] text-gold hover:underline"
+                      data-testid="player-card-honours"
+                      title="Flex match honours earned from peers"
+                    >
+                      {s?.honours} Honours
+                    </Link>
+                  </>
+                )}
               </div>
               <p
                 className="mt-1 line-clamp-1 font-display text-sm font-bold text-emerald-glow"

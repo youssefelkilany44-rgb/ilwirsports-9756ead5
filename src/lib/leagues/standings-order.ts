@@ -42,6 +42,51 @@ export interface StandingRow {
  */
 export type HeadToHeadIndex = Record<string, Record<string, number>>;
 
+export interface FixtureWithScore {
+  home_team_id?: string | null;
+  away_team_id?: string | null;
+  home_score?: number | null;
+  away_score?: number | null;
+  status?: string | null;
+}
+
+/**
+ * Builds a pairwise HeadToHeadIndex from completed league fixtures.
+ * Default winPts = 3, drawPts = 1 (can be configured by sport config).
+ */
+export function buildHeadToHeadIndex(
+  fixtures: FixtureWithScore[] | null | undefined,
+  winPts = 3,
+  drawPts = 1,
+): HeadToHeadIndex {
+  const h2h: HeadToHeadIndex = {};
+  if (!fixtures || !Array.isArray(fixtures)) return h2h;
+
+  for (const f of fixtures) {
+    if (f.status && f.status !== "completed") continue;
+    if (f.home_score == null || f.away_score == null) continue;
+    const h = f.home_team_id;
+    const a = f.away_team_id;
+    if (!h || !a) continue;
+
+    h2h[h] ??= {};
+    h2h[a] ??= {};
+    h2h[h][a] ??= 0;
+    h2h[a][h] ??= 0;
+
+    if (f.home_score > f.away_score) {
+      h2h[h][a] += winPts;
+    } else if (f.home_score < f.away_score) {
+      h2h[a][h] += winPts;
+    } else {
+      h2h[h][a] += drawPts;
+      h2h[a][h] += drawPts;
+    }
+  }
+
+  return h2h;
+}
+
 /**
  * Order two standings rows. Returns <0 when `a` ranks above `b`, >0 when below,
  * and 0 only for the same team.
