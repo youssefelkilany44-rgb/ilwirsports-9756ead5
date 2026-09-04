@@ -579,7 +579,7 @@ function LeaderboardsPage() {
         )}
 
         {/* List */}
-        <div className="space-y-2">
+        <div className="space-y-2 max-w-[calc(100%-4.75rem)] sm:max-w-full" data-testid="leaderboard-card-list">
           {isLoading && (
             <div className="space-y-2" aria-busy="true" aria-label="Loading leaderboard">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -654,7 +654,10 @@ function LeaderboardsPage() {
 
         {/* Self pin */}
         {showSelfPin && liveSelfRow && (
-          <div className="sticky bottom-20 z-20 pt-2">
+          <div
+            className="sticky bottom-20 z-20 pt-2 max-w-[calc(100%-4.75rem)] sm:max-w-full"
+            data-testid="leaderboard-self-pin"
+          >
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 px-1">
               Your rank
             </div>

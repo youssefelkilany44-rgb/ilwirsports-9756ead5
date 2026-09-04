@@ -86,6 +86,9 @@ entered once. The binding invariant is `UNIQUE (season_id, captain_user_id)` —
 captain per season, not one per club** — and `league_teams.club_id` carries no unique
 constraint, so the schema already permits many teams per club and needed no change.
 
+**[DECIDED 2026-09-04 — Model B: Club as HUB of named teams]**
+The FIRST entry auto-creates exactly one team named after the club and asks NOTHING (no team-selection input exists on that path); further teams are added explicitly ("Add another team"). A team picker appears in the join flow ONLY when the club already has more than one team. Single-team clubs render as a single entity without duplicate club/team names; multi-team clubs group by club first and team second (`Club · Team`).
+
 ---
 
 ## 3. User scenarios

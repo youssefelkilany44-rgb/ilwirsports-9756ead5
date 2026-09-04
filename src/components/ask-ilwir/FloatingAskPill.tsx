@@ -745,6 +745,7 @@ function FloatingAskPillInner() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Ask ILWIR"
+          data-testid="floating-ask-pill"
           className={cn(
             "fixed z-[45] flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-neutral-900/85 px-3 py-2 text-[13px] font-semibold text-white shadow-lg shadow-emerald-950/40 backdrop-blur-md transition active:scale-95 hover:border-emerald-300/60",
             pulseOnce && !prefersReducedMotion && "animate-[pulse_1.2s_ease-in-out_2]",
