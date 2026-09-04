@@ -262,10 +262,10 @@ export type DomainTranslationKey = keyof typeof en;
 type DomainDictionary = Record<DomainTranslationKey, string>;
 
 const ms: DomainDictionary = {
+  ...en,
   "nav.more": "Lagi",
   "common.signIn": "Log masuk",
   "home.discovery.aria": "Temui sesi dan kelab berhampiran anda",
-  ...en,
   "checkout.memberDiscount": "Diskaun ahli ({percent}%)",
   "checkout.signupDiscount": "Diskaun selamat datang ({percent}%)",
   "checkout.bundleDiscount": "Diskaun pakej",
@@ -524,10 +524,10 @@ const ms: DomainDictionary = {
 };
 
 const ar: DomainDictionary = {
+  ...en,
   "nav.more": "المزيد",
   "common.signIn": "تسجيل الدخول",
   "home.discovery.aria": "اكتشف الجلسات والأندية القريبة منك",
-  ...en,
   "checkout.memberDiscount": "خصم العضوية ({percent}٪)",
   "checkout.signupDiscount": "خصم الترحيب ({percent}٪)",
   "checkout.bundleDiscount": "خصم الحزمة",
@@ -780,10 +780,10 @@ const ar: DomainDictionary = {
 };
 
 const id: DomainDictionary = {
+  ...en,
   "nav.more": "Lainnya",
   "common.signIn": "Masuk",
   "home.discovery.aria": "Temukan sesi dan klub di dekat Anda",
-  ...en,
   "checkout.memberDiscount": "Diskon anggota ({percent}%)",
   "checkout.signupDiscount": "Diskon selamat datang ({percent}%)",
   "checkout.bundleDiscount": "Diskon paket",
@@ -1042,10 +1042,10 @@ const id: DomainDictionary = {
 };
 
 const tr: DomainDictionary = {
+  ...en,
   "nav.more": "Daha fazla",
   "common.signIn": "Giriş yap",
   "home.discovery.aria": "Yakınındaki seansları ve kulüpleri keşfet",
-  ...en,
   "checkout.memberDiscount": "Üye indirimi ({percent}%)",
   "checkout.signupDiscount": "Hoş geldin indirimi ({percent}%)",
   "checkout.bundleDiscount": "Paket indirimi",
@@ -1300,10 +1300,10 @@ const tr: DomainDictionary = {
 };
 
 const ur: DomainDictionary = {
+  ...en,
   "nav.more": "مزید",
   "common.signIn": "سائن اِن",
   "home.discovery.aria": "اپنے قریب سیشنز اور کلب دریافت کریں",
-  ...en,
   "checkout.memberDiscount": "رکن کی رعایت ({percent}٪)",
   "checkout.signupDiscount": "خوش آمدید رعایت ({percent}٪)",
   "checkout.bundleDiscount": "بنڈل رعایت",
@@ -1560,10 +1560,10 @@ const ur: DomainDictionary = {
 };
 
 const fr: DomainDictionary = {
+  ...en,
   "nav.more": "Plus",
   "common.signIn": "Se connecter",
   "home.discovery.aria": "Découvrez les sessions et clubs près de chez vous",
-  ...en,
   "checkout.memberDiscount": "Remise membre ({percent}%)",
   "checkout.signupDiscount": "Remise de bienvenue ({percent}%)",
   "checkout.bundleDiscount": "Remise groupée",
