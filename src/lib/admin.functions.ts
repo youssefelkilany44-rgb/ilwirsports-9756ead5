@@ -1384,6 +1384,15 @@ export const validateProductImage = createServerFn({ method: "POST" })
       height = 0,
       bytes = 0,
       contentType = "";
+
+    try {
+      const { assertSafeUrl } = await import("@/server/ssrf-guard");
+      await assertSafeUrl(data.url);
+    } catch (e: any) {
+      errors.push(`URL blocked by SSRF security guard: ${e?.message ?? "untrusted address"}`);
+      return { ok: false, width, height, bytes, contentType, warnings, errors };
+    }
+
     try {
       const res = await fetch(data.url, { headers: { Range: "bytes=0-131071" } });
       if (!res.ok && res.status !== 206) {
