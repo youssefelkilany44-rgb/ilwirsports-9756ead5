@@ -1,7 +1,4 @@
-// Client-side mirror of the REWARDS catalogue (server-side authoritative copy
-// lives in src/lib/profile.functions.ts). Used for read-only UI surfaces
-// like the Level-Up Takeover "Next unlock" footer — never for earning,
-// validation, or unlocking logic.
+// Canonical reward catalogue for server grants, validation, and read-only UI.
 export type RewardDef = {
   level: number;
   code: string;

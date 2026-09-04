@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { estimateEta } from "@/lib/eta-math";
+import { levelFromXp, xpRequiredForLevel } from "@/lib/xp-utils";
+import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
+import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
 
 const FALLBACKS: Record<string, string[]> = {
   store: [
@@ -28,26 +31,6 @@ const FALLBACKS: Record<string, string[]> = {
   default: ["Stay ready. The ecosystem is leveling up around you."],
 };
 
-const REWARDS = [
-  { level: 3, percent: 5, label: "Rising Discount" },
-  { level: 6, percent: 10, label: "ILWIR+ Welcome" },
-  { level: 12, percent: 15, label: "Vanguard Drop" },
-  { level: 20, percent: 20, label: "Champion Tier" },
-  { level: 30, percent: 25, label: "Legend Status" },
-];
-
-function levelFromXp(xp: number) {
-  let level = 1,
-    need = 200,
-    acc = 0;
-  while (acc + need <= xp) {
-    acc += need;
-    level += 1;
-    need = Math.round(need * 1.25);
-  }
-  return { level, xpIntoLevel: xp - acc, xpForNext: need };
-}
-
 function pickFallback(feature: string): string {
   const list = FALLBACKS[feature] ?? FALLBACKS.default;
   return list[Math.floor(Math.random() * list.length)];
@@ -67,10 +50,9 @@ export const generateLockedMotivation = createServerFn({ method: "POST" })
     const apiKey = process.env.LOVABLE_API_KEY;
 
     const since = Date.now() - 14 * 86400_000;
-    const { data: xpRows } = await supabase
-      .from("xp_events")
-      .select("amount,created_at")
-      .eq("user_id", userId);
+    const { data: xpRows } = await excludeNonXpReasons(
+      supabase.from("xp_events").select("amount,created_at").eq("user_id", userId),
+    );
 
     const rows: Array<{ amount: number; created_at: string }> = xpRows ?? [];
     const xp = rows.reduce((a, r) => a + (r.amount ?? 0), 0);
@@ -92,20 +74,12 @@ export const generateLockedMotivation = createServerFn({ method: "POST" })
       dailyTotals.push(dailyMap.get(d) ?? 0);
     }
 
-    const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
-    const next = REWARDS.find((r) => r.level > level) ?? null;
+    const { level } = levelFromXp(xp);
+    const next = REWARDS_CATALOG.find((r) => r.level > level) ?? null;
 
     let xpToNextReward = 0;
     if (next) {
-      let l = level,
-        into = xpIntoLevel,
-        need = xpForNext;
-      xpToNextReward += Math.max(0, need - into);
-      while (l + 1 < next.level) {
-        l += 1;
-        need = Math.round(need * 1.25);
-        xpToNextReward += need;
-      }
+      xpToNextReward = Math.max(0, xpRequiredForLevel(next.level) - xp);
     }
     const recentDays = dailyMap.size || 1;
     const { etaDays, lowDays, highDays, perDay, stddev } = next

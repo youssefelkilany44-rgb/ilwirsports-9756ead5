@@ -6,19 +6,13 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // the client; only handler bodies are stripped).
 import { z } from "zod";
 import { levelFromXp } from "@/lib/xp-utils";
+import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
+import { grantEligibleRewards } from "@/lib/reward-unlocks";
 import { localDateInTz } from "@/lib/prayer-reference";
 import { currentDayStreak } from "@/lib/day-streak";
 import { logXpAwardFailure } from "@/lib/xp-logger.server";
 import { withServerFnLogging } from "@/lib/serverfn-logger";
 import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
-
-const REWARDS = [
-  { level: 3, code: "ILWIR5", percent: 5, label: "Rising Discount" },
-  { level: 6, code: "ILWIR10", percent: 10, label: "ILWIR+ Welcome" },
-  { level: 12, code: "VANG15", percent: 15, label: "Vanguard Drop" },
-  { level: 20, code: "CHAMP20", percent: 20, label: "Champion Tier" },
-  { level: 30, code: "LGND25", percent: 25, label: "Legend Status" },
-] as const;
 
 function tierFromLevel(level: number) {
   if (level >= 30) return { name: "Legend", grad: "from-amber-400 via-yellow-300 to-amber-500" };
@@ -158,7 +152,7 @@ export async function fetchIdentityCore(supabase: any, userId: string) {
       xpIntoLevel,
       xpForNext,
       tier,
-      consistency: Math.round((dates.size / 30) * 100),
+      prayerConsistency30: Math.round((dates.size / 30) * 100),
     },
     stats: {
       sessions: sessionsCount,
@@ -218,21 +212,19 @@ function buildWhyDeen(streak: number, recentTitles: string[]) {
   return streakBit + duaBit;
 }
 
-async function syncRewardUnlocks(_supabase: any, userId: string, level: number) {
-  const eligible = REWARDS.filter((r) => level >= r.level);
-  if (!eligible.length) return;
-  const rows = eligible.map((r) => ({
-    user_id: userId,
-    reward_code: r.code,
-    level: r.level,
-    percent: r.percent,
-    label: r.label,
-  }));
-  // Use admin client: reward_unlocks INSERT is server-only for security.
+async function syncRewardUnlocks(userId: string, level: number) {
+  // Use the service client: reward_unlocks INSERT is server-only for security.
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  await supabaseAdmin
-    .from("reward_unlocks")
-    .upsert(rows, { onConflict: "user_id,reward_code", ignoreDuplicates: true });
+  await grantEligibleRewards(supabaseAdmin, userId, level, async (notification) => {
+    const { error } = await supabaseAdmin.rpc("create_notification", {
+      _user_id: userId,
+      _type: "reward_unlocked",
+      _title: notification.title,
+      _body: notification.body,
+      _link: notification.link,
+    });
+    if (error) throw new Error(`Unable to notify reward unlock: ${error.message}`);
+  });
 }
 
 export const getIdentity = createServerFn({ method: "GET" })
@@ -246,16 +238,14 @@ export const getRewards = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
-    const { data: xpRows } = await supabase
-      .from("xp_events")
-      .select("amount")
-      .eq("user_id", userId)
-      .limit(50000);
+    const { data: xpRows } = await excludeNonXpReasons(
+      supabase.from("xp_events").select("amount").eq("user_id", userId),
+    ).limit(50000);
     const xp = (xpRows ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
     const { level, xpIntoLevel, xpForNext } = levelFromXp(xp);
 
     // Persist newly-unlocked tiers, then fetch full history.
-    await syncRewardUnlocks(supabase, userId, level);
+    await syncRewardUnlocks(userId, level);
     const { data: history } = await supabase
       .from("reward_unlocks")
       .select("reward_code,level,percent,label,unlocked_at,expires_at")
@@ -263,7 +253,7 @@ export const getRewards = createServerFn({ method: "GET" })
       .order("unlocked_at", { ascending: false });
 
     const now = Date.now();
-    const rewards = REWARDS.map((r) => {
+    const rewards = REWARDS_CATALOG.map((r) => {
       const h = (history ?? []).find((x: any) => x.reward_code === r.code);
       const expiresAt = h?.expires_at ?? null;
       const expired = expiresAt ? new Date(expiresAt).getTime() < now : false;
@@ -410,7 +400,7 @@ User snapshot:
 - Tier: ${core.identity.tier.name} (Lv ${core.identity.level}, ${core.identity.xp} XP)
 - Sessions joined: ${core.stats.sessions}, hosted: ${core.stats.hosted}, MVPs: ${core.stats.mvps}
 - Prayer streak: ${core.stats.streak} days (${core.stats.prayerDays30}/30 this month)
-- Consistency: ${core.identity.consistency}%
+- Prayer activity (30d): ${core.identity.prayerConsistency30}%
 - Coaching cue: ${streakNote}
 - Recent deen behavior:
 ${recentDeen}

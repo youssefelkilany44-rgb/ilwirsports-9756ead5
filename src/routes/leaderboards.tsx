@@ -405,18 +405,18 @@ function LeaderboardsPage() {
     staleTime: 60_000,
   });
 
-  const liveSelfXp = useMyTotalXp();
+  const { totalXp: liveSelfXp } = useMyTotalXp();
   // Live self override: between 5-min snapshot refreshes, recompute the
   // signed-in user's own XP score client-side so their row never lags.
   const rows: LeaderboardRow[] = useMemo(() => {
     const base = data?.rows ?? [];
-    if (board !== "xp" || !user) return base;
-    return base.map((r) => (r.is_self ? { ...r, score: Math.max(r.score, liveSelfXp) } : r));
+    if (board !== "xp" || !user || liveSelfXp == null) return base;
+    return base.map((r) => (r.is_self ? { ...r, score: liveSelfXp } : r));
   }, [data?.rows, board, user, liveSelfXp]);
   const liveSelfRow: LeaderboardRow | null = useMemo(() => {
     if (!data?.selfRow) return null;
-    if (board !== "xp") return data.selfRow;
-    return { ...data.selfRow, score: Math.max(data.selfRow.score, liveSelfXp) };
+    if (board !== "xp" || liveSelfXp == null) return data.selfRow;
+    return { ...data.selfRow, score: liveSelfXp };
   }, [data?.selfRow, board, liveSelfXp]);
   const visible = rows.slice(0, visibleCount);
   const showSelfPin = liveSelfRow && !visible.some((r) => r.is_self);

@@ -82,8 +82,8 @@ export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
   const [dismissed, setDismissed] = useState(initial);
   const [open, setOpen] = useState(false);
 
-  const totalXp = useMyTotalXp();
-  const myLevel = levelFromXp(totalXp).level;
+  const { totalXp } = useMyTotalXp();
+  const myLevel = totalXp == null ? null : levelFromXp(totalXp).level;
 
   if (dismissed) return null;
 
@@ -171,7 +171,7 @@ export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
             </p>
             <ul className="mt-1.5 space-y-1">
               {REWARDS_CATALOG.map((r) => {
-                const unlocked = myLevel >= r.level;
+                const unlocked = myLevel != null && myLevel >= r.level;
                 return (
                   <li
                     key={r.code}

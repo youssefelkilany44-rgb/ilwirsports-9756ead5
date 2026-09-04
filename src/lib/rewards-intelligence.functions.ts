@@ -1,5 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { levelFromXp, xpRequiredForLevel } from "@/lib/xp-utils";
+import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
+import { excludeNonXpReasons } from "@/lib/scoring/xp-reasons";
 
 export type MomentumStatus =
   | "locked_in"
@@ -68,36 +71,6 @@ function pickInsights(seed: number, n = 3): string[] {
   return out;
 }
 
-function levelFromXp(xp: number) {
-  let level = 1,
-    need = 200,
-    acc = 0;
-  while (acc + need <= xp) {
-    acc += need;
-    level += 1;
-    need = Math.round(need * 1.25);
-  }
-  return { level, xpIntoLevel: xp - acc, xpForNext: need };
-}
-
-function totalXpForLevel(target: number): number {
-  let need = 200,
-    acc = 0;
-  for (let i = 1; i < target; i++) {
-    acc += need;
-    need = Math.round(need * 1.25);
-  }
-  return acc;
-}
-
-const REWARDS = [
-  { level: 3, code: "ILWIR5", percent: 5, label: "Rising Discount" },
-  { level: 6, code: "ILWIR10", percent: 10, label: "ILWIR+ Welcome" },
-  { level: 12, code: "VANG15", percent: 15, label: "Vanguard Drop" },
-  { level: 20, code: "CHAMP20", percent: 20, label: "Champion Tier" },
-  { level: 30, code: "LGND25", percent: 25, label: "Legend Status" },
-] as const;
-
 function dayKey(d: Date): string {
   return `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
 }
@@ -159,28 +132,33 @@ export const getRewardsIntelligence = createServerFn({ method: "GET" })
     const now = new Date();
     const since30 = new Date(now.getTime() - 30 * 24 * 3600_000);
 
-    const [{ data: xpRows }, { data: unlocks }] = await Promise.all([
-      supabase
-        .from("xp_events")
-        .select("amount, created_at")
-        .eq("user_id", userId)
-        .gte("created_at", since30.toISOString())
-        .order("created_at", { ascending: false }),
+    const [{ data: xpRows }, { data: unlocks }, { data: streakRow }] = await Promise.all([
+      excludeNonXpReasons(
+        supabase
+          .from("xp_events")
+          .select("amount, created_at")
+          .eq("user_id", userId)
+          .gte("created_at", since30.toISOString()),
+      ).order("created_at", { ascending: false }),
       supabase
         .from("reward_unlocks")
         .select("reward_code, percent, label, level, unlocked_at, expires_at")
         .eq("user_id", userId)
         .order("unlocked_at", { ascending: false })
         .limit(20),
+      supabase
+        .from("user_streaks")
+        .select("current_days")
+        .eq("user_id", userId)
+        .maybeSingle(),
     ]);
 
     const events: Array<{ amount: number; created_at: string }> = xpRows ?? [];
 
     // Total XP — we still need full sum for level math; fetch lifetime quickly.
-    const { data: lifetimeRows } = await supabase
-      .from("xp_events")
-      .select("amount")
-      .eq("user_id", userId);
+    const { data: lifetimeRows } = await excludeNonXpReasons(
+      supabase.from("xp_events").select("amount").eq("user_id", userId),
+    );
     const lifetimeXp = (lifetimeRows ?? []).reduce((a: number, r: any) => a + (r.amount ?? 0), 0);
     const { level } = levelFromXp(lifetimeXp);
 
@@ -208,14 +186,9 @@ export const getRewardsIntelligence = createServerFn({ method: "GET" })
       if (ms >= prev7Start) dayBuckets14.add(dayKey(t));
     }
 
-    // Streak: consecutive days back from "today" with at least one xp event.
-    const eventDayKeys = new Set(events.map((e) => dayKey(new Date(e.created_at))));
-    let streak = 0;
-    for (let i = 0; i < 60; i++) {
-      const d = new Date(now.getTime() - i * 24 * 3600_000);
-      if (eventDayKeys.has(dayKey(d))) streak += 1;
-      else if (i > 0) break;
-    }
+    // Reuse the maintained streak projection used by Profile and weekly recap.
+    // It includes the member's timezone and any valid streak-freeze state.
+    const streak = streakRow?.current_days ?? 0;
 
     const hoursSinceActive = lastActiveAt
       ? Math.max(0, (now.getTime() - new Date(lastActiveAt).getTime()) / 3600_000)
@@ -224,10 +197,10 @@ export const getRewardsIntelligence = createServerFn({ method: "GET" })
     const momentumCls = classifyMomentum(streak, last7, prev7, dayBuckets14.size, hoursSinceActive);
 
     // Next unlock projection
-    const nextReward = REWARDS.find((r) => level < r.level) ?? null;
+    const nextReward = REWARDS_CATALOG.find((r) => level < r.level) ?? null;
     let nextUnlock: RewardsIntelligence["nextUnlock"] = null;
     if (nextReward) {
-      const xpRemaining = Math.max(0, totalXpForLevel(nextReward.level) - lifetimeXp);
+      const xpRemaining = Math.max(0, xpRequiredForLevel(nextReward.level) - lifetimeXp);
       const xpPerActiveDay =
         dayBuckets.size > 0 ? Math.round(last7 / Math.max(1, dayBuckets.size)) : 0;
       const estimatedDays =
