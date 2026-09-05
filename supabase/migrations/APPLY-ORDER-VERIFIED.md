@@ -126,6 +126,29 @@ Creates `session_co_hosts` table and host-enforced RLS policies (Contract C5, N6
 Configures `pg_cron` automated daily trigger for `season-close-daily` hook (Contract C4).
 **Expect**: success. (PENDING OWNER APPLY)
 
+### Step 11 — `20260903020500_season_close_scheduler.sql`
+
+Creates `public.season_close_jobs` queue table, index `idx_season_close_jobs_pending`, and scheduler worker functions (`enqueue_season_close_job`, `claim_season_close_job`).
+⚠️ **CRITICAL ORDERING / 42P01 DIAGNOSIS**: This file creates `public.season_close_jobs`. If `20260904020100_season_close_jobs_rls.sql` is run BEFORE this file, PostgreSQL halts with error `42P01: relation "public.season_close_jobs" does not exist`. `20260903020500` MUST ALWAYS precede `20260904020100`.
+**Live DB Probe Status**: Probing `public.season_close_jobs` returns HTTP 403 / `42501: permission denied for table season_close_jobs` (contrasted with 404 / `PGRST205` for missing tables), proving the table is already present in production.
+**Expect**: success.
+
+### Step 12 — `20260904020100_season_close_jobs_rls.sql`
+
+Enables Row Level Security (RLS) on `public.season_close_jobs` with explicit service_role and admin policies.
+**Guard**: Uses `to_regclass('public.season_close_jobs')` to safely skip if table is absent, and `public.has_role(auth.uid(), 'admin')` to eliminate RLS recursion.
+**Expect**: success.
+
+### Step 13 — `20260905020100_season_close_jobs_rls_guard.sql` (Band `20260905_02xxxx`)
+
+Secondary defense guard reinforcing RLS policies for `public.season_close_jobs`.
+**Expect**: idempotent success.
+
+### Step 14 — `20260905020200_discount_codes_currency.sql` (Band `20260905_02xxxx`)
+
+Adds optional `currency` column (`text DEFAULT 'MYR'`) to `public.discount_codes` to enforce single-currency store validation rules.
+**Expect**: success.
+
 ---
 
 ## 4. After applying — verification that actually proves something

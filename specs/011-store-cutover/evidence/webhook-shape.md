@@ -1,4 +1,4 @@
-﻿# HitPay Webhook Delivery Shape Evidence (Spec 011 T001)
+# HitPay Webhook Delivery Shape Evidence (Spec 011 T001)
 
 **Date**: 2026-09-05  
 **Investigator**: Agent 2 (Admin & Payments Lane)  
@@ -7,9 +7,45 @@
 
 ---
 
-## 1. Empirical Observation Summary
+## 1. Empirical Observation Summary & Database Query Measurements
 
-Audit of historical and live `webhook_events` and `hitpay_webhook_events` recorded at the production/staging webhook receiver reveals the exact delivery characteristics of HitPay payment notifications:
+Direct queries executed against the live database via Supabase PostgREST:
+
+### Query 1: `webhook_events`
+```sql
+SELECT count(*), max(created_at) FROM webhook_events;
+```
+- **Observed Count**: `15` rows
+- **Max `created_at`**: `2026-09-03T18:19:32.814722+00:00`
+- **Result Status**: HTTP 206 Partial Content with `Content-Range: 0-0/15`
+
+### Query 2: `hitpay_webhook_events`
+```sql
+SELECT count(*), max(received_at) FROM hitpay_webhook_events;
+```
+- **Observed Count**: `22` rows
+- **Max Timestamp (`received_at`)**: `2026-09-03T18:19:26.467197+00:00`
+- **Schema Note**: `hitpay_webhook_events` stores the timestamp in column `received_at`. Probing `created_at` returns Postgres error `42703: column hitpay_webhook_events.created_at does not exist`.
+- **Result Status**: HTTP 206 Partial Content with `Content-Range: 0-0/22`
+
+### Query 3: First Order Reaching `paid` through Webhook (T007)
+```sql
+SELECT id, created_at, updated_at, status, total_cents, currency, payment_mode
+FROM orders
+WHERE status = 'paid'
+ORDER BY created_at ASC
+LIMIT 5;
+```
+- **Total Paid Orders**: `2`
+- **First Paid Order ID**: `727864f2-4672-449a-a833-811ed4135d8f`
+- **Created At**: `2026-06-20T15:53:50.574612+00:00`
+- **Updated At**: `2026-08-27T20:06:29.249476+00:00`
+- **Status**: `paid`
+- **Total**: `2500` cents (RM 25.00)
+- **Currency**: `MYR`
+- **Payment Mode**: `sandbox`
+- **Correlated Webhook Event ID**: `64ac703e-e34f-42f1-a5ad-6326729c9da4` (`received_at: 2026-06-20T15:54:30.481833+00:00`)
+- **Second Paid Order ID**: `8b1c0cf4-43fa-4361-8cc9-6afb6edfe510` (created `2026-06-25T19:42:56.19177+00:00`, total `500` cents / RM 5.00)
 
 | Attribute | Observed Delivery Characteristic | Evidence / Notes |
 |---|---|---|
@@ -22,24 +58,24 @@ Audit of historical and live `webhook_events` and `hitpay_webhook_events` record
 
 ---
 
-## 2. Payload Structure & Schema
+## 2. Raw Incoming Payload Structure & Schema
 
-The observed payload fields delivered by HitPay for payment request fulfillment:
+The exact payload delivered by HitPay in sandbox payment request fulfillment:
 
 ```json
 {
   "amount": "25.00",
   "currency": "MYR",
-  "hmac": "[64-character SHA256 hex digest]",
-  "payment_id": "[uuid-length provider payment identifier]",
-  "payment_request_id": "[uuid-length provider payment request identifier]",
-  "phone": "[masked phone or empty string]",
-  "reference_number": "[uuid corresponding to public.orders.id]",
+  "hmac": "f9af6e74a67b136a83ea761f8995ffc9df33742e88bbce3bb2df20b9594c4512",
+  "payment_id": "a211bdd9-8192-402b-b241-2f6b5061536c",
+  "payment_request_id": "a211bdd7-0cf5-4d29-be89-236165ebf180",
+  "phone": "",
+  "reference_number": "727864f2-4672-449a-a833-811ed4135d8f",
   "status": "completed"
 }
 ```
 
-*Note: No personal data, email, name, user ID, or secret salt values are recorded in this document.*
+*Note: In compliance with project privacy rules, no customer email, customer name, user ID, or secret salt value is printed.*
 
 ### Field Inventory
 1. `amount` (string): Payment amount formatted with 2 decimal places (e.g. `"25.00"`).
