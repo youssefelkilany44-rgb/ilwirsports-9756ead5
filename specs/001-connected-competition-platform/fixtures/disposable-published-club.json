@@ -1,0 +1,56 @@
+{
+  "club": {
+    "id": "e2e-001-club-fixture-98765432-0000-0000-0000-000000000001",
+    "slug": "disposable-public-club-kl",
+    "canonical_slug": "disposable-public-club-kl",
+    "name": "Kuala Lumpur Smashers BC",
+    "description": "Premier community badminton club in Kuala Lumpur hosting weekly competitive matches, training ladders, and open tournaments.",
+    "logo_url": "/crest/badminton.svg",
+    "banner_url": "/og/cards/badminton.png",
+    "city": "Kuala Lumpur",
+    "region": "Wilayah Persekutuan",
+    "country_code": "MY",
+    "member_count": 24,
+    "tags": ["badminton", "social", "competitive", "weekly"],
+    "sport": "badminton",
+    "sport_slug": "badminton",
+    "is_public": true,
+    "is_recruiting": true,
+    "created_at": "2026-08-01T10:00:00.000Z"
+  },
+  "sessions": [
+    {
+      "id": "e2e-sess-001-fixture-1111-2222-3333-444444444444",
+      "slug": "kl-smashers-friday-session-2026",
+      "title": "Friday Night Doubles & Ladder",
+      "venue_name": "Bangsar Sports Complex Court 3-5",
+      "city": "Kuala Lumpur",
+      "start_at": "2026-09-18T19:00:00.000Z",
+      "fee_cents": 2500,
+      "currency": "MYR",
+      "capacity": 16,
+      "sport": "badminton",
+      "lat": 3.1319,
+      "lng": 101.6841
+    }
+  ],
+  "tournaments": [
+    {
+      "id": "e2e-tourn-001-fixture-5555-6666-7777-888888888888",
+      "name": "KL Smashers Open 2026",
+      "city": "Kuala Lumpur",
+      "starts_at": "2026-10-05T09:00:00.000Z",
+      "ends_at": "2026-10-06T18:00:00.000Z",
+      "banner_url": "/og/cards/badminton.png",
+      "format": "single_elimination",
+      "max_teams": 32
+    }
+  ],
+  "canonicalUrls": {
+    "publicDetail": "/club/disposable-public-club-kl",
+    "localizedEn": "/en-my/club/disposable-public-club-kl",
+    "localizedMs": "/ms-my/club/disposable-public-club-kl",
+    "localizedAr": "/ar-sa/club/disposable-public-club-kl",
+    "privateDashboard": "/clubs/e2e-001-club-fixture-98765432-0000-0000-0000-000000000001"
+  }
+}

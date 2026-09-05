@@ -1,6 +1,9 @@
 # ILWIR-A4 verification — 2026-09-04
 
-Target: `https://ilwirsports.app` (published target only)
+**Authoring Lane:** Agent 4 (`ILWIR-A4`), reviewed by Agent 3 in convergence round  
+**Commit SHA:** `de4e49dca`  
+**Model & Provider:** `nemotron-3.5-lightning:free` via `openrouter` (fallback chain: `muse-spark-1.3-contributor-free` [rate limited] → `deepseek-v4-pro-0813` via `nvidia` [timed out] → `nemotron-3.5-lightning:free` via `openrouter`)  
+**Target:** `https://ilwirsports.app` (published target only)
 
 ## TestSprite
 
