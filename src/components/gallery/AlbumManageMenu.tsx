@@ -350,7 +350,7 @@ function SheetShell({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/75 backdrop-blur-md sm:items-center"
+      className="fixed inset-0 z-[var(--z-dialog,110)] flex items-end justify-center bg-black/75 backdrop-blur-md sm:items-center"
       onClick={onClose}
     >
       <motion.div
@@ -390,7 +390,7 @@ function SheetShell({
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="max-h-[78vh] overflow-y-auto px-2 py-2">{children}</div>
+        <div className="max-h-[78vh] overflow-y-auto px-2 py-2 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)]">{children}</div>
       </motion.div>
     </motion.div>
   );

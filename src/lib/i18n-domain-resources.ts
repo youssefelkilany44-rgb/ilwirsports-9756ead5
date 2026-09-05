@@ -268,6 +268,11 @@ const en = {
   "leagues.new.city": "City (optional)",
   "leagues.new.description": "Description (optional)",
   "leagues.new.create": "Create league",
+  "wizard.back": "Back",
+  "wizard.continue": "Continue",
+  "wizard.foundClub": "Found Club",
+  "wizard.foundingClub": "Founding Club...",
+  "wizard.stepOf": "Step {n} of {total}",
 } as const;
 
 export type DomainTranslationKey = keyof typeof en;
@@ -533,6 +538,11 @@ const ms: DomainDictionary = {
   "leagues.new.city": "Bandar (pilihan)",
   "leagues.new.description": "Penerangan (pilihan)",
   "leagues.new.create": "Cipta liga",
+  "wizard.back": "Kembali",
+  "wizard.continue": "Teruskan",
+  "wizard.foundClub": "Tubuhkan Kelab",
+  "wizard.foundingClub": "Menubuhkan Kelab...",
+  "wizard.stepOf": "Langkah {n} daripada {total}",
 };
 
 const ar: DomainDictionary = {
@@ -789,6 +799,11 @@ const ar: DomainDictionary = {
   "checkout.fix.city": "إلى أي مدينة نوصل الطلب؟",
   "checkout.fix.postcode": "أضف الرمز البريدي",
   "checkout.fix.country": "أضف بلدك",
+  "wizard.back": "رجوع",
+  "wizard.continue": "متابعة",
+  "wizard.foundClub": "تأسيس النادي",
+  "wizard.foundingClub": "جارٍ تأسيس النادي...",
+  "wizard.stepOf": "الخطوة {n} من {total}",
 };
 
 const id: DomainDictionary = {
@@ -1051,6 +1066,11 @@ const id: DomainDictionary = {
   "checkout.fix.city": "Ke kota mana kami harus mengirim?",
   "checkout.fix.postcode": "Tambahkan kode pos Anda",
   "checkout.fix.country": "Tambahkan negara Anda",
+  "wizard.back": "Kembali",
+  "wizard.continue": "Lanjutkan",
+  "wizard.foundClub": "Bentuk Klub",
+  "wizard.foundingClub": "Membentuk Klub...",
+  "wizard.stepOf": "Langkah {n} dari {total}",
 };
 
 const tr: DomainDictionary = {
@@ -1309,6 +1329,11 @@ const tr: DomainDictionary = {
   "checkout.fix.city": "Hangi şehre teslim edelim?",
   "checkout.fix.postcode": "Posta kodunuzu ekleyin",
   "checkout.fix.country": "Ülkenizi ekleyin",
+  "wizard.back": "Geri",
+  "wizard.continue": "Devam",
+  "wizard.foundClub": "Kulüp Kur",
+  "wizard.foundingClub": "Kulüp Kuruluyor...",
+  "wizard.stepOf": "Adım {n} / {total}",
 };
 
 const ur: DomainDictionary = {
@@ -1569,6 +1594,11 @@ const ur: DomainDictionary = {
   "checkout.fix.city": "ہمیں کس شہر میں ترسیل کرنی چاہیے؟",
   "checkout.fix.postcode": "اپنا پوسٹل کوڈ شامل کریں",
   "checkout.fix.country": "اپنا ملک شامل کریں",
+  "wizard.back": "واپس",
+  "wizard.continue": "جاری رکھیں",
+  "wizard.foundClub": "کلب قائم کریں",
+  "wizard.foundingClub": "کلب قائم کیا جا رہا ہے...",
+  "wizard.stepOf": "مرحلہ {n} از {total}",
 };
 
 const fr: DomainDictionary = {
@@ -1832,6 +1862,11 @@ const fr: DomainDictionary = {
   "checkout.fix.city": "Vers quelle ville devons-nous livrer ?",
   "checkout.fix.postcode": "Ajoutez votre code postal",
   "checkout.fix.country": "Ajoutez votre pays",
+  "wizard.back": "Retour",
+  "wizard.continue": "Continuer",
+  "wizard.foundClub": "Créer le club",
+  "wizard.foundingClub": "Création du club...",
+  "wizard.stepOf": "Étape {n} sur {total}",
 };
 
 export const DOMAIN_DICTIONARIES: Record<Locale, DomainDictionary> = { en, ms, ar, id, tr, ur, fr };

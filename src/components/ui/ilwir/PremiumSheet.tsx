@@ -74,7 +74,7 @@ export function PremiumSheet({
           exit={{ opacity: 0 }}
           transition={transitions.fast}
           onClick={dismissOnBackdrop ? onClose : undefined}
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-onyx/80 backdrop-blur-md sm:items-center"
+          className="fixed inset-0 z-[var(--z-dialog,110)] flex items-end justify-center bg-onyx/80 backdrop-blur-md sm:items-center"
         >
           <motion.div
             initial={{ y: 60, opacity: 0, scale: 0.98 }}

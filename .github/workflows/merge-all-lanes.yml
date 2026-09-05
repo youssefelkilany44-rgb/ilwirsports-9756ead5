@@ -1,0 +1,36 @@
+﻿name: S-Z18 Merged-Tree Validation Gate
+
+on:
+  schedule:
+    - cron: '0 2 * * *' # Nightly at 02:00 UTC
+  workflow_dispatch:
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  merge-tree-validation:
+    name: Merged-Tree Validation Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: S-Z18 Orphan & Symbol Integrity Check
+        run: node scripts/merge-all-lanes-gate.mjs
+
+      - name: TypeScript Check on Merged Tree
+        run: npm run typecheck
+
+      - name: Run Core Unit Suites
+        run: npx vitest run src/test/bottom-sheet-nav-collision.test.tsx src/test/twelve-create-join-flows.test.tsx src/test/honours-profile-display.test.tsx

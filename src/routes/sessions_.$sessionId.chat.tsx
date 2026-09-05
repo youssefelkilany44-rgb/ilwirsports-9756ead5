@@ -1818,7 +1818,7 @@ function UnreadHelpButton({ count }: { count: number }) {
           aria-modal="true"
           aria-labelledby="unread-help-title"
           aria-describedby="unread-help-desc"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-onyx/70 backdrop-blur-sm sm:items-center"
+          className="fixed inset-0 z-[var(--z-dialog,110)] flex items-end justify-center bg-onyx/70 backdrop-blur-sm sm:items-center"
           onClick={() => setOpen(false)}
         >
           <div
@@ -1869,6 +1869,15 @@ function UnreadHelpButton({ count }: { count: number }) {
                 </dd>
               </div>
             </dl>
+            <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-4 border-t border-white/10 bg-card/95 px-5 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex justify-end">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="w-full rounded-full border border-border py-2 text-xs font-semibold text-mist hover:text-pearl transition"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

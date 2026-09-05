@@ -238,33 +238,35 @@ export function InviteSharePreviewModal({
               </p>
             )}
 
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                onClick={copyCaption}
-                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-border text-[11px] font-bold uppercase tracking-[0.18em] text-pearl hover:border-emerald-core/40 hover:text-emerald-glow"
-              >
-                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copied ? "Copied" : "Caption"}
-              </button>
-              <button
-                onClick={downloadImage}
-                disabled={!blob}
-                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-gold/40 text-[11px] font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/10 disabled:opacity-50"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Save
-              </button>
-            </div>
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-3 border-t border-border/80 bg-card/95 px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={copyCaption}
+                  className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-border text-[11px] font-bold uppercase tracking-[0.18em] text-pearl hover:border-emerald-core/40 hover:text-emerald-glow"
+                >
+                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? "Copied" : "Caption"}
+                </button>
+                <button
+                  onClick={downloadImage}
+                  disabled={!blob}
+                  className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-gold/40 text-[11px] font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/10 disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Save
+                </button>
+              </div>
 
-            <motion.button
-              whileTap={{ scale: 0.96 }}
-              disabled={!canShare}
-              onClick={() => onConfirm(skipImage ? null : blob, editedCaption)}
-              className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/60 bg-gradient-to-r from-[#25D366]/25 to-emerald-core/20 text-[12px] font-black uppercase tracking-[0.22em] text-[#7CE7A3] shadow-[0_0_24px_-6px_rgba(37,211,102,0.7)] disabled:opacity-50"
-            >
-              <Share2 className="h-4 w-4" />
-              {skipImage ? "Share text on WhatsApp" : "Share on WhatsApp"}
-            </motion.button>
+              <motion.button
+                whileTap={{ scale: 0.96 }}
+                disabled={!canShare}
+                onClick={() => onConfirm(skipImage ? null : blob, editedCaption)}
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/60 bg-gradient-to-r from-[#25D366]/25 to-emerald-core/20 text-[12px] font-black uppercase tracking-[0.22em] text-[#7CE7A3] shadow-[0_0_24px_-6px_rgba(37,211,102,0.7)] disabled:opacity-50"
+              >
+                <Share2 className="h-4 w-4" />
+                {skipImage ? "Share text on WhatsApp" : "Share on WhatsApp"}
+              </motion.button>
+            </div>
           </motion.div>
         </motion.div>
       )}

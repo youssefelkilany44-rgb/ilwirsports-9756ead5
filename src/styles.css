@@ -54,11 +54,23 @@
   --font-body: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-arabic: "Amiri", "Scheherazade New", serif;
+
+  /* Layer scale */
+  --z-nav: 40;
+  --z-overlay: 100;
+  --z-dialog: 110;
+  --z-toast: 200;
 }
 
 /* Default = dark luxury theme. Day mode overrides the same semantic roles. */
 :root {
   --radius: 1rem;
+
+  /* Canonical Layer Scale */
+  --z-nav: 40;
+  --z-overlay: 100;
+  --z-dialog: 110;
+  --z-toast: 200;
 
   /* Height of the global persistent bottom navigation, including safe-area inset.
      Used by pages with fixed bottom bars/FABs so they sit above the nav. */

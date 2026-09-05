@@ -837,7 +837,7 @@ function CreateAlbumSheet({
 
   return (
     <div
-      className="fixed inset-0 z-[80] grid place-items-end bg-black/75 backdrop-blur-md sm:place-items-center"
+      className="fixed inset-0 z-[var(--z-dialog,110)] grid place-items-end bg-black/75 backdrop-blur-md sm:place-items-center"
       onClick={onClose}
     >
       <motion.form

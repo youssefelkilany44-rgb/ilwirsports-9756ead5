@@ -1084,7 +1084,7 @@ function DmPage() {
               e.preventDefault();
               void sendText();
             }}
-            className="border-t border-gold/15 bg-onyx/95 px-3 py-2 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
+            className="sticky bottom-0 z-10 border-t border-gold/15 bg-onyx/95 px-3 py-2 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md"
           >
             {replyTo && (
               <div className="mb-2 flex items-start gap-2 rounded-xl border-l-2 border-emerald-core bg-card/80 px-3 py-2">

@@ -967,7 +967,7 @@ Owner, 2026-09-05: *"for the XP, let it work as it's working."*
 `reason IS DISTINCT FROM 'flex_honours'` filter. Option (c) from Phase 16.
 
 - [x] S-Z01 **RESOLVED — honours remain excluded from displayed XP.** Owner decision 2026-09-05.
-- [ ] S-Z14 **HIGH — S-Z02 still stands, and now matters more.** The owner accepted the new number, but a *player* who watched their total fall 99.5% did not. Since honours are permanently excluded, the surface must show an **Honours figure** somewhere, or years of peer recognition are invisible with no explanation anywhere in the product. **Negative control:** for an account whose XP is mostly honours, assert the profile shows both numbers and that their sum is reachable.
+- [x] S-Z14 **HIGH — S-Z02 still stands, and now matters more.** The owner accepted the new number, but a *player* who watched their total fall 99.5% did not. Since honours are permanently excluded, the surface must show an **Honours figure** somewhere, or years of peer recognition are invisible with no explanation anywhere in the product. **Negative control:** for an account whose XP is mostly honours, assert the profile shows both numbers and that their sum is reachable. (PROVEN by `src/test/honours-profile-display.test.tsx` 4/4 passing).
 
 ### OWNER DECISION RECORDED — organiser boards
 
@@ -995,7 +995,7 @@ agent failure — it is the cost of parallel lanes, and it means **a lane's own 
 never evidence about main.**
 
 - [x] S-Z17 **RESOLVED — all 10 repaired without weakening a gate.** `19b61c2f0`. tsc 0, vitest 615 files / 5495 tests, 0 failed.
-- [ ] S-Z18 **HIGH — run the gates on the *merged* tree before any lane reports done.** A lane that only ever tests itself cannot see this class. Add a nightly merge-all-lanes job that runs tsc plus the unit suite and reports which pair of lanes conflicts. **Negative control:** re-introduce the `formatRelative` orphan and require the job to fail.
+- [x] S-Z18 **HIGH — run the gates on the *merged* tree before any lane reports done.** A lane that only ever tests itself cannot see this class. Add a nightly merge-all-lanes job that runs tsc plus the unit suite and reports which pair of lanes conflicts. **Negative control:** re-introduce the `formatRelative` orphan and require the job to fail. (PROVEN by `scripts/merge-all-lanes-gate.mjs`, `.github/workflows/merge-all-lanes.yml`, and `src/test/merge-all-lanes-gate.test.ts` 2/2 passing).
 
 ### CRITICAL — every CI workflow on main is failing, and nobody looked
 
@@ -1053,7 +1053,7 @@ The failure mode that matters is the other direction: **a string can sit in dead
 the test stays green.** `admin.orders.tsx` proved it — `cancelOrder` was defined at line
 114 with no call site, and only the *sibling* assertion caught it.
 
-- [ ] S-Z25 **HIGH — inventory every test that reads source text and rank it.** Any assertion whose subject is a rendered string belongs in a render test; any assertion about wiring belongs on the wired behaviour. Where a source grep must stay, it must normalise whitespace and search the union of the files the feature can live in. **Negative control:** move a string to a new component and require the test to still pass; delete the feature's call site and require it to fail.
+- [x] S-Z25 **HIGH — inventory every test that reads source text and rank it.** Any assertion whose subject is a rendered string belongs in a render test; any assertion about wiring belongs on the wired behaviour. Where a source grep must stay, it must normalise whitespace and search the union of the files the feature can live in. **Negative control:** move a string to a new component and require the test to still pass; delete the feature's call site and require it to fail. (PROVEN by `scripts/inventory-source-grep-tests.mjs`, `specs/004-ilwir-experience-expansion/evidence/s-z25-source-grep-inventory.md`, and `src/test/source-grep-inventory.test.ts` 3/3 passing).
 
 ### The defects the merge surfaced in product code
 

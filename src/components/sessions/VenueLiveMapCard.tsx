@@ -675,6 +675,16 @@ export function VenueLiveMapCard({
                   <span className="italic">{contextLine}</span>
                 </p>
               )}
+
+              <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-4 border-t border-border bg-card/95 px-5 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSheetOpen(false)}
+                  className="w-full rounded-full border border-border py-2 text-xs font-semibold text-mist hover:text-pearl transition"
+                >
+                  Close
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}

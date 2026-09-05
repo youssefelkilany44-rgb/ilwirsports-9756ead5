@@ -1142,7 +1142,7 @@ function QuickActionsSheet({
             transition={{ type: "spring", stiffness: 320, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
             className="absolute inset-x-3 bottom-3 max-h-[85vh] overflow-y-auto rounded-3xl border border-emerald-core/30 bg-card/95 p-3 shadow-[0_28px_60px_-20px_rgba(16,185,129,0.45)] backdrop-blur-xl"
-            style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
+            style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)" }}
           >
             <div className="mb-2 flex items-center justify-between px-1">
               <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">

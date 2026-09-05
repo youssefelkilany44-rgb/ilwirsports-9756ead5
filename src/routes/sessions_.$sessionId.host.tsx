@@ -737,7 +737,7 @@ function AuditLogDrawer({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "tween", duration: 0.25 }}
-            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-emerald-core/30 bg-background pt-[env(safe-area-inset-top)]"
+            className="fixed inset-y-0 right-0 z-[var(--z-dialog,110)] flex w-full max-w-md flex-col border-l border-emerald-core/30 bg-background pt-[env(safe-area-inset-top)]"
           >
             <div className="flex items-center justify-between border-b border-border px-5 py-4">
               <div>
@@ -1070,7 +1070,7 @@ function People({ data }: { data: any }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[80] grid place-items-end bg-black/70 backdrop-blur-sm sm:place-items-center"
+            className="fixed inset-0 z-[var(--z-dialog,110)] grid place-items-end bg-black/70 backdrop-blur-sm sm:place-items-center"
             onClick={() => setPreviewOpen(false)}
           >
             <motion.div
@@ -1078,7 +1078,7 @@ function People({ data }: { data: any }) {
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 20, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1rem)] w-full max-w-md flex-col gap-3 rounded-t-3xl border border-border bg-card p-4 pb-[max(env(safe-area-inset-bottom),1rem)] sm:rounded-3xl"
+              className="flex max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-1rem)] w-full max-w-md flex-col gap-3 rounded-t-3xl border border-border bg-card p-4 pb-0 sm:rounded-3xl"
             >
               <div className="flex items-center justify-between">
                 <div>
@@ -1097,7 +1097,7 @@ function People({ data }: { data: any }) {
               <pre className="min-h-[160px] flex-1 overflow-auto whitespace-pre-wrap rounded-2xl border border-border bg-onyx p-3 font-mono text-[11px] leading-relaxed text-pearl">
                 {buildExportText()}
               </pre>
-              <div className="flex items-center justify-end gap-2">
+              <div className="sticky bottom-0 z-10 -mx-4 mt-auto border-t border-border bg-card/95 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex items-center justify-end gap-2">
                 <button
                   onClick={() => setPreviewOpen(false)}
                   className="rounded-full border border-border bg-onyx px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist hover:text-pearl"
