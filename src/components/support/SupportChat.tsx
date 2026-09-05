@@ -288,7 +288,7 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
         </div>
       )}
 
-      <div className="flex items-end gap-2 border-t border-border/60 bg-black/30 p-3">
+      <div className="sticky bottom-0 z-10 flex items-end gap-2 border-t border-border/60 bg-black/95 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md">
         <textarea
           value={text}
           onChange={(e) => {

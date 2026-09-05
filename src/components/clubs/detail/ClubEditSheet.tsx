@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { X, Lock, Upload, Shield, Camera, Check, AlertCircle, Loader2 } from "lucide-react";
 import { MediaUploader } from "@/components/MediaUploader";
 import type { UploadResult } from "@/hooks/use-media-upload";
@@ -123,7 +123,7 @@ export function ClubEditSheet({
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-club-title"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[var(--z-dialog,110)] flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4 backdrop-blur-sm"
     >
       <div
         className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-6"
@@ -331,7 +331,10 @@ export function ClubEditSheet({
           </div>
 
           {/* Form Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
+          <div
+            data-testid="club-edit-action-row"
+            className="sticky bottom-0 z-10 -mx-6 -mb-6 mt-6 border-t border-border bg-card/95 px-6 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex items-center justify-end gap-3"
+          >
             <button
               type="button"
               onClick={onClose}

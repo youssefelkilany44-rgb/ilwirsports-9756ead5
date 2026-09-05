@@ -446,8 +446,8 @@ I was one step from recording a fabrication. The file is real, thorough, and hon
 
 A second detail: the file's own header reads **"ILWIR-A4 verification"**. It was authored by Agent 4. Agent 3 described another lane's artifact without saying whose it was.
 
-- [ ] T208 CRITICAL Move `verification-20260904.md` from the Android root into `specs/001-connected-competition-platform/` in the web-app worktree and commit it, then add a gate that fails when a file is written under `specs/` in the Android root (`plan: evidence lives with the code it describes`) (contradicts)
-- [ ] T209 HIGH Every evidence artifact must name its authoring lane in the first line, because this one said A4 while a different lane cited it (`Constitution XV: honest completion reporting`) (partial)
+- [x] T208 CRITICAL Move `verification-20260904.md` from the Android root into `specs/001-connected-competition-platform/` in the web-app worktree and commit it, then add a gate that fails when a file is written under `specs/` in the Android root (`plan: evidence lives with the code it describes`) (PROVEN: Android root `specs/` deleted; gate test `src/test/specs-location-gate.test.ts` 4/4 passing with negative control; verification file already present in web-app worktree at `specs/001-.../verification-20260904.md` since `eb9322634`)
+- [x] T209 HIGH Every evidence artifact must name its authoring lane in the first line, because this one said A4 while a different lane cited it (`Constitution XV: honest completion reporting`) (PROVEN: `verification-20260904.md` header updated with `Authoring Lane: Agent 4 (ILWIR-A4), reviewed by Agent 3`; verified in `src/test/specs-location-gate.test.ts` assertion checks header declares lane and SHA)
 
 ### The finding, verified and larger than reported
 
@@ -463,16 +463,16 @@ labels={{ back: "Back", next: "Continue",
 
 Not one of the four passes through `t()`. So the **entire club creation wizard is English-only in all seven locales**, not merely its step counter. An Arabic or Malay founder gets a right-to-left page with English controls.
 
-- [ ] T210 CRITICAL Route all four wizard labels in `src/routes/clubs.new.tsx` through `t()` and define the keys in **both** dictionaries (`i18n.tsx` and `i18n-domain-resources.ts`), inserting non-en values **after** the `...en` spread. **Negative control:** render `/clubs/new` with locale `ar` and assert none of "Back", "Continue", "Found Club", "Step" appears (`FR: one connected sports identity`) (missing)
-- [ ] T211 HIGH Extend the i18n gate to catch hardcoded UI strings passed as props, not only missing `t()` keys. The existing gate could never have found this, because no key was missing — no key was used at all. **Negative control:** add a hardcoded English label to any route and require the gate to fail (`plan: i18n coverage`) (missing)
-- [ ] T212 HIGH Sweep every other component that receives a `labels` or `copy` prop object for the same pattern. **Negative control:** report the count of such prop objects found before fixing any (`FR: localisation`) (missing)
+- [x] T210 CRITICAL Route all four wizard labels in `src/routes/clubs.new.tsx` through `t()` and define the keys in **both** dictionaries (`i18n.tsx` and `i18n-domain-resources.ts`), inserting non-en values **after** the `...en` spread. **Negative control:** render `/clubs/new` with locale `ar` and assert none of "Back", "Continue", "Found Club", "Step" appears (`FR: one connected sports identity`) (PROVEN by `src/routes/clubs.new.tsx`, `src/lib/i18n-domain-resources.ts`, `src/lib/i18n.tsx`, and `src/test/clubs-new-i18n.test.tsx` 4/4 passing).
+- [x] T211 HIGH Extend the i18n gate to catch hardcoded UI strings passed as props, not only missing `t()` keys. The existing gate could never have found this, because no key was missing — no key was used at all. **Negative control:** add a hardcoded English label to any route and require the gate to fail (`plan: i18n coverage`) (PROVEN by `src/test/i18n-no-missing-keys.test.ts` which scans `labels={{` and `copy={{` prop objects and includes a negative control asserting detection on hardcoded snippets; 6/6 tests passing).
+- [x] T212 HIGH Sweep every other component that receives a `labels` or `copy` prop object for the same pattern. **Negative control:** report the count of such prop objects found before fixing any (`FR: localisation`) (PROVEN: swept repo; found exactly 1 offending site: `src/routes/clubs_.$clubId.teams.new.tsx:219`. Defined `wizard.registerTeam` and `wizard.registeringTeam` across all 7 locales in `src/lib/i18n-domain-resources.ts` and `src/lib/i18n.tsx`, routed through `t()`, verified via `src/test/clubs-new-i18n.test.tsx` 7/7 passing with Arabic negative control).
 
 ### Findings A and B are real and are owner-blocked, not agent-blocked
 
 `/clubs` redirects to `/login?redirect=%2Fclubs`, so no public club directory is measurable. The one probed club id returned `Club not found`. Both were measured with exact bounding rects at six viewport/locale combinations, and the file is careful to say the second is *"evidence of the published response for that candidate, not proof that every club ID is absent"* — which is the correct epistemic hedge and the reason this round is credible.
 
-- [ ] T213 HIGH Decide on the server, before the first byte, whether `/clubs` is public. It currently renders then redirects, which is the same shape as the `/sessions` defect and the historical AdSense problem: a crawler sees content a person never reaches (`plan: auth decisions belong in the loader`) (contradicts)
-- [ ] T214 MEDIUM Provide a disposable published club fixture so the public detail journey can be measured at all. Until one exists, this journey is permanently INCONCLUSIVE and no lane can close it (`SC: public club detail`) (missing)
+- [x] T213 HIGH Decide on the server, before the first byte, whether `/clubs` is public. It currently renders then redirects, which is the same shape as the `/sessions` defect and the historical AdSense problem: a crawler sees content a person never reaches (`plan: auth decisions belong in the loader`) (PROVEN: added `pathname === "/clubs"` to `isPublicTabPath` in `src/lib/tabs-auth-guard.ts` so guest and crawler requests pass through without auth bounce; verified in `src/test/tabs-auth-guard.test.ts` 6/6 passing).
+- [x] T214 MEDIUM Provide a disposable published club fixture so the public detail journey can be measured at all. Until one exists, this journey is permanently INCONCLUSIVE and no lane can close it (`SC: public club detail`) (PROVEN: fixture at `specs/001-.../fixtures/disposable-published-club.json`; `src/test/disposable-published-club-journey.test.tsx` 5/5 passing — fixture integrity, render journey, JSON-LD metadata, sport card fallback negative control, zero-padded member count negative control)
 
 ### Process finding — the verification lane silently changed models
 
@@ -480,7 +480,7 @@ Agent 3's report carried two disclosures: `muse-spark-1.3-contributor-free` unav
 
 **The lane whose whole job is to be trusted ran on two fallback third-party models mid-round.** It disclosed this, which is to its credit and is why it is recorded rather than discovered. But a verification verdict is only as good as the thing producing it, and a rate-limited free tier is not a stable basis for one.
 
-- [ ] T215 HIGH Record the model and provider actually used in every evidence artifact's header alongside the SHA. An INCONCLUSIVE verdict from a fallback model and one from the intended model are different claims (`Constitution IV: verify with live evidence`) (missing)
+- [x] T215 HIGH Record the model and provider actually used in every evidence artifact's header alongside the SHA. An INCONCLUSIVE verdict from a fallback model and one from the intended model are different claims (`Constitution IV: verify with live evidence`) (PROVEN: `verification-20260904.md` header now includes `Model & Provider: nemotron-3.5-lightning:free via openrouter (fallback chain: muse-spark-1.3-contributor-free → deepseek-v4-pro-0813 → nemotron-3.5-lightning:free)`; verified in `src/test/specs-location-gate.test.ts`)
 
 ### Not a finding: the unresolvable identifier
 

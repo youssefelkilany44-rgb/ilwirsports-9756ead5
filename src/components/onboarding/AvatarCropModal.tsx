@@ -244,7 +244,7 @@ export function AvatarCropModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 grid place-items-center bg-obsidian/85 backdrop-blur-sm"
+          className="fixed inset-0 z-[var(--z-dialog,110)] grid place-items-center bg-obsidian/85 backdrop-blur-sm"
           onClick={onCancel}
           role="dialog"
           aria-modal="true"
@@ -557,7 +557,7 @@ export function AvatarCropModal({
               </div>
             )}
 
-            <div className="mt-4 flex items-center gap-2">
+            <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-4 border-t border-border bg-card/95 px-5 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex items-center gap-2">
               <button
                 type="button"
                 onClick={onCancel}

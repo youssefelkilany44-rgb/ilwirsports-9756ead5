@@ -285,6 +285,16 @@ export function StreakMechanicCard({
                   </div>
                 )}
               </div>
+
+              <div className="sticky bottom-0 z-10 -mx-6 mt-auto border-t border-border/80 bg-card/95 px-6 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setDetailsOpen(false)}
+                  className="w-full rounded-full border border-border py-2 text-xs font-semibold text-mist hover:text-pearl transition"
+                >
+                  Close
+                </button>
+              </div>
             </motion.div>
           </div>
         )}

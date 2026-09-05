@@ -656,10 +656,10 @@ function SponsorsPage() {
       {activeTab === "play" && <PlayPageTab sponsors={(data ?? []) as any[]} />}
 
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-card p-4">
+        <div className="fixed inset-0 z-[var(--z-dialog,110)] flex items-end sm:items-center justify-center bg-card/80 p-0 sm:p-4 backdrop-blur-sm">
           <div
             ref={modalScrollRef}
-            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-card p-6 shadow-2xl"
+            className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border bg-card p-6 shadow-2xl"
           >
             <h2 className="font-display text-xl font-bold text-foreground">
               {editing.id ? "Edit sponsor" : "New sponsor"}
@@ -795,7 +795,13 @@ function SponsorsPage() {
                 onChange={(v) => setEditing({ ...editing, homepage_visible: v })}
               />
             </div>
-            <div className="mt-6 flex justify-end gap-2">
+            {uploadError && <p className="mt-2 text-xs text-rose-400">{uploadError}</p>}
+            {save.error && (
+              <pre className="mt-2 whitespace-pre-wrap text-xs text-rose-400">
+                {(save.error as any).message}
+              </pre>
+            )}
+            <div className="sticky bottom-0 z-10 -mx-6 -mb-6 mt-6 border-t border-border bg-card/95 px-6 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex justify-end gap-2">
               <button
                 onClick={() => setEditing(null)}
                 className="rounded-full px-4 py-2 text-sm text-muted-foreground"
@@ -810,12 +816,6 @@ function SponsorsPage() {
                 {save.isPending ? "Saving…" : "Save"}
               </button>
             </div>
-            {uploadError && <p className="mt-2 text-xs text-rose-400">{uploadError}</p>}
-            {save.error && (
-              <pre className="mt-2 whitespace-pre-wrap text-xs text-rose-400">
-                {(save.error as any).message}
-              </pre>
-            )}
           </div>
         </div>
       )}

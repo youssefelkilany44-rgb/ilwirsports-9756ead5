@@ -2801,7 +2801,7 @@ function WebConfirmForm({
 
       {/* Sticky confirmation bar */}
       <div
-        className="sticky bottom-0 z-10 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),12px)] bg-gradient-onyx border-t border-white/10"
+        className="sticky bottom-0 z-10 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] bg-gradient-onyx border-t border-white/10"
         role="group"
         aria-label="Confirm venue actions"
       >

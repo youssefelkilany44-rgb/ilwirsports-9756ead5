@@ -217,10 +217,10 @@ function NewClubTeamPage() {
           onSubmit={submit}
           submitting={submitting}
           labels={{
-            back: "Back",
-            next: "Continue",
-            submit: submitting ? "Registering Team..." : "Register Team",
-            stepOf: "Step {n} of {total}",
+            back: t("wizard.back"),
+            next: t("wizard.continue"),
+            submit: submitting ? t("wizard.registeringTeam") : t("wizard.registerTeam"),
+            stepOf: t("wizard.stepOf"),
           }}
         />
       </div>

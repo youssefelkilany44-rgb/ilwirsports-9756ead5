@@ -118,7 +118,7 @@ export function PrivacyManagerSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-background/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[var(--z-dialog,110)] flex items-end justify-center bg-background/70 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
@@ -240,7 +240,7 @@ export function PrivacyManagerSheet({
           </div>
         </div>
 
-        <div className="mt-5">
+        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-5 border-t border-border bg-card/95 px-5 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md">
           <PremiumButton
             variant="ghost"
             size="md"

@@ -3342,7 +3342,7 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
   const panelRef = useDialogFocus<HTMLDivElement>();
   return (
     <div
-      className="absolute inset-0 z-40 flex items-end justify-center bg-black/70 p-3 sm:items-center"
+      className="absolute inset-0 z-[var(--z-dialog,110)] flex items-end justify-center bg-black/70 p-3 sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -3363,7 +3363,6 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
           <button
             onClick={onClose}
             className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/80 focus-visible:ring-2 focus-visible:ring-white/60"
-            aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
@@ -3395,7 +3394,7 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
             </button>
           ))}
         </div>
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="sticky bottom-0 z-10 -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 mt-4 border-t border-white/10 bg-card/95 px-4 sm:px-6 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex justify-end gap-2">
           <button
             type="button"
             onClick={onSkip}
@@ -3653,7 +3652,7 @@ const FinalizeConfirmSheet = memo(function FinalizeConfirmSheet({
   const zero = summary.games === 0;
   return (
     <div
-      className="absolute inset-0 z-50 grid place-items-center bg-black/80 p-4"
+      className="absolute inset-0 z-[var(--z-dialog,110)] grid place-items-center bg-black/80 p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Finalize session"
@@ -3767,7 +3766,7 @@ const FinalizeSummary = memo(function FinalizeSummary({
   }, [onClose]);
   return (
     <div
-      className="absolute inset-0 z-50 grid place-items-center bg-black/85 p-4"
+      className="absolute inset-0 z-[var(--z-dialog,110)] grid place-items-center bg-black/85 p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Session summary"

@@ -55,6 +55,13 @@ export const LOCALE_META: Record<
 type Dict = Record<string, string>;
 
 const en: Dict = {
+  "wizard.back": "Back",
+  "wizard.continue": "Continue",
+  "wizard.foundClub": "Found Club",
+  "wizard.foundingClub": "Founding Club...",
+  "wizard.registerTeam": "Register Team",
+  "wizard.registeringTeam": "Registering Team...",
+  "wizard.stepOf": "Step {n} of {total}",
   "membership.statusUnavailable": "Membership status unavailable",
   "membership.statusUnavailableRetry": "Membership status unavailable. Try again.",
   "membership.statusChecking": "Checking membership status…",

@@ -163,14 +163,12 @@ export function FlexJoinSheet({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4"
-      style={{ paddingBottom: "calc(var(--bottom-nav-h, 0px) + env(safe-area-inset-bottom, 0px))" }}
+      className="fixed inset-0 z-[var(--z-dialog,110)] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4"
     >
       <div
         className="relative w-full max-w-md overflow-y-auto rounded-t-3xl border border-border bg-card p-5 sm:rounded-3xl sm:max-h-[88vh]"
         style={{
-          maxHeight:
-            "calc(100dvh - var(--bottom-nav-h, 0px) - env(safe-area-inset-bottom, 0px) - 12px)",
+          maxHeight: "calc(100dvh - env(safe-area-inset-bottom, 0px) - 12px)",
         }}
       >
         <button
@@ -517,7 +515,11 @@ function Bullet({ children }: { children: React.ReactNode }) {
   );
 }
 function FooterRow({ children }: { children: React.ReactNode }) {
-  return <div className="mt-4 flex items-center justify-end gap-2">{children}</div>;
+  return (
+    <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-4 border-t border-border bg-card/95 px-5 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex items-center justify-end gap-2">
+      {children}
+    </div>
+  );
 }
 function PrimaryBtn({
   children,

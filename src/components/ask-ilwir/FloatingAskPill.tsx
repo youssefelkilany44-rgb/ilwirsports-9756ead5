@@ -765,7 +765,7 @@ function FloatingAskPillInner() {
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm"
+          className="fixed inset-0 z-[var(--z-dialog,110)] flex items-end justify-center bg-black/50 backdrop-blur-sm"
           onClick={() => setOpen(false)}
         >
           <div
@@ -1048,70 +1048,72 @@ function FloatingAskPillInner() {
               </div>
             </div>
 
-            {/* Composer */}
-            <form
-              className="flex items-center gap-2 px-4 pb-2 pt-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void send(input);
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  void toggleMic();
+            {/* Composer & Footer */}
+            <div className="sticky bottom-0 z-10 border-t border-white/10 bg-neutral-950/95 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)] backdrop-blur-md">
+              <form
+                className="flex items-center gap-2 px-4 pb-2 pt-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void send(input);
                 }}
-                disabled={!RecognitionCtor}
-                aria-label={listening ? "Stop listening" : "Start voice input"}
-                title={RecognitionCtor ? "Voice input" : "Voice input not supported on this device"}
-                className={cn(
-                  "rounded-full p-2.5 transition disabled:opacity-40",
-                  listening
-                    ? "bg-red-500 text-white"
-                    : "bg-white/[0.06] text-white hover:bg-white/[0.12]",
-                )}
               >
-                {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              </button>
-              <input
-                type="text"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask anything about ILWIR…"
-                className="flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[13px] text-white outline-none placeholder:text-white/40 focus:border-emerald-400/60"
-              />
-              <button
-                type="submit"
-                aria-label="Send"
-                disabled={!input.trim() || pending}
-                aria-busy={pending}
-                className="rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 p-2.5 text-white shadow-md shadow-emerald-950/40 disabled:opacity-40"
-              >
-                <Send className="h-4 w-4" />
-              </button>
-            </form>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void toggleMic();
+                  }}
+                  disabled={!RecognitionCtor}
+                  aria-label={listening ? "Stop listening" : "Start voice input"}
+                  title={RecognitionCtor ? "Voice input" : "Voice input not supported on this device"}
+                  className={cn(
+                    "rounded-full p-2.5 transition disabled:opacity-40",
+                    listening
+                      ? "bg-red-500 text-white"
+                      : "bg-white/[0.06] text-white hover:bg-white/[0.12]",
+                  )}
+                >
+                  {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Ask anything about ILWIR…"
+                  className="flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[13px] text-white outline-none placeholder:text-white/40 focus:border-emerald-400/60"
+                />
+                <button
+                  type="submit"
+                  aria-label="Send"
+                  disabled={!input.trim() || pending}
+                  aria-busy={pending}
+                  className="rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 p-2.5 text-white shadow-md shadow-emerald-950/40 disabled:opacity-40"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              </form>
 
-            {/* Footer link + minimize */}
-            <div className="flex items-center justify-between gap-2 px-4 pb-3 pt-1">
-              <Link
-                to="/connect"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300/90 hover:text-emerald-200"
-              >
-                Open ChatGPT / Claude setup
-                <ExternalLink className="h-3 w-3" aria-hidden />
-              </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  writeSession(DISMISS_KEY, true);
-                  setDismissed(true);
-                  setOpen(false);
-                  logCompanion("pill_dismissed_for_session");
-                }}
-                className="text-[11px] text-white/50 hover:text-white/80"
-              >
-                Hide for this session
-              </button>
+              {/* Footer link + minimize */}
+              <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-1">
+                <Link
+                  to="/connect"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300/90 hover:text-emerald-200"
+                >
+                  Open ChatGPT / Claude setup
+                  <ExternalLink className="h-3 w-3" aria-hidden />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    writeSession(DISMISS_KEY, true);
+                    setDismissed(true);
+                    setOpen(false);
+                    logCompanion("pill_dismissed_for_session");
+                  }}
+                  className="text-[11px] text-white/50 hover:text-white/80"
+                >
+                  Hide for this session
+                </button>
+              </div>
             </div>
           </div>
         </div>

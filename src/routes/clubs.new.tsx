@@ -197,10 +197,10 @@ function NewClubPage() {
           onSubmit={submit}
           submitting={submitting}
           labels={{
-            back: "Back",
-            next: "Continue",
-            submit: submitting ? "Founding Club..." : "Found Club",
-            stepOf: "Step {n} of {total}",
+            back: t("wizard.back"),
+            next: t("wizard.continue"),
+            submit: submitting ? t("wizard.foundingClub") : t("wizard.foundClub"),
+            stepOf: t("wizard.stepOf"),
           }}
         />
       </div>

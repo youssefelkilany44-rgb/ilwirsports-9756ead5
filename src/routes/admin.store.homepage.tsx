@@ -247,7 +247,7 @@ function SectionDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-card p-0 sm:p-4">
+    <div className="fixed inset-0 z-[var(--z-dialog,110)] flex items-end sm:items-center justify-center bg-card p-0 sm:p-4">
       <div className="relative max-h-[95dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-border bg-card p-5 sm:p-6">
         <button onClick={onCancel} aria-label="Close section editor" className="absolute right-4 top-4 text-muted-foreground">
           <X className="h-4 w-4" aria-hidden />
@@ -502,9 +502,9 @@ function SectionDialog({
           </p>
           <SectionPreview kind={v.kind} payload={v.payload} title={v.title} />
         </div>
-
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
-        <div className="mt-5 flex justify-end gap-2">
+
+        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 sm:-mx-6 sm:-mb-6 mt-5 border-t border-border bg-card/95 px-5 sm:px-6 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md flex justify-end gap-2">
           <button onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-muted-foreground">
             Cancel
           </button>

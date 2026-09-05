@@ -57,7 +57,7 @@ export function BottomNav() {
       aria-label="Primary"
       dir="ltr"
       data-bottom-nav
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-border/60 bg-background/95 backdrop-blur-md transform-gpu"
+      className="fixed inset-x-0 bottom-0 z-[var(--z-nav,40)] border-t border-border/60 bg-background/95 backdrop-blur-md transform-gpu"
       style={{ contain: "layout paint style" }}
     >
       <LayoutGroup id="bottom-nav">
@@ -222,7 +222,7 @@ export function BottomNav() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsMoreOpen(false)}
-              className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm"
+              className="fixed inset-0 z-[var(--z-nav,40)] bg-black/60 backdrop-blur-sm"
               aria-hidden="true"
             />
             <motion.div
@@ -233,7 +233,7 @@ export function BottomNav() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 30, scale: 0.98 }}
               transition={{ type: "spring", damping: 25, stiffness: 320 }}
-              className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-h,68px)+0.75rem)] z-50 mx-auto max-w-sm rounded-3xl border border-border/80 bg-background/95 p-4 shadow-2xl backdrop-blur-xl"
+              className="fixed inset-x-3 bottom-[calc(var(--bottom-nav-h,68px)+0.75rem)] z-[var(--z-nav,40)] mx-auto max-w-sm rounded-3xl border border-border/80 bg-background/95 p-4 shadow-2xl backdrop-blur-xl"
             >
               <div className="flex items-center justify-between border-b border-border/40 pb-3">
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-mist">
