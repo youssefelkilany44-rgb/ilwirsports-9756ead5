@@ -16,8 +16,9 @@
  * A guest NEVER gets an authenticated session just by typing an email.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
+import { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { stampOrderPaymentMode } from "@/lib/payment-mode";
+import { paymentLedgerMode, recordPendingPayment } from "@/lib/payments-record.server";
 import { resolveShippingRegion } from "@/lib/store-shipping";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -312,7 +313,7 @@ export const createGuestOrder = createServerFn({ method: "POST" })
         user_id: null,
         amount_cents: total,
         currency,
-        mode: "live",
+        mode: paymentLedgerMode(),
         event_id: order.id,
       });
     } catch {}
@@ -334,10 +335,9 @@ export const startHitpayGuestCheckout = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!order) throw new Error("Order not found");
 
-    const apiKey = process.env.HITPAY_API_KEY;
-    const salt = process.env.HITPAY_SALT;
     const mode = resolveHitpayMode();
-    if (!apiKey || !salt) throw new Error("HitPay is not configured (missing API key or webhook salt)");
+    const { apiKey, salt } = assertHitpayReady(mode);
+    void salt; // verification-side secret; not sent on the create call
 
     const base = hitpayPaymentRequestsUrl(mode);
     const origin = resolveAppOrigin();
@@ -365,15 +365,14 @@ export const startHitpayGuestCheckout = createServerFn({ method: "POST" })
     const json: any = await res.json();
     if (!res.ok) throw new Error(json?.message || "Failed to start payment");
 
-    await supabaseAdmin.from("payments").insert({
-      user_id: null,
-      order_id: (order as any).id,
+    await recordPendingPayment({
+      orderId: (order as any).id,
+      userId: null,
       provider: "hitpay",
-      amount_cents: (order as any).total_cents,
+      providerRef: json.id,
+      amountCents: (order as any).total_cents,
       currency: (order as any).currency,
-      status: "pending",
-      provider_ref: json.id,
-    } as any);
+    });
 
     return {
       url: json.url as string,

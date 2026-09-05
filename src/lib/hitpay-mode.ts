@@ -29,6 +29,98 @@ export function hitpayPaymentRequestsUrl(mode: HitpayMode = resolveHitpayMode())
   return `${hitpayApiBase(mode)}/v1/payment-requests`;
 }
 
+/**
+ * Credentials follow the mode, or a toggle is a footgun.
+ *
+ * The owner asked for a sandbox/live switch he can flip at will. The reason
+ * that is not simply `HITPAY_MODE=live` is that mode and credentials are two
+ * separate settings today, and they are not interchangeable:
+ *
+ *   - live mode + sandbox key  -> api.hit-pay.com rejects the key, checkout 4xx
+ *   - sandbox mode + live key  -> api.sandbox.hit-pay.com rejects it, same
+ *
+ * So the switch can only ever be safe if both credential pairs are present at
+ * once and the mode selects between them. This resolver makes that possible
+ * without breaking the current single-pair setup: mode-specific variables win,
+ * and the existing HITPAY_API_KEY / HITPAY_SALT remain the fallback for both.
+ * Until the owner adds the mode-specific pairs, behaviour is byte-identical to
+ * today.
+ *
+ * NOTE: the webhook still verifies with HITPAY_SALT. Once mode-specific salts
+ * exist, signature verification has to choose the same way this does, and that
+ * change should be made against a real delivery rather than reasoned about.
+ */
+export interface HitpayResolvedCredentials {
+  ok: boolean;
+  mode: HitpayMode;
+  apiKey: string;
+  salt: string;
+  /** Names of the missing variables. Never their values. */
+  missing: string[];
+  reason?: string;
+}
+
+type HitpayEnv = Record<string, string | undefined>;
+
+function firstNonEmpty(env: HitpayEnv, names: string[]): { value: string; name: string } | null {
+  for (const name of names) {
+    const value = (env[name] ?? "").trim();
+    if (value.length > 0) return { value, name };
+  }
+  return null;
+}
+
+export function resolveHitpayCredentials(
+  mode: HitpayMode = resolveHitpayMode(),
+  env: HitpayEnv = process.env as HitpayEnv,
+): HitpayResolvedCredentials {
+  const keyNames =
+    mode === "live"
+      ? ["HITPAY_LIVE_API_KEY", "HITPAY_API_KEY"]
+      : ["HITPAY_SANDBOX_API_KEY", "HITPAY_API_KEY"];
+  const saltNames =
+    mode === "live"
+      ? ["HITPAY_LIVE_SALT", "HITPAY_SALT"]
+      : ["HITPAY_SANDBOX_SALT", "HITPAY_SALT"];
+
+  const key = firstNonEmpty(env, keyNames);
+  const salt = firstNonEmpty(env, saltNames);
+
+  const missing: string[] = [];
+  if (!key) missing.push(keyNames.join(" or "));
+  if (!salt) missing.push(saltNames.join(" or "));
+
+  if (missing.length > 0) {
+    return {
+      ok: false,
+      mode,
+      apiKey: "",
+      salt: "",
+      missing,
+      reason: `HitPay is in ${mode} mode but has no ${missing.join(" and no ")} configured.`,
+    };
+  }
+
+  return { ok: true, mode, apiKey: key!.value, salt: salt!.value, missing: [] };
+}
+
+/**
+ * Fail closed before a customer is sent to a payment page that cannot work.
+ * Returns a message safe to log; it names variables, never values.
+ */
+export function assertHitpayReady(
+  mode: HitpayMode = resolveHitpayMode(),
+  env: HitpayEnv = process.env as HitpayEnv,
+): HitpayResolvedCredentials {
+  const resolved = resolveHitpayCredentials(mode, env);
+  if (!resolved.ok) {
+    throw new Error(
+      `${resolved.reason} Checkout stopped before creating a payment request so no customer is sent to a page that cannot take their money.`,
+    );
+  }
+  return resolved;
+}
+
 export interface HitpayCredentialCheck {
   ok: boolean;
   mode: HitpayMode;

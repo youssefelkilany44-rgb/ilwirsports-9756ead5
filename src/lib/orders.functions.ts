@@ -6,7 +6,8 @@ import { createServerFn } from "@tanstack/react-start";
  * the single source both the client caller and the server resolver read.
  */
 export const STORE_CURRENCY = "MYR";
-import { hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
+import { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
+import { paymentLedgerMode, recordPendingPayment } from "@/lib/payments-record.server";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
@@ -858,7 +859,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         user_id: userId,
         amount_cents: full.total_cents ?? full.subtotal_cents ?? 0,
         currency: full.currency ?? "MYR",
-        mode: "live",
+        mode: paymentLedgerMode(),
         event_id: full.id, // one checkout_start per order
       });
     }
@@ -1014,10 +1015,12 @@ export const startHitpayCheckout = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!order) throw new Error("Order not found");
 
-    const apiKey = process.env.HITPAY_API_KEY;
-    const salt = process.env.HITPAY_SALT;
     const mode = resolveHitpayMode();
-    if (!apiKey || !salt) throw new Error("HitPay is not configured (missing API key or webhook salt)");
+    // Fail closed here rather than at HitPay: the resolver picks the credential
+    // pair that belongs to this mode, so a mode flip can never send a customer
+    // to a payment page authenticated with the other environment's key.
+    const { apiKey, salt } = assertHitpayReady(mode);
+    void salt; // verification-side secret; not sent on the create call
 
     const customerEmail =
       (claims?.email as string | undefined) ??
@@ -1054,15 +1057,17 @@ export const startHitpayCheckout = createServerFn({ method: "POST" })
       console.error("HitPay create failed", json);
       throw new Error(json?.message || "Failed to start payment");
     }
-    // Save pending payment
-    await supabase.from("payments").insert({
-      user_id: userId,
-      order_id: order.id,
+    // Save pending payment. Server-authored on the customer's behalf, so it goes
+    // through the admin client and its failure is audited rather than swallowed:
+    // the previous request-scoped insert never read `error`, which is why every
+    // 2026-09-02/03 order reached HitPay with no payments row behind it.
+    await recordPendingPayment({
+      orderId: order.id,
+      userId,
       provider: "hitpay",
-      amount_cents: order.total_cents,
+      providerRef: json.id,
+      amountCents: order.total_cents,
       currency: order.currency,
-      status: "pending",
-      provider_ref: json.id,
     });
     return {
       url: json.url as string,

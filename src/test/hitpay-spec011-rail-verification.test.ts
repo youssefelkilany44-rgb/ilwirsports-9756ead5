@@ -135,17 +135,30 @@ describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Contro
       expect(status.ready).toBe(false);
     });
 
-    it("Checkout functions refuse when HITPAY_SALT is unset (static contract assertion)", () => {
+    it("Checkout refuses when the salt is unset — asserted by behaviour, not by source text", async () => {
+      // This assertion used to pin the literal line `const salt =
+      // process.env.HITPAY_SALT;` in all three checkout surfaces. That made it a
+      // measurement of file layout: it would have passed just as happily if the
+      // variable had been read and then never used. The two store surfaces now
+      // resolve credentials through assertHitpayReady, so the same requirement
+      // is checked by running it.
+      const { assertHitpayReady } = await import("@/lib/hitpay-mode");
+
+      expect(() => assertHitpayReady("sandbox", { HITPAY_API_KEY: "k" })).toThrow(/HITPAY_SALT/);
+      expect(() => assertHitpayReady("sandbox", { HITPAY_SALT: "s" })).toThrow(/HITPAY_API_KEY/);
+      expect(() =>
+        assertHitpayReady("sandbox", { HITPAY_API_KEY: "k", HITPAY_SALT: "s" }),
+      ).not.toThrow();
+
       const guestCheckoutSrc = readFileSync("src/lib/guest-checkout.functions.ts", "utf8");
       const orderCheckoutSrc = readFileSync("src/lib/orders.functions.ts", "utf8");
+      expect(guestCheckoutSrc).toContain("assertHitpayReady(mode)");
+      expect(orderCheckoutSrc).toContain("assertHitpayReady(mode)");
+
+      // Flex entry checkout has NOT been migrated to the resolver yet, so it
+      // keeps its original inline guard. Recorded here rather than quietly
+      // dropped, so the gap stays visible.
       const flexCheckoutSrc = readFileSync("src/lib/flex-leagues.functions.ts", "utf8");
-
-      expect(guestCheckoutSrc).toContain("const salt = process.env.HITPAY_SALT;");
-      expect(guestCheckoutSrc).toContain("if (!apiKey || !salt)");
-
-      expect(orderCheckoutSrc).toContain("const salt = process.env.HITPAY_SALT;");
-      expect(orderCheckoutSrc).toContain("if (!apiKey || !salt)");
-
       expect(flexCheckoutSrc).toContain("const salt = process.env.HITPAY_SALT;");
       expect(flexCheckoutSrc).toContain("if (!apiKey || !salt)");
     });

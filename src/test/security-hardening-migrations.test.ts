@@ -9,7 +9,7 @@ describe("P1 & P2: Security Hardening Migrations (Band 02)", () => {
   );
   const p2Path = resolve(
     process.cwd(),
-    "supabase/migrations/20260905020100_tighten_league_roster_rls.sql",
+    "supabase/migrations/20260905020150_tighten_league_roster_rls.sql",
   );
   const seasonCloseJobsPath = resolve(
     process.cwd(),
@@ -39,7 +39,10 @@ describe("P1 & P2: Security Hardening Migrations (Band 02)", () => {
     expect(sql).toContain("guard_participant_payment_update");
   });
 
-  it("P2 migration exists in A2 band 02 (20260905020100)", () => {
+  // Renamed from 20260905020100 to 20260905020150: two migrations had landed on
+  // the same 20260905020100 prefix (this one and season_close_jobs_rls_guard),
+  // and a shared prefix leaves the apply order undefined.
+  it("P2 migration exists in A2 band 02 (20260905020150)", () => {
     expect(existsSync(p2Path)).toBe(true);
     const sql = readFileSync(p2Path, "utf-8");
 

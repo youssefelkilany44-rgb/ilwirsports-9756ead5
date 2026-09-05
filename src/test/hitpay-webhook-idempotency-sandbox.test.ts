@@ -119,6 +119,18 @@ const pgState = vi.hoisted(() => ({
   webhookEventsCalls: 0,
   ordersUpdates: 0,
   passesInserts: 0,
+  /**
+   * The order's status as the fake database would report it back.
+   *
+   * This used to be the literal string "pending" on every read, including the
+   * read that follows `.update({ status: "paid" })`. A real Postgres returns the
+   * updated row, so the fake was modelling a database that silently refuses
+   * every write - which is precisely the production bug (a verified webhook
+   * returning 200 over an order that never moved), encoded into the fixture and
+   * then asserted as success. The handler now returns 500 when the row does not
+   * come back `paid`, so the fake has to behave like the real thing.
+   */
+  orderStatus: "pending" as string,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => {
@@ -134,7 +146,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
         data: {
           id: "ord_sandbox_123",
           user_id: "usr_sandbox_456",
-          status: "pending",
+          status: pgState.orderStatus,
           currency: "MYR",
           amount: 5000,
           payment_intent_id: "pi_sandbox_789",
@@ -145,15 +157,18 @@ vi.mock("@/integrations/supabase/client.server", () => {
         data: {
           id: "ord_sandbox_123",
           user_id: "usr_sandbox_456",
-          status: "pending",
+          status: pgState.orderStatus,
           currency: "MYR",
           amount: 5000,
           payment_intent_id: "pi_sandbox_789",
         },
         error: null,
       }),
-      update: () => {
+      update: (patch: any) => {
         pgState.ordersUpdates++;
+        // Mirror what Postgres does: the row read back after an accepted write
+        // carries the new value, not the old one.
+        if (patch && typeof patch.status === "string") pgState.orderStatus = patch.status;
         return b;
       },
       upsert: () => b,
@@ -304,6 +319,7 @@ describePg("B7 / S-X02 / T033+T034: HitPay idempotency against self-provisioned 
     pgState.webhookEventsCalls = 0;
     pgState.ordersUpdates = 0;
     pgState.passesInserts = 0;
+    pgState.orderStatus = "pending";
     psqlExec(`DELETE FROM public.hitpay_webhook_events;`);
   });
 
