@@ -1,7 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { recordHitpayWebhookEvent } from "@/lib/hitpay-idempotency.server";
+import {
+  recordHitpayWebhookEvent,
+  releaseHitpayWebhookEvent,
+} from "@/lib/hitpay-idempotency.server";
+import { resolveHitpayMode } from "@/lib/hitpay-mode";
 import { parseEntryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 
 // HitPay HMAC: SHA256 over key=value sorted alphabetically (excluding hmac field), key = salt
@@ -385,11 +389,25 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           .eq("provider", "hitpay")
           .maybeSingle();
 
-        await supabaseAdmin
+        // A missing payments row is a real defect, not a no-op: the customer was
+        // sent to HitPay without one, so there is nothing here to mark succeeded.
+        // Record it rather than letting an UPDATE that matched zero rows pass for
+        // success. Measured 2026-09-05: the 2026-09-02/03 orders had no row at all.
+        const { error: paymentUpdateError } = await supabaseAdmin
           .from("payments")
           .update({ status: newPaymentStatus })
           .eq("order_id", orderId)
           .eq("provider", "hitpay");
+
+        if (paymentUpdateError || !priorPayment) {
+          await logAudit({
+            payment_id: providerRef,
+            action: priorPayment ? "webhook_payment_update_failed" : "webhook_payment_row_missing",
+            reason: paymentUpdateError
+              ? `order ${orderId}: ${paymentUpdateError.message}`
+              : `order ${orderId}: no hitpay payments row existed at webhook time`,
+          });
+        }
 
         if (priorPayment && priorPayment.status !== newPaymentStatus) {
           await logAudit({
@@ -402,14 +420,58 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         }
 
         if (newPaymentStatus === "succeeded") {
-          const { data: order } = await supabaseAdmin
+          // NEVER let this write fail quietly. Until 2026-09-05 only `data` was
+          // destructured, so a rejected UPDATE was indistinguishable from a
+          // successful one and the handler still answered 200 - which tells HitPay
+          // the event is settled and stops the retries. Six verified webhooks
+          // between 2026-08-20 and 2026-09-03 returned 200 while their orders
+          // stayed `pending`, and nobody could see it.
+          const { data: order, error: orderUpdateError } = await supabaseAdmin
             .from("orders")
             .update({ status: "paid" })
             .eq("id", orderId)
             .select(
-              "id, user_id, notes, total_cents, currency, guest_email, guest_token, shipping_name",
+              "id, user_id, notes, total_cents, currency, guest_email, guest_token, shipping_name, status",
             )
             .maybeSingle();
+
+          // Three ways to fail, all previously silent: the write errored, it
+          // matched no row, or a trigger left the status somewhere other than
+          // `paid`. Any of them means the customer paid and the order did not
+          // move, so answer non-2xx and let HitPay redeliver.
+          const fulfilled = !orderUpdateError && !!order && (order as any).status === "paid";
+          if (!fulfilled) {
+            const reason = orderUpdateError
+              ? `${orderUpdateError.code ?? "error"}: ${orderUpdateError.message}`
+              : !order
+                ? "update matched no order row"
+                : `status stayed '${(order as any).status}' after update`;
+            await logAudit({
+              payment_id: providerRef,
+              action: "webhook_fulfilment_failed",
+              previous_status: "pending",
+              new_status: "paid",
+              reason: `order ${orderId}: ${reason}`,
+            });
+            await logEvent({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 500,
+              payload,
+              error: `fulfilment_failed: ${reason}`,
+            });
+            // Release the dedupe claim, or the retry we just asked for would be
+            // answered "duplicate ignored" and the order could never recover.
+            if (dedupeKey && eventType) {
+              await releaseHitpayWebhookEvent(supabaseAdmin as any, {
+                paymentRequestId: dedupeKey,
+                eventType,
+              });
+            }
+            return new Response("Order not fulfilled", { status: 500 });
+          }
 
           // Decisive server-side money event (dedup by order+event).
           try {
@@ -420,7 +482,13 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               user_id: (order?.user_id as string) ?? null,
               amount_cents: (order as any)?.total_cents ?? null,
               currency: (order as any)?.currency ?? null,
-              mode: "live",
+              // Was hardcoded "live", so every sandbox payment landed in the money
+              // ledger as real revenue. ProductDetail.tsx:444 and
+              // useAddToCartFlow.ts:152 already map sandbox -> "preview"; follow
+              // that convention rather than inventing a third value.
+              // Still hardcoded "live": guest-checkout.functions.ts:315 and
+              // orders.functions.ts:861.
+              mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
               event_id: orderId,
             });
           } catch (e) {
@@ -625,7 +693,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               user_id: (failedOrder?.user_id as string) ?? null,
               amount_cents: (failedOrder as any)?.total_cents ?? null,
               currency: (failedOrder as any)?.currency ?? null,
-              mode: "live",
+              mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
               event_id: orderId,
             });
           } catch (e) {

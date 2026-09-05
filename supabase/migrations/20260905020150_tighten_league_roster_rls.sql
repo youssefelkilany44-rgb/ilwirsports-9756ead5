@@ -1,4 +1,4 @@
--- Migration: 20260905020100_tighten_league_roster_rls.sql
+-- Migration: 20260905020150_tighten_league_roster_rls.sql
 -- Description: Tighten RLS on public.league_team_players to prevent unauthenticated (anon) user ID harvesting.
 -- Spec: specs/001-connected-competition-platform/spec.md
 -- Band: Agent 2 Admin Lane (...02xxxx)

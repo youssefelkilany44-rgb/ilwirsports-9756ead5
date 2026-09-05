@@ -19,6 +19,11 @@ export interface HitpayAdminLike {
     insert: (
       row: Record<string, unknown>,
     ) => Promise<{ error: { code?: string; message?: string } | null }>;
+    delete?: () => {
+      eq: (column: string, value: unknown) => {
+        eq: (column: string, value: unknown) => Promise<{ error: unknown }>;
+      };
+    };
   };
 }
 
@@ -35,4 +40,32 @@ export async function recordHitpayWebhookEvent(
   if (error.code === "23505") return { duplicate: true };
   console.warn("[hitpay] idempotency insert error:", error.message);
   return { duplicate: false };
+}
+
+/**
+ * Undo the dedupe claim when fulfilment failed.
+ *
+ * The gate is taken BEFORE any writes, which is correct: it stops a retry from
+ * fulfilling the same event twice. But it also means a delivery that verified,
+ * claimed the key, then failed to move the order would be answered "duplicate
+ * ignored" on every later retry - the order could never recover, and the
+ * failure would be permanent and invisible.
+ *
+ * So: keep the claim when fulfilment succeeded, release it when it did not.
+ * Idempotency protects a completed sale; it must not protect a failure.
+ */
+export async function releaseHitpayWebhookEvent(
+  admin: HitpayAdminLike,
+  args: { paymentRequestId: string; eventType: string },
+): Promise<void> {
+  try {
+    const table = admin.from("hitpay_webhook_events");
+    if (typeof table.delete !== "function") return;
+    await table
+      .delete()
+      .eq("payment_request_id", args.paymentRequestId)
+      .eq("event_type", args.eventType);
+  } catch (e) {
+    console.warn("[hitpay] idempotency release failed:", (e as Error).message);
+  }
 }
