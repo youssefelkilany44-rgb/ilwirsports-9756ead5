@@ -165,7 +165,7 @@
       {
         "name": "admin_store_overview",
         "title": "Admin: store overview",
-        "description": "Admin-only. High-level store KPIs: product counts, feed included/skipped, orders, active offers, active boosts.",
+        "description": "Staff/Admin. High-level store KPIs: product counts, feed included/skipped, orders, active offers, active boosts.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -181,7 +181,7 @@
       {
         "name": "admin_list_products",
         "title": "Admin: list products",
-        "description": "Admin-only. Compact product list with filters.",
+        "description": "Staff/Admin. Compact product list with filters.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -225,7 +225,7 @@
       {
         "name": "admin_get_product_detail",
         "title": "Admin: get product detail",
-        "description": "Admin-only. Public fields, variants, images, SEO/FAQ, and feed/JSON-LD readiness for one product.",
+        "description": "Staff/Admin. Public fields, variants, images, SEO/FAQ, and feed/JSON-LD readiness for one product.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -250,7 +250,7 @@
       {
         "name": "admin_diagnose_product",
         "title": "Admin: diagnose product",
-        "description": "Admin-only. Pass/warn/fail checklist for a product across storefront + feed readiness.",
+        "description": "Staff/Admin. Pass/warn/fail checklist for a product across storefront + feed readiness.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -597,7 +597,7 @@
       {
         "name": "publish_product_with_confirmation",
         "title": "Publish a validated product",
-        "description": "Admin-only. Validates product truth and returns a publish preview. Activates the product only after a second call with confirm=true. Never invents missing price, media, identifiers, variants, or claims.",
+        "description": "Staff/Admin. Validates product truth and returns a publish preview. Activates the product only after a second call with confirm=true. Never invents missing price, media, identifiers, variants, or claims.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -695,7 +695,7 @@
       {
         "name": "save_product_draft",
         "title": "Save new product AI draft version",
-        "description": "Insert a new timestamped AI draft snapshot for a product. Older snapshots beyond 20 per product are pruned. Admin only.",
+        "description": "Staff/Admin. Insert a new timestamped AI draft snapshot for a product. Older snapshots beyond 20 per product are pruned.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
@@ -730,7 +730,7 @@
       {
         "name": "restore_product_draft",
         "title": "Restore product AI draft",
-        "description": "Restore a saved AI draft by inserting its snapshot as the newest draft version, and log the restore to the store audit trail. Admin only.",
+        "description": "Staff/Admin. Restore a saved AI draft by inserting its snapshot as the newest draft version, and log the restore to the store audit trail.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
@@ -1302,7 +1302,7 @@
       {
         "name": "draft_edit_product_fields",
         "title": "Draft: edit product fields",
-        "description": "Admin-only. Propose a field-level patch to a product. Nothing is written to the products table — the patch is saved as a draft snapshot for later review/publish. Supports dry_run.",
+        "description": "Staff/Admin. Propose a field-level patch to a product. Nothing is written to the products table — the patch is saved as a draft snapshot for later review/publish. Supports dry_run.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -2174,7 +2174,7 @@
       {
         "name": "admin_list_notification_campaigns",
         "title": "Admin: list notification campaigns",
-        "description": "Admin-only. Lists recent push_campaigns rows with title, category, status, audience, and scheduled_at. Supports optional category / status / limit filters.",
+        "description": "Staff/Admin. Lists recent push_campaigns rows with title, category, status, audience, and scheduled_at. Supports optional category / status / limit filters.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -2280,6 +2280,142 @@
           "required": [
             "title",
             "body"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_season_close_readiness",
+        "title": "Competition Staff: Season Close Readiness Inspection",
+        "description": "Audit readiness checklist before closing a league season: verifies unplayed fixtures, unconfirmed score sheets, disputed matches, and standings integrity. Restricted to competition staff.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "season_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "League season UUID to inspect"
+            }
+          },
+          "required": [
+            "season_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_standings_review",
+        "title": "Competition Staff: Standings Review",
+        "description": "Inspect official standings order and playoff qualification projections for a league season. Restricted to competition staff.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "season_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "League season UUID to inspect"
+            }
+          },
+          "required": [
+            "season_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_close_season",
+        "title": "Competition Staff: Close Season",
+        "description": "Close a completed league season, record promotion/relegation outcomes, and optionally publish playoff bracket with seeded teams. Fully audited. Restricted to competition staff.",
+        "annotations": {
+          "destructiveHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "season_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "League season UUID to close"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Explicit confirmation to close the season"
+            },
+            "publish_playoffs": {
+              "type": "boolean",
+              "description": "Whether to create/publish playoff tournament bracket"
+            },
+            "playoff_title": {
+              "type": "string",
+              "description": "Optional custom title for the playoff tournament"
+            }
+          },
+          "required": [
+            "season_id",
+            "confirm"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "admin_staff_recovery",
+        "title": "Competition Staff: Incident Recovery",
+        "description": "Execute authorized recovery actions for exceptional competition incidents (e.g. void dispute, force match confirmation, recalculate standings snapshot, rollback stage). Fully audited.",
+        "annotations": {
+          "destructiveHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": [
+                "force_confirm_match",
+                "override_match_result",
+                "void_dispute",
+                "reset_match_status",
+                "reopen_season"
+              ],
+              "description": "Recovery action to execute"
+            },
+            "target_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Target entity UUID (match_id or season_id)"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 10,
+              "description": "Auditable staff justification for emergency override"
+            },
+            "payload": {
+              "type": "object",
+              "additionalProperties": {},
+              "description": "Additional action payload"
+            }
+          },
+          "required": [
+            "action",
+            "target_id",
+            "reason"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
