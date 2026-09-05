@@ -1,4 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
+
+/**
+ * The store bills in one currency. `orders.currency` is NOT NULL DEFAULT 'MYR'
+ * in the schema and the checkout input carries no currency field, so this is
+ * the single source both the client caller and the server resolver read.
+ */
+export const STORE_CURRENCY = "MYR";
 import { hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -432,7 +439,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         userId,
         data.reward_code,
         cartSubtotal,
-        data.currency ?? "MYR",
+        STORE_CURRENCY,
       );
       if (!res.ok) throw new Error(res.message);
       rewardCode = res.reward.code;

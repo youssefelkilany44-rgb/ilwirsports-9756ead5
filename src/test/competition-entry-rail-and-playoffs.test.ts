@@ -82,8 +82,12 @@ describe("closeLeagueSeason generates the team-league playoff", () => {
     // T061 replaced the inline PTS→GD→GS sort with compareStandings, so the
     // table a captain sees and the seeds a playoff builds from cannot drift.
     // The inline pattern is now a DEFECT here, not a guarantee.
-    expect(src).toMatch(/import \{ compareStandings \} from "@\/lib\/leagues\/standings-order"/);
-    expect(fn).toMatch(/\.sort\(\(a, b\) => compareStandings\(a, b\)\)/);
+    // S-Z29 wired the head-to-head index, so the import now also pulls
+    // buildHeadToHeadIndex and the comparator takes an optional third argument.
+    // Assert the comparator is the one in use, not the exact arity or import list -
+    // pinning those made a strictly better implementation look like a regression.
+    expect(src).toMatch(/import \{[^}]*compareStandings[^}]*\} from "@\/lib\/leagues\/standings-order"/);
+    expect(fn).toMatch(/\.sort\(\(a, b\) => compareStandings\(a, b(, [A-Za-z0-9_]+)?\)\)/);
     expect(fn).not.toMatch(/b\.points - a\.points/);
     expect(fn).not.toMatch(/goals_for - a?\.?goals_against/);
   });

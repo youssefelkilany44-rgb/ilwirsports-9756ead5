@@ -53,6 +53,27 @@ describe("staff override audit logging", () => {
             insert: vi.fn().mockResolvedValue({ data: null, error: null }),
           };
         }
+        if (table === "league_fixtures") {
+          // S-Z29 added this read to build the head-to-head index. The mock had no
+          // branch for it and the fallthrough returns {}, so .select() was undefined.
+          return {
+            select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockResolvedValue({
+                data: [
+                  {
+                    home_team_id: "t-2",
+                    away_team_id: "t-1",
+                    home_score: 0,
+                    away_score: 1,
+                    status: "played",
+                  },
+                ],
+                error: null,
+              }),
+            }),
+          };
+        }
         if (table === "store_audit_log") {
           return {
             insert: insertAuditMock,

@@ -38,7 +38,7 @@ describe("LIVE-1 · webhook HMAC pipeline (live traffic)", () => {
   it("missing signature short-circuits false; invalid → 401 with zero fulfillment", () => {
     expect(wh).toMatch(/if \(!sig\) return false/);
     const invalidBlock = wh.slice(
-      wh.indexOf("if (!valid)"),
+      wh.indexOf("if (!signatureVerified)"),
       wh.indexOf("// ---- Idempotency gate"),
     );
     expect(invalidBlock).toContain("401");

@@ -50,7 +50,7 @@ describe("CERT-1 · webhook HMAC security", () => {
 
   it("invalid signature → 401, logged with signature_valid=false, no fulfillment", () => {
     expect(wh).toMatch(/Invalid signature/, );
-    const invalidBlock = wh.slice(wh.indexOf("if (!valid)"), wh.indexOf("// ---- Idempotency gate"));
+    const invalidBlock = wh.slice(wh.indexOf("if (!signatureVerified)"), wh.indexOf("// ---- Idempotency gate"));
     expect(invalidBlock).toContain("401");
     expect(invalidBlock).toContain("signature_valid: false");
     expect(invalidBlock).not.toContain('"payments"');

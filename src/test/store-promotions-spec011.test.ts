@@ -95,7 +95,7 @@ describe("Spec 011 Phase 4: Promotions & Offers Proof", () => {
       expect(res.ok).toBe(true);
       if (res.ok) {
         expect(res.discountCents).toBe(2000); // 20% of 10000 cents
-        expect(10000 - res.discountCents).toBe(8000);
+        expect(10000 - (res.discountCents as number)).toBe(8000);
       }
     });
 

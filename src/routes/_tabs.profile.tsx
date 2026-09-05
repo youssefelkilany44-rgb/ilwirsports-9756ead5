@@ -582,7 +582,7 @@ function ProfilePage() {
                 <span data-testid="profile-xp-total" className="text-pearl/80">
                   {id?.xp ?? 0} <span className="text-mist">XP</span>
                 </span>
-                <span className="text-mist/40">·</span>
+                <span className="text-mist/80">·</span>
                 <Link
                   to={"/leagues" as never}
                   data-testid="profile-honours-total"

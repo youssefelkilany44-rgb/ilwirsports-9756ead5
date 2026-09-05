@@ -51,6 +51,21 @@ export interface FixtureWithScore {
 }
 
 /**
+ * The statuses that mean "this fixture happened and its score counts".
+ *
+ * `league_fixtures` stores **"played"** - every call site queries
+ * `.eq("status", "played")` (season-close, leagues.functions, both MCP tools and
+ * the league route). An earlier version of this filter accepted only
+ * "completed", so every fixture the callers fetched was then discarded here and
+ * the head-to-head index was silently empty everywhere. The unit test passed
+ * because it hand-fed "completed" rows, which no query ever returns.
+ *
+ * Both words appear in the migrations, so both are accepted rather than picking
+ * one and breaking the other.
+ */
+const PLAYED_FIXTURE_STATUSES = new Set(["played", "completed"]);
+
+/**
  * Builds a pairwise HeadToHeadIndex from completed league fixtures.
  * Default winPts = 3, drawPts = 1 (can be configured by sport config).
  */
@@ -63,7 +78,7 @@ export function buildHeadToHeadIndex(
   if (!fixtures || !Array.isArray(fixtures)) return h2h;
 
   for (const f of fixtures) {
-    if (f.status && f.status !== "completed") continue;
+    if (f.status && !PLAYED_FIXTURE_STATUSES.has(f.status)) continue;
     if (f.home_score == null || f.away_score == null) continue;
     const h = f.home_team_id;
     const a = f.away_team_id;

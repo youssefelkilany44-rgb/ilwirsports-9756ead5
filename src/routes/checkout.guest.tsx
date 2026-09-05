@@ -8,6 +8,7 @@
  * creates the account and emails the magic link + receipt.
  */
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { STORE_CURRENCY } from "@/lib/orders.functions";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -128,7 +129,8 @@ function GuestCheckoutPage() {
   // server re-resolves it at order creation against the live discount_codes row
   // and recomputes the totals, so nothing shown here can decide the price.
   const applyReward = useMutation({
-    mutationFn: (code: string) => validateReward({ data: { code, items } }),
+    mutationFn: (code: string) =>
+      validateReward({ data: { code, currency: STORE_CURRENCY, items } }),
     onSuccess: (res: any) => {
       if (res?.valid) {
         setAppliedReward({

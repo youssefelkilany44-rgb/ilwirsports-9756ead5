@@ -217,7 +217,7 @@ function AnalyticsPage() {
         error={error}
         isEmpty={Boolean(
           data &&
-            (orders?.order_count ?? orders?.count ?? funnel?.payment_success ?? 0) === 0 &&
+            (orders?.orders ?? funnel?.payment_success ?? 0) === 0 &&
             (funnel?.views ?? 0) === 0,
         )}
         emptyTitle="There are no orders yet"
