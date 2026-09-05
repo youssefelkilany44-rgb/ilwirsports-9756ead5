@@ -3361,10 +3361,12 @@ const PlayerPickerSheet = memo(function PlayerPickerSheet({
             {subtitle && <p className="mt-1 text-sm text-white/60">{subtitle}</p>}
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close"
             className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/80 focus-visible:ring-2 focus-visible:ring-white/60"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
         <div className="mt-4 grid max-h-[55vh] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">

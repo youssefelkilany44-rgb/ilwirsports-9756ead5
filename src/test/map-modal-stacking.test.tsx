@@ -45,8 +45,18 @@ describe("Map ↔ modal stacking & pointer-event guard", () => {
       </PremiumSheet>,
     );
     const dialog = getByRole("dialog");
-    // z-[100] + isolation on .leaflet-container => modal always wins.
-    expect(dialog.className).toMatch(/z-\[100\]/);
+    // Leaflet panes reach 700, but .leaflet-container carries isolation:isolate
+    // and z-index:0 (asserted above), so those panes are trapped in their own
+    // stacking context and never compete with the dialog. What must hold is that
+    // the sheet sits on the shared dialog layer, which outranks the nav.
+    // Pinning the literal z-[100] broke when the layer scale landed; assert the
+    // token and its floor instead.
+    expect(dialog.className).toMatch(/z-\[var\(--z-dialog/);
+    const layers = readFileSync("src/styles.css", "utf8");
+    const dialogZ = Number(layers.match(/--z-dialog:\s*(\d+)/)?.[1]);
+    const navZ = Number(layers.match(/--z-nav:\s*(\d+)/)?.[1]);
+    expect(dialogZ).toBeGreaterThan(navZ);
+    expect(dialogZ).toBeGreaterThanOrEqual(100);
   });
 
   it("toggles body.modal-open while open and clears it on close", () => {
