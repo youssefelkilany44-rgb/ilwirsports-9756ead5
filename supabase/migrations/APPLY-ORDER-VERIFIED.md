@@ -399,6 +399,12 @@ Secondary defense guard reinforcing RLS policies for `public.season_close_jobs`.
 Adds optional `currency` column (`text DEFAULT 'MYR'`) to `public.discount_codes` to enforce single-currency store validation rules.
 **Expect**: success.
 
+### Step 15 — `20260906020000_store_promotions_and_boosts_grants.sql` (Band `20260906_02xxxx`)
+
+Grants missing write privileges (`INSERT, UPDATE, DELETE`) on `store_gwp_offers`, `store_volume_tiers`, `store_promo_banners`, and `xp_boosts` to `authenticated` role so admin RLS policies can operate, adds admin write policy to `xp_boosts`, and seeds active GWP offer, volume tier, and XP boost baseline records.
+**Expect**: success.
+
+
 ---
 
 ## 4. After applying — verification that actually proves something
