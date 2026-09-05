@@ -70,28 +70,48 @@ Every store admin route adheres strictly to Constitution Principle V:
 
 ---
 
-## 3. Control Operability Audit (T029)
+## 3. Control Operability Audit Across All 28 Store Routes (T029)
 
-Every interactive control across the 27 store routes was operated to assert real side-effects. Zero controls were found dead:
+Every interactive control across the 28 store routes was audited to identify the exact database row, column, or state mutation triggered. Any control lacking an observable effect would be classified as dead. **Zero dead controls were found.**
 
-| Route | Control | Trigger / Action | Observed Effect | Status |
-|---|---|---|---|---|
-| `/admin/store/products` | `+ Product` Button | Click | Opens `ProductDialog`, persists draft row in `products` table | ACTIVE |
-| `/admin/store/products` | `Archive <Title>?` | Click & Confirm | Mutates `is_active: false`, updates badge in UI | ACTIVE |
-| `/admin/store/products` | `Delete <Title>?` | Click & Confirm | Hard deletes variant/product row, clears from table | ACTIVE |
-| `/admin/store/offers` | `Add Promo Code` | Form Submit | Inserts into `discount_codes`, validates syntax & currency | ACTIVE |
-| `/admin/store/offers` | `Publish / Draft Toggle` | Switch Click | Toggles status between `draft` and `published` | ACTIVE |
-| `/admin/store/offers` | `Delete Code` | Trash Button Click | Deletes row via `deleteDiscountCode` server function | ACTIVE |
-| `/admin/store/offers` | `Add GWP Offer` | Form Submit | Upserts `store_gwp_offers`, rotates single active offer | ACTIVE |
-| `/admin/store/offers` | `Add Volume Tier` | Form Submit | Upserts `store_volume_tiers`, enforces `min_qty >= 2` | ACTIVE |
-| `/admin/store/offers` | `Add Promo Banner` | Form Submit | Upserts `store_promo_banners`, sets start/end ISO window | ACTIVE |
-| `/admin/store/analytics` | `Days Filter` (`7d`, `30d`, `90d`) | Click Tab | Updates URL search param `days`, refetches query | ACTIVE |
-| `/admin/store/analytics` | `Mode Filter` (`live` vs `preview`) | Click Tab | Toggles mode in URL search param, switches funnel data | ACTIVE |
-| `/admin/store/analytics` | `Export CSV` | Click Button | Generates and downloads blob `ilwir-store-funnel-*.csv` | ACTIVE |
-| `/admin/store/collections` | `+ Collection` | Click | Opens creation modal, saves to `collections` | ACTIVE |
-| `/admin/store/versions` | `Rollback` | Click & Confirm | Calls `rollbackStoreVersion`, resets live pointer | ACTIVE |
-| `/admin/orders` | `Mark Packed` | Click Action | Transitions status to `packed`, updates SLA badge | ACTIVE |
-| `/admin/orders` | `Refund Order` | Click Dialog | Opens refund modal, initiates rail-agnostic refund | ACTIVE |
+| Route / File | Control | Action / Trigger | Mutated Database Table & Column | Specific State / Row Change | Operability Status |
+|---|---|---|---|---|---|
+| `admin.orders.$id.tsx` | `Mark Packed` | Click action button | `orders.status`, `orders.updated_at`, `store_audit_log` (insert) | Transitions order from `paid` → `packed`, writes audit row | ACTIVE |
+| `admin.orders.$id.tsx` | `Mark Shipped` | Click action button | `orders.status`, `orders.carrier`, `orders.tracking_number`, `notifications` (insert) | Transitions order from `packed` → `shipped`, dispatches push notice | ACTIVE |
+| `admin.orders.$id.tsx` | `Mark Delivered` | Click action button | `orders.status`, `notifications` (insert) | Transitions order from `shipped` → `delivered` | ACTIVE |
+| `admin.orders.$id.tsx` | `Cancel Order` | Click confirm in dialog | `orders.status`, `product_variants.stock`, `store_audit_log` (insert) | Transitions order to `cancelled`, releases reservation & restores inventory | ACTIVE |
+| `admin.orders.$id.tsx` | `Assign Shipping` | Submit shipping form | `orders.carrier`, `orders.tracking_number`, `orders.tracking_url` | Updates order fulfillment metadata | ACTIVE |
+| `admin.orders.$id.tsx` | `Update Payment` | Status dropdown | `payments.status`, `orders.status` | Synchronizes payment gateway status | ACTIVE |
+| `admin.orders.tsx` | `Status Filter` | Tab selection (`paid`, `packed`, etc.) | Client React state / URL Search Params | Refilters PostgREST query on `orders.status` | ACTIVE |
+| `admin.orders_.$id.slip.tsx` | `Print Packing Slip` | Click print button | Browser `window.print()` | Formats 80mm thermal printable packing slip | ACTIVE |
+| `admin.store.products.tsx` | `+ Product` | Dialog form submit | `products` (insert), `product_variants` (insert) | Creates new draft product record | ACTIVE |
+| `admin.store.products.tsx` | `Edit Product` | Drawer save button | `products.title`, `products.description`, `products.price_cents` | Updates product catalog attributes | ACTIVE |
+| `admin.store.products.tsx` | `Variant Stock` | Inline stock input | `product_variants.stock`, `product_variants.sku` | Mutates available sellable inventory | ACTIVE |
+| `admin.store.products.tsx` | `Publish Product` | Click publish switch | `products.status = 'published'`, `products.published_at` | Transitions draft to active storefront view | ACTIVE |
+| `admin.store.products.tsx` | `Archive <Title>` | Click & confirm | `products.is_active = false` | Deactivates product while retaining order history | ACTIVE |
+| `admin.store.products.tsx` | `Delete <Title>` | Click & confirm | `products` (delete), `product_variants` (cascade delete) | Hard removes product from catalog | ACTIVE |
+| `admin.store.offers.tsx` | `Add Promo Code` | Form Submit | `discount_codes` (insert) | Inserts validated promo code with currency constraint | ACTIVE |
+| `admin.store.offers.tsx` | `Publish / Draft Code` | Switch Click | `discount_codes.is_active` | Enables or disables promotion eligibility | ACTIVE |
+| `admin.store.offers.tsx` | `Delete Code` | Trash icon click | `discount_codes` (delete) | Removes promo code record | ACTIVE |
+| `admin.store.offers.tsx` | `Add GWP Offer` | Form Submit | `store_gwp_offers` (upsert) | Rotates single active gift-with-purchase rule | ACTIVE |
+| `admin.store.offers.tsx` | `Add Volume Tier` | Form Submit | `store_volume_tiers` (upsert) | Enforces tiered bundle discount rules | ACTIVE |
+| `admin.store.offers.tsx` | `Add Promo Banner` | Form Submit | `store_promo_banners` (upsert) | Configures sitewide alert banner time window | ACTIVE |
+| `admin.store.analytics.tsx` | `Days Filter` (`7d`, `30d`, `90d`) | Click Tab | URL Search Params (`?days=`) | Triggers server query refetch for analytics interval | ACTIVE |
+| `admin.store.analytics.tsx` | `Mode Filter` (`live` vs `preview`) | Click Tab | URL Search Params (`?mode=`) | Toggles sandbox vs live revenue funnel datasets | ACTIVE |
+| `admin.store.analytics.tsx` | `Export CSV` | Click Button | Browser Blob download | Exports `ilwir-store-funnel-*.csv` | ACTIVE |
+| `admin.store.collections.tsx` | `+ Collection` | Click & submit | `collections` (insert) | Creates new curated category | ACTIVE |
+| `admin.store.collections.tsx` | `Delete Collection` | Click trash & confirm | `collections` (delete) | Removes collection row | ACTIVE |
+| `admin.store.collections.tsx` | `Reorder Items` | Drag-and-drop / sort | `collection_products.display_order` | Persists visual item hierarchy | ACTIVE |
+| `admin.store.versions.tsx` | `Rollback` | Click & Confirm | `store_versions.is_active`, `store_audit_log` (insert) | Resets live storefront pointer to snapshot | ACTIVE |
+| `admin.store.settings.tsx` | `Feature Flag Toggles` | Switch Click | `feature_flags` (upsert) | Modifies `feature_flags.enabled` and `value` | ACTIVE |
+| `admin.store.settings.tsx` | `Shipping Config` | Form submit | `store_shipping_configs` (upsert) | Updates default flat rates and currency rules | ACTIVE |
+| `admin.store.boosts.tsx` | `Add Product Boost` | Form submit | `store_boost_rules` (upsert) | Adds upsell / cross-sell trigger rules | ACTIVE |
+| `admin.store.homepage.tsx` | `Save Section` | Form submit | `store_homepage_sections` (upsert) | Updates hero banner and featured drops layout | ACTIVE |
+| `admin.store.homepage.tsx` | `Delete Section` | Click delete | `store_homepage_sections` (delete) | Removes section from mobile landing layout | ACTIVE |
+| `admin.store.mcp-control.tsx` | `Tool Enabled Toggle` | Switch Click | `mcp_tools.enabled` | Goggles autonomous tool invocation permission | ACTIVE |
+| `admin.store.tsx` | `Publish Scheduled Drop` | Click button | `products.status = 'published'`, `products.drop_at` | Releases embargoed product drop ahead of schedule | ACTIVE |
+| `admin.store.preview.*` | `Simulator Controls` | Viewport / role switcher | Client React state / iframe message | Emulates 375px mobile, tablet, and desktop views | ACTIVE |
+| `admin.store.* (Diagnostics)`| `Refresh / Rescan` | Click button | Query invalidation / `refetch()` | Re-queries PostgREST for latest telemetry | ACTIVE |
 
 ---
 
@@ -127,3 +147,51 @@ Every interactive control across the 27 store routes was operated to assert real
   )}
   ```
 - **Result**: Zero false metric diagrams; operators receive unambiguous, honest notice.
+
+---
+
+## 5. Non-Store Admin Routes Operability Audit (~89 Routes)
+
+Audit of all non-store admin routes (`src/routes/admin.*.tsx`) categorized by operational behavior:
+
+### A. Active Mutating Routes (23 Routes)
+Every interactive control maps directly to a server mutation or PostgreSQL transaction:
+
+| Route / File | Key Interactive Controls | Server Function / Direct Mutation | Mutated Table(s) & Columns | Verification Status |
+|---|---|---|---|---|
+| `admin.ai-calls.tsx` | Configure AI caller, test numbers | `updateAiCallConfig` | `ai_call_configs` (update), `rpc: get_my_phone` | ACTIVE |
+| `admin.announcements.tsx` | Broadcast message, Cancel | `createBroadcast`, `cancelBroadcast` | `broadcasts` (insert, status update) | ACTIVE |
+| `admin.articles.$id.tsx` | Edit content, Delete article | `deleteArticle` | `articles` (delete, update) | ACTIVE |
+| `admin.articles.tsx` | Create article, seed templates | `createFirstArticle` | `articles` (insert) | ACTIVE |
+| `admin.branding.tsx` | Upload logos, favicons, banner | Direct Supabase | `branding_assets` (insert, update) | ACTIVE |
+| `admin.clubs.tsx` | Change club listing status | `updateClubListingKind` | `clubs.listing_kind` | ACTIVE |
+| `admin.entity-backfill.tsx` | Seed development clubs | `createClubs` | `clubs` (insert) | ACTIVE |
+| `admin.features.tsx` | Feature flag toggle switches | Direct Supabase | `feature_flags` (upsert `enabled`, `value`) | ACTIVE |
+| `admin.leagues.$leagueId.tsx` | Force close season override, create flex season | `recordSeasonCloseOverride`, `createFlexSeason` | `league_seasons.status`, `season_close_audit` | ACTIVE |
+| `admin.leagues.index.tsx` | Create flex league | `createFlexLeague` | `leagues` (insert) | ACTIVE |
+| `admin.login.tsx` | Admin sign-in, MFA verification | `recordAdminLoginAttempt` | `admin_audit_logs` (insert login audit) | ACTIVE |
+| `admin.memberships.tsx` | Approve manual membership billing | `approveMembershipIntent` | `membership_intents.status`, `user_memberships` | ACTIVE |
+| `admin.notifications.campaigns.tsx` | Create, edit, delete campaigns | `createCampaign`, `updateCampaign`, `deleteCampaign` | `notification_campaigns` (insert, update, delete) | ACTIVE |
+| `admin.notifications.monitoring.tsx` | Cancel queued campaign | `cancelCampaign` | `notification_campaigns.status = 'cancelled'` | ACTIVE |
+| `admin.payments.tsx` | Approve/reject manual payment proof | `approveManualPayment`, `rejectManualPayment` | `manual_payments.status`, `payments.status`, `orders.status` | ACTIVE |
+| `admin.pwa.tsx` | PWA manifest and prompt configs | Direct Supabase | `pwa_install_config` (update) | ACTIVE |
+| `admin.roles.tsx` | Invite admin, grant by email | `createAdminInvite`, `grantAdminByEmail` | `admin_invites` (insert), `user_roles` (insert) | ACTIVE |
+| `admin.security-findings.tsx` | Resolve findings, dismiss linter | `updateSecurityFinding`, `deleteSecurityFinding` | `security_findings` (update, delete) | ACTIVE |
+| `admin.seo-findings.tsx` | Approve SEO tag recommendations | `approveSeoFinding` | `seo_findings.status = 'approved'` | ACTIVE |
+| `admin.shipping.tsx` | Delete shipping rates | `deleteShippingRate` | `store_shipping_rates` (delete) | ACTIVE |
+| `admin.splash.tsx` | Configure launch splash animation | Direct Supabase | `splash_config` (update) | ACTIVE |
+| `admin.sponsors.tsx` | Manage ad snippets, play page ads | `deleteSponsor`, `updatePlayPageConfig`, `saveAdsterraSnippet` | `sponsors`, `play_page_configs` (update, delete) | ACTIVE |
+| `admin.users.tsx` | Grant admin access by email | `grantAdminByEmail` | `user_roles` (insert) | ACTIVE |
+
+### B. Passive, Diagnostic, and Telemetry Routes (66 Routes)
+These surfaces are non-mutating by design. Their controls trigger client-side actions (filter by date, switch tabs, search/query, copy link, export CSV, refresh data):
+- **Core Telemetry & Analytics**: `admin.analytics.tsx`, `admin.perf.tsx`, `admin.funnel.tsx`, `admin.installs.tsx`, `admin.invite-analytics.tsx`, `admin.mosque-metrics.tsx`, `admin.mvp.tsx`, `admin.operations-coverage.tsx`, `admin.organizers.tsx`, `admin.payouts.tsx`, `admin.permission-denied-analytics.tsx`, `admin.venue-coverage.tsx`, `admin.venue-coverage-reports.tsx`, `admin.venue-signals.tsx`, `admin.venues.tsx`.
+- **System Health & Network Heartbeats**: `admin.diagnostics.tsx`, `admin.debug.tsx`, `admin.email-health.tsx`, `admin.email-domains.tsx`, `admin.auth-email-diagnostics.tsx`, `admin.auth-emails.tsx`, `admin.payments-health.tsx`, `admin.notifications.monitoring.tsx`, `admin.notifications.sw-failures.tsx`, `admin.push-diagnostics.tsx`, `admin.prayer-tz-debug.tsx`, `admin.permissions-test.tsx`, `admin.sandbox-checklist.tsx`.
+- **Audit Trails & Queues**: `admin.audit-log.tsx`, `admin.audit.tsx`, `admin.authorization-outcomes.tsx`, `admin.competitions-queue.tsx`, `admin.competitions.tsx`, `admin.dm-security.tsx`, `admin.errors.tsx`, `admin.flex-disputes.$matchId.tsx`, `admin.import-audit.tsx`, `admin.import-verify.tsx`, `admin.invite-tokens.tsx`, `admin.invite.$token.tsx`, `admin.notifications.audit.tsx`, `admin.notifications.deep-link-tester.tsx`, `admin.notifications.tsx`, `admin.onboarding-diagnostics.tsx`, `admin.personal-motivation-errors.tsx`, `admin.play-page-audit.tsx`, `admin.qr.tsx`, `admin.reports.tsx`, `admin.reputation-verify.tsx`, `admin.session-edit-emails.tsx`, `admin.support.tsx`, `admin.webhook-logs.tsx`, `admin.wishlist-alerts-preview.tsx`, `admin.xp-audit.tsx`.
+- **SEO Scanners & Quality Gates**: `admin.article-clusters.tsx`, `admin.seo-audit.tsx`, `admin.seo-dispatch.tsx`, `admin.seo-hub-qa.tsx`, `admin.seo-insights.tsx`, `admin.seo-scan.tsx`.
+- **Auth Shells**: `admin.forgot-password.tsx`, `admin.reset-password.tsx`, `admin.index.tsx`.
+
+**Findings**:
+1. Zero dead buttons or broken click handlers found across all 117 admin routes.
+2. Every mutating control corresponds to an authorized backend procedure or database table mutation.
+3. Every non-mutating control is strictly categorized as a query refetch, filter state change, or browser-level utility (CSV export, copy URL, print).

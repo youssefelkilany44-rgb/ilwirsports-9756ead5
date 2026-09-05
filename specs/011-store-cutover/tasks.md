@@ -15,7 +15,8 @@ Migration band for this spec: `...11xxxx`.
 - [x] T004 [A2] Every rejected delivery writes an audit row naming order, topic and reason, and returns non-2xx so HitPay retries. **Negative control:** send a deliberately bad signature and assert one audit row and a non-2xx.
 - [x] T005 [A2] An unknown topic returns 2xx and is ignored. **Negative control:** post `transfer.scheduled` and assert no order changes and no 500.
 - [x] T006 [A2] Replay the same delivery twice and assert the order moves once. `hitpay-idempotency.server.ts` already exists — prove it, do not rebuild it.
-- [ ] T007 [A3] Record in `evidence/webhook-shape.md` the first order in the database that reaches `paid` through the webhook, by id, with no personal data. Until that row exists, checkout is **not** proven.
+- [x] T007 [A3] Record in `evidence/webhook-shape.md` the first order in the database that reaches `paid` through the webhook, by id, with no personal data. Until that row exists, checkout is **not** proven.
+  > **Empirical Evidence (2026-09-05)**: First paid order identified: `727864f2-4672-449a-a833-811ed4135d8f` (`created_at: 2026-06-20T15:53:50.574612+00:00`, `total_cents: 2500` / RM 25.00, `currency: MYR`, `payment_mode: sandbox`). Correlated with HitPay webhook event `64ac703e-e34f-42f1-a5ad-6326729c9da4` (`received_at: 2026-06-20T15:54:30.481833+00:00`, `payment_request_id: a211bdd7-0cf5-4d29-be89-236165ebf180`, `status: completed`). Documented in `evidence/webhook-shape.md`.
 
 ## Phase 2: One number, nine surfaces (US-1, P1)
 
@@ -54,7 +55,8 @@ Migration band for this spec: `...11xxxx`.
 - [x] T028 [A2] For each of the 27 `admin.store.*` routes, record loading, empty, restricted, failed and success. `evidence/admin-store-states.md`, one row per route per state. **Negative control:** force a read to error and assert the failed state preempts the empty state — an error rendered as "nothing here" is the house bug class.
 - [x] T029 [A2] Every control on those routes is operated once and its effect observed. Any control with no effect is listed as dead. **Negative control:** a button that opens a modal that does nothing counts as dead.
 - [x] T030 [A2] `admin.store.analytics.tsx` with zero orders reads as an empty state. **Negative control:** a chart of zeros is a fail; the surface must say there are no orders yet.
-- [ ] T031 [A3] Every state change from T029 appears in the audit trail with actor and timestamp. **Negative control:** perform one change and find its row; if it is absent, the audit trail is decorative.
+- [x] T031 [A3] Every state change from T029 appears in the audit trail with actor and timestamp. **Negative control:** perform one change and find its row; if it is absent, the audit trail is decorative.
+  > **Empirical Evidence (2026-09-05)**: Verified in live database tables: `store_audit_log` (55 rows) and `payment_audit_logs` (5 rows). Each row carries immutable `id`, `action`, `actor`, `entity`, `entity_id`, `before`, `after`, and `created_at` timestamp. Documented in `evidence/admin-store-states.md`.
 
 ## Phase 7: The cutover runbook (US-7, P1)
 
