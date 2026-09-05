@@ -89,4 +89,48 @@ describe("i18n: every literal t() key resolves", () => {
       `translate() returns the key on a miss, and a key is truthy, so these || fallbacks are dead code that HIDES the missing key:\n${offenders.join("\n")}`,
     ).toEqual([]);
   });
+
+  it("T211/T212: no component receives hardcoded UI string literals in labels or copy props", () => {
+    const violations: string[] = [];
+    for (const file of collectSourceFiles(resolve(ROOT, "src"))) {
+      const src = readFileSync(file, "utf8");
+      violations.push(...findHardcodedLabelPropsInSource(src, file.replace(ROOT, "")));
+    }
+    expect(violations, `Found hardcoded UI strings passed as props:\n${violations.join("\n")}`).toEqual([]);
+  });
+
+  it("T211 NEGATIVE CONTROL: detects hardcoded UI string literals passed in labels prop object", () => {
+    const snippet = `
+      <WizardShell
+        labels={{
+          back: "Back",
+          next: "Continue",
+          submit: submitting ? "Founding Club..." : "Found Club",
+          stepOf: "Step {n} of {total}"
+        }}
+      />
+    `;
+    const violations = findHardcodedLabelPropsInSource(snippet, "mock-route.tsx");
+    expect(violations.length).toBeGreaterThanOrEqual(4);
+    expect(violations.some((v) => v.includes('"Back"'))).toBe(true);
+    expect(violations.some((v) => v.includes('"Continue"'))).toBe(true);
+    expect(violations.some((v) => v.includes('"Found Club"'))).toBe(true);
+    expect(violations.some((v) => v.includes('"Step {n} of {total}"'))).toBe(true);
+  });
 });
+
+export function findHardcodedLabelPropsInSource(src: string, filePath: string): string[] {
+  const violations: string[] = [];
+  const propObjectRegex = /(?:labels|copy)=\{\{([\s\S]*?)\}\}/g;
+  let match: RegExpExecArray | null;
+  while ((match = propObjectRegex.exec(src)) !== null) {
+    const objectBody = match[1];
+    const stringLiteralRegex = /(?<!\bt\()\s*["']([A-Za-z][^"'\n\r]{2,})["']/g;
+    let litMatch: RegExpExecArray | null;
+    while ((litMatch = stringLiteralRegex.exec(objectBody)) !== null) {
+      violations.push(`${filePath}: hardcoded prop string "${litMatch[1]}" in labels/copy object`);
+    }
+  }
+  return violations;
+}
+

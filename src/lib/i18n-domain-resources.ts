@@ -272,6 +272,8 @@ const en = {
   "wizard.continue": "Continue",
   "wizard.foundClub": "Found Club",
   "wizard.foundingClub": "Founding Club...",
+  "wizard.registerTeam": "Register Team",
+  "wizard.registeringTeam": "Registering Team...",
   "wizard.stepOf": "Step {n} of {total}",
 } as const;
 
@@ -542,6 +544,8 @@ const ms: DomainDictionary = {
   "wizard.continue": "Teruskan",
   "wizard.foundClub": "Tubuhkan Kelab",
   "wizard.foundingClub": "Menubuhkan Kelab...",
+  "wizard.registerTeam": "Daftar Pasukan",
+  "wizard.registeringTeam": "Mendaftarkan Pasukan...",
   "wizard.stepOf": "Langkah {n} daripada {total}",
 };
 
@@ -803,6 +807,8 @@ const ar: DomainDictionary = {
   "wizard.continue": "متابعة",
   "wizard.foundClub": "تأسيس النادي",
   "wizard.foundingClub": "جارٍ تأسيس النادي...",
+  "wizard.registerTeam": "تسجيل الفريق",
+  "wizard.registeringTeam": "جارٍ تسجيل الفريق...",
   "wizard.stepOf": "الخطوة {n} من {total}",
 };
 
@@ -1070,6 +1076,8 @@ const id: DomainDictionary = {
   "wizard.continue": "Lanjutkan",
   "wizard.foundClub": "Bentuk Klub",
   "wizard.foundingClub": "Membentuk Klub...",
+  "wizard.registerTeam": "Daftar Tim",
+  "wizard.registeringTeam": "Mendaftarkan Tim...",
   "wizard.stepOf": "Langkah {n} dari {total}",
 };
 
@@ -1333,6 +1341,8 @@ const tr: DomainDictionary = {
   "wizard.continue": "Devam",
   "wizard.foundClub": "Kulüp Kur",
   "wizard.foundingClub": "Kulüp Kuruluyor...",
+  "wizard.registerTeam": "Takımı Kaydet",
+  "wizard.registeringTeam": "Takım Kaydediliyor...",
   "wizard.stepOf": "Adım {n} / {total}",
 };
 
@@ -1598,6 +1608,8 @@ const ur: DomainDictionary = {
   "wizard.continue": "جاری رکھیں",
   "wizard.foundClub": "کلب قائم کریں",
   "wizard.foundingClub": "کلب قائم کیا جا رہا ہے...",
+  "wizard.registerTeam": "ٹیم رجسٹر کریں",
+  "wizard.registeringTeam": "ٹیم رجسٹر ہو رہی ہے...",
   "wizard.stepOf": "مرحلہ {n} از {total}",
 };
 
@@ -1866,6 +1878,8 @@ const fr: DomainDictionary = {
   "wizard.continue": "Continuer",
   "wizard.foundClub": "Créer le club",
   "wizard.foundingClub": "Création du club...",
+  "wizard.registerTeam": "Inscrire l'équipe",
+  "wizard.registeringTeam": "Inscription de l'équipe...",
   "wizard.stepOf": "Étape {n} sur {total}",
 };
 

@@ -16,7 +16,8 @@ export function isPublicTabPath(pathname: string): boolean {
     pathname === "/store" ||
     pathname.startsWith("/product/") ||
     pathname === "/sessions" ||
-    pathname.startsWith("/sessions/")
+    pathname.startsWith("/sessions/") ||
+    pathname === "/clubs"
   );
 }
 
