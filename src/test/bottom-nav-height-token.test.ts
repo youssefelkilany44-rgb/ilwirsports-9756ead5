@@ -47,7 +47,7 @@ describe("--bottom-nav-h is measured, not guessed", () => {
   });
 
   it("does not add the safe-area inset a second time", () => {
-    // offsetHeight already includes the nav's own pb-[calc(env(...)+0.5rem)].
+    // offsetHeight already includes the nav's own pb-[calc(env(safe-area-inset-bottom)+0.5rem)].
     // Adding the inset again is how the original constant double-counted.
     const root = fakeRoot();
     publishBottomNavHeight({ offsetHeight: 109 }, root); // 75 + a 34px notch inset

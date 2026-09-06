@@ -10,7 +10,7 @@
  *
  * The token declared `calc(68px + env(safe-area-inset-bottom, 0px))`. The nav
  * actually renders 75px before any safe-area inset, because its height is the
- * sum of a border, `py-1.5`, `pb-[calc(env(...)+0.5rem)]` and the icon+label
+ * sum of a border, `py-1.5`, `pb-[calc(env(safe-area-inset-bottom)+0.5rem)]` and the icon+label
  * stack - none of which the hardcoded 68 tracks. So the constant understated
  * the element it describes by 7px.
  *
