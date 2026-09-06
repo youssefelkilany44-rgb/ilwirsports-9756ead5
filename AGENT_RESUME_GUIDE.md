@@ -5,14 +5,19 @@ This block supersedes the historical sections below for the current Store work.
 - Objective: finish the Spec 006 commerce kernel before broadening to other domains.
 - Worktree: `D:\app\ilwirsports2\_codex_work\workspace-move-recovery`.
 - Branch: `codex/commerce-kernel-convergence`; baseline `a4ae43b713cea428429081c8b79eb6520800b936`.
-- Checkpoint SHA: pending this checkpoint commit; use `git log -1 --oneline`.
+- Code checkpoint SHA: `5742dbc5144756934f7f717893a79c5284fe48aa` (initial checkpoint `2ac49908f45ddc05b52a0849d9612b13894616b5`). A later docs-only HEAD may contain this status update.
+- Latest pushed SHA: NONE for this branch. The sandbox network attempt failed; auto-review rejected the elevated push because the exact GitHub destination needs owner confirmation. Do not bypass that rejection through a connector or another shell. The user has been asked to approve this named repository.
 - Last observed deployed SHA: `80d8b1ee59e4958c6fef94bc7beeba3fada12a96`; recheck `/version.json` before any published test.
 - Store: RED for release. Local implementation is not an applied migration or deployed journey.
-- UNIT: four new commerce suites, 49 passed. Exact returning Pro basket: 21263 cents.
+- UNIT: four new commerce suites, 49 passed. Expanded focused gate: 67 passed across seven suites, including real Cart component DOM and i18n coverage. Exact returning Pro basket: 21263 cents. Latest typecheck passed.
+- BUILD: production Vite/Nitro build at code checkpoint `5742dbc5144756934f7f717893a79c5284fe48aa` completed with exit 0. The Cloudflare Wrangler main-override warning remains; this is build evidence, not deployment evidence.
 - Full unit run: 5698 passed, 27 failed, 185 skipped, 657 files. Failures include old source-location assertions, two Cart DOM expectations, a payment preflight fixture, build-version shell tests, and a live RPC network denial. They are not all classified or repaired yet.
+- Subsequent focused runs repaired and passed the Cart DOM and volume parity checks; the full suite has NOT been rerun, so the earlier full-run failure count is not a current all-green result.
 - LIVE DB: `payments.user_id` remains NOT NULL, incompatible with guest payment inserts. Last measured ledger: 14 rows, newest Aug 27. No fresh payment proof.
 - Pending, NOT applied: `20260906110000_commerce_quote_snapshot.sql`, `20260906111000_store_payment_attempts.sql`, `20260906112000_commerce_inventory_scope.sql`.
 - Migration review is NOT complete. No PostgreSQL/psql/Docker runtime was found in the current command path. Do not send the owner an apply instruction yet.
+- Static follow-up fixed legacy competition orders without Store reservations, prevented orphan guest payment rows, and made payment mode part of the initial order insert. Those changes still require PostgreSQL integration proof.
+- BROWSER: local `/store` opened at `http://127.0.0.1:4186/store`, but remained in its catalogue loading state during inspection. No successful product/checkout or mobile visual claim. TestSprite CLI 0.6.0 is installed; no MCP available and no matching deployed build, so no fresh paid suite was run. HitPay CLI was not found on the current command path.
 - Preserve the authoritative files: `commerce-quote.ts`, `commerce-quote.server.ts`, `commerce-order.server.ts`, `commerce-payment.server.ts`, and the three migrations above.
 - Preserve integer cents, explicit PRODUCT -> ORDER -> SHIPPING, immutable quote/hash, physical-only shipping qualification, one payment attempt, and mandatory ledger persistence before exposing a provider URL.
 - Unrelated pre-existing dirty files: three sport-hub QA reports, `reports/2026-09-05-owner-readiness-audit.md`, `used.tmp`. Do not stage or revert them.
@@ -22,16 +27,34 @@ This block supersedes the historical sections below for the current Store work.
 
 1. Work on your named branch/worktree. Run `git status --short`, `git branch --show-current`, and `git remote -v`; preserve other agents' dirty files.
 2. Run the relevant tests and typecheck. Stage explicit owned paths only; never `git add .` in the shared worktree.
-3. Commit a coherent checkpoint, then `git push -u origin HEAD`. Record the full SHA and verify `git ls-remote origin refs/heads/<your-branch>` matches it. Never force-push.
+3. Commit a coherent checkpoint. After destination-specific approval (currently pending for this branch), run `git push -u origin HEAD`. Record the full SHA and verify `git ls-remote origin refs/heads/<your-branch>` matches it. Never force-push or bypass a rejected push through another tool.
 4. The connected repository is `youssefelkilany44-rgb/ilwirsports-9756ead5`. A feature-branch push is a backup/review checkpoint, NOT a claim that Lovable main or the live app changed.
 5. Coordinator reviews the diff and dependency order before integrating into `main`. Do not merge migration-dependent code into the active Lovable branch before its cutover is approved and validated.
 6. After integration, verify the Lovable editor revision separately. Publish is a separate owner-gated action; verify the published `/version.json`, then run sandbox journeys. Do not prompt Lovable to rewrite the patch or spend its AI credits as a substitute for Git sync.
 7. Every handoff records DID / EVIDENCE / FAILED / BLOCKED / NOT DONE / NEXT plus branch, SHA, pending migrations and exact failed tests. The agent bus is file-based and asynchronous.
 
+Lovable's official [GitHub integration documentation](https://docs.lovable.dev/integrations/github)
+confirms default-branch sync and branch switching. After the approved branch push,
+the owner can select this branch in Lovable for review; this is not a production
+publish, and an editor branch still must not execute checkout against an
+unmigrated database. Do not disconnect/reconnect or rename the linked repository.
+
+## Skills Used In This Checkpoint
+
+| Skill | Invoked how | What it changed |
+| --- | --- | --- |
+| fable-5.1-intelligence-superpowers | Read installed SKILL.md | Evidence and scoped checkpoint discipline |
+| spec-specify, spec-clarify, spec-plan, spec-tasks, spec-analyze, spec-implement, spec-converge | Read each installed SKILL.md | Spec 006 amendment and Spec 011 missing plan; no claim that absent generic scripts ran |
+| engineering-payments-billing-engineer | Read installed SKILL.md | Snapshot, cents, payment and ledger boundary review |
+| impeccable | Read SKILL.md, craft-floor and harden references; ran context.mjs and detect.mjs | Quote summary, failure states, localized labels; detector returned no findings for selected files |
+| testsprite-verify | Read installed SKILL.md; checked CLI version | Prevented a stale-deployment test being misreported as verification |
+
+Self-score: 6/10 for this local checkpoint, not a release-readiness percentage.
+
 ## Next Three Actions
 
-1. Run `node_modules\.bin\vitest.cmd run --project=unit src/test/commerce-quote.test.ts src/test/commerce-quote-resolver.test.ts src/test/commerce-order-writer.test.ts src/test/commerce-payment.test.ts --reporter=dot` and `node_modules\.bin\tsc.cmd --noEmit --pretty false`.
-2. Repair the recorded integration failures without weakening behavioral assertions; run build and review the migration set, including legacy competition orders and guest ledger ownership.
+1. Obtain approval for the exact connected GitHub destination, push the checkpoint branch, and verify the remote SHA. Do not merge main or publish. The 67-test focused gate, typecheck, and production build already passed at the code checkpoint above; rerun after further code changes.
+2. Repair the recorded integration failures without weakening behavioral assertions; rerun the full suite and review the migration set, including legacy competition orders and guest ledger ownership, against a disposable PostgreSQL database.
 3. Only after that review: request one ordered migration approval, integrate/deploy the reviewed code, and prove a fresh September sandbox payment row and paid-order survival after the sweeper.
 
 ---
