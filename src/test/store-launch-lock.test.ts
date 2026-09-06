@@ -42,13 +42,14 @@ describe("ILWIR catalog visibility lock", () => {
   it("keeps preorder checkout package-aware for guests and signed-in players", () => {
     const guest = read("src/lib/guest-checkout.functions.ts");
     const signedIn = read("src/lib/orders.functions.ts");
-    for (const source of [guest, signedIn]) {
-      expect(source).toContain('=== "ilwir-obsidian-energy"');
-      expect(source).toContain("!preorder &&");
-      expect(source).toContain("product_packages");
-    }
-    expect(guest).toContain("package_snapshot");
-    expect(signedIn).toContain("package_snapshot");
+    const quote = read("src/lib/commerce-quote.server.ts");
+    const writer = read("src/lib/commerce-order.server.ts");
+    expect(guest).toContain("createQuotedOrder");
+    expect(signedIn).toContain("createQuotedOrder");
+    expect(quote).toContain('product.slug === "ilwir-obsidian-energy" && !variant.package_id');
+    expect(quote).toContain('product.product_kind === "physical" && product.preorder !== true');
+    expect(writer).toContain("product_packages:package_id");
+    expect(writer).toContain("package_snapshot");
   });
 
   it("preserves the selected package through live cart and preview", () => {

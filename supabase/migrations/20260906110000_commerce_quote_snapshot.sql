@@ -12,6 +12,7 @@ ALTER TABLE public.commerce_welcome_claims ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.commerce_welcome_claims FROM anon, authenticated;
 GRANT SELECT ON public.commerce_welcome_claims TO authenticated;
 GRANT ALL ON public.commerce_welcome_claims TO service_role;
+DROP POLICY IF EXISTS commerce_welcome_read_own ON public.commerce_welcome_claims;
 CREATE POLICY commerce_welcome_read_own ON public.commerce_welcome_claims
   FOR SELECT TO authenticated USING (user_id = auth.uid());
 
@@ -25,14 +26,17 @@ CREATE OR REPLACE FUNCTION public.guard_commerce_quote()
 RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$
 BEGIN
   IF TG_OP = 'UPDATE' AND OLD.commerce_quote IS NOT NULL THEN
+    IF auth.role() IS DISTINCT FROM 'service_role' THEN RAISE EXCEPTION 'COMMERCE_ORDER_SERVER_ONLY'; END IF;
     IF NEW.commerce_quote IS DISTINCT FROM OLD.commerce_quote OR
-       ROW(NEW.subtotal_cents, NEW.total_cents, NEW.shipping_cents, NEW.currency,
+       ROW(NEW.user_id, NEW.guest_token, NEW.guest_email, NEW.payment_mode, NEW.discount_code_id,
+           NEW.subtotal_cents, NEW.total_cents, NEW.shipping_cents, NEW.currency,
            NEW.member_tier_snapshot, NEW.member_discount_pct, NEW.member_discount_cents,
            NEW.bundle_discount_cents, NEW.signup_discount_cents, NEW.signup_discount_pct,
            NEW.volume_discount_cents, NEW.reward_percent, NEW.reward_amount_cents,
            NEW.reward_free_shipping, NEW.reward_code, NEW.shipping_country)
        IS DISTINCT FROM
-       ROW(OLD.subtotal_cents, OLD.total_cents, OLD.shipping_cents, OLD.currency,
+       ROW(OLD.user_id, OLD.guest_token, OLD.guest_email, OLD.payment_mode, OLD.discount_code_id,
+           OLD.subtotal_cents, OLD.total_cents, OLD.shipping_cents, OLD.currency,
            OLD.member_tier_snapshot, OLD.member_discount_pct, OLD.member_discount_cents,
            OLD.bundle_discount_cents, OLD.signup_discount_cents, OLD.signup_discount_pct,
            OLD.volume_discount_cents, OLD.reward_percent, OLD.reward_amount_cents,
@@ -44,6 +48,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS zz_commerce_quote_guard ON public.orders;
 CREATE TRIGGER zz_commerce_quote_guard BEFORE INSERT OR UPDATE ON public.orders
   FOR EACH ROW EXECUTE FUNCTION public.guard_commerce_quote();
 
@@ -62,6 +67,7 @@ BEGIN
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
   RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS guard_quoted_order_items ON public.order_items;
 CREATE TRIGGER guard_quoted_order_items BEFORE INSERT OR UPDATE OR DELETE ON public.order_items
   FOR EACH ROW EXECUTE FUNCTION public.guard_quoted_order_items();
 
@@ -86,7 +92,7 @@ BEGIN
     IF _order.commerce_quote <> _quote THEN RAISE EXCEPTION 'COMMERCE_QUOTE_IMMUTABLE'; END IF;
     RETURN _order.commerce_quote;
   END IF;
-  IF _order.status <> 'pending' OR _order.reservation_expires_at IS NULL OR _order.reservation_expires_at <= now() THEN
+  IF _order.status <> 'pending' OR _order.reservation_released OR _order.reservation_expires_at IS NOT NULL THEN
     RAISE EXCEPTION 'COMMERCE_ORDER_NOT_PAYABLE';
   END IF;
   IF _quote->>'quote_version' IS DISTINCT FROM '2026-09-06.1' OR
@@ -103,7 +109,17 @@ BEGIN
       GROUP BY line->>'variant_id' HAVING COUNT(*) > 1) OR
      EXISTS (SELECT 1 FROM jsonb_array_elements(_quote->'lines') line
       WHERE COALESCE((line->>'quantity')::int, 0) NOT BETWEEN 1 AND 100 OR
-      COALESCE((line->>'unit_price_cents')::bigint, -1) < 0) OR
+      COALESCE((line->>'unit_price_cents')::bigint, -1) < 0 OR
+      COALESCE(line->>'inventory_policy', '') NOT IN ('stock', 'preorder', 'digital') OR
+      (line->>'base_line_cents')::bigint IS DISTINCT FROM (line->>'quantity')::bigint * (line->>'unit_price_cents')::bigint OR
+      COALESCE((line->>'product_discount_cents')::bigint, -1) < 0 OR
+      COALESCE((line->>'eligible_line_cents')::bigint, -1) < 0 OR
+      (line->>'eligible_line_cents')::bigint IS DISTINCT FROM (line->>'base_line_cents')::bigint - (line->>'product_discount_cents')::bigint OR
+      line->>'inventory_policy' IS DISTINCT FROM CASE
+        WHEN line->>'product_kind'='power_up' THEN 'digital'
+        WHEN line->>'product_kind'='physical' AND (line->>'preorder')::boolean THEN 'preorder'
+        WHEN line->>'product_kind'='physical' AND NOT (line->>'preorder')::boolean THEN 'stock'
+        ELSE NULL END) OR
      EXISTS (SELECT 1 FROM jsonb_array_elements((_quote->'product_discounts') || (_quote->'order_discounts') || (_quote->'shipping_discounts')) d
       WHERE COALESCE((d->>'amount_cents')::bigint, -1) < 0) THEN
     RAISE EXCEPTION 'COMMERCE_QUOTE_INVALID';
@@ -124,6 +140,11 @@ BEGIN
     SELECT 1 FROM expected FULL JOIN actual USING (variant_id, quantity, unit_price_cents)
     WHERE expected.variant_id IS NULL OR actual.variant_id IS NULL
   ) THEN RAISE EXCEPTION 'COMMERCE_QUOTE_ITEMS_CHANGED'; END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(_quote->'lines') line
+    JOIN public.product_variants v ON v.id=(line->>'variant_id')::uuid
+    WHERE v.product_id IS DISTINCT FROM (line->>'product_id')::uuid) THEN
+    RAISE EXCEPTION 'COMMERCE_QUOTE_PRODUCT_MISMATCH';
+  END IF;
 
   _subtotal := (_quote->>'base_subtotal_cents')::bigint;
   _eligible := (_quote->>'eligible_order_subtotal_cents')::bigint;
@@ -137,6 +158,7 @@ BEGIN
      LEAST(_subtotal, _eligible, _shipping, _shipping_discount, _tax, _total, _product_discount, _order_discount) < 0 OR
      GREATEST(_subtotal, _eligible, _shipping, _shipping_discount, _tax, _total) > 2147483647 OR
      _eligible <> _subtotal - _product_discount OR _shipping_discount > _shipping OR
+     _product_discount <> (SELECT SUM((line->>'product_discount_cents')::bigint) FROM jsonb_array_elements(_quote->'lines') line) OR
      _order_discount > _eligible OR _total <> _eligible - _order_discount + _shipping - _shipping_discount + _tax OR
      (_quote->>'payable_shipping_cents')::bigint IS DISTINCT FROM _shipping - _shipping_discount OR
      (_quote->>'merchandise_total_cents')::bigint IS DISTINCT FROM _eligible - _order_discount OR
@@ -166,6 +188,9 @@ BEGIN
     INSERT INTO public.commerce_welcome_claims(user_id, order_id) VALUES (_order.user_id, _order_id);
   END IF;
 
+  -- Reserve from this quote, not a second read of mutable product flags. The
+  -- order lock and transaction also cover promotion/welcome claims above.
+  PERFORM public.reserve_commerce_quote_stock(_order_id, _quote);
   UPDATE public.orders SET commerce_quote = _quote, subtotal_cents = _subtotal::int,
     shipping_cents = (_shipping - _shipping_discount)::int, total_cents = _total::int,
     member_tier_snapshot = _quote->'membership_snapshot'->>'tier',
@@ -180,5 +205,10 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.finalize_commerce_quote(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.finalize_commerce_quote(uuid, jsonb) TO service_role;
+
+-- The legacy standalone counters have no order/owner binding. They are internal
+-- now: allowing arbitrary authenticated calls can free another order's usage.
+REVOKE ALL ON FUNCTION public.redeem_discount_code(uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.release_discount_code(uuid) FROM PUBLIC, anon, authenticated;
 
 COMMIT;

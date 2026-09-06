@@ -185,9 +185,13 @@ describe("Admin order management", () => {
    ═══════════════════════════════════════════════════════════════════════ */
 
 describe("Digital product auto-delivery", () => {
-  it("orders function handles digital product_kind", () => {
-    const content = src("src/lib/orders.functions.ts");
-    expect(content).toContain("power_up");
+  it("commerce kernel carries digital product_kind into the paid-order trigger", () => {
+    const quote = src("src/lib/commerce-quote.server.ts");
+    const trigger = src("supabase/migrations/20260708195642_dee770d6-cec5-4a2c-9de3-ef2248cb9e8a.sql");
+    expect(quote).toContain("product_kind: product.product_kind");
+    expect(quote).toContain('product.product_kind !== "power_up"');
+    expect(trigger).toContain("COALESCE(p.product_kind, 'physical') = 'power_up'");
+    expect(trigger).toContain("orders_activate_xp_boosts");
   });
 
   it("checkout skips shipping for digital-only carts", () => {

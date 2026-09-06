@@ -5,7 +5,8 @@ export async function requirePayableQuote(order: any, now = Date.now()): Promise
   const quote = order.commerce_quote as HashedCommerceQuote | undefined;
   if (order.status !== "pending" || !order.reservation_expires_at ||
       !Number.isFinite(Date.parse(order.reservation_expires_at)) || Date.parse(order.reservation_expires_at) <= now ||
-      order.reservation_released || (order.guest_expires_at && Date.parse(order.guest_expires_at) <= now)) {
+      order.reservation_released || (order.guest_expires_at &&
+        (!Number.isFinite(Date.parse(order.guest_expires_at)) || Date.parse(order.guest_expires_at) <= now))) {
     throw new Error("This order can no longer be paid. Review your order before continuing.");
   }
   if (!quote || quote.quote_version !== COMMERCE_QUOTE_VERSION || !/^[a-f0-9]{64}$/.test(quote.quote_hash)) {
@@ -32,8 +33,16 @@ export async function startQuotedStorePayment(order: any, email: string, redirec
   });
   if (error || !data) throw new Error("Payment could not be prepared. No new payment page was opened.");
   const result = (id: string, url: string) => ({ url, id, payment_request_id: id, order_id: order.id as string, mode });
+  const recheck = async () => {
+    const { data: current, error: currentError } = await client.from("orders").select("*").eq("id", order.id).single();
+    if (currentError || !current) throw new Error("Payment was prepared, but the order could not be rechecked. Please check this order before retrying.");
+    await requirePayableQuote(current);
+  };
   if (!data.claimed) {
-    if (data.state === "ready" && data.provider_ref && data.url) return result(data.provider_ref, data.url);
+    if (data.state === "ready" && data.payment_id && data.provider_ref && data.url) {
+      await recheck();
+      return result(data.provider_ref, data.url);
+    }
     throw new Error("Your payment is already being prepared or needs reconciliation. Please check this order before retrying.");
   }
   // Never retry an uncertain provider response automatically: a request may already exist.
@@ -61,8 +70,6 @@ export async function startQuotedStorePayment(order: any, email: string, redirec
     _provider_ref: provider.id, _url: provider.url,
   });
   if (completeError || !completed) throw new Error("Your payment request needs reconciliation before it can be opened. No payment confirmation has been recorded.");
-  const { data: current, error: currentError } = await client.from("orders").select("*").eq("id", order.id).single();
-  if (currentError || !current) throw new Error("Payment was prepared, but the order could not be rechecked. Please check this order before retrying.");
-  await requirePayableQuote(current);
+  await recheck();
   return result(provider.id, provider.url);
 }

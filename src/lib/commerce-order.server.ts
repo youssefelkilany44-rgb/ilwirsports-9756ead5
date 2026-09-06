@@ -52,10 +52,7 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
       };
     }) as any);
     if (itemError) throw new Error("Order items could not be saved.");
-    const { error: reserveError } = await client.rpc("reserve_order_stock", { _order_id: order.id });
-    if (reserveError) throw new Error(/INSUFFICIENT_STOCK/.test(reserveError.message)
-      ? "An item just sold out. Review your cart and try again." : "Stock could not be reserved. Please try again.");
-    // Finalization claims the selected promo and welcome benefit in the same DB transaction.
+    // Stock, promo, welcome claim and snapshot commit together or all roll back.
     await persistCommerceQuote(client, order.id, quote);
   } catch (error) {
     const { error: cleanupError } = await client.from("orders").update({ status: "failed" })

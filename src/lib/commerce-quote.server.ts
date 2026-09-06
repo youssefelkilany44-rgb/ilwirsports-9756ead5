@@ -138,6 +138,10 @@ export async function persistCommerceQuote(
   quote: HashedCommerceQuote,
 ): Promise<void> {
   const { data, error } = await client.rpc("finalize_commerce_quote", { _order_id: orderId, _quote: quote });
+  if (error && typeof error === "object" && "message" in error &&
+      typeof error.message === "string" && /INSUFFICIENT_STOCK/.test(error.message)) {
+    throw new Error("An item just sold out. Review your cart and try again.");
+  }
   if (error || !data || (data as HashedCommerceQuote).quote_hash !== quote.quote_hash) {
     throw new Error("QUOTE_PERSISTENCE_FAILED");
   }

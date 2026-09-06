@@ -34,6 +34,7 @@ it.each(["member", "guest"])("writes the exact quote for %s with no independent 
   const saved = await createQuotedOrder(input(), kind === "member" ? "user-1" : null, kind === "guest" ? "qa@example.test" : undefined);
   expect(saved.total_cents).toBe(21263);
   expect(state.persist).toHaveBeenCalledWith(state, "order-1", state.quote);
+  expect(state.rpc).not.toHaveBeenCalled();
   expect(state.calls.find((call) => call.table === "order_items").payload[0]).toMatchObject({ quantity: 3, unit_price_cents: 7900 });
   expect(state.calls[0].payload.user_id).toBe(kind === "member" ? "user-1" : null);
 });
@@ -48,9 +49,9 @@ it("fails the draft and stops before payment when item persistence fails", async
   expect(state.calls.at(-1)).toMatchObject({ table: "orders", action: "update", payload: { status: "failed" } });
 });
 it("fails the draft when the atomic reservation rejects stock", async () => {
-  state.rpc.mockResolvedValue({ error: { message: "INSUFFICIENT_STOCK" } });
+  state.persist.mockRejectedValue(new Error("An item just sold out. Review your cart and try again."));
   await expect(createQuotedOrder(input(), "user-1")).rejects.toThrow("sold out");
-  expect(state.persist).not.toHaveBeenCalled(); expect(state.calls.at(-1).payload.status).toBe("failed");
+  expect(state.persist).toHaveBeenCalledOnce(); expect(state.calls.at(-1).payload.status).toBe("failed");
 });
 it("does not swallow snapshot persistence failure", async () => {
   state.persist.mockRejectedValue(new Error("QUOTE_PERSISTENCE_FAILED"));

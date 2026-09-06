@@ -25,6 +25,9 @@ const IDEMPOTENCY = "src/lib/hitpay-idempotency.server.ts";
 const PRICING = "src/lib/store-pricing.ts";
 const TRIGGER = "20260818160000_amount_freeship_promo.sql";
 const STOCK_FN = "20260823160000_reserve_order_stock_guest_fix.sql";
+const ORDER_KERNEL = "src/lib/commerce-order.server.ts";
+const QUOTE_KERNEL = "src/lib/commerce-quote.server.ts";
+const QUOTE_SQL = "20260906110000_commerce_quote_snapshot.sql";
 
 describe("CERT-1 · webhook HMAC security", () => {
   const wh = src(WEBHOOK);
@@ -104,7 +107,15 @@ describe("CERT-2 · idempotent payment webhooks", () => {
 
   it("guest checkout is fail-closed: order creation requires server-side reserve", () => {
     const guest = src("src/lib/guest-checkout.functions.ts");
-    expect(guest).toContain("reserve_order_stock");
+    const member = src("src/lib/orders.functions.ts");
+    const writer = src(ORDER_KERNEL);
+    const quote = src(QUOTE_KERNEL);
+    const quoteSql = sqlFile(QUOTE_SQL);
+    expect(guest).toContain("createQuotedOrder");
+    expect(member).toContain("createQuotedOrder");
+    expect(writer).toContain("persistCommerceQuote");
+    expect(quote).toContain('client.rpc("finalize_commerce_quote"');
+    expect(quoteSql).toContain("reserve_commerce_quote_stock");
   });
 });
 

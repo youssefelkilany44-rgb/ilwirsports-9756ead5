@@ -152,8 +152,10 @@ describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Contro
 
       const guestCheckoutSrc = readFileSync("src/lib/guest-checkout.functions.ts", "utf8");
       const orderCheckoutSrc = readFileSync("src/lib/orders.functions.ts", "utf8");
-      expect(guestCheckoutSrc).toContain("assertHitpayReady(mode)");
-      expect(orderCheckoutSrc).toContain("assertHitpayReady(mode)");
+      const paymentKernelSrc = readFileSync("src/lib/commerce-payment.server.ts", "utf8");
+      expect(guestCheckoutSrc).toContain("startQuotedStorePayment");
+      expect(orderCheckoutSrc).toContain("startQuotedStorePayment");
+      expect(paymentKernelSrc).toContain("assertHitpayReady(mode)");
 
       // Flex entry checkout has NOT been migrated to the resolver yet, so it
       // keeps its original inline guard. Recorded here rather than quietly

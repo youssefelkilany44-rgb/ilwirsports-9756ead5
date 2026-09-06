@@ -21,6 +21,7 @@ const ORDERS = "src/lib/orders.functions.ts";
 const GUEST = "src/lib/guest-checkout.functions.ts";
 const FLEX = "src/lib/flex-leagues.functions.ts";
 const MEMBERSHIP = "src/lib/membership-billing.functions.ts";
+const PAYMENT_KERNEL = "src/lib/commerce-payment.server.ts";
 
 describe("LIVE-1 · webhook HMAC pipeline (live traffic)", () => {
   const wh = read(WEBHOOK);
@@ -99,14 +100,27 @@ describe("LIVE-3 · HITPAY_MODE=live endpoint routing across all checkout surfac
   for (const [label, file] of surfaces) {
     it(`${label}: resolves mode through the shared helper, never its own env read`, () => {
       const src = read(file);
-      expect(src).toContain("resolveHitpayMode()");
       expect(src, `${label} reads HITPAY_MODE directly`).not.toContain("process.env.HITPAY_MODE");
-      // The endpoint is derived from the same value, not rebuilt inline.
-      expect(src).toContain("hitpayPaymentRequestsUrl(mode)");
-      expect(src).not.toContain(LIVE_BASE);
-      expect(src).not.toContain(SANDBOX_BASE);
+      if (file === ORDERS || file === GUEST) {
+        expect(src).toContain("createQuotedOrder");
+        expect(src).toContain("startQuotedStorePayment");
+      } else {
+        expect(src).toContain("resolveHitpayMode()");
+        // The endpoint is derived from the same value, not rebuilt inline.
+        expect(src).toContain("hitpayPaymentRequestsUrl(mode)");
+        expect(src).not.toContain(LIVE_BASE);
+        expect(src).not.toContain(SANDBOX_BASE);
+      }
     });
   }
+
+  it("shared Store payment kernel resolves mode and endpoint exactly once", () => {
+    const payment = read(PAYMENT_KERNEL);
+    expect(payment).toContain("resolveHitpayMode()");
+    expect(payment).toContain("hitpayPaymentRequestsUrl(mode)");
+    expect(payment).not.toContain(LIVE_BASE);
+    expect(payment).not.toContain(SANDBOX_BASE);
+  });
 
   it("the helper is the only place HITPAY_MODE is read", () => {
     expect(read(HITPAY_MODE_HELPER)).toContain("process.env.HITPAY_MODE");
@@ -120,7 +134,7 @@ describe("LIVE-3 · HITPAY_MODE=live endpoint routing across all checkout surfac
   });
 
   it("every payment-requests surface registers the shared webhook endpoint", () => {
-    for (const [, file] of surfaces) {
+    for (const file of [PAYMENT_KERNEL, FLEX]) {
       expect(read(file)).toContain("/api/public/webhooks/hitpay");
     }
     expect(read(MEMBERSHIP)).toContain("/api/public/webhooks/hitpay");

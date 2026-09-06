@@ -311,24 +311,25 @@ describe("source stays wired to the tested gating", () => {
     expect(orders).toContain("min_subtotal_cents");
   });
 
-  it("captures the new axes onto the draft order, conditionally (deploy-order safe)", () => {
-    expect(orders).toContain("reward_amount_cents: rewardAmountCents");
-    expect(orders).toContain("reward_free_shipping: true");
-    // guarded so a pre-migration deploy never references the new columns
-    expect(orders).toContain("rewardAmountCents > 0 ?");
+  it("persists fixed and free-shipping benefits in the authoritative quote", () => {
+    const resolver = readFileSync("src/lib/commerce-quote.server.ts", "utf8");
+    expect(resolver).toContain('kind: "amount"');
+    expect(resolver).toContain('kind: "free_shipping"');
+    expect(resolver).toContain('client.rpc("finalize_commerce_quote"');
+    const migration = readFileSync("supabase/migrations/20260906110000_commerce_quote_snapshot.sql", "utf8");
+    expect(migration).toContain("commerce_quote = _quote");
+    expect(migration).toContain("shipping_cents = (_shipping - _shipping_discount)::int");
+    expect(migration).toContain("total_cents = _total::int");
   });
 
   it("redeems the code via the ATOMIC guarded RPC (no read-modify-write)", () => {
-    expect(orders).toContain("if (discountCodeId)");
-    // Atomic path: a single guarded RPC, never a re-read-then-write.
-    expect(orders).toContain('"redeem_discount_code"');
-    expect(orders).toContain("supabase.rpc as any");
+    const migration = readFileSync("supabase/migrations/20260906110000_commerce_quote_snapshot.sql", "utf8");
+    expect(migration).toContain("UPDATE public.discount_codes SET used_count = COALESCE(used_count, 0) + 1");
+    expect(migration).toContain("AND (max_uses IS NULL OR COALESCE(used_count, 0) < max_uses)");
+    expect(migration).toContain("RAISE EXCEPTION 'COMMERCE_PROMO_NO_LONGER_ELIGIBLE'");
     expect(orders).not.toContain("used_count: (fresh.used_count ?? 0) + 1");
-    // A definitive cap-hit rolls the order back and refuses to over-honor.
-    expect(orders).toContain("claimed === false");
-    expect(orders).toContain('status: "cancelled", discount_code_id: null');
-    // The FK is persisted so the release trigger can give the use back on abandon.
-    expect(orders).toContain("discount_code_id: discountCodeId");
+    // FK remains present so the existing terminal-state trigger returns the use.
+    expect(migration).toContain("discount_code_id = _promo_id");
   });
 
   it("the atomic-redemption migration ships the guarded RPC, release + trigger", () => {

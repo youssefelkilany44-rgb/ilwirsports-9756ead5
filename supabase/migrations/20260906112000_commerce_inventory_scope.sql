@@ -13,6 +13,33 @@ BEGIN
   END IF;
 END $$;
 
+CREATE OR REPLACE FUNCTION public.reserve_commerce_quote_stock(_order_id uuid, _quote jsonb)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE _order public.orders%ROWTYPE; r record;
+BEGIN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN RAISE EXCEPTION 'SERVER_ONLY'; END IF;
+  SELECT * INTO _order FROM public.orders WHERE id=_order_id FOR UPDATE;
+  IF NOT FOUND OR _order.status <> 'pending' OR _order.reservation_released OR
+     _order.reservation_expires_at IS NOT NULL OR _order.commerce_quote IS NOT NULL THEN
+    RAISE EXCEPTION 'ORDER_NOT_RESERVABLE';
+  END IF;
+  FOR r IN
+    SELECT (line->>'variant_id')::uuid AS variant_id, SUM((line->>'quantity')::int)::int AS quantity
+    FROM jsonb_array_elements(_quote->'lines') line
+    WHERE line->>'inventory_policy'='stock'
+    GROUP BY line->>'variant_id' ORDER BY line->>'variant_id'
+  LOOP
+    IF r.quantity <= 0 THEN RAISE EXCEPTION 'INVALID_QUANTITY'; END IF;
+    UPDATE public.product_variants SET reserved=reserved+r.quantity
+      WHERE id=r.variant_id AND stock-reserved >= r.quantity;
+    IF NOT FOUND THEN RAISE EXCEPTION 'INSUFFICIENT_STOCK'; END IF;
+  END LOOP;
+  UPDATE public.orders SET reservation_expires_at=now()+interval '30 minutes' WHERE id=_order_id;
+END $$;
+REVOKE ALL ON FUNCTION public.reserve_commerce_quote_stock(uuid,jsonb) FROM PUBLIC, anon, authenticated;
+-- Called only by the SECURITY DEFINER finalizer; not exposed as a separate RPC.
+REVOKE ALL ON FUNCTION public.reserve_commerce_quote_stock(uuid,jsonb) FROM service_role;
+
 CREATE OR REPLACE FUNCTION public.reserve_order_stock(_order_id uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE _order public.orders%ROWTYPE; r record;

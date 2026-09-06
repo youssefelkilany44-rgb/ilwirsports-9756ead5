@@ -38,9 +38,23 @@ describe("Store payment boundary", () => {
     await expect(requirePayableQuote({ ...o, commerce_quote: { ...o.commerce_quote, tax_cents: 10 } })).rejects.toThrow();
   });
   it("reuses a ready attempt and never issues a second POST", async () => {
-    fake.rpc.mockResolvedValue({ data: { claimed: false, state: "ready", provider_ref: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }, error: null });
-    const result = await startQuotedStorePayment(await order(), "qa@example.test", "https://example.test/done", "https://example.test");
+    const saved = await order();
+    fake.rpc.mockResolvedValue({ data: { claimed: false, state: "ready", payment_id: "ledger-1", provider_ref: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" }, error: null });
+    const query: any = { select: () => query, eq: () => query, single: async () => ({ data: saved, error: null }) };
+    fake.from.mockReturnValue(query);
+    const result = await startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done", "https://example.test");
     expect(result.id).toBe("pay-1"); expect(fake.fetch).not.toHaveBeenCalled();
+  });
+  it("rejects a ready attempt without a ledger or when the order expired during retry", async () => {
+    const saved = await order();
+    const data = { claimed: false, state: "ready", provider_ref: "pay-1", url: "https://sandbox.hit-pay.com/pay/1" };
+    fake.rpc.mockResolvedValueOnce({ data, error: null });
+    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done", "https://example.test")).rejects.toThrow("reconciliation");
+    fake.rpc.mockResolvedValueOnce({ data: { ...data, payment_id: "ledger-1" }, error: null });
+    const query: any = { select: () => query, eq: () => query, single: async () => ({ data: { ...saved, status: "abandoned" }, error: null }) };
+    fake.from.mockReturnValue(query);
+    await expect(startQuotedStorePayment(saved, "qa@example.test", "https://example.test/done", "https://example.test")).rejects.toThrow("no longer be paid");
+    expect(fake.fetch).not.toHaveBeenCalled();
   });
   it("blocks an in-flight or uncertain attempt without retrying the provider", async () => {
     fake.rpc.mockResolvedValue({ data: { claimed: false, state: "creating" }, error: null });

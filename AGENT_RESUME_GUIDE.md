@@ -1,4 +1,4 @@
-# Current Commerce Checkpoint - 2026-09-06
+# Current Commerce Checkpoint - 2026-09-07
 
 This block supersedes the historical sections below for the current Store work.
 
@@ -6,17 +6,18 @@ This block supersedes the historical sections below for the current Store work.
 - Worktree: `D:\app\ilwirsports2\_codex_work\workspace-move-recovery`.
 - Branch: `codex/commerce-kernel-convergence`; baseline `a4ae43b713cea428429081c8b79eb6520800b936`.
 - Code checkpoint SHA: `5742dbc5144756934f7f717893a79c5284fe48aa` (initial checkpoint `2ac49908f45ddc05b52a0849d9612b13894616b5`). A later docs-only HEAD may contain this status update.
-- Latest pushed SHA: NONE for this branch. The sandbox network attempt failed; auto-review rejected the elevated push because the exact GitHub destination needs owner confirmation. Do not bypass that rejection through a connector or another shell. The user has been asked to approve this named repository.
+- Latest verified remote checkpoint before this pass: `55cd004620013decc764117b43c2c59da003b699`. Owner explicitly approved pushes to `youssefelkilany44-rgb/ilwirsports-9756ead5`, feature branch only. Push succeeded and `git ls-remote` matched. No merge, publish or production migrations are authorized.
 - Last observed deployed SHA: `80d8b1ee59e4958c6fef94bc7beeba3fada12a96`; recheck `/version.json` before any published test.
 - Store: RED for release. Local implementation is not an applied migration or deployed journey.
-- UNIT: four new commerce suites, 49 passed. Expanded focused gate: 67 passed across seven suites, including real Cart component DOM and i18n coverage. Exact returning Pro basket: 21263 cents. Latest typecheck passed.
+- UNIT: latest four core commerce suites passed 50 tests; promo/payment contract suites passed 47. A fresh full gate, typecheck and build are running for this pass; record terminal results before checkout. Earlier 67-test gate belongs to the previous checkpoint.
 - BUILD: production Vite/Nitro build at code checkpoint `5742dbc5144756934f7f717893a79c5284fe48aa` completed with exit 0. The Cloudflare Wrangler main-override warning remains; this is build evidence, not deployment evidence.
-- Full unit run: 5698 passed, 27 failed, 185 skipped, 657 files. Failures include old source-location assertions, two Cart DOM expectations, a payment preflight fixture, build-version shell tests, and a live RPC network denial. They are not all classified or repaired yet.
+- Prior full unit run: 5698 passed, 27 failed, 185 skipped, 657 files. Luna inventoried all 27: eight environmental (seven emitter scratch-path failures, one live anonymous RPC network denial), fifteen stale/repaired source-location or DOM assertions, four requiring promo/payment SQL proof. Root reviewed retargeted guards; assertions were not skipped to obtain green.
 - Subsequent focused runs repaired and passed the Cart DOM and volume parity checks; the full suite has NOT been rerun, so the earlier full-run failure count is not a current all-green result.
 - LIVE DB: `payments.user_id` remains NOT NULL, incompatible with guest payment inserts. Last measured ledger: 14 rows, newest Aug 27. No fresh payment proof.
 - Pending, NOT applied: `20260906110000_commerce_quote_snapshot.sql`, `20260906111000_store_payment_attempts.sql`, `20260906112000_commerce_inventory_scope.sql`.
-- Migration review is NOT complete. No PostgreSQL/psql/Docker runtime was found in the current command path. Do not send the owner an apply instruction yet.
-- Static follow-up fixed legacy competition orders without Store reservations, prevented orphan guest payment rows, and made payment mode part of the initial order insert. Those changes still require PostgreSQL integration proof.
+- SQL: owner-approved isolated PGlite 0.5.8 installed under `.qa/commerce-sql-runtime`. `node scripts/verify-commerce-migrations.mjs` passes 23 cases and migration replay. It executes the real migration set against an explicitly partial schema fixture; legacy pricing/side effects are stubbed. No production connection or writes. This does NOT prove multi-session concurrency or full schema parity.
+- Corrected: quote/stock/promo/welcome finalize atomically; quote-policy stock survives product flag changes; quote ownership/mode immutable; guest ledger ownership checked; ready-attempt retry needs ledger and fresh payability; standalone promo counter RPCs no longer writable by arbitrary authenticated clients.
+- Read `specs/006-store-commerce-operations/commerce-migration-review.md` for ordered candidate files, rollback boundaries and remaining gates. Active legacy holds (including old digital holds) must be reconciled before cutover. No apply instruction is approved yet.
 - BROWSER: local `/store` opened at `http://127.0.0.1:4186/store`, but remained in its catalogue loading state during inspection. No successful product/checkout or mobile visual claim. TestSprite CLI 0.6.0 is installed; no MCP available and no matching deployed build, so no fresh paid suite was run. HitPay CLI was not found on the current command path.
 - Preserve the authoritative files: `commerce-quote.ts`, `commerce-quote.server.ts`, `commerce-order.server.ts`, `commerce-payment.server.ts`, and the three migrations above.
 - Preserve integer cents, explicit PRODUCT -> ORDER -> SHIPPING, immutable quote/hash, physical-only shipping qualification, one payment attempt, and mandatory ledger persistence before exposing a provider URL.
@@ -27,7 +28,7 @@ This block supersedes the historical sections below for the current Store work.
 
 1. Work on your named branch/worktree. Run `git status --short`, `git branch --show-current`, and `git remote -v`; preserve other agents' dirty files.
 2. Run the relevant tests and typecheck. Stage explicit owned paths only; never `git add .` in the shared worktree.
-3. Commit a coherent checkpoint. After destination-specific approval (currently pending for this branch), run `git push -u origin HEAD`. Record the full SHA and verify `git ls-remote origin refs/heads/<your-branch>` matches it. Never force-push or bypass a rejected push through another tool.
+3. Commit a coherent checkpoint. The owner approved this feature branch and exact destination on 2026-09-07; run `git push origin HEAD:refs/heads/codex/commerce-kernel-convergence` from this branch only. Record the full SHA and verify `git ls-remote origin refs/heads/codex/commerce-kernel-convergence` matches it. Other branches need their own scope authorization. Never force-push or bypass a rejected push through another tool.
 4. The connected repository is `youssefelkilany44-rgb/ilwirsports-9756ead5`. A feature-branch push is a backup/review checkpoint, NOT a claim that Lovable main or the live app changed.
 5. Coordinator reviews the diff and dependency order before integrating into `main`. Do not merge migration-dependent code into the active Lovable branch before its cutover is approved and validated.
 6. After integration, verify the Lovable editor revision separately. Publish is a separate owner-gated action; verify the published `/version.json`, then run sandbox journeys. Do not prompt Lovable to rewrite the patch or spend its AI credits as a substitute for Git sync.
@@ -53,8 +54,8 @@ Self-score: 6/10 for this local checkpoint, not a release-readiness percentage.
 
 ## Next Three Actions
 
-1. Obtain approval for the exact connected GitHub destination, push the checkpoint branch, and verify the remote SHA. Do not merge main or publish. The 67-test focused gate, typecheck, and production build already passed at the code checkpoint above; rerun after further code changes.
-2. Repair the recorded integration failures without weakening behavioral assertions; rerun the full suite and review the migration set, including legacy competition orders and guest ledger ownership, against a disposable PostgreSQL database.
+1. Preserve the verified feature-branch checkpoint. Finish any remaining full-gate failures with actual assertions and review, not skips or broad rewrites.
+2. Complete full-schema/multi-session PostgreSQL review and remaining commerce integration (zero-total policy, provider recovery, PDP/admin/refund/outbox parity). The partial PGlite fixture does not close those gates.
 3. Only after that review: request one ordered migration approval, integrate/deploy the reviewed code, and prove a fresh September sandbox payment row and paid-order survival after the sweeper.
 
 ---
