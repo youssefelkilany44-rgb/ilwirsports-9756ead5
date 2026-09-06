@@ -1231,3 +1231,16 @@ the sibling writer's uncommitted WIP — left untouched.
 - Untouched (not mine / not attributed): 009 inventory `M` hunks + analyze.mjs
   + denied-side.md, 004/007/010 tasks.md `M` hunks, remaining untracked probe
   scripts, `evidence-a3/raw/cuj/`, `test-results/`, `inventory-formlogin-run/`.
+
+## 2026-09-06 Lovable preview runtime recovery
+
+- Diagnosed `/store` failure in `listProducts`: the managed service-role environment binding was
+  absent from the running preview process, while the checked-in server client was correct.
+- Rebound the canonical Lovable Cloud environment and restarted the supervised preview server so
+  its server functions received the refreshed binding. No access policies or Store code were
+  weakened.
+- Rechecked `src/styles.css`: the stylesheet transforms and responds successfully; the reported
+  Lightning CSS failures were stale errors from before the previous CSS correction.
+- Evidence: fresh requests to `/store` and `/src/styles.css` both returned HTTP 200 with no missing
+  environment, Lightning CSS, unexpected-token, or `[object Response]` error in either response.
+- NOT DONE: no publish or production-domain claim; this recovery applies to the current preview.
