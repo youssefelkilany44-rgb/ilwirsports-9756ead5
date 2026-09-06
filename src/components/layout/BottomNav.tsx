@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
 import { MoreHorizontal, X as XIcon } from "lucide-react";
@@ -16,6 +16,10 @@ import {
   type MainNavItem,
 } from "@/lib/main-nav";
 import { useI18n } from "@/lib/i18n";
+import {
+  publishBottomNavHeight,
+  releaseBottomNavHeight,
+} from "@/lib/layout/bottom-nav-height";
 
 function useHydrated(): boolean {
   const [h, setH] = useState(false);
@@ -47,6 +51,33 @@ export function BottomNav() {
     setIsMoreOpen(false);
   }, [path]);
 
+  /**
+   * Publish this nav's REAL height as --bottom-nav-h.
+   *
+   * The stylesheet declares `calc(68px + env(safe-area-inset-bottom, 0px))`,
+   * but the nav measures 75px at 375x812 with no inset. Every sticky offset in
+   * the app is derived from that token, so the 7px error pushed every floating
+   * bar on every route closer to the tabs than intended - measured on the live
+   * PDP as a 12px gap where the design system asks for 18px.
+   *
+   * ResizeObserver rather than a one-shot read, because the height genuinely
+   * moves: safe-area on rotation, OS font scale, a localized label wrapping.
+   */
+  const navRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = navRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    publishBottomNavHeight(el, root);
+    const ro = new ResizeObserver(() => publishBottomNavHeight(el, root));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      // Hand the token back, or a route without tabs keeps reserving their space.
+      releaseBottomNavHeight(root);
+    };
+  }, []);
+
   // Is any item inside "More" currently active?
   const isMoreActive = MORE_NAV_ITEMS.some((item) =>
     item.exact ? path === item.to : path === item.to || path.startsWith(`${item.to}/`),
@@ -54,6 +85,7 @@ export function BottomNav() {
 
   return (
     <nav
+      ref={navRef}
       aria-label="Primary"
       dir="ltr"
       data-bottom-nav
