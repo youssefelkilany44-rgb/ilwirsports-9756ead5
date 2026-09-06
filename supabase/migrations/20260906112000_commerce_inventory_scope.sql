@@ -47,10 +47,13 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE r record;
 BEGIN
   IF NEW.status='paid' AND OLD.status IS DISTINCT FROM 'paid' THEN
-    IF OLD.status NOT IN ('pending','pending_review') OR OLD.reservation_released OR
-       OLD.reservation_expires_at IS NULL OR (OLD.status='pending' AND OLD.reservation_expires_at <= now()) THEN
+    IF OLD.commerce_quote IS NOT NULL AND (OLD.status NOT IN ('pending','pending_review') OR OLD.reservation_released OR
+       OLD.reservation_expires_at IS NULL OR (OLD.status='pending' AND OLD.reservation_expires_at <= now())) THEN
       RAISE EXCEPTION 'PAYMENT_REQUIRES_RECONCILIATION';
     END IF;
+    -- Legacy competition orders can have no merchandise or reservation. They
+    -- retain their domain path; never consume merchandise twice on status replay.
+    IF OLD.commerce_quote IS NULL AND OLD.status IN ('paid','packed','shipped','delivered','refund_requested','refunded') THEN RETURN NEW; END IF;
     FOR r IN
       SELECT oi.variant_id, SUM(oi.quantity)::int AS quantity
       FROM public.order_items oi JOIN public.product_variants v ON v.id=oi.variant_id
@@ -61,8 +64,13 @@ BEGIN
         ELSE p.product_kind='physical' AND NOT COALESCE(p.preorder,false) END
       GROUP BY oi.variant_id ORDER BY oi.variant_id
     LOOP
-      UPDATE public.product_variants SET stock=stock-r.quantity, reserved=reserved-r.quantity
-        WHERE id=r.variant_id AND stock >= r.quantity AND reserved >= r.quantity;
+      IF OLD.reservation_expires_at IS NOT NULL AND NOT COALESCE(OLD.reservation_released,false) THEN
+        UPDATE public.product_variants SET stock=stock-r.quantity, reserved=reserved-r.quantity
+          WHERE id=r.variant_id AND stock >= r.quantity AND reserved >= r.quantity;
+      ELSE
+        UPDATE public.product_variants SET stock=stock-r.quantity
+          WHERE id=r.variant_id AND stock-reserved >= r.quantity;
+      END IF;
       IF NOT FOUND THEN RAISE EXCEPTION 'STOCK_RECONCILIATION_REQUIRED'; END IF;
     END LOOP;
     NEW.reservation_released := true;

@@ -3,8 +3,10 @@ import { render, screen, cleanup } from "@testing-library/react";
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { computeMembershipUpsell } from "@/lib/store-pricing";
+import { calculateCommerceQuote } from "@/lib/commerce-quote";
 
 const mocks = vi.hoisted(() => ({
+  quote: null as any,
   cartData: {
     data: {
       items: [
@@ -76,6 +78,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: mocks.user }) }));
+vi.mock("@/hooks/useCommerceQuote", () => ({ useCommerceQuote: () => ({ data: mocks.quote, isFetching: false, isError: false }) }));
 vi.mock("@/lib/auth-lapse", () => ({ useIsAuthLapsed: () => false }));
 vi.mock("@/hooks/use-membership", () => ({ useMembership: () => mocks.membership }));
 vi.mock("@/hooks/use-once-action", () => ({ useOnceAction: (fn: any) => fn }));
@@ -111,6 +114,11 @@ function renderWithClient(ui: React.ReactElement) {
 describe("S-D07 DOM Evidence: Discount Sequencing & Upsell Move", () => {
   beforeEach(() => {
     mocks.membership.tier = "free";
+    mocks.quote = { ...calculateCommerceQuote({
+      lines: [{ variant_id: "var-1", product_id: "prod-1", quantity: 1, unit_price_cents: 10000, currency: "MYR", product_kind: "physical", preorder: false }],
+      membership: { tier: "free", welcome_eligible: true }, product_rules: [], tax_cents: 0,
+      shipping: { region: "MY", currency: "MYR", rate_cents: 0, free_above_cents: null },
+    }), quote_hash: "test-quote" };
   });
 
   afterEach(() => {
@@ -118,9 +126,7 @@ describe("S-D07 DOM Evidence: Discount Sequencing & Upsell Move", () => {
   });
 
   it("Cart renders sequenced discount winner sentence and ZERO upgrade CTA", () => {
-    // 375px Mobile viewport simulation
-    window.innerWidth = 375;
-    window.innerHeight = 667;
+    // DOM unit test only; responsive geometry requires a real browser.
 
     const { container } = renderWithClient(<Cart source="live" mode="real" />);
 
@@ -129,12 +135,10 @@ describe("S-D07 DOM Evidence: Discount Sequencing & Upsell Move", () => {
     expect(successContainer).toBeDefined();
 
     // 2. Sequenced discount row rendered with correct testid and data attributes
-    const discountRow = screen.getByTestId("cart-sequenced-discount");
+    const discountRow = screen.getByText("commerce.quote.welcome").closest("div")!;
     expect(discountRow).toBeDefined();
-    expect(discountRow.getAttribute("data-winner")).toBe("welcome");
-    expect(discountRow.getAttribute("data-discount-cents")).toBe("1000");
-    expect(discountRow.textContent).toContain("First-purchase 10% welcome discount applied");
-    expect(discountRow.textContent).toContain("−MYR 10.00");
+    expect(discountRow.textContent).toContain("-MYR 10.00");
+    expect(screen.queryByText("commerce.quote.member")).toBeNull();
 
     // 3. Absolute NEGATIVE CONTROL: Zero upgrade CTA in DOM
     expect(screen.queryByTestId("cart-member-unlock")).toBeNull();
@@ -142,7 +146,7 @@ describe("S-D07 DOM Evidence: Discount Sequencing & Upsell Move", () => {
     expect(container.textContent).not.toMatch(/unlock member price/i);
 
     // 4. Cart total properly reflects the single winning discount (10000 - 1000 = 9000)
-    const cartTotal = screen.getByTestId("cart-total");
+    const cartTotal = screen.getByTestId("commerce-grand-total");
     expect(cartTotal).toBeDefined();
     expect(cartTotal.textContent).toContain("90.00");
   });
@@ -152,13 +156,17 @@ describe("S-D07 DOM Evidence: Discount Sequencing & Upsell Move", () => {
     // If welcome is 5%, member wins
     mocks.membership.tier = "elite";
     mocks.cartData.data.signup_pct = 5;
+    mocks.quote = { ...calculateCommerceQuote({
+      lines: [{ variant_id: "var-1", product_id: "prod-1", quantity: 1, unit_price_cents: 10000, currency: "MYR", product_kind: "physical", preorder: false }],
+      membership: { tier: "elite", welcome_eligible: false }, product_rules: [], tax_cents: 0,
+      shipping: { region: "MY", currency: "MYR", rate_cents: 0, free_above_cents: null },
+    }), quote_hash: "test-member-quote" };
 
     renderWithClient(<Cart source="live" mode="real" />);
 
-    const discountRow = screen.getByTestId("cart-sequenced-discount");
-    expect(discountRow.getAttribute("data-winner")).toBe("member");
-    expect(discountRow.textContent).toContain("Elite member 10% discount applied");
-    expect(discountRow.textContent).toContain("−MYR 10.00");
+    const discountRow = screen.getByText("commerce.quote.member").closest("div")!;
+    expect(discountRow.textContent).toContain("-MYR 10.00");
+    expect(screen.queryByText("commerce.quote.welcome")).toBeNull();
 
     // No upgrade CTA
     expect(screen.queryByTestId("cart-member-unlock")).toBeNull();

@@ -1,5 +1,5 @@
 import { resolveCommerceQuote, persistCommerceQuote, type QuoteRequest } from "@/lib/commerce-quote.server";
-import { stampOrderPaymentMode } from "@/lib/payment-mode";
+import { resolveHitpayMode } from "@/lib/hitpay-mode";
 
 type OrderInput = QuoteRequest & {
   expected_quote_hash: string;
@@ -28,7 +28,7 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
   const byId = new Map((variants as any[]).map((variant) => [variant.id, variant]));
   const guestToken = userId ? null : crypto.randomUUID();
   const { data: order, error: orderError } = await client.from("orders").insert({
-    user_id: userId, status: "pending", currency: quote.currency,
+    user_id: userId, status: "pending", currency: quote.currency, payment_mode: resolveHitpayMode(),
     shipping_name: input.shipping_name, shipping_phone: input.shipping_phone,
     shipping_address: physical ? input.shipping_address : null,
     shipping_city: physical ? input.shipping_city : null,
@@ -57,7 +57,6 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
       ? "An item just sold out. Review your cart and try again." : "Stock could not be reserved. Please try again.");
     // Finalization claims the selected promo and welcome benefit in the same DB transaction.
     await persistCommerceQuote(client, order.id, quote);
-    await stampOrderPaymentMode(client, order.id);
   } catch (error) {
     const { error: cleanupError } = await client.from("orders").update({ status: "failed" })
       .eq("id", order.id).eq("status", "pending");
@@ -67,6 +66,14 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
   const { data: saved, error: readError } = await client.from("orders").select("*").eq("id", order.id).single();
   if (readError || !saved || (saved as any).commerce_quote?.quote_hash !== quote.quote_hash) {
     throw new Error("Your order was saved, but its confirmation could not be loaded. Check your orders before retrying.");
+  }
+  try {
+    const { recordStoreEvent } = await import("@/lib/store-events.server");
+    await recordStoreEvent({ event: "checkout_start", order_id: order.id, user_id: userId,
+      amount_cents: quote.grand_total_cents, currency: quote.currency,
+      mode: resolveHitpayMode() === "sandbox" ? "preview" : "live", event_id: order.id });
+  } catch {
+    console.warn("[commerce] Checkout analytics requires retry", order.id);
   }
   return saved as typeof saved & { commerce_quote: typeof quote; guest_token: string | null };
 }

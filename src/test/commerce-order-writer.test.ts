@@ -5,7 +5,7 @@ import { createQuotedOrder } from "@/lib/commerce-order.server";
 const state = vi.hoisted(() => ({ resolve: vi.fn(), persist: vi.fn(), rpc: vi.fn(), from: vi.fn(), calls: [] as any[], quote: null as any, itemError: false }));
 vi.mock("@/lib/commerce-quote.server", () => ({ resolveCommerceQuote: state.resolve, persistCommerceQuote: state.persist }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: state }));
-vi.mock("@/lib/payment-mode", () => ({ stampOrderPaymentMode: vi.fn() }));
+vi.mock("@/lib/store-events.server", () => ({ recordStoreEvent: vi.fn() }));
 
 beforeEach(async () => {
   vi.clearAllMocks(); state.calls = []; state.itemError = false;

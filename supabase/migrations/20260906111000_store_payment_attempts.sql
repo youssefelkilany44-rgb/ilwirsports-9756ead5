@@ -1,6 +1,9 @@
 -- Spec 006 CK-04: ledger persistence is mandatory before exposing a payment URL.
 BEGIN;
 ALTER TABLE public.payments ALTER COLUMN user_id DROP NOT NULL;
+ALTER TABLE public.payments ADD CONSTRAINT payments_guest_order_required
+  CHECK (user_id IS NOT NULL OR order_id IS NOT NULL) NOT VALID;
+ALTER TABLE public.payments VALIDATE CONSTRAINT payments_guest_order_required;
 CREATE TABLE public.store_payment_attempts (
   order_id uuid NOT NULL REFERENCES public.orders(id),
   mode text NOT NULL CHECK (mode IN ('sandbox', 'live')),
@@ -28,6 +31,7 @@ BEGIN
   SELECT * INTO _order FROM public.orders WHERE id = _order_id FOR UPDATE;
   IF NOT FOUND OR _order.status <> 'pending' OR _order.reservation_expires_at IS NULL OR
      _order.reservation_expires_at <= now() OR _order.reservation_released OR
+     _order.payment_mode IS DISTINCT FROM _mode OR
      _order.commerce_quote IS NULL OR _order.commerce_quote->>'quote_hash' IS DISTINCT FROM _quote_hash THEN
     RAISE EXCEPTION 'ORDER_NOT_PAYABLE';
   END IF;
