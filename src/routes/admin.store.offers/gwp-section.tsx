@@ -48,8 +48,7 @@ export function GwpSection({
         gift_variant_id:
           form.reward_type === "product" && form.gift_variant_id ? form.gift_variant_id : null,
         gift_variant_rotation: form.reward_type === "product" ? rotation : [],
-        barakah_amount_cents:
-          form.reward_type === "barakah" ? Number(form.barakah_amount_cents) : null,
+        barakah_amount_cents: null,
         copy_progress: form.copy_progress || null,
         copy_unlocked: form.copy_unlocked || null,
       };
@@ -105,7 +104,11 @@ export function GwpSection({
             onChange={(e) => setForm({ ...form, reward_type: e.target.value })}
           >
             <option value="product">Free gift (product)</option>
-            <option value="barakah">Barakah — fund a newcomer&apos;s session</option>
+            {/* Barakah retired as a commercial reward, 2026-09-06 (see store-offers.ts). A donation attached to a purchase was a third-party
+                commitment nothing tracked or paid out, so it can no longer be
+                created. computeGwpState also treats any surviving row as
+                inactive, so a historical offer stops rendering without needing
+                to be deleted. */}
           </select>
         </Field>
         <Field label="Threshold (cents)">
@@ -174,16 +177,7 @@ export function GwpSection({
               orderIdSeedHint={form.id ?? ""}
             />
           </>
-        ) : (
-          <Field label="Barakah contribution (cents)">
-            <Input
-              type="number"
-              min={100}
-              value={form.barakah_amount_cents ?? 0}
-              onChange={(e) => setForm({ ...form, barakah_amount_cents: e.target.value })}
-            />
-          </Field>
-        )}
+        ) : null}
 
         <Field label="Progress copy (optional)">
           <Input
@@ -247,7 +241,6 @@ function defaultsFrom(offer: any, suggested?: { threshold_cents: number }) {
         gift_product_id: "",
         gift_variant_id: null,
         gift_variant_rotation: [],
-        barakah_amount_cents: 2500,
         copy_progress: "",
         copy_unlocked: "",
       };

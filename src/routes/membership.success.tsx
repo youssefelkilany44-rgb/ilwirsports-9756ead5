@@ -131,7 +131,7 @@ const TIER_PRESENTATION: Record<
       "First in line for every drop — 72h early",
       "25% off platform fees + priority match slot",
       "One free 7-day XP Boost every month — double XP",
-      "You contribute to the Barakah Fund · concierge VIP support",
+      "Concierge VIP support",
     ],
     shareCaption: "Top of the game. ILWIR Elite. 👑 No Ego. Just ILWIR.",
   },
@@ -423,19 +423,26 @@ function CelebrationState({
             </ul>
           </div>
 
+          {/*
+            Barakah Fund hero removed 2026-09-06. It claimed "10% of your fees
+            fund free sessions for others" with a "live giving counter" - there
+            was no fund, no counter and no payout, and the perk sat in
+            UNBUILT_PERKS while this headline made the claim unconditionally.
+            Replaced with the Elite store benefits that are real and gated today.
+          */}
           {tier === "elite" ? (
             <section
-              aria-label="Barakah Fund"
+              aria-label="Elite store benefits"
               className="overflow-hidden rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/15 via-gold/5 to-emerald-glow/10 p-4"
             >
               <p className="font-display text-[10px] font-black uppercase tracking-[0.3em] text-gold">
-                I lead &amp; give · Barakah Fund
+                I lead &amp; earn it &middot; The Locker
               </p>
               <p className="mt-1 font-display text-[14px] font-bold text-pearl">
-                10% of your fees fund free sessions for others.
+                Free shipping, 10% off, every drop 72 hours early.
               </p>
               <p className="mt-0.5 text-[12px] text-mist">
-                Live giving counter updates as the community plays.
+                Applied automatically at checkout.
               </p>
             </section>
           ) : null}

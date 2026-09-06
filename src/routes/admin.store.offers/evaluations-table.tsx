@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { listOfferEvaluations } from "@/lib/store-offers.functions";
 import { formatMoney } from "@/lib/store-offers";
 
-type EvalSortKey = "created_at" | "subtotal_cents" | "barakah_cents" | "volume_discount_cents";
+type EvalSortKey = "created_at" | "subtotal_cents" | "volume_discount_cents";
 type EvalCursor = { v: number | string; id: string } | null;
 
 export function EvaluationsTable() {
@@ -15,7 +15,7 @@ export function EvaluationsTable() {
   const [orderId, setOrderId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [outcome, setOutcome] = useState<"any" | "gift_hit" | "barakah" | "volume">("any");
+  const [outcome, setOutcome] = useState<"any" | "gift_hit" | "volume">("any");
   const [sortKey, setSortKey] = useState<EvalSortKey>("created_at");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [pages, setPages] = useState<any[][]>([]);
@@ -111,7 +111,6 @@ export function EvaluationsTable() {
         >
           <option value="any">Any outcome</option>
           <option value="gift_hit">GWP hit only</option>
-          <option value="barakah">Barakah &gt; 0</option>
           <option value="volume">Volume disc. &gt; 0</option>
         </select>
       </div>
@@ -123,7 +122,6 @@ export function EvaluationsTable() {
               <th className="p-1 text-left">Src</th>
               {th("subtotal_cents", "Subtotal", "right")}
               <th className="p-1 text-center">GWP hit</th>
-              {th("barakah_cents", "Barakah", "right")}
               {th("volume_discount_cents", "Volume disc.", "right")}
               <th className="p-1 text-left">Gift variant</th>
               <th className="p-1 text-left">Order</th>
@@ -136,7 +134,6 @@ export function EvaluationsTable() {
                 <td className="p-1">{e.source}</td>
                 <td className="p-1 text-right font-mono">{formatMoney(e.subtotal_cents)}</td>
                 <td className="p-1 text-center">{e.gwp_reached ? "✓" : "—"}</td>
-                <td className="p-1 text-right font-mono">{formatMoney(e.barakah_cents)}</td>
                 <td className="p-1 text-right font-mono">{formatMoney(e.volume_discount_cents)}</td>
                 <td className="p-1 font-mono text-[10px] text-mist">
                   {e.gwp_gift_variant_id ? e.gwp_gift_variant_id.slice(0, 8) : "—"}

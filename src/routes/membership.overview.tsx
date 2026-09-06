@@ -154,10 +154,6 @@ const GUIDE: Partial<Record<PerkKey, Guidance>> = {
     how: "Earn double XP for a full week — one free boost every month.",
     to: "/profile",
   },
-  barakahFund: {
-    label: "Barakah Fund — I lead & give",
-    how: "10% of your fees fund free sessions for others. See the live giving counter.",
-  },
   vip: {
     label: "Concierge VIP support",
     how: "Direct line for anything you need.",
@@ -231,20 +227,26 @@ function OverviewPage() {
         </div>
       </div>
 
+      {/*
+        Barakah Fund hero removed 2026-09-06. It claimed "10% of your fees fund
+        free sessions for others" with a "live giving counter" - there was no
+        fund, no counter and no payout, and the perk sat in UNBUILT_PERKS while
+        this headline made the claim unconditionally. Replaced with the Elite
+        store benefits that are real and gated today.
+      */}
       {t === "elite" ? (
         <section
-          aria-label="Barakah Fund"
+          aria-label="Elite store benefits"
           className="mb-5 overflow-hidden rounded-3xl border border-gold/40 bg-gradient-to-br from-gold/15 via-gold/5 to-emerald-glow/10 p-5"
         >
           <p className="font-display text-[10px] font-black uppercase tracking-[0.3em] text-gold">
-            I lead &amp; give · Barakah Fund
+            I lead &amp; earn it &middot; The Locker
           </p>
           <h2 className="mt-1 font-display text-xl font-black text-pearl">
-            10% of your fees fund free sessions for others.
+            Free shipping, 10% off, every drop 72 hours early.
           </h2>
           <p className="mt-1 text-[12px] text-mist">
-            Every month, a share of what you pay powers free sessions for players who can't afford
-            one. The live giving counter shows the real impact — you're part of it.
+            Applied automatically at checkout &mdash; no code to remember, on every order.
           </p>
         </section>
       ) : null}

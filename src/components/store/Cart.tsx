@@ -494,7 +494,7 @@ export function Cart({ source, mode }: CartProps) {
             </div>
           )}
 
-          {/* CH1: GWP / Barakah progress — server-computed offer, honest thresholds */}
+          {/* CH1: gift-with-purchase progress — server-computed offer, honest thresholds */}
           <GwpProgress state={gwpState} currency={currency} />
 
           <div
@@ -689,7 +689,6 @@ function GwpProgress({
   const { t } = useI18n();
   if (!state.active) return null;
   const { offer, progress_pct, reached, remaining_cents, message } = state;
-  const isBarakah = offer.reward_type === "barakah";
   return (
     <div
       className={`mt-5 rounded-2xl border p-3 ${
@@ -700,14 +699,10 @@ function GwpProgress({
       aria-live="polite"
     >
       <div className="flex items-start gap-3 text-pearl">
-        {isBarakah ? (
-          <DiamondIcon className="mt-0.5 h-4 w-4 text-gold" />
-        ) : (
-          <Gift className="mt-0.5 h-4 w-4 text-gold" />
-        )}
+        <Gift className="mt-0.5 h-4 w-4 text-gold" />
         <div className="flex-1">
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-gold/80">
-            {isBarakah ? t("store.cart.barakahGift") : t("store.cart.freeGiftWithPurchase")}
+            {t("store.cart.freeGiftWithPurchase")}
           </p>
           <p className="mt-0.5 text-[12px] leading-snug">{message}</p>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-onyx">

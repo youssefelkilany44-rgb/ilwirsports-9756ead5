@@ -131,8 +131,8 @@ const FINALE: Record<
         desc: "First in line for every Store drop and for priority match slots.",
       },
       {
-        title: "Barakah Fund + VIP support",
-        desc: "10% of your fees fund free sessions for others, with a live giving counter and VIP support.",
+        title: "Free shipping on every order",
+        desc: "No minimum, no code. Elite ships free every time, applied automatically at checkout.",
       },
     ],
   },

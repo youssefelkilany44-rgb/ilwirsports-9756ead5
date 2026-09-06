@@ -104,7 +104,6 @@ const PERK_CATALOG: PerkRow[] = [
   { key: "fees.discount25", label: "25% off platform fees" },
   { key: "fees.prioritySlot", label: "Priority match slot" },
   { key: "boost.7dMonthly", label: "Free 7-day XP Boost monthly (2× XP for a week)" },
-  { key: "barakahFund", label: "Barakah Fund — 10% of fees fund free sessions for others" },
   { key: "vip", label: "Concierge VIP support" },
   // League perks (Step 19)
   { key: "fees.leagueDiscount10", label: "10% off league entry" },
@@ -595,27 +594,34 @@ function MembershipLanding() {
                       Everything in {d.inheritFrom}, plus:
                     </p>
 
-                    {/* Elite Barakah hero */}
+                    {/*
+                      Was the Barakah Fund hero ("10% of your fees fund free
+                      sessions for others. Watch the live giving counter grow.")
+                      Removed 2026-09-06: there was no fund, no counter and no
+                      payout - the perk sat in UNBUILT_PERKS while the headline
+                      made an unconditional charitable claim. Replaced with the
+                      three Elite store perks that are real and gated today:
+                      store.freeShipping, store.discount10, store.earlyAccess72h.
+                    */}
                     {tier === "elite" && (
                       <div className="mt-3 rounded-2xl border border-amber-300/40 bg-gradient-to-br from-amber-300/15 via-amber-200/5 to-emerald-400/10 p-3">
                         <div className="flex items-center gap-2">
-                          <Heart className="h-4 w-4 text-amber-200" />
+                          <Crown className="h-4 w-4 text-amber-200" />
                           <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-200">
-                            Barakah Fund
+                            The Locker, unlocked
                           </span>
                         </div>
                         <p className="mt-1 text-[13px] font-semibold text-foreground leading-snug">
-                          10% of your fees fund free sessions for others.
+                          Free shipping on every order, 10% off, and every drop 72 hours early.
                         </p>
                         <p className="mt-1 text-[11px] text-muted-foreground">
-                          Watch the live giving counter grow.
+                          Applied automatically at checkout.
                         </p>
                       </div>
                     )}
 
                     <ul className="mt-3 space-y-2.5 text-sm flex-1">
                       {myDeltas
-                        .filter((p) => !(tier === "elite" && p.key === "barakahFund"))
                         .map((p) => (
                           <li key={p.key} className="flex items-start gap-2">
                             <Check className={cn("h-4 w-4 mt-0.5 shrink-0", d.accent)} />

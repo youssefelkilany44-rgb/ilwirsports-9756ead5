@@ -45,7 +45,7 @@ function ElitePage() {
         <h1 className="mt-3 font-display text-5xl font-bold text-pearl">Elite</h1>
         <p className="mt-3 max-w-xs text-sm text-mist">
           A higher tier for ILWIR's most consistent players. Private sessions, verified hosts, and
-          barakah-aware perks.
+          Locker perks that apply themselves.
         </p>
         <div className="mt-8 grid w-full grid-cols-1 gap-2 text-left text-[12px]">
           {[

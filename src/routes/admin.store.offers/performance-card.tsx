@@ -35,24 +35,10 @@ export function PerformanceCard({ data, loading }: { data: any; loading: boolean
               : "no active GWP"
           }
         />
-        <Metric label="Barakah contributions" value={String(data.barakah_contributions)} />
-        <Metric label="Barakah total" value={formatMoney(data.barakah_total_cents)} />
+        {/* Barakah contribution metrics removed 2026-09-06 with the reward
+            type itself. Leaving them in the operator view implied a live
+            giving programme. Historical rows are untouched in the database. */}
       </div>
-      {data.recent_barakah?.length > 0 && (
-        <div className="mt-4">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-mist">
-            Recent Barakah contributions
-          </p>
-          <ul className="mt-2 max-h-40 overflow-y-auto text-xs">
-            {data.recent_barakah.map((r: any) => (
-              <li key={r.id} className="flex justify-between border-b border-white/5 py-1">
-                <span>{new Date(r.created_at).toLocaleString()}</span>
-                <span className="font-mono">{formatMoney(r.amount_cents, r.currency)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       {data.banner_performance?.length > 0 && (
         <div className="mt-6">

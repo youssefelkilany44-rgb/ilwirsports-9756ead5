@@ -159,23 +159,46 @@ export function computeVolumeDiscount(
   return { discount_cents: total, applied };
 }
 
+/**
+ * Barakah is retired as a COMMERCIAL promise (owner decision, 2026-09-06).
+ *
+ * A donation attached to a purchase is a commitment to a third party that the
+ * app had no mechanism to honour, track or report on: `barakahFund` sat in
+ * UNBUILT_PERKS, and the only implementation was a row in
+ * `barakah_fund_ledger` that nothing ever paid out. "Coming soon" on a
+ * charitable pledge is still a pledge.
+ *
+ * This is the single chokepoint. Every customer-facing Barakah commerce
+ * surface - the cart progress bar, the unlock copy, the checkout line, the
+ * order field - reads from `computeGwpState`. Deactivating the reward type
+ * here retires all of them at once and is backward compatible: a historical
+ * `store_gwp_offers` row keeps its data and simply stops rendering, so nothing
+ * needs deleting and no paid order loses its history.
+ *
+ * Barakah as a SPIRITUAL surface is untouched - the ambience toggle, the
+ * backdrop, the Deen pillar and the settings page all remain. The removal is
+ * of the money promise, not of the idea.
+ *
+ * Replacement benefits are the ones the store can actually deliver today and
+ * that already have real gates: store.earlyAccess48h/72h, store.discount5/10,
+ * store.freeShipping, boost.24hMonthly/7dMonthly.
+ */
+export const RETIRED_GWP_REWARD_TYPES: ReadonlySet<GwpRewardType> = new Set<GwpRewardType>([
+  "barakah",
+]);
+
 export function computeGwpState(subtotalCents: number, offer: GwpOffer | null): GwpState {
   if (!offer || !offer.active) return { active: false };
+  if (RETIRED_GWP_REWARD_TYPES.has(offer.reward_type)) return { active: false };
   const threshold = offer.threshold_cents;
   const reached = subtotalCents >= threshold;
   const remaining = Math.max(0, threshold - subtotalCents);
   const pct = threshold > 0 ? Math.min(100, Math.round((subtotalCents / threshold) * 100)) : 0;
-  const giftLabel =
-    offer.reward_type === "barakah"
-      ? "fund a newcomer's free session in your name"
-      : offer.gift_product?.title
-        ? `your free ${offer.gift_product.title}`
-        : "your free gift";
+  const giftLabel = offer.gift_product?.title
+    ? `your free ${offer.gift_product.title}`
+    : "your free gift";
   const message = reached
-    ? (offer.copy_unlocked ??
-      (offer.reward_type === "barakah"
-        ? "Unlocked — a newcomer's session will be funded in your name at checkout."
-        : `Unlocked — ${giftLabel} is in your bag.`))
+    ? (offer.copy_unlocked ?? `Unlocked — ${giftLabel} is in your bag.`)
     : (offer.copy_progress ??
       `Add ${formatMoney(remaining, offer.currency)} more to unlock ${giftLabel}.`);
   return {

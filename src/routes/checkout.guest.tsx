@@ -13,7 +13,7 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Lock, ShieldCheck } from "lucide-react";
+import { Lock, Package, ShieldCheck } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { getProduct } from "@/lib/store.functions";
 import {
@@ -257,8 +257,15 @@ function GuestCheckoutPage() {
         <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" /> HitPay · DuitNow
         </div>
+        {/*
+          Was: "Barakah portion funds free sessions". Removed 2026-09-06 - a
+          donation attached to a purchase is a commitment to a third party that
+          nothing in the app tracked or paid out. Replaced with a claim the
+          checkout can actually honour: the guest receipt is reachable without
+          an account, via the guest_token this order carries.
+        */}
         <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
-          <DiamondIcon className="h-3.5 w-3.5 text-amber-300" /> Barakah portion funds free sessions
+          <Package className="h-3.5 w-3.5 text-emerald-300" /> Receipt &amp; order status, no account needed
         </div>
       </div>
 

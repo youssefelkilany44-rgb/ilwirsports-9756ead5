@@ -99,7 +99,6 @@ export type PerkKey =
   | "themes.custom"
   | "boost.24hMonthly"
   | "boost.7dMonthly"
-  | "barakahFund"
   | "vip"
   | "fixtures.balanced"
   | "fixtures.ai_balance"
@@ -146,7 +145,6 @@ const PERK_MIN_TIER: Record<PerkKey, MembershipTier> = {
   "themes.custom": "pro",
   "boost.24hMonthly": "pro",
   "boost.7dMonthly": "elite",
-  barakahFund: "elite",
   vip: "elite",
   "fixtures.balanced": "plus",
   "fixtures.ai_balance": "pro",
@@ -192,12 +190,18 @@ export const UNBUILT_PERKS: ReadonlySet<PerkKey> = new Set<PerkKey>([
   // the existing xp_events_apply_boost trigger auto-applies. Removed from this
   // list so the "Coming soon" badge disappears, backed by live code.
   // No missions system, coach-voice picker, custom theming, priority support
-  // routing, Barakah Fund counter, or concierge/VIP surface.
+  // routing, or concierge/VIP surface.
+  //
+  // `barakahFund` was REMOVED from PerkKey entirely on 2026-09-06 rather than
+  // left here. Listing a charitable pledge as "Coming soon" is still making the
+  // pledge, and the app had no mechanism to honour, track or report on it.
+  // Elite keeps the benefits the store can actually deliver today, each with a
+  // real gate: store.earlyAccess72h, store.discount10, store.freeShipping and
+  // boost.7dMonthly.
   "missions.membersOnly",
   "voices.all",
   "themes.custom",
   "support.priority",
-  "barakahFund",
   "vip",
 ]);
 

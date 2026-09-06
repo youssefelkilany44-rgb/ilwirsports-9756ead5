@@ -17,7 +17,6 @@ describe("Store i18n completeness sweep", () => {
     "store.cart.tierMemberDiscount",
     "store.cart.freeShippingUnlocked",
     "store.cart.addMoreForFreeShip",
-    "store.cart.barakahGift",
     "store.cart.freeGiftWithPurchase",
     "store.cart.amountToGo",
     "store.checkout.rewardAppliedSandbox",

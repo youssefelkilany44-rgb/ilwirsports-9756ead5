@@ -194,5 +194,5 @@ void useQueryClient;
  * client-side over the rows returned by the server; the server already
  * guards reads with has_role(admin) + RESTRICTIVE RLS.
  */
-type EvalSortKey = "created_at" | "subtotal_cents" | "barakah_cents" | "volume_discount_cents";
+type EvalSortKey = "created_at" | "subtotal_cents" | "volume_discount_cents";
 type EvalCursor = { v: number | string; id: string } | null;

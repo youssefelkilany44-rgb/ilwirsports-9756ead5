@@ -661,7 +661,7 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
         supabaseAdmin
           .from("store_gwp_offers")
           .select(
-            "id, active, title, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, gift_variant_rotation, barakah_amount_cents, copy_progress, copy_unlocked",
+            "id, active, title, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, gift_variant_rotation, copy_progress, copy_unlocked",
           )
           .eq("active", true)
           .order("updated_at", { ascending: false })
@@ -788,33 +788,14 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
             await supabase.from("orders").update({ gwp_offer_id: offer.id }).eq("id", order.id);
             evalRow.gwp_gift_variant_id = variantId;
           }
-        } else if (offer.reward_type === "barakah") {
-          const amount = Number(offer.barakah_amount_cents ?? 0);
-          if (amount > 0) {
-            await supabase
-              .from("orders")
-              .update({
-                gwp_offer_id: offer.id,
-                barakah_contribution_cents: amount,
-              })
-              .eq("id", order.id);
-            await supabaseAdmin
-              .from("barakah_fund_ledger")
-              .insert({
-                user_id: userId,
-                order_id: order.id,
-                offer_id: offer.id,
-                amount_cents: amount,
-                currency: offer.currency ?? "MYR",
-                source: "gwp_offer",
-              })
-              .then(
-                () => {},
-                () => {},
-              );
-            evalRow.barakah_cents = amount;
-          }
         }
+        // The `barakah` reward branch was removed on 2026-09-06. It stamped
+        // `orders.barakah_contribution_cents` and appended to
+        // `barakah_fund_ledger` - a donation obligation to a third party that
+        // nothing in the app ever tracked, reconciled or paid out, written by
+        // an insert whose errors were discarded by `.then(() => {}, () => {})`.
+        // computeGwpState now treats the reward type as inactive, so no offer
+        // of that kind reaches this code. Historical rows are left untouched.
       }
     } catch (e) {
       console.warn("[STORE PASS H] applying offers failed:", (e as Error).message);

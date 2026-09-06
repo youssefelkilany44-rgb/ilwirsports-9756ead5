@@ -39,7 +39,7 @@ function AdminOffersPage() {
       <div>
         <h1 className="font-display text-2xl font-bold">AOV boosters</h1>
         <p className="mt-1 text-sm text-mist">
-          Gift with purchase (or Barakah contribution), volume tiers, and the sitewide promo banner.
+          Gift with purchase, volume tiers, and the sitewide promo banner.
           All discounts are computed on the server — the storefront only mirrors the display.
         </p>
       </div>
