@@ -213,6 +213,37 @@ export const createGuestOrder = createServerFn({ method: "POST" })
       rewardAmountCents = res.reward.amountCents ?? 0;
       rewardFreeShipping = res.reward.freeShipping ?? false;
     }
+    // Volume tier discount. This path had NONE - `computeVolumeDiscount` did
+    // not appear in this file at all - while the cart UI computes and displays
+    // it from `store_volume_tiers`, whose read policy is `USING (active = true)`
+    // with no role restriction and is therefore readable by anon. So a guest
+    // saw "-10%" and the order was written at full price. Harmless while the
+    // table was empty; the moment a live tier was seeded it became a real
+    // overcharge. Resolved here, before the insert, so it lands in one write
+    // rather than a follow-up update that can fail on its own.
+    const volumeLines = Array.from(
+      data.items.reduce((acc, line) => {
+        const v = vById.get(line.variant_id);
+        const productId = v?.products?.id as string | undefined;
+        if (!productId) return acc;
+        const unit = v.price_cents ?? v.products?.price_cents ?? 0;
+        const prev = acc.get(productId) ?? {
+          product_id: productId,
+          product_title: (v.products?.title as string | null) ?? null,
+          quantity: 0,
+          line_cents: 0,
+        };
+        prev.quantity += line.quantity;
+        prev.line_cents += unit * line.quantity;
+        acc.set(productId, prev);
+        return acc;
+      }, new Map<string, { product_id: string; product_title: string | null; quantity: number; line_cents: number }>()),
+    ).map(([, v]) => v);
+
+    const { resolveVolumeDiscount } = await import("@/lib/store-volume.server");
+    const volume = await resolveVolumeDiscount(volumeLines);
+    const volumeDiscount = volume.discountCents;
+
     const guestToken = crypto.randomUUID();
     const guestExpires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
@@ -223,7 +254,12 @@ export const createGuestOrder = createServerFn({ method: "POST" })
         status: "pending",
         subtotal_cents: subtotal,
         shipping_cents: shipping,
-        total_cents: total,
+        // The item-level trigger recomputes this from order_items minus the
+        // discount columns, so these two values are transient. They are still
+        // written consistently, so the row is never briefly readable at a total
+        // the customer was not shown.
+        total_cents: total - volumeDiscount,
+        ...(volumeDiscount > 0 ? { volume_discount_cents: volumeDiscount } : {}),
         currency,
         shipping_name: data.shipping_name,
         shipping_phone: data.shipping_phone,

@@ -8,6 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 export const STORE_CURRENCY = "MYR";
 import { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { paymentLedgerMode, recordPendingPayment } from "@/lib/payments-record.server";
+import { persistVolumeDiscount } from "@/lib/store-volume.server";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
@@ -643,6 +644,16 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       applied_tiers: [] as any,
       context: {} as any,
     };
+    /**
+     * Carried out of the try/catch below on purpose.
+     *
+     * That catch swallows everything into a console.warn, which is right for a
+     * gift-item or a Barakah contribution failing - the sale should still
+     * complete. It is wrong for a discount: the cart has already shown this
+     * number to the customer, so failing to apply it means charging more than
+     * they agreed to. Price failures must escape the catch.
+     */
+    let volumeToPersist = 0;
     try {
       const { computeVolumeDiscount, computeGwpState } = await import("@/lib/store-offers");
 
@@ -677,12 +688,11 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       });
 
       const volume = computeVolumeDiscount(linesForVolume, tiersRes.data ?? []);
-      if (volume.discount_cents > 0) {
-        await supabase
-          .from("orders")
-          .update({ volume_discount_cents: volume.discount_cents })
-          .eq("id", order.id);
-      }
+      // Persisted authoritatively, and NOT inside this block's catch — see the
+      // rethrow below. The previous write went through the request-scoped
+      // client with its error unread, so a rejected discount was
+      // indistinguishable from an applied one.
+      volumeToPersist = volume.discount_cents;
       evalRow.volume_discount_cents = volume.discount_cents;
       evalRow.applied_tiers = volume.applied as any;
 
@@ -810,6 +820,12 @@ export const createOrderFromCart = createServerFn({ method: "POST" })
       console.warn("[STORE PASS H] applying offers failed:", (e as Error).message);
       evalRow.context = { ...evalRow.context, error: (e as Error).message };
     }
+
+    // Outside the catch: a price the customer was shown must land, or the
+    // checkout stops. persistVolumeDiscount reads the row back, because
+    // orders_discount_change_recompute fires on this column and an accepted
+    // write a trigger then overrode is still a failure.
+    await persistVolumeDiscount(order.id, volumeToPersist);
 
     // Best-effort audit row for admin troubleshooting. Idempotent on
     // (order_id, idempotency_key) so a checkout replay for the same order
