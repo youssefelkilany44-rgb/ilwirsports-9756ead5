@@ -24,6 +24,9 @@ import {
 import { HitPayEmbed } from "@/components/payments/HitPayEmbed";
 import { toast } from "sonner";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { useCommerceQuote } from "@/hooks/useCommerceQuote";
+import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
+import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/checkout/guest")({
   head: () => ({ meta: [{ title: "Secure checkout — ILWIR" }] }),
@@ -62,6 +65,7 @@ function writeLocalCart(lines: CartLine[]) {
 }
 
 function GuestCheckoutPage() {
+  const { t } = useI18n();
   const { variant, qty, slug } = Route.useSearch();
   const nav = useNavigate();
   const [email, setEmail] = useState("");
@@ -128,6 +132,8 @@ function GuestCheckoutPage() {
   // The code is only held here for display and to name it on the order. The
   // server re-resolves it at order creation against the live discount_codes row
   // and recomputes the totals, so nothing shown here can decide the price.
+  const quoteQuery = useCommerceQuote({ items, shipping_country: country, reward_code: appliedReward?.code ?? null }, null, !pay);
+  const digitalOnly = !!quoteQuery.data && quoteQuery.data.shipping_region === null;
   const applyReward = useMutation({
     mutationFn: (code: string) =>
       validateReward({ data: { code, currency: STORE_CURRENCY, items } }),
@@ -154,6 +160,7 @@ function GuestCheckoutPage() {
   const submit = useMutation({
     mutationFn: async () => {
       if (items.length === 0) throw new Error("Nothing to check out.");
+      if (!quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError) throw new Error(t("commerce.quote.wait"));
       const order = await create({
         data: {
           email,
@@ -165,6 +172,7 @@ function GuestCheckoutPage() {
           shipping_country: country,
           notes: null,
           reward_code: appliedReward?.code ?? null,
+          expected_quote_hash: quoteQuery.data.quote_hash,
           items,
         },
       });
@@ -296,12 +304,14 @@ function GuestCheckoutPage() {
           <Field label="Email" value={email} onChange={setEmail} type="email" required />
           <Field label="Full name" value={shippingName} onChange={setShippingName} required />
           <Field label="Phone" value={phone} onChange={setPhone} required />
+          {!digitalOnly && <>
           <Field label="Address" value={address} onChange={setAddress} required />
           <div className="grid grid-cols-2 gap-3">
             <Field label="City" value={city} onChange={setCity} required />
             <Field label="Postcode" value={postcode} onChange={setPostcode} required />
           </div>
           <Field label="Country" value={country} onChange={setCountry} required />
+          </>}
 
           {/* Guest promo redemption. The signed-in checkout has had this since
               launch; the guest form shipped without it, so an amount or
@@ -370,9 +380,14 @@ function GuestCheckoutPage() {
             )}
           </div>
 
+          {quoteQuery.data && !quoteQuery.isFetching ? <CommerceQuoteSummary quote={quoteQuery.data} /> :
+            <div role={quoteQuery.isError ? "alert" : "status"}>
+              <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
+              {quoteQuery.isError && <button type="button" onClick={() => quoteQuery.refetch()} className="min-h-11 underline">{t("common.retry")}</button>}
+            </div>}
           <button
             type="submit"
-            disabled={submit.isPending}
+            disabled={submit.isPending || !quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError}
             className="mt-4 w-full rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
           >
             {submit.isPending ? "Preparing checkout…" : "Continue to secure payment"}

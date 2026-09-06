@@ -1,0 +1,72 @@
+import { resolveCommerceQuote, persistCommerceQuote, type QuoteRequest } from "@/lib/commerce-quote.server";
+import { stampOrderPaymentMode } from "@/lib/payment-mode";
+
+type OrderInput = QuoteRequest & {
+  expected_quote_hash: string;
+  shipping_name: string;
+  shipping_phone: string;
+  shipping_address?: string | null;
+  shipping_city?: string | null;
+  shipping_postcode?: string | null;
+  notes?: string | null;
+};
+
+/** One writer for guest and member orders; all money comes from the server quote. */
+export async function createQuotedOrder(input: OrderInput, userId: string | null, guestEmail?: string) {
+  const { supabaseAdmin: client } = await import("@/integrations/supabase/client.server");
+  const quote = await resolveCommerceQuote(client, input, userId);
+  if (quote.quote_hash !== input.expected_quote_hash) throw new Error("Your price changed. Refresh your order summary before continuing.");
+  const physical = quote.shipping_region !== null;
+  if (physical && (!input.shipping_address?.trim() || !input.shipping_city?.trim() || !input.shipping_postcode?.trim())) {
+    throw new Error("Shipping address, city and postcode are required for physical items.");
+  }
+  if (!userId && !guestEmail) throw new Error("An email address is required.");
+  const { data: variants, error: variantError } = await client.from("product_variants")
+    .select("id, size, color, products:product_id(title), product_packages:package_id(code, title, included_items, campaign_eligible)")
+    .in("id", quote.lines.map((line) => line.variant_id));
+  if (variantError || variants?.length !== quote.lines.length) throw new Error("Order items could not be confirmed.");
+  const byId = new Map((variants as any[]).map((variant) => [variant.id, variant]));
+  const guestToken = userId ? null : crypto.randomUUID();
+  const { data: order, error: orderError } = await client.from("orders").insert({
+    user_id: userId, status: "pending", currency: quote.currency,
+    shipping_name: input.shipping_name, shipping_phone: input.shipping_phone,
+    shipping_address: physical ? input.shipping_address : null,
+    shipping_city: physical ? input.shipping_city : null,
+    shipping_postcode: physical ? input.shipping_postcode : null,
+    shipping_country: quote.shipping_region ?? "MY", notes: input.notes ?? null,
+    guest_email: guestEmail ?? null, guest_token: guestToken,
+    guest_expires_at: guestToken ? new Date(Date.now() + 30 * 86400000).toISOString() : null,
+    member_tier_snapshot: quote.membership_snapshot.tier,
+    gwp_offer_id: quote.lines.find((line) => line.gift_offer_id)?.gift_offer_id ?? null,
+  } as any).select("id").single();
+  if (orderError || !order) throw new Error("Your order could not be created. Please try again.");
+  try {
+    const { error: itemError } = await client.from("order_items").insert(quote.lines.map((line) => {
+      const variant = byId.get(line.variant_id)!;
+      return {
+        order_id: order.id, variant_id: line.variant_id, quantity: line.quantity,
+        unit_price_cents: line.unit_price_cents,
+        product_title: `${line.gift_offer_id ? "Free gift: " : ""}${variant.products?.title ?? ""}`,
+        variant_label: [variant.product_packages?.title, variant.size, variant.color].filter(Boolean).join(" / ") || null,
+        package_snapshot: variant.product_packages ?? null,
+      };
+    }) as any);
+    if (itemError) throw new Error("Order items could not be saved.");
+    const { error: reserveError } = await client.rpc("reserve_order_stock", { _order_id: order.id });
+    if (reserveError) throw new Error(/INSUFFICIENT_STOCK/.test(reserveError.message)
+      ? "An item just sold out. Review your cart and try again." : "Stock could not be reserved. Please try again.");
+    // Finalization claims the selected promo and welcome benefit in the same DB transaction.
+    await persistCommerceQuote(client, order.id, quote);
+    await stampOrderPaymentMode(client, order.id);
+  } catch (error) {
+    const { error: cleanupError } = await client.from("orders").update({ status: "failed" })
+      .eq("id", order.id).eq("status", "pending");
+    if (cleanupError) console.error("[commerce] Order cleanup requires reconciliation", order.id);
+    throw error;
+  }
+  const { data: saved, error: readError } = await client.from("orders").select("*").eq("id", order.id).single();
+  if (readError || !saved || (saved as any).commerce_quote?.quote_hash !== quote.quote_hash) {
+    throw new Error("Your order was saved, but its confirmation could not be loaded. Check your orders before retrying.");
+  }
+  return saved as typeof saved & { commerce_quote: typeof quote; guest_token: string | null };
+}

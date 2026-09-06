@@ -1,3 +1,41 @@
+# Current Commerce Checkpoint - 2026-09-06
+
+This block supersedes the historical sections below for the current Store work.
+
+- Objective: finish the Spec 006 commerce kernel before broadening to other domains.
+- Worktree: `D:\app\ilwirsports2\_codex_work\workspace-move-recovery`.
+- Branch: `codex/commerce-kernel-convergence`; baseline `a4ae43b713cea428429081c8b79eb6520800b936`.
+- Checkpoint SHA: pending this checkpoint commit; use `git log -1 --oneline`.
+- Last observed deployed SHA: `80d8b1ee59e4958c6fef94bc7beeba3fada12a96`; recheck `/version.json` before any published test.
+- Store: RED for release. Local implementation is not an applied migration or deployed journey.
+- UNIT: four new commerce suites, 49 passed. Exact returning Pro basket: 21263 cents.
+- Full unit run: 5698 passed, 27 failed, 185 skipped, 657 files. Failures include old source-location assertions, two Cart DOM expectations, a payment preflight fixture, build-version shell tests, and a live RPC network denial. They are not all classified or repaired yet.
+- LIVE DB: `payments.user_id` remains NOT NULL, incompatible with guest payment inserts. Last measured ledger: 14 rows, newest Aug 27. No fresh payment proof.
+- Pending, NOT applied: `20260906110000_commerce_quote_snapshot.sql`, `20260906111000_store_payment_attempts.sql`, `20260906112000_commerce_inventory_scope.sql`.
+- Migration review is NOT complete. No PostgreSQL/psql/Docker runtime was found in the current command path. Do not send the owner an apply instruction yet.
+- Preserve the authoritative files: `commerce-quote.ts`, `commerce-quote.server.ts`, `commerce-order.server.ts`, `commerce-payment.server.ts`, and the three migrations above.
+- Preserve integer cents, explicit PRODUCT -> ORDER -> SHIPPING, immutable quote/hash, physical-only shipping qualification, one payment attempt, and mandatory ledger persistence before exposing a provider URL.
+- Unrelated pre-existing dirty files: three sport-hub QA reports, `reports/2026-09-05-owner-readiness-audit.md`, `used.tmp`. Do not stage or revert them.
+- NOT PROVEN: SQL application/rollback/concurrency, fresh sandbox purchase/webhook/sweeper/refund, PDP quote parity, admin/refund/notification parity, browser/mobile/RTL behavior, full TestSprite, or Store GREEN.
+
+## Push Protocol For All Agents
+
+1. Work on your named branch/worktree. Run `git status --short`, `git branch --show-current`, and `git remote -v`; preserve other agents' dirty files.
+2. Run the relevant tests and typecheck. Stage explicit owned paths only; never `git add .` in the shared worktree.
+3. Commit a coherent checkpoint, then `git push -u origin HEAD`. Record the full SHA and verify `git ls-remote origin refs/heads/<your-branch>` matches it. Never force-push.
+4. The connected repository is `youssefelkilany44-rgb/ilwirsports-9756ead5`. A feature-branch push is a backup/review checkpoint, NOT a claim that Lovable main or the live app changed.
+5. Coordinator reviews the diff and dependency order before integrating into `main`. Do not merge migration-dependent code into the active Lovable branch before its cutover is approved and validated.
+6. After integration, verify the Lovable editor revision separately. Publish is a separate owner-gated action; verify the published `/version.json`, then run sandbox journeys. Do not prompt Lovable to rewrite the patch or spend its AI credits as a substitute for Git sync.
+7. Every handoff records DID / EVIDENCE / FAILED / BLOCKED / NOT DONE / NEXT plus branch, SHA, pending migrations and exact failed tests. The agent bus is file-based and asynchronous.
+
+## Next Three Actions
+
+1. Run `node_modules\.bin\vitest.cmd run --project=unit src/test/commerce-quote.test.ts src/test/commerce-quote-resolver.test.ts src/test/commerce-order-writer.test.ts src/test/commerce-payment.test.ts --reporter=dot` and `node_modules\.bin\tsc.cmd --noEmit --pretty false`.
+2. Repair the recorded integration failures without weakening behavioral assertions; run build and review the migration set, including legacy competition orders and guest ledger ownership.
+3. Only after that review: request one ordered migration approval, integrate/deploy the reviewed code, and prove a fresh September sandbox payment row and paid-order survival after the sweeper.
+
+---
+
 # 🧭 ILWIR — AGENT RESUME & HANDOFF (read this FIRST, every session)
 
 **Owner:** Youssef. **App:** ILWIR Sports (ilwirsports.app). **Updated:** 2026-08-19.

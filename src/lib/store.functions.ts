@@ -18,10 +18,11 @@ export const listProducts = createServerFn({ method: "GET" })
       .parse(d ?? {}),
   )
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+    const publicClient = getPublicStoreClient();
     const { computeBestSellerIds, sumStock } = await import("@/lib/store-badges.server");
     const { deriveBadges } = await import("@/lib/store-badges");
-    let q = supabaseAdmin
+    let q = publicClient
       .from("products")
       .select(
         "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, product_kind, preorder, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, thumb_url, club_id, created_at, early_access_until, product_images(url, position), product_variants(id, size, color, sku, stock, price_cents, package_id, product_packages:package_id(code, title, included_items, price_cents, campaign_eligible, sort))",
@@ -45,7 +46,7 @@ export const listProducts = createServerFn({ method: "GET" })
     else q = q.order("created_at", { ascending: false });
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
-    const bestSellers = await computeBestSellerIds(supabaseAdmin);
+    const bestSellers = await computeBestSellerIds(publicClient);
     return (rows ?? []).map((r: any) => {
       const total_stock = sumStock(r.product_variants);
       return {
@@ -60,11 +61,12 @@ export const listProducts = createServerFn({ method: "GET" })
 export const getProduct = createServerFn({ method: "GET" })
   .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+    const publicClient = getPublicStoreClient();
     // Dynamic PDP: any catalog-visible, published, non-archived product loads by
     // slug. catalog_visible is the anti-leak gate (replaces the old hardcoded
     // slug check) — a hidden product's PDP 404s exactly as before.
-    const { data: product, error } = await supabaseAdmin
+    const { data: product, error } = await publicClient
       .from("products")
       .select(
         "*, product_images(*), product_variants(*, product_packages(code, title, included_items, price_cents, campaign_eligible, sort)), clubs(id, name, slug, logo_url)",
@@ -95,7 +97,7 @@ export const getProduct = createServerFn({ method: "GET" })
     // the PDP into an "Unavailable/Not found" state.
     let reviews: any[] = [];
     try {
-      const { data: r } = await supabaseAdmin
+      const { data: r } = await publicClient
         .from("reviews")
         .select(
           "id, rating, body, photo_url, created_at, user_id, profiles:user_id(display_name, avatar_url)",
@@ -119,7 +121,7 @@ export const getProduct = createServerFn({ method: "GET" })
     try {
       const { computeBestSellerIds, sumStock } = await import("@/lib/store-badges.server");
       const { deriveBadges } = await import("@/lib/store-badges");
-      const bestSellers = await computeBestSellerIds(supabaseAdmin);
+      const bestSellers = await computeBestSellerIds(publicClient);
       total_stock = sumStock((product as any).product_variants) ?? 0;
       badges = deriveBadges(
         {

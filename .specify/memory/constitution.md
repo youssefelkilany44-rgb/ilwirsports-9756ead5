@@ -49,13 +49,18 @@ defect as an open one wastes the same trust as claiming an unshipped fix is live
 
 ## Principle II — One Pricing Formula
 
-The order total is defined once by the `orders_recompute_totals()` DB trigger and
-mirrored exactly by `computeStoreOrderTotals()` in `src/lib/store-pricing.ts`.
-Cart, checkout, and server MUST all derive their displayed total from that helper.
+For the owner-requested commerce-kernel cutover (2026-09-06), new Store orders use
+`calculateCommerceQuote()` with server-resolved inputs and an immutable persisted
+quote. Cart, checkout, payment request, receipt and refund basis MUST consume that
+same quote. `orders_recompute_totals()` and `computeStoreOrderTotals()` remain
+legacy/preview compatibility only; they must not reprice a snapshotted order.
+The new contract cannot be released before its migrations and runtime proofs pass.
 No component may compute a discount or total with inline arithmetic. Percentage
 rounding is server-exact: `round(fixed × pct)`, never `fixed − round(fixed×(1−pct))`.
 Rationale: three divergent code paths caused cart≠checkout≠server. See
-`docs/PRICING_CONSTITUTION.md`. Enforced by `src/test/store-order-totals.test.ts`.
+`specs/006-store-commerce-operations/commerce-kernel-release.md`. The commerce
+quote, resolver, writer and payment tests cover the local contract; legacy tests
+remain required for unsnapshotted orders.
 
 ## Principle III — RLS + Column Grants Are the Security Boundary
 

@@ -1,0 +1,68 @@
+import { COMMERCE_QUOTE_VERSION, hashCommerceQuote, type HashedCommerceQuote } from "@/lib/commerce-quote";
+import { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
+
+export async function requirePayableQuote(order: any, now = Date.now()): Promise<HashedCommerceQuote> {
+  const quote = order.commerce_quote as HashedCommerceQuote | undefined;
+  if (order.status !== "pending" || !order.reservation_expires_at ||
+      !Number.isFinite(Date.parse(order.reservation_expires_at)) || Date.parse(order.reservation_expires_at) <= now ||
+      order.reservation_released || (order.guest_expires_at && Date.parse(order.guest_expires_at) <= now)) {
+    throw new Error("This order can no longer be paid. Review your order before continuing.");
+  }
+  if (!quote || quote.quote_version !== COMMERCE_QUOTE_VERSION || !/^[a-f0-9]{64}$/.test(quote.quote_hash)) {
+    throw new Error("This order needs a current price confirmation before payment.");
+  }
+  const { quote_hash, ...contents } = quote;
+  const verified = await hashCommerceQuote(contents);
+  if (verified.quote_hash !== quote_hash || order.total_cents !== quote.grand_total_cents || order.currency !== quote.currency ||
+      !Number.isSafeInteger(quote.grand_total_cents) || quote.grand_total_cents <= 0) {
+    throw new Error("The saved order price could not be verified. Payment has not started.");
+  }
+  return quote;
+}
+
+/** The caller verifies ownership/token before entering this shared Store path. */
+export async function startQuotedStorePayment(order: any, email: string, redirectUrl: string, origin: string) {
+  const quote = await requirePayableQuote(order);
+  if (!email.trim()) throw new Error("Email required to start payment");
+  const mode = resolveHitpayMode();
+  const { apiKey } = assertHitpayReady(mode);
+  const { supabaseAdmin: client } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await (client.rpc as any)("begin_store_payment_attempt", {
+    _order_id: order.id, _mode: mode, _quote_hash: quote.quote_hash,
+  });
+  if (error || !data) throw new Error("Payment could not be prepared. No new payment page was opened.");
+  const result = (id: string, url: string) => ({ url, id, payment_request_id: id, order_id: order.id as string, mode });
+  if (!data.claimed) {
+    if (data.state === "ready" && data.provider_ref && data.url) return result(data.provider_ref, data.url);
+    throw new Error("Your payment is already being prepared or needs reconciliation. Please check this order before retrying.");
+  }
+  // Never retry an uncertain provider response automatically: a request may already exist.
+  let response: Response;
+  try {
+    response = await fetch(hitpayPaymentRequestsUrl(mode), {
+      method: "POST", signal: AbortSignal.timeout(30000),
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "X-BUSINESS-API-KEY": apiKey, "X-Requested-With": "XMLHttpRequest" },
+      body: new URLSearchParams({
+        amount: (quote.grand_total_cents / 100).toFixed(2), currency: quote.currency,
+        reference_number: order.id, redirect_url: redirectUrl,
+        webhook: `${origin}/api/public/webhooks/hitpay`, name: order.shipping_name || "ILWIR Order",
+        email: email.trim().toLowerCase(), phone: order.shipping_phone || "",
+      }),
+    });
+  } catch {
+    throw new Error("The payment provider response is uncertain. This order has been held for reconciliation; do not start another payment.");
+  }
+  const provider = await response.json().catch(() => null);
+  if (!response.ok || !provider?.id || !provider?.url) {
+    throw new Error("Payment could not be confirmed with the provider. This order needs reconciliation before retrying.");
+  }
+  const { error: completeError, data: completed } = await (client.rpc as any)("complete_store_payment_attempt", {
+    _order_id: order.id, _mode: mode, _attempt_token: data.attempt_token,
+    _provider_ref: provider.id, _url: provider.url,
+  });
+  if (completeError || !completed) throw new Error("Your payment request needs reconciliation before it can be opened. No payment confirmation has been recorded.");
+  const { data: current, error: currentError } = await client.from("orders").select("*").eq("id", order.id).single();
+  if (currentError || !current) throw new Error("Payment was prepared, but the order could not be rechecked. Please check this order before retrying.");
+  await requirePayableQuote(current);
+  return result(provider.id, provider.url);
+}

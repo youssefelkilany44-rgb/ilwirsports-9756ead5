@@ -44,6 +44,8 @@ import {
 import { TIER_LABEL } from "@/lib/membership-perks";
 import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { computeGwpState, computeVolumeDiscount, formatMoney } from "@/lib/store-offers";
+import { useCommerceQuote } from "@/hooks/useCommerceQuote";
+import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
 
 import { useI18n } from "@/lib/i18n";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -231,6 +233,10 @@ export function Cart({ source, mode }: CartProps) {
     if (!raw) return EMPTY;
     return source === "preview" ? normalizePreview(raw) : normalizeLive(raw);
   }, [raw, source]);
+  const quoteQuery = useCommerceQuote({
+    items: (raw?.items ?? []).map((item: any) => ({ variant_id: item.variant_id ?? item.product_variants?.id, quantity: item.quantity })),
+    shipping_country: "MY",
+  }, user?.id ?? null, source === "live" && !!user);
 
   // Rewards only live + real cart
   const rewards = useQuery({
@@ -502,7 +508,20 @@ export function Cart({ source, mode }: CartProps) {
             aria-label="Order summary"
             className="sticky bottom-[calc(var(--bottom-nav-h)+0.75rem)] mt-5 space-y-2 rounded-2xl border border-gold/20 bg-gradient-to-b from-card to-card/90 p-4 shadow-[0_10px_40px_rgba(0,0,0,0.45)] backdrop-blur-md"
           >
-            {/* Free-shipping progress bar — threshold read from shipping_rates server-side */}
+            {source === "live" ? (
+              quoteQuery.data && !quoteQuery.isFetching ? <>
+                {quoteQuery.data.shipping_region && <FreeShipBar
+                  subtotalCents={quoteQuery.data.shipping_qualifying_subtotal_cents}
+                  freeAboveCents={data?.free_above_cents ?? null}
+                  currency={quoteQuery.data.currency}
+                />}
+                <CommerceQuoteSummary quote={quoteQuery.data} />
+              </> : <div role={quoteQuery.isError ? "alert" : "status"}>
+                <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
+                {quoteQuery.isError && <Button variant="ghost" onClick={() => quoteQuery.refetch()}><RefreshCw className="me-2 h-4 w-4" />{t("common.retry")}</Button>}
+              </div>
+            ) : <>
+            {/* Preview-only legacy summary; it cannot authorize a real payment. */}
             <FreeShipBar
               subtotalCents={data?.subtotal_cents ?? 0}
               freeAboveCents={data?.free_above_cents ?? null}
@@ -543,10 +562,12 @@ export function Cart({ source, mode }: CartProps) {
               testId="cart-total"
               dataCents={cartTotalCents}
             />
+            </>}
 
             <Button
               className="mt-3 w-full bg-gradient-to-r from-gold to-amber-400 text-emerald-950 hover:from-amber-300 hover:to-gold"
               onClick={goCheckout}
+              disabled={source === "live" && (!quoteQuery.data || quoteQuery.isError || quoteQuery.isFetching || updateMut.isPending)}
             >
               {t("cart.checkout")} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>

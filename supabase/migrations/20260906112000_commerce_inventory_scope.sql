@@ -1,0 +1,103 @@
+-- Owner-approved policy, local release candidate. No historical order repricing.
+BEGIN;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.products WHERE id='fcab8016-5601-4470-92fe-851983087dfb'
+    AND slug='ilwir-obsidian-energy' AND product_kind='physical') THEN
+    RAISE EXCEPTION 'REVIEW_VOLUME_PRODUCT_MAPPING';
+  END IF;
+  UPDATE public.store_volume_tiers SET product_id='fcab8016-5601-4470-92fe-851983087dfb'
+    WHERE id='0ee06728-5346-4e68-b58a-1276d84ab779' AND product_id IS NULL AND min_qty=3 AND discount_pct=10;
+  IF EXISTS (SELECT 1 FROM public.store_volume_tiers WHERE active AND product_id IS NULL) THEN
+    RAISE EXCEPTION 'REVIEW_UNSCOPED_VOLUME_CAMPAIGN';
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.reserve_order_stock(_order_id uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE _order public.orders%ROWTYPE; r record;
+BEGIN
+  SELECT * INTO _order FROM public.orders WHERE id=_order_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'ORDER_NOT_FOUND'; END IF;
+  IF auth.role() IS DISTINCT FROM 'service_role' AND
+    (auth.uid() IS NULL OR _order.user_id IS DISTINCT FROM auth.uid()) THEN RAISE EXCEPTION 'FORBIDDEN'; END IF;
+  IF _order.status <> 'pending' OR _order.reservation_released THEN RAISE EXCEPTION 'ORDER_NOT_RESERVABLE'; END IF;
+  IF _order.reservation_expires_at IS NOT NULL THEN
+    IF _order.reservation_expires_at <= now() THEN RAISE EXCEPTION 'RESERVATION_EXPIRED'; END IF;
+    RETURN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.order_items WHERE order_id=_order_id) THEN RAISE EXCEPTION 'ORDER_EMPTY'; END IF;
+  FOR r IN
+    SELECT oi.variant_id, SUM(oi.quantity)::int AS quantity
+    FROM public.order_items oi JOIN public.product_variants v ON v.id=oi.variant_id
+    JOIN public.products p ON p.id=v.product_id
+    WHERE oi.order_id=_order_id AND p.product_kind='physical' AND NOT COALESCE(p.preorder,false)
+    GROUP BY oi.variant_id ORDER BY oi.variant_id
+  LOOP
+    IF r.quantity <= 0 THEN RAISE EXCEPTION 'INVALID_QUANTITY'; END IF;
+    UPDATE public.product_variants SET reserved=reserved+r.quantity
+      WHERE id=r.variant_id AND stock-reserved >= r.quantity;
+    IF NOT FOUND THEN RAISE EXCEPTION 'INSUFFICIENT_STOCK'; END IF;
+  END LOOP;
+  UPDATE public.orders SET reservation_expires_at=now()+interval '30 minutes' WHERE id=_order_id;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.orders_decrement_stock_on_paid()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE r record;
+BEGIN
+  IF NEW.status='paid' AND OLD.status IS DISTINCT FROM 'paid' THEN
+    IF OLD.status NOT IN ('pending','pending_review') OR OLD.reservation_released OR
+       OLD.reservation_expires_at IS NULL OR (OLD.status='pending' AND OLD.reservation_expires_at <= now()) THEN
+      RAISE EXCEPTION 'PAYMENT_REQUIRES_RECONCILIATION';
+    END IF;
+    FOR r IN
+      SELECT oi.variant_id, SUM(oi.quantity)::int AS quantity
+      FROM public.order_items oi JOIN public.product_variants v ON v.id=oi.variant_id
+      JOIN public.products p ON p.id=v.product_id
+      WHERE oi.order_id=NEW.id AND CASE WHEN OLD.commerce_quote IS NOT NULL THEN
+        EXISTS (SELECT 1 FROM jsonb_array_elements(OLD.commerce_quote->'lines') line
+          WHERE line->>'variant_id'=oi.variant_id::text AND line->>'inventory_policy'='stock')
+        ELSE p.product_kind='physical' AND NOT COALESCE(p.preorder,false) END
+      GROUP BY oi.variant_id ORDER BY oi.variant_id
+    LOOP
+      UPDATE public.product_variants SET stock=stock-r.quantity, reserved=reserved-r.quantity
+        WHERE id=r.variant_id AND stock >= r.quantity AND reserved >= r.quantity;
+      IF NOT FOUND THEN RAISE EXCEPTION 'STOCK_RECONCILIATION_REQUIRED'; END IF;
+    END LOOP;
+    NEW.reservation_released := true;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.orders_release_reservation()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE r record;
+BEGIN
+  IF NEW.status IN ('failed','cancelled','abandoned') AND OLD.status IS DISTINCT FROM NEW.status THEN
+    IF OLD.status IN ('paid','packed','shipped','delivered','refund_requested','refunded') THEN
+      RAISE EXCEPTION 'PAID_ORDER_REQUIRES_REFUND_FLOW';
+    END IF;
+    IF NOT COALESCE(OLD.reservation_released,false) AND OLD.reservation_expires_at IS NOT NULL THEN
+      FOR r IN
+        SELECT oi.variant_id, SUM(oi.quantity)::int AS quantity
+        FROM public.order_items oi JOIN public.product_variants v ON v.id=oi.variant_id
+        JOIN public.products p ON p.id=v.product_id
+        WHERE oi.order_id=NEW.id AND CASE WHEN OLD.commerce_quote IS NOT NULL THEN
+          EXISTS (SELECT 1 FROM jsonb_array_elements(OLD.commerce_quote->'lines') line
+            WHERE line->>'variant_id'=oi.variant_id::text AND line->>'inventory_policy'='stock')
+          ELSE p.product_kind='physical' AND NOT COALESCE(p.preorder,false) END
+        GROUP BY oi.variant_id ORDER BY oi.variant_id
+      LOOP
+        UPDATE public.product_variants SET reserved=reserved-r.quantity WHERE id=r.variant_id AND reserved >= r.quantity;
+        IF NOT FOUND THEN RAISE EXCEPTION 'RESERVATION_RECONCILIATION_REQUIRED'; END IF;
+      END LOOP;
+    END IF;
+    DELETE FROM public.commerce_welcome_claims WHERE order_id=NEW.id;
+    NEW.reservation_released := true;
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.reserve_order_stock(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.reserve_order_stock(uuid) TO authenticated, service_role;
+COMMIT;

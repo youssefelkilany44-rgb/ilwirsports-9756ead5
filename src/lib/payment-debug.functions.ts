@@ -59,7 +59,7 @@ export const getOrderReceiptStatus = createServerFn({ method: "GET" })
     const { data: order } = await supabase
       .from("orders")
       .select(
-        "id, user_id, status, payment_mode, total_cents, currency, order_items(id, quantity, product_title, variant_label, unit_price_cents)",
+        "id, user_id, status, payment_mode, total_cents, currency, commerce_quote, order_items(id, quantity, product_title, variant_label, unit_price_cents)",
       )
       .eq("id", data.order_id)
       .maybeSingle();
@@ -70,11 +70,15 @@ export const getOrderReceiptStatus = createServerFn({ method: "GET" })
       .select("id, status, provider, provider_ref, created_at")
       .eq("order_id", order.id)
       .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
 
     return {
       order_id: order.id,
       order_status: order.status,
+      status: order.status,
+      payment_mode: (order as any).payment_mode,
+      commerce_quote: (order as any).commerce_quote ?? null,
       payment_status: payment?.status ?? null,
       payment_provider: payment?.provider ?? null,
       provider_ref: payment?.provider_ref ?? null,

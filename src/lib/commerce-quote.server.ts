@@ -1,0 +1,144 @@
+import { calculateCommerceQuote, hashCommerceQuote, type CommerceLineInput, type CommerceQuoteInput, type HashedCommerceQuote } from "@/lib/commerce-quote";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
+import { resolveShippingRegion } from "@/lib/store-shipping";
+
+type QueryError = { message: string } | null;
+type QuoteClient = {
+  from: (table: string) => any;
+  rpc: (...args: any[]) => PromiseLike<{ data: unknown; error: unknown }>;
+};
+
+export type QuoteRequest = {
+  items: Array<{ variant_id: string; quantity: number }>;
+  shipping_country?: string;
+  reward_code?: string | null;
+};
+
+function requireRead(error: QueryError, name: string) {
+  if (error) throw new Error(`QUOTE_READ_FAILED:${name}`);
+}
+
+/** Both callers supply a server client; userId must come from verified auth, not input. */
+export async function resolveCommerceQuote(
+  client: QuoteClient,
+  request: QuoteRequest,
+  userId: string | null,
+): Promise<HashedCommerceQuote> {
+  if (!request.items.length || request.items.length > 100) throw new Error("QUOTE_INVALID_LINES");
+  const quantityByVariant = new Map<string, number>();
+  for (const item of request.items) {
+    if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 100) throw new Error("QUOTE_INVALID_QUANTITY");
+    quantityByVariant.set(item.variant_id, (quantityByVariant.get(item.variant_id) ?? 0) + item.quantity);
+  }
+  const { data: variants, error: variantError } = await client.from("product_variants")
+    .select("id, price_cents, stock, reserved, package_id, products:product_id(id, slug, price_cents, currency, product_kind, preorder, is_active, status, catalog_visible, archived_at, draft_of, early_access_until)")
+    .in("id", [...quantityByVariant.keys()]);
+  requireRead(variantError, "variants");
+  if (!variants || variants.length !== quantityByVariant.size) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
+  let tier: CommerceQuoteInput["membership"]["tier"] = "free";
+  let welcomeEligible = false;
+  if (userId) {
+    const membership = await resolveActiveMembershipTier(client, userId);
+    if (!membership.ok) throw new Error("QUOTE_MEMBERSHIP_UNAVAILABLE");
+    tier = membership.tier;
+    const { count, error } = await client.from("orders").select("id", { count: "exact", head: true })
+      .eq("user_id", userId).in("status", ["paid", "packed", "shipped", "delivered", "refund_requested", "refunded"]);
+    requireRead(error, "welcome_eligibility");
+    if (count === null || count === undefined) throw new Error("QUOTE_ELIGIBILITY_UNAVAILABLE");
+    welcomeEligible = count === 0;
+    const { data: claim, error: claimError } = await client.from("commerce_welcome_claims")
+      .select("order_id").eq("user_id", userId).maybeSingle();
+    requireRead(claimError, "welcome_claim");
+    welcomeEligible = welcomeEligible && !claim;
+  }
+  const lines: CommerceLineInput[] = variants.map((variant: any) => {
+    const product = variant.products;
+    const quantity = quantityByVariant.get(variant.id)!;
+    if (!product?.is_active || product.status !== "published" || product.archived_at || product.draft_of ||
+        (!product.catalog_visible && product.product_kind !== "power_up")) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
+    if (product.slug === "ilwir-obsidian-energy" && !variant.package_id) throw new Error("QUOTE_PACKAGE_UNAVAILABLE");
+    if (tier === "free" && product.early_access_until && Date.parse(product.early_access_until) > Date.now()) throw new Error("QUOTE_MEMBERSHIP_REQUIRED");
+    if (product.product_kind === "physical" && product.preorder !== true) {
+      if (!Number.isSafeInteger(variant.stock) || !Number.isSafeInteger(variant.reserved) ||
+          variant.stock - variant.reserved < quantity) throw new Error("QUOTE_INSUFFICIENT_STOCK");
+    }
+    return {
+      variant_id: variant.id, product_id: product.id, product_kind: product.product_kind,
+      preorder: product.preorder === true, quantity, currency: product.currency,
+      unit_price_cents: variant.price_cents ?? product.price_cents,
+    };
+  });
+  const { data: tiers, error: tierError } = await client.from("store_volume_tiers")
+    .select("id, product_id, min_qty, discount_pct, active").eq("active", true);
+  requireRead(tierError, "product_rules");
+  if (!tiers) throw new Error("QUOTE_RULES_UNAVAILABLE");
+  // An unscoped legacy campaign must be corrected before this release can take money.
+  if (tiers.some((rule: any) => !rule.product_id)) throw new Error("QUOTE_UNSCOPED_PRODUCT_RULE");
+  const { data: bundles, error: bundleError } = await client.from("product_bundles")
+    .select("id, product_ids, discount_pct").eq("active", true);
+  requireRead(bundleError, "bundles");
+  if (!bundles) throw new Error("QUOTE_RULES_UNAVAILABLE");
+  const { data: giftOffer, error: giftError } = await client.from("store_gwp_offers")
+    .select("id, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, gift_variant_rotation")
+    .eq("active", true).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  requireRead(giftError, "gift_offer");
+  const subtotal = lines.reduce((sum, line) => sum + line.quantity * line.unit_price_cents, 0);
+  if (giftOffer?.reward_type === "product" && giftOffer.currency === lines[0].currency && subtotal >= giftOffer.threshold_cents) {
+    if (!giftOffer.gift_product_id) throw new Error("QUOTE_GIFT_UNAVAILABLE");
+    const { data: gifts, error } = await client.from("product_variants")
+      .select("id, stock, reserved, products:product_id(id, currency, product_kind, preorder, is_active, status)")
+      .eq("product_id", giftOffer.gift_product_id).order("id");
+    requireRead(error, "gift_variants");
+    const rotation: string[] = Array.isArray(giftOffer.gift_variant_rotation) ? giftOffer.gift_variant_rotation : [];
+    const permitted = rotation.length ? rotation : giftOffer.gift_variant_id ? [giftOffer.gift_variant_id] : null;
+    const gift = gifts?.find((v: any) => (!permitted || permitted.includes(v.id)) && !quantityByVariant.has(v.id) &&
+      v.products?.is_active && v.products.status === "published" && v.products.currency === lines[0].currency &&
+      (v.products.product_kind === "power_up" || v.products.preorder === true || v.stock - v.reserved >= 1));
+    if (!gift) throw new Error("QUOTE_GIFT_UNAVAILABLE");
+    lines.push({ variant_id: gift.id, product_id: gift.products.id, product_kind: gift.products.product_kind,
+      currency: gift.products.currency, preorder: gift.products.preorder === true, quantity: 1, unit_price_cents: 0,
+      gift_offer_id: giftOffer.id });
+  }
+  const region = resolveShippingRegion(request.shipping_country ?? "MY");
+  let shipping: CommerceQuoteInput["shipping"] = null;
+  if (lines.some((line) => line.product_kind === "physical")) {
+    const { data: rate, error } = await client.from("shipping_rates")
+      .select("region, rate_cents, free_above_cents, currency").eq("region", region).maybeSingle();
+    requireRead(error, "shipping");
+    shipping = rate;
+  }
+  let promo: CommerceQuoteInput["promo"];
+  let promotion: HashedCommerceQuote["promotion"];
+  if (request.reward_code) {
+    const { resolveRewardCode, resolveDiscountCode } = await import("@/lib/orders.functions");
+    const result = userId
+      ? await resolveRewardCode(client, userId, request.reward_code, subtotal, lines[0].currency)
+      : await resolveDiscountCode(request.reward_code, subtotal, lines[0].currency);
+    if (!result.ok) throw new Error(result.message);
+    promotion = { code: result.reward.code, discount_code_id: result.discountCodeId ?? null };
+    promo = result.reward.freeShipping ? { id: result.reward.code, kind: "free_shipping", value: 0 }
+      : result.reward.amountCents ? { id: result.reward.code, kind: "amount", value: result.reward.amountCents }
+      : { id: result.reward.code, kind: "percent", value: result.reward.percent ?? 0 };
+  }
+  const calculated = calculateCommerceQuote({
+    lines, membership: { tier, welcome_eligible: welcomeEligible }, shipping,
+    product_rules: tiers.map((rule: any) => ({ id: rule.id, product_ids: [rule.product_id], min_quantity: rule.min_qty, percent: rule.discount_pct })),
+    bundle_rules: bundles.map((bundle: any) => ({ id: bundle.id, product_ids: bundle.product_ids, percent: bundle.discount_pct })),
+    // The current Store does not collect a separate tax line; never infer a tax
+    // rate from the viewer's locale. A tax-policy change requires a quote version.
+    promo, tax_cents: 0,
+  });
+  if (promotion && calculated.applied_rule_ids.includes(promotion.code)) calculated.promotion = promotion;
+  return hashCommerceQuote(calculated);
+}
+
+export async function persistCommerceQuote(
+  client: QuoteClient,
+  orderId: string,
+  quote: HashedCommerceQuote,
+): Promise<void> {
+  const { data, error } = await client.rpc("finalize_commerce_quote", { _order_id: orderId, _quote: quote });
+  if (error || !data || (data as HashedCommerceQuote).quote_hash !== quote.quote_hash) {
+    throw new Error("QUOTE_PERSISTENCE_FAILED");
+  }
+}

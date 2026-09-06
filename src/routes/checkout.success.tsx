@@ -14,6 +14,8 @@ import { getOrderReceiptStatus } from "@/lib/payment-debug.functions";
 import { trackPurchase } from "@/lib/commerce-events";
 import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
+import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
+import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
@@ -61,6 +63,7 @@ type PurchaseItem = {
 };
 
 type PurchaseOrder = {
+  commerce_quote?: HashedCommerceQuote | null;
   payment_mode?: string | null;
   payment_status?: string | null;
   status?: string | null;
@@ -173,6 +176,7 @@ function SuccessPage() {
     >
       <div className="flex flex-col gap-3">
         {sandboxNotice}
+        {purchaseOrder?.commerce_quote && <CommerceQuoteSummary quote={purchaseOrder.commerce_quote} />}
         {order_id ? <ReceiptStatusIndicator orderId={order_id} /> : null}
         {upsell && (
           <MembershipUpsellCard upsell={upsell} onExplore={() => nav({ to: "/membership" })} />
@@ -259,6 +263,7 @@ function GuestReceiptView({
             ))}
           </div>
         ) : null}
+        {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
         {(() => {
           const guestUpsell =
             o?.total_cents && o.total_cents > 0
