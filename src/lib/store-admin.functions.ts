@@ -65,6 +65,47 @@ export const getMyStorePerms = createServerFn({ method: "GET" })
     return { roles, perms: permsFor(roles) };
   });
 
+/**
+ * The shop's morning briefing.
+ *
+ * /admin/store opened on an inventory count and a grid of tiles linking to
+ * other tiles. Neither answers "did anything happen, and is anything waiting on
+ * me". admin.orders.tsx computes a "needs action" pill, but only from the page
+ * of rows it happens to have loaded, and the store overview never sees it.
+ *
+ * Reads a bounded window rather than the whole table: the figures are for today
+ * and the trailing week, plus everything still open, and an order that has been
+ * unpaid since June is not news. The aggregation and the lateness rule are the
+ * existing pure helpers, not a second opinion.
+ */
+export const getStoreToday = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { summariseStoreToday } = await import("@/lib/store-today");
+
+    const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const { data, error } = await supabaseAdmin
+      .from("orders")
+      .select("id, status, total_cents, currency, created_at, paid_at, updated_at")
+      .or(
+        `created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`,
+      )
+      .order("created_at", { ascending: false })
+      .limit(2000);
+    // No silent zero. A briefing that cannot read the orders table must say so,
+    // not report a quiet morning.
+    if (error) throw new Error(`STORE_TODAY_UNAVAILABLE:${error.message}`);
+
+    const rows = (data ?? []) as any[];
+    return summariseStoreToday(
+      rows,
+      new Date(),
+      (rows.find((row) => row.currency)?.currency ?? "MYR").toUpperCase(),
+    );
+  });
+
 const STATUS = z.enum(["draft", "scheduled", "published", "archived"]);
 
 // ============ COLLECTIONS ============

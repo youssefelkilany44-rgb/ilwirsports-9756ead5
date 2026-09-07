@@ -19,6 +19,7 @@ import { ShoppingBag, LayoutGrid, Home, History, Eye, Rocket, Undo2, CircleDot, 
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
+import { StoreTodayStrip } from "@/components/admin/StoreTodayStrip";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
 
@@ -590,6 +591,12 @@ function InventoryMatrix() {
 function StoreOverview() {
   return (
     <>
+      {/*
+        Money and work owed come before stock counts and before the tile menu.
+        An operator opening the shop asks "did anything happen, and is anything
+        waiting on me" — this page used to answer neither.
+      */}
+      <StoreTodayStrip />
       <InventoryMatrix />
       <div className="grid gap-4 p-6 md:grid-cols-2 md:p-10">
         {TABS.map((t) => (
