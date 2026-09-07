@@ -63,7 +63,7 @@ as $fn$
     -- dropped rather than passed through.
     coalesce((
       select jsonb_object_agg(entry.key, entry.value)
-      from jsonb_each(coalesce(raw, '{}'::jsonb)) as entry
+      from jsonb_each(case when jsonb_typeof(raw) = 'object' then raw else '{}'::jsonb end) as entry
       join (values
         ('benefits', 'array'), ('seo_keywords', 'array'),
         ('limited', 'boolean'), ('identifier_exists', 'boolean'),
@@ -75,6 +75,12 @@ as $fn$
       ) as allowed(key, jtype)
         on allowed.key = entry.key
        and allowed.jtype = jsonb_typeof(entry.value)
+      where allowed.jtype <> 'array' or not exists (
+        select 1 from jsonb_array_elements(
+          case when jsonb_typeof(entry.value) = 'array' then entry.value else '[]'::jsonb end
+        ) as item(value)
+        where jsonb_typeof(item.value) <> 'string'
+      )
     ), '{}'::jsonb)
     ||
     -- size_chart: rebuilt field by field so nothing an importer left inside the
@@ -83,6 +89,23 @@ as $fn$
       when jsonb_typeof(raw -> 'size_chart') = 'object'
        and jsonb_typeof(raw -> 'size_chart' -> 'headers') = 'array'
        and jsonb_typeof(raw -> 'size_chart' -> 'rows') = 'array'
+       and not exists (
+         select 1 from jsonb_array_elements(
+           case when jsonb_typeof(raw -> 'size_chart' -> 'headers') = 'array'
+             then raw -> 'size_chart' -> 'headers' else '[]'::jsonb end
+         ) as header(value) where jsonb_typeof(header.value) <> 'string'
+       )
+       and not exists (
+         select 1 from jsonb_array_elements(
+           case when jsonb_typeof(raw -> 'size_chart' -> 'rows') = 'array'
+             then raw -> 'size_chart' -> 'rows' else '[]'::jsonb end
+         ) as chart_row(value)
+         where jsonb_typeof(chart_row.value) <> 'array' or exists (
+           select 1 from jsonb_array_elements(
+             case when jsonb_typeof(chart_row.value) = 'array' then chart_row.value else '[]'::jsonb end
+           ) as cell(value) where jsonb_typeof(cell.value) not in ('string', 'number')
+         )
+       )
       then jsonb_build_object('size_chart',
         jsonb_strip_nulls(jsonb_build_object(
           'headers', raw -> 'size_chart' -> 'headers',

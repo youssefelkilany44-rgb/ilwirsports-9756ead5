@@ -15,7 +15,31 @@ import {
   publishScheduledNow,
 } from "@/lib/store-admin.functions";
 import { getStoreInventorySummary } from "@/lib/store-inventory-summary.functions";
-import { ShoppingBag, LayoutGrid, Home, History, Eye, Rocket, Undo2, CircleDot, X, ScrollText, LineChart, CalendarClock, Zap, Settings, Brain } from "lucide-react";
+import {
+  ShoppingBag,
+  LayoutGrid,
+  Home,
+  History,
+  Eye,
+  Rocket,
+  Undo2,
+  CircleDot,
+  X,
+  ScrollText,
+  LineChart,
+  CalendarClock,
+  Zap,
+  Settings,
+  Brain,
+  Package,
+  Download,
+  Receipt,
+  Bot,
+  Activity,
+  Heart,
+  ClipboardList,
+  FileText,
+} from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
@@ -24,44 +48,66 @@ import { PublicCatalogueHealthCard } from "@/components/admin/PublicCatalogueHea
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
 
-// Shopify/Shopee-grade IA: 11 flat tabs were a "maze". Group them into a few
-// purposeful sections so an operator always knows WHERE they are and WHAT a tab
-// is for. Order follows the real workflow: build catalog -> merchandise ->
-// publish -> measure -> configure.
-const TAB_GROUPS: { group: string; items: { to: string; label: string; icon: any }[] }[] = [
+// Operating-console IA: an operator opening the shop asks, in order —
+// what happened today, what are we selling, what do customers wait on,
+// how do we grow, what runs itself, and is anything broken. Six sections,
+// in that order. Every admin.store.* surface is reachable from exactly one
+// of them; the root (TODAY) is the morning briefing, not a menu.
+const TAB_GROUPS: {
+  group: string;
+  items: { to: string; label: string; icon: any; exact?: boolean }[];
+}[] = [
+  {
+    group: "Today",
+    items: [{ to: "/admin/store", label: "Today", icon: Home, exact: true }],
+  },
   {
     group: "Catalog",
     items: [
       { to: "/admin/store/products", label: "Products", icon: ShoppingBag },
       { to: "/admin/store/collections", label: "Collections", icon: LayoutGrid },
+      { to: "/admin/store/bundles", label: "Bundles", icon: Package },
+      { to: "/admin/store/boosts", label: "Power-Ups", icon: Zap },
+      { to: "/admin/store/import", label: "Import", icon: Download },
     ],
   },
   {
-    group: "Storefront",
+    group: "Orders",
     items: [
-      { to: "/admin/store/homepage", label: "Homepage", icon: Home },
+      { to: "/admin/orders", label: "Orders hub", icon: Receipt },
+      { to: "/admin/store/audit-trail", label: "Audit trail", icon: ScrollText },
+    ],
+  },
+  {
+    group: "Growth",
+    items: [
       { to: "/admin/store/offers", label: "Offers", icon: Zap },
-      { to: "/admin/store/boosts", label: "Boosts", icon: Zap },
-    ],
-  },
-  {
-    group: "Publish",
-    items: [
-      { to: "/admin/store/preview", label: "Preview", icon: DiamondIcon },
-      { to: "/admin/store/versions", label: "Versions", icon: History },
-    ],
-  },
-  {
-    group: "Insights",
-    items: [
+      { to: "/admin/store/homepage", label: "Homepage", icon: Home },
       { to: "/admin/store/analytics", label: "Analytics", icon: LineChart },
       { to: "/admin/store/brain", label: "Brain", icon: Brain },
-      { to: "/admin/store/audit", label: "Audit", icon: ScrollText },
+      { to: "/admin/store/wishlist", label: "Wishlist", icon: Heart },
+      { to: "/admin/store/feed-diff", label: "Feed diff", icon: FileText },
     ],
   },
   {
-    group: "Config",
-    items: [{ to: "/admin/store/settings", label: "Settings", icon: Settings }],
+    group: "Automate",
+    items: [
+      { to: "/admin/store/automation", label: "Automation", icon: Bot },
+      { to: "/admin/store/preview", label: "Preview", icon: Eye },
+      { to: "/admin/store/versions", label: "Versions", icon: History },
+      { to: "/admin/store/mcp-control", label: "MCP control", icon: ClipboardList },
+      { to: "/admin/store/mcp-audit", label: "MCP audit", icon: ClipboardList },
+    ],
+  },
+  {
+    group: "Health",
+    items: [
+      { to: "/admin/store/health", label: "Health", icon: Activity },
+      { to: "/admin/store/audit", label: "Audit", icon: ScrollText },
+      { to: "/admin/store/pdp-check", label: "PDP check", icon: Eye },
+      { to: "/admin/store/jsonld-check", label: "JSON-LD", icon: FileText },
+      { to: "/admin/store/settings", label: "Settings", icon: Settings },
+    ],
   },
 ];
 
@@ -101,6 +147,7 @@ function StoreShell() {
                 <Link
                   key={t.to}
                   to={t.to as any}
+                  activeOptions={t.exact ? { exact: true } : undefined}
                   className="group relative flex shrink-0 items-center gap-2 px-3 pb-3 pt-1 text-sm text-foreground/50 transition hover:text-foreground"
                   activeProps={{
                     className:
@@ -155,6 +202,26 @@ const SUB_TAB_NOTE: Record<string, string> = {
     "Real signals only: back-in-stock, price-drop, and low-stock alerts fire from actual product state. Nothing here is simulated.",
   "/admin/store/settings":
     "Settings apply immediately to the live store — they are NOT part of the draft/deploy pipeline. Double-check before saving.",
+  "/admin/store/import":
+    "One supplier link becomes an ADMIN DRAFT — never a published product. Review the flagged fields, save the draft, then finish and publish it in Products. Imports never charge, never publish, never touch feeds.",
+  "/admin/store/health":
+    "One read of the whole shop: guest visibility, sandbox rail, webhooks, ledger, inventory, feeds, messaging, automation. Unknown is not healthy — a check that cannot run says so.",
+  "/admin/store/automation":
+    "Every post-commit job with a visible state: queued, running, succeeded, failed, retrying. A failed job never un-writes its order or product — it waits here for a human.",
+  "/admin/store/bundles":
+    "Bundles group products into one buyable offer. Stock still comes from the underlying variants — a bundle never invents availability.",
+  "/admin/store/feed-diff":
+    "What the shopping feeds would send versus what the catalog holds. A drift here is a product truth problem, not a feed problem.",
+  "/admin/store/mcp-control":
+    "Machine-operator controls for the store catalog. Every mutation is staff-gated and audited like a human click.",
+  "/admin/store/mcp-audit":
+    "Read-only trail of machine-operator actions on the catalog — what ran, as whom, and what changed.",
+  "/admin/store/audit-trail":
+    "Every store change with actor and timestamp. If it is not here, it did not happen.",
+  "/admin/store/pdp-check":
+    "Product pages as a stranger sees them: price, images, variants, structured data. A failing check here is a lost sale.",
+  "/admin/store/jsonld-check":
+    "Structured data the crawlers read. Valid markup here is what makes products eligible for rich results.",
 };
 
 function SubTabGuidance({ pathname }: { pathname: string }) {
@@ -606,17 +673,17 @@ function StoreOverview() {
       <InventoryMatrix />
       <div className="grid gap-4 p-6 md:grid-cols-2 md:p-10">
         {TABS.map((t) => (
-        <Link
-          key={t.to}
-          to={t.to as any}
-          className="group relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-black/60 to-emerald-950/30 p-6 transition hover:border-emerald-400/40 hover:shadow-[0_0_40px_rgba(52,211,153,0.15)]"
-        >
-          <t.icon className="h-7 w-7 text-emerald-300" />
-          <h3 className="mt-4 font-display text-xl font-bold text-foreground">{t.label}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Open the {t.label.toLowerCase()} workspace
-          </p>
-        </Link>
+          <Link
+            key={t.to}
+            to={t.to as any}
+            className="group relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-black/60 to-emerald-950/30 p-6 transition hover:border-emerald-400/40 hover:shadow-[0_0_40px_rgba(52,211,153,0.15)]"
+          >
+            <t.icon className="h-7 w-7 text-emerald-300" />
+            <h3 className="mt-4 font-display text-xl font-bold text-foreground">{t.label}</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Open the {t.label.toLowerCase()} workspace
+            </p>
+          </Link>
         ))}
       </div>
     </>

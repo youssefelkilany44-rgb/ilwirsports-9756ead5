@@ -75,6 +75,8 @@ async function test(name, fn) {
 
 try {
   await db.exec(await sql("scripts/fixtures/commerce-schema.sql"));
+  // Negative control: pre-existing column grants must not survive the boundary.
+  await db.exec("GRANT SELECT(metadata), UPDATE(metadata) ON products TO anon, authenticated");
   await db.exec(await sql("scripts/fixtures/commerce-production-triggers.sql"));
   await db.exec(await sql("supabase/migrations/20260823180000_discount_code_atomic_redemption.sql"));
   // Shape/count compatibility, not a copy or proof of production order contents.
@@ -303,6 +305,7 @@ try {
         `${caller} must see exactly the released catalogue`);
       // The raw model is closed to BOTH. Signing in is not a privilege here.
       await rejects("SELECT id FROM products", [], /permission denied/);
+      await rejects("SELECT metadata FROM products", [], /permission denied/);
       await rejects("SELECT id FROM product_variants", [], /permission denied/);
       await rejects("SELECT id FROM product_images", [], /permission denied/);
       await rejects("SELECT id FROM product_packages", [], /permission denied/);
@@ -377,6 +380,25 @@ try {
       await role("anon");
       const exposed = (await row("SELECT metadata FROM store_public_products WHERE id=$1", [product])).metadata;
       assert.deepEqual(exposed, { benefits: ["Public benefit"] }, "PUBLIC_CATALOGUE_IS_NOT_ALLOWLISTED");
+    });
+    await test("nested metadata containers cannot carry private objects", async () => {
+      await db.query("UPDATE products SET metadata=$2::jsonb WHERE id=$1", [product,
+        JSON.stringify({ benefits: ["Public", { trace_id: "secret" }],
+          seo_keywords: ["Sport", ["secret"]],
+          size_chart: { headers: ["Size"], rows: [[{ supplier_ref: "secret" }]] } })]);
+      for (const caller of ["anon", "authenticated"]) {
+        await role(caller, caller === "authenticated" ? user : "");
+        const exposed = (await row("SELECT metadata FROM store_public_products WHERE id=$1", [product])).metadata;
+        assert.deepEqual(exposed, {}, "PUBLIC_CATALOGUE_FORWARDS_UNTYPED_ARRAY_ELEMENTS");
+      }
+    });
+    await test("malformed metadata cannot break the public catalogue", async () => {
+      for (const metadata of [[], "not an object", 42, null]) {
+        await role("service_role");
+        await db.query("UPDATE products SET metadata=$2::jsonb WHERE id=$1", [product, JSON.stringify(metadata)]);
+        await role("anon");
+        assert.deepEqual((await row("SELECT metadata FROM store_public_products WHERE id=$1", [product])).metadata, {});
+      }
     });
     await test("power-up entitlement numbers are constructed, not forwarded", async () => {
       const powerUp = "fcab8016-5601-4470-92fe-851983087daa";

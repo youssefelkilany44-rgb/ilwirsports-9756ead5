@@ -64,6 +64,10 @@ export function orderWaitingReason(status: string | null | undefined): string | 
       return "Refunded. The payment was returned to the customer.";
     case "refund_requested":
       return "The customer asked for a refund. Handle it in HitPay, then mark this order Refunded.";
+    case "failed":
+      return "Payment failed — the rail said no. Check the Health tab before asking the customer to pay again.";
+    case "abandoned":
+      return "Expired unpaid — the hold was released and the stock returned. Nothing to fulfil; the customer can order again.";
     default:
       return null;
   }

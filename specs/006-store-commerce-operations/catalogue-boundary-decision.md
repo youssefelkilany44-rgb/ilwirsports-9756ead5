@@ -1,6 +1,6 @@
 # Public Catalogue Boundary - Root Decision
 
-Status: IMPLEMENTED AND GATE-GREEN LOCALLY, NOT YET APPLIED TO PRODUCTION.
+Status: SQL boundary implemented and fixture-verified; release acceptance incomplete.
 Decided 2026-09-07, implemented 2026-09-07 by the root architect.
 
 Implementation: `supabase/migrations/20260907040000_products_public_read_anon.sql`
@@ -9,10 +9,16 @@ policy in the tree was itself the risk). Public reads go through
 `src/lib/store-public-catalogue.server.ts`.
 
 Evidence: `node scripts/verify-commerce-migrations.mjs --release-precheck` ->
-33 PASS / 0 FAIL (was 28 PASS + FAIL PUBLIC_CATALOGUE_EXPOSES_INTERNAL_METADATA).
+35 PASS / 0 FAIL after root added nested-array and malformed-metadata controls.
+The nested-array control failed before the root fix: private objects inside
+benefits, seo_keywords and size-chart cells were forwarded. Arrays now require
+string elements; chart rows require string/number cells. Invalid containers are
+omitted, and non-object metadata becomes an empty public object without changing
+the private stored value. Pre-existing raw column grants were seeded and denied
+for both anon and authenticated after the migration.
 Both halves were mutation-tested: forwarding raw `metadata` through the view
 re-fails the gate, and leaving anon holding `products` re-fails the gate.
-tsc 0 errors; vitest --project unit 5755 passed / 0 failed.
+Prior unit count below is historical; see AGENT_RESUME_GUIDE.md for this integration's gates.
 
 DEVIATION FROM THIS DECISION, deliberate: children are NOT fetched as PostgREST
 embeds on the public path. The decision said to validate view FK embeds after a
@@ -21,8 +27,8 @@ and its failure mode is a 200 response with an empty product array - the exact
 silent-empty failure this whole document exists to end. The public reader issues
 explicit child queries by product_id instead and THROWS on error, so no
 inference has to be trusted. `store_public_products.id` and the children's
-`product_id` are retained, so embeds remain available to anyone who later
-proves them against a live PostgREST.
+`product_id` are retained. Embeds remain UNVERIFIED until tested against real
+PostgREST; retained keys alone do not prove relationship discovery.
 
 STILL UNPROVEN: everything requiring a deployed environment - real PostgREST
 responses, list/PDP/SEO/feed rendering, and the browser acceptance run. Local
@@ -54,7 +60,7 @@ draft_of, archived_at or automatic future-column inclusion in the response.
 Sanitized metadata is constructed in SQL from an allowlist, not subtracting
 known-private keys. Allowed keys: benefits, limited, seo_title, seo_description,
 seo_keywords, product_type, category, identifier_exists, gtin, mpn, campaign,
-material, size_system, size_type. For power_up, construct only multiplier and
+material, size_system, size_type, shipping, and a validated size_chart. For power_up, construct only multiplier and
 duration_hours, not the entire nested object. Validate types; unknown keys are
 omitted at every nested level. Preserve raw importer provenance/trace/image
 rights and all future admin keys in products.metadata, never in this view.
@@ -96,7 +102,8 @@ CLOSED in source, 2026-09-07. Migration 4 no longer contains the raw-table
 policy; it publishes the views and revokes the tables, and the release-precheck
 passes with the assertions strengthened rather than relaxed.
 
-The remaining blocker is now an OWNER ACTION, not an engineering one: apply
-migrations 1-4 in order and Publish, then re-run the anon probe against
-production. Until then, `https://ilwirsports.app/store` continues to serve a
-shop with no products in it.
+Release acceptance is still engineering work: full-schema/PostgREST validation,
+authorized admin persistence, public list/PDP/SEO/feed responses, browser probes
+and separate-session concurrency remain unverified. Do not infer readiness to
+apply or publish from this fixture. The canonical ordered action is maintained
+only in supabase/migrations/APPLY-ORDER-VERIFIED.md, including its preflight stop.

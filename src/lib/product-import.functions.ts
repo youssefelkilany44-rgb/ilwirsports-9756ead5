@@ -36,6 +36,12 @@ const SsrfBlockedError = {
 };
 import { cleanImportedProductTitle } from "@/lib/store-product-copy";
 import { parsePublicReaderProduct } from "@/lib/product-import-reader";
+import {
+  normalizeImportedProduct,
+  buildImportDraftRow,
+  type NormalizedImport,
+} from "@/lib/product-import-normalize";
+import { productSchema } from "@/lib/store-product-schema";
 
 const STAFF = ["admin", "store_manager"] as const;
 
@@ -852,4 +858,160 @@ export const generateProductContent = createServerFn({ method: "POST" })
       }
     }
     return GenContentOutput.parse(parsed);
+  });
+
+// ---- saveImportDraft / importUrlToDraft -----------------------------------
+// The reusable URL → ADMIN DRAFT code path.
+//
+// One function inserts the draft; both the admin Import tab and any later
+// connector call ("Add this product: <URL>") flow through it, so there is
+// exactly one place that decides what an import may write. Order of
+// operations is the automation rule made concrete:
+//
+//   1. scrape + normalize (pure, no writes),
+//   2. INSERT the draft row with is_active = false (authoritative, audited),
+//   3. NOTHING after step 2 can unwrite step 1: image rehosting and AI polish
+//      run afterwards through their own fns, and their failure leaves the
+//      draft standing with its publish blockers intact.
+//
+// Imports NEVER publish, charge, or push channel feeds. Publication stays an
+// explicit owner/admin action through upsertProduct + Deploy live.
+
+async function auditImportDraft(args: {
+  userId: string;
+  action: string;
+  targetId: string | null;
+  after: unknown;
+}) {
+  try {
+    const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+    await writeAdminAudit({
+      actorUserId: args.userId,
+      action: args.action,
+      targetTable: "products",
+      targetId: args.targetId,
+      after: args.after,
+    });
+  } catch (e) {
+    console.warn("[product-import.audit] failed", e);
+  }
+}
+
+function draftSlugSuffix(): string {
+  return crypto.randomUUID().replace(/-/g, "").slice(0, 8);
+}
+
+async function insertImportDraft(
+  userId: string,
+  normalized: NormalizedImport,
+): Promise<{ id: string; slug: string; title: string }> {
+  // Fail closed BEFORE the write: a row our own product contract rejects
+  // must never reach the table.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const row = buildImportDraftRow(normalized, draftSlugSuffix());
+    const parsed = productSchema.parse(row);
+    // validation_intent is a request-scoped instruction, not a column — the
+    // insert type rejects it (same destructure as upsertProduct).
+    const { validation_intent: _intent, ...productData } = parsed;
+    const { data, error } = await supabaseAdmin
+      .from("products")
+      .insert({ ...productData, is_active: false, status: "draft", catalog_visible: false })
+      .select("id, slug, title")
+      .single();
+    if (!error && data) return data as { id: string; slug: string; title: string };
+    // Slug collision under concurrency: fresh suffix, try again. Any other
+    // error is honest and immediate — never retried into a duplicate.
+    if (error?.code !== "23505") throw new Error(error?.message ?? "Draft insert failed");
+  }
+  throw new Error("Draft slug collided repeatedly — try again.");
+}
+
+const SaveImportDraftInput = z.object({
+  url: z.string().url(),
+  title: z.string().min(1).max(200),
+  description: z.string().max(5000).nullable().optional(),
+  supplierPriceCents: z.number().int().min(0).nullable().optional(),
+  currency: z.string().max(12).nullable().optional(),
+  images: z.array(z.string().url()).max(8).optional().default([]),
+  brandClaim: z.string().max(120).nullable().optional(),
+  productType: z.string().max(120).nullable().optional(),
+  gtin: z.string().max(20).nullable().optional(),
+  mpn: z.string().max(120).nullable().optional(),
+});
+
+/**
+ * Persist an already-reviewed normalized payload as an ADMIN DRAFT.
+ * The Import tab calls this after the operator reviews the preview; a
+ * connector calls `importUrlToDraft` below, which normalizes first and lands
+ * here through the same insert.
+ */
+export const saveImportDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => SaveImportDraftInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const userId = (context as any).userId as string;
+    await assertStoreStaff(userId);
+    const normalized = normalizeImportedProduct({
+      url: data.url,
+      title: data.title,
+      description: data.description ?? null,
+      images: data.images ?? [],
+      price_cents: data.supplierPriceCents ?? null,
+      currency: data.currency ?? null,
+      brand: data.brandClaim ?? null,
+      product_type: data.productType ?? null,
+      gtin: data.gtin ?? null,
+      mpn: data.mpn ?? null,
+    });
+    const draft = await insertImportDraft(userId, normalized);
+    await auditImportDraft({
+      userId,
+      action: "store.import_draft",
+      targetId: draft.id,
+      after: { slug: draft.slug, source_url: data.url },
+    });
+    return { ...draft, publishBlockers: normalized.publishBlockers };
+  });
+
+export const importUrlToDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => ImportInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const userId = (context as any).userId as string;
+    await assertStoreStaff(userId);
+    const preview = await extractProductImportPreview(data.url);
+    // AC1: fail closed with recovery paths — never a half-written product and
+    // never invented fields to fill the silence.
+    if (!preview.title && !preview.description && preview.images.length === 0) {
+      return {
+        ok: false as const,
+        message: preview.message ?? "The source could not be read. No product facts were invented.",
+        recovery: preview.recovery,
+      };
+    }
+    const normalized = normalizeImportedProduct({
+      url: data.url,
+      title: preview.title,
+      description: preview.description,
+      images: preview.images,
+      price_cents: preview.price_cents,
+      currency: preview.currency,
+      brand: preview.brand,
+      product_type: preview.product_type,
+      gtin: preview.gtin,
+      mpn: preview.mpn,
+    });
+    const draft = await insertImportDraft(userId, normalized);
+    await auditImportDraft({
+      userId,
+      action: "store.import_draft",
+      targetId: draft.id,
+      after: { slug: draft.slug, source_url: data.url, provider: normalized.provider },
+    });
+    return {
+      ok: true as const,
+      draft,
+      normalized,
+      warnings: preview.degraded && preview.message ? [preview.message] : [],
+    };
   });

@@ -100,9 +100,7 @@ export function StoreTodayStrip() {
               <h2 className="font-display text-sm font-bold uppercase tracking-[0.18em] text-muted-foreground">
                 Today
               </h2>
-              <span className="text-[11px] text-muted-foreground">
-                {today.date} · Kuala Lumpur
-              </span>
+              <span className="text-[11px] text-muted-foreground">{today.date} · Kuala Lumpur</span>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <Tile
@@ -119,7 +117,13 @@ export function StoreTodayStrip() {
               <Tile
                 label="To dispatch"
                 value={String(today.awaitingDispatch)}
-                hint={today.late > 0 ? `${today.late} past the 48h deadline` : "all within deadline"}
+                hint={
+                  today.late > 0
+                    ? `${today.late} past the 48h deadline`
+                    : today.dueSoon > 0
+                      ? `${today.dueSoon} due within 12h`
+                      : "all within deadline"
+                }
                 to="/admin/orders"
                 urgent={today.late > 0}
               />

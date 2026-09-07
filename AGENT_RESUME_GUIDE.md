@@ -1,4 +1,21 @@
-# ASTRA RECONCILIATION - 2026-09-07
+# ASTRA ROOT INTEGRATION CHECKPOINT - 2026-09-07
+
+This block supersedes older status below. No subagents were spawned.
+
+- WORK HERE: `D:\app\ilwirsports2\_codex_work\astra-final-convergence-0907`, branch `codex/astra-final-convergence-0907`. Base `19b01a058fa3e3809029f9f0e338ccca416adabf`; remote canonical branch verified at that base before this checkpoint.
+- Lane A `90fe6007c` complete diff reviewed and merged with root corrections. This is an integration checkpoint, NOT Store/Admin completion or release approval.
+- Corrections: hidden draft flags explicit; long import slugs retain random suffix; brand-only titles stay valid; mutable input cannot change import provenance; source-price label does not claim acquisition cost; uncertain save response no longer claims no write occurred.
+- Health now uses the canonical commerce quote and per-variant stock invariants. Missing signature/outcome evidence stays unknown; 2xx plus recorded error fails. Webhook deliveries are not described as a durable automation ledger. Messaging configuration alone never reports verified delivery.
+- Catalogue: reproduced private objects leaking through allowed metadata arrays; fixed SQL element validation and malformed top-level metadata. Original admin metadata preserved. Column-grant negative control already passed, so no speculative ACL change was made.
+- VERIFIED: 35 SQL behavior cases PASS (partial fixture, apply + replay); 513-migration owner-apply static scan PASS; targeted Lane A tests 44 PASS / 6 files; TypeScript PASS after regenerating ignored repo-info with Git Bash. Full unit gate is running; final result must be recorded before checkout.
+- Local dependencies reused via node_modules junction to workspace-move-recovery. `.qa/commerce-sql-runtime` junction reuses approved PGlite 0.5.8. No new dependency installed.
+- NOT DONE: migration preflight / full PostgreSQL + PostgREST / browser acceptance / HitPay sandbox replay / production apply or publish. TestSprite MCP is not exposed here; deployed CLI testing would test the old build, not this branch.
+- Lane A gaps: save retries need persisted request idempotency and recovery; preview is lost on save error; audit write is best-effort; automation helper is not a persisted outbox; no real admin UI or persistence acceptance. Do not mark its spec tasks complete based on helper tests.
+- NEXT: finish gate, commit and push HEAD to `origin/codex/commerce-kernel-convergence` (no force), verify remote SHA. Continue this same integration worktree; preserve old shared-worktree dirt.
+- NEXT LANES: B `61126d032`, C `0abbc3ae0`, D `6356f808f`, E `15441b7dd` are NOT merged/reviewed to acceptance. Review complete diffs in that order. B's pure membership/competition helpers still require persistence, money and capacity proof. Root owns consequential decisions.
+- Usage read at 16% remaining: checkpoint only; no broad new lane. No usage-reset credit redeemed.
+
+## Historical Reconciliation
 
 - New owner instruction: single root, no subagents, review/integrate Muse lanes A-E. Source attachment: `C:\Users\joo\.codex\attachments\51a80020-4288-4a2d-8e0c-87bdd2196606\pasted-text.txt`.
 - Recovered current local `66981936c`, preserving Opus SQL fix `ff70645d5`. The previous catalogue-blocker notes are historical: the current migration implements the public views. Do not reintroduce the function-level JWT SET clause.

@@ -1594,3 +1594,14 @@ the sibling writer's uncommitted WIP — left untouched.
 - Evidence: fresh requests to `/store` and `/src/styles.css` both returned HTTP 200 with no missing
   environment, Lightning CSS, unexpected-token, or `[object Response]` error in either response.
 - NOT DONE: no publish or production-domain claim; this recovery applies to the current preview.
+
+## 2026-09-07 Lane A — Admin Store operating console (muse/overnight-0907-lane-a)
+
+- Worktree `D:\app\ilwirsports2\_codex_work\muse-lane-a`, base `ff70645d5`, no push (local commits only).
+- Store shell regrouped to TODAY | CATALOG | ORDERS | GROWTH | AUTOMATE | HEALTH (`admin.store.tsx`); root still opens on the TODAY strip, now with a due-soon hint (`store-today.ts` + `dueSoon`, same SLA helper).
+- New routes (in `src/routeTree.gen.ts` via the repo's own generator + restored Register block): `/admin/store/import` (URL → normalize → ADMIN DRAFT, desktop/375px preview, publish blockers, never auto-publishes), `/admin/store/health` (10 checks incl. pricing-quote canary, HitPay presence-only sandbox), `/admin/store/automation` (webhook jobs queued/running/succeeded/failed/retrying).
+- New pure libs: `product-import-normalize.ts` (single URL→draft path; supplier price stays cost, retail never set by scrape, trademarks stripped to provenance, currency allow-listed) and `automation-jobs.ts` (write-first/side-effects-second rule as code: `runSideEffect` never throws). Server: `saveImportDraft` + `importUrlToDraft` (staff-gated, audited `store.import_draft`) in `product-import.functions.ts`; `getStoreHealth` + `getAutomationJobs` in `store-admin.functions.ts`. Orders list gains failed/abandoned tabs + waiting reasons.
+- DID NOT TOUCH: commerce kernel (quote/finalize/webhook money logic), owner-apply migrations, HitPay mode/keys (sandbox only, no credentials exist).
+- EVIDENCE: full unit suite `bunx vitest run --project unit` 655 files / 5876 passed / 0 failed / 180 skipped; `./node_modules/.bin/tsc --noEmit --pretty false` 0 errors; `node scripts/verify-owner-apply-sql.mjs` PASS; `all-routes-mounted` 3/3. Commits `9c0c8f3e9`, `90485fd8d`, `f0be2ff6a`, `754847d16`, `6b931e9a2` on `muse/overnight-0907-lane-a`.
+- NOT DONE: no browser walk of the three new routes (no local dev server possible without service keys); no sandbox import run against a live URL; email/push checks are presence-only (no test send ever); polish/AI-copy and variant entry stay in the Products editor (import links there); 25-route sweep/009 merge untouched.
+- NEXT (root integration): merge lane branch; files other lanes may also touch — `src/routes/admin.store.tsx`, `src/routes/admin.orders.tsx`, `src/lib/store-admin.functions.ts`, `src/lib/product-import.functions.ts`, `src/routeTree.gen.ts` (regen-clean, +63/-0 vs base after Register restore).
