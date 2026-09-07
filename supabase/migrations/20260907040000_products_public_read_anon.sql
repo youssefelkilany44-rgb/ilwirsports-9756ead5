@@ -219,5 +219,16 @@ revoke insert, update, delete, truncate on public.store_public_product_packages 
 
 grant execute on function public.store_public_product_metadata(jsonb, text) to anon, authenticated, service_role;
 
+-- ---------------------------------------------------------------------------
+-- 5) VERIFY. The first two must be true, the last three FALSE. Read this row
+--    before leaving the SQL Editor: it is the whole point of the migration.
+-- ---------------------------------------------------------------------------
+select
+  has_table_privilege('anon', 'public.store_public_products', 'SELECT')         as anon_reads_catalogue,
+  has_table_privilege('anon', 'public.store_public_product_variants', 'SELECT') as anon_reads_prices,
+  has_table_privilege('anon', 'public.products', 'SELECT')                      as anon_reads_private_table,
+  has_table_privilege('authenticated', 'public.products', 'SELECT')             as customer_reads_private_table,
+  has_table_privilege('anon', 'public.store_public_products', 'INSERT')         as anon_can_write_catalogue;
+
 notify pgrst, 'reload schema';
 commit;

@@ -136,16 +136,27 @@ END $$;
 REVOKE ALL ON FUNCTION public.reserve_order_stock(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.reserve_order_stock(uuid) TO authenticated, service_role;
 
--- pg_cron connects as postgres without a request JWT. Limit the service claim
--- to this existing, ACL-protected maintenance function; PostgreSQL restores it
--- on function exit (including exceptions). Do not relax the order quote guard.
+-- pg_cron connects as postgres without a request JWT, so auth.role() is NULL and
+-- guard_commerce_quote would reject the sweep of any quoted order. The claim is
+-- raised INSIDE the body, transaction-locally, and restored on both paths.
+--
+-- It is deliberately not a function-level `SET "request.jwt.claim.role"` clause:
+-- that form is evaluated as DDL at CREATE time and the Supabase SQL Editor role
+-- is refused it with 42501 (permission denied to set parameter), which aborts
+-- this entire migration. set_config() at run time is the same privilege every
+-- PostgREST request already exercises. Do not relax the order quote guard.
 CREATE OR REPLACE FUNCTION public.release_expired_reservations()
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public
-SET "request.jwt.claim.role" = 'service_role' AS $$
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
+DECLARE _caller_role text := COALESCE(current_setting('request.jwt.claim.role', true), '');
 BEGIN
+  PERFORM set_config('request.jwt.claim.role', 'service_role', true);
   UPDATE public.orders SET status='abandoned'
   WHERE status='pending' AND reservation_expires_at IS NOT NULL
     AND reservation_expires_at < now();
+  PERFORM set_config('request.jwt.claim.role', _caller_role, true);
+EXCEPTION WHEN OTHERS THEN
+  PERFORM set_config('request.jwt.claim.role', _caller_role, true);
+  RAISE;
 END $$;
 REVOKE ALL ON FUNCTION public.release_expired_reservations() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.release_expired_reservations() TO service_role;
