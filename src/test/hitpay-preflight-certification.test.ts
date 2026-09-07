@@ -29,6 +29,15 @@ const ORDER_KERNEL = "src/lib/commerce-order.server.ts";
 const QUOTE_KERNEL = "src/lib/commerce-quote.server.ts";
 const QUOTE_SQL = "20260906110000_commerce_quote_snapshot.sql";
 
+/** Source with comments removed, for assertions about what the code does. */
+function withoutComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("//"))
+    .join("\n");
+}
+
 describe("CERT-1 · webhook HMAC security", () => {
   const wh = src(WEBHOOK);
 
@@ -37,7 +46,11 @@ describe("CERT-1 · webhook HMAC security", () => {
     expect(wh).toContain("timingSafeEqual");
     // The verify call must precede the idempotency gate CALL (import at top
     // of file also matches the name, so anchor on the awaited call site).
-    const verifyIdx = wh.indexOf("const valid = verifyHmac(payload, salt)");
+    // The handler tries each configured salt in turn (mode's first), so the
+    // single-salt call site this used to anchor on is now inside a loop. The
+    // invariant is unchanged and still checked: verification resolves BEFORE
+    // the dedupe gate and before any write.
+    const verifyIdx = wh.indexOf("const bodyOk = verifyHmac(payload, candidate.value)");
     const dedupeIdx = wh.indexOf("await recordHitpayWebhookEvent");
     expect(verifyIdx).toBeGreaterThan(-1);
     expect(verifyIdx).toBeLessThan(dedupeIdx);
@@ -60,8 +73,12 @@ describe("CERT-1 · webhook HMAC security", () => {
     expect(invalidBlock).not.toContain('"orders"');
   });
 
-  it("missing HITPAY_SALT → fail-closed 500, never process unsigned traffic", () => {
-    expect(wh).toMatch(/if \(!salt\)[\s\S]{0,200}status: 500/);
+  it("no configured salt → fail-closed 500, never process unsigned traffic", () => {
+    expect(wh).toMatch(/if \(salts\.length === 0\)[\s\S]{0,400}status: 500/);
+    // ...and the handler no longer reads one specific variable, which is what
+    // made a sandbox->live cutover break fulfilment silently. Statements only:
+    // the handler's comment names that variable while explaining the bug.
+    expect(withoutComments(wh)).not.toContain("process.env.HITPAY_SALT");
   });
 });
 

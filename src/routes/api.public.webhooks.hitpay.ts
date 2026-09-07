@@ -5,7 +5,7 @@ import {
   recordHitpayWebhookEvent,
   releaseHitpayWebhookEvent,
 } from "@/lib/hitpay-idempotency.server";
-import { resolveHitpayMode } from "@/lib/hitpay-mode";
+import { resolveHitpayMode, resolveWebhookSalts } from "@/lib/hitpay-mode";
 import { parseEntryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 
 // HitPay HMAC: SHA256 over key=value sorted alphabetically (excluding hmac field), key = salt
@@ -114,9 +114,31 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const salt = process.env.HITPAY_SALT;
-        if (!salt) {
-          await logEvent({ http_status: 500, payload: null, error: "HITPAY_SALT missing" });
+        // The salt must be resolved the SAME way checkout resolves its
+        // credentials, or the sandbox->live cutover silently breaks fulfilment.
+        //
+        // resolveHitpayCredentials already prefers HITPAY_LIVE_SALT /
+        // HITPAY_SANDBOX_SALT over the shared HITPAY_SALT. This handler read
+        // process.env.HITPAY_SALT directly. So the moment the owner adds
+        // mode-specific variables and flips to live, one of two things happens:
+        // HITPAY_SALT is still the sandbox value and every live signature fails
+        // verification, or HITPAY_SALT is gone and every webhook returns 500
+        // "Not configured". Either way HitPay reports delivered, the money is
+        // taken, and every order sits at pending — the outage this app has
+        // already lived through once.
+        //
+        // Both candidates are tried because a webhook for an order created
+        // before the cutover can arrive after it. A signature valid under
+        // either of the merchant's own salts is authentic; it does not decide
+        // anything about the order, whose payment_mode is enforced separately
+        // and cannot be switched (see finalize/attempt guards).
+        const salts = resolveWebhookSalts();
+        if (salts.length === 0) {
+          await logEvent({
+            http_status: 500,
+            payload: null,
+            error: "no HitPay salt configured (HITPAY_SALT / HITPAY_SANDBOX_SALT / HITPAY_LIVE_SALT)",
+          });
           return new Response("Not configured", { status: 500 });
         }
 
@@ -167,8 +189,22 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // Path A: Form / JSON delivery with payload.hmac (sorted key concat HMAC)
         // Path B: JSON delivery with signature header (raw body HMAC)
         const isHeaderDelivery = Boolean(headerSig && ct.includes("application/json"));
-        const validHeader = isHeaderDelivery ? verifyHeaderHmac(rawBody, headerSig, salt) : false;
-        const valid = verifyHmac(payload, salt);
+        let validHeader = false;
+        let valid = false;
+        let verifiedWith: string | null = null;
+        for (const candidate of salts) {
+          const headerOk = isHeaderDelivery
+            ? verifyHeaderHmac(rawBody, headerSig, candidate.value)
+            : false;
+          const bodyOk = verifyHmac(payload, candidate.value);
+          if (headerOk || bodyOk) {
+            validHeader = headerOk;
+            valid = bodyOk;
+            // The NAME of the variable, never the value.
+            verifiedWith = candidate.name;
+            break;
+          }
+        }
         const signatureVerified = valid || validHeader;
         const orderId = payload.reference_number || payload.reference || null;
         const eventType = (
@@ -181,6 +217,23 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         const providerRef = payload.payment_request_id || payload.payment_id || payload.id || null;
         const recurringBillingId = payload.recurring_billing_id || payload.subscription_id || null;
 
+        // A delivery signed with a salt that is not the current mode's first
+        // choice is authentic but notable: during a cutover it means a webhook
+        // for an order created in the other mode has just landed. Record the
+        // variable NAME so the owner can see it in webhook_events; the value
+        // never leaves this process.
+        if (signatureVerified && verifiedWith && verifiedWith !== salts[0].name) {
+          await logEvent({
+            event_type: eventType,
+            order_id: orderId,
+            payment_id: providerRef,
+            signature_valid: true,
+            http_status: 200,
+            payload: null,
+            error: `signature_verified_with_secondary_salt:${verifiedWith}`,
+          });
+        }
+
         if (!signatureVerified) {
           await logEvent({
             event_type: eventType,
@@ -188,7 +241,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             signature_valid: false,
             http_status: 401,
             payload,
-            error: "Invalid signature",
+            error: `Invalid signature (tried ${salts.length} salt${salts.length === 1 ? "" : "s"})`,
           });
           await logAudit({
             payment_id: providerRef,
