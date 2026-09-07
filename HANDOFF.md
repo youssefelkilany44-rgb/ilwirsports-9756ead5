@@ -67,6 +67,13 @@ NOT PROVEN: prod migration applies/rollback/concurrency; fresh sandbox purchase+
 
 EXACT NEXT ACTION: owner applies migration #4 (anon products) → any agent re-runs e2e/overnight-store-probe2 (expect rm_prices>0, pdp_links>0) → then PDP/browser price-parity check → Publish → TestSprite guest suite.
 
+## GRAPHIFY MCP — self-updating repo graph (added 2026-09-07, commits ee2cc4ed1/8fd44a27d)
+
+- MCP server `tools/ilwir-graph/server.mjs` registered in `C:\Users\joo\.config\opencode\opencode.jsonc` as `ilwir-graph` (backup: `opencode.jsonc.pre-graph-bak`). Restart opencode to pick it up. Tools: `graph_stats / graph_search / graph_neighbors / graph_hubs / graph_path / graph_rebuild` — all return ≤25-node slices, never the whole graph.
+- Full-repo graph: **3438 nodes / 6473 edges** (`graphify-out-full/graph.json`, git-ignored, lazy-built by the server on first use).
+- Self-update: `.git/hooks/post-commit` (installed via `node tools/ilwir-graph/install-hook.mjs`) runs incremental rebuild in background after every commit — verified firing (`reparsed:0/1` in `.git/ilwir-graph-hook.log`). No per-session /graphify calls needed.
+- Token logic (honest): one `graph_neighbors` call (~1.7KB reply) replaces multi-grep exploration for "which files touch X". No measured multiplier is claimed.
+
 ---
 
 # ILWIR SPORTS Web App Handoff (history below)
