@@ -1,4 +1,80 @@
-# Migration apply order — VERIFIED against production
+# COMMERCE APPLY ORDER — probed 2026-09-07
+
+**Probed** from the workspace with the **anon publishable key only**. No write, no
+service-role key, no `psql`. PostgREST answers schema questions before RLS, so the
+anon key can prove an object exists even when it cannot read a single row.
+
+| Probe result | Meaning |
+|---|---|
+| `42703` | column does not exist |
+| `PGRST205` | table or view does not exist |
+| `200` with rows | object exists and is readable |
+| `200` with `[]` | object exists, grant present, **RLS returned nothing** |
+
+## What is live right now
+
+| Migration | Probe | Verdict |
+|---|---|---|
+| `20260906060000_public_read_league_seasons.sql` | `league_seasons` → 4 rows | **APPLIED** — do not re-run |
+| `20260906110000_commerce_quote_snapshot.sql` | `orders.commerce_quote` → `42703` | NOT applied |
+| `20260906111000_store_payment_attempts.sql` | `store_payment_attempts` → `PGRST205` | NOT applied |
+| `20260906112000_commerce_inventory_scope.sql` | `store_volume_tiers.product_id` is **NULL** | NOT applied |
+| `20260907040000_products_public_read_anon.sql` | `store_public_products` → `PGRST205` | NOT applied |
+| `20260907050000_public_read_sports_clubs_sponsors.sql` | `sports` → `200 []` | NOT applied |
+| `20260906050000_retire_barakah_commercial_offer.sql` | `store_gwp_offers` → `200 []` | **UNDETERMINED** — anon has no policy on that table, so the empty body proves nothing either way. Safe to run: it is idempotent and drops nothing. |
+
+## Why the order matters
+
+`store_volume_tiers` currently holds one active row with `product_id = NULL`.
+`resolveCommerceQuote` rejects that outright — `QUOTE_UNSCOPED_PRODUCT_RULE` — because
+an unscoped percentage campaign would discount every product in the catalogue,
+including future ones. **Until `20260906112000` runs, every quote fails.** That is by
+design: it fails closed rather than charging the wrong amount.
+
+`20260907040000` revokes anon and ordinary-authenticated SELECT on `products`,
+`product_variants`, `product_images` and `product_packages`, and publishes the
+`store_public_products` views instead. The application code that reads those views
+ships in the same branch. **Applying this migration without deploying that code
+leaves the storefront exactly as broken as it is now** (it already reads zero rows);
+**deploying that code without this migration breaks it the same way.** They are one
+change in two places — do both, in either order, but do not stop between them for
+long.
+
+## Run in this order
+
+Read the output of each step before starting the next. Sections marked READ-ONLY
+print the before-picture; keep that output.
+
+1. **`20260906110000_commerce_quote_snapshot.sql`** — adds `orders.commerce_quote`,
+   the immutable priced snapshot, plus `finalize_commerce_quote`.
+2. **`20260906111000_store_payment_attempts.sql`** — the payment attempt ledger.
+3. **`20260906112000_commerce_inventory_scope.sql`** — scopes the volume tier to the
+   physical product and adds the inventory guards. *After this, quotes stop failing.*
+4. **`20260907040000_products_public_read_anon.sql`** — the public catalogue
+   boundary. Section 1 is a plain `SELECT`; run the file whole and read the final
+   VERIFY row. Expect `anon_can_read = true`, every write column `false`.
+5. **`20260907050000_public_read_sports_clubs_sponsors.sql`** — restores the public
+   `sports`, `clubs` and `sponsors` reads. The VERIFY row must come back
+   `anon_reads_club_name = true` and `anon_reads_suspension_reason = FALSE`.
+6. **`20260906050000_retire_barakah_commercial_offer.sql`** — optional, idempotent.
+
+Then **Publish**, and re-run the two probes:
+
+```bash
+node scripts/verify-commerce-migrations.mjs --release-precheck   # expect 33 PASS
+node scripts/adsense-content-audit.mjs                           # expect venues + products to leave the thin column
+curl -s https://ilwirsports.app/version.json                     # expect the branch head, not bd2b35f2d
+```
+
+## What is NOT proven by any of this
+
+Local SQL is a fixture, not production. No checkout has been run, no HitPay sandbox
+payment has been made, and no browser has walked the storefront. Applying these
+migrations makes the store *possible*; it does not make it *proven*.
+
+---
+
+# Earlier apply order (2026-09-01) — VERIFIED against production
 
 **Probed**: 2026-09-01, read-only, from the workspace using the anon
 (publishable) key only. No write, no service-role key, no `psql`.
