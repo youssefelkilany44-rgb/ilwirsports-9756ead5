@@ -4,4 +4,4 @@ group: `kernel`
 path: `src/lib/commerce-payment.server.ts`
 
 ## Linked from
-- [[commerce-order_server_ts]] (feeds)
+- [[src__lib__commerce-order_server_ts]] (feeds)

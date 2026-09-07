@@ -4,4 +4,4 @@ group: `test`
 path: `src/test/store-public-products-anon.test.ts`
 
 ## Links out
-- locks → [[20260907040000_products_public_read_anon_sql]]
+- locks → [[supabase__migrations__20260907040000_products_public_read_anon_sql]]

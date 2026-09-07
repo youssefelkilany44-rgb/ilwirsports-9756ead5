@@ -4,4 +4,4 @@ group: `test`
 path: `src/test/commerce-quote.test.ts`
 
 ## Links out
-- locks → [[commerce-quote_ts]]
+- locks → [[src__lib__commerce-quote_ts]]
