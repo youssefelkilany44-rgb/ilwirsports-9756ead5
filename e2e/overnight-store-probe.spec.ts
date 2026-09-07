@@ -16,8 +16,9 @@ test.describe("overnight store probe", () => {
     await page.screenshot({ path: "test-results/overnight-store.png", fullPage: false });
     console.log("STORE_BODY_HEAD:\n" + body);
     console.log("CONSOLE_ERRORS:" + JSON.stringify(errors.slice(0, 10)));
-    // Fail only on total blank/crash, record state otherwise
-    expect(body.length).toBeGreaterThan(50);
+    await expect(page.locator('a[href^="/product/"]').first()).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText(/RM\s?\d/i).first()).toBeVisible();
+    expect(errors, "Catalogue console/runtime errors").toEqual([]);
   });
 
   test("/cart and /checkout/guest render without crash", async ({ page }) => {

@@ -31,7 +31,11 @@ test.describe("overnight store probe 2", () => {
       console.log("PDP_HEAD: " + pdp.replace(/\n/g, " | ").slice(0, 500));
       await page.screenshot({ path: "test-results/overnight-pdp.png" });
     }
-    expect(rmCount + links).toBeGreaterThan(0);
+    expect(links, "A price elsewhere on the page cannot substitute for a real product link").toBeGreaterThan(0);
+    expect(rmCount, "Catalogue must render a MYR price").toBeGreaterThan(0);
+    await expect(page).toHaveURL(/\/product\/[^/?#]+/);
+    await expect(page.getByText(/RM\s?\d/i).first()).toBeVisible();
+    expect(errors, "Store/PDP console and runtime errors").toEqual([]);
   });
 
   test("375px mobile: store + cart without horizontal overflow", async ({ browser }) => {
@@ -43,6 +47,7 @@ test.describe("overnight store probe 2", () => {
       await page.waitForTimeout(8000);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       console.log(`${route} overflow_px=${overflow}`);
+      expect(overflow, `${route} horizontal overflow at 375px`).toBeLessThanOrEqual(1);
       await page.screenshot({ path: `test-results/overnight-375${route.replace(/\//g, "-")}.png` });
     }
     await ctx.close();

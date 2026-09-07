@@ -1,4 +1,13 @@
-# CHECKPOINT — 2026-09-07, closing. Read this before the block below it.
+# ASTRA RECONCILIATION - 2026-09-07
+
+- New owner instruction: single root, no subagents, review/integrate Muse lanes A-E. Source attachment: `C:\Users\joo\.codex\attachments\51a80020-4288-4a2d-8e0c-87bdd2196606\pasted-text.txt`.
+- Recovered current local `66981936c`, preserving Opus SQL fix `ff70645d5`. The previous catalogue-blocker notes are historical: the current migration implements the public views. Do not reintroduce the function-level JWT SET clause.
+- Freshly executed: release-precheck 33 SQL cases PASS; owner-apply static gate 513 migrations / zero offences PASS. Neither is full production/PostgREST proof.
+- Strengthened the three Muse probes to assert catalogue links, prices, PDP navigation, API/runtime errors and 375px overflow. Local browser attempt on :4186 hit the 65-second global deadline (one test did not run); no new browser acceptance claim.
+- Five-hour usage reset externally and was read at 93% remaining; no credit redeemed. Continue in a clean root integration worktree, preserve unrelated dirty files, and inspect complete lane diffs before merging.
+- NEXT: verify remote; checkpoint these probe changes; create clean `codex/astra-final-convergence-0907` integration worktree; review A, B, C, D, then E if coherent. Follow `supabase/migrations/APPLY-ORDER-VERIFIED.md` for any later cutover; do not infer approval/readiness from fixture PASS.
+
+# Prior Opus Checkpoint - 2026-09-07
 
 The block underneath is still accurate about **what** was built. This one
 supersedes it on **SHAs, on why the owner-apply failed, and on what is left**.
