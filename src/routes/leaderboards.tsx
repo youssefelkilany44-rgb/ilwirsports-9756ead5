@@ -24,15 +24,16 @@ import { PlayerChip } from "@/components/identity/PlayerChip";
 import { XpGuidanceCard } from "@/components/common/XpGuidanceCard";
 import { LiveBadge } from "@/components/leaderboards/LiveBadge";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
+import { useI18n } from "@/lib/i18n";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { pickIlwirQuote } from "@/lib/ilwir-quotes";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
-const BOARD_GUIDE: Record<string, { title: string; body: string }> = {
+export const BOARD_GUIDE: Record<string, { title: string; body: string }> = {
   xp: {
     title: "How to climb XP",
-    body: "Every action adds XP — join, attend, host, win awards, pray, keep your streak. Compare this week's, this month's, or all-time XP with the period and scope filters below. Hosting and check-ins move it fastest.",
+    body: "Every action adds XP — join, attend, host, win awards, pray, keep your streak. Hosting and check-ins move it fastest.",
   },
   sessions_hosted: {
     title: "How to climb Hosted",
@@ -68,9 +69,26 @@ const BOARD_GUIDE: Record<string, { title: string; body: string }> = {
   },
   club: {
     title: "How to climb Club",
-    body: "Your CLUB's total points. Shown per-club, all-time (that's why period & scope are hidden). Recruit, host, attend together — climb together.",
+    body: "Your CLUB's total points. Recruit, host, attend together — climb together.",
   },
 };
+
+/**
+ * S-Z05: single source for period/scope control visibility AND the sentence
+ * describing it. `BoardGuide` copy and the render condition below read the
+ * same function, so the two can never disagree again (the S-X16 class: copy
+ * claiming TOTAL XP beside a Week / Month / All-time control).
+ */
+export function showsPeriodScopeControls(board: BoardType): boolean {
+  return board !== "streak" && board !== "club";
+}
+
+export function periodScopeNote(board: BoardType): string {
+  if (board === "club")
+    return "Shown per-club, all-time — the period and scope filters stay hidden.";
+  if (board === "streak") return "Streaks are all-time by nature — no period filter here.";
+  return "Use the period and scope filters below to compare Week, Month, or All-time.";
+}
 
 function BoardGuide({ board }: { board: BoardType }) {
   const g = BOARD_GUIDE[board];
@@ -83,7 +101,9 @@ function BoardGuide({ board }: { board: BoardType }) {
       <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-glow">
         <DiamondIcon className="h-3 w-3" /> {g.title}
       </p>
-      <p className="mt-1 text-[12px] leading-snug text-pearl">{g.body}</p>
+      <p className="mt-1 text-[12px] leading-snug text-pearl">
+        {g.body} {periodScopeNote(board)}
+      </p>
       <p className="mt-1.5 text-[10.5px] leading-snug text-mist">
         Only PUBLIC profiles appear on these boards — make your profile public in Settings to rank.
       </p>
@@ -358,6 +378,7 @@ function loadLbPrefs(): Partial<LbPrefs> {
 
 function LeaderboardsPage() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const initial = loadLbPrefs();
   const [board, setBoard] = useState<BoardType>(initial.board ?? "xp");
   const [period, setPeriod] = useState<Period>(initial.period ?? "weekly");
@@ -505,7 +526,7 @@ function LeaderboardsPage() {
                   if (b.id === "streak" || b.id === "club") setPeriod("all_time");
                 }}
                 className={cn(
-                  "flex-shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium",
+                  "flex-shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium min-h-[44px]",
                   active
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-border bg-card text-muted-foreground hover:text-foreground",
@@ -523,7 +544,7 @@ function LeaderboardsPage() {
           <button
             onClick={() => setFriendsView(false)}
             className={cn(
-              "rounded-full px-3 py-1 text-xs font-medium",
+              "rounded-full px-3 py-1 text-xs font-medium min-h-[44px] inline-flex items-center",
               !friendsView
                 ? "bg-primary text-primary-foreground"
                 : "bg-card border border-border text-muted-foreground",
@@ -534,7 +555,7 @@ function LeaderboardsPage() {
           <button
             onClick={() => setFriendsView(true)}
             className={cn(
-              "rounded-full px-3 py-1 text-xs font-medium",
+              "rounded-full px-3 py-1 text-xs font-medium min-h-[44px] inline-flex items-center",
               friendsView
                 ? "bg-primary text-primary-foreground"
                 : "bg-card border border-border text-muted-foreground",
@@ -545,15 +566,15 @@ function LeaderboardsPage() {
         </div>
 
         {/* Period + scope (hidden when friends/streak/club) */}
-        {board !== "streak" && board !== "club" && (
+        {showsPeriodScopeControls(board) && (
           <div className="space-y-2">
             <div className="flex gap-2">
               {PERIODS.map((p) => (
                 <button
                   key={p.id}
                   onClick={() => setPeriod(p.id)}
-                  className={cn(
-                    "flex-1 rounded-full px-3 py-1.5 text-xs font-medium",
+                className={cn(
+                  "flex-1 rounded-full px-3 py-1.5 text-xs font-medium min-h-[44px] inline-flex items-center justify-center",
                     period === p.id
                       ? "bg-primary text-primary-foreground"
                       : "bg-card border border-border text-muted-foreground",
@@ -565,6 +586,7 @@ function LeaderboardsPage() {
             </div>
             <div className="flex gap-2">
               <select
+                aria-label={t("leaderboards.scopeFilter")}
                 value={
                   scopeType === "city"
                     ? `city:${scopeValue}`
@@ -585,7 +607,7 @@ function LeaderboardsPage() {
                     setScopeValue(v.slice(6));
                   }
                 }}
-                className="flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+                className="flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm min-h-[44px]"
               >
                 <option value="global">Global</option>
                 {opts?.cities && opts.cities.length > 0 && (
