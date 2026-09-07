@@ -100,9 +100,7 @@ export function StoreTodayStrip() {
               <h2 className="font-display text-sm font-bold uppercase tracking-[0.18em] text-muted-foreground">
                 Today
               </h2>
-              <span className="text-[11px] text-muted-foreground">
-                {today.date} · Kuala Lumpur
-              </span>
+              <span className="text-[11px] text-muted-foreground">{today.date} · Kuala Lumpur</span>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <Tile

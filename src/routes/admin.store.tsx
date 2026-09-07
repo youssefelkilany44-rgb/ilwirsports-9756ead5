@@ -15,7 +15,31 @@ import {
   publishScheduledNow,
 } from "@/lib/store-admin.functions";
 import { getStoreInventorySummary } from "@/lib/store-inventory-summary.functions";
-import { ShoppingBag, LayoutGrid, Home, History, Eye, Rocket, Undo2, CircleDot, X, ScrollText, LineChart, CalendarClock, Zap, Settings, Brain, Package, Download, Receipt, Bot, Activity, Heart, ClipboardList, FileText } from "lucide-react";
+import {
+  ShoppingBag,
+  LayoutGrid,
+  Home,
+  History,
+  Eye,
+  Rocket,
+  Undo2,
+  CircleDot,
+  X,
+  ScrollText,
+  LineChart,
+  CalendarClock,
+  Zap,
+  Settings,
+  Brain,
+  Package,
+  Download,
+  Receipt,
+  Bot,
+  Activity,
+  Heart,
+  ClipboardList,
+  FileText,
+} from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
@@ -649,17 +673,17 @@ function StoreOverview() {
       <InventoryMatrix />
       <div className="grid gap-4 p-6 md:grid-cols-2 md:p-10">
         {TABS.map((t) => (
-        <Link
-          key={t.to}
-          to={t.to as any}
-          className="group relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-black/60 to-emerald-950/30 p-6 transition hover:border-emerald-400/40 hover:shadow-[0_0_40px_rgba(52,211,153,0.15)]"
-        >
-          <t.icon className="h-7 w-7 text-emerald-300" />
-          <h3 className="mt-4 font-display text-xl font-bold text-foreground">{t.label}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Open the {t.label.toLowerCase()} workspace
-          </p>
-        </Link>
+          <Link
+            key={t.to}
+            to={t.to as any}
+            className="group relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-black/60 to-emerald-950/30 p-6 transition hover:border-emerald-400/40 hover:shadow-[0_0_40px_rgba(52,211,153,0.15)]"
+          >
+            <t.icon className="h-7 w-7 text-emerald-300" />
+            <h3 className="mt-4 font-display text-xl font-bold text-foreground">{t.label}</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Open the {t.label.toLowerCase()} workspace
+            </p>
+          </Link>
         ))}
       </div>
     </>

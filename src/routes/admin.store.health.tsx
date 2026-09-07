@@ -59,7 +59,7 @@ function HealthPage() {
           type="button"
           onClick={() => refetch()}
           disabled={isFetching}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[11.5px] font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-50"
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[11.5px] font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} aria-hidden />
           Re-check
@@ -79,10 +79,14 @@ function HealthPage() {
         >
           {data && (
             <>
-              <p className="rounded-2xl border border-border bg-card/60 p-4 text-[13px] leading-relaxed text-foreground" data-testid="store-health-summary">
+              <p
+                className="rounded-2xl border border-border bg-card/60 p-4 text-[13px] leading-relaxed text-foreground"
+                data-testid="store-health-summary"
+              >
                 {data.summary}{" "}
                 <span className="text-muted-foreground">
-                  Checked {new Date(dataUpdatedAt || data.checkedAt).toLocaleString()} · Kuala Lumpur.
+                  Checked {new Date(dataUpdatedAt || data.checkedAt).toLocaleString()} · Kuala
+                  Lumpur.
                 </span>
               </p>
               <ul className="mt-3 space-y-2">
@@ -101,9 +105,13 @@ function HealthPage() {
                       <h2 className="text-sm font-semibold text-foreground">{check.name}</h2>
                       <StateMark state={check.state} />
                     </div>
-                    <p className="mt-1 text-[13px] leading-relaxed text-foreground/80">{check.actual}</p>
+                    <p className="mt-1 text-[13px] leading-relaxed text-foreground/80">
+                      {check.actual}
+                    </p>
                     {check.state !== "pass" && (
-                      <p className="mt-1 text-[12px] text-muted-foreground">Good looks like: {check.expected}</p>
+                      <p className="mt-1 text-[12px] text-muted-foreground">
+                        Good looks like: {check.expected}
+                      </p>
                     )}
                     <Link
                       to={check.link as any}

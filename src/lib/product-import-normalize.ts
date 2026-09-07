@@ -26,17 +26,9 @@
  */
 import { slugify } from "@/lib/slug";
 import { cleanImportedProductTitle } from "@/lib/store-product-copy";
-import {
-  ALLOWED_STORE_CURRENCIES,
-  type AllowedStoreCurrency,
-} from "@/lib/store-product-schema";
+import { ALLOWED_STORE_CURRENCIES, type AllowedStoreCurrency } from "@/lib/store-product-schema";
 
-export type ImportProvider =
-  | "aliexpress"
-  | "shopee"
-  | "amazon"
-  | "tiktok"
-  | "generic";
+export type ImportProvider = "aliexpress" | "shopee" | "amazon" | "tiktok" | "generic";
 
 /** Source detection from the URL alone. Never throws — garbage in, "generic" out. */
 export function detectImportProvider(urlStr: string): ImportProvider {
@@ -154,39 +146,28 @@ export function normalizeImportedProduct(
   }
 
   const currencyUpper = (raw.currency ?? "").trim().toUpperCase();
-  const currencyAllowed = (
-    ALLOWED_STORE_CURRENCIES as readonly string[]
-  ).includes(currencyUpper);
+  const currencyAllowed = (ALLOWED_STORE_CURRENCIES as readonly string[]).includes(currencyUpper);
   const currency: AllowedStoreCurrency = currencyAllowed
     ? (currencyUpper as AllowedStoreCurrency)
     : "MYR";
 
   const supplierPriceCents =
-    typeof raw.price_cents === "number" &&
-    Number.isInteger(raw.price_cents) &&
-    raw.price_cents > 0
+    typeof raw.price_cents === "number" && Number.isInteger(raw.price_cents) && raw.price_cents > 0
       ? raw.price_cents
       : null;
 
   const gtin =
-    typeof raw.gtin === "string" && /^\d{8,14}$/.test(raw.gtin.trim())
-      ? raw.gtin.trim()
-      : null;
-  const mpn =
-    typeof raw.mpn === "string" && raw.mpn.trim() ? raw.mpn.trim().slice(0, 120) : null;
+    typeof raw.gtin === "string" && /^\d{8,14}$/.test(raw.gtin.trim()) ? raw.gtin.trim() : null;
+  const mpn = typeof raw.mpn === "string" && raw.mpn.trim() ? raw.mpn.trim().slice(0, 120) : null;
   const identifiersNeedReview = Boolean(raw.gtin || raw.mpn);
 
   const brandClaim =
-    typeof raw.brand === "string" && raw.brand.trim()
-      ? raw.brand.trim().slice(0, 120)
-      : null;
+    typeof raw.brand === "string" && raw.brand.trim() ? raw.brand.trim().slice(0, 120) : null;
 
   const images = Array.isArray(raw.images)
     ? Array.from(
         new Set(
-          raw.images.filter(
-            (u): u is string => typeof u === "string" && /^https?:\/\//.test(u),
-          ),
+          raw.images.filter((u): u is string => typeof u === "string" && /^https?:\/\//.test(u)),
         ),
       ).slice(0, 8)
     : [];
@@ -208,7 +189,9 @@ export function normalizeImportedProduct(
       "Confirm image rights for every staged photo — imported images are never cleared at import.",
     );
   }
-  publishBlockers.push("Add at least one variant with verified stock — imports never invent stock.");
+  publishBlockers.push(
+    "Add at least one variant with verified stock — imports never invent stock.",
+  );
   if (!description || description.length < 40) {
     publishBlockers.push("Write a product description of at least 40 characters.");
   }
@@ -276,12 +259,13 @@ export type ImportDraftRow = {
  * The caller supplies the uniqueness suffix (server: random hex); purity
  * stays intact and tests stay deterministic.
  */
-export function buildImportDraftRow(
-  normalized: NormalizedImport,
-  suffix: string,
-): ImportDraftRow {
+export function buildImportDraftRow(normalized: NormalizedImport, suffix: string): ImportDraftRow {
   const base = slugify(normalized.title) || "imported-draft";
-  const cleanSuffix = suffix.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) || "draft";
+  const cleanSuffix =
+    suffix
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "")
+      .slice(0, 8) || "draft";
   const slug = `${base}-import-${cleanSuffix}`.slice(0, 120);
   return {
     slug,

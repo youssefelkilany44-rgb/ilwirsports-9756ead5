@@ -36,7 +36,7 @@ function AutomationPage() {
     queryFn: () => fetchJobs(),
     staleTime: 30_000,
   });
-  const jobs = ((data?.jobs ?? []) as AutomationJob[]);
+  const jobs = (data?.jobs ?? []) as AutomationJob[];
   const summary = data?.summary;
 
   return (
@@ -48,8 +48,8 @@ function AutomationPage() {
             <h1 className="font-display text-3xl font-bold text-foreground">Automation</h1>
           </div>
           <p className="mt-1 max-w-[62ch] text-[13px] text-muted-foreground">
-            The database write commits first; everything after it is a job with a visible state.
-            A failed job here never un-writes its order or product — it waits for a human, listed
+            The database write commits first; everything after it is a job with a visible state. A
+            failed job here never un-writes its order or product — it waits for a human, listed
             below, instead of failing silently.
           </p>
         </div>
@@ -57,7 +57,7 @@ function AutomationPage() {
           type="button"
           onClick={() => refetch()}
           disabled={isFetching}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[11.5px] font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-50"
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[11.5px] font-semibold text-muted-foreground transition hover:text-foreground disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} aria-hidden />
           Refresh
@@ -105,7 +105,9 @@ function AutomationPage() {
                       {job.state}
                     </span>
                   </div>
-                  <p className="mt-1 text-[12.5px] leading-relaxed text-foreground/75">{job.detail}</p>
+                  <p className="mt-1 text-[12.5px] leading-relaxed text-foreground/75">
+                    {job.detail}
+                  </p>
                   <p className="mt-1 text-[11.5px] text-muted-foreground">
                     {new Date(job.updatedAt).toLocaleString()}
                     {job.orderId && (
@@ -126,10 +128,13 @@ function AutomationPage() {
             </ul>
           </div>
           <p className="mt-3 text-[11.5px] text-muted-foreground">
-            Showing recent webhook deliveries. Notification, email and feed jobs ride the same
-            rule — write first, side effects second, failures listed, never rolled back. Full
-            history lives in{" "}
-            <Link to={"/admin/store/audit-trail" as any} className="text-emerald-300 underline-offset-2 hover:underline">
+            Showing recent webhook deliveries. Notification, email and feed jobs ride the same rule
+            — write first, side effects second, failures listed, never rolled back. Full history
+            lives in{" "}
+            <Link
+              to={"/admin/store/audit-trail" as any}
+              className="text-emerald-300 underline-offset-2 hover:underline"
+            >
               Audit trail
             </Link>
             .

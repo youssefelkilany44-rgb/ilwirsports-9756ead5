@@ -910,9 +910,12 @@ async function insertImportDraft(
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const row = buildImportDraftRow(normalized, draftSlugSuffix());
     const parsed = productSchema.parse(row);
+    // validation_intent is a request-scoped instruction, not a column — the
+    // insert type rejects it (same destructure as upsertProduct).
+    const { validation_intent: _intent, ...productData } = parsed;
     const { data, error } = await supabaseAdmin
       .from("products")
-      .insert({ ...parsed, is_active: false })
+      .insert({ ...productData, is_active: false })
       .select("id, slug, title")
       .single();
     if (!error && data) return data as { id: string; slug: string; title: string };
@@ -954,7 +957,7 @@ export const saveImportDraft = createServerFn({ method: "POST" })
       description: data.description ?? null,
       images: data.images ?? [],
       price_cents: data.supplierPriceCents ?? null,
-      currency: data.currency,
+      currency: data.currency ?? null,
       brand: data.brandClaim ?? null,
       product_type: data.productType ?? null,
       gtin: data.gtin ?? null,

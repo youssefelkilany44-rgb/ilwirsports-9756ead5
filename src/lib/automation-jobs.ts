@@ -21,12 +21,7 @@
  *   failed    — needs a human: invalid signature, 4xx, or an error with no
  *               retry coming.
  */
-export type AutomationJobState =
-  | "queued"
-  | "running"
-  | "succeeded"
-  | "failed"
-  | "retrying";
+export type AutomationJobState = "queued" | "running" | "succeeded" | "failed" | "retrying";
 
 /** Minutes a job may sit outcome-less before it reads as stuck rather than live. */
 export const RUNNING_WINDOW_MINUTES = 5;
@@ -172,9 +167,7 @@ export function nextRetryAt(failedAt: Date, attempt: number): Date {
   return new Date(failedAt.getTime() + delayMs);
 }
 
-export type SideEffectResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: string };
+export type SideEffectResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /**
  * Run one post-commit side effect so it can never unwind the write above it.

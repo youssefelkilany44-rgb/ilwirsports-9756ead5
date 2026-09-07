@@ -59,9 +59,7 @@ const NEEDS_ACTION = new Set(["paid", "pending_review", "refund_requested"]);
 // orders where guest_email is present on the row.
 function mailtoLink(email?: string | null, orderId?: string) {
   if (!email) return null;
-  const subject = encodeURIComponent(
-    `ILWIR Order #${(orderId ?? "").slice(0, 8).toUpperCase()}`,
-  );
+  const subject = encodeURIComponent(`ILWIR Order #${(orderId ?? "").slice(0, 8).toUpperCase()}`);
   return `mailto:${email}?subject=${subject}`;
 }
 
@@ -119,9 +117,7 @@ function OrdersPage() {
   function cancelOrder(o: any) {
     if (
       typeof window !== "undefined" &&
-      !window.confirm(
-        `Cancel order #${o.id.slice(0, 8).toUpperCase()}? The customer is notified.`,
-      )
+      !window.confirm(`Cancel order #${o.id.slice(0, 8).toUpperCase()}? The customer is notified.`)
     ) {
       return;
     }
@@ -256,7 +252,10 @@ function OrdersPage() {
                         <PaymentModeBadge order={o} />
                         {o.has_refund_drift && (
                           <span
-                            title={o.refund_drift_message || "Refund drift detected between ledger and payment row"}
+                            title={
+                              o.refund_drift_message ||
+                              "Refund drift detected between ledger and payment row"
+                            }
                             className="rounded-full bg-purple-500/20 px-2 py-0.5 text-[10px] uppercase tracking-wider text-purple-200 ring-1 ring-purple-400/40"
                           >
                             Refund Drift
@@ -275,7 +274,8 @@ function OrdersPage() {
                               );
                             }
                             if (o.reservation_expires_at) {
-                              const diff = new Date(o.reservation_expires_at).getTime() - Date.now();
+                              const diff =
+                                new Date(o.reservation_expires_at).getTime() - Date.now();
                               const expired = diff <= 0;
                               const mins = Math.max(0, Math.floor(diff / 60000));
                               return (
@@ -311,7 +311,8 @@ function OrdersPage() {
                         })()}
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {new Date(o.created_at).toLocaleString()} · {money(o.total_cents, o.currency)}
+                        {new Date(o.created_at).toLocaleString()} ·{" "}
+                        {money(o.total_cents, o.currency)}
                       </p>
                       <div className="mt-2 flex items-center gap-2">
                         <AvatarTier
@@ -327,7 +328,12 @@ function OrdersPage() {
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {[o.shipping_address, o.shipping_city, o.shipping_postcode, o.shipping_country]
+                        {[
+                          o.shipping_address,
+                          o.shipping_city,
+                          o.shipping_postcode,
+                          o.shipping_country,
+                        ]
                           .filter(Boolean)
                           .join(", ")}
                       </p>
