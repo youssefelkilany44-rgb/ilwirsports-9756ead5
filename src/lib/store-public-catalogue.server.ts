@@ -1,0 +1,106 @@
+/**
+ * The one public catalogue reader.
+ *
+ * Everything a guest, a share link, a crawler or an ordinary signed-in customer
+ * can see about a product comes through here, and through the database views
+ * `store_public_products` / `_images` / `_variants` / `_packages` created by
+ * migration 20260907040000. The raw `products` table is not readable by anon or
+ * authenticated at all; it is the private admin model.
+ *
+ * WHY THE CHILDREN ARE FETCHED, NOT EMBEDDED
+ *
+ * PostgREST can usually infer a view's foreign keys and resolve `?select=...,
+ * product_images(...)` against it. "Usually" is the problem. If that inference
+ * ever fails, the response is not an error — it is a product with an empty
+ * image array, an empty variant array, and therefore no price, no size picker
+ * and no Buy button, served with HTTP 200. That is the exact failure this app
+ * already shipped once (the store rendered its brand shell over zero rows and
+ * reported nothing), so the public path does not depend on inference: it asks
+ * for the children explicitly, by product id.
+ *
+ * A failed child read THROWS. A product page with no variants is not a product
+ * page, and a silent empty array is how a broken read gets mistaken for an
+ * empty catalogue.
+ */
+
+/** Explicit projection. Never `*` — a column added later must be a decision. */
+export const PUBLIC_PRODUCT_COLUMNS =
+  "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, product_kind, preorder, metadata, spin_frames, video_url, video_poster_url, video_aspect, video_width, video_height, primary_media, thumb_url, club_id, collection_id, sort, faq, pillars, unlock_level, upsell_product_id, drop_at, publish_at, is_active, catalog_visible, created_at, updated_at, early_access_until";
+
+export const PUBLIC_IMAGE_COLUMNS = "id, product_id, url, alt, position";
+export const PUBLIC_VARIANT_COLUMNS =
+  "id, product_id, package_id, sku, size, color, price_cents, stock, sort";
+export const PUBLIC_PACKAGE_COLUMNS =
+  "id, product_id, code, title, included_items, price_cents, campaign_eligible, sort";
+
+export const PUBLIC_PRODUCTS_VIEW = "store_public_products";
+export const PUBLIC_PRODUCT_IMAGES_VIEW = "store_public_product_images";
+export const PUBLIC_PRODUCT_VARIANTS_VIEW = "store_public_product_variants";
+export const PUBLIC_PRODUCT_PACKAGES_VIEW = "store_public_product_packages";
+
+type AnyRow = Record<string, any>;
+type PublicClient = { from: (table: string) => any };
+
+/**
+ * The catalogue is a paid surface. When it cannot be read we say so, rather
+ * than letting the storefront paint an empty shop over a permission error.
+ */
+export class PublicCatalogueError extends Error {
+  constructor(what: string, cause: string) {
+    super(`Public catalogue unavailable: ${what} (${cause})`);
+    this.name = "PublicCatalogueError";
+  }
+}
+
+/**
+ * Attach images, variants and each variant's package to the given products.
+ *
+ * Shapes are deliberately identical to the PostgREST embeds they replace
+ * (`product_images`, `product_variants`, `variant.product_packages`) so no
+ * component or test downstream has to know the read changed.
+ */
+export async function hydratePublicProductChildren<T extends AnyRow>(
+  client: PublicClient,
+  products: T[],
+): Promise<T[]> {
+  if (products.length === 0) return products;
+  const ids = products.map((product) => product.id);
+
+  const [images, variants, packages] = await Promise.all([
+    client.from(PUBLIC_PRODUCT_IMAGES_VIEW).select(PUBLIC_IMAGE_COLUMNS).in("product_id", ids),
+    client.from(PUBLIC_PRODUCT_VARIANTS_VIEW).select(PUBLIC_VARIANT_COLUMNS).in("product_id", ids),
+    client.from(PUBLIC_PRODUCT_PACKAGES_VIEW).select(PUBLIC_PACKAGE_COLUMNS).in("product_id", ids),
+  ]);
+
+  if (images.error) throw new PublicCatalogueError("product images", images.error.message);
+  if (variants.error) throw new PublicCatalogueError("product variants", variants.error.message);
+  if (packages.error) throw new PublicCatalogueError("product packages", packages.error.message);
+
+  const packageById = new Map<string, AnyRow>();
+  for (const row of packages.data ?? []) packageById.set(row.id, row);
+
+  const imagesByProduct = new Map<string, AnyRow[]>();
+  for (const row of images.data ?? []) {
+    const bucket = imagesByProduct.get(row.product_id) ?? [];
+    bucket.push(row);
+    imagesByProduct.set(row.product_id, bucket);
+  }
+
+  const variantsByProduct = new Map<string, AnyRow[]>();
+  for (const row of variants.data ?? []) {
+    const bucket = variantsByProduct.get(row.product_id) ?? [];
+    // `product_packages` is the shape the PDP and cart already read.
+    bucket.push({ ...row, product_packages: row.package_id ? (packageById.get(row.package_id) ?? null) : null });
+    variantsByProduct.set(row.product_id, bucket);
+  }
+
+  return products.map((product) => ({
+    ...product,
+    product_images: (imagesByProduct.get(product.id) ?? []).sort(
+      (a, b) => (a.position ?? 0) - (b.position ?? 0),
+    ),
+    product_variants: (variantsByProduct.get(product.id) ?? []).sort(
+      (a, b) => (a.sort ?? 0) - (b.sort ?? 0),
+    ),
+  }));
+}

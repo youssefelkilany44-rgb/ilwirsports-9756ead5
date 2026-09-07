@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "fs";
 import { resolve } from "path";
+import {
+  PUBLIC_PRODUCT_COLUMNS,
+  PUBLIC_VARIANT_COLUMNS,
+} from "@/lib/store-public-catalogue.server";
 
 describe("Store query-projection audit", () => {
   const storeFunctionsSrc = readFileSync(
@@ -21,10 +25,10 @@ describe("Store query-projection audit", () => {
   );
 
   it("listProducts projects all required product-level fields for StorefrontProduct", () => {
-    // Extract listProducts select query string
-    const match = storeFunctionsSrc.match(/export const listProducts[\s\S]*?\.select\(\s*["'`]([\s\S]*?)["'`]\s*\)/);
-    expect(match).toBeTruthy();
-    const selectStr = match![1];
+    // Public reads share one projection constant since the catalogue boundary
+    // landed; the regex used to scrape it out of the query text and started
+    // matching the club embed instead.
+    const selectStr = PUBLIC_PRODUCT_COLUMNS;
 
     const requiredProductFields = [
       "id",
@@ -51,24 +55,20 @@ describe("Store query-projection audit", () => {
   });
 
   it("listProducts projects all required variant-level fields for QuickAddSheet & Cart", () => {
-    const match = storeFunctionsSrc.match(/product_variants\(([\s\S]*?)\)/);
-    expect(match).toBeTruthy();
-    const variantSelectStr = match![1];
-
-    const requiredVariantFields = [
-      "id",
-      "size",
-      "color",
-      "sku",
-      "stock",
-      "price_cents",
-      "package_id",
-      "product_packages:package_id",
-    ];
-
+    const requiredVariantFields = ["id", "size", "color", "sku", "stock", "price_cents", "package_id"];
     for (const field of requiredVariantFields) {
-      expect(variantSelectStr).toContain(field);
+      expect(PUBLIC_VARIANT_COLUMNS).toContain(field);
     }
+    // `product_packages:package_id` was a PostgREST embed alias. The public
+    // path resolves packages itself now, so assert the SHAPE the cart reads
+    // rather than the syntax that used to produce it.
+    const catalogue = readFileSync(
+      resolve(__dirname, "../lib/store-public-catalogue.server.ts"),
+      "utf-8",
+    );
+    expect(catalogue).toContain("product_packages:");
+    // ...and that the resolution is by package_id, not by position or luck.
+    expect(catalogue).toContain("packageById.get(row.package_id)");
   });
 
   it("getPreviewStorefront projects all required product & variant fields matching live storefront", () => {

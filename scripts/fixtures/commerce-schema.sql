@@ -96,6 +96,29 @@ CREATE TABLE public.products (
   publish_at timestamptz,
   catalog_visible boolean NOT NULL DEFAULT true,
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  -- Production parity: the public catalogue boundary is only meaningful if the
+  -- fixture carries the same columns production does. Without these the view in
+  -- migration 20260907040000 would compile here against a shape that does not
+  -- exist in production, and the boundary test would prove nothing.
+  club_id uuid,
+  collection_id uuid,
+  compare_at_price_cents integer,
+  drop_at timestamptz,
+  early_access_until timestamptz,
+  faq jsonb,
+  pillars jsonb,
+  primary_media text NOT NULL DEFAULT 'image',
+  sort integer NOT NULL DEFAULT 0,
+  spin_frames jsonb,
+  thumb_url text,
+  unlock_level integer,
+  upsell_product_id uuid,
+  version_id uuid,
+  video_aspect numeric,
+  video_height integer,
+  video_poster_url text,
+  video_url text,
+  video_width integer,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -109,6 +132,31 @@ CREATE TABLE public.product_variants (
   stock integer NOT NULL DEFAULT 0,
   reserved integer NOT NULL DEFAULT 0 CHECK (reserved >= 0),
   price_cents integer,
+  package_id uuid,
+  gtin text,
+  mpn text,
+  sort integer NOT NULL DEFAULT 0
+);
+
+-- Public catalogue children. Minimal but column-faithful: the boundary must be
+-- provable for the rows a storefront/PDP actually renders.
+CREATE TABLE public.product_images (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id uuid NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
+  url text NOT NULL,
+  alt text,
+  position integer NOT NULL DEFAULT 0,
+  version_id uuid
+);
+
+CREATE TABLE public.product_packages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id uuid NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
+  code text NOT NULL,
+  title text NOT NULL,
+  included_items jsonb NOT NULL DEFAULT '[]'::jsonb,
+  price_cents integer NOT NULL DEFAULT 0,
+  campaign_eligible boolean NOT NULL DEFAULT false,
   sort integer NOT NULL DEFAULT 0
 );
 
@@ -298,10 +346,15 @@ CREATE POLICY payments_owner_read
 ON public.payments FOR SELECT TO authenticated
 USING (user_id = auth.uid());
 
+-- Pre-boundary state, deliberately reproduced: raw catalogue tables are readable
+-- by anon/authenticated. Migration 20260907040000 revokes this and replaces it
+-- with the explicit public views. Leaving it here is what makes the revoke a
+-- real change rather than a no-op assertion.
 GRANT SELECT ON public.products, public.product_variants, public.discount_codes,
-  public.store_volume_tiers TO anon, authenticated;
+  public.store_volume_tiers, public.product_images, public.product_packages TO anon, authenticated;
 GRANT ALL ON public.products, public.product_variants, public.discount_codes,
-  public.store_volume_tiers, public.order_items TO service_role;
+  public.store_volume_tiers, public.order_items, public.product_images,
+  public.product_packages TO service_role;
 
 -- Required by migration 20260906112000. This is campaign configuration, not
 -- customer data; migration 3 scopes the global row to the physical product.

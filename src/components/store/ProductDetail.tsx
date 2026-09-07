@@ -644,15 +644,24 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       sessionStorage.setItem("ilwir_upsell_seen", "1");
       void import("@/lib/store-public.functions").then(async () => {
         try {
-          const { data: seo } = await (await import("@/integrations/supabase/client")).supabase
-            .from("products")
-            .select("id, slug, title, price_cents, currency, product_images(url, position)")
+          const browserClient = (await import("@/integrations/supabase/client")).supabase;
+          // Public catalogue contract (migration 20260907040000): the browser
+          // holds the anon key and has no access to the raw products table.
+          const { data: seo } = await browserClient
+            .from("store_public_products")
+            .select("id, slug, title, price_cents, currency")
             .eq("id", up)
-            .eq("is_active", true)
             .maybeSingle();
-          if (seo) {
+          // A view column is nullable by construction. An upsell card without an
+          // id, slug, title or price is not an upsell card — skip it rather
+          // than render a dead tile.
+          if (seo && seo.id && seo.slug && seo.title && seo.price_cents != null) {
+            const { data: upsellImages } = await browserClient
+              .from("store_public_product_images")
+              .select("url, position")
+              .eq("product_id", up);
             const image =
-              ((seo as any).product_images ?? [])
+              (upsellImages ?? [])
                 .slice()
                 .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null;
             setUpsell({

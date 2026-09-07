@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { PUBLIC_PRODUCT_COLUMNS } from "@/lib/store-public-catalogue.server";
 
 /**
  * The importer stores a 512x512 WebP square thumbnail on products.thumb_url
@@ -8,11 +9,12 @@ import { readFileSync } from "node:fs";
  * the full hero image keeps driving the cart-fly animation and the PDP.
  */
 describe("storefront thumb_url is projected end-to-end", () => {
-  it("the listing query selects thumb_url", () => {
-    const fn = readFileSync("src/lib/store.functions.ts", "utf8");
-    // the explicit-column listProducts select (not the PDP '*' select)
-    const listing = fn.slice(fn.indexOf("id, slug, title, description, price_cents"));
-    expect(listing.slice(0, 400)).toContain("thumb_url");
+  it("the public catalogue projection selects thumb_url", () => {
+    // The projection moved out of the query and into one shared constant when
+    // the public catalogue boundary landed (migration 20260907040000). Asserting
+    // the constant is stronger than slicing the file: it is the single string
+    // every public read actually sends.
+    expect(PUBLIC_PRODUCT_COLUMNS).toContain("thumb_url");
   });
 
   it("the StorefrontProduct type carries thumb_url", () => {

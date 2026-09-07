@@ -8,11 +8,14 @@ const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
 describe("ILWIR catalog visibility lock", () => {
   it("limits public catalog and PDP access to catalog_visible products", () => {
     const source = read("src/lib/store.functions.ts");
-    // The single-hub invariant now lives in the catalog_visible column
-    // (migration 20260822010000), not a hardcoded slug. Only catalog_visible
-    // products (plus digital XP Power-Ups) surface, so no archived/reward/dupe
-    // product can leak into the public catalog. The PDP applies the same gate.
-    expect(source).toContain('.or("catalog_visible.eq.true,product_kind.eq.power_up")');
+    const boundary = read("supabase/migrations/20260907040000_products_public_read_anon.sql");
+    // The single-hub invariant lives in the catalog_visible column (migration
+    // 20260822010000). It used to be re-stated as a .or() filter in the server
+    // query; it is now enforced by the public catalogue view, so an archived,
+    // reward or duplicate product cannot leak even if a caller forgets a filter.
+    expect(boundary).toMatch(/catalog_visible = true or p\.product_kind = 'power_up'/i);
+    // The PDP still applies catalog_visible explicitly: a hidden product must
+    // 404 by slug rather than merely being absent from the grid.
     expect(source).toContain('.eq("catalog_visible" as any, true)');
     // The old hardcoded slug launch-lock must be gone.
     expect(source).not.toContain('.or("slug.eq.ilwir-home-kit');

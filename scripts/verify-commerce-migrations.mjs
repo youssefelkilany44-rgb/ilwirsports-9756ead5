@@ -282,7 +282,7 @@ try {
     assert.deepEqual(await row("SELECT total_cents,commission_cents,net_to_organizer_cents FROM orders WHERE id=$1", [orderId]),
       { total_cents: 5000, commission_cents: 500, net_to_organizer_cents: 4500 });
   });
-  await test("anonymous catalogue policy filters every private or unreleased row", async () => {
+  await test("public catalogue exposes only released rows, to guests and signed-in customers alike", async () => {
     await db.exec(`INSERT INTO products(slug,title,price_cents,is_active,status,archived_at,draft_of,publish_at,catalog_visible,product_kind) VALUES
       ('inactive','QA',100,false,'published',null,null,null,true,'physical'),
       ('draft','QA',100,true,'draft',null,null,null,true,'physical'),
@@ -293,21 +293,99 @@ try {
       ('hidden','QA',100,true,'published',null,null,null,false,'physical'),
       ('power-up','QA',100,true,'published',null,null,null,false,'power_up')`);
     assert.equal((await row("SELECT count(*)::int AS n FROM products")).n,9);
+    // POSITIVE control first: a boundary that returns nothing to everybody would
+    // otherwise satisfy every privacy assertion below.
+    for (const caller of ["anon", "authenticated"]) {
+      await role(caller, caller === "authenticated" ? user : "");
+      assert.deepEqual(
+        (await db.query("SELECT slug FROM store_public_products ORDER BY slug")).rows.map(r=>r.slug),
+        ['ilwir-obsidian-energy','power-up'],
+        `${caller} must see exactly the released catalogue`);
+      // The raw model is closed to BOTH. Signing in is not a privilege here.
+      await rejects("SELECT id FROM products", [], /permission denied/);
+      await rejects("SELECT id FROM product_variants", [], /permission denied/);
+      await rejects("SELECT id FROM product_images", [], /permission denied/);
+      await rejects("SELECT id FROM product_packages", [], /permission denied/);
+      await rejects("UPDATE products SET price_cents=0", [], /permission denied/);
+      await rejects("DELETE FROM products", [], /permission denied/);
+      await rejects("INSERT INTO products(slug,title,price_cents) VALUES('illegal','QA',0)", [], /permission denied/);
+      // ...and the contract itself is read-only.
+      await rejects("UPDATE store_public_products SET price_cents=0", [], /permission denied|cannot update/);
+      await rejects("DELETE FROM store_public_products", [], /permission denied|cannot delete/);
+    }
+    await role("service_role");
+    assert.equal((await row("SELECT count(*)::int AS n FROM products")).n, 9, "service_role keeps the whole private model");
+  });
+  await test("public catalogue children never outlive their parent's privacy", async () => {
+    const draftProduct = "fcab8016-5601-4470-92fe-851983087dcc";
+    await db.query("INSERT INTO products(id,slug,title,price_cents,status) VALUES($1,'secret-drop','QA',100,'draft')", [draftProduct]);
+    await db.query("INSERT INTO product_images(product_id,url) VALUES($1,'https://leak.test/draft.png'),($2,'https://cdn.test/live.png')", [draftProduct, product]);
+    await db.query("INSERT INTO product_packages(product_id,code,title) VALUES($1,'SECRET','Unannounced'),($2,'KIT','Kit')", [draftProduct, product]);
+    await db.query("INSERT INTO product_variants(product_id,sku,stock) VALUES($1,'SECRET-1',3)", [draftProduct]);
     await role("anon");
-    assert.deepEqual((await db.query("SELECT slug FROM products ORDER BY slug")).rows.map(r=>r.slug), ['ilwir-obsidian-energy','power-up']);
-    await rejects("UPDATE products SET price_cents=0", [], /permission denied/);
-    await rejects("DELETE FROM products", [], /permission denied/);
-    await rejects("INSERT INTO products(slug,title,price_cents) VALUES('illegal','QA',0)", [], /permission denied/);
+    assert.deepEqual((await db.query("SELECT url FROM store_public_product_images ORDER BY url")).rows.map(r=>r.url), ['https://cdn.test/live.png']);
+    assert.deepEqual((await db.query("SELECT code FROM store_public_product_packages")).rows.map(r=>r.code), ['KIT']);
+    assert.equal((await db.query("SELECT sku FROM store_public_product_variants WHERE sku='SECRET-1'")).rows.length, 0);
+    // The released variant IS visible, so the assertion above is not vacuous.
+    assert.equal((await db.query("SELECT id FROM store_public_product_variants WHERE product_id=$1", [product])).rows.length, 1);
+    // reserved is operational, not a customer fact: it must not be selectable.
+    await rejects("SELECT reserved FROM store_public_product_variants", [], /does not exist/);
+  });
+  await test("the contract does not carry the columns that describe editing history", async () => {
+    await role("anon");
+    for (const column of ["version_id", "draft_of", "archived_at"]) {
+      await rejects(`SELECT ${column} FROM store_public_products`, [], /does not exist/);
+    }
   });
   if (process.argv.includes("--release-precheck")) {
     await test("public catalogue must not disclose importer/admin metadata", async () => {
       await db.query("UPDATE products SET metadata=$2::jsonb WHERE id=$1", [product,
-        JSON.stringify({ benefits: ["Public benefit"], imported_from: "https://supplier.example.test/private", trace_id: "qa-internal-trace" })]);
-      assert.equal((await row("SELECT metadata FROM products WHERE id=$1", [product])).metadata.trace_id, "qa-internal-trace");
+        JSON.stringify({
+          benefits: ["Public benefit"], limited: true, seo_title: "Public title",
+          size_chart: { headers: ["Size"], rows: [["M"]], note: "Public note", supplier_ref: "PRIVATE-SKU" },
+          imported_from: "https://supplier.example.test/private", trace_id: "qa-internal-trace",
+          image_rights: { license: "internal-only" }, cost_cents: 1234,
+          seo_keywords: "not-an-array",
+        })]);
+      assert.equal((await row("SELECT metadata FROM products WHERE id=$1", [product])).metadata.trace_id, "qa-internal-trace",
+        "the private model must KEEP provenance - the boundary hides it, it does not delete it");
+      for (const caller of ["anon", "authenticated"]) {
+        await role(caller, caller === "authenticated" ? user : "");
+        const exposed = (await row("SELECT metadata FROM store_public_products WHERE id=$1", [product])).metadata;
+        assert.equal(exposed.trace_id, undefined, "PUBLIC_CATALOGUE_EXPOSES_INTERNAL_METADATA");
+        assert.equal(exposed.imported_from, undefined, "PUBLIC_CATALOGUE_EXPOSES_IMPORT_PROVENANCE");
+        assert.equal(exposed.image_rights, undefined, "PUBLIC_CATALOGUE_EXPOSES_IMAGE_RIGHTS");
+        assert.equal(exposed.cost_cents, undefined, "PUBLIC_CATALOGUE_EXPOSES_COST");
+        // Allowlisted keys survive, so this is not an empty object passing by luck.
+        assert.deepEqual(exposed.benefits, ["Public benefit"]);
+        assert.equal(exposed.limited, true);
+        assert.equal(exposed.seo_title, "Public title");
+        // Type-checked: a mistyped public key is dropped, not forwarded.
+        assert.equal(exposed.seo_keywords, undefined, "PUBLIC_CATALOGUE_SKIPS_TYPE_VALIDATION");
+        // Nested allowlist: size_chart is rebuilt field by field, not filtered.
+        assert.deepEqual(exposed.size_chart,
+          { headers: ["Size"], rows: [["M"]], note: "Public note" },
+          "PUBLIC_CATALOGUE_FORWARDS_NESTED_PRIVATE_KEYS");
+      }
+    });
+    await test("a metadata key invented next month is private by default", async () => {
+      // The failure mode this closes: an admin field added later is public the
+      // moment it is written, because the boundary subtracted known-bad keys
+      // instead of constructing known-good ones.
+      await db.query("UPDATE products SET metadata=$2::jsonb WHERE id=$1", [product,
+        JSON.stringify({ benefits: ["Public benefit"], invented_next_month: "leaked" })]);
       await role("anon");
-      const exposed = (await row("SELECT metadata FROM products WHERE id=$1", [product])).metadata;
-      assert.equal(exposed.trace_id, undefined, "PUBLIC_CATALOGUE_EXPOSES_INTERNAL_METADATA");
-      assert.equal(exposed.imported_from, undefined, "PUBLIC_CATALOGUE_EXPOSES_IMPORT_PROVENANCE");
+      const exposed = (await row("SELECT metadata FROM store_public_products WHERE id=$1", [product])).metadata;
+      assert.deepEqual(exposed, { benefits: ["Public benefit"] }, "PUBLIC_CATALOGUE_IS_NOT_ALLOWLISTED");
+    });
+    await test("power-up entitlement numbers are constructed, not forwarded", async () => {
+      const powerUp = "fcab8016-5601-4470-92fe-851983087daa";
+      await db.query(`INSERT INTO products(id,slug,title,price_cents,product_kind,catalog_visible,metadata)
+        VALUES($1,'xp-boost','QA',100,'power_up',false,$2::jsonb)`, [powerUp,
+        JSON.stringify({ power_up: { multiplier: 2, duration_hours: 24, internal_cost_cents: 900, grant_rpc: "admin_grant" } })]);
+      await role("anon");
+      const exposed = (await row("SELECT metadata FROM store_public_products WHERE id=$1", [powerUp])).metadata;
+      assert.deepEqual(exposed.power_up, { multiplier: 2, duration_hours: 24 });
     });
   }
   console.log(`PASS ${count} SQL behavior cases. Partial fixture only; multi-session concurrency and production schema remain UNVERIFIED.`);
