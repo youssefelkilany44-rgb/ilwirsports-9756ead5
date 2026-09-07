@@ -1,3 +1,129 @@
+# CHECKPOINT — Opus 5, 2026-09-08. Read this first.
+
+Everything below it is still accurate about earlier work. This block supersedes
+it on SHAs, on state, and on what to do next.
+
+| | |
+|---|---|
+| CURRENT SHA | this document's own commit — run `git rev-parse HEAD`. The work below ends at `6a7b85dd5`. |
+| REMOTE SHA | pushed to `origin/codex/commerce-kernel-convergence`, verified with `git ls-remote` after every push |
+| DEPLOYED SHA | `bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e` — **not this branch**, `branch: "__orphan__"`. Older than everything here. |
+| SESSION | 16 commits, `5461f04e2..6a7b85dd5`. All five Muse lanes merged; none are stranded any more. |
+| DIRTY | 8 files from other agents (sport-hub QA reports, e2e probes, `used.tmp`, `test-results/`). Untouched, unstaged, not reverted. |
+
+## GATES ON THIS TREE
+
+```
+tsc --noEmit                                        0 errors
+vitest run --project unit          6,137 passed / 0 failed / 180 skipped (700 files)
+verify-commerce-migrations --release-precheck       PASS 35 / 0 failed
+verify-owner-apply-sql                              PASS, 0 offences (513 migrations)
+adsense-content-audit                               ran against LIVE — see ADSENSE below
+```
+
+The branch tip I inherited was **red**: `automation-jobs.ts` referenced an
+`ageMinutes` that was never defined, so tsc failed at HEAD, and
+`user-streaks-fail-closed.test.tsx` read the real clock and broke when the date
+rolled to 2026-09-08. Both fixed.
+
+## STATUS BY DOMAIN
+
+Evidence class in brackets. **Nothing here is DEPLOYED, LIVE DB, SANDBOX
+PROVIDER or DEVICE** — no migration is applied, no build is published, no
+payment has ever been made from this environment.
+
+| Domain | State | Evidence |
+|---|---|---|
+| STORE | Code ready, **RED to ship** — blocked on owner apply + Publish | STATIC · UNIT · SQL FIXTURE |
+| HITPAY | One provider boundary for every domain; amount and currency now verified before `paid`; late payment on a closed order recorded, not retried | STATIC · UNIT |
+| INVENTORY | Reservation/release/sweeper unchanged; sweeper's 42501 fixed last session | SQL FIXTURE |
+| MEMBER CHECKOUT | Unwalked | none |
+| GUEST CHECKOUT | Unwalked | none |
+| ADMIN STORE | TODAY / CATALOG / ORDERS / GROWTH / AUTOMATE / HEALTH; HEALTH gained "No payment is waiting on a human" | STATIC · UNIT |
+| IMPORTER | URL → normalize → ADMIN DRAFT, never auto-publishes | UNIT |
+| MEMBERSHIP | Provider calls fixed. Lifecycle module merged with **ZERO consumers** and no schema to persist into | UNIT only |
+| FLEX | Entry credential fixed. `flex-journey.ts` wired only to the wizard | UNIT |
+| TEAM | Wizard creates a DRAFT via existing `createLeague`. `team-league.ts` has no other consumer | UNIT |
+| TOURNAMENT | Wizard confirmation-gates existing `createTournament`. `tournament-bracket.ts` has no consumer | UNIT |
+| CLUBS | Announcement delete param, owner-aware posting auth, MYR plan display, owner Danger Zone | UNIT |
+| SESSIONS | Host Session Signal: audience, frequency cap, last send, status | UNIT |
+| FCM | Reuses the one existing stack. **No device has received anything** | none |
+| EMAIL | Single-domain guard added | UNIT |
+| ADSENSE | **NO.** Fabricated claims removed, canonicals fixed, trust nav on `/` | STATIC + LIVE MEASUREMENT |
+| UI | Sign-in gates return you to what you were doing (10 surfaces) | UNIT |
+| TESTS | 6,137 pass, 0 fail | UNIT |
+| MIGRATIONS | **All six still pending.** Nothing from this release is in production | LIVE DB probe |
+
+## WHAT THIS SESSION ACTUALLY FIXED
+
+**One HitPay boundary.** The Store resolved its credential per mode through
+`assertHitpayReady()`. Competition entry, Flex entry, all three membership
+recurring-billing calls, the refund adapter and the admin replay tool read
+`process.env.HITPAY_API_KEY` / `HITPAY_SALT` directly while deriving their host
+from the mode. On the live flip the shop would have charged live while every one
+of those posted the **sandbox** key to `api.hit-pay.com` — per-domain failure,
+the hardest kind to see, because the store working makes the cutover look
+successful.
+
+**A signature is not an amount.** The webhook marked orders `paid` on a valid
+HMAC and never compared the sum HitPay reported against `orders.total_cents`.
+Mismatch now refuses and leaves the order pending; a payload that simply omits
+the field still fulfils, and says so.
+
+**A cancellation that did not cancel.** `hitpayCancelRecurring` returned `false`
+when HitPay was unconfigured; all three callers discarded it and answered
+`{ok:true}`. The customer was told auto-renew was off and kept being charged.
+
+**Signing in returns you to where you were.** Ten surfaces bounced to `/login`
+with no redirect, including both paid registration journeys.
+
+## OWNER ACTIONS — 3, unchanged
+
+1. `supabase/migrations/APPLY-ORDER-VERIFIED.md` — run §2 pre-flight, then the
+   six files in the §3 order, checking each expected row.
+2. **Publish**, then `curl -s https://ilwirsports.app/version.json`.
+3. `/admin/store` → the two health cards answer in one line whether the shop is
+   visible and whether any payment is stranded.
+
+## ASTRA — EXACT FIRST ACTION
+
+Run the four gates above. They take about three minutes and they are the only
+honest starting point, because the branch you are inheriting was red when I
+inherited it.
+
+Then pick ONE of these, in this order:
+
+1. **Wire `membership-transitions.ts`.** It models the entire lifecycle —
+   effective tier, upgrade, downgrade-at-period-end, renewal, failed renewal
+   into grace, expiry, cancellation — with 0 consumers and no billing-history
+   rows to persist into. It needs a migration, so it is the one piece here that
+   is genuinely owner-gated. Design the schema first.
+2. **Walk a checkout in a browser.** Everything about the store is STATIC and
+   UNIT. Nobody has ever completed one.
+3. **`sitemap-articles` is advertised and submits zero URLs.** Either ship real
+   articles or stop advertising the section. Do not add thin pages to fix a count.
+
+Do NOT re-audit the catalogue boundary, the 42501, the HitPay credential
+boundary or the amount check. All four are implemented, gate-green and
+mutation-tested.
+
+## STILL UNMERGED — named, not stranded by accident
+
+`feat/a2-r16`, `feat/a3-r16`, `feat/a4-r16` all branch from `14017de8b`, three
+days and one commerce kernel ago. `hotfix/warp-vitest-bootstrap` is
+`bd2b35f2d` — the currently DEPLOYED build. Merging any of them is a decision,
+not a cleanup; I did not make it at the end of a session.
+
+## NOT PROVEN
+
+No checkout run. No webhook delivered. No sandbox payment — no HitPay
+credentials exist in this environment and none were requested. No email, no
+push, no device. No browser walk of anything, including the ten sign-in flows
+and the competition wizard. Local SQL is a fixture. Every migration is pending,
+so the live site is exactly as it was.
+
+---
+
 # CHECKPOINT — 2026-09-07, closing. Read this before the block below it.
 
 The block underneath is still accurate about **what** was built. This one
