@@ -40,7 +40,7 @@ export function createClubWizardSteps({
       title: "Club Purpose",
       render: ({ data, update }) => {
         const purposes = [
-          { id: "community", title: "Community Hub", desc: "Open social play, casual games, and welcoming all skill levels." },
+          { id: "community", title: "Community Club", desc: "Open social play, casual games, and welcoming all skill levels." },
           { id: "competitive", title: "Competitive Club", desc: "Ranked tournaments, Flex League, and team league entries." },
           { id: "training", title: "Academy / Training", desc: "Coaching sessions, skill development, and structured clinics." },
           { id: "team_club", title: "Team Organization", desc: "Dedicated squad competing in official leagues and playoffs." },

@@ -19,6 +19,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { validateBroadcastAudience } from "@/lib/broadcast-lifecycle";
 
 const ADMIN_ROLES = ["admin"] as const;
 
@@ -122,6 +123,12 @@ export const createBroadcast = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
+
+    // A blank audience resolves to every profile — reject it before any
+    // authoritative row exists. `everyone: true` stays available for the
+    // deliberate, confirmed mass send (preview step first).
+    const audienceCheck = validateBroadcastAudience(data.audience);
+    if (!audienceCheck.ok) throw new Error(audienceCheck.reason);
 
     // Pre-resolve count so the admin sees what was queued.
     const recipients = await resolveAudience(data.audience);

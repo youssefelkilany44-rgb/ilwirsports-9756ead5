@@ -40,6 +40,7 @@ vi.mock("@/lib/clubs.functions", () => ({
   updateMemberRole: vi.fn(),
   transferClubOwnership: vi.fn(),
   removeClubMember: vi.fn(),
+  deleteClub: vi.fn(),
   getClubEarnings: vi.fn().mockResolvedValue({ totalRevenueCents: 0 }),
 }));
 

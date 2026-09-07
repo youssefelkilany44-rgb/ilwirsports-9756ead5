@@ -883,15 +883,27 @@ export const postAnnouncement = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    // T002: Authorize from the server boundary — only club owner or admin can post announcements
+    // Authorize from the owning record AND the membership row — an owner
+    // recognised via `clubs.owner_id` (no `club_members` row) is still the
+    // owner at the composer, matching clubAuthority on the club page.
+    const { data: clubRow } = await supabaseAdmin
+      .from("clubs")
+      .select("owner_id, listing_kind")
+      .eq("id", data.clubId)
+      .maybeSingle();
     const { data: memberRecord } = await supabaseAdmin
       .from("club_members")
       .select("role")
       .eq("club_id", data.clubId)
       .eq("user_id", userId)
       .maybeSingle();
-    const role = (memberRecord as any)?.role;
-    if (role !== "owner" && role !== "admin") {
+    const { canPostClubAnnouncement } = await import("@/lib/club-announcement-auth");
+    const allowed = canPostClubAnnouncement({
+      club: clubRow as { owner_id?: string | null; listing_kind?: string | null } | null,
+      viewerId: userId,
+      memberRole: ((memberRecord as any)?.role as string | null) ?? null,
+    });
+    if (!allowed) {
       throw new Error("Only club captains and vice-captains can post announcements.");
     }
 

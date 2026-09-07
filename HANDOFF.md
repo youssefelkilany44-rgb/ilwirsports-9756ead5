@@ -1613,3 +1613,33 @@ the sibling writer's uncommitted WIP — left untouched.
 - NOT DONE: no DB migration for billing-history events/rows (domain is pure; persistence wiring deferred); wizard not browser-walked (no dev server run); no sandbox checkout exercised; no publish/HitPay-live/merge/push.
 - TOUCHED (other lanes note): src/routeTree.gen.ts regenerated with official @tanstack/router-generator (diff limited to /admin/competitions/new child route). supabase/migrations + commerce/payment server code untouched.
 
+## 2026-09-07 Lane C (Clubs + Sessions + FCM + Email + Announcements) — commit 99929e29f
+
+Branch `muse/overnight-0907-lane-c`, base `ff70645d5`. No push (local commit only).
+No production SQL, no publish, no live sends, no commerce-kernel/migration touches.
+
+DID: fixed club announcement delete (route passed `announcementId`, validator wants `id` —
+every delete failed closed and the row survived); owner-aware announcement auth
+(`canPostClubAnnouncement`: clubs.owner_id OR owner/admin row, community only, directory
+seed owners denied) wired into postAnnouncement + composer + manage console (legacy meRole
+fallback, existing tests green); club plan currency default SGD→MYR + locale-aware fmt
+(RM) + strengthened currency test; stale transfer copy fixed; owner-only Danger Zone
+delete with typed confirmation; wizard "Community Hub"→"Community Club" (hub = directory
+rows); session-broadcast per-recipient 24h frequency cap (3/day, fail-open with warn);
+host-observable City Signal (`getSessionSignalStatus` + dedupe-safe `retrySessionSignal`
+with test-stub gate + `CitySignalCard` on host overview, single FCM chain reused);
+blank-audience mass-blast guard on `createBroadcast`; pure campaign status machine +
+audience validation (`broadcast-lifecycle.ts`); skill doc updated to fail-closed ladder.
+EVIDENCE: 6 new test files / 34 tests; 41-file club/broadcast/notif regression **344
+passed**; host/notify suites 72 passed; `bunx tsc --noEmit` clean on touched areas (1
+pre-existing unrelated error: `app-icon.functions.ts` missing `@/generated/repo-info`,
+verified present on clean base too). No assertion weakened (2 source-pinned tests updated
+to the stronger mechanism + strict-mock `deleteClub` additions).
+NOT DONE: FCM live-device proof (stays stub/test-gated); geo-radius relevance (no
+coordinate columns — city-scoped documented); admin-broadcast email side effect
+(deliberately absent — blast risk); "Recruiting closed" vs spec-verbatim "Closed" left
+as-is (2 existing tests bind it); full unit suite + production build not run.
+NEXT: other lanes — `src/lib/clubs.functions.ts` (postAnnouncement auth),
+`src/lib/club-fees.functions.ts` (MYR default), `src/lib/broadcasts.functions.ts`
+(audience guard), `src/lib/session-broadcast*.ts`, `src/routes/clubs_.$clubId.manage.tsx`,
+`src/routes/clubs.$clubId.tsx`, `src/routes/sessions_.$sessionId.host.tsx` touched.
