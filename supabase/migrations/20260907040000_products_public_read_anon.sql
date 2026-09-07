@@ -10,14 +10,17 @@
 --
 -- SCOPE: rows only — published, active, non-archived, non-draft, released,
 -- and catalogue-surfaced (catalog_visible OR power_up, exactly matching the
--- listProducts query filters). No write grants. Column exposure is safe:
--- products carries no cost/supplier/PII columns (prices, titles, media only),
--- and server readers project explicit safe columns regardless.
+-- listProducts query filters). No write grants.
+-- ROOT PRECHECK 2026-09-07: NOT APPROVED TO APPLY. Row filtering is tested,
+-- but raw metadata includes importer provenance/trace fields and the PDP uses
+-- a wildcard projection. This policy alone does NOT protect private columns.
+-- Reproduce: node scripts/verify-commerce-migrations.mjs --release-precheck
 -- Precedent: "product variants public read" / "product images public read"
 -- (FIX_pdp_public_variant_reads.sql) use the same published-row shape.
 --
--- HOW: owner runs this in Lovable Cloud -> SQL editor (agents never touch prod).
--- Safe + idempotent (DROP POLICY IF EXISTS first). End with schema reload.
+-- Await the root-reviewed column protection and ordered apply approval.
+
+begin;
 
 drop policy if exists "products public read" on public.products;
 
@@ -33,3 +36,4 @@ create policy "products public read" on public.products
   );
 
 notify pgrst, 'reload schema';
+commit;

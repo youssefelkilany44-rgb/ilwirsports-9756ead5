@@ -1,7 +1,8 @@
 -- ILWIR commerce migration fixture: intentionally partial and disposable.
 -- This is NOT production schema parity proof. It exists only to compile and
--- execute the three commerce migrations named by the bounded QA harness.
--- Legacy pricing and side-effect functions are explicitly stubbed below.
+-- execute the four commerce migrations named by the bounded QA harness.
+-- commerce-production-triggers.sql replaces the legacy pricing placeholders
+-- below with captured production functions; other side effects remain omitted.
 -- No customer data is seeded.
 
 CREATE SCHEMA IF NOT EXISTS auth;
@@ -90,6 +91,11 @@ CREATE TABLE public.products (
   product_kind text NOT NULL DEFAULT 'physical'
     CHECK (product_kind IN ('physical', 'power_up')),
   preorder boolean NOT NULL DEFAULT false,
+  archived_at timestamptz,
+  draft_of uuid,
+  publish_at timestamptz,
+  catalog_visible boolean NOT NULL DEFAULT true,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -168,6 +174,11 @@ CREATE TABLE public.orders (
   member_discount_pct integer NOT NULL DEFAULT 0,
   member_discount_cents integer NOT NULL DEFAULT 0,
   member_shipping_discount_cents integer NOT NULL DEFAULT 0,
+  reward_shipping_discount_cents integer NOT NULL DEFAULT 0,
+  organizer_user_id uuid,
+  commission_rate_bps_snapshot integer,
+  commission_cents integer,
+  net_to_organizer_cents integer,
   reservation_expires_at timestamptz,
   reservation_released boolean NOT NULL DEFAULT false,
   shipping_rate_id uuid,
@@ -189,6 +200,17 @@ CREATE TABLE public.order_items (
   unit_price_cents integer NOT NULL,
   quantity integer NOT NULL CHECK (quantity > 0)
 );
+
+CREATE TABLE public.shipping_rates (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), region text,
+  rate_cents integer NOT NULL, free_above_cents integer
+);
+CREATE TABLE public.leagues (
+  id uuid PRIMARY KEY, organizer_user_id uuid, commission_rate_bps integer
+);
+CREATE TABLE public.league_seasons (id uuid PRIMARY KEY, league_id uuid REFERENCES public.leagues(id));
+GRANT ALL ON public.shipping_rates, public.leagues, public.league_seasons TO service_role;
+ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE public.payments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

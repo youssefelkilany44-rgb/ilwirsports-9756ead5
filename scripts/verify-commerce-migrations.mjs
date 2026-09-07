@@ -10,6 +10,7 @@ const migrations = [
   "20260906110000_commerce_quote_snapshot.sql",
   "20260906111000_store_payment_attempts.sql",
   "20260906112000_commerce_inventory_scope.sql",
+  "20260907040000_products_public_read_anon.sql",
 ];
 const sql = (path) => readFile(new URL(path, root), "utf8");
 const user = "10000000-0000-4000-8000-000000000001";
@@ -74,10 +75,24 @@ async function test(name, fn) {
 
 try {
   await db.exec(await sql("scripts/fixtures/commerce-schema.sql"));
+  await db.exec(await sql("scripts/fixtures/commerce-production-triggers.sql"));
   await db.exec(await sql("supabase/migrations/20260823180000_discount_code_atomic_redemption.sql"));
+  // Shape/count compatibility, not a copy or proof of production order contents.
+  await db.exec(`INSERT INTO auth.users(id) VALUES('90000000-0000-4000-8000-000000000001');
+    INSERT INTO orders(id,user_id,status,total_cents)
+      SELECT ('90000000-0000-4000-8001-'||lpad(n::text,12,'0'))::uuid,
+        '90000000-0000-4000-8000-000000000001','paid',n*100 FROM generate_series(1,48) n;
+    INSERT INTO payments(order_id,user_id,provider,amount_cents,status)
+      SELECT id,user_id,'hitpay',total_cents,'succeeded' FROM orders ORDER BY id LIMIT 14`);
+  const history = await row(`SELECT
+    (SELECT jsonb_agg(to_jsonb(o)-'commerce_quote' ORDER BY id) FROM orders o) AS orders,
+    (SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM payments p) AS payments`);
   for (const migration of migrations) await db.exec(await sql(`supabase/migrations/${migration}`));
   // Replay must preserve existing objects and succeed without dropping histories.
   for (const migration of migrations) await db.exec(await sql(`supabase/migrations/${migration}`));
+  assert.deepEqual(await row(`SELECT
+    (SELECT jsonb_agg(to_jsonb(o)-'commerce_quote' ORDER BY id) FROM orders o) AS orders,
+    (SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM payments p) AS payments`), history);
   console.log("PASS migration set applies and replays on the documented partial schema fixture");
 
   await test("snapshot, stock hold and immutable items commit together", async () => {
@@ -179,7 +194,7 @@ try {
     const params = [orderId, a.attempt_token];
     const query = "SELECT complete_store_payment_attempt($1,'sandbox',$2,'qa-provider','https://sandbox.hit-pay.com/pay/qa') AS payment";
     const paid = await row(query, params); assert.deepEqual(await row(query, params), paid);
-    assert.equal((await row("SELECT count(*)::int AS n FROM payments")).n, 1);
+    assert.equal((await row("SELECT count(*)::int AS n FROM payments WHERE order_id=$1", [orderId])).n, 1);
     assert.equal((await row("SELECT user_id FROM payments WHERE id=$1", [paid.payment])).user_id, null);
     assert.equal((await begin()).payment_id, paid.payment);
   });
@@ -192,7 +207,7 @@ try {
     await draft(); await finalize(); const a = await begin();
     await db.query("UPDATE orders SET status='abandoned' WHERE id=$1", [orderId]);
     await row("SELECT complete_store_payment_attempt($1,'sandbox',$2,'qa-late','https://sandbox.hit-pay.com/pay/qa')", [orderId, a.attempt_token]);
-    assert.equal((await row("SELECT count(*)::int AS n FROM payments")).n, 1);
+    assert.equal((await row("SELECT count(*)::int AS n FROM payments WHERE order_id=$1", [orderId])).n, 1);
     await rejects("SELECT begin_store_payment_attempt($1,'sandbox',$2)", [orderId, "a".repeat(64)], /NOT_PAYABLE/);
   });
   await test("snapshot cannot transfer ownership or payment mode", async () => {
@@ -210,6 +225,7 @@ try {
       await rejects("SELECT reserve_commerce_quote_stock($1,$2::jsonb)", [orderId, JSON.stringify(quote())], /permission denied/);
       await rejects("SELECT release_discount_code($1)", [promo], /permission denied/);
       await rejects("SELECT redeem_discount_code($1)", [promo], /permission denied/);
+      await rejects("SELECT release_expired_reservations()", [], /permission denied/);
     }
   });
   await test("guest private rows and attempts are not visible to another customer", async () => {
@@ -229,6 +245,71 @@ try {
     await rejects("SELECT finalize_commerce_quote($1,$2::jsonb)", [orderId, JSON.stringify(q)], /QUOTE_INVALID/);
     assert.equal((await row("SELECT reserved FROM product_variants WHERE id=$1", [variant])).reserved, 0);
   });
+  await test("database cron can expire quoted holds without a JWT and leaves paid orders intact", async () => {
+    await draft(); await draft(order2); await finalize(); await finalize(order2);
+    await db.query("UPDATE orders SET status='paid' WHERE id=$1", [order2]);
+    await db.exec("UPDATE orders SET reservation_expires_at=now()-interval '1 minute'");
+    await role("postgres");
+    await db.exec("SELECT set_config('request.jwt.claim.role','',false)");
+    await db.exec("SELECT release_expired_reservations()");
+    assert.equal((await row("SELECT status FROM orders WHERE id=$1", [orderId])).status, "abandoned");
+    assert.equal((await row("SELECT status FROM orders WHERE id=$1", [order2])).status, "paid");
+    assert.deepEqual(await row("SELECT stock,reserved FROM product_variants WHERE id=$1", [variant]), { stock: 4, reserved: 0 });
+    assert.equal((await row("SELECT current_setting('request.jwt.claim.role',true) AS role")).role, "");
+  });
+  await test("sweeper failure restores caller settings and rolls back release", async () => {
+    await draft(); await finalize();
+    await db.exec("UPDATE product_variants SET reserved=0; UPDATE orders SET reservation_expires_at=now()-interval '1 minute'");
+    await role("postgres"); await db.exec("SELECT set_config('request.jwt.claim.role','',false)");
+    await rejects("SELECT release_expired_reservations()", [], /RESERVATION_RECONCILIATION_REQUIRED/);
+    assert.equal((await row("SELECT current_setting('request.jwt.claim.role',true) AS role")).role, "");
+    assert.equal((await row("SELECT status FROM orders WHERE id=$1", [orderId])).status, "pending");
+  });
+  await test("legacy pricing trigger runs before finalization but cannot reprice the snapshot", async () => {
+    await db.exec("INSERT INTO shipping_rates(region,rate_cents,free_above_cents) VALUES('MY',900,20000)");
+    await draft();
+    assert.equal((await row("SELECT total_cents FROM orders WHERE id=$1", [orderId])).total_cents, 8800);
+    await finalize();
+    assert.equal((await row("SELECT total_cents FROM orders WHERE id=$1", [orderId])).total_cents, 7900);
+    await db.query("UPDATE orders SET status='paid' WHERE id=$1", [orderId]);
+    assert.equal((await row("SELECT total_cents FROM orders WHERE id=$1", [orderId])).total_cents, 7900);
+  });
+  await test("Flex entry commission snapshot survives a legacy payment transition", async () => {
+    await db.query("INSERT INTO leagues(id,organizer_user_id,commission_rate_bps) VALUES($1,$2,1000)", [product,user]);
+    await db.query("INSERT INTO league_seasons(id,league_id) VALUES($1,$1)", [product]);
+    await db.query("INSERT INTO orders(id,user_id,notes,total_cents) VALUES($1,$2,$3,5000)", [orderId,user,`flex_entry:${product}`]);
+    await db.query("UPDATE orders SET status='paid' WHERE id=$1", [orderId]);
+    assert.deepEqual(await row("SELECT total_cents,commission_cents,net_to_organizer_cents FROM orders WHERE id=$1", [orderId]),
+      { total_cents: 5000, commission_cents: 500, net_to_organizer_cents: 4500 });
+  });
+  await test("anonymous catalogue policy filters every private or unreleased row", async () => {
+    await db.exec(`INSERT INTO products(slug,title,price_cents,is_active,status,archived_at,draft_of,publish_at,catalog_visible,product_kind) VALUES
+      ('inactive','QA',100,false,'published',null,null,null,true,'physical'),
+      ('draft','QA',100,true,'draft',null,null,null,true,'physical'),
+      ('scheduled','QA',100,true,'scheduled',null,null,null,true,'physical'),
+      ('archived','QA',100,true,'published',now(),null,null,true,'physical'),
+      ('revision','QA',100,true,'published',null,'${product}',null,true,'physical'),
+      ('future','QA',100,true,'published',null,null,now()+interval '1 day',true,'physical'),
+      ('hidden','QA',100,true,'published',null,null,null,false,'physical'),
+      ('power-up','QA',100,true,'published',null,null,null,false,'power_up')`);
+    assert.equal((await row("SELECT count(*)::int AS n FROM products")).n,9);
+    await role("anon");
+    assert.deepEqual((await db.query("SELECT slug FROM products ORDER BY slug")).rows.map(r=>r.slug), ['ilwir-obsidian-energy','power-up']);
+    await rejects("UPDATE products SET price_cents=0", [], /permission denied/);
+    await rejects("DELETE FROM products", [], /permission denied/);
+    await rejects("INSERT INTO products(slug,title,price_cents) VALUES('illegal','QA',0)", [], /permission denied/);
+  });
+  if (process.argv.includes("--release-precheck")) {
+    await test("public catalogue must not disclose importer/admin metadata", async () => {
+      await db.query("UPDATE products SET metadata=$2::jsonb WHERE id=$1", [product,
+        JSON.stringify({ benefits: ["Public benefit"], imported_from: "https://supplier.example.test/private", trace_id: "qa-internal-trace" })]);
+      assert.equal((await row("SELECT metadata FROM products WHERE id=$1", [product])).metadata.trace_id, "qa-internal-trace");
+      await role("anon");
+      const exposed = (await row("SELECT metadata FROM products WHERE id=$1", [product])).metadata;
+      assert.equal(exposed.trace_id, undefined, "PUBLIC_CATALOGUE_EXPOSES_INTERNAL_METADATA");
+      assert.equal(exposed.imported_from, undefined, "PUBLIC_CATALOGUE_EXPOSES_IMPORT_PROVENANCE");
+    });
+  }
   console.log(`PASS ${count} SQL behavior cases. Partial fixture only; multi-session concurrency and production schema remain UNVERIFIED.`);
 } catch (error) {
   console.error("FAIL", error.code ?? "assertion", error.message, error.where ?? "");

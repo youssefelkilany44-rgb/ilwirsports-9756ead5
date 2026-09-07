@@ -135,4 +135,18 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.reserve_order_stock(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.reserve_order_stock(uuid) TO authenticated, service_role;
+
+-- pg_cron connects as postgres without a request JWT. Limit the service claim
+-- to this existing, ACL-protected maintenance function; PostgreSQL restores it
+-- on function exit (including exceptions). Do not relax the order quote guard.
+CREATE OR REPLACE FUNCTION public.release_expired_reservations()
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public
+SET "request.jwt.claim.role" = 'service_role' AS $$
+BEGIN
+  UPDATE public.orders SET status='abandoned'
+  WHERE status='pending' AND reservation_expires_at IS NOT NULL
+    AND reservation_expires_at < now();
+END $$;
+REVOKE ALL ON FUNCTION public.release_expired_reservations() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.release_expired_reservations() TO service_role;
 COMMIT;

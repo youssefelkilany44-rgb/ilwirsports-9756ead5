@@ -1,5 +1,19 @@
 # ILWIR SPORTS Web App Handoff
 
+## ASTRA REVIEW CHECKPOINT - 2026-09-07
+
+**MIGRATION PRECHECK: FAIL. This supersedes Muse's owner-apply instructions below.**
+
+DID: reviewed Muse's complete three-commit diff and verified remote `95e870e89`; fixed database-cron expiry rejection in migration 3 without relaxing the quote guard. Added production trigger fixtures, historical-row preservation, Flex commission, role-restoration, private-row and write-denial tests.
+
+EVIDENCE: 70 targeted unit tests pass; 28 disposable SQL cases plus four-migration replay pass. Earlier full unit result completed with 5,738 passed, zero failed, 180 pending; exact SHA attribution is not pinned because the branch advanced during the run. Live build remains `bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e`, with 404 negative control.
+
+FAILED: release-precheck exits 1 on `PUBLIC_CATALOGUE_EXPOSES_INTERNAL_METADATA`. This is a real uncovered defect, not an accepted exception. Row RLS alone exposes importer trace/provenance metadata from published products. The public PDP also uses a wildcard projection.
+
+BLOCKED / NOT DONE: no SQL apply authorization, full-schema/multi-session proof, deployed sandbox purchase, TestSprite or final Store acceptance. Do not treat source-only guards or weak browser probes as completed journeys. No merge/publish/production SQL was performed.
+
+NEXT: root designs and implements the public/private catalogue boundary, keeps raw admin metadata private, proves role-negative controls and embedded PostgREST reads, then reruns release-precheck. See the top of `AGENT_RESUME_GUIDE.md` and `specs/006-store-commerce-operations/commerce-migration-review.md`. Feature-branch push only; preserve unrelated dirty files and never force-push.
+
 ## MUSE OVERNIGHT HANDOFF — 2026-09-07 (for GPT-6 Astra review)
 
 Branch: codex/commerce-kernel-convergence

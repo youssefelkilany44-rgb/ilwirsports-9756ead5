@@ -1,4 +1,24 @@
-# Current Commerce Checkpoint - 2026-09-07
+# Current Astra Migration Precheck - 2026-09-07
+
+This section supersedes older root/Muse checkpoints and owner-apply instructions.
+
+- **MIGRATION PRECHECK: FAIL. Do not apply the four migrations or publish checkout.**
+- Worktree: `D:\app\ilwirsports2\_codex_work\workspace-move-recovery`; branch `codex/commerce-kernel-convergence`; remote `youssefelkilany44-rgb/ilwirsports-9756ead5`.
+- Complete Muse diff `b79249942..95e870e89` reviewed. Remote verified `95e870e894a299d02c7ef08225de1b489c5491aa` before this repair. Current checkpoint is the subsequent commit; verify HEAD/remote directly.
+- Live version: `bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e`, branch `__orphan__`; nonsense-path control returned 404. Not this branch.
+- Fresh read-only DB evidence: 48 orders, 14 payments, newest payment Aug 27; 12 products / 4 public; zero active pending/pending-review legacy holds at observation time. Recheck at cutover.
+- FULL UNIT finished: 5,738 passed / 0 failed / 180 pending, 5,918 total in `.qa/commerce-full-20260907.json`. Shared branch advanced during the run, so exact SHA attribution is not pinned. Prior 27 failures are historical. Build/typecheck completed before this SQL-only repair.
+- FRESH: 70 targeted unit tests pass; 28 SQL cases plus four-migration replay and preservation of 48 synthetic orders / 14 synthetic payments pass. Synthetic rows are not production data.
+- FIXED: database cron had no JWT and quote guard blocked expiry. Migration 3 now scopes the service claim to the ACL-protected sweeper function, restores caller context on normal/exception exits, rejects anon/authenticated calls and preserves paid orders. The order guard stays strict.
+- Harness executes captured production pricing, Flex commission and sweeper definitions in `scripts/fixtures/commerce-production-triggers.sql`. Full schema, other side effects and separate-session concurrency remain UNVERIFIED.
+- RELEASE FAILURE: `node scripts/verify-commerce-migrations.mjs --release-precheck` exits 1: `PUBLIC_CATALOGUE_EXPOSES_INTERNAL_METADATA`. Raw metadata contains importer trace/provenance; PDP uses wildcard projection. Do not remove/skip the assertion. Migration 4 is explicitly marked not approved.
+- Root next contract: preserve complete admin metadata; implement an explicit public database field/metadata boundary, not JS-only redaction. Test direct anon AND ordinary authenticated access, service/admin access, list/PDP/SEO/feed consumers and PostgREST embedded relationships. No destructive metadata cleanup or browser service key. Luna inventory is evidence, not architecture approval.
+- Muse browser probes are incomplete: one has no assertions; price text can substitute for real product links; overflow is logged, not asserted. Keep good changes, strengthen probes before UI acceptance. Venue context and review empty-filter behavior remain under review.
+- No production SQL, main merge, Lovable publication, live keys/charges, notification blast or AdSense resubmission. No TestSprite run against this undeployed branch.
+- Usage last read: 27% five-hour remaining. Finish checkpoint; do not start broad architecture. No reset credit consumed.
+- NEXT: catalogue boundary, full-schema/two-session SQL proof, remaining PDP/admin/refund/recovery integration, then owner-gated sandbox deployment proof. Continue Store Admin/Importer and AdSense per latest priority, preserving the membership/league/club/FCM program. Spec 006/011 runtime tasks remain open.
+
+## Prior Root Checkpoint (Historical)
 
 This block supersedes the historical sections below for the current Store work.
 
