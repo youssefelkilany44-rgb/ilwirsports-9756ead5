@@ -1,3 +1,133 @@
+# CHECKPOINT — 2026-09-07, closing. Read this before the block below it.
+
+The block underneath is still accurate about **what** was built. This one
+supersedes it on **SHAs, on why the owner-apply failed, and on what is left**.
+
+| | |
+|---|---|
+| WORKTREE | `D:\app\ilwirsports2\_codex_work\workspace-move-recovery` |
+| BRANCH | `codex/commerce-kernel-convergence` |
+| SQL FIX COMMIT | `ff70645d5` |
+| CURRENT SHA | this document's own commit, one ahead of `ff70645d5` — run `git rev-parse HEAD` |
+| REMOTE SHA | pushed to `origin/codex/commerce-kernel-convergence`, verified with `git ls-remote` |
+| DEPLOYED SHA | `bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e` — **not this branch, older than every fix**. `branch: "__orphan__"` in `/version.json`. |
+| MIGRATIONS PENDING | **all six.** Nothing from this release is in production. |
+| STORE | **RED.** Blocked on owner apply + Publish, not on engineering. |
+| ADSENSE | **NOT READY.** 350 URLs submitted, ~93 thin. The fixes are written; none are deployed, so the live numbers are unchanged. |
+
+## THE SQL-EDITOR 42501 — found, fixed, fenced
+
+The owner's apply attempt in the Lovable / Supabase SQL Editor failed with:
+
+```
+42501: permission denied to set parameter "request.jwt.claim.role"
+```
+
+**One statement, one file.** `20260906112000_commerce_inventory_scope.sql`, at
+`release_expired_reservations()`, carried a function-level
+`SET "request.jwt.claim.role" = 'service_role'` clause. PostgreSQL evaluates that
+as DDL at `CREATE FUNCTION` time; the Editor's role is refused it, and the whole
+migration aborted. Because every file is wrapped in `BEGIN … COMMIT`, **nothing
+was partially applied** — there is no wreckage to clean up.
+
+It was **not** a stray test line. `20260821140000_stock_reservation.sql` schedules
+that sweeper on `pg_cron` every five minutes; pg_cron runs it as `postgres` with no
+JWT, so `auth.role()` is `NULL`, and once `20260906110000` lands
+`guard_commerce_quote` rejects any sweep touching a quoted order. Without the claim
+the sweeper breaks; with the DDL clause the migration cannot be applied.
+
+**Fix:** the claim is now raised *inside* the function body with
+`set_config('request.jwt.claim.role','service_role', true)` and restored on both the
+success and the exception path. That is the same privilege every PostgREST request
+already exercises; only the DDL form is refused. The order-quote guard is not
+relaxed.
+
+**UNVERIFIED —** the run-time form has not been executed against production.
+`APPLY-ORDER-VERIFIED.md §2` is a one-statement read-only pre-flight that settles it
+before anything is applied. Also unprobed: whether that `cron.job` row is actually
+live (`cron.job` is not readable with the anon key).
+
+**The line this draws, and the gate that holds it:** production owner-apply SQL now
+carries migration DDL/DML/functions/grants/policies only. RLS impersonation —
+`SET`/`set_config` of `request.jwt.*`, `SET ROLE`, `SET SESSION AUTHORIZATION` —
+belongs to `scripts/verify-commerce-migrations.mjs`.
+
+```bash
+node scripts/verify-owner-apply-sql.mjs
+```
+
+Scans all **513** migrations for statements the Editor role would refuse, with
+comments stripped, and proves itself on a known-bad and a known-good fixture before
+judging a real file. **PASS, 0 offences.** Mutation-tested against the real file.
+
+`20260907040000` also gained the VERIFY row the runbook claimed it had and it did
+not — the doc promised the owner a result no statement produced.
+
+## GATES ON THIS TREE
+
+```
+node scripts/verify-owner-apply-sql.mjs                        PASS, 0 offences (513 migrations)
+node scripts/verify-commerce-migrations.mjs --release-precheck  PASS 33 / 0 failed
+```
+
+Cases 24 and 25 cover `release_expired_reservations()` directly — cron sweeping
+without a JWT, and caller settings restored on failure — and both still pass in the
+new form. Unit (5,849 passed / 0 failed) and tsc (0) were green on `dcd4db3e0` and
+were not re-run for a change that touches only SQL and one new script.
+
+## → THE CANONICAL RUNBOOK
+
+**`supabase/migrations/APPLY-ORDER-VERIFIED.md`.** It is the single source of truth:
+exact order, what must not be re-run, the exact file per step, the exact expected
+row per step, the read-only pre-flight, the post-apply probes, and rollback per step.
+If another document disagrees with it, that document is stale.
+
+Do not re-run `20260906060000_public_read_league_seasons.sql` — it is applied.
+`20260906050000` is undetermined but idempotent, and it goes last.
+
+## OWNER ACTIONS — 3
+
+1. Run the §2 pre-flight, then apply the six files in the §3 order, checking each
+   expected result before starting the next.
+2. **Publish**, then `curl -s https://ilwirsports.app/version.json` — a push to the
+   branch is not a deploy.
+3. Open `/admin/store`: the "What a logged-out visitor sees" card answers in one
+   line whether the shop is actually visible to a stranger.
+
+## UNTOUCHED DOMAINS — nothing was started and abandoned
+
+Flex League · Team League · Tournaments · Clubs beyond the anon read fix ·
+Membership and competition payment journeys · FCM · Email lifecycle ·
+Product importer · Store automation · App-wide UI pass ·
+Spec 001–011 task classification. **No half-finished work in any of them.**
+
+## NOT PROVEN
+
+No checkout run. No webhook delivered. No sandbox payment (no HitPay credentials
+exist in this environment; none were requested). No email, no push. No browser walk
+of a storefront that has no products in it. Local SQL is a fixture, not production.
+
+## CONTINUATION BOUNDARIES
+
+**Muse / next implementing agent — start here.** Everything in this checkpoint is
+SQL and documentation; no application code changed. Do **not** re-audit the
+catalogue boundary or the 42501 — both are implemented, gate-green and
+mutation-tested. Pick a single untouched domain from the list above and run the full
+Spec Kit chain on it. If the migrations are still unapplied when you start, take
+`/admin/store` or the importer: neither needs a deploy to be worth doing.
+
+**Astra — first action.** Run the two gates above (they take under a minute), then
+open `APPLY-ORDER-VERIFIED.md`. If the owner has applied the migrations, run
+`node scripts/adsense-content-audit.mjs` and compare against the ~93-thin baseline.
+If they have not, do not apply them yourself — that is owner-gated — and do not
+start a second lane on the store.
+
+**Both:** 11 pre-existing dirty files from other agents are untouched, unstaged and
+not reverted. Leave them that way. Stage explicit paths only; never `git add .` in
+this worktree.
+
+---
+
 # CURRENT — Opus 5 root convergence, 2026-09-07
 
 **This block supersedes the "MIGRATION PRECHECK: FAIL" line below.** Astra's
