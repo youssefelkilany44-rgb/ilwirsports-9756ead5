@@ -10,7 +10,7 @@ export const Route = createFileRoute("/blog/women-sports-malaysia")({
       path: PATH,
       title: "Women's Sports in Malaysia — Where to Play in 2026 | ILWIR",
       description:
-        "Women-only and women-friendly futsal, badminton, padel and netball sessions across KL, PJ and Subang. Hijab-friendly, beginner-welcome, judgement-free.",
+        "How to find women-only and women-friendly futsal, badminton, padel and netball sessions across KL, PJ and Subang: what to look for and how to start.",
       datePublished: "2026-05-26",
       keywords:
         "women sports malaysia, women futsal kl, women badminton, women padel malaysia, hijab friendly sports, ladies only sports kl, sukan wanita malaysia",
@@ -19,41 +19,41 @@ export const Route = createFileRoute("/blog/women-sports-malaysia")({
     <BlogPost
       eyebrow="GUIDE · MALAYSIA"
       title="Women's Sports in Malaysia — Where to Play in 2026"
-      intro="Casual sports in Malaysia have historically been a men's world. That's quietly changing. Women-only futsal cages, hijab-friendly padel sessions, beginner badminton ladders — they exist, you just need to know where to look. Here's the 2026 map."
+      intro="Casual sports in Malaysia have historically been a men's world. That's quietly changing — women-only futsal slots, hijab-friendly padel sessions and beginner badminton ladders are all findable if you know what to look for. Here's how."
       sections={[
         {
           heading: "Women-only futsal in KL",
           body: [
-            "KL Lionesses run weekly Tuesday sessions at Powerleague Mont Kiara, mixed-level, open to beginners. Cheras Queens FC do Friday nights at KLFA — slightly more competitive.",
-            "Both are listed publicly on ILWIR with women-only visibility tags.",
+            "Women-only futsal slots run weekly across the Klang Valley, usually on weekday evenings, at mixed-level and open to beginners. Look for sessions explicitly tagged women-only with a named host and a capped roster.",
+            "Browse ILWIR's public sessions and filter for women-only games — the listing shows the host, the level tag and who is already in before you commit.",
           ],
         },
         {
           heading: "Hijab-friendly padel & badminton",
           body: [
-            "Padel Society KL runs ladies-only padel clinics every other Sunday — court windows are covered for privacy.",
-            "Setia Alam Sports Arena and KGPA both host private women-only badminton bookings on request — message the host directly through the club page.",
+            "For padel, look for ladies-only clinics and covered court windows, which many venues offer for privacy on request. For badminton, several larger halls accommodate private women-only block bookings — message the host or club directly through the club page to ask.",
+            "The right question to ask any host is simple: who else is in the session, and is the slot genuinely closed to outside joiners?",
           ],
         },
         {
           heading: "Beginner-friendly entry points",
           body: [
-            "If you've never played: look for ILWIR sessions tagged beginner-friendly and women-friendly. Hosts pre-screen the vibe so you're not the only newcomer in a room of regulars.",
-            "Most clubs offer a one-session trial, no commitment.",
+            "If you've never played: look for sessions tagged beginner-friendly and women-friendly. Good hosts pre-screen the vibe so you're not the only newcomer in a room of regulars.",
+            "Many clubs let you try a single session before committing to anything recurring — take the trial before you pay for a package.",
           ],
         },
         {
           heading: "Netball, volleyball, running",
           body: [
-            "Netball is alive and well across the Klang Valley — KL Netball League runs Sunday morning matches at Bukit Kiara.",
-            "Pacers KL women's running group meets every Wednesday at Bukit Aman, all paces welcome. Find them on ILWIR's discover page.",
+            "Netball is alive and well across the Klang Valley, with Sunday morning leagues drawing regular crowds. Women's running groups meet midweek across KL's parks, usually all paces welcome.",
+            "Find current listings on ILWIR's discover page rather than trusting a fixed schedule — groups move venues and times with the season.",
           ],
         },
         {
-          heading: "How ILWIR keeps it safe",
+          heading: "How to stay safe booking as a woman",
           body: [
-            "Verified hosts, visibility controls (women-only, friends-only, public), prayer-aware scheduling, no-ego rules enforced by community moderation.",
-            "Players control who can see their profile, message them, or invite them. Nothing public unless you opt in.",
+            "Book sessions with verified, named hosts. Prefer capped rosters over open walk-ins. Check who is already listed in the session before you RSVP, and keep first contact inside the app's messaging.",
+            "On ILWIR, players control who can see their profile, message them, or invite them. Nothing is public unless you opt in.",
           ],
         },
       ]}

@@ -46,7 +46,9 @@ export const Route = createFileRoute("/compete")({
         content:
           "Pick-up ladders for tennis, padel & badminton. Rated matches, anti-grind caps, real ranking.",
       },
+      { property: "og:url", content: "https://ilwirsports.app/compete" },
     ],
+    links: [{ rel: "canonical", href: "https://ilwirsports.app/compete" }],
   }),
   errorComponent: ({ error }) => (
     <div className="p-6 text-center text-sm text-muted-foreground">

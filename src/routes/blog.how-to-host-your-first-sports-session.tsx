@@ -19,7 +19,7 @@ export const Route = createFileRoute("/blog/how-to-host-your-first-sports-sessio
     <BlogPost
       eyebrow="PLAYBOOK · HOSTS"
       title="How to Host Your First Sports Session (Without the Drama)"
-      intro="Anyone can book a court. The hard part is filling it with the right people, collecting the money before game day, and avoiding the 'sorry bro can't make it' message at 6 PM. After thousands of hosted sessions on ILWIR, here's the playbook that works."
+      intro="Anyone can book a court. The hard part is filling it with the right people, collecting the money before game day, and avoiding the 'sorry bro can't make it' message at 6 PM. Here's a hosting playbook built from how regular ILWIR hosts actually run their sessions."
       sections={[
         {
           heading: "Step 1: Pick a slot that actually fills",
@@ -50,7 +50,7 @@ export const Route = createFileRoute("/blog/how-to-host-your-first-sports-sessio
         {
           heading: "Step 5: Send a 2-hour reminder",
           body: [
-            "ILWIR sends an automatic reminder, but a personal nudge in the session chat 2 hours before kickoff cuts no-shows in half. Mention the weather, the court entrance, the parking — small touches signal you actually run a tight ship.",
+            "ILWIR sends an automatic reminder, but a personal nudge in the session chat 2 hours before kickoff cuts no-shows noticeably. Mention the weather, the court entrance, the parking — small touches signal you actually run a tight ship.",
           ],
         },
         {
