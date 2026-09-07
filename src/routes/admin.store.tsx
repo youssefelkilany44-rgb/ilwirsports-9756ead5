@@ -20,6 +20,7 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { StoreTodayStrip } from "@/components/admin/StoreTodayStrip";
+import { PublicCatalogueHealthCard } from "@/components/admin/PublicCatalogueHealthCard";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
 
@@ -597,6 +598,11 @@ function StoreOverview() {
         waiting on me" — this page used to answer neither.
       */}
       <StoreTodayStrip />
+      {/*
+        Directly under the money, because it is the question the money depends
+        on. A shop with no visible products cannot take any.
+      */}
+      <PublicCatalogueHealthCard />
       <InventoryMatrix />
       <div className="grid gap-4 p-6 md:grid-cols-2 md:p-10">
         {TABS.map((t) => (

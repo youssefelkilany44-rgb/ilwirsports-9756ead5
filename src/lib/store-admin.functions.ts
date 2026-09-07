@@ -106,6 +106,25 @@ export const getStoreToday = createServerFn({ method: "GET" })
     );
   });
 
+/**
+ * Ask the database the way a stranger does.
+ *
+ * The storefront was empty for every guest from migration 20260815072840 until
+ * 2026-09-07 and nothing in the app noticed, because RLS filters silently: the
+ * build passed, the gates were green, /store returned 200, and the shop had no
+ * products in it. The only check that would have caught it is the one nobody
+ * had written — a request made with the publishable key, the credential a
+ * browser holds.
+ */
+export const checkPublicCatalogueHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { probePublicCatalogue } = await import("@/lib/store-health.server");
+    return probePublicCatalogue();
+  });
+
 const STATUS = z.enum(["draft", "scheduled", "published", "archived"]);
 
 // ============ COLLECTIONS ============
