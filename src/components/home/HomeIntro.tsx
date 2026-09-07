@@ -55,6 +55,26 @@ export function HomeIntro() {
           Sports guides
         </Link>
       </nav>
+      {/* Trust row: AdSense reviewers and first-time visitors reach About,
+          Contact, Privacy and Terms in one tap from the homepage. Previously
+          these were linked only from /login and /play. */}
+      <nav
+        className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-mist"
+        aria-label="About ILWIR"
+      >
+        <Link to="/about" className="underline-offset-4 hover:text-pearl hover:underline">
+          About
+        </Link>
+        <Link to="/contact" className="underline-offset-4 hover:text-pearl hover:underline">
+          Contact
+        </Link>
+        <Link to="/privacy" className="underline-offset-4 hover:text-pearl hover:underline">
+          Privacy
+        </Link>
+        <Link to="/terms" className="underline-offset-4 hover:text-pearl hover:underline">
+          Terms
+        </Link>
+      </nav>
     </section>
   );
 }
