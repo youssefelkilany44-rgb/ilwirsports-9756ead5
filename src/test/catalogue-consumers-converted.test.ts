@@ -30,9 +30,6 @@ import { join } from "node:path";
 
 const REVOKED = ["products", "product_variants", "product_images", "product_packages"];
 
-/** The credential is named where the query builder opens, not on the .from() line. */
-const LOOKBACK = 400;
-
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry);
@@ -46,12 +43,91 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-type Read = { file: string; line: number; table: string; snippet: string };
+type Read = { file: string; line: number; table: string; receiver: string };
+
+/**
+ * Which VARIABLE performs the read, and what was that variable bound to.
+ *
+ * Two earlier versions of this scan were wrong in opposite directions. The
+ * first only flagged a read when it could see `const { supabase } = context`
+ * within a few hundred characters, and missed cartSubtotalCents(supabase,
+ * userId) entirely — the credential arrives there as a function PARAMETER. The
+ * second treated anything without a nearby service client as a violation, and
+ * reported sixteen false positives inside long MCP handlers where
+ * `supabaseServiceRole()` was simply further up the function.
+ *
+ * Neither distance nor absence is the question. The question is what the
+ * receiver was bound to, so that is what this resolves.
+ */
+const APPROVED_CLIENT =
+  /supabaseAdmin|supabaseServiceRole|getPublicStoreClient|createServiceClient|serverOfferClient/;
+
+/** The identifier immediately left of `.from(`, through casts and parens. */
+function receiverOf(source: string, at: number): string {
+  let i = at - 1;
+  for (;;) {
+    while (i >= 0 && /\s/.test(source[i])) i -= 1;
+    if (i >= 0 && source[i] === ")") {
+      // `(x as any).from(` / `(await y()).from(` — step over the group.
+      let depth = 0;
+      while (i >= 0) {
+        if (source[i] === ")") depth += 1;
+        else if (source[i] === "(") {
+          depth -= 1;
+          if (depth === 0) break;
+        }
+        i -= 1;
+      }
+      const inner = source.slice(i + 1, at - 1);
+      const named = inner.match(/([A-Za-z_$][\w$]*)\s*(?:as\s+\w+)?\s*$/) ?? inner.match(/([A-Za-z_$][\w$]*)/);
+      return named?.[1] ?? "";
+    }
+    break;
+  }
+  const before = source.slice(Math.max(0, i - 80), i + 1);
+  return before.match(/([A-Za-z_$][\w$]*)\s*$/)?.[1] ?? "";
+}
+
+/** Is this identifier bound to a service/public client anywhere in the file? */
+function isApprovedBinding(source: string, name: string): boolean {
+  if (!name) return false;
+  if (APPROVED_CLIENT.test(name)) return true;
+  const patterns = [
+    new RegExp(`(?:const|let|var)\\s+${name}\\s*(?::[^=]+)?=\\s*[^;\\n]*(?:${APPROVED_CLIENT.source})`),
+    new RegExp(`\\{[^}]*\\b(?:supabaseAdmin|supabaseServiceRole)\\s*:\\s*${name}\\b[^}]*\\}`),
+    new RegExp(`${name}\\s*=\\s*[^;\\n]*(?:${APPROVED_CLIENT.source})`),
+  ];
+  return patterns.some((re) => re.test(source));
+}
+
+/**
+ * Comments describe the bug that was fixed, and quote the code that caused it.
+ * Scanning them finds the explanation and calls it the defect. (This is the
+ * third assertion in this repository to trip over its own documentation.)
+ */
+function statementsOf(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, " "))
+    .split("\n")
+    .map((line) => (line.trim().startsWith("//") ? "" : line))
+    .join("\n");
+}
+
+/**
+ * commerce-quote.server.ts takes its client as a parameter and is the one place
+ * the credential is INJECTED rather than chosen. It is exempt here because it
+ * is covered better elsewhere: one-monetary-authority.test.ts asserts that both
+ * quote entry points and the order writer all pass supabaseAdmin, which is the
+ * property that actually matters. An exemption that points at the test covering
+ * it is a cross-reference; one that points at nothing is a hole.
+ */
+const COVERED_ELSEWHERE = new Set(["src/lib/commerce-quote.server.ts"]);
 
 function callerCredentialReads(): Read[] {
   const found: Read[] = [];
   for (const file of walk("src")) {
-    const source = readFileSync(file, "utf8");
+    if (COVERED_ELSEWHERE.has(file)) continue;
+    const source = statementsOf(readFileSync(file, "utf8"));
     for (const table of REVOKED) {
       const needle = `.from("${table}")`;
       let cursor = 0;
@@ -59,18 +135,13 @@ function callerCredentialReads(): Read[] {
         const at = source.indexOf(needle, cursor);
         if (at === -1) break;
         cursor = at + 1;
-        const before = source.slice(Math.max(0, at - LOOKBACK), at);
-        // A service client, or the public catalogue client, is fine. What is
-        // not fine is the request-scoped client from `context`.
-        if (/supabaseAdmin|supabaseServiceRole|getPublicStoreClient|publicClient|catalogue\b/.test(before)) {
-          continue;
-        }
-        if (!/const \{[^}]*\bsupabase\b[^}]*\}|context\.supabase/.test(before)) continue;
+        const receiver = receiverOf(source, at);
+        if (isApprovedBinding(source, receiver)) continue;
         found.push({
           file,
           line: source.slice(0, at).split("\n").length,
           table,
-          snippet: source.slice(at, at + 60).split("\n")[0],
+          receiver,
         });
       }
     }
@@ -82,27 +153,67 @@ describe("nothing reads a revoked catalogue table with the caller's credential",
   it("finds no unconverted reader", () => {
     const offenders = callerCredentialReads();
     expect(
-      offenders.map((o) => `${o.file}:${o.line} reads ${o.table}`),
+      offenders.map((o) => `${o.file}:${o.line} reads ${o.table} via \`${o.receiver}\``),
       "these will return 42501 for every signed-in customer once migration 20260907040000 is applied",
     ).toEqual([]);
   });
 
-  it("NEGATIVE CONTROL: the scan can actually see a violation", () => {
-    // Without this, a scan that silently matched nothing would pass forever.
-    const sample = `
-      const { supabase, userId } = context as any;
-      const { data } = await supabase
-        .from("product_variants")
-        .select("id");
-    `;
-    const before = sample.slice(0, sample.indexOf('.from("product_variants")'));
-    expect(/supabaseAdmin|supabaseServiceRole|getPublicStoreClient/.test(before)).toBe(false);
-    expect(/const \{[^}]*\bsupabase\b[^}]*\}|context\.supabase/.test(before)).toBe(true);
+  it("NEGATIVE CONTROL: it rejects a caller client, destructured", () => {
+    const sample = `const { supabase, userId } = context as any;\nawait supabase.from("products")`;
+    const at = sample.indexOf('.from("products")');
+    expect(isApprovedBinding(sample, receiverOf(sample, at))).toBe(false);
   });
 
-  it("and it still SEES the reads it is meant to allow", () => {
-    // The scan must not be passing because it stopped finding anything at all.
-    let serviceReads = 0;
+  it("NEGATIVE CONTROL: and one that arrives as a function PARAMETER", () => {
+    // cartSubtotalCents(supabase, userId) — the case a proximity scan misses,
+    // because the credential is never destructured near the query.
+    const sample = `async function cartSubtotalCents(supabase: any, userId: string) {\n  await supabase.from("products").select("id");\n}`;
+    const at = sample.indexOf('.from("products")');
+    expect(receiverOf(sample, at)).toBe("supabase");
+    expect(isApprovedBinding(sample, receiverOf(sample, at))).toBe(false);
+  });
+
+  it("POSITIVE CONTROL: it accepts a service client bound far from the query", () => {
+    // The case a proximity scan gets wrong in the other direction — sixteen
+    // false positives inside long MCP handlers.
+    const filler = "// ...\n".repeat(120);
+    const sample = `const sb = supabaseServiceRole();\n${filler}await sb.from("products").select("id");`;
+    const at = sample.indexOf('.from("products")');
+    expect(receiverOf(sample, at)).toBe("sb");
+    expect(isApprovedBinding(sample, receiverOf(sample, at))).toBe(true);
+  });
+
+  it("POSITIVE CONTROL: it sees through a cast and a rename", () => {
+    const cast = `await (supabaseAdmin as any).from("products").select("id")`;
+    expect(isApprovedBinding(cast, receiverOf(cast, cast.indexOf('.from("products")')))).toBe(true);
+    const renamed = `const { supabaseAdmin: catalogue } = await import("x");\nawait catalogue.from("products").select("id")`;
+    expect(
+      isApprovedBinding(renamed, receiverOf(renamed, renamed.indexOf('.from("products")'))),
+    ).toBe(true);
+  });
+
+  it("every named factory in the allowlist really returns a service client", () => {
+    // The scan trusts these names. If one of them ever stopped returning the
+    // service client, the whole check would go quietly green.
+    const offers = readFileSync("src/lib/store-offers.functions.ts", "utf8");
+    const factory = offers.slice(
+      offers.indexOf("async function serverOfferClient"),
+      offers.indexOf("async function serverOfferClient") + 300,
+    );
+    expect(factory).toContain("return supabaseAdmin");
+    expect(offers).not.toContain("SUPABASE_PUBLISHABLE_KEY");
+  });
+
+  it("the exemption is not a hole: the covering test really covers it", () => {
+    const covering = readFileSync("src/test/one-monetary-authority.test.ts", "utf8");
+    expect(covering).toContain("resolveCommerceQuote(supabaseAdmin");
+    expect(covering).toContain("resolveCommerceQuote(client, input, userId)");
+    expect(COVERED_ELSEWHERE.size, "every exemption needs a named covering test").toBe(1);
+  });
+
+  it("and it is still looking at a real number of reads", () => {
+    // The scan must not be passing because it stopped matching anything.
+    let reads = 0;
     for (const file of walk("src")) {
       const source = readFileSync(file, "utf8");
       for (const table of REVOKED) {
@@ -111,13 +222,11 @@ describe("nothing reads a revoked catalogue table with the caller's credential",
           const at = source.indexOf(`.from("${table}")`, cursor);
           if (at === -1) break;
           cursor = at + 1;
-          if (/supabaseAdmin|supabaseServiceRole|catalogue\b/.test(source.slice(Math.max(0, at - LOOKBACK), at))) {
-            serviceReads += 1;
-          }
+          reads += 1;
         }
       }
     }
-    expect(serviceReads).toBeGreaterThan(30);
+    expect(reads).toBeGreaterThan(50);
   });
 });
 
@@ -141,6 +250,21 @@ describe("the converted surfaces kept their scoping", () => {
         "supabaseAdmin",
       );
     }
+  });
+
+  it("the reward-code subtotal no longer reads 0 when the cart cannot be read", () => {
+    // Returning 0 on a failed read tells a customer their basket is too small
+    // to use a code they have genuinely earned.
+    const orders = readFileSync("src/lib/orders.functions.ts", "utf8");
+    const helper = orders.slice(
+      orders.indexOf("async function cartSubtotalCents"),
+      orders.indexOf("async function cartSubtotalCents") + 1600,
+    );
+    expect(helper).toContain("CART_SUBTOTAL_UNAVAILABLE");
+    expect(helper).toContain("if (cartError) throw");
+    expect(helper).toContain("if (itemsError) throw");
+    // An empty cart is still legitimately zero.
+    expect(helper).toContain("if (!cart?.id) return 0;");
   });
 
   it("the wishlist is still scoped to the verified user id", () => {

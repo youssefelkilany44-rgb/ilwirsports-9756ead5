@@ -89,18 +89,34 @@ type ResolvedReward = {
   freeShipping?: boolean;
 };
 
-/** Sum of the current user's cart lines in cents (for min-subtotal gating). */
+/**
+ * Sum of the current user's cart lines in cents (for min-subtotal gating).
+ *
+ * Two things were wrong here. The cart lines were read with the CALLER's
+ * credential through a product_variants -> products embed, which migration
+ * 20260907040000 revokes from `authenticated`; and both reads discarded their
+ * error, so any failure returned 0 — which reads as "your basket is empty" and
+ * rejects a perfectly valid reward code with "minimum subtotal not met". The
+ * customer is told they have not spent enough. They have.
+ *
+ * `carts` is still resolved with the caller's credential so RLS decides whose
+ * cart this is; the catalogue join runs on the service client, scoped by the id
+ * that came back.
+ */
 async function cartSubtotalCents(supabase: any, userId: string): Promise<number> {
-  const { data: cart } = await supabase
+  const { data: cart, error: cartError } = await supabase
     .from("carts")
     .select("id")
     .eq("user_id", userId)
     .maybeSingle();
+  if (cartError) throw new Error(`CART_SUBTOTAL_UNAVAILABLE:${cartError.message}`);
   if (!cart?.id) return 0;
-  const { data: items } = await supabase
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: items, error: itemsError } = await supabaseAdmin
     .from("cart_items")
     .select("quantity, product_variants:variant_id(price_cents, products:product_id(price_cents))")
     .eq("cart_id", cart.id);
+  if (itemsError) throw new Error(`CART_SUBTOTAL_UNAVAILABLE:${itemsError.message}`);
   return ((items ?? []) as any[]).reduce(
     (a, it) =>
       a +
