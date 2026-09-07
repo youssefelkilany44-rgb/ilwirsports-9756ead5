@@ -35,6 +35,46 @@ export interface ClubMemberMute {
 /**
  * Pure helper functions for testability and business rules (T-CH11)
  */
+
+/**
+ * C-01 (spec 002): a schema failure must never report `reason: "unshipped"`.
+ *
+ * Before this helper, the channel select and the auto-provision insert both
+ * failed silently when `club_chat_channels` was absent, and the handler fell
+ * through to `status: "disabled", reason: "unshipped"` — which the room renders
+ * as "coming soon". A failed read rendered as absence (Constitution V).
+ *
+ * Four states, kept separate:
+ * - read threw (select or provision) -> `{ status: "error", reason: "schema" }`
+ *   with a retry at the surface. NEVER "unshipped".
+ * - channel exists and is enabled (or caller can bypass) -> ready.
+ * - channel exists but disabled for this caller -> disabled/unshipped (genuine).
+ */
+export type ClubChatReadState =
+  | { status: "ready"; reason: null }
+  | { status: "disabled"; reason: "unshipped" }
+  | { status: "error"; reason: "schema" };
+
+export function resolveChannelReadState(input: {
+  channelError: unknown;
+  channel: { enabled: boolean } | null;
+  provisionError: unknown;
+  canBypassDisabled: boolean;
+}): ClubChatReadState {
+  // A read that throws is a schema/backend failure, never "unshipped".
+  if (input.channelError) return { status: "error", reason: "schema" };
+  if (input.channel) {
+    if (input.channel.enabled || input.canBypassDisabled) {
+      return { status: "ready", reason: null };
+    }
+    return { status: "disabled", reason: "unshipped" };
+  }
+  // No channel and no select error means auto-provision was attempted: a
+  // provision failure is still a failed read, never absence.
+  if (input.provisionError) return { status: "error", reason: "schema" };
+  // No channel, no error anywhere: fail closed rather than claim "unshipped".
+  return { status: "error", reason: "schema" };
+}
 export function isUserMuted(
   mute: { muted_until: string } | null | undefined,
   now: number = Date.now()
@@ -137,27 +177,41 @@ export const getClubChatMessages = createServerFn({ method: "GET" })
       };
     }
 
-    // Get or auto-provision channel for club
-    let { data: channel } = await (supabaseAdmin as any)
+    // Get or auto-provision channel for club.
+    // C-01: capture read errors. A missing `club_chat_channels` table makes
+    // BOTH calls below fail; ignoring those errors reported "unshipped".
+    const { data: channelData, error: channelError } = await (supabaseAdmin as any)
       .from("club_chat_channels")
       .select("*")
       .eq("club_id", data.clubId)
       .maybeSingle();
 
-    if (!channel) {
+    let channel = channelData;
+    let provisionError: unknown = null;
+    if (!channel && !channelError) {
       // Auto-provision channel
       const { data: newChan, error } = await (supabaseAdmin as any)
         .from("club_chat_channels")
         .insert({ club_id: data.clubId, enabled: true, retention_days: 90 })
         .select()
         .single();
-      if (!error && newChan) channel = newChan;
+      if (!error && newChan) {
+        channel = newChan;
+      } else {
+        provisionError = error ?? new Error("channel provision returned no row");
+      }
     }
 
-    if (!channel || (!channel.enabled && !isOwner && membership?.role !== "admin")) {
+    const read = resolveChannelReadState({
+      channelError,
+      channel: channel ?? null,
+      provisionError,
+      canBypassDisabled: isOwner || membership?.role === "admin",
+    });
+    if (read.status !== "ready") {
       return {
-        status: "disabled" as const,
-        reason: "unshipped" as const,
+        status: read.status,
+        reason: read.reason,
         channel: channel ?? null,
         messages: [] as ClubChatMessage[],
         nextCursor: null,

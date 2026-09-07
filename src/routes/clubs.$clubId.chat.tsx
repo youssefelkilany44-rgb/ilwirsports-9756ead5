@@ -179,8 +179,10 @@ function ClubChatPage() {
       <main className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {isLoading ? (
           <ClubChatSkeleton />
-        ) : isError ? (
-          /* State 1: Failed State */
+        ) : isError || chatData?.status === "error" ? (
+          /* State 1: Failed State (query threw OR the read function reported a
+             schema/backend failure via C-01's { status: "error" }. Both get a
+             retry — a failed read must never render as an empty feed.) */
           <div
             className="flex flex-col items-center justify-center h-full p-8 text-center space-y-3"
             data-testid="chat-failed"
@@ -189,7 +191,11 @@ function ClubChatPage() {
             <AlertCircle className="h-8 w-8 text-rose-400" />
             <h2 className="text-base font-bold text-pearl">{t("club.chat.failed")}</h2>
             <p className="text-xs text-mist max-w-xs">
-              {error instanceof Error ? error.message : "Network error"}
+              {error instanceof Error
+                ? error.message
+                : chatData?.status === "error"
+                  ? "The chat service didn't answer (schema). Nothing was lost — try again."
+                  : "Network error"}
             </p>
             <button
               type="button"

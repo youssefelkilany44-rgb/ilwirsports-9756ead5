@@ -86,7 +86,7 @@ export function BottomNav() {
   return (
     <nav
       ref={navRef}
-      aria-label="Primary"
+      aria-label={t("nav.primary")}
       dir="ltr"
       data-bottom-nav
       className="fixed inset-x-0 bottom-0 z-[var(--z-nav,40)] border-t border-border/60 bg-background/95 backdrop-blur-md transform-gpu"
@@ -124,7 +124,7 @@ export function BottomNav() {
                   aria-current={active ? "page" : undefined}
                   aria-label={
                     disabled
-                      ? `${label} — ${status === "maintenance" ? "under maintenance" : "coming soon"}`
+                      ? `${label} — ${status === "maintenance" ? t("nav.statusMaintenance") : t("nav.statusComingSoon")}`
                       : (ariaLabel ?? label)
                   }
                   className={cn(
@@ -161,7 +161,7 @@ export function BottomNav() {
                     )}
                     {accent === "chats" && status === "live" && chatsUnread > 0 && (
                       <span
-                        aria-label={`${chatsUnread} unread messages`}
+                        aria-label={t("nav.unreadMessages", { count: chatsUnread })}
                         className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-background"
                       >
                         {chatsUnread > 99 ? "99+" : chatsUnread}
@@ -221,7 +221,7 @@ export function BottomNav() {
                 />
                 {cartCount > 0 && (
                   <span
-                    aria-label={`${cartCount} items in cart`}
+                    aria-label={t("nav.cartItems", { count: cartCount })}
                     className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-gradient-gold px-1 font-mono text-[10px] font-bold tabular-nums text-onyx ring-2 ring-background"
                   >
                     {cartCount > 99 ? "99+" : cartCount}
@@ -260,7 +260,7 @@ export function BottomNav() {
             <motion.div
               role="dialog"
               aria-modal="true"
-              aria-label="More navigation options"
+              aria-label={t("nav.moreOptions")}
               initial={{ opacity: 0, y: 30, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 30, scale: 0.98 }}
@@ -274,7 +274,7 @@ export function BottomNav() {
                 <button
                   type="button"
                   onClick={() => setIsMoreOpen(false)}
-                  aria-label="Close more navigation"
+                  aria-label={t("nav.closeMore")}
                   className="grid h-8 w-8 place-items-center rounded-full text-mist hover:bg-white/10 hover:text-pearl"
                 >
                   <XIcon className="h-4 w-4" />
