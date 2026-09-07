@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { SignInToContinue } from "@/components/auth/SignInToContinue";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Loader2, Trophy } from "lucide-react";
@@ -39,14 +40,7 @@ function NewLeague() {
 
   if (!uid) {
     return (
-      <div className="min-h-screen grid place-items-center p-6 text-center">
-        <div>
-          <p className="text-sm text-muted-foreground mb-3">{t("leagues.new.signInBody")}</p>
-          <Link to="/login" className="text-primary text-sm font-medium">
-            {t("leagues.new.signIn")}
-          </Link>
-        </div>
-      </div>
+      <SignInToContinue message={t("leagues.new.signInBody")} action={t("leagues.new.signIn")} />
     );
   }
 

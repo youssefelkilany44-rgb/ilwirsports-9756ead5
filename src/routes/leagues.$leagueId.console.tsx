@@ -4,6 +4,7 @@
  * Captain-side auto-confirmed elites surface a FEATURED chip.
  */
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { SignInToContinue } from "@/components/auth/SignInToContinue";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -95,11 +96,7 @@ function Console() {
 
   if (!uid) {
     return (
-      <div className="min-h-screen grid place-items-center p-6 text-center">
-        <Link to="/login" className="text-primary text-sm font-medium">
-          Sign in
-        </Link>
-      </div>
+      <SignInToContinue message="Sign in to open the league console." />
     );
   }
   if (!league) {

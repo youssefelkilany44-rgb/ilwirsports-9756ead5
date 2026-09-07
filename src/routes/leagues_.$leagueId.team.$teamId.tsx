@@ -7,6 +7,7 @@
  * two-hour lock counting down.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { SignInToContinue } from "@/components/auth/SignInToContinue";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, Shield, CalendarDays, QrCode } from "lucide-react";
@@ -110,11 +111,7 @@ function TeamHq() {
 
   if (!uid) {
     return (
-      <div className="grid min-h-screen place-items-center p-6 text-center">
-        <Link to="/login" className="text-sm font-medium text-primary">
-          Sign in
-        </Link>
-      </div>
+      <SignInToContinue message="Sign in to see this team." />
     );
   }
   if (isLoading) {

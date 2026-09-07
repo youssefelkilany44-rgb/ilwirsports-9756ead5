@@ -79,7 +79,14 @@ function TabsLayout() {
       if (s.user && !s.user.email_confirmed_at) {
         const p = window.location.pathname;
         if (isPublicTabPath(p)) return;
-        void supabase.auth.signOut().finally(() => navigate({ to: "/login" }));
+        // Capture where they were BEFORE the sign-out, and carry it — an
+        // unconfirmed email is an interruption, not a decision to leave. The
+        // redirect branch fourteen lines above already does this; this one
+        // dropped them at Home after they confirmed.
+        const back = window.location.pathname + window.location.search;
+        void supabase.auth
+          .signOut()
+          .finally(() => navigate({ to: "/login", search: { redirect: back } as never }));
         return;
       }
       if (!s.user && !authBoot.hasOptimisticUser()) goLogin();

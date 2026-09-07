@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useSignInSearch } from "@/components/auth/SignInToContinue";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -37,6 +38,7 @@ export const Route = createFileRoute("/match/$matchId/verify")({
 });
 
 function MatchVerifyPage() {
+  const signInSearch = useSignInSearch();
   const { matchId } = Route.useParams();
   const { token } = Route.useSearch();
   const { user, isReady } = useAuthReady();
@@ -188,6 +190,7 @@ function MatchVerifyPage() {
           </p>
           <Link
             to="/login"
+            search={signInSearch}
             className="mt-4 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-2.5 text-sm font-bold text-onyx"
           >
             Sign in
