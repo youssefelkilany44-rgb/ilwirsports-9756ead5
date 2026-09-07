@@ -12,12 +12,16 @@ export const Route = createFileRoute("/pro-insights")({
         name: "description",
         content: "Pro-only analytics for ILWIR Sports leagues — coming soon.",
       },
+      // Thin coming-soon page: keep it crawlable-follow but out of the index
+      // until real Pro analytics content ships (AdSense low-value-content gate).
+      { name: "robots", content: "noindex, follow" },
       { property: "og:title", content: "Pro insights — ILWIR Sports" },
       {
         property: "og:description",
         content: "Pro-only analytics for ILWIR Sports leagues — coming soon.",
       },
     ],
+    links: [{ rel: "canonical", href: "https://ilwirsports.app/pro-insights" }],
   }),
   component: ProInsightsPage,
   errorComponent: ProInsightsError,

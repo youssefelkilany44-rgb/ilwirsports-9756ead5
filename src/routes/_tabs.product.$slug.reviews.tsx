@@ -237,7 +237,16 @@ function ReviewsPage() {
           </div>
 
           {filtered.length === 0 ? (
-            <p className="mt-8 text-sm text-mist">No reviews match this filter yet.</p>
+            <div className="mt-8 space-y-2">
+              <p className="text-sm text-mist">No reviews match this filter yet.</p>
+              <button
+                type="button"
+                onClick={() => setFilter("recent")}
+                className="rounded-full border border-border px-4 py-1.5 text-xs text-pearl hover:text-emerald-glow"
+              >
+                Show all reviews
+              </button>
+            </div>
           ) : (
             <ul className="mt-6 space-y-4">
               {filtered.map((r: any) => (

@@ -650,6 +650,14 @@ function LeaderboardsPage() {
               icon={Medal}
               title="Join a club to compete"
               description="Club boards rank your crews against each other."
+              action={
+                <Link
+                  to="/clubs"
+                  className="rounded-full bg-emerald-glow px-4 py-2 text-xs font-semibold text-[#06090a]"
+                >
+                  Explore clubs
+                </Link>
+              }
             />
           )}
           {!isLoading && !isError && rows.length === 0 && board !== "club" && (
@@ -659,6 +667,14 @@ function LeaderboardsPage() {
               description={
                 BOARD_EMPTY[board]?.description ??
                 "Be the first on this board — play a session to get on the ladder."
+              }
+              action={
+                <Link
+                  to="/sessions"
+                  className="rounded-full bg-emerald-glow px-4 py-2 text-xs font-semibold text-[#06090a]"
+                >
+                  Find a session
+                </Link>
               }
             />
           )}

@@ -251,9 +251,17 @@ function VenueProfilePage() {
           Upcoming sessions
         </h2>
         {upcoming.length === 0 ? (
-          <p className="text-[12px] text-mist" data-testid="venue-profile-upcoming-empty">
-            No upcoming sessions here yet. Be the first to host.
-          </p>
+          <div className="space-y-2" data-testid="venue-profile-upcoming-empty">
+            <p className="text-[12px] text-mist">
+              No upcoming sessions here yet. Be the first to host.
+            </p>
+            <Link
+              to="/sessions/new"
+              className="inline-flex rounded-full bg-emerald-glow px-4 py-2 text-xs font-semibold text-[#06090a]"
+            >
+              Host a session here
+            </Link>
+          </div>
         ) : (
           <ul className="space-y-2">
             {upcoming.map((s: VenueProfileSession) => (
