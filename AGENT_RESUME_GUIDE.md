@@ -8,12 +8,12 @@ the one that was implemented; only its status is out of date.
 |---|---|
 | WORKTREE | `D:\app\ilwirsports2\_codex_work\workspace-move-recovery` |
 | BRANCH | `codex/commerce-kernel-convergence` |
-| HEAD | `4dea630ac21952f61ccd9a179a0f835470fb0af1` |
+| HEAD | `e8eb37e0` — see `git log ac02125e6..HEAD`, 15 commits |
 | REMOTE | same, verified with `git ls-remote` |
 | DEPLOYED | `bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e` — **not this branch, and older than every fix below** |
 | DIRTY (not mine) | `AGENT_RESUME_GUIDE.md` (Astra's checkpoint, now committed with this one), 3 sport-hub QA reports, 3 e2e probes, `reports/2026-09-05-owner-readiness-audit.md`, `reports/commerce-kernel-unit-results.json`, `used.tmp`, `test-results/*`. Not staged, not reverted. |
 | MIGRATION PRECHECK | **PASS — 33 cases / 0 failed** (`node scripts/verify-commerce-migrations.mjs --release-precheck`), was 28 PASS + `PUBLIC_CATALOGUE_EXPOSES_INTERNAL_METADATA` |
-| UNIT | **5,820 passed / 0 failed / 180 skipped**, 667 files |
+| UNIT | **5,849 passed / 0 failed / 180 skipped**, 670 files |
 | TYPECHECK | **0 errors** |
 | BUILD | not re-run this pass |
 | BROWSER | live site only, at 375x812 and via curl. No local dev server: `.env` holds the publishable key only, and Nitro SSR needs service keys. |
@@ -76,6 +76,15 @@ denies silently, which is why nothing ever alerted.
 11. `20be34485` **a11y**: the `/compete` step dots were 6x6 buttons.
 12. `4dea630ac` **eight webhook side effects** were `console.warn` and nothing
     else. They stay non-fatal and now write an audit row.
+13. `cc07f7b3d` **/admin/store opens on TODAY** — money that landed, then work
+    owed, with the dispatch SLA taken from the existing helper rather than a
+    second opinion. "Today" is Kuala Lumpur's.
+14. `e8eb37e08` **the check nobody had written.** `/admin/store` now asks the
+    database with the PUBLISHABLE key what a stranger sees, including the
+    control that the private table is still denied. Run against production just
+    now it correctly reports: views absent (migration unapplied), and `products`
+    answering 200 with 0 rows — the grant still in place, only RLS hiding the
+    data. This is the monitor for the exact outage that emptied the storefront.
 
 ## OWNER ACTIONS — 3
 
