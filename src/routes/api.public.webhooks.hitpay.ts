@@ -110,6 +110,27 @@ async function logAudit(row: {
   }
 }
 
+/**
+ * A background step failed, and the paid order must survive it — but nobody may
+ * have to read a server log to find out.
+ *
+ * Every one of these steps was `catch { console.warn(...) }` and nothing else.
+ * A customer whose receipt email throws has paid, been fulfilled, and been told
+ * nothing; the owner whose sale notification throws never learns there was a
+ * sale. On a Worker, that console line is the only trace and it is gone by
+ * morning. The order still commits — that part was right — but the failure is
+ * now a row somebody can query.
+ */
+async function reportNonFatal(step: string, orderId: string | null, error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.warn(`[hitpay] ${step} failed`, message);
+  await logAudit({
+    payment_id: null,
+    action: `webhook_step_failed:${step}`,
+    reason: `order ${orderId ?? "unknown"}: ${message}`.slice(0, 500),
+  });
+}
+
 export const Route = createFileRoute("/api/public/webhooks/hitpay")({
   server: {
     handlers: {
@@ -545,7 +566,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               event_id: orderId,
             });
           } catch (e) {
-            console.warn("[hitpay] store_events(paid) failed", (e as Error).message);
+            await reportNonFatal("store_events_paid", orderId, e);
           }
 
           // ---- Notify the owner/admins that a sale happened (best-effort) ----
@@ -572,7 +593,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               alsoEmail: true,
             });
           } catch (e) {
-            console.warn("[hitpay] admin sale notify failed", (e as Error).message);
+            await reportNonFatal("admin_sale_notify", orderId, e);
           }
 
           // ---- Guest → stealth account creation + magic link + emails ----
@@ -591,7 +612,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               });
             } catch (e) {
               // Email/account failure never fails the paid order.
-              console.warn("[hitpay] guest account/email pipeline failed", (e as Error).message);
+              await reportNonFatal("guest_account_and_receipt_email", orderId, e);
             }
           } else if (order?.user_id) {
             // Member order — send order receipt (best-effort).
@@ -605,7 +626,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 currency: (order as any).currency ?? "MYR",
               });
             } catch (e) {
-              console.warn("[hitpay] member receipt failed", (e as Error).message);
+              await reportNonFatal("member_receipt_email", orderId, e);
             }
           }
 
@@ -670,7 +691,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 } as any);
               }
             } catch (e) {
-              console.warn("[hitpay] flex activation failed", (e as Error).message);
+              await reportNonFatal("flex_activation", orderId, e);
             }
           }
 
@@ -710,7 +731,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 session_id: null,
               } as any);
             } catch (e) {
-              console.warn("[hitpay] entry confirmation failed", (e as Error).message);
+              await reportNonFatal("entry_confirmation", orderId, e);
             }
           }
 
@@ -728,7 +749,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 dedupeKey: `order_paid:${orderId}`,
               });
             } catch (e) {
-              console.warn("[hitpay] notify failed", (e as Error).message);
+              await reportNonFatal("participant_notify", orderId, e);
             }
           }
         } else if (newPaymentStatus === "failed") {
@@ -750,7 +771,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               event_id: orderId,
             });
           } catch (e) {
-            console.warn("[hitpay] store_events(failed) failed", (e as Error).message);
+            await reportNonFatal("store_events_failed", orderId, e);
           }
         }
 
