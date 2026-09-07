@@ -9,7 +9,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { PublicClubPage } from "@/components/seo/PublicClubPage";
 import { buildClubSeoHead } from "@/lib/seo-public-meta";
-import { getPublicClub } from "@/lib/seo-public.functions";
+import { getPublicClub, isSubstantialClub } from "@/lib/seo-public.functions";
 import { APP_BRAND, shareUrl } from "@/lib/routes";
 
 export const Route = createFileRoute("/club/$clubId")({
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/club/$clubId")({
       };
     }
     const { club } = loaderData;
-    return buildClubSeoHead({
+    const head = buildClubSeoHead({
       // A legacy duplicate row points its canonical at the winning twin rather
       // than competing with it for the same club. See @/lib/club-canonical.
       slug: (club as { canonical_slug?: string }).canonical_slug ?? club.slug,
@@ -42,6 +42,23 @@ export const Route = createFileRoute("/club/$clubId")({
       banner: club.banner_url,
       memberCount: club.member_count,
     });
+    // FR-006: the same thin-club rule as /$locale/club/$slug and the clubs
+    // sitemap. A public club with no members, no description, no sessions and
+    // no tournaments stays crawlable for humans but is de-indexed, never
+    // padded with invented prose.
+    const substantial = isSubstantialClub({
+      member_count: (club as { member_count?: number | null }).member_count,
+      description: club.description,
+      sessionsCount: loaderData.sessions?.length ?? 0,
+      tournamentsCount: loaderData.tournaments?.length ?? 0,
+    });
+    if (!substantial) {
+      return {
+        ...head,
+        meta: [...(head.meta ?? []), { name: "robots", content: "noindex,follow" }],
+      };
+    }
+    return head;
   },
   component: ClubRoute,
 });

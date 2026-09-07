@@ -28,7 +28,7 @@ export const Route = createFileRoute("/sports-app-malaysia")({
       path: PATH,
       title: "Best Sports App Malaysia 2026 — Find Games Free | ILWIR",
       description:
-        "ILWIR SPORTS is Malaysia's #1 sports community app. Find futsal, badminton, padel sessions near you. Host games, join clubs, run tournaments. Free download.",
+        "ILWIR SPORTS is Malaysia's faith-first sports community app. Find futsal, badminton, padel sessions near you. Host games, join clubs, run tournaments. Free download.",
       sport: "Sports",
       region: "Malaysia",
       faqs: FAQS,

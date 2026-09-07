@@ -72,7 +72,7 @@ import { PROOF_MOTION_TOKENS } from "@/components/home/proof-tiles-motion";
 export const Route = createFileRoute("/_tabs/")({
   head: () => ({
     meta: [
-      { title: "ILWIR Sports — Malaysia's #1 Muslim Sports Community App" },
+      { title: "ILWIR Sports — Malaysia's Muslim Sports Community App" },
       {
         name: "description",
         content:

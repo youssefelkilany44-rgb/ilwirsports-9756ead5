@@ -8,47 +8,45 @@ export const Route = createFileRoute("/blog/padel-subang-where-to-play")({
   head: () =>
     buildSeoArticleHead({
       path: PATH,
-      title: "Padel in Subang — Where to Play, Costs & How to Start (2026) | ILWIR",
+      title: "Padel in Subang: Where to Play, Costs & How to Start (2026) | ILWIR",
       description:
-        "Subang and Subang Jaya have quietly become Malaysia's padel heartland. Where to play, what it costs, and how to find your first four players.",
+        "A player's guide to padel in Subang and Subang Jaya: how to judge a court, what a session typically costs, and how to find your first four players.",
       datePublished: "2026-05-26",
       keywords:
-        "padel subang, padel subang jaya, padel malaysia, padel courts subang, padel near me, padel ss15, padel usj, where to play padel kl",
+        "padel subang, padel subang jaya, padel malaysia, padel courts subang, padel near me, padel usj, where to play padel kl",
     }),
   component: () => (
     <BlogPost
       eyebrow="GUIDE · SUBANG"
-      title="Padel in Subang — Where to Play, Costs & How to Start (2026)"
-      intro="Subang has gone from zero padel courts to Malaysia's busiest padel scene in under three years. Cheaper land, faster permits, and a community of early adopters made it the Klang Valley's natural home for the sport. Here's the 2026 player's guide."
+      title="Padel in Subang: Where to Play, Costs & How to Start (2026)"
+      intro="Subang and Subang Jaya have grown a steady padel scene, with new courts opening regularly. Operators and rates shift fast, so rather than a leaderboard that goes stale, here is how to judge any Subang court and get your first games booked."
       sections={[
         {
-          heading: "1. Padel Junkies (USJ)",
+          heading: "How to judge a Subang court in ninety seconds",
           body: [
-            "Two glass-walled courts under a roof, premium turf, member-led vibe. Peak rates RM160–RM200/hr per court, split four ways = RM40–RM50 a head per 90-minute session.",
-            "Best for: intermediate doubles, league players, anyone who's outgrown the beginner clinics.",
+            "Look at the glass and the turf. Tempered glass walls with no flex give a true bounce; cheap panels wobble and kill rebounds. The turf should be even, freshly sanded, and not bald at the service line where everyone stands.",
+            "Then look up: proper padel needs real height clearance and even lighting with no dark corners. A court that is too low or patchily lit turns lobs into a lottery.",
           ],
         },
         {
-          heading: "2. The Padel Club Subang",
+          heading: "Covered vs outdoor in Subang weather",
           body: [
-            "Cheaper entry point, three outdoor courts with floodlights, regular open clinics on weekends. Best place to bring a complete beginner without ruining everyone's night.",
-            "Best for: first-timers, mixed-skill social play, weekend morning crowd.",
+            "Covered courts play consistently through the afternoon storms but cost more and book out first. Outdoor courts with floodlights are cheaper and often better ventilated, but a 5pm downpour can wipe your session.",
+            "If you book more than a day ahead in monsoon season, pay for covered. For a same-evening game after the rain has passed, outdoor is the value play.",
           ],
         },
         {
-          heading: "3. Padel Society KL (SS15)",
+          heading: "Clinics and ladders: the beginner fast lane",
           body: [
-            "Newer venue, hybrid model — court rental + drop-in matchmaking. Their coach-led ladder system is the easiest way for a solo player to find competitive games.",
-            "Best for: solo players, ranked play, anyone wanting structured improvement.",
+            "Padel is easy to start and brutal to fake. Players who improve fastest usually did a handful of coach-led clinics early, learning the wall bounce and the lob instead of swinging like it is tennis.",
+            "Many Subang venues run weekend beginner clinics and coach-led ladders — the easiest way for a solo player to find competitive games at the right level.",
           ],
         },
         {
           heading: "What padel actually costs in Subang",
           body: [
-            "Court fee: RM120–RM200/hr depending on venue and slot.",
-            "Racket rental: RM15–RM25/session, or buy entry-level for RM350.",
-            "Balls: RM30/can, lasts roughly two sessions of doubles.",
-            "Realistic budget for a casual player: RM50/session, twice a week = RM400/month.",
+            "Padel is charged per court, not per player, which is why a full four is so much cheaper per head. A typical Klang Valley club court runs about RM100 per hour off-peak and RM120 to RM140 at peak; premium indoor courts reach roughly RM180 to RM200 at peak. Split four ways that is broadly RM25 to RM50 per player per hour. Add racket rental of roughly RM15 to RM30 if you do not own one.",
+            "One booking trap: some venues quote per 90-minute session rather than per hour, because 90 minutes is the natural length of a padel match, so always check which unit a price refers to. Treat these as typical ranges and confirm current rates when you book. A realistic budget for a twice-a-week casual player lands around RM350 to RM450 a month.",
           ],
         },
         {

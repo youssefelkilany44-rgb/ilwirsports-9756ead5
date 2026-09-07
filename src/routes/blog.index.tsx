@@ -5,9 +5,9 @@ import { BackButton } from "@/components/navigation/BackButton";
 const POSTS = [
   {
     slug: "best-futsal-courts-kuala-lumpur",
-    title: "Best Futsal Courts in Kuala Lumpur (2026)",
+    title: "KL Futsal Courts: How to Pick a Good One (2026)",
     excerpt:
-      "From Powerleague to Pickle Social — the KL futsal courts worth your booking, ranked by surface, vibe and price.",
+      "How to judge a KL futsal court before you book: surface, drainage, lighting, honest price ranges, and peak-hour tactics.",
     date: "2026-05-20",
   },
   {
@@ -26,30 +26,30 @@ const POSTS = [
   },
   {
     slug: "badminton-petaling-jaya-courts",
-    title: "Best Badminton Courts in Petaling Jaya (2026)",
+    title: "Badminton Courts in PJ: How to Pick a Good Hall (2026)",
     excerpt:
-      "Setia Alam, KGPA, Kelana Jaya — the PJ badminton courts where the rallies actually feel good.",
+      "Airflow, flooring, lighting and honest court rates — how to read a Petaling Jaya badminton hall before you pay.",
     date: "2026-05-26",
   },
   {
     slug: "padel-subang-where-to-play",
-    title: "Padel in Subang — Where to Play, Costs & How to Start (2026)",
+    title: "Padel in Subang: Where to Play, Costs & How to Start (2026)",
     excerpt:
-      "Subang is now Malaysia's busiest padel scene. Three venues, real costs, and how to find your first four.",
+      "How to judge a Subang padel court, what a session typically costs, and how to find your first four players.",
     date: "2026-05-26",
   },
   {
     slug: "sports-community-malaysia",
     title: "How to Build a Sports Community in Malaysia (2026 Playbook)",
     excerpt:
-      "Real tactics from Malaysian club founders — grow from 5 to 500 without burning out the core.",
+      "Practical tactics for growing a futsal, badminton or padel community from 5 regulars upward without burning out the core.",
     date: "2026-05-26",
   },
   {
     slug: "women-sports-malaysia",
     title: "Women's Sports in Malaysia — Where to Play in 2026",
     excerpt:
-      "Women-only and women-friendly futsal, badminton, padel and netball sessions across KL, PJ and Subang.",
+      "How to find women-only and women-friendly futsal, badminton, padel and netball sessions across KL, PJ and Subang.",
     date: "2026-05-26",
   },
   {
@@ -61,21 +61,21 @@ const POSTS = [
   },
   {
     slug: "subang-futsal-playbook",
-    title: "Top 5 Futsal Arenas in Subang Jaya & USJ (2026)",
+    title: "Subang Jaya Futsal Playbook: Courts, Costs & Peak Hours (2026)",
     excerpt:
       "A player's guide to booking futsal in Subang Jaya and USJ: what to look for in a court, honest price ranges, peak-hour tactics, and how to fill your team.",
     date: "2026-08-24",
   },
   {
     slug: "kl-padel-court-guide",
-    title: "Where to Play Padel in Kuala Lumpur: 2026 Rankings",
+    title: "Where to Play Padel in Kuala Lumpur: 2026 Guide",
     excerpt:
       "A 2026 guide to padel in Kuala Lumpur: how to judge a court, what a session really costs, indoor vs outdoor, and how a solo player finds a competitive four.",
     date: "2026-08-24",
   },
   {
     slug: "pj-badminton-hall-reviews",
-    title: "Petaling Jaya Badminton Halls Ranked by Airflow & Flooring",
+    title: "Petaling Jaya Badminton Halls: Airflow & Flooring Guide",
     excerpt:
       "How to pick a badminton hall in Petaling Jaya that actually plays well: drift-free airflow, proper mat flooring, lighting, ceiling height, and honest court-rate ranges.",
     date: "2026-08-24",
@@ -119,7 +119,7 @@ const POSTS = [
 
 const BLOG_TITLE = "Blog — Sports in Malaysia | ILWIR";
 const BLOG_DESC =
-  "Guides, court reviews and host playbooks for futsal, badminton, padel and pickleball across Malaysia.";
+  "Guides, court guides and host playbooks for futsal, badminton, padel and pickleball across Malaysia.";
 const BLOG_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
 
 export const Route = createFileRoute("/blog/")({

@@ -42,7 +42,11 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function get(url) {
   const response = await fetch(url, { headers: { "user-agent": "ILWIR-content-audit/1.0" } });
-  return { status: response.status, body: await response.text() };
+  return {
+    status: response.status,
+    body: await response.text(),
+    robotsTag: response.headers.get("x-robots-tag") ?? "",
+  };
 }
 
 /** Visible text only: no scripts, no styles, no tags, collapsed whitespace. */
@@ -107,6 +111,8 @@ async function main() {
     const lengths = pages.map((p) => p.chars).sort((a, b) => a - b);
     report.push({
       section: name,
+      sectionStatus: listing.status,
+      sectionRobotsTag: listing.robotsTag,
       declared: urls.length,
       sampled: pages.length,
       median: lengths[Math.floor(lengths.length / 2)] ?? 0,
@@ -136,6 +142,12 @@ async function main() {
     return;
   }
 
+  // LANE D: an empty child sitemap (declared 0) or one served with an
+  // X-Robots-Tag: noindex is a submission-quality flag on its own — it means
+  // the index advertises a section with nothing (or nothing indexable) in it.
+  const emptySections = report.filter((r) => r.declared === 0);
+  const noindexedSections = report.filter((r) => /noindex/i.test(r.sectionRobotsTag ?? ""));
+
   console.log(`=============== AdSense content audit — ${TARGET} ===============`);
   console.log(`thin < ${THIN} chars of visible text · sparse < ${SPARSE}\n`);
   console.log("section        declared  sampled   median     min     max   thin  sparse  non-200");
@@ -162,6 +174,14 @@ async function main() {
   if (duplicateDescriptions.length) {
     console.log(`\nDuplicate meta description across ${duplicateDescriptions.length} groups:`);
     for (const [value, urls] of duplicateDescriptions.slice(0, 8)) console.log(`  "${value.slice(0, 70)}"  x${urls.length}`);
+  }
+  if (emptySections.length) {
+    console.log(`\nEmpty child sitemaps (advertised but submitting zero URLs):`);
+    for (const r of emptySections) console.log(`  ${r.section}  HTTP ${r.sectionStatus}`);
+  }
+  if (noindexedSections.length) {
+    console.log(`\nChild sitemaps served with X-Robots-Tag noindex:`);
+    for (const r of noindexedSections) console.log(`  ${r.section}  ${r.sectionRobotsTag}`);
   }
   console.log("\nThis is a sample of the LIVE site. It reports; it does not resubmit anything.");
 }

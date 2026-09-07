@@ -64,7 +64,18 @@ describe("the homepage says what it is before its feed arrives", () => {
   it("links only to public routes that exist", () => {
     const { container } = render(<HomeIntro />);
     const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["/discover", "/clubs", "/store", "/blog"]);
+    expect(hrefs).toEqual([
+      "/discover",
+      "/clubs",
+      "/store",
+      "/blog",
+      // The trust row. A reviewer landing on / must reach these without
+      // signing in; before Lane D they existed only behind /login and /play.
+      "/about",
+      "/contact",
+      "/privacy",
+      "/terms",
+    ]);
     // NEGATIVE CONTROL: an intro that linked nowhere would still pass the text
     // assertions above.
     expect(hrefs.length).toBeGreaterThan(0);

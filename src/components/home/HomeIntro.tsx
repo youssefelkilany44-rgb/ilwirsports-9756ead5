@@ -55,6 +55,32 @@ export function HomeIntro() {
           Sports guides
         </Link>
       </nav>
+      {/* Trust row: AdSense reviewers and first-time visitors reach About,
+          Contact, Privacy and Terms in one tap from the homepage. Previously
+          these were linked only from /login and /play. */}
+      <nav
+        className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-mist"
+        aria-label="About ILWIR"
+      >
+        {/* Plain anchors, as the root footer already uses for these two.
+            about.tsx and contact.tsx are declared `createFileRoute("/about" as
+            never)`, so their search type is `never` and a typed <Link> cannot
+            satisfy it. Removing that cast is the real fix and it cascades into
+            auth-shell's typed navigate() — not a change to make on the way past
+            a trust row. A crawler follows an href identically either way. */}
+        <a href="/about" className="underline-offset-4 hover:text-pearl hover:underline">
+          About
+        </a>
+        <a href="/contact" className="underline-offset-4 hover:text-pearl hover:underline">
+          Contact
+        </a>
+        <Link to="/privacy" className="underline-offset-4 hover:text-pearl hover:underline">
+          Privacy
+        </Link>
+        <Link to="/terms" className="underline-offset-4 hover:text-pearl hover:underline">
+          Terms
+        </Link>
+      </nav>
     </section>
   );
 }

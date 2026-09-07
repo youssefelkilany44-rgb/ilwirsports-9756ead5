@@ -10,7 +10,7 @@ export const Route = createFileRoute("/blog/sports-community-malaysia")({
       path: PATH,
       title: "How to Build a Sports Community in Malaysia (2026 Playbook) | ILWIR",
       description:
-        "Real tactics from Malaysian club founders — how to grow a futsal, badminton or padel community from 5 to 500 members without burning out the core.",
+        "Practical tactics for growing a futsal, badminton or padel community from a handful of regulars upward without burning out the core.",
       datePublished: "2026-05-26",
       keywords:
         "sports community malaysia, sports club malaysia, how to start a sports club, sports app malaysia, futsal community, padel community, malaysian sports",
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/blog/sports-community-malaysia")({
     <BlogPost
       eyebrow="PLAYBOOK · MALAYSIA"
       title="How to Build a Sports Community in Malaysia (2026 Playbook)"
-      intro="Malaysia has the players. Anyone running a WhatsApp group with 80 silent members can tell you that. What's hard is converting those silent 80 into a real, repeating, paying community that turns up every Tuesday at 8pm. Here's how the best ILWIR-listed clubs do it."
+      intro="Malaysia has the players. Anyone running a WhatsApp group with 80 silent members can tell you that. What's hard is converting those silent 80 into a real, repeating community that turns up every Tuesday at 8pm. Here's a playbook that works for Malaysian amateur clubs."
       sections={[
         {
           heading: "1. Start with a fixed slot, not a fixed crowd",
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/blog/sports-community-malaysia")({
         {
           heading: "2. Charge from week one",
           body: [
-            "Free sessions attract no-shows. Charge RM15 minimum, collected before the session — not at the court. Every paid player is 5x more committed than every free player.",
+            "Free sessions attract no-shows. Charge a real fee, collected before the session — not at the court. Players who have paid in advance turn up far more reliably than players who haven't.",
             "ILWIR's QR-pay flow handles this cleanly: players pay when they reserve, refund only happens on host cancellation.",
           ],
         },
