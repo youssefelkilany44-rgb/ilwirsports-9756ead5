@@ -1464,3 +1464,12 @@ the sibling writer's uncommitted WIP — left untouched.
 - Evidence: fresh requests to `/store` and `/src/styles.css` both returned HTTP 200 with no missing
   environment, Lightning CSS, unexpected-token, or `[object Response]` error in either response.
 - NOT DONE: no publish or production-domain claim; this recovery applies to the current preview.
+
+## 2026-09-07 LANE B (muse/overnight-0907-lane-b, commit 39edc7722, base ff70645d5)
+
+- DID: 6 pure domain modules + 6 vitest suites (71 tests) + /admin/competitions/new wizard (WHAT-first, steps 1.TYPE-6.PUBLISH, per-format visibility, a11y: radios/labels/role=alert/focus/aria-live, one action per screen). Flex/Team publish creates DRAFT via existing createLeague; tournament publish confirmation-gates existing createTournament. Bracket seeded deterministic (FNV-1a+mulberry32). Entry rail: reserve->fee->pending->webhook-confirm, idempotent, failure/expiry releases own reservation only, confirmed terminal, no confirm past capacity. Membership: deterministic effective tier + start/upgrade/downgrade-at-period-end/renew/fail-renew(grace then expire)/cancel-at-period-end/expiry, append-only history; Barakah code-free (test-enforced).
+- EVIDENCE: bunx vitest run <6 laneb suites> = 71/71 pass; +6 neighbor suites (competition-format/rules/pricing, fail-closed tier, hitpay-idempotency, payment-notice) = 140/140 pass; bunx tsc clean except pre-existing app-icon @/generated/repo-info error (proven identical on stashed HEAD); eslint clean after --fix.
+- FAILED: none (one self-caught logic bug fixed pre-commit: late failure event could un-confirm; confirmed now terminal + absorbed).
+- NOT DONE: no DB migration for billing-history events/rows (domain is pure; persistence wiring deferred); wizard not browser-walked (no dev server run); no sandbox checkout exercised; no publish/HitPay-live/merge/push.
+- TOUCHED (other lanes note): src/routeTree.gen.ts regenerated with official @tanstack/router-generator (diff limited to /admin/competitions/new child route). supabase/migrations + commerce/payment server code untouched.
+
