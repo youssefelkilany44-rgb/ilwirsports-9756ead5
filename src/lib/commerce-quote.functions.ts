@@ -9,20 +9,43 @@ export const CommerceQuoteRequestSchema = z.object({
   reward_code: z.string().trim().min(2).max(40).nullable().optional(),
 });
 
+/**
+ * ONE MONETARY AUTHORITY.
+ *
+ * Both quote entry points read through the service client, and so does
+ * createQuotedOrder. That is not a shortcut around RLS — it is the only way the
+ * number a customer is shown can be the number they are charged.
+ *
+ * createQuotedOrder RE-RESOLVES the quote with supabaseAdmin and rejects the
+ * order unless the hash matches what the customer was quoted. If the preview
+ * were computed from a narrower view of the catalogue than the order path, the
+ * two would disagree and checkout would fail with "Your price changed" for a
+ * reason the customer cannot act on. Worse, the guest preview was reading the
+ * catalogue with the anon key, and anon has returned zero product rows in
+ * production since migration 20260815072840 — so a guest quote could only ever
+ * raise QUOTE_ITEMS_UNAVAILABLE.
+ *
+ * The engine does not trust RLS for correctness in any case: resolveCommerceQuote
+ * re-validates is_active, status, archived_at, draft_of, catalog_visible,
+ * early-access and stock on every line itself, and both `userId` values below
+ * come from verified auth (or are null), never from the request body.
+ */
 export const getCommerceQuote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: QuoteRequest) => CommerceQuoteRequestSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { resolveCommerceQuote } = await import("@/lib/commerce-quote.server");
-    const { supabase, userId } = context;
-    return resolveCommerceQuote(supabase, data, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { userId } = context;
+    return resolveCommerceQuote(supabaseAdmin, data, userId);
   });
 
 export const getGuestCommerceQuote = createServerFn({ method: "POST" })
   .inputValidator((input: QuoteRequest) => CommerceQuoteRequestSchema.parse(input))
   .handler(async ({ data }) => {
-    const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
-    const client = getPublicStoreClient();
     const { resolveCommerceQuote } = await import("@/lib/commerce-quote.server");
-    return resolveCommerceQuote(client, data, null);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // null userId: a guest has no membership, no welcome claim and no reward
+    // unlocks, so no user-scoped read happens on this path at all.
+    return resolveCommerceQuote(supabaseAdmin, data, null);
   });

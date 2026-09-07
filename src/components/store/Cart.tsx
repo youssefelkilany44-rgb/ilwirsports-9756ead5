@@ -168,13 +168,18 @@ function normalizePreview(raw: any): NormalizedCart {
     },
   }));
   const subtotal = raw?.subtotal_cents ?? 0;
-  const shipping = subtotal === 0 ? 0 : subtotal >= 25000 ? 0 : 1000;
+  // Shipping is the server's answer, from shipping_rates. It used to be
+  // recomputed here as `subtotal >= 25000 ? 0 : 1000` — a second pricing policy
+  // hardcoded in the browser, which would have gone on quoting the old rate
+  // after the owner changed the real one.
+  const shipping = raw?.shipping_cents ?? 0;
   return {
     items,
     subtotal_cents: subtotal,
     shipping_cents: shipping,
-    total_cents: subtotal + shipping,
+    total_cents: raw?.total_cents ?? subtotal + shipping,
     currency: items[0]?.product.currency ?? "MYR",
+    free_above_cents: raw?.free_above_cents ?? null,
   };
 }
 

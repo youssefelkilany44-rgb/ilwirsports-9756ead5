@@ -251,6 +251,10 @@ export const getPreviewCart = createServerFn({ method: "GET" })
           slug: product?.slug,
           title: product?.title,
           currency: product?.currency ?? "MYR",
+          // product_kind was projected but never mapped, so every preview line
+          // looked physical to the caller — including the digital Power-Ups
+          // that must not attract shipping.
+          kind: (product?.product_kind as "physical" | "power_up" | undefined) ?? "physical",
           image_url:
             (product?.product_images ?? []).sort((a: any, b: any) => a.position - b.position)[0]
               ?.url ?? null,
@@ -258,7 +262,35 @@ export const getPreviewCart = createServerFn({ method: "GET" })
       };
     });
     const subtotal = items.reduce((s, it) => s + it.line_cents, 0);
-    return { cart_id: cartId, items, subtotal_cents: subtotal };
+    // Shipping comes from shipping_rates, the same row the authoritative quote
+    // reads. The preview cart used to compute it in the browser as
+    // `subtotal >= 25000 ? 0 : 1000` — a second pricing policy, frozen in a
+    // component, that would keep quoting RM10/free-over-RM250 after the owner
+    // changed the real rate. Preview is where the owner checks numbers before
+    // going live, so a wrong number there is a wrong decision.
+    const physical = items.some((item: any) => item.product.kind !== "power_up");
+    let shipping = 0;
+    let freeAbove: number | null = null;
+    if (physical && subtotal > 0) {
+      const { data: rate, error: rateError } = await supabaseAdmin
+        .from("shipping_rates")
+        .select("rate_cents, free_above_cents")
+        .eq("region", "MY")
+        .maybeSingle();
+      // Fail loudly: a preview that silently shows RM0 shipping is the bug.
+      if (rateError) throw new Error(`PREVIEW_SHIPPING_UNAVAILABLE:${rateError.message}`);
+      if (!rate) throw new Error("PREVIEW_SHIPPING_UNAVAILABLE:no MY shipping rate configured");
+      freeAbove = rate.free_above_cents ?? null;
+      shipping = freeAbove !== null && subtotal >= freeAbove ? 0 : (rate.rate_cents ?? 0);
+    }
+    return {
+      cart_id: cartId,
+      items,
+      subtotal_cents: subtotal,
+      shipping_cents: shipping,
+      free_above_cents: freeAbove,
+      total_cents: subtotal + shipping,
+    };
   });
 
 export const addPreviewCartItem = createServerFn({ method: "POST" })
