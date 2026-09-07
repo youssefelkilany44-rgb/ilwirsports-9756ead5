@@ -39,6 +39,8 @@ export type StoreToday = {
   ordersPaidToday: number;
   /** Paid and waiting on us to dispatch. */
   awaitingDispatch: number;
+  /** Of those, inside the warning window but not late yet. Watch, don't chase. */
+  dueSoon: number;
   /** Of those, past the dispatch SLA. This is the number that should sting. */
   late: number;
   /** Started and not paid — abandoned baskets, or a broken payment path. */
@@ -75,6 +77,7 @@ export function summariseStoreToday(
     paidWeekCents: 0,
     ordersPaidToday: 0,
     awaitingDispatch: 0,
+    dueSoon: 0,
     late: 0,
     pendingPayment: 0,
     failedPayments: 0,
@@ -104,6 +107,7 @@ export function summariseStoreToday(
         now,
       );
       if (urgency.state === "late") summary.late += 1;
+      else if (urgency.state === "due_soon") summary.dueSoon += 1;
     }
 
     if (status === "pending") summary.pendingPayment += 1;
