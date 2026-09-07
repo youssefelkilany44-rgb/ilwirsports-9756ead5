@@ -55,6 +55,7 @@ import {
 } from "@/lib/host-ops.functions";
 import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
 import { AutoBalanceCard } from "@/components/sessions/host/AutoBalanceCard";
+import { CitySignalCard } from "@/components/sessions/host/CitySignalCard";
 import { NotifyParticipantsSheet } from "@/components/sessions/NotifyParticipantsSheet";
 import { EmailParticipantsSheet } from "@/components/sessions/EmailParticipantsSheet";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -437,6 +438,10 @@ function Overview({ data, sessionId }: { data: any; sessionId: string }) {
         ).toLowerCase();
         return sportName.includes("futsal") || sportName.includes("football");
       })() && <AutoBalanceCard sessionId={sessionId} />}
+
+      {/* City Signal — who the automatic Plus broadcast reached, and a
+        dedupe-safe retry. Read-only until the host taps retry. */}
+      <CitySignalCard sessionId={sessionId} />
 
       <div className="grid grid-cols-2 gap-2">
         {cards.map((c) => (

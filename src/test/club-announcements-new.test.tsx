@@ -123,7 +123,10 @@ describe("T002: Club Announcement Composer Route (Real DOM Render)", () => {
   it("secondary layer: proves server function carries server-side role check & audit logging", () => {
     const clubsFuncsSrc = readFileSync("src/lib/clubs.functions.ts", "utf8");
     expect(clubsFuncsSrc).toContain("Only club captains and vice-captains can post announcements");
-    expect(clubsFuncsSrc).toMatch(/role\s*!==\s*["']owner["']\s*&&\s*role\s*!==\s*["']admin["']/);
+    // Authorization runs through the owner-aware helper (clubs.owner_id OR an
+    // owner/admin membership row, community rows only) — not a bare member-row
+    // comparison that locks out an owner with no membership row.
+    expect(clubsFuncsSrc).toContain("canPostClubAnnouncement({");
     expect(clubsFuncsSrc).toContain("club.announcement_created");
     expect(clubsFuncsSrc).toContain("recordAdminAudit");
   });

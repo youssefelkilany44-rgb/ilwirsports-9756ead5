@@ -96,7 +96,10 @@ export const upsertClubPlan = createServerFn({ method: "POST" })
         name: z.string().min(1).max(80),
         description: z.string().max(400).optional().nullable(),
         feeCents: z.number().int().min(0).max(10_000_00),
-        currency: z.string().length(3).default("SGD"),
+        // Spec 008 FR-012 / SC-006: every price on a club surface is MYR.
+        // The manage UI sends its currency explicitly; this default covers
+        // any caller that omits it so no plan is ever born in SGD.
+        currency: z.string().length(3).default("MYR"),
         period: Period,
         active: z.boolean().default(true),
       })

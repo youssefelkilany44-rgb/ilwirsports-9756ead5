@@ -373,7 +373,9 @@ export function ClubDetailPage() {
   async function removeAnnouncement(id: string) {
     setBusy(true);
     try {
-      await delAnn({ data: { announcementId: id } });
+      // deleteAnnouncement validates `{ id }` — a mismatched key fails
+      // closed at the validator and the announcement silently survives.
+      await delAnn({ data: { id } });
       qc.invalidateQueries({ queryKey: ["club", clubId] });
       toast.success("Announcement deleted");
     } catch (e: any) {
