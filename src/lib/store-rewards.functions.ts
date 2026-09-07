@@ -27,9 +27,17 @@ export const getRewardLadder = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<RewardLadderPayload> => {
     const { supabase, userId } = context as any;
 
+    // The XP total stays on the caller's client — it is the user's own data and
+    // RLS should own it. The catalogue read moves to the service client because
+    // migration 20260907040000 revokes products from `authenticated`, and
+    // because a reward-ladder product is selected by unlock_level, not by
+    // whether it is on the storefront: reading it through the public catalogue
+    // view would silently drop rewards the owner has deliberately kept off the
+    // shop grid.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const [xpRes, prodRes] = await Promise.all([
       excludeNonXpReasons(supabase.from("xp_events").select("amount")).eq("user_id", userId),
-      supabase
+      supabaseAdmin
         .from("products")
         .select(
           "id, slug, title, price_cents, currency, unlock_level, product_images(url, position)",

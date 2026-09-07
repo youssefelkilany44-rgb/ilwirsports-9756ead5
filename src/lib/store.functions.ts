@@ -306,8 +306,14 @@ export const toggleWishlist = createServerFn({ method: "POST" })
 export const listWishlist = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
-    const { data, error } = await supabase
+    const { userId } = context as any;
+    // Scoped by the VERIFIED userId, read with the service client: the
+    // catalogue is no longer readable by `authenticated` (migration
+    // 20260907040000), and a saved item must still render after the product
+    // leaves the storefront — otherwise a wishlist quietly loses rows and the
+    // customer is never told why.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
       .from("wishlists")
       .select(
         "id, product_id, created_at, alert_prefs, unsubscribe_token, products:product_id(id, slug, title, price_cents, currency, product_images(url, position), product_variants(stock, price_cents))",

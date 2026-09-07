@@ -2,8 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { listAllBundles, upsertBundle, deleteBundle } from "@/lib/store-bundles.functions";
+
+import {
+  listAllBundles,
+  upsertBundle,
+  deleteBundle,
+  listBundleProductOptions,
+} from "@/lib/store-bundles.functions";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2, Save } from "lucide-react";
 
@@ -24,6 +29,7 @@ function BundlesAdmin() {
   const list = useServerFn(listAllBundles);
   const upsert = useServerFn(upsertBundle);
   const del = useServerFn(deleteBundle);
+  const listProductOptions = useServerFn(listBundleProductOptions);
 
   const bundles = useQuery({
     queryKey: ["admin-bundles"],
@@ -32,14 +38,10 @@ function BundlesAdmin() {
 
   const products = useQuery({
     queryKey: ["admin-bundle-products"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("products")
-        .select("id, title, slug")
-        .eq("is_active", true)
-        .order("title");
-      return (data ?? []) as { id: string; title: string; slug: string }[];
-    },
+    // Was a direct browser read of the products table, authorised by nothing
+    // but a table grant every signed-in user held. Now a staff-gated server
+    // function.
+    queryFn: () => listProductOptions({}),
   });
 
   const save = useMutation({

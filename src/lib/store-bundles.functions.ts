@@ -82,11 +82,15 @@ export const addBundleToCart = createServerFn({ method: "POST" })
     const ids = (Array.isArray(bundle.product_ids) ? bundle.product_ids : []) as string[];
     if (ids.length === 0) throw new Error("Empty bundle");
 
-    // Get first in-stock variant per product.
-    const { data: variants } = await supabase
+    // Get first in-stock variant per product. Service client: the catalogue is
+    // not readable by `authenticated` after migration 20260907040000, and a
+    // stock check that can be defeated by a grant is not a stock check.
+    const { supabaseAdmin: catalogue } = await import("@/integrations/supabase/client.server");
+    const { data: variants, error: variantsError } = await catalogue
       .from("product_variants")
       .select("id, product_id, stock")
       .in("product_id", ids);
+    if (variantsError) throw new Error(variantsError.message);
 
     const pickByProduct = new Map<string, string>();
     for (const v of variants ?? []) {
@@ -157,6 +161,30 @@ export const listAllBundles = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return data ?? [];
+  });
+
+/**
+ * Products for the admin bundle picker.
+ *
+ * The admin page read `supabase.from("products")` in the BROWSER. That worked
+ * only because `authenticated` held a table grant — which migration
+ * 20260907040000 removes, and which was never the right way to authorise an
+ * admin screen anyway: every signed-in user had the same privilege, and the
+ * page relied on nobody noticing. Authorisation is server-side here.
+ */
+export const listBundleProductOptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("products")
+      .select("id, title, slug")
+      .eq("is_active", true)
+      .order("title");
+    if (error) throw new Error(error.message);
+    return (data ?? []) as { id: string; title: string; slug: string }[];
   });
 
 const BundleInput = z.object({
