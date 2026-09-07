@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { logPaymentAudit } from "@/lib/payment-audit.server";
+import { verifyProviderAmount } from "@/lib/provider-amount-check";
 import { createHmac, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
@@ -478,6 +479,56 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         }
 
         if (newPaymentStatus === "succeeded") {
+          // A verified signature proves the message came from the merchant
+          // account. It does not prove the SUM. Nothing here had ever compared
+          // the amount HitPay reported against orders.total_cents, so a payment
+          // request created against an older total, a partial capture, or a
+          // settlement in another currency would all have been fulfilled as if
+          // they were exact.
+          //
+          // Refuse on a real mismatch; proceed when the payload simply does not
+          // carry the field, because failing to fulfil a genuine payment over a
+          // missing field would be a worse bug than the one being closed.
+          const { data: orderForCheck } = await supabaseAdmin
+            .from("orders")
+            .select("total_cents, currency")
+            .eq("id", orderId)
+            .maybeSingle();
+          if (orderForCheck) {
+            const verdict = verifyProviderAmount(payload, orderForCheck as any);
+            if (verdict.state === "mismatch") {
+              await logAudit({
+                payment_id: providerRef,
+                action: "webhook_amount_mismatch",
+                previous_status: "pending",
+                new_status: "pending",
+                reason: `order ${orderId}: ${verdict.detail}`,
+              });
+              await logEvent({
+                event_type: eventType,
+                order_id: orderId,
+                payment_id: providerRef,
+                signature_valid: true,
+                http_status: 200,
+                payload,
+                error: `amount_mismatch: ${verdict.detail}`,
+              });
+              // 200, not 5xx: redelivery would carry the same figures and the
+              // mismatch would repeat forever. The order stays pending and the
+              // audit row is what an operator reconciles against.
+              return new Response("Amount mismatch — order left pending for reconciliation", {
+                status: 200,
+              });
+            }
+            if (verdict.state === "absent") {
+              await logAudit({
+                payment_id: providerRef,
+                action: "webhook_amount_unverified",
+                reason: `order ${orderId}: ${verdict.detail}`,
+              });
+            }
+          }
+
           // NEVER let this write fail quietly. Until 2026-09-05 only `data` was
           // destructured, so a rejected UPDATE was indistinguishable from a
           // successful one and the handler still answered 200 - which tells HitPay
