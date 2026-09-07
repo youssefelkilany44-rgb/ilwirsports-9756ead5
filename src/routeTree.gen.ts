@@ -323,6 +323,7 @@ import { Route as AdminNotificationsAuditRouteImport } from './routes/admin.noti
 import { Route as AdminLeaguesLeagueIdRouteImport } from './routes/admin.leagues.$leagueId'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminFlexDisputesMatchIdRouteImport } from './routes/admin.flex-disputes.$matchId'
+import { Route as AdminCompetitionsNewRouteImport } from './routes/admin.competitions.new'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as TabsProductSlugRouteImport } from './routes/_tabs.product.$slug'
 import { Route as TabsChatsAdminSupportRouteImport } from './routes/_tabs.chats_.admin-support'
@@ -2008,6 +2009,11 @@ const AdminFlexDisputesMatchIdRoute =
     path: '/flex-disputes/$matchId',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminCompetitionsNewRoute = AdminCompetitionsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AdminCompetitionsRoute,
+} as any)
 const AdminArticlesIdRoute = AdminArticlesIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -2505,7 +2511,7 @@ export interface FileRoutesByFullPath {
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/clubs': typeof AdminClubsRoute
-  '/admin/competitions': typeof AdminCompetitionsRoute
+  '/admin/competitions': typeof AdminCompetitionsRouteWithChildren
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -2666,6 +2672,7 @@ export interface FileRoutesByFullPath {
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
+  '/admin/competitions/new': typeof AdminCompetitionsNewRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
@@ -2889,7 +2896,7 @@ export interface FileRoutesByTo {
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/clubs': typeof AdminClubsRoute
-  '/admin/competitions': typeof AdminCompetitionsRoute
+  '/admin/competitions': typeof AdminCompetitionsRouteWithChildren
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -3049,6 +3056,7 @@ export interface FileRoutesByTo {
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
+  '/admin/competitions/new': typeof AdminCompetitionsNewRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
@@ -3275,7 +3283,7 @@ export interface FileRoutesById {
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/clubs': typeof AdminClubsRoute
-  '/admin/competitions': typeof AdminCompetitionsRoute
+  '/admin/competitions': typeof AdminCompetitionsRouteWithChildren
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -3437,6 +3445,7 @@ export interface FileRoutesById {
   '/_tabs/chats_/admin-support': typeof TabsChatsAdminSupportRoute
   '/_tabs/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
+  '/admin/competitions/new': typeof AdminCompetitionsNewRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
@@ -3825,6 +3834,7 @@ export interface FileRouteTypes {
     | '/chats/admin-support'
     | '/product/$slug'
     | '/admin/articles/$id'
+    | '/admin/competitions/new'
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
@@ -4208,6 +4218,7 @@ export interface FileRouteTypes {
     | '/chats/admin-support'
     | '/product/$slug'
     | '/admin/articles/$id'
+    | '/admin/competitions/new'
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
@@ -4595,6 +4606,7 @@ export interface FileRouteTypes {
     | '/_tabs/chats_/admin-support'
     | '/_tabs/product/$slug'
     | '/admin/articles/$id'
+    | '/admin/competitions/new'
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
@@ -7134,6 +7146,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminFlexDisputesMatchIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/competitions/new': {
+      id: '/admin/competitions/new'
+      path: '/new'
+      fullPath: '/admin/competitions/new'
+      preLoaderRoute: typeof AdminCompetitionsNewRouteImport
+      parentRoute: typeof AdminCompetitionsRoute
+    }
     '/admin/articles/$id': {
       id: '/admin/articles/$id'
       path: '/$id'
@@ -7757,6 +7776,17 @@ const AdminArticlesRouteWithChildren = AdminArticlesRoute._addFileChildren(
   AdminArticlesRouteChildren,
 )
 
+interface AdminCompetitionsRouteChildren {
+  AdminCompetitionsNewRoute: typeof AdminCompetitionsNewRoute
+}
+
+const AdminCompetitionsRouteChildren: AdminCompetitionsRouteChildren = {
+  AdminCompetitionsNewRoute: AdminCompetitionsNewRoute,
+}
+
+const AdminCompetitionsRouteWithChildren =
+  AdminCompetitionsRoute._addFileChildren(AdminCompetitionsRouteChildren)
+
 interface AdminLeaguesRouteChildren {
   AdminLeaguesLeagueIdRoute: typeof AdminLeaguesLeagueIdRoute
   AdminLeaguesIndexRoute: typeof AdminLeaguesIndexRoute
@@ -7907,7 +7937,7 @@ interface AdminRouteChildren {
   AdminAuthorizationOutcomesRoute: typeof AdminAuthorizationOutcomesRoute
   AdminBrandingRoute: typeof AdminBrandingRoute
   AdminClubsRoute: typeof AdminClubsRoute
-  AdminCompetitionsRoute: typeof AdminCompetitionsRoute
+  AdminCompetitionsRoute: typeof AdminCompetitionsRouteWithChildren
   AdminCompetitionsQueueRoute: typeof AdminCompetitionsQueueRoute
   AdminDebugRoute: typeof AdminDebugRoute
   AdminDiagnosticsRoute: typeof AdminDiagnosticsRoute
@@ -7991,7 +8021,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAuthorizationOutcomesRoute: AdminAuthorizationOutcomesRoute,
   AdminBrandingRoute: AdminBrandingRoute,
   AdminClubsRoute: AdminClubsRoute,
-  AdminCompetitionsRoute: AdminCompetitionsRoute,
+  AdminCompetitionsRoute: AdminCompetitionsRouteWithChildren,
   AdminCompetitionsQueueRoute: AdminCompetitionsQueueRoute,
   AdminDebugRoute: AdminDebugRoute,
   AdminDiagnosticsRoute: AdminDiagnosticsRoute,
@@ -8523,13 +8553,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
