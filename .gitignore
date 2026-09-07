@@ -50,3 +50,5 @@ storybook-static
 
 # TestSprite CLI run artifacts (videos, snapshots) — local only
 .testsprite/
+
+graphify-out-full/

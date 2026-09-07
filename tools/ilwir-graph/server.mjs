@@ -10,6 +10,12 @@ const ROOT = dirname(dirname(fileURLToPath(new URL(".", import.meta.url))));
 const GRAPH = join(ROOT, "graphify-out-full", "graph.json");
 
 function load() {
+  if (!existsSync(GRAPH)) {
+    // One-time lazy build so fresh clones work with zero setup.
+    try {
+      execFileSync("node", [join(ROOT, "tools/ilwir-graph/build.mjs"), "--full"], { encoding: "utf8", timeout: 600000 });
+    } catch { /* fall through to empty */ }
+  }
   if (!existsSync(GRAPH)) return { nodes: [], edges: [] };
   return JSON.parse(readFileSync(GRAPH, "utf8"));
 }
