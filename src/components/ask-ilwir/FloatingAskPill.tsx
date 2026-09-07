@@ -326,6 +326,7 @@ function SheetHandle({
   onToggle: () => void;
   onDismiss: () => void;
 }) {
+  const { t } = useI18n();
   const startYRef = React.useRef<number | null>(null);
   const movedRef = React.useRef(false);
 
@@ -358,9 +359,11 @@ function SheetHandle({
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
-      aria-label={expanded ? "Collapse (swipe down to close)" : "Expand (swipe down to close)"}
-      className="mx-auto mt-2 h-1.5 w-10 shrink-0 touch-none rounded-full bg-white/25 transition hover:bg-white/40 active:bg-white/60"
-    />
+      aria-label={expanded ? t("ask.pill.collapseHint") : t("ask.pill.expandHint")}
+      className="grid min-h-[44px] w-full touch-none place-items-center"
+    >
+      <span aria-hidden className="h-1.5 w-10 shrink-0 rounded-full bg-white/25 transition hover:bg-white/40 active:bg-white/60" />
+    </button>
   );
 }
 
@@ -398,7 +401,7 @@ function FloatingAskPillInner() {
     [hydrated],
   );
   const prefersReducedMotion = useReducedMotion();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
 
   // Effective locale for voice/recognizer: chat override wins, else app locale.
 
@@ -744,10 +747,10 @@ function FloatingAskPillInner() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Ask ILWIR"
+          aria-label={t("ask.pill.label")}
           data-testid="floating-ask-pill"
           className={cn(
-            "fixed z-[45] flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-neutral-900/85 px-3 py-2 text-[13px] font-semibold text-white shadow-lg shadow-emerald-950/40 backdrop-blur-md transition active:scale-95 hover:border-emerald-300/60",
+            "fixed z-[45] flex min-h-[44px] items-center gap-1.5 rounded-full border border-emerald-400/40 bg-neutral-900/85 px-3 py-2 text-[13px] font-semibold text-white shadow-lg shadow-emerald-950/40 backdrop-blur-md transition active:scale-95 hover:border-emerald-300/60",
             pulseOnce && !prefersReducedMotion && "animate-[pulse_1.2s_ease-in-out_2]",
           )}
           style={{
@@ -770,7 +773,7 @@ function FloatingAskPillInner() {
         >
           <div
             role="dialog"
-            aria-label="Ask ILWIR companion"
+            aria-label={t("ask.pill.companion")}
             className="pointer-events-auto flex w-full max-w-md flex-col rounded-t-3xl border border-emerald-400/25 bg-neutral-950/95 text-white shadow-2xl"
             style={{
               maxHeight: expanded ? "95dvh" : "62dvh",
@@ -825,11 +828,11 @@ function FloatingAskPillInner() {
                 <button
                   type="button"
                   onClick={() => setShowLangMenu((v) => !v)}
-                  aria-label="Change language"
+                  aria-label={t("ask.pill.changeLanguage")}
                   aria-expanded={showLangMenu}
-                  title="Change chat language"
+                  title={t("ask.pill.changeLanguage")}
                   className={cn(
-                    "rounded-full p-2 text-white/70 hover:bg-white/10",
+                    "grid min-h-[44px] min-w-[44px] place-items-center rounded-full p-2 text-white/70 hover:bg-white/10",
                     showLangMenu && "bg-white/10 text-white",
                   )}
                 >
@@ -847,7 +850,7 @@ function FloatingAskPillInner() {
                     }
                   }}
                   disabled={!synthesisAvailable}
-                  aria-label={speakOn ? "Mute voice" : "Enable voice"}
+                  aria-label={speakOn ? t("ask.pill.muteVoice") : t("ask.pill.enableVoice")}
                   title={
                     !synthesisAvailable
                       ? "Voice output not supported on this device"
@@ -855,7 +858,7 @@ function FloatingAskPillInner() {
                         ? "Reduced motion is on — tap to opt into voice for this session"
                         : "Toggle voice output (browser voice, not human)"
                   }
-                  className="rounded-full p-2 text-white/70 hover:bg-white/10 disabled:opacity-40"
+                  className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full p-2 text-white/70 hover:bg-white/10 disabled:opacity-40"
                 >
                   {speakOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                 </button>
@@ -866,16 +869,16 @@ function FloatingAskPillInner() {
                     setExpanded(next);
                     writePrefs({ expanded: next });
                   }}
-                  aria-label={expanded ? "Collapse companion" : "Expand companion"}
-                  className="inline-flex rounded-full p-2 text-white/70 hover:bg-white/10"
+                  aria-label={expanded ? t("ask.pill.collapseCompanion") : t("ask.pill.expandCompanion")}
+                  className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full p-2 text-white/70 hover:bg-white/10"
                 >
                   {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
                 </button>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  aria-label="Close"
-                  className="rounded-full p-2 text-white/70 hover:bg-white/10"
+                  aria-label={t("common.close")}
+                  className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full p-2 text-white/70 hover:bg-white/10"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1063,10 +1066,10 @@ function FloatingAskPillInner() {
                     void toggleMic();
                   }}
                   disabled={!RecognitionCtor}
-                  aria-label={listening ? "Stop listening" : "Start voice input"}
-                  title={RecognitionCtor ? "Voice input" : "Voice input not supported on this device"}
+                  aria-label={listening ? t("ask.pill.stopListening") : t("ask.pill.startVoiceInput")}
+                  title={listening ? t("ask.pill.stopListening") : t("ask.pill.startVoiceInput")}
                   className={cn(
-                    "rounded-full p-2.5 transition disabled:opacity-40",
+                    "grid min-h-[44px] min-w-[44px] place-items-center rounded-full p-2.5 transition disabled:opacity-40",
                     listening
                       ? "bg-red-500 text-white"
                       : "bg-white/[0.06] text-white hover:bg-white/[0.12]",
@@ -1078,15 +1081,16 @@ function FloatingAskPillInner() {
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask anything about ILWIR…"
+                  placeholder={t("ask.pill.inputPlaceholder")}
+                  aria-label={t("ask.pill.inputPlaceholder")}
                   className="flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[13px] text-white outline-none placeholder:text-white/40 focus:border-emerald-400/60"
                 />
                 <button
                   type="submit"
-                  aria-label="Send"
+                  aria-label={t("ask.pill.send")}
                   disabled={!input.trim() || pending}
                   aria-busy={pending}
-                  className="rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 p-2.5 text-white shadow-md shadow-emerald-950/40 disabled:opacity-40"
+                  className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 p-2.5 text-white shadow-md shadow-emerald-950/40 disabled:opacity-40"
                 >
                   <Send className="h-4 w-4" />
                 </button>

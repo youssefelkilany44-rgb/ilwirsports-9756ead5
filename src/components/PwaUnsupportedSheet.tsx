@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Compass, ExternalLink, ShieldAlert, Smartphone, X } from "lucide-react";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
+import { useI18n } from "@/lib/i18n";
 
 /**
  * Fallback shown when the user is on a mobile browser that CAN'T install the
@@ -9,6 +10,7 @@ import { usePwaInstall } from "@/hooks/use-pwa-install";
  */
 export function PwaUnsupportedSheet() {
   const { unsupportedOpen, platform, browser, maybeLater, neverShow } = usePwaInstall();
+  const { t } = useI18n();
 
   const isWebview = browser === "webview";
   const recommendation =
@@ -53,8 +55,8 @@ export function PwaUnsupportedSheet() {
               />
               <button
                 onClick={maybeLater}
-                aria-label="Close"
-                className="absolute right-3 top-3 rounded-full bg-white/5 p-2 text-white/70 hover:bg-white/10"
+                aria-label={t("common.close")}
+                className="absolute right-3 top-3 grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-white/5 p-2 text-white/70 hover:bg-white/10"
               >
                 <X size={16} />
               </button>
@@ -97,8 +99,8 @@ export function PwaUnsupportedSheet() {
                 <p className="mt-2 flex items-start gap-2 text-sm text-white/85">
                   <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
                   <span>
-                    Prefer a native app? Look for <b>ILWIR SPORTS</b> on the App Store and Google
-                    Play.
+                    ILWIR lives on the web — no download needed. Open it in a
+                    supported browser and add it to your Home Screen.
                   </span>
                 </p>
               </div>
