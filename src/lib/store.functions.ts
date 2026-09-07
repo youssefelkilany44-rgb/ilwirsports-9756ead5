@@ -66,11 +66,17 @@ export const getProduct = createServerFn({ method: "GET" })
     // future column — importer provenance included — was one deploy away from
     // being public. The projection is explicit now and the row filter lives in
     // the view, not here.
+    // No catalog_visible filter here on purpose. The view's own predicate is
+    // `catalog_visible = true OR product_kind = 'power_up'`, and repeating only
+    // the first half of it 404'd every Power-Up PDP — three of the four product
+    // URLs in sitemap-products.xml are Power-Ups
+    // (/product/ascend-2x-xp-7-days and friends), so Google was being sent to
+    // pages this function refused to serve. A hidden physical product still
+    // 404s, because the view does not return it at all.
     const { data: row, error } = await publicClient
       .from(PUBLIC_PRODUCTS_VIEW)
       .select(PUBLIC_PRODUCT_COLUMNS)
       .eq("slug", data.slug)
-      .eq("catalog_visible" as any, true)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!row) throw new Error("Product not found");

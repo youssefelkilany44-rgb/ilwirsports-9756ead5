@@ -14,9 +14,16 @@ describe("ILWIR catalog visibility lock", () => {
     // query; it is now enforced by the public catalogue view, so an archived,
     // reward or duplicate product cannot leak even if a caller forgets a filter.
     expect(boundary).toMatch(/catalog_visible = true or p\.product_kind = 'power_up'/i);
-    // The PDP still applies catalog_visible explicitly: a hidden product must
-    // 404 by slug rather than merely being absent from the grid.
-    expect(source).toContain('.eq("catalog_visible" as any, true)');
+    // The PDP does NOT re-apply catalog_visible. The view's predicate is
+    // `catalog_visible = true OR product_kind = 'power_up'`, and repeating only
+    // the first half of it 404'd every Power-Up PDP — three of the four URLs in
+    // sitemap-products.xml. A hidden PHYSICAL product still 404s because the
+    // view never returns it.
+    expect(source).not.toContain('.eq("catalog_visible" as any, true)');
+    // ...and the sitemap now applies the same rule, so a product taken off the
+    // grid is not advertised to Google either.
+    const productSitemap = read("src/routes/sitemap-products[.]xml.ts");
+    expect(productSitemap).toContain('.or("catalog_visible.eq.true,product_kind.eq.power_up")');
     // The old hardcoded slug launch-lock must be gone.
     expect(source).not.toContain('.or("slug.eq.ilwir-home-kit');
     expect(source).not.toContain('if (data.slug !== "ilwir-home-kit")');

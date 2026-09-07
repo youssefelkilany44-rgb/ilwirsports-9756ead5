@@ -16,6 +16,11 @@ export const Route = createFileRoute("/sitemap-products.xml")({
             .eq("status", "published")
             .is("archived_at", null)
             .is("draft_of", null)
+            // Same rule as store_public_products and as getProduct: a product
+            // the owner has taken off the grid must not be advertised to
+            // Google either. Power-Ups are catalog_visible = false by design
+            // and DO have public PDPs, so they stay.
+            .or("catalog_visible.eq.true,product_kind.eq.power_up")
             .not("slug", "is", null)
             .order("updated_at", { ascending: false })
             .limit(2000);
