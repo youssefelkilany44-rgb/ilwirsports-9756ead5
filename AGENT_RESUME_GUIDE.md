@@ -1,4 +1,145 @@
+# CURRENT — Opus 5 root convergence, 2026-09-07
+
+**This block supersedes the "MIGRATION PRECHECK: FAIL" line below.** Astra's
+checkpoint under it is preserved verbatim because its architecture decision is
+the one that was implemented; only its status is out of date.
+
+| | |
+|---|---|
+| WORKTREE | `D:\app\ilwirsports2\_codex_work\workspace-move-recovery` |
+| BRANCH | `codex/commerce-kernel-convergence` |
+| HEAD | `4dea630ac21952f61ccd9a179a0f835470fb0af1` |
+| REMOTE | same, verified with `git ls-remote` |
+| DEPLOYED | `bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e` — **not this branch, and older than every fix below** |
+| DIRTY (not mine) | `AGENT_RESUME_GUIDE.md` (Astra's checkpoint, now committed with this one), 3 sport-hub QA reports, 3 e2e probes, `reports/2026-09-05-owner-readiness-audit.md`, `reports/commerce-kernel-unit-results.json`, `used.tmp`, `test-results/*`. Not staged, not reverted. |
+| MIGRATION PRECHECK | **PASS — 33 cases / 0 failed** (`node scripts/verify-commerce-migrations.mjs --release-precheck`), was 28 PASS + `PUBLIC_CATALOGUE_EXPOSES_INTERNAL_METADATA` |
+| UNIT | **5,820 passed / 0 failed / 180 skipped**, 667 files |
+| TYPECHECK | **0 errors** |
+| BUILD | not re-run this pass |
+| BROWSER | live site only, at 375x812 and via curl. No local dev server: `.env` holds the publishable key only, and Nitro SSR needs service keys. |
+| SANDBOX PROVIDER | **none**. No HitPay credentials exist in this environment. No charge, no live key, no key requested. |
+| LIVE DB | anon publishable key, read-only probes. No write, no service key, no `psql`. |
+
+## THE ONE THING THAT MATTERS
+
+**The public catalogue is dark in production, and has been since migration
+20260815072840.** Measured today with the anon key:
+
+```
+GET /rest/v1/products         -> 200 []      GET /rest/v1/sports   -> 200 []
+GET /rest/v1/product_variants -> 200 []      GET /rest/v1/clubs    -> 200 []
+GET /rest/v1/product_images   -> 200 []      GET /rest/v1/sponsors -> 200 []
+https://ilwirsports.app/store -> 200, zero /product/ links, zero prices
+https://ilwirsports.app/      -> 200, 397 characters of visible text
+```
+
+Controls from the same probe and key: sessions 24 rows, leagues 4, venues 81,
+tournaments 1, profiles rows. So this is denial, not an empty database — and RLS
+denies silently, which is why nothing ever alerted.
+
+## SHIPPED THIS PASS — 12 commits, `ac02125e6..4dea630ac`
+
+1. `eb612fd30` **public catalogue boundary.** Migration 4 rewritten from an
+   unsafe raw-table policy into `store_public_products` / `_images` /
+   `_variants` / `_packages` security-barrier views with a type-checked metadata
+   ALLOWLIST, and `revoke all` on the four raw tables from anon **and**
+   authenticated. Children are fetched explicitly, never embedded — a failed
+   PostgREST embed returns a product with no price under HTTP 200.
+   Mutation-tested both halves.
+2. `f45d160b5` **sports / clubs / sponsors public reads.** `clubs` gets
+   column-level anon SELECT that excludes `suspended_by` / `suspended_reason` /
+   `suspended_at`. New harness `scripts/verify-public-read-repair.mjs`, 10 cases.
+3. `e181e8e48` **one monetary authority.** Both quote entry points now resolve
+   with the service client, as `createQuotedOrder` already did — they were
+   comparing one hash across two views of the catalogue. Removed a hardcoded
+   `subtotal >= 25000 ? 0 : 1000` shipping policy from `Cart.tsx`.
+4. `65ee2bcbe` **venue pages + `/markets`.** Venue bodies render the factual
+   summary that already existed for the meta description; sitemap and page now
+   share `isSubstantialVenue`; `/markets` no longer 307s to empty query params.
+   New `scripts/adsense-content-audit.mjs`.
+5. `3bd8edf96` **homepage.** `HomeSkeleton` was grey rectangles, and it is what
+   the server renders. `HomeIntro` gives it the copy already in its own `<head>`.
+6. `6408281ba` **`/host` de-indexed** (a client-side redirect stub into a
+   sign-in wall) + the probed apply order in `APPLY-ORDER-VERIFIED.md`.
+7. `5501619e9` **HitPay cutover salt.** The webhook read `process.env.HITPAY_SALT`
+   while checkout resolved `HITPAY_LIVE_SALT` / `HITPAY_SANDBOX_SALT`. The flip
+   to live would have 401'd or 500'd **every** delivery.
+8. `aceeda4e3` **the revoke's blast radius.** Cart, wishlist, reward ladder,
+   bundle stock gate and a browser-side admin read all reached the catalogue
+   with the caller's credential and would have 42501'd. Standing gate added.
+9. `56decc54b` **offers snapshot + gate v3.** `getStoreOffersPublic` read
+   `store_gwp_offers` with the publishable key, which returns `[]` in
+   production. `cartSubtotalCents` returned 0 on a failed read, which rejects a
+   valid reward code.
+10. `fa8236cd6` **every Power-Up PDP 404'd** — three of the four URLs in
+    sitemap-products.xml. The view, the PDP and the sitemap now share one rule.
+11. `20be34485` **a11y**: the `/compete` step dots were 6x6 buttons.
+12. `4dea630ac` **eight webhook side effects** were `console.warn` and nothing
+    else. They stay non-fatal and now write an audit row.
+
+## OWNER ACTIONS — 3
+
+1. **Apply migrations, in this order.** Full detail and the per-file probe that
+   determined each verdict are at the top of
+   `supabase/migrations/APPLY-ORDER-VERIFIED.md`.
+   `20260906110000` → `20260906111000` → `20260906112000` → `20260907040000` →
+   `20260907050000`, then optionally `20260906050000`.
+   `20260906060000` is **already applied** — do not re-run it.
+   *Until `20260906112000` runs, every quote fails: the live `store_volume_tiers`
+   row has `product_id = NULL` and the engine rejects an unscoped campaign
+   rather than discounting the whole catalogue.*
+2. **Publish.** The migration and the code that reads its views are one change
+   in two places. Verify with `curl -s https://ilwirsports.app/version.json`.
+3. **Then one sandbox checkout**, 3 x Signal Jersey, and re-run
+   `node scripts/adsense-content-audit.mjs`.
+
+## NOT PROVEN
+
+Everything that needs a deployed build or a payment provider. No checkout was
+run, no webhook was delivered, no sandbox payment was made, no email or push was
+sent, and no browser walked the storefront — it has no products to walk. Local
+SQL is a fixture; unit tests are unit tests. **Applying these migrations makes
+the store possible, not proven.**
+
+Also untouched, in the owner's stated priority order: store admin surface and
+the automation brain (priority 3), membership payment journeys, competition
+payment journeys, Flex/Team/Tournament screen-by-screen UX, the club journey
+beyond the read fix, FCM and the email lifecycle, and Spec 001-011 task
+reconciliation.
+
+## ADSENSE — NO
+
+Integration is green and always was (`scripts/adsense-probe.mjs`: ads.txt,
+loader, meta tag, real slot). That probe cannot fail for the reason the
+application was rejected. `scripts/adsense-content-audit.mjs` measures what
+Google actually reviews — visible text per URL, sampled across every sitemap
+section. Today: **350 URLs submitted, ~93 of them thin.** Products 375 chars,
+venues 489, homepage 397, `/host` 324, `/markets` 0 (it redirects). The fixes
+above address products, venues, the homepage, `/host` and `/markets`; none of
+them are deployed, so the numbers still describe the live site. Re-measure after
+Publish. **Do not resubmit** — that is the owner's action, and only after the
+numbers move.
+
+## EXACT NEXT ACTION FOR ASTRA
+
+Do not re-audit the catalogue boundary; it is implemented, gate-green and
+mutation-tested. If the owner has applied the migrations and published, run
+`node scripts/adsense-content-audit.mjs` and the anon probe first — they tell
+you in one minute whether the store is alive — then walk a sandbox checkout.
+If the owner has NOT applied them, take the store admin surface (priority 3),
+which needs no deploy to build.
+
+---
+
 # Current Astra Migration Precheck - 2026-09-07
+
+## Low-Usage Catalogue-Only Checkpoint
+
+- Owner narrowed this continuation to catalogue security only. Entry usage check showed 9% remaining, not the prior 27%. No reset consumed; no other lane opened.
+- Root architecture chosen in `specs/006-store-commerce-operations/catalogue-boundary-decision.md`: explicit security-barrier public view with SQL metadata allowlist; revoke raw anon/ordinary-authenticated table reads; preserve private model and staff-authorized server/service access. This is DECIDED, NOT IMPLEMENTED. Migration 4 remains unsafe and blocked.
+- Tightened all three Muse catalogue probes: product links and MYR prices are required; PDP URL and price asserted; 375px overflow asserted; API/runtime failures asserted. Removed response-body/query-URL logging from the data probe.
+- Verification: 9 targeted catalogue/projection unit tests and 28 migration-harness SQL cases pass. These do not validate the proposed view or close the failing release-precheck. Browser result is recorded in the follow-up checkpoint below.
+- NOT DONE / smallest blocker: implement and execute-verify the documented database catalogue boundary. Do not report PASS or hand the owner RUN 1-4 instructions. Preserve the feature branch and do not open another lane.
 
 This section supersedes older root/Muse checkpoints and owner-apply instructions.
 
