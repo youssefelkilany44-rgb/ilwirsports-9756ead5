@@ -1178,6 +1178,50 @@ export const getStoreHealth = createServerFn({ method: "GET" })
       });
     }
 
+    // 10. Money taken that no order absorbed.
+    //
+    // Three failure classes the webhook can now name but nobody would ever find
+    // by hand: a payment whose amount did not match the order, a payment that
+    // landed after the order was already closed, and a verified payment whose
+    // fulfilment write did not stick. Each leaves a payment_audit_logs row and
+    // each means a real customer is out of pocket with nothing to show for it.
+    try {
+      const since = new Date(Date.now() - 7 * 24 * 3_600_000).toISOString();
+      const { data, error } = await supabaseAdmin
+        .from("payment_audit_logs")
+        .select("id, action, reason, created_at")
+        .in("action", [
+          "webhook_amount_mismatch",
+          "webhook_paid_after_order_closed",
+          "webhook_fulfilment_failed",
+        ])
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []) as any[];
+      push({
+        key: "reconciliation",
+        name: "No payment is waiting on a human",
+        state: rows.length === 0 ? "pass" : "fail",
+        expected: "No payment in the last 7 days was taken without its order being fulfilled",
+        actual:
+          rows.length === 0
+            ? "No amount mismatch, late payment or failed fulfilment recorded in the last 7 days."
+            : `${rows.length} payment${rows.length === 1 ? "" : "s"} need${rows.length === 1 ? "s" : ""} reconciliation. Most recent: ${String(rows[0].reason ?? rows[0].action).slice(0, 160)}`,
+        link: "/admin/orders",
+      });
+    } catch (e: any) {
+      push({
+        key: "reconciliation",
+        name: "No payment is waiting on a human",
+        state: "unknown",
+        expected: "No payment in the last 7 days was taken without its order being fulfilled",
+        actual: `Could not read the payment audit log: ${e?.message ?? "unknown error"}. Money may be stranded and this check cannot say.`,
+        link: "/admin/orders",
+      });
+    }
+
     const failed = checks.filter((c) => c.state === "fail").length;
     const unknown = checks.filter((c) => c.state === "unknown").length;
     return {

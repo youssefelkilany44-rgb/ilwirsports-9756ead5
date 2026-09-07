@@ -42,6 +42,13 @@ function verifyHeaderHmac(rawBody: string, headerSig: string | null | undefined,
   }
 }
 
+/**
+ * Statuses from which an order can no longer be fulfilled by a webhook. A
+ * successful payment arriving here is a real payment against a dead order and
+ * needs a human decision, not a retry.
+ */
+const CLOSED_ORDER_STATUSES = new Set(["cancelled", "abandoned", "failed", "refunded"]);
+
 const RECOGNIZED_STORE_TOPICS = new Set([
   "completed",
   "succeeded",
@@ -491,9 +498,46 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           // missing field would be a worse bug than the one being closed.
           const { data: orderForCheck } = await supabaseAdmin
             .from("orders")
-            .select("total_cents, currency")
+            .select("total_cents, currency, status")
             .eq("id", orderId)
             .maybeSingle();
+
+          // A payment that lands on an order which is already closed. The
+          // 30-minute reservation expires, the cron sweeper abandons the order,
+          // and then the customer completes payment on a page they still had
+          // open — or HitPay redelivers after a support cancellation.
+          //
+          // Until now this fell through to the UPDATE, where the inventory
+          // trigger raised PAYMENT_REQUIRES_RECONCILIATION, the handler answered
+          // 500, and HitPay retried the same doomed delivery indefinitely. The
+          // money was protected but the customer was stranded and the failure
+          // repeated forever instead of being seen once.
+          //
+          // This is not automatable: the money exists and the order cannot be
+          // filled, so somebody has to decide between reinstating and refunding.
+          const closedStatus = String((orderForCheck as any)?.status ?? "");
+          if (CLOSED_ORDER_STATUSES.has(closedStatus)) {
+            await logAudit({
+              payment_id: providerRef,
+              action: "webhook_paid_after_order_closed",
+              previous_status: closedStatus,
+              new_status: closedStatus,
+              reason: `order ${orderId}: payment succeeded but the order is '${closedStatus}'. Money was taken; reinstate or refund.`,
+            });
+            await logEvent({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 200,
+              payload,
+              error: `paid_after_order_closed: status '${closedStatus}'`,
+            });
+            return new Response("Order already closed — payment recorded for reconciliation", {
+              status: 200,
+            });
+          }
+
           if (orderForCheck) {
             const verdict = verifyProviderAmount(payload, orderForCheck as any);
             if (verdict.state === "mismatch") {
