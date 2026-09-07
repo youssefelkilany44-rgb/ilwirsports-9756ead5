@@ -1,5 +1,62 @@
 # ILWIR SPORTS Web App Handoff
 
+## MUSE OVERNIGHT HANDOFF — 2026-09-07 (for GPT-6 Astra review)
+
+Branch: codex/commerce-kernel-convergence
+Latest local SHA: 91b9bda64
+Latest pushed SHA: 91b9bda64 (pushed, in sync)
+Deployed SHA: UNVERIFIED — recheck /version.json on ilwirsports.app (last observed 80d8b1ee)
+
+DID:
+- Found + diagnosed guest-storefront-empty root cause (P0): policy "products read" is TO authenticated only (migration 20260815072840) while listProducts reads via anon key. Prod anon REST = 200 [] yet service_role sitemap lists flagship + 3 power-ups. Prepared scoped forward-only migration 20260907040000 (owner applies; NOT applied) + 3-test unit lock incl UI/DB filter parity.
+- Browser-verified with Playwright (Chromium, local dev :4186): /store renders zero console errors; /cart resolves to "Your bag" empty state; /checkout/guest guards correctly; 375px mobile zero horizontal overflow on /store + /cart.
+- Re-ran the 12 previously-failing commerce suites: 169/169 green (stale report resolved). Regression basket RM212.63 + mixed-cart digital rules locked in commerce-quote.test.ts, green.
+- Confirmed admin shipping handler CANNOT silently corrupt quoted orders (guard_commerce_quote raises COMMERCE_QUOTE_IMMUTABLE even for service_role) — fail-closed, no code change needed.
+- SEO: pro-insights thin page now noindex,follow + canonical. Empty-state actions added on leaderboards (x2), venue profile, product reviews filter.
+- Membership: single tier seam get_active_membership_tier confirmed (all callers route through it); fail-closed tests green.
+
+STORE: shell renders, catalogue EMPTY for guests until owner applies anon RLS fix. Pricing: canonical quote green at unit level. HitPay: sandbox only, untouched, no fresh sandbox journey (needs owner data gates). Inventory: migration SQL proof passes 23 cases on partial fixture. Guest: checkout guard correct in browser. Digital: quote-level rules green. Admin: orders/marks audited at unit level; live Mark-Packed capture still owner-gated.
+
+MEMBERSHIP: single-seam verified, no change. FLEX: IA verified good (plain-language paragraph + tiles); gateway Flex tile scrolls in-page (no dedicated route) — noted. TEAM: register flow 3 steps verified by read. TOURNAMENT: creation is 1-step x3 surfaces (no stepped wizard per mission §20) — NOT rebuilt, recorded. CLUBS: join/leave present, benefits scattered, anon redirected to login (SEO preview only) — recorded.
+
+FCM: untouched (needs prod FIREBASE_* + owner device). EMAIL: untouched (no mass sends).
+
+SEO: About/Contact/Privacy/Terms/Guidelines real; robots/ads.txt/sitemap-index valid; zero lorem. ADSENSE_READY: NO — blockers: (1) /compete conditional coming-soon card when thirdPartyVisible off, (2) 13 FeatureGate routes can flip to thin fallback if flags off, (3) orphan empty /sitemap-uk.xml unlisted in index, (4) root head lacks canonical/hreflang fallback, (5) pro-insights FIXED tonight (noindex+canonical).
+
+UI: 375px clean on store/cart; 4 dead-end empties fixed; typecheck 0 errors.
+
+SECURITY: anon products policy scoped to published rows only (no writes, no PII columns exist on products); variants/images anon precedent followed. No secrets touched.
+
+TESTS: new 3/3 green; commerce 169/169; seo/venues/leaderboards 21/21; tsc 0. Full suite NOT rerun (657 files) — prior 27 failures now individually green, but no fresh full-gate stamp.
+
+SPECS: checked tonight: 006 guest-checkout evidence paths (browser), 011 rail verification suites green. Still unchecked: ~291 across 001-011 (tallied). Blocked: all LIVE_DB/payment/webhook proofs (owner data gates), prod migration applies (x4: 3 commerce + 1 anon products).
+
+MIGRATIONS PENDING (owner applies in Lovable Cloud SQL, in order):
+1. 20260906110000_commerce_quote_snapshot.sql
+2. 20260906111000_store_payment_attempts.sql
+3. 20260906112000_commerce_inventory_scope.sql
+4. 20260907040000_products_public_read_anon.sql (NEW tonight — unblocks guest storefront)
+Then: re-run anon products probe (expect rows), re-run Playwright probes (expect product cards), Publish, TestSprite guest run.
+
+OWNER ACTIONS — MAX 3:
+1. Apply the 4 SQL migrations above in order (exact files in supabase/migrations/).
+2. Publish (Lovable) — makes pro-insights noindex + empty-state actions + all prior main live.
+3. Confirm catalogue: flagship ilwir-obsidian-energy catalog_visible=true + published (migration 20260822010000 covers it if applied).
+
+RISKS FOR ASTRA TO REVIEW:
+- Anon policy exposes products.metadata JSON of published rows (assessed safe: no cost/PII columns on table; server readers project safe columns anyway).
+- Compete Flex tile is in-page anchor while Team/Tournaments are routes (IA asymmetry, minor).
+- Tournament/admin creation still 1-step forms, not the §20 stepped wizard (not rebuilt — needs product decision).
+- Full 657-file suite not re-stamped tonight; individual suites green but interaction blind spot remains.
+
+NOT PROVEN: prod migration applies/rollback/concurrency; fresh sandbox purchase+webhook+sweeper+refund; PDP quote parity in browser (blocked: no visible products until RLS fix); TestSprite fresh run; FCM/email live; AdSense resubmission (DO NOT click).
+
+EXACT NEXT ACTION: owner applies migration #4 (anon products) → any agent re-runs e2e/overnight-store-probe2 (expect rm_prices>0, pdp_links>0) → then PDP/browser price-parity check → Publish → TestSprite guest suite.
+
+---
+
+# ILWIR SPORTS Web App Handoff (history below)
+
 Claude transfer detail: `CLAUDE_HANDOFF_2026-08-12.md`
 
 Updated: 2026-08-12
