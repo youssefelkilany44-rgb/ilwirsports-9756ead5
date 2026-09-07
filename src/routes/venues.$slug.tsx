@@ -8,7 +8,7 @@ import {
   type VenueProfileSession,
 } from "@/lib/venues.functions";
 import { isSubstantialVenue } from "@/lib/seo-public.functions";
-import { venueSummaryParagraph } from "@/lib/venue-summary";
+import { venueSummaryParagraph, venueSummarySentences } from "@/lib/venue-summary";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
 import { RouteErrorFallback } from "@/components/RouteErrorFallback";
@@ -187,6 +187,15 @@ function VenueProfilePage() {
   }
 
   const { venue, signals, upcoming, past_count } = data;
+  const summarySentences = venueSummarySentences({
+    name: venue.nickname || venue.name,
+    city: venue.city,
+    area_label: venue.area_label,
+    state: venue.state,
+    sports: (venue as any).sports ?? ((venue as any).primary_sport ? [(venue as any).primary_sport] : []),
+    address: venue.address,
+    sessionCount: signals?.session_count ?? upcoming.length,
+  });
   const badge = classifyVenueBadge({
     popularity_score: venue.popularity_score,
     source: venue.source,
@@ -242,6 +251,42 @@ function VenueProfilePage() {
           </p>
         )}
       </header>
+
+      {/*
+        Measured on the deployed site, 2026-09-07: these pages render ~489
+        characters of visible text — a header, an empty-state line and the
+        footer — and 5 of the 6 sampled were `index,follow`. 80 of them are
+        submitted in sitemap-venues.xml. That is a quarter of the site Google
+        was asked to review, made of templates with nothing in them.
+
+        The content to fix it already existed and was never rendered:
+        venueSummaryParagraph builds a factual summary from name, place, sports,
+        address and the real session count, and it was being used for the meta
+        description only. Every clause traces to a database column and a missing
+        value drops its sentence, so nothing here is invented — which is the
+        whole point. A padded page is worse than a thin one.
+      */}
+      {(summarySentences.length > 0 || venue.address) && (
+        <section
+          className="space-y-3 rounded-3xl border border-white/10 bg-card/60 p-5"
+          data-testid="venue-profile-summary"
+        >
+          <h2 className="font-display text-sm font-bold uppercase tracking-[0.18em] text-mist">
+            About this venue
+          </h2>
+          {summarySentences.map((sentence) => (
+            <p key={sentence} className="text-[13px] leading-relaxed text-pearl/90">
+              {sentence}
+            </p>
+          ))}
+          {venue.address && (
+            <p className="flex items-start gap-1.5 text-[12px] leading-relaxed text-mist">
+              <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-core" aria-hidden />
+              <span data-testid="venue-profile-address">{venue.address}</span>
+            </p>
+          )}
+        </section>
+      )}
 
       <section
         className="space-y-3 rounded-3xl border border-white/10 bg-card/60 p-5"
