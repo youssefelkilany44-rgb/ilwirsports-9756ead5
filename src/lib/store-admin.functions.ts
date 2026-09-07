@@ -89,9 +89,7 @@ export const getStoreToday = createServerFn({ method: "GET" })
     const { data, error } = await supabaseAdmin
       .from("orders")
       .select("id, status, total_cents, currency, created_at, paid_at, updated_at")
-      .or(
-        `created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`,
-      )
+      .or(`created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`)
       .order("created_at", { ascending: false })
       .limit(2000);
     // No silent zero. A briefing that cannot read the orders table must say so,
@@ -928,7 +926,7 @@ export const getStoreHealth = createServerFn({ method: "GET" })
           key: "hitpay",
           name: "Payments are in sandbox",
           state: "fail",
-          expected: 'HITPAY_MODE=sandbox until the owner explicitly authorizes live',
+          expected: "HITPAY_MODE=sandbox until the owner explicitly authorizes live",
           actual: `Mode reads "${mode}" — checkout must stay sandbox. Do not take payments until this is resolved.`,
           link: "/admin/payments-health",
         });
@@ -960,27 +958,22 @@ export const getStoreHealth = createServerFn({ method: "GET" })
       const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
       const { data, error } = await supabaseAdmin
         .from("webhook_events")
-        .select("id, provider, event_type, order_id, signature_valid, http_status, error, created_at")
+        .select(
+          "id, provider, event_type, order_id, signature_valid, http_status, error, created_at",
+        )
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(200);
       if (error) throw new Error(error.message);
       const rows = (data ?? []) as any[];
-      const { webhookRowToJob, summariseAutomationJobs } = await import(
-        "@/lib/automation-jobs"
-      );
+      const { webhookRowToJob, summariseAutomationJobs } = await import("@/lib/automation-jobs");
       const jobs = rows.map((r) => webhookRowToJob(r, new Date()));
       const summary = summariseAutomationJobs(jobs);
       const invalid = rows.filter((r) => r.signature_valid === false).length;
       push({
         key: "webhook",
         name: "Payment webhooks arrive and verify",
-        state:
-          rows.length === 0
-            ? "unknown"
-            : invalid > 0
-              ? "fail"
-              : "pass",
+        state: rows.length === 0 ? "unknown" : invalid > 0 ? "fail" : "pass",
         expected: "Deliveries verify and move their orders exactly once",
         actual:
           rows.length === 0
@@ -993,12 +986,7 @@ export const getStoreHealth = createServerFn({ method: "GET" })
       push({
         key: "automation",
         name: "Side effects never block the money",
-        state:
-          rows.length === 0
-            ? "unknown"
-            : summary.failed > 0
-              ? "fail"
-              : "pass",
+        state: rows.length === 0 ? "unknown" : summary.failed > 0 ? "fail" : "pass",
         expected: "Every post-commit job succeeded or is visibly queued",
         actual:
           rows.length === 0
@@ -1028,10 +1016,7 @@ export const getStoreHealth = createServerFn({ method: "GET" })
 
     // 4. Payment ledger — counts by status, never amounts alone.
     try {
-      const { data, error } = await supabaseAdmin
-        .from("payments")
-        .select("status")
-        .limit(2000);
+      const { data, error } = await supabaseAdmin.from("payments").select("status").limit(2000);
       if (error) throw new Error(error.message);
       const counts: Record<string, number> = {};
       for (const row of (data ?? []) as any[]) {
@@ -1060,6 +1045,43 @@ export const getStoreHealth = createServerFn({ method: "GET" })
         expected: "Every money movement carries a status",
         actual: `Ledger unreadable: ${e?.message ?? "unknown error"} — money without a readable ledger is money you cannot reconcile.`,
         link: "/admin/payments-health",
+      });
+    }
+
+    // 4b. Pricing quote — the single money helper answers sanely.
+    // A fixed synthetic basket (RM 196.00 + RM 10.00 shipping, no perks)
+    // must reconcile to the cent: this is the canary for the "one number,
+    // everywhere" invariant, run in the deployed runtime, touching no money.
+    try {
+      const { computeStoreOrderTotals } = await import("@/lib/store-pricing");
+      const quote = computeStoreOrderTotals({
+        subtotalCents: 19600,
+        baseShippingCents: 1000,
+        tier: "free",
+      });
+      const sane =
+        quote.totalCents === 20600 &&
+        quote.fixedSubtotalCents === 19600 &&
+        quote.percentDiscountCents === 0 &&
+        quote.shippingCents === 1000;
+      push({
+        key: "pricing",
+        name: "Pricing engine quotes sanely",
+        state: sane ? "pass" : "fail",
+        expected: "The shared quote helper reconciles a reference basket to the cent",
+        actual: sane
+          ? "Reference basket RM 196.00 + RM 10.00 shipping quotes RM 206.00 — helper and runtime agree."
+          : `Reference basket mis-quoted: total ${quote.totalCents}c, shipping ${quote.shippingCents}c — do not trust checkout totals until this is resolved.`,
+        link: "/admin/store/feed-diff",
+      });
+    } catch (e: any) {
+      push({
+        key: "pricing",
+        name: "Pricing engine quotes sanely",
+        state: "fail",
+        expected: "The shared quote helper reconciles a reference basket to the cent",
+        actual: `Quote helper failed to run: ${e?.message ?? "unknown error"} — totals cannot be proven.`,
+        link: "/admin/store/feed-diff",
       });
     }
 
@@ -1193,9 +1215,7 @@ export const getAutomationJobs = createServerFn({ method: "GET" })
       .limit(100);
     // No silent empty: an unreadable ledger is a failed read, not a quiet shop.
     if (error) throw new Error(`AUTOMATION_JOBS_UNAVAILABLE:${error.message}`);
-    const { webhookRowToJob, summariseAutomationJobs } = await import(
-      "@/lib/automation-jobs"
-    );
+    const { webhookRowToJob, summariseAutomationJobs } = await import("@/lib/automation-jobs");
     const jobs = ((data ?? []) as any[]).map((r) => webhookRowToJob(r, new Date()));
     return { jobs, summary: summariseAutomationJobs(jobs) };
   });
