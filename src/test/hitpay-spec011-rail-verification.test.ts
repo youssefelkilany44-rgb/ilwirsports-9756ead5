@@ -8,6 +8,11 @@ import {
   resolveHitpayMode,
 } from "@/lib/hitpay-mode";
 
+/** Comments describing a banned pattern must not count as the pattern. */
+function stripLineComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/.*/g, " ");
+}
+
 describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Controls", () => {
   const SALT = "test_hitpay_salt_secret_xyz123";
   const API_KEY = "test_hitpay_api_key_456";
@@ -157,12 +162,22 @@ describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Contro
       expect(orderCheckoutSrc).toContain("startQuotedStorePayment");
       expect(paymentKernelSrc).toContain("assertHitpayReady(mode)");
 
-      // Flex entry checkout has NOT been migrated to the resolver yet, so it
-      // keeps its original inline guard. Recorded here rather than quietly
-      // dropped, so the gap stays visible.
-      const flexCheckoutSrc = readFileSync("src/lib/flex-leagues.functions.ts", "utf8");
-      expect(flexCheckoutSrc).toContain("const salt = process.env.HITPAY_SALT;");
-      expect(flexCheckoutSrc).toContain("if (!apiKey || !salt)");
+      // The gap this block used to record is CLOSED. Flex entry, competition
+      // entry and all three membership recurring-billing calls read
+      // process.env.HITPAY_API_KEY / HITPAY_SALT directly while deriving their
+      // host from the mode, so on the sandbox->live flip the Store would have
+      // charged live while every one of them posted the sandbox key. They now
+      // resolve through the same boundary the Store uses.
+      for (const path of [
+        "src/lib/flex-leagues.functions.ts",
+        "src/lib/entry-checkout.server.ts",
+        "src/lib/membership-billing.functions.ts",
+      ]) {
+        const src = stripLineComments(readFileSync(path, "utf8"));
+        expect(src, path).toContain("assertHitpayReady");
+        expect(src, path).not.toContain("process.env.HITPAY_SALT");
+        expect(src, path).not.toContain("process.env.HITPAY_API_KEY");
+      }
     });
   });
 

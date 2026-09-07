@@ -39,6 +39,14 @@ export type AutomationJob = {
  */
 export function webhookRowToJob(row: WebhookJobRow, now: Date = new Date()): AutomationJob {
   const name = `${row.provider ?? "unknown"} · ${row.event_type ?? "event"}`;
+  // How long ago this delivery arrived, in minutes. An unparseable or absent
+  // timestamp is treated as OLD, not as "just received": the difference is the
+  // difference between "give it a moment" and "nobody recorded what happened",
+  // and an operator must never be told to wait for something already stale.
+  const createdAtMs = row.created_at ? Date.parse(row.created_at) : Number.NaN;
+  const ageMinutes = Number.isFinite(createdAtMs)
+    ? (now.getTime() - createdAtMs) / 60_000
+    : Number.POSITIVE_INFINITY;
 
   if (row.signature_valid === false) {
     return {

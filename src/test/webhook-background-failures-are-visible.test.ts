@@ -71,14 +71,27 @@ describe("every non-fatal webhook step leaves a record", () => {
     expect(statements).toContain(".slice(0, 500)");
   });
 
-  it("leaves the two logging helpers themselves console-only, which is correct", () => {
-    // logEvent and logAudit are the recorders. If THEY fail there is nowhere
-    // left to record it, and retrying inside them would recurse.
+  it("leaves the recorders themselves console-only, which is correct", () => {
+    // logEvent and the audit writer are the recorders. If THEY fail there is
+    // nowhere left to record it, and retrying inside them would recurse.
+    //
+    // logAudit used to be defined in this route file and is now an alias for
+    // the shared `logPaymentAudit`, so the membership cancel path and this
+    // webhook write the same table through the same function. The rule did not
+    // change — only where the second recorder lives.
     const logEvent = statements.slice(
       statements.indexOf("async function logEvent"),
-      statements.indexOf("async function logAudit"),
+      statements.indexOf("const logAudit"),
     );
     expect(logEvent).toContain("console.warn");
     expect(logEvent).not.toContain("reportNonFatal");
+
+    const shared = readFileSync("src/lib/payment-audit.server.ts", "utf8");
+    const writer = shared.slice(
+      shared.indexOf("export async function logPaymentAudit"),
+      shared.indexOf("export async function reportNonFatalPaymentStep"),
+    );
+    expect(writer).toContain("console.warn");
+    expect(writer).not.toContain("reportNonFatalPaymentStep");
   });
 });

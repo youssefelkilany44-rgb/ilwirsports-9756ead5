@@ -86,6 +86,11 @@ describe("S-Z28: Fail-Closed Streak Mechanics & Membership Tier Resolution", () 
 
   describe("StreakMechanicCard UI surface error & fail-safe states", () => {
     it("renders active streak and Pro freeze cap when streak data is present", () => {
+      // `now` is injected because the outcome depends on the gap between it and
+      // last_active_date. Without it this read the real clock: it passed on
+      // 2026-09-05, and on 2026-09-08 the same input was three days stale, so
+      // the calculator correctly returned a broken streak of 0 days and the
+      // assertion below failed for a reason that had nothing to do with the code.
       const mockStreak = calculateStreakMechanic({
         current_days: 4,
         longest_days: 7,
@@ -93,6 +98,7 @@ describe("S-Z28: Fail-Closed Streak Mechanics & Membership Tier Resolution", () 
         last_active_date: "2026-09-05",
         tier: "pro",
         timezone: DEFAULT_APP_TIMEZONE,
+        now: new Date("2026-09-05T10:00:00+08:00"),
       });
 
       render(<StreakMechanicCard streak={mockStreak} isLoading={false} />);

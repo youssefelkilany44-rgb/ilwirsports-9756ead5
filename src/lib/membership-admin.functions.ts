@@ -6,6 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { reportNonFatalPaymentStep } from "@/lib/payment-audit.server";
 
 /**
  * Parse `input` against `schema`. On failure, log a structured line and throw
@@ -233,10 +234,16 @@ export const adminRevokeMembership = createServerFn({ method: "POST" })
         .maybeSingle();
       if (mem?.provider === "hitpay" && mem.recurring_billing_id) {
         const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
-        await hitpayCancelRecurring(mem.recurring_billing_id);
+        const cancelled = await hitpayCancelRecurring(mem.recurring_billing_id);
+        if (!cancelled) throw new Error("HitPay did not confirm the subscription was cancelled");
       }
     } catch (e) {
-      console.warn("[membership-admin] hitpay cancel failed", (e as Error).message);
+      // The membership flip stays authoritative — that part was right. But a
+      // provider cancel that did not happen means the customer is still being
+      // charged, and a console line is not somewhere anyone looks.
+      await reportNonFatalPaymentStep(
+        "membership_cancel_recurring", `user ${data.user_id} tier ${data.tier}`, e, userId,
+      );
     }
     const after = await snapshotMembership(data.user_id, data.tier);
     await auditSafe({
@@ -292,8 +299,13 @@ export const adminResetTestMembership = createServerFn({ method: "POST" })
       for (const r of rows ?? []) {
         if (r?.provider === "hitpay" && r.recurring_billing_id) {
           try {
-            await hitpayCancelRecurring(r.recurring_billing_id);
-          } catch {}
+            const cancelled = await hitpayCancelRecurring(r.recurring_billing_id);
+            if (!cancelled) throw new Error("HitPay did not confirm the subscription was cancelled");
+          } catch (e) {
+            await reportNonFatalPaymentStep(
+              "membership_reset_cancel_recurring", `subscription ${r.recurring_billing_id}`, e, userId,
+            );
+          }
         }
       }
     } catch (e) {
@@ -357,10 +369,16 @@ export const cancelMyAutoRenew = createServerFn({ method: "POST" })
         .maybeSingle();
       if (mem?.provider === "hitpay" && mem.recurring_billing_id) {
         const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
-        await hitpayCancelRecurring(mem.recurring_billing_id);
+        const cancelled = await hitpayCancelRecurring(mem.recurring_billing_id);
+        if (!cancelled) throw new Error("HitPay did not confirm the subscription was cancelled");
       }
     } catch (e) {
-      console.warn("[membership] hitpay cancel failed", (e as Error).message);
+      // This is the customer's own "turn off auto-renew". It answers {ok:true}
+      // either way, because the DB flip is what governs their access — but if
+      // HitPay was never told, the charges continue, and that must leave a row.
+      await reportNonFatalPaymentStep(
+        "member_self_cancel_recurring", `user ${userId} tier ${data.tier}`, e, userId,
+      );
     }
     return { ok: true };
   });

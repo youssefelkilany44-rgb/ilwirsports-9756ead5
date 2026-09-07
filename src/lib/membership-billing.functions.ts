@@ -24,7 +24,7 @@
  * `approveMembershipIntent`.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { hitpayApiBase, resolveHitpayMode } from "@/lib/hitpay-mode";
+import { assertHitpayReady, hitpayApiBase, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -78,8 +78,10 @@ function todayInSingaporeDateString(now = new Date()): string {
 }
 
 async function fetchHitPayRecurringBilling(recurringBillingId: string): Promise<any> {
-  const apiKey = process.env.HITPAY_API_KEY;
-  if (!apiKey) throw new Error("HitPay is not configured");
+  // hitpayHost() is derived from the mode, so the key must be too. See the
+  // note on hitpayCancelRecurring below for what reading the shared
+  // HITPAY_API_KEY costs on the sandbox->live flip.
+  const { apiKey } = assertHitpayReady();
   const res = await fetch(`${hitpayHost()}/v1/recurring-billing/${recurringBillingId}`, {
     method: "GET",
     headers: {
@@ -179,8 +181,7 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       .single();
     if (iErr) throw new Error(iErr.message);
 
-    const apiKey = process.env.HITPAY_API_KEY;
-    if (!apiKey) throw new Error("HitPay is not configured");
+    const { apiKey } = assertHitpayReady();
 
     const origin = appOrigin();
     const reference = `mem_${intent.id}`;
@@ -487,8 +488,13 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
  * again. Idempotent — missing/unknown subscription is treated as success.
  */
 export async function hitpayCancelRecurring(recurringBillingId: string): Promise<boolean> {
-  const apiKey = process.env.HITPAY_API_KEY;
-  if (!apiKey) return false;
+  // This used to `return false` when HitPay was not configured, and all three
+  // callers discarded the return value and answered {ok:true}. So a customer
+  // who cancelled auto-renew was told it was done, the DB flipped, HitPay was
+  // never told, and the charges continued. Missing configuration is not a
+  // quiet "no" — it is the one case where the caller most needs to hear that
+  // nothing was cancelled.
+  const { apiKey } = assertHitpayReady();
   const res = await fetch(`${hitpayHost()}/v1/recurring-billing/${recurringBillingId}`, {
     method: "DELETE",
     headers: {

@@ -6,7 +6,7 @@
  * transitions and notifications.
  */
 import { createServerFn } from "@tanstack/react-start";
-import { hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
+import { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode } from "@/lib/hitpay-mode";
 import { stampOrderPaymentMode } from "@/lib/payment-mode";
 import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -411,10 +411,14 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       .maybeSingle();
     if (existing?.id) throw new Error("already_joined");
 
-    const apiKey = process.env.HITPAY_API_KEY;
-    const salt = process.env.HITPAY_SALT;
     const mode = resolveHitpayMode();
-    if (!apiKey || !salt) throw new Error("HitPay is not configured (missing API key or webhook salt)");
+    // Both credentials must be resolved the same way the URL is. Reading
+    // process.env.HITPAY_API_KEY / HITPAY_SALT directly broke twice over on the
+    // sandbox->live flip: the key would be the sandbox one posted to
+    // api.hit-pay.com, and the presence check on the shared HITPAY_SALT would
+    // refuse to start at all once the owner moved to HITPAY_LIVE_SALT. The
+    // Store has resolved these per-mode since the cutover audit; Flex had not.
+    const { apiKey } = assertHitpayReady(mode);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const customerEmail =

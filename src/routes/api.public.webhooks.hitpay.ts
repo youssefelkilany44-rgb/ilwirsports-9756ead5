@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { logPaymentAudit } from "@/lib/payment-audit.server";
 import { createHmac, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
@@ -88,27 +89,10 @@ async function logEvent(row: {
   }
 }
 
-async function logAudit(row: {
-  payment_id?: string | null;
-  actor_id?: string | null;
-  action: string;
-  previous_status?: string | null;
-  new_status?: string | null;
-  reason?: string | null;
-}) {
-  try {
-    await supabaseAdmin.from("payment_audit_logs").insert({
-      payment_id: row.payment_id ?? null,
-      actor_id: row.actor_id ?? null,
-      action: row.action,
-      previous_status: row.previous_status ?? null,
-      new_status: row.new_status ?? null,
-      reason: row.reason ?? null,
-    } as any);
-  } catch (e) {
-    console.warn("[hitpay] payment_audit_logs insert failed", (e as Error).message);
-  }
-}
+// One recorder, shared with every other path that takes or stops money. This
+// was defined here; the membership cancel path needed the same durable trace,
+// and two recorders writing one table is how they drift apart.
+const logAudit = logPaymentAudit;
 
 /**
  * A background step failed, and the paid order must survive it — but nobody may
@@ -681,14 +665,13 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                     rating_deviation: 350,
                   } as any);
                 }
-                await supabaseAdmin.from("payment_audit_logs").insert({
+                await logAudit({
                   actor_id: order.user_id as string,
                   action: "flex_entry_confirmed",
                   new_status: "active",
                   reason: `order:${orderId} ${notes}`,
                   payment_id: priorPayment?.id ?? null,
-                  session_id: null,
-                } as any);
+                });
               }
             } catch (e) {
               await reportNonFatal("flex_activation", orderId, e);
@@ -722,14 +705,13 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   .eq("user_id", order.user_id as string)
                   .is("cancelled_at", null);
               }
-              await supabaseAdmin.from("payment_audit_logs").insert({
+              await logAudit({
                 actor_id: order.user_id as string,
                 action: `${entry.kind}_confirmed`,
                 new_status: "confirmed",
                 reason: `order:${orderId} ${notes}`,
                 payment_id: priorPayment?.id ?? null,
-                session_id: null,
-              } as any);
+              });
             } catch (e) {
               await reportNonFatal("entry_confirmation", orderId, e);
             }
