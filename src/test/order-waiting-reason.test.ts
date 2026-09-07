@@ -42,6 +42,8 @@ describe("orderWaitingReason", () => {
       "cancelled",
       "refund_requested",
       "refunded",
+      "failed",
+      "abandoned",
     ];
     const silent = statuses.filter((s) => !nextOrderAction(s) && !orderWaitingReason(s));
     expect(silent).toEqual([]);

@@ -25,6 +25,11 @@ const ORDER_STATUSES = [
   "cancelled",
   "refund_requested",
   "refunded",
+  // Terminal but informative: a failed or expired payment is the difference
+  // between "the customer never paid" and "the rail said no". Both were
+  // previously reachable only by scrolling "all".
+  "failed",
+  "abandoned",
 ] as const;
 
 const FILTERS = ["all", ...ORDER_STATUSES] as const;
