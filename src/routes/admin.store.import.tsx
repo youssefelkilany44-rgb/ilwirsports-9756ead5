@@ -27,7 +27,7 @@ export const Route = createFileRoute("/admin/store/import")({
 type Phase =
   | { kind: "idle" }
   | { kind: "working"; label: string }
-  | { kind: "preview"; normalized: NormalizedImport }
+  | { kind: "preview"; normalized: NormalizedImport; saveError?: string }
   | {
       kind: "saved";
       draft: { id: string; slug: string; title: string };
@@ -58,6 +58,7 @@ function ImportPage() {
   const [url, setUrl] = useState("");
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [mobilePreview, setMobilePreview] = useState(true);
+  const [requestId, setRequestId] = useState<string | null>(null);
   const previewFn = useServerFn(importProductFromUrl);
   const saveFn = useServerFn(saveImportDraft);
 
@@ -88,15 +89,17 @@ function ImportPage() {
           mpn: preview.mpn,
         }),
       });
+      setRequestId(crypto.randomUUID());
     },
     onError: (e: any) =>
       setPhase({ kind: "failed", message: e?.message ?? "Import failed.", recovery: [] }),
   });
 
   const save = useMutation({
-    mutationFn: (n: NormalizedImport) =>
+    mutationFn: ({ normalized: n, requestId }: { normalized: NormalizedImport; requestId: string }) =>
       saveFn({
         data: {
+          requestId,
           url: n.sourceUrl,
           title: n.title,
           description: n.description,
@@ -109,10 +112,9 @@ function ImportPage() {
           mpn: n.mpn,
         },
       }),
-    onSuccess: (draft: any, n) => setPhase({ kind: "saved", draft, normalized: n }),
-    onError: (e: any) =>
-      setPhase({ kind: "failed", message: e?.message ?? "Draft save could not be confirmed.",
-        recovery: ["Check Products for the draft before importing again. A lost response does not prove the save failed."] }),
+    onSuccess: (draft: any, input) => setPhase({ kind: "saved", draft, normalized: input.normalized }),
+    onError: (e: any, input) => setPhase({ kind: "preview", normalized: input.normalized,
+      saveError: e?.message ?? "Draft save could not be confirmed. Retry to recover this draft." }),
   });
 
   const busy = scrape.isPending || save.isPending;
@@ -207,6 +209,9 @@ function ImportPage() {
 
           {normalized && (
             <div className="space-y-4">
+              {phase.kind === "preview" && phase.saveError && (
+                <p role="alert" className="text-sm text-destructive">{phase.saveError}</p>
+              )}
               {phase.kind === "saved" ? (
                 <div
                   role="status"
@@ -336,7 +341,7 @@ function ImportPage() {
                 <button
                   type="button"
                   disabled={save.isPending}
-                  onClick={() => save.mutate(normalized)}
+                  onClick={() => requestId && save.mutate({ normalized, requestId })}
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-emerald-500 px-5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-50"
                 >
                   {save.isPending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}

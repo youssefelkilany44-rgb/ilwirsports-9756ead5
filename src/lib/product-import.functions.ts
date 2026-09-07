@@ -38,10 +38,8 @@ import { cleanImportedProductTitle } from "@/lib/store-product-copy";
 import { parsePublicReaderProduct } from "@/lib/product-import-reader";
 import {
   normalizeImportedProduct,
-  buildImportDraftRow,
   type NormalizedImport,
 } from "@/lib/product-import-normalize";
-import { productSchema } from "@/lib/store-product-schema";
 
 const STAFF = ["admin", "store_manager"] as const;
 
@@ -897,36 +895,17 @@ async function auditImportDraft(args: {
   }
 }
 
-function draftSlugSuffix(): string {
-  return crypto.randomUUID().replace(/-/g, "").slice(0, 8);
-}
-
 async function insertImportDraft(
   userId: string,
   normalized: NormalizedImport,
+  requestId: string,
 ): Promise<{ id: string; slug: string; title: string }> {
-  // Fail closed BEFORE the write: a row our own product contract rejects
-  // must never reach the table.
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const row = buildImportDraftRow(normalized, draftSlugSuffix());
-    const parsed = productSchema.parse(row);
-    // validation_intent is a request-scoped instruction, not a column — the
-    // insert type rejects it (same destructure as upsertProduct).
-    const { validation_intent: _intent, ...productData } = parsed;
-    const { data, error } = await supabaseAdmin
-      .from("products")
-      .insert({ ...productData, is_active: false, status: "draft", catalog_visible: false })
-      .select("id, slug, title")
-      .single();
-    if (!error && data) return data as { id: string; slug: string; title: string };
-    // Slug collision under concurrency: fresh suffix, try again. Any other
-    // error is honest and immediate — never retried into a duplicate.
-    if (error?.code !== "23505") throw new Error(error?.message ?? "Draft insert failed");
-  }
-  throw new Error("Draft slug collided repeatedly — try again.");
+  const { persistImportDraft } = await import("@/server/import-draft");
+  return persistImportDraft(supabaseAdmin, userId, requestId, normalized);
 }
 
 const SaveImportDraftInput = z.object({
+  requestId: z.string().uuid(),
   url: z.string().url(),
   title: z.string().min(1).max(200),
   description: z.string().max(5000).nullable().optional(),
@@ -963,7 +942,7 @@ export const saveImportDraft = createServerFn({ method: "POST" })
       gtin: data.gtin ?? null,
       mpn: data.mpn ?? null,
     });
-    const draft = await insertImportDraft(userId, normalized);
+    const draft = await insertImportDraft(userId, normalized, data.requestId);
     await auditImportDraft({
       userId,
       action: "store.import_draft",
@@ -975,7 +954,7 @@ export const saveImportDraft = createServerFn({ method: "POST" })
 
 export const importUrlToDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => ImportInput.parse(d))
+  .inputValidator((d) => ImportInput.extend({ requestId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const userId = (context as any).userId as string;
     await assertStoreStaff(userId);
@@ -1001,7 +980,7 @@ export const importUrlToDraft = createServerFn({ method: "POST" })
       gtin: preview.gtin,
       mpn: preview.mpn,
     });
-    const draft = await insertImportDraft(userId, normalized);
+    const draft = await insertImportDraft(userId, normalized, data.requestId);
     await auditImportDraft({
       userId,
       action: "store.import_draft",
