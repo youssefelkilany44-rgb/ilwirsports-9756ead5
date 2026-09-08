@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { orderPaymentMode } from "@/lib/payment-mode";
 import { Mail, Crown } from "lucide-react";
 import { z } from "zod";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -215,6 +215,7 @@ function GuestReceiptView({
   const o: any = guestOrder.data;
   const resend = useServerFn(resendGuestSignInLink);
   const [cooldown, setCooldown] = useState(0);
+  const qc = useQueryClient();
   useEffect(() => {
     if (cooldown <= 0) return;
     const t = setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
@@ -242,7 +243,7 @@ function GuestReceiptView({
         o
           ? `${formatPriceCents(o.total_cents ?? 0, o.currency ?? "MYR")} · shipping to ${o.shipping_city ?? "you"}. Check your email for the magic-link sign-in and full receipt.`
           : guestOrder.isError
-            ? "We couldn't load this receipt. Please check the link from your email."
+            ? "We couldn't load this receipt. Retry below, or use the link from your email."
             : "Loading your receipt…"
       }
       icon={DiamondIcon}
@@ -273,6 +274,19 @@ function GuestReceiptView({
             <MembershipUpsellCard upsell={guestUpsell} onExplore={onStore} />
           ) : null;
         })()}
+        {guestOrder.isError && (
+          <PremiumButton
+            variant="ghost"
+            onClick={() =>
+              qc.invalidateQueries({
+                queryKey: ["guest-order", orderId, token],
+              })
+            }
+            className="w-full"
+          >
+            Retry loading receipt
+          </PremiumButton>
+        )}
         <PremiumButton
           variant="gold"
           onClick={() => m.mutate()}

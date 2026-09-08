@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { MotionConfig } from "framer-motion";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -654,6 +655,9 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      {/* One place, app-wide: honour the OS "reduce motion" preference for
+          every framer-motion animation that doesn't check it itself. */}
+      <MotionConfig reducedMotion="user">
       <FeatureFlagsProvider>
         <RegionProvider>
           <PlayerIdentityProvider>
@@ -763,6 +767,7 @@ function RootComponent() {
           </PlayerIdentityProvider>
         </RegionProvider>
       </FeatureFlagsProvider>
+      </MotionConfig>
     </QueryClientProvider>
   );
 }

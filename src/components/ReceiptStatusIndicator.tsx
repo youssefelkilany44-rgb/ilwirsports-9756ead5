@@ -1,5 +1,5 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, AlertCircle, XCircle } from "lucide-react";
 import { getOrderReceiptStatus } from "@/lib/payment-debug.functions";
 
@@ -14,12 +14,43 @@ const STATUS_TONE: Record<string, { Icon: any; cls: string; label: string }> = {
 
 export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
   const fn = useServerFn(getOrderReceiptStatus);
-  const { data, isLoading } = useQuery({
+  const qc = useQueryClient();
+  const { data, isLoading, isError } = useQuery({
     queryKey: ["order-receipt-status", orderId],
     queryFn: () => fn({ data: { order_id: orderId } }),
     refetchInterval: 6000,
     enabled: !!orderId,
   });
+
+  if (isError) {
+    return (
+      <div
+        role="status"
+        className="rounded-2xl border border-border bg-card p-4 text-sm"
+      >
+        <div className="flex items-center gap-3">
+          <AlertCircle className="h-5 w-5 text-rose-400" />
+          <p className="flex-1 text-rose-300">
+            Could not check payment status right now.
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              qc.invalidateQueries({
+                queryKey: ["order-receipt-status", orderId],
+              })
+            }
+            className="rounded-md border border-white/15 px-3 py-1.5 text-xs font-bold uppercase tracking-wide hover:bg-white/10"
+          >
+            Retry
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-mist">
+          Your order is safe — check it later from your order history.
+        </p>
+      </div>
+    );
+  }
 
   if (isLoading || !data) {
     return (

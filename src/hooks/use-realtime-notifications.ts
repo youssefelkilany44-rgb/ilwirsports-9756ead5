@@ -41,6 +41,8 @@ export function useRealtimeNotifications() {
   const offlineToastShownRef = useRef(false);
   const wasConnectedRef = useRef(false);
   const reconnectingRef = useRef(false);
+  // Per-session (uid, reason) telemetry dedupe — see handleFailure.
+  const reportedFailureKeysRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let cleanupChannel: (() => void) | null = null;
@@ -76,16 +78,25 @@ export function useRealtimeNotifications() {
 
     const handleFailure = (uid: string, reason: string, err?: unknown) => {
       failureCountRef.current += 1;
-      void reportClientError({
-        source: "realtimenotifications",
-        message: `Realtime subscription ${reason}`,
-        stack: err instanceof Error ? err.stack : null,
-        context: {
-          reason,
-          consecutiveFailures: failureCountRef.current,
-          userId: uid,
-        },
-      });
+      // Report the FIRST failure per (uid, reason) per session. The 46k-log
+      // storm came from reporting every retry cycle of every mount while the
+      // shared socket flapped — the telemetry that matters (that realtime is
+      // flapping at all) is preserved by the first report; the offline toast
+      // and backoff below already tell the user.
+      const reportKey = `${uid}:${reason}`;
+      if (!reportedFailureKeysRef.current.has(reportKey)) {
+        reportedFailureKeysRef.current.add(reportKey);
+        void reportClientError({
+          source: "realtimenotifications",
+          message: `Realtime subscription ${reason}`,
+          stack: err instanceof Error ? err.stack : null,
+          context: {
+            reason,
+            consecutiveFailures: failureCountRef.current,
+            userId: uid,
+          },
+        });
+      }
       if (failureCountRef.current >= OFFLINE_THRESHOLD && !offlineToastShownRef.current) {
         offlineToastShownRef.current = true;
         toast.error("Notifications offline. Tap to reconnect.", {
