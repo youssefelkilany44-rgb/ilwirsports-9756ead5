@@ -1,3 +1,20 @@
+# ASTRA ROOT RELEASE CHECKPOINT - 2026-09-08 09:15 MYT
+
+- Current owner packet: attachments/16583bec-07a8-4343-9657-7dfb66c75cd9/pasted-text.txt. Same root worktree and approved remote feature branch; no production SQL/publish performed.
+- Accepted/integrated Money 48ec6725a, Clubs e11e760c5, Money test follow-up 21fc1d07e, AdSense corrected 4e4320a88 (includes 94815406d). Root read these diffs. UX e8066f1d5 was returned for revision, NOT integrated.
+- Root implemented checked reconciliation writes into webhook_events; 200 only after durable record, otherwise release dedupe and 500. Payment ledger lookup/update/missing-row failures now stop order fulfillment. Admin health reads webhook_events rather than incompatible session-payment audit rows.
+- LIVE_DB read-only confirmed payment_audit_logs requires actor_id and payment_id references participant_payments. The general commerce logPaymentAudit helper still uses that incompatible table: NOT FIXED globally. No migration was applied.
+- ROOT verification: latest targeted 100 passed / 2 failed; both failures came from an attempted catalogue scanner exemption which root removed rather than weakening the guard. Before that attempt, 92 passed / 1 failed (catalogue guard). Payment handler 22 cases PASS; imported worker tests include checked-ledger failures and raw JSON signature/dedupe. TypeScript PASS on root runtime edits. SQL harness 35 PASS and static owner-apply scan 513 PASS.
+- Full suite before latest worker test integration: 6168 passed, 6 failed, 185 pending. Four failures were stale payment mocks/source-shape checks, now fixed and targeted PASS. One live membership RPC failed due sandbox network. One catalogue scanner flags src/server/import-draft.ts lines20/34 injected admin client; actual product-import.functions.ts:904 passes supabaseAdmin. Guard still RED: improve the scanner with a real injection contract test, not a blanket exemption. Full final suite/build NOT rerun.
+- TestSprite0.6.0 installed; auth verified via escalation (sandbox EPERM was not invalid credentials). No TestSprite MCP callable; CLI needs deployed candidate, current branch undeployed. No billed test executed.
+- Root remote be8b05c2951ea380dd493bbfbda5d62bf9f21f7e was verified after initial integrations. This document's commit contains later reviewed integration; verify remote after push.
+- Pending workers: Popper helper renames in luna-0908-membership (16 '-' files + imports), Hypatia UX probes in luna-0908-ux. Request final checkpoint, read their newest commits before merge. No replacement workers needed. AdSense worker stopped at4e4320a88, Money at21fc1d07e.
+- Release remains RED: membership callback amount/RPC errors, provider-reference/mode binding, monotonic paid/fulfilled transitions, dedupe crash/release failure recovery, general commerce audit schema mismatch, full PostgreSQL concurrency/PostgREST embeds, sandbox/provider and deployed browser proof remain NOT PROVEN.
+- At final usage read only4% remained. No new implementation; finish commit/push/handoff. No reset redeemed. Preserve three unrelated sport-hub reports.
+- NEXT EXACT ACTION: verify this checkpoint SHA on remote; collect/review helper and UX worker commits; repair catalogue injection scanner with negative controls; run targeted then final full gates. Do NOT apply SQL or publish until payment/release blockers are closed.
+
+SKILLS: Fable5.1 loaded (scoped verification); code-review loaded (root diff/spec review, not its two-agent workflow); codex-orchestration loaded (bounded Luna reuse); testsprite-verify loaded (deployed-target gate). No full new Spec Kit chain claimed; continuation of existing006/011 plan.
+
 # ASTRA WAVE 1 CHECKPOINT - 2026-09-08
 
 This supersedes earlier no-subagent and empty-live-store statements.

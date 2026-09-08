@@ -80,20 +80,46 @@ async function logEvent(row: {
   http_status: number;
   payload: any;
   error?: string | null;
-}) {
+}, required = false) {
   try {
-    await supabaseAdmin.from("webhook_events").insert({
+    const uuid = (value: string | null | undefined) =>
+      value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+        ? value : null;
+    const { error } = await supabaseAdmin.from("webhook_events").insert({
       provider: "hitpay",
       event_type: row.event_type ?? null,
-      order_id: row.order_id ?? null,
-      payment_id: row.payment_id ?? null,
+      order_id: uuid(row.order_id),
+      payment_id: uuid(row.payment_id),
       signature_valid: row.signature_valid ?? null,
       http_status: row.http_status,
       payload: row.payload ?? null,
       error: row.error ?? null,
     });
+    if (error) throw new Error(error.message);
   } catch (e) {
+    if (required) throw e;
     console.warn("[hitpay] webhook_events insert failed", (e as Error).message);
+  }
+}
+
+// A reconciliation acknowledgement stops provider retries. It therefore needs
+// a durable operator-visible record, not a best-effort session-payment audit.
+async function acknowledgeReconciliation(
+  row: Parameters<typeof logEvent>[0],
+  message: string,
+  dedupeKey: string | null,
+  eventType: string | null,
+) {
+  try {
+    await logEvent(row, true);
+    return new Response(message, { status: 200 });
+  } catch {
+    if (dedupeKey && eventType) {
+      await releaseHitpayWebhookEvent(supabaseAdmin as any, {
+        paymentRequestId: dedupeKey, eventType,
+      });
+    }
+    return new Response("Reconciliation record unavailable", { status: 500 });
   }
 }
 
@@ -505,7 +531,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               new_status: "pending",
               reason: `order ${orderId}: ${verdict.detail}`,
             });
-            await logEvent({
+            return acknowledgeReconciliation({
               event_type: eventType,
               order_id: orderId,
               payment_id: providerRef,
@@ -513,12 +539,11 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               http_status: 200,
               payload,
               error: `${mismatch ? "amount_mismatch" : "amount_unverified"}: ${verdict.detail}`,
-            });
-            return new Response(
+            },
               mismatch
                 ? "Amount or currency mismatch — order left pending for reconciliation"
                 : "Payment evidence incomplete — order left pending for reconciliation",
-              { status: 200 },
+              dedupeKey, eventType,
             );
           }
 
@@ -533,7 +558,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               new_status: closedStatus,
               reason: `order ${orderId}: payment succeeded but the order is '${closedStatus}'. Money was taken; reinstate or refund.`,
             });
-            await logEvent({
+            return acknowledgeReconciliation({
               event_type: eventType,
               order_id: orderId,
               payment_id: providerRef,
@@ -541,32 +566,44 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               http_status: 200,
               payload,
               error: `paid_after_order_closed: status '${closedStatus}'`,
-            });
-            return new Response("Order already closed — payment recorded for reconciliation", {
-              status: 200,
-            });
+            }, "Order already closed — payment recorded for reconciliation", dedupeKey, eventType);
           }
         }
 
         // Read prior status for audit
-        const { data: priorPayment } = await supabaseAdmin
+        const { data: priorPayment, error: paymentLookupError } = await supabaseAdmin
           .from("payments")
           .select("id, status")
           .eq("order_id", orderId)
           .eq("provider", "hitpay")
           .maybeSingle();
 
+        if (paymentLookupError || !priorPayment) {
+          await logEvent({
+            event_type: eventType, order_id: orderId, payment_id: providerRef,
+            signature_valid: true, http_status: 500, payload,
+            error: `payment_ledger_unavailable: ${paymentLookupError?.message ?? "payment row missing"}`,
+          });
+          if (dedupeKey && eventType) {
+            await releaseHitpayWebhookEvent(supabaseAdmin as any, {
+              paymentRequestId: dedupeKey, eventType,
+            });
+          }
+          return new Response("Payment ledger unavailable", { status: 500 });
+        }
+
         // A missing payments row is a real defect, not a no-op: the customer was
         // sent to HitPay without one, so there is nothing here to mark succeeded.
         // Record it rather than letting an UPDATE that matched zero rows pass for
         // success. Measured 2026-09-05: the 2026-09-02/03 orders had no row at all.
-        const { error: paymentUpdateError } = await supabaseAdmin
+        const { data: updatedPayment, error: paymentUpdateError } = await supabaseAdmin
           .from("payments")
           .update({ status: newPaymentStatus })
-          .eq("order_id", orderId)
-          .eq("provider", "hitpay");
+          .eq("id", priorPayment.id)
+          .select("id")
+          .maybeSingle();
 
-        if (paymentUpdateError || !priorPayment) {
+        if (paymentUpdateError || !updatedPayment) {
           await logAudit({
             payment_id: providerRef,
             action: priorPayment ? "webhook_payment_update_failed" : "webhook_payment_row_missing",
@@ -574,6 +611,17 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               ? `order ${orderId}: ${paymentUpdateError.message}`
               : `order ${orderId}: no hitpay payments row existed at webhook time`,
           });
+          await logEvent({
+            event_type: eventType, order_id: orderId, payment_id: providerRef,
+            signature_valid: true, http_status: 500, payload,
+            error: `payment_ledger_update_failed: ${paymentUpdateError?.message ?? "update matched no payment row"}`,
+          });
+          if (dedupeKey && eventType) {
+            await releaseHitpayWebhookEvent(supabaseAdmin as any, {
+              paymentRequestId: dedupeKey, eventType,
+            });
+          }
+          return new Response("Payment ledger update failed", { status: 500 });
         }
 
         if (priorPayment && priorPayment.status !== newPaymentStatus) {

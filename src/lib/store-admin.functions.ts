@@ -1180,21 +1180,15 @@ export const getStoreHealth = createServerFn({ method: "GET" })
 
     // 10. Money taken that no order absorbed.
     //
-    // Three failure classes the webhook can now name but nobody would ever find
-    // by hand: a payment whose amount did not match the order, a payment that
-    // landed after the order was already closed, and a verified payment whose
-    // fulfilment write did not stick. Each leaves a payment_audit_logs row and
-    // each means a real customer is out of pocket with nothing to show for it.
+    // Read the webhook ledger. payment_audit_logs belongs to participant_payments
+    // and cannot accept commerce provider references or a null system actor.
     try {
       const since = new Date(Date.now() - 7 * 24 * 3_600_000).toISOString();
       const { data, error } = await supabaseAdmin
-        .from("payment_audit_logs")
-        .select("id, action, reason, created_at")
-        .in("action", [
-          "webhook_amount_mismatch",
-          "webhook_paid_after_order_closed",
-          "webhook_fulfilment_failed",
-        ])
+        .from("webhook_events")
+        .select("id, error, order_id, created_at")
+        .eq("provider", "hitpay")
+        .or("error.like.amount_mismatch:%,error.like.amount_unverified:%,error.like.paid_after_order_closed:%,error.like.fulfilment_failed:%,error.like.payment_ledger_unavailable:%,error.like.payment_ledger_update_failed:%")
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(100);
@@ -1204,12 +1198,12 @@ export const getStoreHealth = createServerFn({ method: "GET" })
         key: "reconciliation",
         name: "No payment is waiting on a human",
         state: rows.length === 0 ? "pass" : "fail",
-        expected: "No payment in the last 7 days was taken without its order being fulfilled",
+        expected: "No payment reconciliation failures recorded in the last 7 days",
         actual:
           rows.length === 0
-            ? "No amount mismatch, late payment or failed fulfilment recorded in the last 7 days."
-            : `${rows.length} payment${rows.length === 1 ? "" : "s"} need${rows.length === 1 ? "s" : ""} reconciliation. Most recent: ${String(rows[0].reason ?? rows[0].action).slice(0, 160)}`,
-        link: "/admin/orders",
+            ? "No reconciliation failures recorded in the last 7 days; this does not prove provider settlement."
+            : `${rows.length} reconciliation event${rows.length === 1 ? "" : "s"} recorded. Review current order state before acting. Most recent: ${String(rows[0].error).slice(0, 160)}`,
+        link: "/admin/webhook-logs",
       });
     } catch (e: any) {
       push({
@@ -1217,8 +1211,8 @@ export const getStoreHealth = createServerFn({ method: "GET" })
         name: "No payment is waiting on a human",
         state: "unknown",
         expected: "No payment in the last 7 days was taken without its order being fulfilled",
-        actual: `Could not read the payment audit log: ${e?.message ?? "unknown error"}. Money may be stranded and this check cannot say.`,
-        link: "/admin/orders",
+        actual: `Could not read the webhook ledger: ${e?.message ?? "unknown error"}. Money may be stranded and this check cannot say.`,
+        link: "/admin/webhook-logs",
       });
     }
 
