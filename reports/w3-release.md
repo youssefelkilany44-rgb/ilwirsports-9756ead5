@@ -148,8 +148,8 @@ until `/version.json` names this branch's build. Full unit suite not re-run
 
 ## COMMIT SHA
 
-To be filled at commit: `feat/w3-release` on top of `923a44489` (this report
-+ ADSENSE_READY.md append + 2 test files). No push.
+`a4e7aef91` (`feat/w3-release` on top of `923a44489`; this report +
+ADSENSE_READY.md append + 2 test files). No push.
 
 ## INTEGRATION NOTES
 
