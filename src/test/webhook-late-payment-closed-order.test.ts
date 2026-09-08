@@ -50,10 +50,12 @@ describe("what the handler does with one", () => {
     expect(guard).toBeLessThan(write);
   });
 
-  it("selects the status it is about to judge", () => {
+  it("selects the status — and the stamped mode — it is about to judge", () => {
     // The pre-check read must actually carry `status`, or the guard silently
-    // compares against undefined and never fires.
-    expect(stripped).toMatch(/\.select\("total_cents, currency, status"\)/);
+    // compares against undefined and never fires. `payment_mode` rides the same
+    // read for the mode-binding guard: a live-signed delivery against a
+    // sandbox-stamped order must never auto-fulfil.
+    expect(stripped).toMatch(/\.select\("total_cents, currency, status, payment_mode"\)/);
   });
 
   it("records a row that names the money and the decision owed", () => {
@@ -100,6 +102,7 @@ describe("an operator can actually see it", () => {
       "fulfilment_failed:%",
       "payment_ledger_unavailable:%",
       "payment_ledger_update_failed:%",
+      "mode_mismatch:%",
     ]) {
       expect(health, prefix).toContain(`error.like.${prefix}`);
     }
