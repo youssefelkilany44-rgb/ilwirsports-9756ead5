@@ -61,8 +61,11 @@ describe("/markets CollectionPage JSON-LD", () => {
 });
 
 describe("/markets is in sitemap.xml", () => {
-  it.skip("appears as a STATIC_ENTRIES path", () => {
-    const src = readFileSync(resolve(process.cwd(), "src/routes/sitemap[.]xml.ts"), "utf8");
+  it("appears as a STATIC_PAGE_ENTRIES path", () => {
+    // Static entries moved from src/routes/sitemap[.]xml.ts to
+    // src/lib/sitemap-shared.ts in the wave2-release split; the old
+    // assertion read the index file and was skipped instead of repointed.
+    const src = readFileSync(resolve(process.cwd(), "src/lib/sitemap-shared.ts"), "utf8");
     expect(src).toMatch(/path:\s*["']\/markets["']/);
   });
 });

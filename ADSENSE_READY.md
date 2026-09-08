@@ -107,3 +107,63 @@ live index should stop advertising the empty child and this blocking finding
 should clear on the index axis; re-run this audit to confirm. Locked by
 `src/test/adsense-lane-d-gates.test.ts` ("sitemap-articles.xml is advertised
 only when a published article exists").
+
+## Re-measurement — 2026-09-08 (Worker E, `feat/w3-release`, canonical tip `923a44489`)
+
+Read-only, no submission, no content created. Verdict unchanged: **NO**.
+
+```text
+node scripts/adsense-content-audit.mjs --per-section 6 --json   # exit 1
+node scripts/adsense-probe.mjs --json                           # pass 4/4
+node scripts/check-tanstack-alignment.mjs                       # aligned 1.163.3 / 1.163.3
+```
+
+Live `/version.json`: `{"build":"bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e","branch":"__orphan__"}` —
+still the orphan deploy; every branch fix below is unproven on the public site.
+
+Content audit (live, 350 declared / 37 sampled, all HTTP 200, dup title/desc `0`):
+
+| Sitemap child    | Declared | Sampled | Thin | Sparse | Non-200 |
+| ---------------- | -------: | ------: | ---: | -----: | ------: |
+| sitemap-pages    |       28 |       6 |    2 |      0 |       0 |
+| sitemap-clubs    |      105 |       6 |    0 |      6 |       0 |
+| sitemap-sessions |        3 |       3 |      0 |      3 |       0 |
+| sitemap-blog     |       17 |       6 |    0 |      0 |       0 |
+| sitemap-articles |    **0** |       0 |    0 |      0 |       0 |
+| sitemap-sports   |      113 |       6 |    0 |      0 |       0 |
+| sitemap-products |        4 |       4 |    4 |      0 |       0 |
+| sitemap-venues   |       80 |       6 |    6 |      0 |       0 |
+
+Estimated thin `~93`. Thin rows measured: `/` (395 chars), `/elite` (633),
+4/4 products, 6/6 venues (~473–504). Blocking finding: `empty sitemap:
+sitemap-articles` (live child confirmed `<urlset/>` empty, still advertised).
+
+Serving layer (live): ads.txt 200 with `pub-8601180242474373` DIRECT; loader
++ `google-adsense-account` meta present on `/play`; slot `1739862152` valid;
+no CSP header or source meta blocking ads; trust pages 200 (`/about`,
+`/contact`, `/privacy`, `/terms`); home links `/blog /about /contact /privacy`
+with self canonical `/`; 1 `<nav>`, bottom-nav chrome present.
+
+Genuine-fix vs noindex per thin section (recommendation only, nothing applied):
+
+- `/` + `/elite`: genuine-fix (branch HomeIntro/venue-body work undeployed;
+  re-measure after publish). Never noindex the flagship URL.
+- Products 4/4: catalogue dark until owner migration apply + publish;
+  genuine-fix only. Noindex would hide the commercial core.
+- Venues 6/6: template renders name + location only; branch venue-body fix
+  undeployed. Genuine-fix; noindex not recommended (local-SEO core).
+- Clubs sparse 6/6, sessions sparse 3/3: UGC/fixture surface, above thin band;
+  no action; sessions need real fixtures (owner-gated), not noindex.
+- `sitemap-articles`: branch gate clears the index axis after deploy. No filler.
+
+Branch change this wave (unpublished, static evidence only): revived
+`src/test/blog-seo.test.ts` (14 skipped → 10 green, mechanical index↔sitemap
+parity over all 16 posts) and `src/test/markets-seo.test.ts` (repointed
+sitemap assertion to `src/lib/sitemap-shared.ts`, 9/9 green). Static
+sitemap/blog integrity: 16/16 POSTS slugs == 16/16 sitemap entries == 16/16
+route files; live `sitemap-blog.xml` carries 17 locs (index + 16).
+
+Open (propose-only, shared file untouched): `src/routes/__root.tsx` default
+head still has no canonical/hreflang fallback (confirmed in source; per-route
+heads like `/blog` and `/` set their own). Exact patch proposed in
+`reports/w3-release.md`; needs root edit + publish, then live re-measure.
