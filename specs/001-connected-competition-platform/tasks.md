@@ -485,3 +485,22 @@ Agent 3's report carried two disclosures: `muse-spark-1.3-contributor-free` unav
 ### Not a finding: the unresolvable identifier
 
 Agent 3 could not resolve `20260904_105301_254d71` to any commit, file, or run, said so plainly, and asked what kind of identifier it was rather than inventing a match. Confirmed: `grep -rl` across the repository returns nothing. **Refusing to resolve an identifier that does not exist is correct behaviour** and is recorded here so it is not mistaken for a gap.
+
+### Worker B runtime consumers (2026-09-08, branch `feat/w3-competition`)
+
+- [x] T216 HIGH Turn the flex/team/tournament journey models into RUNTIME (they
+  were pure with zero consumers outside tests/wizard): flex journey stage
+  derivation + dominant action from real tables (`src/lib/flex-entry-runtime.ts`,
+  first consumer of `flexNext/flexAvailable/FLEX_DOMINANT_ACTION`); wizard flex
+  publish lands `flex_singles/doubles` via `createFlexLeague` instead of a
+  `format='team'` row via `createLeague` (`src/routes/admin.competitions.new.tsx`
+  — every `leagueTier` branch downstream depended on this); deterministic
+  tournament draw preview from registration order
+  (`src/lib/tournament-bracket-runtime.ts`). Full per-module consumer table and
+  the gaps that honestly remain (member-visible lifecycle history = owner-applied
+  draft; `checkRoster` eligibility = no DB source) are in the session's
+  HANDOFF notes and `specs/003-competition-operations/tasks.md` T003-063–067
+  (`FR: connected journeys must act, not just model`) (PROVEN:
+  `src/test/w3-flex-entry-runtime.test.ts` 29/29,
+  `src/test/w3-competition-wizard-routing.test.ts` 5/5,
+  `src/test/w3-tournament-bracket-runtime.test.ts` 12/12 passing; tsc 0 errors)

@@ -390,7 +390,9 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
         await supabaseAdmin.from("payment_audit_logs").insert({
           actor_id: userId,
           action: "flex_join_payment",
-          new_status: method === "hitpay" ? "pending_hitpay" : "pending_receipt",
+          // Only the manual receipt rail reaches this insert: card payment
+          // refuses above with directions to startFlexEntryCheckout.
+          new_status: "pending_receipt",
           reason: `season:${data.season_id} method:${method}${data.payment_ref ? ` ref:${data.payment_ref}` : ""}`,
         } as any);
       } catch {

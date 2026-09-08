@@ -244,3 +244,87 @@ No HitPay webhook-core, club, FCM/email, sitemap, CSS, or route-tree changes.
   - **Invariant**: Step 1 still asks WHAT first; validation stays fail-closed.
   - **Failure Mode**: Money appears by surprise; admin publishes without understanding a field.
   - **Verification**: `npx vitest run --project unit src/test/wave2-competition-convergence.test.ts src/test/laneb-competition-wizard.test.ts`
+
+## Phase W3 — Worker B runtime consumers (2026-09-08, branch `feat/w3-competition`)
+
+Bounded lane: membership/competition/flex/team/tournament domain + wizard +
+competition routes + their tests + `supabase/drafts` only. No migrations
+written to `supabase/migrations/`; webhook core, clubs, FCM/email,
+sitemap/adsense untouched. Every persistence claim below was verified against
+current migration columns before code was written; where no column exists the
+work is a read-only preview or a draft, never an invented write.
+
+- [x] **T003-063**: Membership lifecycle runtime consumers (effective
+  tier/start/upgrade/renew/failed-renewal→grace/scheduled-downgrade/
+  cancel-at-period-end/expiry/billing-history).
+  - **Path**: `src/lib/membership-lifecycle-runtime.ts` (pure composer —
+    first runtime consumer of `startPaid/upgrade/scheduleDowngrade/renew/
+    failRenewal/cancelAtPeriodEnd/applyExpiry/effectiveTier`),
+    `src/lib/membership-lifecycle-runtime.functions.ts` (`getMyMembershipLifecycle`,
+    `previewMyMembershipChange`, `cancelMyMembershipAtPeriodEnd`,
+    `runMembershipGraceSweep`), `supabase/drafts/20260909_membership_lifecycle_member_history.DRAFT.sql`
+  - **Depends on**: draft writer `20260909_membership_lifecycle_history.DRAFT.sql` (owner applies)
+  - **Invariant**: UNIQUE(user_id, tier) — previews never insert; starts/renewals
+    persist via `apply_membership_event` upsert, cancels via
+    `cancel_membership_autorenew`, history via the draft RPC best-effort.
+    Provider cancel runs BEFORE the DB flip (fail closed on money).
+  - **Failure Mode**: DB flip without provider cancel keeps charging cancelled
+    customers (the exact bug this refuses); history-write failure failing the
+    cancel; direct `memberships` inserts violating the unique pair.
+  - **Verification**: `npx vitest run --project unit src/test/w3-membership-lifecycle-runtime.test.ts src/test/laneb-membership-transitions.test.ts` (33 pass)
+
+- [x] **T003-064**: Flex entry runtime (discover→fee→join→dashboard→opponent→
+  propose/counter/accept→reminder→result→confirm→ranking; reschedule/deadline/
+  no-show/walkover/dispute/cancel/duplicate/expiry mapping).
+  - **Path**: `src/lib/flex-entry-runtime.ts` (first runtime consumer of
+    `flexNext/flexAvailable/FLEX_DOMINANT_ACTION`), `src/lib/flex-entry-runtime.functions.ts`
+    (`getFlexEntryState`, `proposeFlexMatchTime`, `resolveFlexMatchException`),
+    `src/lib/flex-leagues.functions.ts` (`joinFlexDivision` hardening only)
+  - **Invariant**: Capacity before fee before pay; authoritative fee is EXACTLY
+    `league_seasons.entry_fee_cents` (no member discount quoted — the checkout
+    honors none); card payment refuses in join with directions to
+    `startFlexEntryCheckout` (order = reservation, webhook settles — verified,
+    webhook core untouched); walkovers award EMPTY sets, never fabricated scores.
+  - **Failure Mode**: Active player row before payment (entry without charge);
+    full season accepting joins; draft/completed seasons accepting joins;
+    voiding a confirmed match and corrupting applied standings.
+  - **Verification**: `npx vitest run --project unit src/test/w3-flex-entry-runtime.test.ts` (29 pass) + 7 pre-existing flex suites (97 pass)
+
+- [x] **T003-065**: Team entry guards (roster min/max, lock, fixtures, scoring,
+  tiebreakers, forfeit, playoffs; dup player, unauthorized captain, capacity race).
+  - **Path**: `src/lib/leagues.functions.ts` (`registerForLeagueSeason`
+    capacity precheck + dup-captain mapping; `generateFixtures` registration-order
+    draw), `src/lib/league-roster.functions.ts` (`addRosterPlayer` cross-team
+    dup + roster MAX; captain/organizer/admin gate untouched and first)
+  - **Invariant**: Fixtures/scoring/standings/tiebreakers/playoffs already
+    runtime-wired (`generateFixtures`, trigger recompute, `compareStandings`,
+    `closeLeagueSeason`); this task adds only the missing gates. MIN is a growth
+    target at add time (enforced at registration/sheet, not the add button).
+  - **Failure Mode**: Over-capacity seasons; same captain twice (raw unique
+    violation); same player on two teams; over-max rosters; shuffled home/away
+    on regenerate.
+  - **Verification**: `npx vitest run --project unit src/test/w3-team-entry-guards.test.ts` (13 pass) + laneb-team-league, club-and-team-wizards, wave1 invariants
+
+- [x] **T003-066**: Tournament runtime (registration/capacity/fee/seeding/
+  single-elim/byes/fixtures/advancement — deterministic, no randomness).
+  - **Path**: `src/lib/tournament-bracket-runtime.ts` (first runtime consumer of
+    `generateSingleElim/generateRoundRobin/groupStandings`), `src/lib/tournament-bracket-runtime.functions.ts`
+    (`previewTournamentBracket`, read-only), `src/lib/tournaments.functions.ts`
+    (`registerTeam` paid-tournament refusal), `src/lib/tournament-registrations.functions.ts`
+    (capacity precheck; `trg_treg_capacity` stays the race backstop)
+  - **Invariant**: Same (teams, tournament id) → same draw, seed order =
+    registration order, byes to top seeds. Legacy `registerTeam` is dead UI
+    (`handleRegister` uncalled — registration goes through the paid route).
+  - **Failure Mode**: Free team row on a paid tournament (entry without payment);
+    team rows past max_teams that can never play; random or unstable draws.
+  - **Verification**: `npx vitest run --project unit src/test/w3-tournament-bracket-runtime.test.ts` (12 pass) + bracket/progression/idempotency/double-fill suites
+
+- [x] **T003-067**: Wizard flex publish lands the flex format (was: ladder born
+  as a team season).
+  - **Path**: `src/routes/admin.competitions.new.tsx` (flex → `createFlexLeague`
+    with flex_singles/doubles + seeded divisions; team → `createLeague`;
+    club_id passed only when uuid; season fields still continue in console)
+  - **Invariant**: Kind-first visibility/validation untouched (single wizard table).
+  - **Failure Mode**: Flex league with `format='team'` breaking every
+    `leagueTier` branch downstream; free-text club_id hitting the FK.
+  - **Verification**: `npx vitest run --project unit src/test/w3-competition-wizard-routing.test.ts` (5 pass)
