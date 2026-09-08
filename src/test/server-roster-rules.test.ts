@@ -41,7 +41,11 @@ describe("T209 — Server-side roster rules enforcement (FR-050 / US13)", () => 
             }),
           };
         }
-        return {};
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          single: vi.fn().mockResolvedValue({ data: null, error: null }),
+        };
       }),
       rpc: vi.fn().mockResolvedValue({ data: "free" }),
     };
@@ -88,7 +92,11 @@ describe("T209 — Server-side roster rules enforcement (FR-050 / US13)", () => 
             }),
           };
         }
-        return {};
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          single: vi.fn().mockResolvedValue({ data: null, error: null }),
+        };
       }),
       rpc: vi.fn().mockResolvedValue({ data: "free" }),
     };
