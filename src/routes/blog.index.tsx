@@ -14,14 +14,14 @@ const POSTS = [
     slug: "padel-malaysia-2026-guide",
     title: "Padel Malaysia 2026 Guide — Clubs, Costs & How to Start",
     excerpt:
-      "Padel is exploding in Malaysia. Where to play, how much it costs, and how to find your first four players.",
+      "A practical guide to finding a padel court in Malaysia, checking costs, and finding your first four players.",
     date: "2026-05-22",
   },
   {
     slug: "how-to-host-your-first-sports-session",
     title: "How to Host Your First Sports Session (Without the Drama)",
     excerpt:
-      "Booking the court is the easy part. Here's how experienced ILWIR hosts handle pricing, RSVPs and no-shows.",
+      "Booking the court is the easy part. Plan pricing, RSVPs and no-shows with a clear host checklist.",
     date: "2026-05-24",
   },
   {
@@ -119,7 +119,7 @@ const POSTS = [
 
 const BLOG_TITLE = "Blog — Sports in Malaysia | ILWIR";
 const BLOG_DESC =
-  "Guides, court guides and host playbooks for futsal, badminton, padel and pickleball across Malaysia.";
+  "Court-selection guides and host playbooks for futsal, badminton, padel and pickleball across Malaysia.";
 const BLOG_OG_IMAGE = `${APP_ORIGIN}/og-default.jpg?v=3`;
 
 export const Route = createFileRoute("/blog/")({

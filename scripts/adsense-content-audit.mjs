@@ -2,16 +2,10 @@
 /**
  * scripts/adsense-content-audit.mjs
  *
- * scripts/adsense-probe.mjs already proves the AdSense INTEGRATION is wired:
- * ads.txt, the loader, the meta tag and a real slot id. It passes. It has always
- * passed. It cannot fail for the reason the application was actually rejected,
- * because Google's review is about whether the site is finished and worth
- * reading — "sufficient valuable original content", "a complete site", "good
- * navigation" — not about whether the tag is installed.
- *
- * So this measures the thing the other probe cannot see: how much real content a
- * crawler finds behind each URL the sitemap submits, and how much of it is
- * duplicated.
+ * scripts/adsense-probe.mjs proves the AdSense integration is wired: ads.txt,
+ * the loader, the meta tag and a real slot id. This audit measures the other
+ * side of public readiness: what a crawler finds behind each submitted URL and
+ * whether the advertised sitemap surface is internally trustworthy.
  *
  * It is a SAMPLING probe against production. Keep --per-section modest; this
  * hits the owner's live site.
@@ -19,34 +13,43 @@
  *   node scripts/adsense-content-audit.mjs
  *   node scripts/adsense-content-audit.mjs --per-section 8 --json
  *
- * It reports, it does not decide, and it never touches the AdSense console.
+ * It never submits anything or decides Google's review outcome. It exits 1
+ * when the evidence is incomplete or contradictory, including an advertised
+ * child sitemap with zero URLs.
  */
 
+import { pathToFileURL } from "node:url";
+
 const TARGET = process.env.TARGET_URL || "https://ilwirsports.app";
+const DEFAULT_PER_SECTION = 6;
 const args = process.argv.slice(2);
-const perSection = Number(args[args.indexOf("--per-section") + 1]) || 6;
+const parsedPerSection = Number(args[args.indexOf("--per-section") + 1]);
+const perSection =
+  Number.isInteger(parsedPerSection) && parsedPerSection > 0
+    ? parsedPerSection
+    : DEFAULT_PER_SECTION;
 const asJson = args.includes("--json");
 
 /**
- * Google has no published character count, and inventing one would be a fake
- * number. These are chosen from what the pages themselves contain: a venue page
- * with no sessions renders ~500 characters of chrome and nothing else, while a
- * blog post renders several thousand. THIN is "there is a template here and
- * almost nothing in it"; SPARSE is "there is something, but a reader would not
- * call it an article".
+ * Google does not publish a character cutoff. These local measurement bands
+ * describe the observed page shape only; they are not Google's approval bar.
  */
 const THIN = 800;
 const SPARSE = 1500;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function get(url) {
-  const response = await fetch(url, { headers: { "user-agent": "ILWIR-content-audit/1.0" } });
+async function get(url, fetchImpl = fetch) {
+  const response = await fetchImpl(url, { headers: { "user-agent": "ILWIR-content-audit/1.0" } });
   return {
     status: response.status,
     body: await response.text(),
     robotsTag: response.headers.get("x-robots-tag") ?? "",
   };
+}
+
+function locs(xml) {
+  return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 }
 
 /** Visible text only: no scripts, no styles, no tags, collapsed whitespace. */
@@ -71,119 +74,265 @@ function title(html) {
   return html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? "";
 }
 
+function hasHtmlNoindex(html) {
+  return [...html.matchAll(/<meta\b[^>]*>/gi)].some((match) => {
+    const tag = match[0];
+    const name = tag.match(/\bname=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+    const content = tag.match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? "";
+    return (
+      (name === "robots" || name === "googlebot" || name === "googlebot-news") &&
+      /\bnoindex\b/i.test(content)
+    );
+  });
+}
+
 const CURRENCY = /\b(RM|MYR|SGD|S\$|USD|US\$|EUR|€|GBP|£|AED|IDR|Rp)\b/g;
 
-async function main() {
-  const index = await get(`${TARGET}/sitemap.xml`);
-  const sections = [...index.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  if (sections.length === 0) {
-    console.error(`FAIL no sitemap sections at ${TARGET}/sitemap.xml`);
-    process.exitCode = 1;
-    return;
+function duplicateGroups(pages, field) {
+  const grouped = new Map();
+  for (const page of pages) {
+    const value = page[field];
+    if (value) grouped.set(value, [...(grouped.get(value) ?? []), page.url]);
   }
+  return [...grouped].filter(([, urls]) => urls.length > 1);
+}
 
+/**
+ * Summarize observed evidence. Failed responses are not content and must not
+ * inflate the thin-page estimate or make a broken audit look complete.
+ */
+export function summarizeAudit(report) {
+  const pages = report.flatMap((section) => section.pages);
+  const successfulPages = pages.filter((page) => page.status === 200);
+  const emptyReport = report.length === 0;
+  const emptySections = report.filter((section) => section.declared === 0);
+  const noindexedSections = report.filter((section) =>
+    /noindex/i.test(section.sectionRobotsTag ?? ""),
+  );
+  const noindexedPages = pages.filter(
+    (page) => page.noindexHtml || /noindex/i.test(page.robotsTag ?? ""),
+  );
+  const failedSections = report.filter((section) => section.sectionStatus !== 200);
+  const failedPages = pages.filter((page) => page.status !== 200);
+  const sampledThin = successfulPages.filter((page) => page.chars < THIN).length;
+  const sampledSparse = successfulPages.filter(
+    (page) => page.chars >= THIN && page.chars < SPARSE,
+  ).length;
+  const sampled = pages.length;
+  const sampledOk = successfulPages.length;
+  const estimateComplete =
+    report.length > 0 &&
+    report.every(
+      (section) => section.sectionStatus === 200 && section.sampled === section.sampledOk,
+    );
+  const estimatedThin = estimateComplete
+    ? report.reduce(
+        (sum, section) =>
+          sum +
+          (section.sampledOk
+            ? Math.round((section.thin / section.sampledOk) * section.declared)
+            : 0),
+        0,
+      )
+    : null;
+  const totalDeclared = report.reduce((sum, section) => sum + section.declared, 0);
+  const blockingFindings = [
+    ...(emptyReport ? ["empty audit report"] : []),
+    ...emptySections.map((section) => `empty sitemap: ${section.section}`),
+    ...noindexedPages.map((page) => `noindex page: ${page.url}`),
+    ...failedSections.map((section) => `sitemap HTTP ${section.sectionStatus}: ${section.section}`),
+    ...failedPages.map((page) => `page HTTP ${page.status}: ${page.url}`),
+  ];
+
+  return {
+    totalDeclared,
+    sampled,
+    sampledOk,
+    sampledThin,
+    sampledSparse,
+    estimatedThin,
+    duplicateTitles: duplicateGroups(successfulPages, "title"),
+    duplicateDescriptions: duplicateGroups(successfulPages, "description"),
+    flags: {
+      emptyReport,
+      emptySections: emptySections.map((section) => section.section),
+      noindexedSections: noindexedSections.map((section) => section.section),
+      noindexedPages: noindexedPages.map((page) => page.url),
+      failedSections: failedSections.map((section) => section.section),
+      failedPages: failedPages.map((page) => page.url),
+    },
+    blockingFindings,
+    exitCode: blockingFindings.length > 0 ? 1 : 0,
+  };
+}
+
+export async function collectAudit({
+  target = TARGET,
+  perSection: requestedPerSection = DEFAULT_PER_SECTION,
+  fetchImpl = fetch,
+  sleepImpl = sleep,
+} = {}) {
+  const indexUrl = `${target.replace(/\/$/, "")}/sitemap.xml`;
+  const index = await get(indexUrl, fetchImpl);
+  if (index.status !== 200) throw new Error(`sitemap index HTTP ${index.status} at ${indexUrl}`);
+
+  const sections = locs(index.body);
+  if (sections.length === 0) throw new Error(`no sitemap sections at ${indexUrl}`);
+
+  const sampleSize =
+    Number.isInteger(requestedPerSection) && requestedPerSection > 0
+      ? requestedPerSection
+      : DEFAULT_PER_SECTION;
   const report = [];
-  const seenTitles = new Map();
-  const seenDescriptions = new Map();
 
   for (const section of sections) {
     const name = section.split("/").pop().replace(".xml", "");
-    const listing = await get(section);
-    const urls = [...listing.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    const listing = await get(section, fetchImpl);
+    const urls = locs(listing.body);
     // Evenly spaced sample, so a section is not judged by its first N rows.
-    const step = Math.max(1, Math.floor(urls.length / perSection));
-    const sample = urls.filter((_, i) => i % step === 0).slice(0, perSection);
+    const step = Math.max(1, Math.floor(urls.length / sampleSize));
+    const sample = urls.filter((_, i) => i % step === 0).slice(0, sampleSize);
 
     const pages = [];
     for (const url of sample) {
-      const page = await get(url);
+      const page = await get(url, fetchImpl);
       const text = visibleText(page.body);
-      const pageTitle = title(page.body);
-      const description = meta(page.body, "description");
-      const currencies = [...new Set((text.match(CURRENCY) ?? []).map((c) => c.toUpperCase()))];
-      const locale = url.match(/ilwirsports\.app\/([a-z]{2}-[a-z]{2})\//)?.[1] ?? null;
-      pages.push({ url, status: page.status, chars: text.length, title: pageTitle, description, currencies, locale });
-      if (pageTitle) seenTitles.set(pageTitle, [...(seenTitles.get(pageTitle) ?? []), url]);
-      if (description) seenDescriptions.set(description, [...(seenDescriptions.get(description) ?? []), url]);
-      await sleep(120);
+      pages.push({
+        url,
+        status: page.status,
+        chars: text.length,
+        title: title(page.body),
+        description: meta(page.body, "description"),
+        currencies: [...new Set((text.match(CURRENCY) ?? []).map((c) => c.toUpperCase()))],
+        locale: url.match(/ilwirsports\.app\/([a-z]{2}-[a-z]{2})\//)?.[1] ?? null,
+        robotsTag: page.robotsTag,
+        noindexHtml: hasHtmlNoindex(page.body),
+      });
+      await sleepImpl(120);
     }
 
-    const lengths = pages.map((p) => p.chars).sort((a, b) => a - b);
+    const successfulPages = pages.filter((page) => page.status === 200);
+    const lengths = successfulPages.map((page) => page.chars).sort((a, b) => a - b);
     report.push({
       section: name,
       sectionStatus: listing.status,
       sectionRobotsTag: listing.robotsTag,
       declared: urls.length,
       sampled: pages.length,
+      sampledOk: successfulPages.length,
       median: lengths[Math.floor(lengths.length / 2)] ?? 0,
       min: lengths[0] ?? 0,
       max: lengths.at(-1) ?? 0,
-      thin: pages.filter((p) => p.chars < THIN).length,
-      sparse: pages.filter((p) => p.chars >= THIN && p.chars < SPARSE).length,
-      nonOk: pages.filter((p) => p.status !== 200).length,
+      thin: successfulPages.filter((page) => page.chars < THIN).length,
+      sparse: successfulPages.filter((page) => page.chars >= THIN && page.chars < SPARSE).length,
+      nonOk: pages.filter((page) => page.status !== 200).length,
       pages,
     });
   }
 
-  const duplicateTitles = [...seenTitles].filter(([, urls]) => urls.length > 1);
-  const duplicateDescriptions = [...seenDescriptions].filter(([, urls]) => urls.length > 1);
-  const totalDeclared = report.reduce((sum, r) => sum + r.declared, 0);
-  const sampledThin = report.reduce((sum, r) => sum + r.thin, 0);
-  const sampled = report.reduce((sum, r) => sum + r.sampled, 0);
-  // Extrapolated by section share, and labelled as an estimate, because the
-  // sample is a sample. The declared counts are exact.
-  const estimatedThin = report.reduce(
-    (sum, r) => sum + (r.sampled ? Math.round((r.thin / r.sampled) * r.declared) : 0),
-    0,
-  );
+  return { target, THIN, SPARSE, report, ...summarizeAudit(report) };
+}
 
-  if (asJson) {
-    console.log(JSON.stringify({ target: TARGET, THIN, SPARSE, totalDeclared, estimatedThin, report, duplicateTitles, duplicateDescriptions }, null, 2));
-    return;
-  }
+function printHumanReport(result) {
+  const {
+    target,
+    THIN: thin,
+    SPARSE: sparse,
+    report,
+    totalDeclared,
+    sampledThin,
+    sampled,
+    sampledOk,
+    estimatedThin,
+    duplicateTitles,
+    duplicateDescriptions,
+    flags,
+    blockingFindings,
+  } = result;
 
-  // LANE D: an empty child sitemap (declared 0) or one served with an
-  // X-Robots-Tag: noindex is a submission-quality flag on its own — it means
-  // the index advertises a section with nothing (or nothing indexable) in it.
-  const emptySections = report.filter((r) => r.declared === 0);
-  const noindexedSections = report.filter((r) => /noindex/i.test(r.sectionRobotsTag ?? ""));
-
-  console.log(`=============== AdSense content audit — ${TARGET} ===============`);
-  console.log(`thin < ${THIN} chars of visible text · sparse < ${SPARSE}\n`);
+  console.log(`=============== AdSense content audit — ${target} ===============`);
+  console.log(`thin < ${thin} chars of visible text · sparse < ${sparse}\n`);
   console.log("section        declared  sampled   median     min     max   thin  sparse  non-200");
-  for (const r of report) {
+  for (const section of report) {
     console.log(
-      `${r.section.padEnd(15)}${String(r.declared).padStart(6)}${String(r.sampled).padStart(9)}` +
-        `${String(r.median).padStart(9)}${String(r.min).padStart(8)}${String(r.max).padStart(8)}` +
-        `${String(r.thin).padStart(7)}${String(r.sparse).padStart(8)}${String(r.nonOk).padStart(9)}`,
+      `${section.section.padEnd(15)}${String(section.declared).padStart(6)}${String(section.sampled).padStart(9)}` +
+        `${String(section.median).padStart(9)}${String(section.min).padStart(8)}${String(section.max).padStart(8)}` +
+        `${String(section.thin).padStart(7)}${String(section.sparse).padStart(8)}${String(section.nonOk).padStart(9)}`,
     );
   }
   console.log(`\nURLs submitted to Google: ${totalDeclared}`);
-  console.log(`Thin in sample: ${sampledThin}/${sampled}. Estimated thin across the sitemap: ~${estimatedThin}.`);
+  const estimateLabel =
+    estimatedThin === null ? "unavailable (incomplete sample)" : `~${estimatedThin}`;
+  console.log(
+    `Thin in successful sample: ${sampledThin}/${sampledOk}. Sampled responses: ${sampled}; estimated thin across the sitemap: ${estimateLabel}.`,
+  );
 
-  const mixed = report.flatMap((r) => r.pages).filter((p) => p.locale && p.currencies.length > 0);
+  const mixed = report
+    .flatMap((section) => section.pages)
+    .filter((page) => page.locale && page.currencies.length > 0);
   if (mixed.length) {
-    console.log("\nLocale x currency seen (a page in one market quoting another's money is a quality flag):");
-    for (const page of mixed) console.log(`  ${page.locale}  ${page.currencies.join(",")}  ${page.url}`);
+    console.log(
+      "\nLocale x currency seen (a page in one market quoting another's money is a quality flag):",
+    );
+    for (const page of mixed)
+      console.log(`  ${page.locale}  ${page.currencies.join(",")}  ${page.url}`);
   }
 
   if (duplicateTitles.length) {
     console.log(`\nDuplicate <title> across ${duplicateTitles.length} groups:`);
-    for (const [value, urls] of duplicateTitles.slice(0, 8)) console.log(`  "${value.slice(0, 70)}"  x${urls.length}`);
+    for (const [value, urls] of duplicateTitles.slice(0, 8))
+      console.log(`  "${value.slice(0, 70)}"  x${urls.length}`);
   }
   if (duplicateDescriptions.length) {
     console.log(`\nDuplicate meta description across ${duplicateDescriptions.length} groups:`);
-    for (const [value, urls] of duplicateDescriptions.slice(0, 8)) console.log(`  "${value.slice(0, 70)}"  x${urls.length}`);
+    for (const [value, urls] of duplicateDescriptions.slice(0, 8))
+      console.log(`  "${value.slice(0, 70)}"  x${urls.length}`);
   }
-  if (emptySections.length) {
-    console.log(`\nEmpty child sitemaps (advertised but submitting zero URLs):`);
-    for (const r of emptySections) console.log(`  ${r.section}  HTTP ${r.sectionStatus}`);
+  if (flags.emptySections.length) {
+    console.log("\nEmpty child sitemaps (advertised but submitting zero URLs):");
+    for (const name of flags.emptySections) {
+      const section = report.find((item) => item.section === name);
+      console.log(`  ${name}  HTTP ${section?.sectionStatus ?? "unknown"}`);
+    }
   }
-  if (noindexedSections.length) {
-    console.log(`\nChild sitemaps served with X-Robots-Tag noindex:`);
-    for (const r of noindexedSections) console.log(`  ${r.section}  ${r.sectionRobotsTag}`);
+  if (flags.noindexedSections.length) {
+    console.log("\nChild sitemaps served with X-Robots-Tag noindex:");
+    for (const name of flags.noindexedSections) {
+      const section = report.find((item) => item.section === name);
+      console.log(`  ${name}  ${section?.sectionRobotsTag ?? ""}`);
+    }
   }
-  console.log("\nThis is a sample of the LIVE site. It reports; it does not resubmit anything.");
+  if (flags.noindexedPages.length) {
+    console.log("\nSubmitted pages carrying noindex:");
+    for (const url of flags.noindexedPages) console.log(`  ${url}`);
+  }
+  if (blockingFindings.length) {
+    console.error("\nAUDIT FAILED — public sitemap evidence is incomplete or contradictory:");
+    for (const finding of blockingFindings) console.error(`  ${finding}`);
+  }
+  console.log(
+    "\nThis is a sample of the LIVE site. It never resubmits anything or decides Google's review outcome.",
+  );
 }
 
-await main();
+export async function main({
+  target = TARGET,
+  perSection: requestedPerSection = perSection,
+  asJson: json = asJson,
+} = {}) {
+  try {
+    const result = await collectAudit({ target, perSection: requestedPerSection });
+    if (json) console.log(JSON.stringify(result, null, 2));
+    else printHumanReport(result);
+    if (result.exitCode !== 0) process.exitCode = result.exitCode;
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`FAIL audit: ${message}`);
+    process.exitCode = 1;
+    return null;
+  }
+}
+
+const isMainModule = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMainModule) await main();
