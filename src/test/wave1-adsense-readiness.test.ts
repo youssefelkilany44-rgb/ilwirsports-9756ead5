@@ -47,7 +47,12 @@ describe("Wave 1 AdSense readiness audit", () => {
     expect(result.exitCode).toBe(1);
   });
 
-  it("does not turn an empty report or failed response into a false green count", () => {
+  it("does not turn empty reports or failed responses into a false green count", () => {
+    const emptyResult = summarizeAudit([]);
+    expect(emptyResult.flags.emptyReport).toBe(true);
+    expect(emptyResult.estimatedThin).toBeNull();
+    expect(emptyResult.exitCode).toBe(1);
+
     const result = summarizeAudit([
       {
         section: "sitemap-pages",
@@ -92,6 +97,147 @@ describe("Wave 1 AdSense readiness audit", () => {
       "page HTTP 503: https://fixture.test/failed",
     ]);
     expect(result.exitCode).toBe(1);
+  });
+
+  it("blocks a failed child sitemap and leaves the estimate incomplete", () => {
+    const result = summarizeAudit([
+      {
+        section: "sitemap-articles",
+        sectionStatus: 503,
+        sectionRobotsTag: "",
+        declared: 0,
+        sampled: 0,
+        sampledOk: 0,
+        thin: 0,
+        sparse: 0,
+        pages: [],
+      },
+    ]);
+
+    expect(result.flags.failedSections).toEqual(["sitemap-articles"]);
+    expect(result.estimatedThin).toBeNull();
+    expect(result.exitCode).toBe(1);
+  });
+
+  it("keeps a noindex header on an XML child sitemap diagnostic-only", () => {
+    const result = summarizeAudit([
+      {
+        section: "sitemap-pages",
+        sectionStatus: 200,
+        sectionRobotsTag: "noindex",
+        declared: 1,
+        sampled: 1,
+        sampledOk: 1,
+        thin: 0,
+        sparse: 0,
+        pages: [
+          {
+            url: "https://fixture.test/page",
+            status: 200,
+            chars: 1700,
+            title: "Page",
+            description: "Description",
+            robotsTag: "",
+            noindexHtml: false,
+          },
+        ],
+      },
+    ]);
+
+    expect(result.flags.noindexedSections).toEqual(["sitemap-pages"]);
+    expect(result.blockingFindings).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  });
+
+  it("blocks noindex on a submitted HTML page", () => {
+    const result = summarizeAudit([
+      {
+        section: "sitemap-pages",
+        sectionStatus: 200,
+        sectionRobotsTag: "",
+        declared: 1,
+        sampled: 1,
+        sampledOk: 1,
+        thin: 0,
+        sparse: 0,
+        pages: [
+          {
+            url: "https://fixture.test/noindex",
+            status: 200,
+            chars: 1700,
+            title: "Noindex",
+            description: "Description",
+            robotsTag: "",
+            noindexHtml: true,
+          },
+        ],
+      },
+    ]);
+
+    expect(result.flags.noindexedPages).toEqual(["https://fixture.test/noindex"]);
+    expect(result.blockingFindings).toEqual(["noindex page: https://fixture.test/noindex"]);
+    expect(result.exitCode).toBe(1);
+  });
+
+  it("detects a noindex robots meta on submitted HTML", async () => {
+    const pages = new Map<string, Response>([
+      [
+        "https://fixture.test/sitemap.xml",
+        response(
+          "<sitemapindex><sitemap><loc>https://fixture.test/sitemap-pages.xml</loc></sitemap></sitemapindex>",
+        ),
+      ],
+      [
+        "https://fixture.test/sitemap-pages.xml",
+        response("<urlset><url><loc>https://fixture.test/noindex</loc></url></urlset>"),
+      ],
+      [
+        "https://fixture.test/noindex",
+        response(
+          '<html><head><meta name="robots" content="noindex"></head><body>Useful page</body></html>',
+        ),
+      ],
+    ]);
+
+    const result = await collectAudit({
+      target: "https://fixture.test",
+      fetchImpl: async (url) => pages.get(url) ?? response("missing fixture", 404),
+      sleepImpl: async () => undefined,
+    });
+
+    expect(result.flags.noindexedPages).toEqual(["https://fixture.test/noindex"]);
+    expect(result.exitCode).toBe(1);
+  });
+
+  it("keeps an ordinary nonempty successful report green", () => {
+    const result = summarizeAudit([
+      {
+        section: "sitemap-pages",
+        sectionStatus: 200,
+        sectionRobotsTag: "",
+        declared: 1,
+        sampled: 1,
+        sampledOk: 1,
+        thin: 0,
+        sparse: 0,
+        pages: [
+          {
+            url: "https://fixture.test/page",
+            status: 200,
+            chars: 1700,
+            title: "Page",
+            description: "Description",
+            robotsTag: "",
+            noindexHtml: false,
+          },
+        ],
+      },
+    ]);
+
+    expect(result.flags.emptyReport).toBe(false);
+    expect(result.estimatedThin).toBe(0);
+    expect(result.blockingFindings).toEqual([]);
+    expect(result.exitCode).toBe(0);
   });
 
   it("fails clearly when the sitemap index itself is unavailable", async () => {

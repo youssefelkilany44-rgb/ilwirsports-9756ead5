@@ -74,6 +74,18 @@ function title(html) {
   return html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim() ?? "";
 }
 
+function hasHtmlNoindex(html) {
+  return [...html.matchAll(/<meta\b[^>]*>/gi)].some((match) => {
+    const tag = match[0];
+    const name = tag.match(/\bname=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+    const content = tag.match(/\bcontent=["']([^"']*)["']/i)?.[1] ?? "";
+    return (
+      (name === "robots" || name === "googlebot" || name === "googlebot-news") &&
+      /\bnoindex\b/i.test(content)
+    );
+  });
+}
+
 const CURRENCY = /\b(RM|MYR|SGD|S\$|USD|US\$|EUR|€|GBP|£|AED|IDR|Rp)\b/g;
 
 function duplicateGroups(pages, field) {
@@ -92,11 +104,14 @@ function duplicateGroups(pages, field) {
 export function summarizeAudit(report) {
   const pages = report.flatMap((section) => section.pages);
   const successfulPages = pages.filter((page) => page.status === 200);
+  const emptyReport = report.length === 0;
   const emptySections = report.filter((section) => section.declared === 0);
   const noindexedSections = report.filter((section) =>
     /noindex/i.test(section.sectionRobotsTag ?? ""),
   );
-  const noindexedPages = pages.filter((page) => /noindex/i.test(page.robotsTag ?? ""));
+  const noindexedPages = pages.filter(
+    (page) => page.noindexHtml || /noindex/i.test(page.robotsTag ?? ""),
+  );
   const failedSections = report.filter((section) => section.sectionStatus !== 200);
   const failedPages = pages.filter((page) => page.status !== 200);
   const sampledThin = successfulPages.filter((page) => page.chars < THIN).length;
@@ -105,7 +120,11 @@ export function summarizeAudit(report) {
   ).length;
   const sampled = pages.length;
   const sampledOk = successfulPages.length;
-  const estimateComplete = report.every((section) => section.sampled === section.sampledOk);
+  const estimateComplete =
+    report.length > 0 &&
+    report.every(
+      (section) => section.sectionStatus === 200 && section.sampled === section.sampledOk,
+    );
   const estimatedThin = estimateComplete
     ? report.reduce(
         (sum, section) =>
@@ -118,8 +137,8 @@ export function summarizeAudit(report) {
     : null;
   const totalDeclared = report.reduce((sum, section) => sum + section.declared, 0);
   const blockingFindings = [
+    ...(emptyReport ? ["empty audit report"] : []),
     ...emptySections.map((section) => `empty sitemap: ${section.section}`),
-    ...noindexedSections.map((section) => `noindex sitemap: ${section.section}`),
     ...noindexedPages.map((page) => `noindex page: ${page.url}`),
     ...failedSections.map((section) => `sitemap HTTP ${section.sectionStatus}: ${section.section}`),
     ...failedPages.map((page) => `page HTTP ${page.status}: ${page.url}`),
@@ -135,6 +154,7 @@ export function summarizeAudit(report) {
     duplicateTitles: duplicateGroups(successfulPages, "title"),
     duplicateDescriptions: duplicateGroups(successfulPages, "description"),
     flags: {
+      emptyReport,
       emptySections: emptySections.map((section) => section.section),
       noindexedSections: noindexedSections.map((section) => section.section),
       noindexedPages: noindexedPages.map((page) => page.url),
@@ -186,6 +206,7 @@ export async function collectAudit({
         currencies: [...new Set((text.match(CURRENCY) ?? []).map((c) => c.toUpperCase()))],
         locale: url.match(/ilwirsports\.app\/([a-z]{2}-[a-z]{2})\//)?.[1] ?? null,
         robotsTag: page.robotsTag,
+        noindexHtml: hasHtmlNoindex(page.body),
       });
       await sleepImpl(120);
     }
@@ -240,8 +261,10 @@ function printHumanReport(result) {
     );
   }
   console.log(`\nURLs submitted to Google: ${totalDeclared}`);
+  const estimateLabel =
+    estimatedThin === null ? "unavailable (incomplete sample)" : `~${estimatedThin}`;
   console.log(
-    `Thin in successful sample: ${sampledThin}/${sampledOk}. Sampled responses: ${sampled}; estimated thin across the sitemap: ~${estimatedThin}.`,
+    `Thin in successful sample: ${sampledThin}/${sampledOk}. Sampled responses: ${sampled}; estimated thin across the sitemap: ${estimateLabel}.`,
   );
 
   const mixed = report
@@ -280,7 +303,7 @@ function printHumanReport(result) {
     }
   }
   if (flags.noindexedPages.length) {
-    console.log("\nSubmitted pages served with X-Robots-Tag noindex:");
+    console.log("\nSubmitted pages carrying noindex:");
     for (const url of flags.noindexedPages) console.log(`  ${url}`);
   }
   if (blockingFindings.length) {

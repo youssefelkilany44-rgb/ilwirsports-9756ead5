@@ -15,10 +15,12 @@ does not publish a required post count or promise approval:
 - [What to do when your site is not ready to show ads](https://support.google.com/adsense/answer/12176698?hl=en)
 - [Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
 - [Spam policies for Google Web Search](https://developers.google.com/search/docs/essentials/spam-policies)
+- [Block Search indexing with `noindex`](https://developers.google.com/search/docs/crawling-indexing/block-indexing)
 
 The audit's `<800` thin and `<1500` sparse character bands are local diagnostic
 bands only, not Google's thresholds. No numeric article target is presented as a
-Google requirement.
+Google requirement. A `noindex` header on an XML sitemap child is retained as a
+diagnostic; a `noindex` rule on a submitted HTML page is a blocking finding.
 
 ## Live evidence — 2026-09-08
 
@@ -61,6 +63,7 @@ index advertises `sitemap-articles` while it submits zero URLs.
 - The blog index wording no longer asserts unsupported market growth or first-hand
   host experience.
 - `scripts/adsense-content-audit.mjs` now exposes empty/noindex/HTTP failure flags,
+  treats XML-child `noindex` as diagnostic-only, blocks submitted HTML `noindex`,
   does not count failed responses as content, and refuses an incomplete estimate.
 - `src/test/wave1-adsense-readiness.test.ts` covers empty child counting, failed
   response handling, unavailable index handling, and unsupported blog-index claims.

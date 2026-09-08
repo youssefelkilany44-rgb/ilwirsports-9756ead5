@@ -20,9 +20,11 @@ does not define a required article count or guarantee approval:
 - [AdSense not-ready guidance](https://support.google.com/adsense/answer/12176698?hl=en)
 - [Google Search sitemap guidance](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
 - [Google Search spam policies](https://developers.google.com/search/docs/essentials/spam-policies)
+- [Google Search `noindex` guidance](https://developers.google.com/search/docs/crawling-indexing/block-indexing)
 
 The repository's `<800` thin and `<1500` sparse values are diagnostic bands only.
-They are not Google's published thresholds.
+They are not Google's published thresholds. A `noindex` header on an XML sitemap
+child is diagnostic-only; `noindex` on a submitted HTML page blocks readiness.
 
 ## Live run
 
@@ -61,7 +63,7 @@ Duplicate description groups: `0`. Estimated thin across the declared sitemap:
 
 - The audit now reports empty children, noindex headers, page/sitemap HTTP
   failures, and a nonzero exit for incomplete or contradictory public sitemap
-  evidence.
+  evidence. XML-child noindex is not itself a blocker; submitted HTML noindex is.
 - Failed responses are excluded from thin/sparse content counts. An estimate is
   `null` when any sampled section is incomplete rather than silently extrapolated.
 - The blog index removed unsupported wording about market growth and first-hand
