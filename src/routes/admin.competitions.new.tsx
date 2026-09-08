@@ -31,9 +31,11 @@ import { createLeague } from "@/lib/leagues.functions";
 import { createTournament } from "@/lib/tournaments.functions";
 import {
   COMPETITION_KINDS,
+  FIELD_WHY,
   KIND_BLURB,
   KIND_LABEL,
   WIZARD_STEPS,
+  defaultDraftFor,
   fieldsForStep,
   isCompetitionKind,
   reviewReady,
@@ -249,6 +251,9 @@ function Page() {
                   onChange={() => {
                     if (isCompetitionKind(k)) {
                       setKind(k);
+                      // Seed safe defaults (fee = 0 = free) without wiping
+                      // values already typed for a previous kind choice.
+                      setDraft((d) => defaultDraftFor(k, d));
                       setErrors([]);
                     }
                   }}
@@ -343,6 +348,11 @@ function FieldError({ id, show, text }: { id: string; show: boolean; text: strin
   );
 }
 
+/** The "why" line under every label — what the value DOES, not just its name. */
+function Why({ field }: { field: WizardField }) {
+  return <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{FIELD_WHY[field]}</p>;
+}
+
 function StepFields({
   kind,
   step,
@@ -372,6 +382,7 @@ function StepFields({
               >
                 Sport
               </span>
+              <Why field="sport" />
               <div
                 role="radiogroup"
                 aria-labelledby="field-sport-label"
@@ -434,6 +445,7 @@ function StepFields({
               >
                 {FIELD_LABEL[f]}
               </span>
+              <Why field={f} />
               <div
                 role="radiogroup"
                 aria-labelledby={`field-${f}-label`}
@@ -474,6 +486,7 @@ function StepFields({
               >
                 {FIELD_LABEL[f]}
               </label>
+              <Why field={f} />
               <textarea
                 id={`field-${f}`}
                 value={String(draft[f] ?? "")}
@@ -512,6 +525,7 @@ function StepFields({
               {FIELD_LABEL[f]}
               {f === "entry_fee_cents" ? " — recorded now, charged only at checkout" : ""}
             </label>
+            <Why field={f} />
             <input
               id={`field-${f}`}
               type={inputType}
