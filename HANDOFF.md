@@ -1,3 +1,25 @@
+# CHECKPOINT — Muse Spark root, 2026-09-08. Read this first.
+
+Canonical: `codex/commerce-kernel-convergence` @ `7dcb5d052`
+(remote verify with `git ls-remote` after push). Deployed stays `bd2b35f2d`
+orphan — nothing here is published. All Wave-1 lanes merged: C `b61a4887b`,
+B `d2da9b9b3`, E `bee5e3f00`, A `07dae841b`, UX-takeover `8a92d6b99`,
+test-fix `7dcb5d052`. Worker D stalled (wedged vite, cold SSR ~5min beat its
+timeouts) — root killed it, ported reviewed luna fixes, ran the browser probe.
+
+GATES ON THIS TIP: tsc 0 · unit 6245 passed/0 failed/180 skipped (693 files)
+· build exit 0 · commerce precheck 35/35 · owner-apply scan 513 PASS ·
+browser-local 12/12, 0 overflow. Full-suite reds found+fixed: T006 marker now
+tracks the money refactor; sandbox mock carries production `total_cents`
+(NOT NULL in prod — handler refusing a total-less row is correct fail-closed).
+
+Still OWNER_GATED: 6-migration apply (§3 APPLY-ORDER-VERIFIED.md), Publish,
+sandbox + live HitPay proof, device proof. AdSense verdict stays NO.
+
+Rule learned: one shared git dir across worktrees — NEVER bare `git stash`;
+use per-branch commits (a stash race ate A's checkpoint mid-session;
+recovered via FOREIGN-RECOVERY stash + Temp patch, both since superseded).
+
 # CHECKPOINT — Opus 5, 2026-09-08. Read this first.
 
 Everything below it is still accurate about earlier work. This block supersedes
