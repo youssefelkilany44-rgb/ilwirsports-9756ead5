@@ -115,6 +115,14 @@ const CreateSchema = z.object({
   priority: z.number().int().min(1).max(10).default(5),
   scheduledFor: z.string().datetime().optional().nullable(),
   sendNow: z.boolean().optional(),
+  /**
+   * Explicit mass-send confirmation. Required when `audience.everyone` is
+   * true — that selector names every profile in the database, so the send
+   * needs an estimate + preview + confirm (the composer shows the live
+   * preview count and arms a second tap). Enforced here, not just in the
+   * UI, so a forged request cannot skip the confirm step.
+   */
+  confirmMassSend: z.boolean().optional(),
 });
 
 export const createBroadcast = createServerFn({ method: "POST" })
@@ -129,6 +137,11 @@ export const createBroadcast = createServerFn({ method: "POST" })
     // deliberate, confirmed mass send (preview step first).
     const audienceCheck = validateBroadcastAudience(data.audience);
     if (!audienceCheck.ok) throw new Error(audienceCheck.reason);
+    if (data.audience.everyone === true && data.confirmMassSend !== true) {
+      throw new Error(
+        "Confirm the mass send first — an everyone broadcast targets every profile.",
+      );
+    }
 
     // Pre-resolve count so the admin sees what was queued.
     const recipients = await resolveAudience(data.audience);
