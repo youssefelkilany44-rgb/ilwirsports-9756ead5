@@ -19,12 +19,12 @@ import {
 import { Plus, Trash2, Archive, ArchiveRestore, ChevronDown, ChevronRight, Loader2, Sparkles } from "lucide-react";
 import { generateProductArticleDraft } from "@/lib/product-article.functions";
 import { upsertArticle } from "@/lib/admin-articles.functions";
-import { ProductDialog } from "./admin.store.products/product-dialog";
-import { ProductDetails } from "./admin.store.products/product-details";
-import { ImportSourcesPanel } from "./admin.store.products/import-sources-panel";
-import { AuditModal } from "./admin.store.products/audit-modal";
-import { PublishDiffModal } from "./admin.store.products/publish-diff-modal";
-import { ReadyChecklist } from "./admin.store.products/ready-checklist";
+import { ProductDialog } from "./admin.store.products/-product-dialog";
+import { ProductDetails } from "./admin.store.products/-product-details";
+import { ImportSourcesPanel } from "./admin.store.products/-import-sources-panel";
+import { AuditModal } from "./admin.store.products/-audit-modal";
+import { PublishDiffModal } from "./admin.store.products/-publish-diff-modal";
+import { ReadyChecklist } from "./admin.store.products/-ready-checklist";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
@@ -480,4 +480,3 @@ function ProductsPage() {
     </div>
   );
 }
-

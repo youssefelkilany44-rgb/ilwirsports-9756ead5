@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -49,7 +49,8 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { SeoPreviewPanel } from "./-seo-preview-panel";
-import type { SingleImportPreview } from "./import-sources-panel";
+import type { SingleImportPreview } from "./-import-sources-panel";
+import type { SingleImportPreview } from "./-import-sources-panel";
 import { inputCls } from "./constants";
 
 export function ProductDialog({
@@ -220,7 +221,7 @@ export function ProductDialog({
 
   async function runGenerate() {
     if (!v.title) {
-      toast.error("Add a title first — AI grounds on real product content.");
+      toast.error("Add a title first â€” AI grounds on real product content.");
       return;
     }
     setGenerating(true);
@@ -248,7 +249,7 @@ export function ProductDialog({
           respect: out.pillars?.respect || prev.pillars.respect,
         },
       }));
-      toast.success("AI drafted — review, edit, then save");
+      toast.success("AI drafted â€” review, edit, then save");
     } catch (e: any) {
       toast.error(e?.message || "AI generation failed");
     } finally {
@@ -297,10 +298,10 @@ export function ProductDialog({
         toast.warning(
           r.title || r.description || r.images?.length
             ? "Partial product data recovered"
-            : "Source checked — use a recovery path below",
+            : "Source checked â€” use a recovery path below",
         );
       } else {
-        toast.success("Imported — review and save as draft");
+        toast.success("Imported â€” review and save as draft");
       }
     } catch (e: any) {
       setImportMsg(e?.message || "Import failed");
@@ -327,7 +328,7 @@ export function ProductDialog({
             ? out.benefits.join(", ")
             : prev.benefits_text,
       }));
-      toast.success("Polished — review before saving");
+      toast.success("Polished â€” review before saving");
     } catch (e: any) {
       toast.error(e?.message || "AI polish failed");
     } finally {
@@ -347,10 +348,10 @@ export function ProductDialog({
           <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-amber-200/80">
             <Download className="h-3.5 w-3.5" /> Import from URL
             <span className="ml-auto text-[10px] normal-case tracking-normal text-amber-200/50">
-              Agentic · draft only
+              Agentic Â· draft only
             </span>
           </div>
-          {/* AI drafting flow — step indicator */}
+          {/* AI drafting flow â€” step indicator */}
           {(() => {
             const step1 = !!v.title;
             const step2 = !!v.description && v.description.length > 40;
@@ -366,7 +367,7 @@ export function ProductDialog({
                 <span
                   className={`grid h-4 w-4 place-items-center rounded-full text-[9px] font-bold ${done ? "bg-emerald-400/30" : "bg-emerald-900/60"}`}
                 >
-                  {done ? "✓" : n}
+                  {done ? "âœ“" : n}
                 </span>
                 {label}
               </span>
@@ -374,9 +375,9 @@ export function ProductDialog({
             return (
               <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] uppercase tracking-widest">
                 <Dot n={1} done={step1} label="Draft" />
-                <span className="text-emerald-600">→</span>
+                <span className="text-emerald-600">â†’</span>
                 <Dot n={2} done={step2} label="Polish" />
-                <span className="text-emerald-600">→</span>
+                <span className="text-emerald-600">â†’</span>
                 <Dot n={3} done={step3} label="FAQ + Save" />
               </div>
             );
@@ -385,7 +386,7 @@ export function ProductDialog({
             <input
               value={importUrl}
               onChange={(e) => setImportUrl(e.target.value)}
-              placeholder="https://brand.com/products/…"
+              placeholder="https://brand.com/products/â€¦"
               className={`${inputCls} flex-1 min-w-[200px]`}
             />
             <button
@@ -394,7 +395,7 @@ export function ProductDialog({
               disabled={importing || !importUrl}
               className="rounded-full bg-amber-500/20 px-4 py-2 text-xs text-amber-100 ring-1 ring-amber-400/40 hover:bg-amber-500/30 disabled:opacity-50"
             >
-              {importing ? "Importing…" : "Import"}
+              {importing ? "Importingâ€¦" : "Import"}
             </button>
             <button
               type="button"
@@ -404,7 +405,7 @@ export function ProductDialog({
               title="Rewrite title + description with AI"
             >
               <DiamondIcon className="h-3.5 w-3.5" />
-              {polishing ? "Polishing…" : "Improve with AI"}
+              {polishing ? "Polishingâ€¦" : "Improve with AI"}
             </button>
             <button
               type="button"
@@ -414,7 +415,7 @@ export function ProductDialog({
               title="Draft SEO, FAQ, and ILWIR pillar copy grounded on this product"
             >
               <DiamondIcon className="h-3.5 w-3.5" />
-              {generating ? "Generating…" : "Generate with AI"}
+              {generating ? "Generatingâ€¦" : "Generate with AI"}
             </button>
           </div>
           {importMsg && <p className="mt-2 text-[11px] text-amber-200/80">{importMsg}</p>}
@@ -433,7 +434,7 @@ export function ProductDialog({
                   >
                     {attempt.status === "success" ? "Ready" : attempt.status}
                   </span>{" "}
-                  · {attempt.detail}
+                  Â· {attempt.detail}
                 </p>
               ))}
             </div>
@@ -451,7 +452,7 @@ export function ProductDialog({
           {importedImages.length > 0 && (
             <div className="mt-3">
               <p className="text-[10px] uppercase tracking-widest text-amber-200/60">
-                {importedImages.length} imported image{importedImages.length === 1 ? "" : "s"} —
+                {importedImages.length} imported image{importedImages.length === 1 ? "" : "s"} â€”
                 rehosted to store on save
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -687,7 +688,7 @@ export function ProductDialog({
               onChange={(e) => setV({ ...v, collection_id: e.target.value })}
               className={inputCls}
             >
-              <option value="">— none —</option>
+              <option value="">â€” none â€”</option>
               {(collections ?? []).map((c: any) => (
                 <option key={c.id} value={c.id}>
                   {c.title}
@@ -698,7 +699,7 @@ export function ProductDialog({
 
           <label className="block sm:col-span-2">
             <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
-              Benefits (comma-separated — e.g. Lightweight, Breathable, Quick Dry)
+              Benefits (comma-separated â€” e.g. Lightweight, Breathable, Quick Dry)
             </span>
             <input
               value={v.benefits_text}
@@ -708,7 +709,7 @@ export function ProductDialog({
             />
           </label>
 
-          {/* ── Power-Up (digital XP boost) ─────────────────────────────── */}
+          {/* â”€â”€ Power-Up (digital XP boost) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           <div className="sm:col-span-2 rounded-xl border border-amber-500/30 bg-amber-500/[0.04] p-3">
             <div className="mb-2 flex items-center gap-2">
               <span className="text-[11px] uppercase tracking-widest text-amber-300/80">
@@ -727,7 +728,7 @@ export function ProductDialog({
                       : "border-border bg-card text-foreground/60 hover:text-foreground"
                   }`}
                 >
-                  {k === "physical" ? "Physical — ships" : "⚡ XP Power-Up — digital"}
+                  {k === "physical" ? "Physical â€” ships" : "âš¡ XP Power-Up â€” digital"}
                 </button>
               ))}
             </div>
@@ -736,7 +737,7 @@ export function ProductDialog({
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block">
                     <span className="mb-1 block text-[11px] uppercase tracking-widest text-amber-300/70">
-                      XP multiplier (1–10)
+                      XP multiplier (1â€“10)
                     </span>
                     <input
                       type="number"
@@ -755,7 +756,7 @@ export function ProductDialog({
                           onClick={() => setV({ ...v, pu_multiplier: m })}
                           className="rounded-md border border-amber-500/30 px-2 py-0.5 text-xs text-amber-200/80 hover:bg-amber-500/10"
                         >
-                          {m}×
+                          {m}Ã—
                         </button>
                       ))}
                     </div>
@@ -790,13 +791,13 @@ export function ProductDialog({
                   </label>
                 </div>
                 <p className="text-xs text-amber-200/70">
-                  Grants <b className="text-amber-100">{v.pu_multiplier || "?"}×</b> XP for{" "}
+                  Grants <b className="text-amber-100">{v.pu_multiplier || "?"}Ã—</b> XP for{" "}
                   <b className="text-amber-100">
                     {v.pu_duration_hours
                       ? `${Math.round((Number(v.pu_duration_hours) / 24) * 10) / 10} days`
                       : "?"}
                   </b>{" "}
-                  on paid order. Additive only — never rewrites earned XP. Digital: no shipping,
+                  on paid order. Additive only â€” never rewrites earned XP. Digital: no shipping,
                   excluded from stock gating. Buying more extends the timer.
                 </p>
               </div>
@@ -853,7 +854,7 @@ export function ProductDialog({
               value={v.seo_keywords_text}
               onChange={(e) => setV({ ...v, seo_keywords_text: e.target.value })}
               className={inputCls}
-              placeholder="ilwir jersey, muslim football kit, breathable training top…"
+              placeholder="ilwir jersey, muslim football kit, breathable training topâ€¦"
             />
           </label>
 
@@ -873,7 +874,7 @@ export function ProductDialog({
             {v.faq.length === 0 && (
               <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-100">
                 <b>No FAQ authored.</b> The public product page will hide the FAQ block and
-                <b> no FAQPage JSON-LD</b> will be emitted (Google policy — never fake Q&A). Click{" "}
+                <b> no FAQPage JSON-LD</b> will be emitted (Google policy â€” never fake Q&A). Click{" "}
                 <i>Generate with AI</i> above, then edit the drafts before saving.
               </div>
             )}
@@ -925,7 +926,7 @@ export function ProductDialog({
 
           <div className="sm:col-span-2 rounded-2xl border border-border bg-card p-3">
             <div className="mb-2 text-[11px] uppercase tracking-widest text-amber-300/80">
-              ILWIR pillars · canonical 5 (Iman · Leadership · Workrate · Ikhlas · Respect)
+              ILWIR pillars Â· canonical 5 (Iman Â· Leadership Â· Workrate Â· Ikhlas Â· Respect)
             </div>
             {(["iman", "leadership", "workrate", "ikhlas", "respect"] as const).map((k) => (
               <label key={k} className="mb-2 block">
@@ -937,7 +938,7 @@ export function ProductDialog({
                   value={v.pillars[k]}
                   onChange={(e) => setV({ ...v, pillars: { ...v.pillars, [k]: e.target.value } })}
                   className={inputCls}
-                  placeholder={`How this product connects to ${k}…`}
+                  placeholder={`How this product connects to ${k}â€¦`}
                 />
               </label>
             ))}
@@ -949,12 +950,12 @@ export function ProductDialog({
               onClick={() => setV({ ...v, showSpinAdvanced: !v.showSpinAdvanced })}
               className="text-[11px] uppercase tracking-widest text-emerald-300/70 hover:text-muted-foreground"
             >
-              {v.showSpinAdvanced ? "▾" : "▸"} 360° spin frames — advanced URL fallback
+              {v.showSpinAdvanced ? "â–¾" : "â–¸"} 360Â° spin frames â€” advanced URL fallback
             </button>
             {v.showSpinAdvanced && (
               <textarea
                 rows={4}
-                placeholder={"https://…/frame-01.jpg\nhttps://…/frame-02.jpg"}
+                placeholder={"https://â€¦/frame-01.jpg\nhttps://â€¦/frame-02.jpg"}
                 value={v.spin_frames_text}
                 onChange={(e) => setV({ ...v, spin_frames_text: e.target.value })}
                 className={`${inputCls} mt-2`}
@@ -969,7 +970,7 @@ export function ProductDialog({
           v={v}
           hasImage={(editing.product_images?.length ?? 0) > 0 || importedImages.length > 0}
         />
-        {/* Save validation: block Save until Draft → Polish → FAQ + required
+        {/* Save validation: block Save until Draft â†’ Polish â†’ FAQ + required
              fields are ready, and run a client-side JSON-LD validator so
              admins see honesty warnings before shipping to the storefront. */}
         {(() => {
@@ -978,7 +979,7 @@ export function ProductDialog({
           if (!v.slug?.trim()) missing.push("slug");
           if (!(v.price_cents > 0)) missing.push("price > 0");
           if (!v.description || v.description.trim().length < 40)
-            missing.push("description (≥40 chars)");
+            missing.push("description (â‰¥40 chars)");
           const hasImage = (editing.product_images?.length ?? 0) > 0 || importedImages.length > 0;
           if (!hasImage) missing.push("at least 1 image");
           const faqAuthored = (v.faq ?? []).filter((r: any) => r.q?.trim() && r.a?.trim());
@@ -991,13 +992,13 @@ export function ProductDialog({
               <div className="mt-4 space-y-2 text-xs">
                 {missing.length > 0 && (
                   <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-amber-100">
-                    <b>Publish readiness:</b> {missing.join(" · ")}. You can still save an
+                    <b>Publish readiness:</b> {missing.join(" Â· ")}. You can still save an
                     incomplete draft.
                   </div>
                 )}
                 {jsonLdErrors.length > 0 && (
                   <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-3 text-rose-100">
-                    <b>JSON-LD errors — publishing blocked:</b>
+                    <b>JSON-LD errors â€” publishing blocked:</b>
                     <ul className="mt-1 list-disc pl-5">
                       {jsonLdErrors.map((w, i) => (
                         <li key={i}>{w}</li>
@@ -1028,7 +1029,7 @@ export function ProductDialog({
                 {feedDiffReport && feedDiffReport.totalWarnings > 0 && (
                   <div className="rounded-2xl border border-rose-500/50 bg-rose-500/10 p-3 text-rose-100">
                     <b>
-                      Feed mapping mismatches — publish blocked ({feedDiffReport.totalWarnings}):
+                      Feed mapping mismatches â€” publish blocked ({feedDiffReport.totalWarnings}):
                     </b>
                     <div className="mt-2 grid gap-2 sm:grid-cols-3">
                       {(["google", "meta", "tiktok"] as const).map((ch) => {
@@ -1052,10 +1053,10 @@ export function ProductDialog({
                               </div>
                               <div className="text-foreground/80">
                                 <span className="opacity-60">expected:</span>{" "}
-                                {String(expected ?? "—")}
+                                {String(expected ?? "â€”")}
                               </div>
                               <div className={mismatch ? "text-rose-100" : "text-foreground/80"}>
-                                <span className="opacity-60">{ch}:</span> {String(actual ?? "—")}
+                                <span className="opacity-60">{ch}:</span> {String(actual ?? "â€”")}
                               </div>
                             </div>
                           );
@@ -1069,7 +1070,7 @@ export function ProductDialog({
                               {ch}
                             </div>
                             {w.length === 0 ? (
-                              <div className="text-[11px] text-muted-foreground">✓ No issues</div>
+                              <div className="text-[11px] text-muted-foreground">âœ“ No issues</div>
                             ) : (
                               <ul className="list-disc pl-4 text-[11px]">
                                 {w.map((msg, i) => (
@@ -1122,7 +1123,7 @@ export function ProductDialog({
                 setJsonLdWarnings([]);
                 setFeedDiffReport(null);
                 try {
-                  // Step 1 — JSON-LD validator (blocking errors vs
+                  // Step 1 â€” JSON-LD validator (blocking errors vs
                   // acknowledge-required warnings). We build the same
                   // FAQPage node the storefront will emit.
                   const cleanFaq = (v.faq ?? []).filter((r: any) => r.q?.trim() && r.a?.trim());
@@ -1153,10 +1154,10 @@ export function ProductDialog({
                       return;
                     }
                     if (warns.length) {
-                      toast.warning(`${warns.length} warning(s) — acknowledge to proceed.`);
+                      toast.warning(`${warns.length} warning(s) â€” acknowledge to proceed.`);
                     }
                   }
-                  // Step 2 — Feed diff (per-channel expected vs actual).
+                  // Step 2 â€” Feed diff (per-channel expected vs actual).
                   const report: any = await feedDiffFn({ data: { product_id: editing.id! } });
                   if (report?.included && (report.totalWarnings ?? 0) > 0) {
                     setFeedDiffReport({
@@ -1165,11 +1166,11 @@ export function ProductDialog({
                       totalWarnings: report.totalWarnings,
                     });
                     toast.error(
-                      `Feed mapping mismatches (${report.totalWarnings}) — publish blocked.`,
+                      `Feed mapping mismatches (${report.totalWarnings}) â€” publish blocked.`,
                     );
                     return;
                   }
-                  toast.success("All validations passed — safe to publish.");
+                  toast.success("All validations passed â€” safe to publish.");
                 } catch (e: any) {
                   toast.error(`Validation failed: ${e?.message ?? "unknown"}`);
                 } finally {
@@ -1179,7 +1180,7 @@ export function ProductDialog({
               className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-4 py-2 text-sm text-amber-100 ring-1 ring-amber-400/40 hover:bg-amber-500/25 disabled:opacity-50"
               title="Run JSON-LD + feed mapping validations before publish. Errors block; warnings need acknowledgement."
             >
-              {runningValidations ? "Running validations…" : "Run validations"}
+              {runningValidations ? "Running validationsâ€¦" : "Run validations"}
             </button>
           )}
           {(["draft", "publish"] as const).map((mode) => (
@@ -1301,7 +1302,7 @@ export function ProductDialog({
                   const suspicious = cleanFaq.filter((r) => r.a.length < 20);
                   if (suspicious.length)
                     warnings.push(
-                      `${suspicious.length} FAQ answer(s) look too short (<20 chars) — consider writing longer answers.`,
+                      `${suspicious.length} FAQ answer(s) look too short (<20 chars) â€” consider writing longer answers.`,
                     );
                 }
                 // Pre-publish feed mapping re-check: mirror the rules in
@@ -1311,11 +1312,11 @@ export function ProductDialog({
                   const titleLen = (v.title ?? "").trim().length;
                   if (titleLen > 150)
                     errors.push(
-                      `Feed rule: title is ${titleLen} chars — Google Merchant hard-caps at 150.`,
+                      `Feed rule: title is ${titleLen} chars â€” Google Merchant hard-caps at 150.`,
                     );
                   if (titleLen < 10)
                     warnings.push(
-                      "Feed rule: title is very short (<10 chars) — ad channels prefer 20–70.",
+                      "Feed rule: title is very short (<10 chars) â€” ad channels prefer 20â€“70.",
                     );
                   const imageCount = (editing.product_images?.length ?? 0) + importedImages.length;
                   if (imageCount === 0)
@@ -1356,7 +1357,7 @@ export function ProductDialog({
                 setJsonLdErrors(errors);
                 setJsonLdWarnings(warnings);
                 if (errors.length && mode === "publish") {
-                  toast.error("JSON-LD errors — fix before publishing");
+                  toast.error("JSON-LD errors â€” fix before publishing");
                   return;
                 }
                 if (warnings.length && mode === "publish" && !warningsAcked) {
@@ -1374,7 +1375,7 @@ export function ProductDialog({
                         storefront: report.storefront ?? null,
                         totalWarnings: report.totalWarnings,
                       });
-                      toast.error("Feed mapping mismatches — publish blocked. See details below.");
+                      toast.error("Feed mapping mismatches â€” publish blocked. See details below.");
                       return;
                     }
                     setFeedDiffReport(null);
@@ -1418,7 +1419,7 @@ export function ProductDialog({
                 }
                 toast.success(
                   mode === "publish"
-                    ? "Published — live on storefront"
+                    ? "Published â€” live on storefront"
                     : "Draft saved (invisible to shoppers)",
                 );
                 if (mode === "publish" && productId) {
@@ -1466,7 +1467,7 @@ export function ProductDialog({
                       ok++;
                     } catch (e: any) {
                       toast.error(
-                        `Couldn't rehost ${url.slice(0, 40)}… — ${e?.message ?? "failed"}`,
+                        `Couldn't rehost ${url.slice(0, 40)}â€¦ â€” ${e?.message ?? "failed"}`,
                       );
                     }
                   }
@@ -1500,13 +1501,13 @@ export function ProductDialog({
                   : "Save FAQ + pillars as draft in metadata (invisible to shoppers)"
               }
             >
-              {saving ? "Saving…" : mode === "publish" ? "Save & publish content" : "Save draft"}
+              {saving ? "Savingâ€¦" : mode === "publish" ? "Save & publish content" : "Save draft"}
             </button>
           ))}
         </div>
         {hasPendingDraft && (
           <p className="mt-2 text-right text-[11px] text-amber-300/80">
-            Draft FAQ / pillars pending — click <b>Save & publish content</b> to expose them.
+            Draft FAQ / pillars pending â€” click <b>Save & publish content</b> to expose them.
           </p>
         )}
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
@@ -1532,7 +1533,7 @@ export function ProductDialog({
             <div className="flex-1 overflow-y-auto p-4 text-xs text-foreground/80">
               {!historyRows || historyRows.length === 0 ? (
                 <p className="text-muted-foreground">
-                  No draft snapshots yet — each save records a timestamped version here.
+                  No draft snapshots yet â€” each save records a timestamped version here.
                 </p>
               ) : (
                 <>
@@ -1613,7 +1614,7 @@ export function ProductDialog({
                       return (
                         <div className="mt-4 rounded-xl border border-emerald-800/40 bg-card p-3">
                           <div className="mb-2 text-[11px] font-semibold text-muted-foreground">
-                            Diff: {new Date(a.created_at).toLocaleString()} →{" "}
+                            Diff: {new Date(a.created_at).toLocaleString()} â†’{" "}
                             {new Date(b.created_at).toLocaleString()}
                           </div>
                           {diffs.length === 0 ? (
@@ -1625,13 +1626,13 @@ export function ProductDialog({
                               {diffs.map((k) => (
                                 <div key={k} className="grid grid-cols-2 gap-2 text-[11px]">
                                   <div className="rounded bg-rose-500/10 p-2 ring-1 ring-rose-500/30">
-                                    <div className="mb-1 text-rose-200/80">{k} — before</div>
+                                    <div className="mb-1 text-rose-200/80">{k} â€” before</div>
                                     <pre className="whitespace-pre-wrap break-words text-rose-100/90">
                                       {JSON.stringify((a.snapshot as any)?.[k] ?? null, null, 2)}
                                     </pre>
                                   </div>
                                   <div className="rounded bg-emerald-500/10 p-2 ring-1 ring-emerald-500/30">
-                                    <div className="mb-1 text-muted-foreground/80">{k} — after</div>
+                                    <div className="mb-1 text-muted-foreground/80">{k} â€” after</div>
                                     <pre className="whitespace-pre-wrap break-words text-foreground/90">
                                       {JSON.stringify((b.snapshot as any)?.[k] ?? null, null, 2)}
                                     </pre>
@@ -1701,7 +1702,7 @@ export function ProductDialog({
                     faq: (s.faq ?? prev.faq) as any,
                     pillars: (s.pillars ?? prev.pillars) as any,
                   }));
-                  toast.success("Restored — review then Save to persist");
+                  toast.success("Restored â€” review then Save to persist");
                   if (editing?.id) {
                     logDraftEvent({
                       data: {
@@ -1727,5 +1728,3 @@ export function ProductDialog({
     </div>
   );
 }
-
-

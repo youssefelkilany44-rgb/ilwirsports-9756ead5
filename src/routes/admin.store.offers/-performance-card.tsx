@@ -1,5 +1,5 @@
 import { formatMoney } from "@/lib/store-offers";
-import { EvaluationsTable } from "./evaluations-table";
+import { EvaluationsTable } from "./-evaluations-table";
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (

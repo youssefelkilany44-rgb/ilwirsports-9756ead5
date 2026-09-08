@@ -30,7 +30,7 @@ import {
   Image as ImageIcon,
   Loader2,
 } from "lucide-react";
-import { AutoplayDiagnostics } from "./autoplay-diagnostics";
+import { AutoplayDiagnostics } from "./-autoplay-diagnostics";
 import { inputCls } from "./constants";
 
 export function ProductDetails({ product }: { product: any }) {
@@ -862,4 +862,3 @@ export function ProductDetails({ product }: { product: any }) {
     </div>
   );
 }
-
