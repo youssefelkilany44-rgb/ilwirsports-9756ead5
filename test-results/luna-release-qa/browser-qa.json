@@ -1,0 +1,2310 @@
+{
+  "base": "https://ilwirsports.app",
+  "measuredAt": "2026-09-08T01:45:23.433Z",
+  "widths": [
+    320,
+    360,
+    375,
+    390,
+    430,
+    768,
+    1280
+  ],
+  "routeCount": 12,
+  "rows": [
+    {
+      "width": 320,
+      "route": "/",
+      "name": "home",
+      "finalUrl": "https://ilwirsports.app/",
+      "navError": null,
+      "bodyChars": 347,
+      "bodyHead": "I ILWIR Ask EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports guides Ask ILWIR setup About ILWIR SPORTS Contact Privacy Sports in Malaysia Futsal in Kuala Lump",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/home-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/store",
+      "name": "store",
+      "finalUrl": "https://ilwirsports.app/store",
+      "navError": null,
+      "bodyChars": 903,
+      "bodyHead": "I ILWIR REFRESHING... ILWIR · ATELIER The House Store Wear the code. Carry the crest. My orders Wishlist Cart Open Rewards page FOR YOU · ROOKIE · LV 1 Stay ready — your next miles",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "[query-error] {queryKey: Array(1), message: Failed to fetch, status: undefined, source: home-feed.query}"
+      ],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/store-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/cart",
+      "name": "cart",
+      "finalUrl": "https://ilwirsports.app/cart",
+      "navError": null,
+      "bodyChars": 410,
+      "bodyHead": "ILWIR ATELIER Your bag Your bag awaits. Curated kits, courtside essentials, limited drops. BROWSE THE STORE EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports g",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/6f602d242a211117c1c6bdd7e559c6a568fab6fb032c40b2131f45c58acaed5a"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/cart-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/checkout/guest",
+      "name": "checkout_guest",
+      "finalUrl": "https://ilwirsports.app/checkout/guest",
+      "navError": null,
+      "bodyChars": 398,
+      "bodyHead": "Nothing selected Head back to the store and choose an item to check out as a guest. Go to store EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports guides Ask IL",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/checkout-guest-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/membership",
+      "name": "membership",
+      "finalUrl": "https://ilwirsports.app/membership",
+      "navError": null,
+      "bodyChars": 1912,
+      "bodyHead": "Membership CHOOSE YOUR LEVEL. No Ego. Just ILWIR. Monthly Yearly2 MONTHS FREE Free · I'm here Always available ILWIR+ Y You YOU · ILWIR+ 🌿 I BELONG RM 12 /mo Under RM3 a week EVER",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/membership-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/compete",
+      "name": "compete",
+      "finalUrl": "https://ilwirsports.app/compete",
+      "navError": null,
+      "bodyChars": 2364,
+      "bodyHead": "Compete ⚡ COMPETE Flex League · Team League · Tournaments Climb divisions. Win cups. Earn your ring. Who runs these competitions ILWIR runs the official leagues and tournaments. Be",
+      "overflowPx": 60,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/c32cfbde697e76b27b65d8ca0b24ba48ee78f83a3f27158970c22a40fb7eabbc"
+        },
+        {
+          "status": 401,
+          "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/flex_players?select=season_id&season_id=in.%28d5fb560d-e02e-49ac-b822-d02257396f63%2Cf30c0e88-97b6-444e-8fac-40962b7f8416%2Ce7c167c6-d699-4c3a-b1d5-49598415c5bc%2Cec61d4a8"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/compete-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/clubs",
+      "name": "clubs",
+      "finalUrl": "https://ilwirsports.app/clubs",
+      "navError": null,
+      "bodyChars": 700,
+      "bodyHead": "I ILWIR MEMBERS · BY INVITATION The Clubs Private chapters. Founder-led. Entry is by invitation or quiet apply — never by accident. MINE EXPLORE HUBS MORE FILTERS OPEN CHAPTERS Cha",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/adcc0730b537cca971dbec9b39b3353f087d0ec4c73370906260277ce38a58fb"
+        },
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/fb05e66ea25ebecad0a3a70fc7008453e189b4e80f3afc325eb1d56f0e700766?payload=%7B%22t%22%3A%7B%22t%22%3A10%2C%22i%22%3A0%2C%22p%22%3A%7B%22k%22%3A%5B%22data%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/clubs-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/sessions",
+      "name": "sessions",
+      "finalUrl": "https://ilwirsports.app/sessions",
+      "navError": null,
+      "bodyChars": 744,
+      "bodyHead": "I ILWIR Sessions Find your game. Book a pitch. Bring barakah. NEARBY SESSIONS TRENDING MY SESSIONS All No sessions match your filters GOLDEN WEEK Real weekly picks. Scan in for the",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/sessions-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/about",
+      "name": "about",
+      "finalUrl": "https://ilwirsports.app/about",
+      "navError": null,
+      "bodyChars": 1178,
+      "bodyHead": "About NO EGO. JUST ILWIR. Sport that strengthens the player and the brotherhood. ILWIR SPORTS was built to remove the group-chat chaos around finding, hosting and joining real game",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/about-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 2830,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3007,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/contact",
+      "name": "contact",
+      "finalUrl": "https://ilwirsports.app/contact",
+      "navError": null,
+      "bodyChars": 763,
+      "bodyHead": "SUPPORT Talk to ILWIR SPORTS. Use the channel below for account access, store orders, session safety, partnerships or a problem that needs a human review. Include the relevant sess",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/contact-w320.png"
+    },
+    {
+      "width": 360,
+      "route": "/",
+      "name": "home",
+      "finalUrl": "https://ilwirsports.app/",
+      "navError": null,
+      "bodyChars": 347,
+      "bodyHead": "I ILWIR Ask EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports guides Ask ILWIR setup About ILWIR SPORTS Contact Privacy Sports in Malaysia Futsal in Kuala Lump",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/home-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/store",
+      "name": "store",
+      "finalUrl": "https://ilwirsports.app/store",
+      "navError": null,
+      "bodyChars": 931,
+      "bodyHead": "I ILWIR REFRESHING... ILWIR · ATELIER The House Store Wear the code. Carry the crest. My orders Wishlist Cart Open Rewards page FOR YOU · ROOKIE · LV 1 Stay ready — your next miles",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "[query-error] {queryKey: Array(1), message: Failed to fetch, status: undefined, source: home-feed.query}"
+      ],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/store-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/cart",
+      "name": "cart",
+      "finalUrl": "https://ilwirsports.app/cart",
+      "navError": null,
+      "bodyChars": 410,
+      "bodyHead": "ILWIR ATELIER Your bag Your bag awaits. Curated kits, courtside essentials, limited drops. BROWSE THE STORE EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports g",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/6f602d242a211117c1c6bdd7e559c6a568fab6fb032c40b2131f45c58acaed5a"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/cart-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/checkout/guest",
+      "name": "checkout_guest",
+      "finalUrl": "https://ilwirsports.app/checkout/guest",
+      "navError": null,
+      "bodyChars": 398,
+      "bodyHead": "Nothing selected Head back to the store and choose an item to check out as a guest. Go to store EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports guides Ask IL",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/checkout-guest-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/membership",
+      "name": "membership",
+      "finalUrl": "https://ilwirsports.app/membership",
+      "navError": null,
+      "bodyChars": 1912,
+      "bodyHead": "Membership CHOOSE YOUR LEVEL. No Ego. Just ILWIR. Monthly Yearly2 MONTHS FREE Free · I'm here Always available ILWIR+ Y You YOU · ILWIR+ 🌿 I BELONG RM 12 /mo Under RM3 a week EVER",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/membership-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/compete",
+      "name": "compete",
+      "finalUrl": "https://ilwirsports.app/compete",
+      "navError": null,
+      "bodyChars": 2364,
+      "bodyHead": "Compete ⚡ COMPETE Flex League · Team League · Tournaments Climb divisions. Win cups. Earn your ring. Who runs these competitions ILWIR runs the official leagues and tournaments. Be",
+      "overflowPx": 20,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/c32cfbde697e76b27b65d8ca0b24ba48ee78f83a3f27158970c22a40fb7eabbc"
+        },
+        {
+          "status": 401,
+          "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/flex_players?select=season_id&season_id=in.%28d5fb560d-e02e-49ac-b822-d02257396f63%2Cf30c0e88-97b6-444e-8fac-40962b7f8416%2Ce7c167c6-d699-4c3a-b1d5-49598415c5bc%2Cec61d4a8"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/compete-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/clubs",
+      "name": "clubs",
+      "finalUrl": "https://ilwirsports.app/clubs",
+      "navError": null,
+      "bodyChars": 700,
+      "bodyHead": "I ILWIR MEMBERS · BY INVITATION The Clubs Private chapters. Founder-led. Entry is by invitation or quiet apply — never by accident. MINE EXPLORE HUBS MORE FILTERS OPEN CHAPTERS Cha",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/adcc0730b537cca971dbec9b39b3353f087d0ec4c73370906260277ce38a58fb"
+        },
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/fb05e66ea25ebecad0a3a70fc7008453e189b4e80f3afc325eb1d56f0e700766?payload=%7B%22t%22%3A%7B%22t%22%3A10%2C%22i%22%3A0%2C%22p%22%3A%7B%22k%22%3A%5B%22data%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/clubs-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/sessions",
+      "name": "sessions",
+      "finalUrl": "https://ilwirsports.app/sessions",
+      "navError": null,
+      "bodyChars": 744,
+      "bodyHead": "I ILWIR Sessions Find your game. Book a pitch. Bring barakah. NEARBY SESSIONS TRENDING MY SESSIONS All No sessions match your filters GOLDEN WEEK Real weekly picks. Scan in for the",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/sessions-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/about",
+      "name": "about",
+      "finalUrl": "https://ilwirsports.app/about",
+      "navError": null,
+      "bodyChars": 1178,
+      "bodyHead": "About NO EGO. JUST ILWIR. Sport that strengthens the player and the brotherhood. ILWIR SPORTS was built to remove the group-chat chaos around finding, hosting and joining real game",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/about-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 2830,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3007,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/contact",
+      "name": "contact",
+      "finalUrl": "https://ilwirsports.app/contact",
+      "navError": null,
+      "bodyChars": 763,
+      "bodyHead": "SUPPORT Talk to ILWIR SPORTS. Use the channel below for account access, store orders, session safety, partnerships or a problem that needs a human review. Include the relevant sess",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/contact-w360.png"
+    },
+    {
+      "width": 375,
+      "route": "/",
+      "name": "home",
+      "finalUrl": "https://ilwirsports.app/",
+      "navError": null,
+      "bodyChars": 347,
+      "bodyHead": "I ILWIR Ask EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports guides Ask ILWIR setup About ILWIR SPORTS Contact Privacy Sports in Malaysia Futsal in Kuala Lump",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/home-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/store",
+      "name": "store",
+      "finalUrl": "https://ilwirsports.app/store",
+      "navError": null,
+      "bodyChars": 1633,
+      "bodyHead": "I ILWIR ILWIR · ATELIER The House Store Wear the code. Carry the crest. My orders Wishlist Cart Open Rewards page FOR YOU · ROOKIE · LV 1 Stay ready — your next milestone is closer",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 2,
+      "hasRM": false,
+      "consoleErrors": [
+        "[query-error] {queryKey: Array(1), message: Failed to fetch, status: undefined, source: home-feed.query}"
+      ],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/store-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/cart",
+      "name": "cart",
+      "finalUrl": "https://ilwirsports.app/cart",
+      "navError": null,
+      "bodyChars": 410,
+      "bodyHead": "ILWIR ATELIER Your bag Your bag awaits. Curated kits, courtside essentials, limited drops. BROWSE THE STORE EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports g",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/6f602d242a211117c1c6bdd7e559c6a568fab6fb032c40b2131f45c58acaed5a"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/cart-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/checkout/guest",
+      "name": "checkout_guest",
+      "finalUrl": "https://ilwirsports.app/checkout/guest",
+      "navError": null,
+      "bodyChars": 398,
+      "bodyHead": "Nothing selected Head back to the store and choose an item to check out as a guest. Go to store EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports guides Ask IL",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/checkout-guest-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/membership",
+      "name": "membership",
+      "finalUrl": "https://ilwirsports.app/membership",
+      "navError": null,
+      "bodyChars": 1912,
+      "bodyHead": "Membership CHOOSE YOUR LEVEL. No Ego. Just ILWIR. Monthly Yearly2 MONTHS FREE Free · I'm here Always available ILWIR+ Y You YOU · ILWIR+ 🌿 I BELONG RM 12 /mo Under RM3 a week EVER",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/membership-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/compete",
+      "name": "compete",
+      "finalUrl": "https://ilwirsports.app/compete",
+      "navError": null,
+      "bodyChars": 2364,
+      "bodyHead": "Compete ⚡ COMPETE Flex League · Team League · Tournaments Climb divisions. Win cups. Earn your ring. Who runs these competitions ILWIR runs the official leagues and tournaments. Be",
+      "overflowPx": 5,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/c32cfbde697e76b27b65d8ca0b24ba48ee78f83a3f27158970c22a40fb7eabbc"
+        },
+        {
+          "status": 401,
+          "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/flex_players?select=season_id&season_id=in.%28d5fb560d-e02e-49ac-b822-d02257396f63%2Cf30c0e88-97b6-444e-8fac-40962b7f8416%2Ce7c167c6-d699-4c3a-b1d5-49598415c5bc%2Cec61d4a8"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/compete-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/clubs",
+      "name": "clubs",
+      "finalUrl": "https://ilwirsports.app/clubs",
+      "navError": null,
+      "bodyChars": 700,
+      "bodyHead": "I ILWIR MEMBERS · BY INVITATION The Clubs Private chapters. Founder-led. Entry is by invitation or quiet apply — never by accident. MINE EXPLORE HUBS MORE FILTERS OPEN CHAPTERS Cha",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/fb05e66ea25ebecad0a3a70fc7008453e189b4e80f3afc325eb1d56f0e700766?payload=%7B%22t%22%3A%7B%22t%22%3A10%2C%22i%22%3A0%2C%22p%22%3A%7B%22k%22%3A%5B%22data%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A"
+        },
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/adcc0730b537cca971dbec9b39b3353f087d0ec4c73370906260277ce38a58fb"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/clubs-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/sessions",
+      "name": "sessions",
+      "finalUrl": "https://ilwirsports.app/sessions",
+      "navError": null,
+      "bodyChars": 744,
+      "bodyHead": "I ILWIR Sessions Find your game. Book a pitch. Bring barakah. NEARBY SESSIONS TRENDING MY SESSIONS All No sessions match your filters GOLDEN WEEK Real weekly picks. Scan in for the",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/sessions-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/about",
+      "name": "about",
+      "finalUrl": "https://ilwirsports.app/about",
+      "navError": null,
+      "bodyChars": 1178,
+      "bodyHead": "About NO EGO. JUST ILWIR. Sport that strengthens the player and the brotherhood. ILWIR SPORTS was built to remove the group-chat chaos around finding, hosting and joining real game",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/about-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 2830,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3007,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/contact",
+      "name": "contact",
+      "finalUrl": "https://ilwirsports.app/contact",
+      "navError": null,
+      "bodyChars": 763,
+      "bodyHead": "SUPPORT Talk to ILWIR SPORTS. Use the channel below for account access, store orders, session safety, partnerships or a problem that needs a human review. Include the relevant sess",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/contact-w375.png"
+    },
+    {
+      "width": 390,
+      "route": "/",
+      "name": "home",
+      "finalUrl": "https://ilwirsports.app/",
+      "navError": null,
+      "bodyChars": 347,
+      "bodyHead": "I ILWIR Ask EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports guides Ask ILWIR setup About ILWIR SPORTS Contact Privacy Sports in Malaysia Futsal in Kuala Lump",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/home-w390.png"
+    },
+    {
+      "width": 390,
+      "route": "/store",
+      "name": "store",
+      "finalUrl": "https://ilwirsports.app/store",
+      "navError": null,
+      "bodyChars": 1633,
+      "bodyHead": "I ILWIR ILWIR · ATELIER The House Store Wear the code. Carry the crest. My orders Wishlist Cart Open Rewards page FOR YOU · ROOKIE · LV 1 Stay ready — your next milestone is closer",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 2,
+      "hasRM": false,
+      "consoleErrors": [
+        "[query-error] {queryKey: Array(1), message: Failed to fetch, status: undefined, source: home-feed.query}"
+      ],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/store-w390.png"
+    },
+    {
+      "width": 390,
+      "route": "/cart",
+      "name": "cart",
+      "finalUrl": "https://ilwirsports.app/cart",
+      "navError": null,
+      "bodyChars": 410,
+      "bodyHead": "ILWIR ATELIER Your bag Your bag awaits. Curated kits, courtside essentials, limited drops. BROWSE THE STORE EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports g",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/6f602d242a211117c1c6bdd7e559c6a568fab6fb032c40b2131f45c58acaed5a"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/cart-w390.png"
+    },
+    {
+      "width": 390,
+      "route": "/checkout/guest",
+      "name": "checkout_guest",
+      "finalUrl": "https://ilwirsports.app/checkout/guest",
+      "navError": null,
+      "bodyChars": 398,
+      "bodyHead": "Nothing selected Head back to the store and choose an item to check out as a guest. Go to store EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports guides Ask IL",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/checkout-guest-w390.png"
+    },
+    {
+      "width": 390,
+      "route": "/membership",
+      "name": "membership",
+      "finalUrl": "https://ilwirsports.app/membership",
+      "navError": null,
+      "bodyChars": 1912,
+      "bodyHead": "Membership CHOOSE YOUR LEVEL. No Ego. Just ILWIR. Monthly Yearly2 MONTHS FREE Free · I'm here Always available ILWIR+ Y You YOU · ILWIR+ 🌿 I BELONG RM 12 /mo Under RM3 a week EVER",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/membership-w390.png"
+    },
+    {
+      "width": 390,
+      "route": "/compete",
+      "name": "compete",
+      "finalUrl": "https://ilwirsports.app/compete",
+      "navError": null,
+      "bodyChars": 2364,
+      "bodyHead": "Compete ⚡ COMPETE Flex League · Team League · Tournaments Climb divisions. Win cups. Earn your ring. Who runs these competitions ILWIR runs the official leagues and tournaments. Be",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/c32cfbde697e76b27b65d8ca0b24ba48ee78f83a3f27158970c22a40fb7eabbc"
+        },
+        {
+          "status": 401,
+          "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/flex_players?select=season_id&season_id=in.%28d5fb560d-e02e-49ac-b822-d02257396f63%2Cf30c0e88-97b6-444e-8fac-40962b7f8416%2Ce7c167c6-d699-4c3a-b1d5-49598415c5bc%2Cec61d4a8"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/compete-w390.png"
+    },
+    {
+      "width": 390,
+      "route": "/clubs",
+      "name": "clubs",
+      "finalUrl": "https://ilwirsports.app/clubs",
+      "navError": null,
+      "bodyChars": 700,
+      "bodyHead": "I ILWIR MEMBERS · BY INVITATION The Clubs Private chapters. Founder-led. Entry is by invitation or quiet apply — never by accident. MINE EXPLORE HUBS MORE FILTERS OPEN CHAPTERS Cha",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/adcc0730b537cca971dbec9b39b3353f087d0ec4c73370906260277ce38a58fb"
+        },
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/fb05e66ea25ebecad0a3a70fc7008453e189b4e80f3afc325eb1d56f0e700766?payload=%7B%22t%22%3A%7B%22t%22%3A10%2C%22i%22%3A0%2C%22p%22%3A%7B%22k%22%3A%5B%22data%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/clubs-w390.png"
+    },
+    {
+      "width": 390,
+      "route": "/sessions",
+      "name": "sessions",
+      "finalUrl": "https://ilwirsports.app/sessions",
+      "navError": null,
+      "bodyChars": 744,
+      "bodyHead": "I ILWIR Sessions Find your game. Book a pitch. Bring barakah. NEARBY SESSIONS TRENDING MY SESSIONS All No sessions match your filters GOLDEN WEEK Real weekly picks. Scan in for the",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/sessions-w390.png"
+    },
+    {
+      "width": 390,
+      "route": "/about",
+      "name": "about",
+      "finalUrl": "https://ilwirsports.app/about",
+      "navError": null,
+      "bodyChars": 1178,
+      "bodyHead": "About NO EGO. JUST ILWIR. Sport that strengthens the player and the brotherhood. ILWIR SPORTS was built to remove the group-chat chaos around finding, hosting and joining real game",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/about-w390.png"
+    },
+    {
+      "width": 390,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 2830,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w390.png"
+    },
+    {
+      "width": 390,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3007,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w390.png"
+    },
+    {
+      "width": 390,
+      "route": "/contact",
+      "name": "contact",
+      "finalUrl": "https://ilwirsports.app/contact",
+      "navError": null,
+      "bodyChars": 763,
+      "bodyHead": "SUPPORT Talk to ILWIR SPORTS. Use the channel below for account access, store orders, session safety, partnerships or a problem that needs a human review. Include the relevant sess",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/contact-w390.png"
+    },
+    {
+      "width": 430,
+      "route": "/",
+      "name": "home",
+      "finalUrl": "https://ilwirsports.app/",
+      "navError": null,
+      "bodyChars": 1487,
+      "bodyHead": "I ILWIR PEACE BE UPON YOU, AKHI 🇺🇸 US Your sports ecosystem for prayer-aware sessions, brotherhood, and venues. OPEN DISCOVERY MAP DISCOVER ILWIR UNLOCK LIVE DISCOVERY Discover s",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/home-w430.png"
+    },
+    {
+      "width": 430,
+      "route": "/store",
+      "name": "store",
+      "finalUrl": "https://ilwirsports.app/store",
+      "navError": null,
+      "bodyChars": 1633,
+      "bodyHead": "I ILWIR ILWIR · ATELIER The House Store Wear the code. Carry the crest. My orders Wishlist Cart Open Rewards page FOR YOU · ROOKIE · LV 1 Stay ready — your next milestone is closer",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 2,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/store-w430.png"
+    },
+    {
+      "width": 430,
+      "route": "/cart",
+      "name": "cart",
+      "finalUrl": "https://ilwirsports.app/cart",
+      "navError": null,
+      "bodyChars": 410,
+      "bodyHead": "ILWIR ATELIER Your bag Your bag awaits. Curated kits, courtside essentials, limited drops. BROWSE THE STORE EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports g",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/6f602d242a211117c1c6bdd7e559c6a568fab6fb032c40b2131f45c58acaed5a"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/cart-w430.png"
+    },
+    {
+      "width": 430,
+      "route": "/checkout/guest",
+      "name": "checkout_guest",
+      "finalUrl": "https://ilwirsports.app/checkout/guest",
+      "navError": null,
+      "bodyChars": 398,
+      "bodyHead": "Nothing selected Head back to the store and choose an item to check out as a guest. Go to store EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports guides Ask IL",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/checkout-guest-w430.png"
+    },
+    {
+      "width": 430,
+      "route": "/membership",
+      "name": "membership",
+      "finalUrl": "https://ilwirsports.app/membership",
+      "navError": null,
+      "bodyChars": 1912,
+      "bodyHead": "Membership CHOOSE YOUR LEVEL. No Ego. Just ILWIR. Monthly Yearly2 MONTHS FREE Free · I'm here Always available ILWIR+ Y You YOU · ILWIR+ 🌿 I BELONG RM 12 /mo Under RM3 a week EVER",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/membership-w430.png"
+    },
+    {
+      "width": 430,
+      "route": "/compete",
+      "name": "compete",
+      "finalUrl": "https://ilwirsports.app/compete",
+      "navError": null,
+      "bodyChars": 2364,
+      "bodyHead": "Compete ⚡ COMPETE Flex League · Team League · Tournaments Climb divisions. Win cups. Earn your ring. Who runs these competitions ILWIR runs the official leagues and tournaments. Be",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/c32cfbde697e76b27b65d8ca0b24ba48ee78f83a3f27158970c22a40fb7eabbc"
+        },
+        {
+          "status": 401,
+          "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/flex_players?select=season_id&season_id=in.%28d5fb560d-e02e-49ac-b822-d02257396f63%2Cf30c0e88-97b6-444e-8fac-40962b7f8416%2Ce7c167c6-d699-4c3a-b1d5-49598415c5bc%2Cec61d4a8"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/compete-w430.png"
+    },
+    {
+      "width": 430,
+      "route": "/clubs",
+      "name": "clubs",
+      "finalUrl": "https://ilwirsports.app/clubs",
+      "navError": null,
+      "bodyChars": 700,
+      "bodyHead": "I ILWIR MEMBERS · BY INVITATION The Clubs Private chapters. Founder-led. Entry is by invitation or quiet apply — never by accident. MINE EXPLORE HUBS MORE FILTERS OPEN CHAPTERS Cha",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/adcc0730b537cca971dbec9b39b3353f087d0ec4c73370906260277ce38a58fb"
+        },
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/fb05e66ea25ebecad0a3a70fc7008453e189b4e80f3afc325eb1d56f0e700766?payload=%7B%22t%22%3A%7B%22t%22%3A10%2C%22i%22%3A0%2C%22p%22%3A%7B%22k%22%3A%5B%22data%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/clubs-w430.png"
+    },
+    {
+      "width": 430,
+      "route": "/sessions",
+      "name": "sessions",
+      "finalUrl": "https://ilwirsports.app/sessions",
+      "navError": null,
+      "bodyChars": 744,
+      "bodyHead": "I ILWIR Sessions Find your game. Book a pitch. Bring barakah. NEARBY SESSIONS TRENDING MY SESSIONS All No sessions match your filters GOLDEN WEEK Real weekly picks. Scan in for the",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/sessions-w430.png"
+    },
+    {
+      "width": 430,
+      "route": "/about",
+      "name": "about",
+      "finalUrl": "https://ilwirsports.app/about",
+      "navError": null,
+      "bodyChars": 1178,
+      "bodyHead": "About NO EGO. JUST ILWIR. Sport that strengthens the player and the brotherhood. ILWIR SPORTS was built to remove the group-chat chaos around finding, hosting and joining real game",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/about-w430.png"
+    },
+    {
+      "width": 430,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 2830,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w430.png"
+    },
+    {
+      "width": 430,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3007,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w430.png"
+    },
+    {
+      "width": 430,
+      "route": "/contact",
+      "name": "contact",
+      "finalUrl": "https://ilwirsports.app/contact",
+      "navError": null,
+      "bodyChars": 763,
+      "bodyHead": "SUPPORT Talk to ILWIR SPORTS. Use the channel below for account access, store orders, session safety, partnerships or a problem that needs a human review. Include the relevant sess",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/contact-w430.png"
+    },
+    {
+      "width": 768,
+      "route": "/",
+      "name": "home",
+      "finalUrl": "https://ilwirsports.app/",
+      "navError": null,
+      "bodyChars": 1515,
+      "bodyHead": "I ILWIR NO EGO. JUST ILWIR. BARAKAH PEACE BE UPON YOU, AKHI 🇺🇸 US Your sports ecosystem for prayer-aware sessions, brotherhood, and venues. OPEN DISCOVERY MAP DISCOVER ILWIR UNLO",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/home-w768.png"
+    },
+    {
+      "width": 768,
+      "route": "/store",
+      "name": "store",
+      "finalUrl": "https://ilwirsports.app/store",
+      "navError": null,
+      "bodyChars": 966,
+      "bodyHead": "I ILWIR NO EGO. JUST ILWIR. BARAKAH REFRESHING... ILWIR · ATELIER The House Store Wear the code. Carry the crest. My orders Wishlist Cart Open Rewards page FOR YOU · ROOKIE · LV 1 ",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/store-w768.png"
+    },
+    {
+      "width": 768,
+      "route": "/cart",
+      "name": "cart",
+      "finalUrl": "https://ilwirsports.app/cart",
+      "navError": null,
+      "bodyChars": 410,
+      "bodyHead": "ILWIR ATELIER Your bag Your bag awaits. Curated kits, courtside essentials, limited drops. BROWSE THE STORE EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports g",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/6f602d242a211117c1c6bdd7e559c6a568fab6fb032c40b2131f45c58acaed5a"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/cart-w768.png"
+    },
+    {
+      "width": 768,
+      "route": "/checkout/guest",
+      "name": "checkout_guest",
+      "finalUrl": "https://ilwirsports.app/checkout/guest",
+      "navError": null,
+      "bodyChars": 398,
+      "bodyHead": "Nothing selected Head back to the store and choose an item to check out as a guest. Go to store EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports guides Ask IL",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/checkout-guest-w768.png"
+    },
+    {
+      "width": 768,
+      "route": "/membership",
+      "name": "membership",
+      "finalUrl": "https://ilwirsports.app/membership",
+      "navError": null,
+      "bodyChars": 1912,
+      "bodyHead": "Membership CHOOSE YOUR LEVEL. No Ego. Just ILWIR. Monthly Yearly2 MONTHS FREE Free · I'm here Always available ILWIR+ Y You YOU · ILWIR+ 🌿 I BELONG RM 12 /mo Under RM3 a week EVER",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/membership-w768.png"
+    },
+    {
+      "width": 768,
+      "route": "/compete",
+      "name": "compete",
+      "finalUrl": "https://ilwirsports.app/compete",
+      "navError": null,
+      "bodyChars": 2364,
+      "bodyHead": "Compete ⚡ COMPETE Flex League · Team League · Tournaments Climb divisions. Win cups. Earn your ring. Who runs these competitions ILWIR runs the official leagues and tournaments. Be",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/c32cfbde697e76b27b65d8ca0b24ba48ee78f83a3f27158970c22a40fb7eabbc"
+        },
+        {
+          "status": 401,
+          "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/flex_players?select=season_id&season_id=in.%28d5fb560d-e02e-49ac-b822-d02257396f63%2Cf30c0e88-97b6-444e-8fac-40962b7f8416%2Ce7c167c6-d699-4c3a-b1d5-49598415c5bc%2Cec61d4a8"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/compete-w768.png"
+    },
+    {
+      "width": 768,
+      "route": "/clubs",
+      "name": "clubs",
+      "finalUrl": "https://ilwirsports.app/clubs",
+      "navError": null,
+      "bodyChars": 728,
+      "bodyHead": "I ILWIR NO EGO. JUST ILWIR. BARAKAH MEMBERS · BY INVITATION The Clubs Private chapters. Founder-led. Entry is by invitation or quiet apply — never by accident. MINE EXPLORE HUBS MO",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/adcc0730b537cca971dbec9b39b3353f087d0ec4c73370906260277ce38a58fb"
+        },
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/fb05e66ea25ebecad0a3a70fc7008453e189b4e80f3afc325eb1d56f0e700766?payload=%7B%22t%22%3A%7B%22t%22%3A10%2C%22i%22%3A0%2C%22p%22%3A%7B%22k%22%3A%5B%22data%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/clubs-w768.png"
+    },
+    {
+      "width": 768,
+      "route": "/sessions",
+      "name": "sessions",
+      "finalUrl": "https://ilwirsports.app/sessions",
+      "navError": null,
+      "bodyChars": 772,
+      "bodyHead": "I ILWIR NO EGO. JUST ILWIR. BARAKAH Sessions Find your game. Book a pitch. Bring barakah. NEARBY SESSIONS TRENDING MY SESSIONS All No sessions match your filters GOLDEN WEEK Real w",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/sessions-w768.png"
+    },
+    {
+      "width": 768,
+      "route": "/about",
+      "name": "about",
+      "finalUrl": "https://ilwirsports.app/about",
+      "navError": null,
+      "bodyChars": 1178,
+      "bodyHead": "About NO EGO. JUST ILWIR. Sport that strengthens the player and the brotherhood. ILWIR SPORTS was built to remove the group-chat chaos around finding, hosting and joining real game",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/about-w768.png"
+    },
+    {
+      "width": 768,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 2830,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w768.png"
+    },
+    {
+      "width": 768,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3007,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w768.png"
+    },
+    {
+      "width": 768,
+      "route": "/contact",
+      "name": "contact",
+      "finalUrl": "https://ilwirsports.app/contact",
+      "navError": null,
+      "bodyChars": 763,
+      "bodyHead": "SUPPORT Talk to ILWIR SPORTS. Use the channel below for account access, store orders, session safety, partnerships or a problem that needs a human review. Include the relevant sess",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/contact-w768.png"
+    },
+    {
+      "width": 1280,
+      "route": "/",
+      "name": "home",
+      "finalUrl": "https://ilwirsports.app/",
+      "navError": null,
+      "bodyChars": 1500,
+      "bodyHead": "I ILWIR NO EGO. JUST ILWIR. BARAKAH PEACE BE UPON YOU, AKHI 🇺🇸 US Your sports ecosystem for prayer-aware sessions, brotherhood, and venues. OPEN DISCOVERY MAP DISCOVER ILWIR UNLO",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/home-w1280.png"
+    },
+    {
+      "width": 1280,
+      "route": "/store",
+      "name": "store",
+      "finalUrl": "https://ilwirsports.app/store",
+      "navError": null,
+      "bodyChars": 1668,
+      "bodyHead": "I ILWIR NO EGO. JUST ILWIR. BARAKAH ILWIR · ATELIER The House Store Wear the code. Carry the crest. My orders Wishlist Cart Open Rewards page FOR YOU · ROOKIE · LV 1 Stay ready — y",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 2,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/store-w1280.png"
+    },
+    {
+      "width": 1280,
+      "route": "/cart",
+      "name": "cart",
+      "finalUrl": "https://ilwirsports.app/cart",
+      "navError": null,
+      "bodyChars": 410,
+      "bodyHead": "ILWIR ATELIER Your bag Your bag awaits. Curated kits, courtside essentials, limited drops. BROWSE THE STORE EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports g",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/6f602d242a211117c1c6bdd7e559c6a568fab6fb032c40b2131f45c58acaed5a"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/cart-w1280.png"
+    },
+    {
+      "width": 1280,
+      "route": "/checkout/guest",
+      "name": "checkout_guest",
+      "finalUrl": "https://ilwirsports.app/checkout/guest",
+      "navError": null,
+      "bodyChars": 398,
+      "bodyHead": "Nothing selected Head back to the store and choose an item to check out as a guest. Go to store EXPLORE THE NETWORK Discover sessions All clubs All tournaments Sports guides Ask IL",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/checkout-guest-w1280.png"
+    },
+    {
+      "width": 1280,
+      "route": "/membership",
+      "name": "membership",
+      "finalUrl": "https://ilwirsports.app/membership",
+      "navError": null,
+      "bodyChars": 1912,
+      "bodyHead": "Membership CHOOSE YOUR LEVEL. No Ego. Just ILWIR. Monthly Yearly2 MONTHS FREE Free · I'm here Always available ILWIR+ Y You YOU · ILWIR+ 🌿 I BELONG RM 12 /mo Under RM3 a week EVER",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 1,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/membership-w1280.png"
+    },
+    {
+      "width": 1280,
+      "route": "/compete",
+      "name": "compete",
+      "finalUrl": "https://ilwirsports.app/compete",
+      "navError": null,
+      "bodyChars": 2364,
+      "bodyHead": "Compete ⚡ COMPETE Flex League · Team League · Tournaments Climb divisions. Win cups. Earn your ring. Who runs these competitions ILWIR runs the official leagues and tournaments. Be",
+      "overflowPx": 0,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/c32cfbde697e76b27b65d8ca0b24ba48ee78f83a3f27158970c22a40fb7eabbc"
+        },
+        {
+          "status": 401,
+          "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/flex_players?select=season_id&season_id=in.%28d5fb560d-e02e-49ac-b822-d02257396f63%2Cf30c0e88-97b6-444e-8fac-40962b7f8416%2Ce7c167c6-d699-4c3a-b1d5-49598415c5bc%2Cec61d4a8"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/compete-w1280.png"
+    },
+    {
+      "width": 1280,
+      "route": "/clubs",
+      "name": "clubs",
+      "finalUrl": "https://ilwirsports.app/clubs",
+      "navError": null,
+      "bodyChars": 728,
+      "bodyHead": "I ILWIR NO EGO. JUST ILWIR. BARAKAH MEMBERS · BY INVITATION The Clubs Private chapters. Founder-led. Entry is by invitation or quiet apply — never by accident. MINE EXPLORE HUBS MO",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/adcc0730b537cca971dbec9b39b3353f087d0ec4c73370906260277ce38a58fb"
+        },
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/fb05e66ea25ebecad0a3a70fc7008453e189b4e80f3afc325eb1d56f0e700766?payload=%7B%22t%22%3A%7B%22t%22%3A10%2C%22i%22%3A0%2C%22p%22%3A%7B%22k%22%3A%5B%22data%22%5D%2C%22v%22%3A%5B%7B%22t%22%3A"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/clubs-w1280.png"
+    },
+    {
+      "width": 1280,
+      "route": "/sessions",
+      "name": "sessions",
+      "finalUrl": "https://ilwirsports.app/sessions",
+      "navError": null,
+      "bodyChars": 772,
+      "bodyHead": "I ILWIR NO EGO. JUST ILWIR. BARAKAH Sessions Find your game. Book a pitch. Bring barakah. NEARBY SESSIONS TRENDING MY SESSIONS All No sessions match your filters GOLDEN WEEK Real w",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/sessions-w1280.png"
+    },
+    {
+      "width": 1280,
+      "route": "/about",
+      "name": "about",
+      "finalUrl": "https://ilwirsports.app/about",
+      "navError": null,
+      "bodyChars": 1178,
+      "bodyHead": "About NO EGO. JUST ILWIR. Sport that strengthens the player and the brotherhood. ILWIR SPORTS was built to remove the group-chat chaos around finding, hosting and joining real game",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/about-w1280.png"
+    },
+    {
+      "width": 1280,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 3062,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w1280.png"
+    },
+    {
+      "width": 1280,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3247,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w1280.png"
+    },
+    {
+      "width": 1280,
+      "route": "/contact",
+      "name": "contact",
+      "finalUrl": "https://ilwirsports.app/contact",
+      "navError": null,
+      "bodyChars": 763,
+      "bodyHead": "SUPPORT Talk to ILWIR SPORTS. Use the channel below for account access, store orders, session safety, partnerships or a problem that needs a human review. Include the relevant sess",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedReqs": [],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/contact-w1280.png"
+    }
+  ],
+  "defects": [
+    {
+      "width": 320,
+      "route": "/compete",
+      "name": "compete",
+      "finalUrl": "https://ilwirsports.app/compete",
+      "navError": null,
+      "bodyChars": 2364,
+      "bodyHead": "Compete ⚡ COMPETE Flex League · Team League · Tournaments Climb divisions. Win cups. Earn your ring. Who runs these competitions ILWIR runs the official leagues and tournaments. Be",
+      "overflowPx": 60,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/c32cfbde697e76b27b65d8ca0b24ba48ee78f83a3f27158970c22a40fb7eabbc"
+        },
+        {
+          "status": 401,
+          "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/flex_players?select=season_id&season_id=in.%28d5fb560d-e02e-49ac-b822-d02257396f63%2Cf30c0e88-97b6-444e-8fac-40962b7f8416%2Ce7c167c6-d699-4c3a-b1d5-49598415c5bc%2Cec61d4a8"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/compete-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 2830,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w320.png"
+    },
+    {
+      "width": 320,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3007,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w320.png"
+    },
+    {
+      "width": 360,
+      "route": "/compete",
+      "name": "compete",
+      "finalUrl": "https://ilwirsports.app/compete",
+      "navError": null,
+      "bodyChars": 2364,
+      "bodyHead": "Compete ⚡ COMPETE Flex League · Team League · Tournaments Climb divisions. Win cups. Earn your ring. Who runs these competitions ILWIR runs the official leagues and tournaments. Be",
+      "overflowPx": 20,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/c32cfbde697e76b27b65d8ca0b24ba48ee78f83a3f27158970c22a40fb7eabbc"
+        },
+        {
+          "status": 401,
+          "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/flex_players?select=season_id&season_id=in.%28d5fb560d-e02e-49ac-b822-d02257396f63%2Cf30c0e88-97b6-444e-8fac-40962b7f8416%2Ce7c167c6-d699-4c3a-b1d5-49598415c5bc%2Cec61d4a8"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/compete-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 2830,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w360.png"
+    },
+    {
+      "width": 360,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3007,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w360.png"
+    },
+    {
+      "width": 375,
+      "route": "/compete",
+      "name": "compete",
+      "finalUrl": "https://ilwirsports.app/compete",
+      "navError": null,
+      "bodyChars": 2364,
+      "bodyHead": "Compete ⚡ COMPETE Flex League · Team League · Tournaments Climb divisions. Win cups. Earn your ring. Who runs these competitions ILWIR runs the official leagues and tournaments. Be",
+      "overflowPx": 5,
+      "h1Count": 2,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": true,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 ()",
+        "Failed to load resource: the server responded with a status of 401 ()"
+      ],
+      "pageErrors": [],
+      "failedReqs": [
+        {
+          "status": 401,
+          "url": "https://ilwirsports.app/_serverFn/c32cfbde697e76b27b65d8ca0b24ba48ee78f83a3f27158970c22a40fb7eabbc"
+        },
+        {
+          "status": 401,
+          "url": "https://mvsmlwgemeyhdeaecimf.supabase.co/rest/v1/flex_players?select=season_id&season_id=in.%28d5fb560d-e02e-49ac-b822-d02257396f63%2Cf30c0e88-97b6-444e-8fac-40962b7f8416%2Ce7c167c6-d699-4c3a-b1d5-49598415c5bc%2Cec61d4a8"
+        }
+      ],
+      "fatal": [],
+      "shot": "test-results/luna-release-qa/compete-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 2830,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w375.png"
+    },
+    {
+      "width": 375,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3007,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w375.png"
+    },
+    {
+      "width": 390,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 2830,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w390.png"
+    },
+    {
+      "width": 390,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3007,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w390.png"
+    },
+    {
+      "width": 430,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 2830,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w430.png"
+    },
+    {
+      "width": 430,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3007,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w430.png"
+    },
+    {
+      "width": 768,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 2830,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w768.png"
+    },
+    {
+      "width": 768,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3007,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w768.png"
+    },
+    {
+      "width": 1280,
+      "route": "/privacy",
+      "name": "privacy",
+      "finalUrl": "https://ilwirsports.app/privacy",
+      "navError": null,
+      "bodyChars": 3062,
+      "bodyHead": "LEGAL · PRIVACY Privacy Policy VERSION 2026.05.19 · UPDATED MAY 2026 · ~1 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. This policy expl",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/privacy-w1280.png"
+    },
+    {
+      "width": 1280,
+      "route": "/terms",
+      "name": "terms",
+      "finalUrl": "https://ilwirsports.app/terms",
+      "navError": null,
+      "bodyChars": 3247,
+      "bodyHead": "LEGAL · TERMS Terms of Service VERSION 2026.05.19 · UPDATED MAY 2026 · ~2 MIN READ DOWNLOAD PDF ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD. These Terms gove",
+      "overflowPx": 0,
+      "h1Count": 1,
+      "mainCount": 2,
+      "productLinks": 0,
+      "hasRM": false,
+      "consoleErrors": [],
+      "pageErrors": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "failedReqs": [],
+      "fatal": [
+        "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=text&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+      ],
+      "shot": "test-results/luna-release-qa/terms-w1280.png"
+    }
+  ]
+}
