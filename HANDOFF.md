@@ -1769,3 +1769,11 @@ NEXT: other lanes — `src/lib/clubs.functions.ts` (postAnnouncement auth),
 `src/lib/club-fees.functions.ts` (MYR default), `src/lib/broadcasts.functions.ts`
 (audience guard), `src/lib/session-broadcast*.ts`, `src/routes/clubs_.$clubId.manage.tsx`,
 `src/routes/clubs.$clubId.tsx`, `src/routes/sessions_.$sessionId.host.tsx` touched.
+# ASTRA 2026-09-08 WAVE CHECKPOINT
+
+DID: reconciled6281e232e; importer request-id recovery implemented and pushed186d8ce13; reviewed competition helper/evidence merged9230fc540. Five isolated Luna workers launched under the new owner instruction, now told to checkpoint at11% shared allowance.
+EVIDENCE: root35 SQL fixture cases,43 payment/automation targeted,22 importer normalizer/persistence,8 importer persistence/UI retry,21 competition targeted tests passed. Exact production connector preflight passed as postgres; new catalogue/attempts/quote objects still absent. No migration applied.
+FAILED: previous5461f04 full gate had3 failures; Opus fixed2 automation errors, third was unavailable live RPC. No current full-suite PASS claim.
+BLOCKED/NOT DONE: unreviewed worker changes, final full gate/build, real admin persistence, sandbox HitPay, production SQL/deploy and authenticated journeys. Live browser now sees Store/PDP products/prices on oldbd2b35f2d; historical empty-store status is stale. Worker found375px compete overflow and repeated main landmarks.
+NEXT: AGENT_RESUME_GUIDE.md top has exact worktree/worker IDs, ownership and release boundaries. Do not treat worker completion as accepted. Keep canonical feature branch updated without force; no cutover while coupled gates remain red.
+SKILLS TABLE: codex-orchestration SKILL.md loaded for exact Luna xhigh routing; code-review SKILL.md loaded for source/spec diff review. Self-score:6/10 for this partial checkpoint, not release readiness.

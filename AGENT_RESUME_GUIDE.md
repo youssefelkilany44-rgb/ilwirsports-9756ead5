@@ -1,4 +1,32 @@
-# CHECKPOINT — Opus 5, 2026-09-08. Read this first.
+# ASTRA WAVE 1 CHECKPOINT - 2026-09-08
+
+This supersedes earlier no-subagent and empty-live-store statements.
+
+- Owner packet: `C:/Users/joo/.codex/attachments/178612ae-2d6a-460c-b0ac-7bc73ee6713d/pasted-text.txt`. Astra root + maximum five isolated Luna workers; no force push, no code/DB mismatch cutover.
+- ROOT WORKTREE: `D:/app/ilwirsports2/_codex_work/astra-final-convergence-0907`, branch `codex/astra-final-convergence-0907`. Reconciled Opus remote `6281e232eb93734247034b8d40fa5ce752b18ace`, preserving all five Muse merges and payment fixes. Old full-suite result on 5461f04e2 was 5880 pass / 3 fail / 185 pending; two ageMinutes failures were already fixed by Opus, the other was a live RPC network failure. Do not report that old run as current.
+- ROOT IMPLEMENTED: `186d8ce132c8a72d49b1bcdacfda97c283d044ac` importer stable request identity, actor/payload-bound recovery after lost response, no overwrite on retry, preserved preview/error/retry UI. Both server save entry points now require requestId UUID. Remote verified at this SHA after push. Tests: 22 normalizer/persistence; separate 8 persistence/UI retry PASS. No real admin DB write was attempted.
+- REVIEWED/INTEGRATED: `9230fc540` incorporates Luna membership worker `5d87b7c66665e79eaa7439fc15a4ae2d2fb31308`: bracket helper rejects wrong-match/invalid-score results; consumer/persistence evidence. Root targeted 21 tests PASS. NOT competition persistence completion: four pure modules still have zero runtime consumers. Existing bracket writer is nontransactional; do not wire a helper cosmetically or redesign at low usage.
+- ROOT GATES: 35 SQL fixture cases PASS on 6281e232e; 43 automation/provider/closed-order targeted tests PASS. Final TypeScript run pending at checkpoint preparation. Full merged-suite/build/browser acceptance NOT DONE.
+- LIVE_DB: exact runbook preflight returned claim_can_be_set=service_role through Lovable connector (query role postgres). Catalogue view and store_payment_attempts table absent; orders.quote_snapshot absent. Read-only count 12 products / 48 orders. No production migration applied. This does not prove the owner's separate SQL Editor role.
+- LIVE BROWSER (Luna, not root acceptance): deployed bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e, __orphan__; Store/PDP links and MYR79 visible. Historical zero-product claim is stale. /compete measured 381px at375px; multiple visible main landmarks on several routes. No auth, cart mutation, purchase, join or admin proof.
+- PAYMENT RELEASE BLOCKER: provider-amount-check allowed absent money and webhook updated payments before verification. Astra authorized Luna1 to require exact amount plus explicit currency before financial writes, fail closed on dedupe DB failure, preserve retry on lookup failure. This worker patch MUST be read and tested before merging. Official source: https://docs.hitpayapp.com/apis/guide/online-payments . Membership branch and provider-reference linkage require separate review.
+- USAGE: actual shared allowance reached11%; all workers instructed to checkpoint, no new implementation. No reset credit redeemed. Worker commits are NOT automatically accepted.
+
+## Worker Recovery
+
+All worktrees are under `D:/app/ilwirsports2/_codex_work/`; each branch starts `codex/`.
+
+| Lane | Worktree / branch suffix | Agent | State |
+|---|---|---|---|
+| Money | luna-0908-money | 01a07e43-c3a5-7e11-887e-1186089508f3 | Checkpoint requested; review handler/helper/tests before merge |
+| Membership | luna-0908-membership | 01a07e43-c4ac-7fb1-9868-834332bb17e0 | 5d87b7c integrated; runtime wiring deferred explicitly |
+| Clubs | luna-0908-clubs | 01a07e44-47c6-7451-b79c-28867d6ddedf | Checkpoint requested; inspect exact commit |
+| AdSense | luna-0908-adsense | 01a07e44-48cd-75b2-ada5-4f79dfda404f | Checkpoint requested; inspect audit diff/results |
+| UX | luna-0908-ux | 01a07e44-4a55-7843-95d2-714bdd4a4d3c | Read-only live probes/report; not local branch acceptance |
+
+NEXT: read worker terminal handoffs/branch tips, review one complete diff at a time, targeted gate after each accepted merge, then full gate/build/browser. Preserve 3 generated sport-hub report changes. Publish ONLY after coupled SQL/payment/provider/browser acceptance. No speculative checkbox completion for Specs001-011.
+
+## Previous Opus Checkpoint
 
 Everything below it is still accurate about earlier work. This block supersedes
 it on SHAs, on state, and on what to do next.
