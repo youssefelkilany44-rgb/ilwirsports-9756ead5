@@ -1,13 +1,61 @@
-# RELEASE WAVE 3 — root checkpoint, 2026-09-08. Read this first.
+# RELEASE WAVE 3 — MUSE SPARK 1.3 root convergence checkpoint, 2026-09-08. Read this first.
 
-Canonical `codex/commerce-kernel-convergence` @ `de181f10` (push-verify with
-`git ls-remote`). Deployed still orphan `bd2b35f2d`. Wave-3 lanes merged:
-A store `07a263f27` · E release `fccd55eef` · C clubs `c29a63983` ·
-B competition `0cea703b5` · UX root `510aff956` · test-mocks `de181f10`.
+Canonical `codex/commerce-kernel-convergence` @ `d8b241ee1` (remote-verified
+after push). Deployed still orphan `bd2b35f2d` — nothing in this branch is
+live until the owner applies migrations + Publishes.
 
-GATES ON THIS TIP: tsc 0 · unit 6378/0 (701 files) · build exit 0 ·
+## What this root pass did (five fresh-context workers + root integration)
+
+Workers A–E re-audited the merged tip (store journey, membership/competition
+payments, clubs/sessions/realtime, UI/admin/a11y, adsense/specs). Root fixed
+their findings; nothing was delegated past depth one.
+
+**P0 FIXED — membership cancel told customers a lie.** The billing page
+consumed `cancelMyAutoRenew`, which flipped the DB first and swallowed
+provider failure with `{ok:true}` — the customer was told auto-renew was off
+while HitPay could keep charging. The page now consumes the provider-first
+fail-closed `cancelMyMembershipAtPeriodEnd`; the error toast says explicitly
+"auto-renew is still ON — nothing has changed" when the provider refuses.
+The fail-open wrapper remains exported (no other UI consumer; guarded by
+`w3-billing-cancel-fail-closed.test.ts`).
+
+**P1 batch:**
+- `ReceiptStatusIndicator`: fetch failure now renders a retryable error state
+  (was infinite "Checking payment status…").
+- Guest receipt load failure on `/checkout/success` offers a Retry button.
+- `ChatModerationModal`: Tab focus trap + opener focus restore.
+- `__root`: `MotionConfig reducedMotion="user"` wraps the app — 150+
+  framer-motion call sites now honour the OS preference.
+- Tournament detail route: dead inline `handleRegister` removed; the paid
+  checkout route (`/tournaments/$id/register`) is the one registration system.
+- `use-realtime-notifications`: failure telemetry deduped per (uid, reason)
+  per session. The 46k CLOSED/CHANNEL_ERROR storm came from reporting every
+  retry cycle of every mount while the shared socket flapped (per-card
+  channels cascade when the socket drops). Backoff/offline-toast/reconnect
+  UX unchanged. **Root cause of the socket drop itself needs production
+  socket logs after deploy** — see NOT PROVEN.
+
+**Worker findings recorded, not needing code (verify post-deploy):**
+- Store money path is clean: all amounts server-computed, quote-hash guard on
+  order creation, HitPay amount = server grand_total_cents, webhook verifies
+  HMAC + amount. Client-supplied money reaches no server write.
+- Announcements fail closed on blank audience; mass-send needs explicit
+  confirm. Sessions capacity/waitlist/QR atomic. Clubs anon-read policy +
+  typed-name delete confirm verified.
+- Admin has no dead controls; health UNKNOWN never renders healthy; bottom
+  nav sound at 320px.
+- sitemap-articles advertises only when a published article exists (live
+  still shows the orphan build's 0-URL child).
+
+GATES ON THIS TIP: tsc 0 · unit **6393/0** (703 files) · build exit 0 ·
 precheck 35/35 · owner-apply scan 513 PASS · browser 42/42 (7 viewports ×
 6 routes, 0 overflow, screenshots in test-results/w3-ux/).
+
+## Prior wave-3 checkpoint (superseded above on the P0 fix)
+
+Canonical was `b14957c64`. Deployed still orphan `bd2b35f2d`. Wave-3 lanes merged:
+A store `07a263f27` · E release `fccd55eef` · C clubs `c29a63983` ·
+B competition `0cea703b5` · UX root `510aff956` · test-mocks `de181f10`.
 
 WAVE-3 LIVE FINDINGS (root anon probes, read-only):
 - `store_public_products` 404 → step-4 migration not applied; guest shop dark.
@@ -29,6 +77,14 @@ DRAFTS AWAITING OWNER (apply AFTER the six §3 migrations, in order):
 OWNER ACTIONS (3): 1. six migrations §3 + three drafts above; 2. Publish,
 verify version.json == pushed SHA; 3. sandbox HitPay runbook (credentialed)
 then /admin/store health cards.
+
+NOT PROVEN (root, this pass): no checkout/webhook/sandbox payment (no
+HITPAY_* credentials — BLOCKED_EXTERNAL); realtime socket-drop root cause
+needs post-deploy socket logs (telemetry dedupe stops the log storm but is
+not a fix of the drop itself); membership lifecycle history RPCs are draft
+(owner applies); TestSprite needs a deployed candidate; club invite entity
+absent (share sheet only — may be intentional); published-article row count
+unqueried.
 
 # WORKER B — W3 competition runtime, 2026-09-08. Read this first in this worktree.
 

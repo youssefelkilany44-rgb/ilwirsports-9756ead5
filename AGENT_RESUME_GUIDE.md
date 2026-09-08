@@ -1,3 +1,32 @@
+# MUSE SPARK 1.3 ROOT CHECKPOINT - 2026-09-08 (Wave 3 finish pass)
+
+- Canonical `codex/commerce-kernel-convergence` @ `d8b241ee1`, remote-verified
+  after push. Deployed still orphan `bd2b35f2d` — NOTHING in this branch is
+  live. All six §3 migrations + three DRAFT SQL still unapplied (live probes:
+  store_public_products 404, sports/sponsors/clubs 200-with-0-rows, sessions 3,
+  leagues 4, league_seasons 4).
+- Five fresh-context workers (depth one) audited the merged tip; root reviewed
+  and integrated. P0 FIXED: billing page's cancel was fail-open (customer told
+  "auto-renew off" while provider could keep charging) — now consumes the
+  provider-first fail-closed cancel; toast states auto-renew is still ON on
+  provider refusal. P1s FIXED: receipt-status error+retry, guest-receipt
+  retry, ChatModeration focus trap, MotionConfig reducedMotion=user app-wide,
+  dead tournament handleRegister removed, realtime failure telemetry deduped
+  per (uid,reason)/session (the 46k storm = every retry cycle of every mount
+  reporting while the shared socket flapped).
+- GATES: tsc 0 · unit 6393/0 (703 files) · build exit 0 · precheck 35/35 ·
+  owner-apply 513 PASS.
+- Store money path audited CLEAN by worker A (server-computed amounts, quote
+  hash, webhook HMAC+amount verify; no client money reaches a write).
+- NOT PROVEN: sandbox payments (no HITPAY_* env — BLOCKED_EXTERNAL), deployed
+  browser/TestSprite (needs Publish), realtime socket-drop root cause (needs
+  post-deploy logs), membership history drafts (owner applies), club invite
+  entity (absent — possibly intentional).
+- NEXT: owner applies six §3 migrations + three drafts → Publish → verify
+  version.json == d8b241ee1 → production QA (store home/PDP/cart/admin,
+  realtime NEW-error baseline, adsense re-audit) → credentialed sandbox E2E →
+  HITPAY_LIVE_CUTOVER_READY decision.
+
 # ASTRA ROOT RELEASE CHECKPOINT - 2026-09-08 09:15 MYT
 
 - Current owner packet: attachments/16583bec-07a8-4343-9657-7dfb66c75cd9/pasted-text.txt. Same root worktree and approved remote feature branch; no production SQL/publish performed.
