@@ -62,8 +62,12 @@ describe("HitPay fulfilment can never fail silently", () => {
   it("records a missing payments row rather than letting a zero-row update pass", () => {
     // The 2026-09-02/03 orders had no hitpay payments row at all, so the update
     // matched nothing and said nothing.
-    expect(src).toContain('action: priorPayment ? "webhook_payment_update_failed" : "webhook_payment_row_missing"');
-    expect(src).toMatch(/const \{ error: paymentUpdateError \}/);
+    expect(src).toMatch(/const \{ data: priorPayment, error: paymentLookupError \}/);
+    expect(src).toMatch(/const \{ data: updatedPayment, error: paymentUpdateError \}/);
+    expect(src).toContain('.eq("id", priorPayment.id)');
+    expect(src).toContain('.select("id")');
+    expect(src).toContain('if (paymentLookupError || !priorPayment)');
+    expect(src).toContain('if (paymentUpdateError || !updatedPayment)');
   });
 
   it("releases the dedupe claim on failure, or the retry it just asked for is refused", () => {
