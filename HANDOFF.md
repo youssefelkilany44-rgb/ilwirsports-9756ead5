@@ -1771,6 +1771,8 @@ NEXT: other lanes — `src/lib/clubs.functions.ts` (postAnnouncement auth),
 `src/routes/clubs.$clubId.tsx`, `src/routes/sessions_.$sessionId.host.tsx` touched.
 # ASTRA 2026-09-08 WAVE CHECKPOINT
 
+FINAL DELTA: root TypeScript PASS. All workers checkpointed; unreviewed local commits Money48ec6725a, Clubs e11e760c5, AdSense94815406d, UX e8066f1d5. Competition5d87b7c was reviewed/integrated. Root ce3835eab remote SHA verified; this documentation commit supersedes its handoff only. No production changes. Next exact action: review Money48ec6725a full diff and183-test claim, especially provider-reference linkage and membership gaps, before merge.
+
 DID: reconciled6281e232e; importer request-id recovery implemented and pushed186d8ce13; reviewed competition helper/evidence merged9230fc540. Five isolated Luna workers launched under the new owner instruction, now told to checkpoint at11% shared allowance.
 EVIDENCE: root35 SQL fixture cases,43 payment/automation targeted,22 importer normalizer/persistence,8 importer persistence/UI retry,21 competition targeted tests passed. Exact production connector preflight passed as postgres; new catalogue/attempts/quote objects still absent. No migration applied.
 FAILED: previous5461f04 full gate had3 failures; Opus fixed2 automation errors, third was unavailable live RPC. No current full-suite PASS claim.
