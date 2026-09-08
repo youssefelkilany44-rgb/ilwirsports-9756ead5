@@ -273,6 +273,9 @@ export const listRepresentableClubs = createServerFn({ method: "POST" })
     return { clubs };
   });
 
+export const FLEX_HITPAY_USE_CHECKOUT_MESSAGE =
+  "Card payment starts through the Flex checkout — this join does not charge cards.";
+
 export const joinFlexDivision = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -293,14 +296,36 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
 
     const { data: season, error: sErr } = await supabase
       .from("league_seasons")
-      .select("id, league_id, entry_fee_cents")
+      .select("id, league_id, entry_fee_cents, status, max_teams")
       .eq("id", data.season_id)
       .maybeSingle();
     if (sErr || !season) throw new Error("season_not_found");
+    // Fail closed on season state: only open/active seasons accept joins.
+    // (createFlexSeason defaults to 'open'; draft/completed never did here.)
+    if (season.status !== "open" && season.status !== "active") {
+      throw new Error(`season_not_open: registration is ${season.status ?? "unknown"}`);
+    }
+    // Capacity BEFORE any fee or row: reserve-then-pay starts with a slot.
+    // The UNIQUE(season_id, user_id) index below is the race backstop — this
+    // check turns a full season into a sentence instead of a raw exception,
+    // and the already_joined check further down stays the duplicate backstop.
+    const { count: joinedCount } = await supabase
+      .from("flex_players")
+      .select("id", { count: "exact", head: true })
+      .eq("season_id", data.season_id);
+    // max_teams is NOT NULL DEFAULT 8, but a degenerate 0/negative must not
+    // brick every join — it means "no cap", not "no seats".
+    const maxTeams = Number(season.max_teams ?? 8);
+    if (maxTeams > 0 && (joinedCount ?? 0) >= maxTeams) throw new Error("season_full");
 
     const entry = Number(season.entry_fee_cents ?? 0);
     const isPaid = entry > 0;
     const method = data.payment_method ?? (isPaid ? "duitnow_receipt" : "free");
+    // Card payment never flows through this insert: the join sheet routes
+    // hitpay through startFlexEntryCheckout (order FIRST = the reservation,
+    // webhook settles the player row). Inserting an ACTIVE flex_players row
+    // here would be entry without payment — fail closed with directions.
+    if (method === "hitpay") throw new Error(FLEX_HITPAY_USE_CHECKOUT_MESSAGE);
     if (isPaid && method === "free") throw new Error("payment_required");
     if (
       isPaid &&
