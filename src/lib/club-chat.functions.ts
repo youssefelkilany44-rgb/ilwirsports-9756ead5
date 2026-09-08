@@ -441,15 +441,30 @@ export const deleteClubChatMessage = createServerFn({ method: "POST" })
     // Fetch existing message to capture target_id for audit
     const { data: msg } = await (supabaseAdmin as any)
       .from("club_chat_messages")
-      .select("sender_id")
+      .select("sender_id, channel_id")
       .eq("id", data.messageId)
       .maybeSingle();
+    if (!msg) {
+      throw new Error("Message not found");
+    }
+
+    // A message UUID is globally addressable. Verify its channel belongs to
+    // the club being moderated before allowing a staff member to mutate it.
+    const { data: channel } = await (supabaseAdmin as any)
+      .from("club_chat_channels")
+      .select("club_id")
+      .eq("id", msg.channel_id)
+      .maybeSingle();
+    if (!channel || channel.club_id !== data.clubId) {
+      throw new Error("Message does not belong to this club.");
+    }
 
     // Soft delete
     const { error: delError } = await (supabaseAdmin as any)
       .from("club_chat_messages")
       .update({ deleted_at: new Date().toISOString() })
-      .eq("id", data.messageId);
+      .eq("id", data.messageId)
+      .eq("channel_id", msg.channel_id);
 
     if (delError) {
       throw new Error("Failed to delete message");
