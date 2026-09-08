@@ -231,6 +231,12 @@ export const retrySessionSignal = createServerFn({ method: "POST" })
     const { resolveActiveMembershipTier } = await import("@/lib/membership.functions");
     const tierResult = await resolveActiveMembershipTier(supabase, userId);
     if (!tierResult.ok) throw new Error(`Membership resolution failed: ${tierResult.reason}`);
+    const { data: adminRow } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .eq("role", "admin")
+      .maybeSingle();
     const [{ data: hostProfile }, { data: sport }] = await Promise.all([
       supabase.from("profiles").select("city").eq("id", userId).maybeSingle(),
       session.sport_id
@@ -243,6 +249,7 @@ export const retrySessionSignal = createServerFn({ method: "POST" })
       sessionId: data.sessionId,
       hostId: userId,
       tier: tierResult.tier,
+      isAdmin: !!adminRow,
       city: ((hostProfile as any)?.city ?? session.city) as string | null,
       sportId: session.sport_id,
       sportName: (sport as any)?.name ?? null,
