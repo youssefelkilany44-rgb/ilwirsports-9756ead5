@@ -120,12 +120,14 @@ describe("the webhook actually asks", () => {
   });
 
   it("leaves the order pending and records a row rather than failing loudly", () => {
-    // 200 on purpose: a redelivery carries the same figures, so a 5xx would
-    // repeat the mismatch forever instead of surfacing it once.
+    // 200 on purpose after a durable webhook ledger row: a redelivery carries
+    // the same figures, so a 5xx would repeat the mismatch forever.
     expect(src).toContain('action: mismatch ? "webhook_amount_mismatch" : "webhook_amount_unverified"');
     expect(src).toContain("Amount or currency mismatch");
     const block = src.slice(src.indexOf('action: mismatch ? "webhook_amount_mismatch" : "webhook_amount_unverified"'));
-    expect(block.slice(0, 1200)).toContain("status: 200");
+    expect(block.slice(0, 1200)).toContain("return acknowledgeReconciliation");
+    expect(src).toContain("await logEvent(row, true)");
+    expect(src).toContain("new Response(message, { status: 200 })");
   });
 
   it("records the unverifiable case instead of passing over it in silence", () => {

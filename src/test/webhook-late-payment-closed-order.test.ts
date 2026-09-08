@@ -65,8 +65,9 @@ describe("what the handler does with one", () => {
 
   it("answers 200 so the provider stops retrying a delivery that cannot succeed", () => {
     const block = src.slice(src.indexOf('action: "webhook_paid_after_order_closed"'));
-    expect(block.slice(0, 1400)).toContain("status: 200");
-    expect(block.slice(0, 1400)).toContain("reconciliation");
+    expect(block.slice(0, 1400)).toContain("return acknowledgeReconciliation");
+    expect(src).toContain("new Response(message, { status: 200 })");
+    expect(src).toContain("Reconciliation record unavailable");
   });
 
   it("does not release the dedupe claim — this event IS settled", () => {
@@ -85,16 +86,22 @@ describe("an operator can actually see it", () => {
   const health = readFileSync("src/lib/store-admin.functions.ts", "utf8");
 
   it("HEALTH asks whether any payment is waiting on a human", () => {
-    // The audit rows are useless if nobody queries payment_audit_logs by hand.
-    // All three "money taken, order not fulfilled" actions are one check.
+    // Commerce provider references and nullable system actors do not belong in
+    // the participant payment audit table. Health reads the webhook ledger.
     const block = health.slice(health.indexOf('key: "reconciliation"'));
     expect(block.slice(0, 100)).toContain("No payment is waiting on a human");
-    for (const action of [
-      "webhook_amount_mismatch",
-      "webhook_paid_after_order_closed",
-      "webhook_fulfilment_failed",
+    expect(health).toContain('.from("webhook_events")');
+    expect(health).toContain('.select("id, error, order_id, created_at")');
+    expect(health).toContain('.eq("provider", "hitpay")');
+    for (const prefix of [
+      "amount_mismatch:%",
+      "amount_unverified:%",
+      "paid_after_order_closed:%",
+      "fulfilment_failed:%",
+      "payment_ledger_unavailable:%",
+      "payment_ledger_update_failed:%",
     ]) {
-      expect(health, action).toContain(action);
+      expect(health, prefix).toContain(`error.like.${prefix}`);
     }
   });
 
@@ -103,6 +110,7 @@ describe("an operator can actually see it", () => {
     const catchBlock = health.slice(health.indexOf('key: "reconciliation"'));
     const second = catchBlock.indexOf('key: "reconciliation"', 1);
     expect(catchBlock.slice(second, second + 600)).toContain('state: "unknown"');
+    expect(catchBlock.slice(second, second + 600)).toContain("webhook ledger");
     expect(catchBlock.slice(second, second + 600)).toContain("Money may be stranded");
   });
 });
