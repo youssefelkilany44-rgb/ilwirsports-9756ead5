@@ -516,6 +516,28 @@ export const muteClubMember = createServerFn({ method: "POST" })
       throw new Error("Unauthorized: Only club owners and administrators can mute members.");
     }
 
+    if (data.targetUserId === userId) {
+      throw new Error("You cannot mute yourself.");
+    }
+    // An admin silencing the owner inverts the club's authority — the owner
+    // leaves via ownership transfer, never via mute. The owner may hold no
+    // club_members row, so check clubs.owner_id AND the member role.
+    if (club?.owner_id === data.targetUserId) {
+      throw new Error("The club owner cannot be muted. Transfer ownership first.");
+    }
+    const { data: targetMember } = await (supabaseAdmin as any)
+      .from("club_members")
+      .select("role")
+      .eq("club_id", data.clubId)
+      .eq("user_id", data.targetUserId)
+      .maybeSingle();
+    if (!targetMember) {
+      throw new Error("That user is not a member of this club.");
+    }
+    if ((targetMember as any)?.role === "owner") {
+      throw new Error("The club owner cannot be muted. Transfer ownership first.");
+    }
+
     const mutedUntil = new Date(
       Date.now() + data.durationMinutes * 60 * 1000
     ).toISOString();
@@ -574,6 +596,30 @@ export const reportClubChatMessage = createServerFn({ method: "POST" })
 
     if (!member && club?.owner_id !== userId) {
       throw new Error("You must be an active club member to report messages.");
+    }
+
+    // A message UUID is globally addressable. Verify it lives in this club
+    // before accepting the report — otherwise a member of club A can file
+    // moderation reports against club B's private conversation, polluting
+    // its queue (same guard as deleteClubChatMessage).
+    const { data: reported } = await (supabaseAdmin as any)
+      .from("club_chat_messages")
+      .select("sender_id, channel_id, deleted_at")
+      .eq("id", data.messageId)
+      .maybeSingle();
+    if (!reported) {
+      throw new Error("Message not found");
+    }
+    if ((reported as any).deleted_at != null) {
+      throw new Error("That message has already been removed.");
+    }
+    const { data: reportedChannel } = await (supabaseAdmin as any)
+      .from("club_chat_channels")
+      .select("club_id")
+      .eq("id", (reported as any).channel_id)
+      .maybeSingle();
+    if (!reportedChannel || (reportedChannel as any).club_id !== data.clubId) {
+      throw new Error("Message does not belong to this club.");
     }
 
     const { error } = await (supabaseAdmin as any).from("club_chat_reports").insert({

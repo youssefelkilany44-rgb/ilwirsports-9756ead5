@@ -9,7 +9,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   listBroadcasts,
   previewAudience,
@@ -63,6 +63,13 @@ function AnnouncementsPage() {
   const cancelFn = useServerFn(cancelBroadcast);
 
   const [form, setForm] = useState<FormState>(initialForm);
+  /**
+   * Mass-send confirm arm. An `everyone` broadcast targets every profile, so
+   * the first tap only arms (showing the live preview count) and the second
+   * tap sends with `confirmMassSend: true`. The server enforces the flag —
+   * this state is the estimate + preview + confirm step, not the boundary.
+   */
+  const [confirmArmed, setConfirmArmed] = useState(false);
 
   const list = useQuery({ queryKey: ["admin-broadcasts"], queryFn: () => listFn() });
   const sports = useQuery({ queryKey: ["admin-broadcast-sports"], queryFn: () => sportsFn() });
@@ -82,8 +89,17 @@ function AnnouncementsPage() {
     staleTime: 5_000,
   });
 
+  // Mirrors validateBroadcastAudience server-side (which stays authoritative):
+  // a blank audience would resolve to every profile, so it can never submit.
+  const audienceValid =
+    !!audienceForServer.everyone ||
+    !!audienceForServer.onboardedOnly ||
+    (audienceForServer.roles?.length ?? 0) > 0 ||
+    (audienceForServer.sportIds?.length ?? 0) > 0;
+  const isMassSend = !!audienceForServer.everyone;
+
   const createMut = useMutation({
-    mutationFn: (sendNow: boolean) =>
+    mutationFn: (vars: { sendNow: boolean; confirmed: boolean }) =>
       createFn({
         data: {
           title: form.title.trim(),
@@ -92,16 +108,17 @@ function AnnouncementsPage() {
           audience: audienceForServer,
           priority: form.priority,
           scheduledFor: form.scheduledFor ? new Date(form.scheduledFor).toISOString() : null,
-          sendNow,
+          sendNow: vars.sendNow,
+          confirmMassSend: vars.confirmed,
         },
       }),
-    onSuccess: async (res, sendNow) => {
+    onSuccess: async (res, vars) => {
       toast.success(
-        sendNow
+        vars.sendNow
           ? `Queued for ${res.recipient_count} recipient(s). Dispatching now.`
           : `Saved (${res.status}). ${res.recipient_count} recipient(s).`,
       );
-      if (sendNow) {
+      if (vars.sendNow) {
         try {
           await sendNowFn({ data: { id: res.id } });
         } catch (e: any) {
@@ -109,10 +126,28 @@ function AnnouncementsPage() {
         }
       }
       setForm(initialForm);
+      setConfirmArmed(false);
       qc.invalidateQueries({ queryKey: ["admin-broadcasts"] });
     },
     onError: (e: any) => toast.error(e?.message ?? "Failed to create"),
   });
+
+  /** First tap arms the mass-send confirm; second tap sends. */
+  const submit = (sendNow: boolean) => {
+    if (isMassSend && !confirmArmed) {
+      setConfirmArmed(true);
+      return;
+    }
+    createMut.mutate({ sendNow, confirmed: isMassSend });
+  };
+
+  const disarm = () => setConfirmArmed(false);
+
+  // A newly armed confirm names a specific audience estimate — re-picking
+  // the audience disarms rather than sending to a count nobody reviewed.
+  useEffect(() => {
+    setConfirmArmed(false);
+  }, [JSON.stringify(audienceForServer)]);
 
   const cancelMut = useMutation({
     mutationFn: (id: string) => cancelFn({ data: { id } }),
@@ -134,7 +169,8 @@ function AnnouncementsPage() {
     setForm((f) => ({ ...f, audience: { ...f.audience, sportIds: [...set] } }));
   };
 
-  const canSubmit = form.title.trim().length > 0 && !createMut.isPending;
+  const canSubmit =
+    form.title.trim().length > 0 && audienceValid && !createMut.isPending;
 
   return (
     <div className="p-5 md:p-8 lg:p-10 space-y-8">
@@ -313,19 +349,55 @@ function AnnouncementsPage() {
           </div>
 
           {/* Actions */}
+          {!audienceValid && form.title.trim().length > 0 && (
+            <p className="text-xs text-amber-200/80" role="status">
+              Pick an audience first — everyone, onboarded, a role, or a sport. A blank
+              audience would target every profile.
+            </p>
+          )}
+          {isMassSend && confirmArmed && (
+            <div
+              className="rounded-xl border border-amber-400/40 bg-amber-500/10 p-4 space-y-2"
+              role="alert"
+            >
+              <p className="text-sm text-amber-100">
+                You are about to notify{" "}
+                <span className="font-mono font-semibold">
+                  {previewQ.isFetching ? "…" : (previewQ.data?.count ?? 0)}
+                </span>{" "}
+                profiles (everyone). This cannot be unsent — cancelling only stops
+                campaigns still queued.
+              </p>
+              <div className="flex flex-wrap gap-2 justify-end">
+                <button
+                  type="button"
+                  onClick={disarm}
+                  className="px-3 py-1.5 rounded-lg bg-card border border-emerald-500/20 text-foreground text-xs"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap gap-3 justify-end pt-1">
             <button
               type="button"
               disabled={!canSubmit}
-              onClick={() => createMut.mutate(false)}
+              onClick={() => submit(false)}
               className="px-4 py-2 rounded-lg bg-card border border-emerald-500/20 text-foreground text-sm disabled:opacity-50 hover:border-emerald-400/40"
             >
-              {form.scheduledFor ? "Schedule" : "Save draft"}
+              {form.scheduledFor
+                ? isMassSend && !confirmArmed
+                  ? "Review mass send"
+                  : "Schedule"
+                : isMassSend && !confirmArmed
+                  ? "Review mass send"
+                  : "Save draft"}
             </button>
             <button
               type="button"
               disabled={!canSubmit}
-              onClick={() => createMut.mutate(true)}
+              onClick={() => submit(true)}
               className="px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-400 to-emerald-500 text-emerald-950 text-sm font-medium flex items-center gap-2 disabled:opacity-50"
             >
               {createMut.isPending ? (
@@ -333,7 +405,7 @@ function AnnouncementsPage() {
               ) : (
                 <Send className="h-4 w-4" />
               )}
-              Send now
+              {isMassSend && !confirmArmed ? "Review mass send" : "Confirm mass send"}
             </button>
           </div>
         </div>
