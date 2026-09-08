@@ -56,6 +56,24 @@ describe("every non-fatal webhook step leaves a record", () => {
     expect(helper).toContain("orderId");
   });
 
+  it("mirrors the row into the webhook ledger, because the audit table rejects commerce rows", () => {
+    // payment_audit_logs.payment_id is NOT NULL with an FK to
+    // participant_payments and actor_id is NOT NULL. A commerce webhook has a
+    // HitPay payment_request_id (not a participant_payments id) and no actor,
+    // so every one of those audit inserts fails in production and the step
+    // would be console-only. The mirror keeps the paid order's side-effect
+    // failures queryable in webhook-logs next to the delivery that paid it.
+    const mirror = statements.slice(
+      statements.indexOf("async function reportNonFatal"),
+      statements.indexOf("async function reportNonFatal") + 1600,
+    );
+    expect(mirror).toContain("logEvent({");
+    expect(mirror).toContain("step_failed:${step}");
+    // Best-effort like every other recorder: a failing mirror must not break
+    // the paid order it is only describing.
+    expect(mirror).not.toContain("logEvent(row, true)");
+  });
+
   it("still lets the paid order stand when a side effect throws", () => {
     // NEGATIVE CONTROL for the change: making failures visible must not have
     // made them fatal. Every reported step is inside a catch.

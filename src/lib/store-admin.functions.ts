@@ -1188,7 +1188,7 @@ export const getStoreHealth = createServerFn({ method: "GET" })
         .from("webhook_events")
         .select("id, error, order_id, created_at")
         .eq("provider", "hitpay")
-        .or("error.like.amount_mismatch:%,error.like.amount_unverified:%,error.like.paid_after_order_closed:%,error.like.fulfilment_failed:%,error.like.payment_ledger_unavailable:%,error.like.payment_ledger_update_failed:%")
+        .or("error.like.amount_mismatch:%,error.like.amount_unverified:%,error.like.paid_after_order_closed:%,error.like.fulfilment_failed:%,error.like.payment_ledger_unavailable:%,error.like.payment_ledger_update_failed:%,error.like.mode_mismatch:%")
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(100);
