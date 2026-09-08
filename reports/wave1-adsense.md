@@ -85,3 +85,22 @@ registration test. Do not create filler content.
 - No production sitemap code was changed here.
 - The live thin rows were measured, but their post-deploy causes remain
   unverified until the intended build is published and re-audited.
+
+## Wave-2 convergence update — 2026-09-08 (Worker E, `feat/wave2-release`)
+
+- Root request fulfilled in-branch: `src/routes/sitemap[.]xml.ts` now gates
+  `/sitemap-articles.xml` on `publishedArticleCount() > 0` (fail-closed on DB
+  error). The child route file stays, unadvertised, until a real published
+  article exists. No filler content created. Regression-locked in
+  `src/test/adsense-lane-d-gates.test.ts`; static registration assertions in
+  `src/test/seo-sitemap.test.ts` still pass unchanged.
+- Live re-measurement this session (read-only, `--per-section 6 --json`):
+  350 declared / 37 sampled / 12 thin / 9 sparse / `~93` estimated thin /
+  exit `1` on the still-advertised empty `sitemap-articles` — branch fix
+  unpublished, verdict unchanged: **NOT READY**.
+- Catalogue injection scanner: was RED on `src/server/import-draft.ts:20,34`
+  (`admin.from("products")` via injected param). Fixed with a real contract
+  test (`src/test/import-draft-injection-contract.test.ts`: every production
+  call injects `supabaseAdmin`, helper constructs no client, caller-credential
+  negative control) instead of a blanket exemption; the catalogue scan now
+  carries an evidenced cross-reference and is green.

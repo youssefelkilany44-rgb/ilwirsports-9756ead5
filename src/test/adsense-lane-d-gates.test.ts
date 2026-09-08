@@ -70,6 +70,19 @@ describe("the sitemap index advertises every sitemap the app serves", () => {
     expect(index).not.toContain("sitemap-uk.xml");
     expect(existsSync("src/routes/sitemap-uk[.]xml.ts")).toBe(true);
   });
+
+  it("sitemap-articles.xml is advertised only when a published article exists", () => {
+    // Found 2026-09-08: the index advertised sitemap-articles.xml while it
+    // submitted zero URLs — a blocking AdSense finding. The route file stays
+    // (unadvertised empty urlset, like the sitemap-uk stub); the INDEX must
+    // gate it on a published-row count, fail closed on DB error, and never
+    // fabricate articles to fill the section.
+    const index = read("src/routes/sitemap[.]xml.ts");
+    expect(index).toContain("ARTICLES_CHILD");
+    expect(index).toContain('.eq("status", "published")');
+    expect(index).toMatch(/publishedArticleCount\(\)\) > 0/);
+    expect(index).toContain("Fail closed");
+  });
 });
 
 describe("the canonical club page de-indexes thin clubs like its locale twin", () => {

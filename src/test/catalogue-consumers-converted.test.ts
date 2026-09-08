@@ -114,19 +114,40 @@ function statementsOf(source: string): string {
 }
 
 /**
- * commerce-quote.server.ts takes its client as a parameter and is the one place
- * the credential is INJECTED rather than chosen. It is exempt here because it
- * is covered better elsewhere: one-monetary-authority.test.ts asserts that both
- * quote entry points and the order writer all pass supabaseAdmin, which is the
- * property that actually matters. An exemption that points at the test covering
- * it is a cross-reference; one that points at nothing is a hole.
+ * Modules that take a client as a parameter cannot prove their credential
+ * locally. They are exempt from the binding scan ONLY when a named covering
+ * test proves every production call site injects an approved client. An
+ * exemption that points at nothing is a hole; an exemption without the
+ * covering evidence markers is also a hole.
  */
-const COVERED_ELSEWHERE = new Set(["src/lib/commerce-quote.server.ts"]);
+const COVERED_ELSEWHERE: Record<
+  string,
+  { coveringTest: string; requiredEvidence: string[] }
+> = {
+  "src/lib/commerce-quote.server.ts": {
+    coveringTest: "src/test/one-monetary-authority.test.ts",
+    requiredEvidence: [
+      "resolveCommerceQuote(supabaseAdmin",
+      "resolveCommerceQuote(client, input, userId)",
+    ],
+  },
+  // import-draft.ts reads/writes products through an injected `admin` param.
+  // The covering test proves every production call injects supabaseAdmin and
+  // rejects a caller-credential injection with an explicit negative control.
+  "src/server/import-draft.ts": {
+    coveringTest: "src/test/import-draft-injection-contract.test.ts",
+    requiredEvidence: [
+      "persistImportDraft(supabaseAdmin",
+      "NEGATIVE_CONTROL_CALLER_CREDENTIAL",
+      'admin.from("products")',
+    ],
+  },
+};
 
 function callerCredentialReads(): Read[] {
   const found: Read[] = [];
   for (const file of walk("src")) {
-    if (COVERED_ELSEWHERE.has(file)) continue;
+    if (file in COVERED_ELSEWHERE) continue;
     const source = statementsOf(readFileSync(file, "utf8"));
     for (const table of REVOKED) {
       const needle = `.from("${table}")`;
@@ -204,11 +225,18 @@ describe("nothing reads a revoked catalogue table with the caller's credential",
     expect(offers).not.toContain("SUPABASE_PUBLISHABLE_KEY");
   });
 
-  it("the exemption is not a hole: the covering test really covers it", () => {
-    const covering = readFileSync("src/test/one-monetary-authority.test.ts", "utf8");
-    expect(covering).toContain("resolveCommerceQuote(supabaseAdmin");
-    expect(covering).toContain("resolveCommerceQuote(client, input, userId)");
-    expect(COVERED_ELSEWHERE.size, "every exemption needs a named covering test").toBe(1);
+  it("every exemption is not a hole: each covering test really covers it", () => {
+    const entries = Object.entries(COVERED_ELSEWHERE);
+    expect(entries.length, "exemptions must be explicit and countable").toBeGreaterThanOrEqual(2);
+    for (const [modulePath, contract] of entries) {
+      const covering = readFileSync(contract.coveringTest, "utf8");
+      for (const marker of contract.requiredEvidence) {
+        expect(
+          covering,
+          `${modulePath} exemption missing covering evidence ${JSON.stringify(marker)} in ${contract.coveringTest}`,
+        ).toContain(marker);
+      }
+    }
   });
 
   it("and it is still looking at a real number of reads", () => {
