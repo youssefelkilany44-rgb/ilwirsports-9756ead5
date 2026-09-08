@@ -222,7 +222,12 @@ describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Contro
 
   describe("T006: Replay Once Idempotency", () => {
     it("Route code inspection: idempotency gate runs BEFORE order mutations and returns duplicate ignored", () => {
-      const dedupeGateIdx = webhookRouteSrc.indexOf("const { duplicate } = await recordHitpayWebhookEvent");
+      // Marker tracks the Wave-2 refactor (9d5ac1f09): the gate is now
+      // `let duplicate` + try/catch with a durable `dedupe_unavailable`
+      // trace, assigned via `({ duplicate } = await ...)`. The property
+      // pinned here is unchanged: the gate still runs before any order
+      // mutation and still answers `duplicate ignored`.
+      const dedupeGateIdx = webhookRouteSrc.indexOf("({ duplicate } = await recordHitpayWebhookEvent");
       const orderUpdateIdx = webhookRouteSrc.indexOf('.from("orders")\n            .update({ status: "paid" })');
 
       expect(dedupeGateIdx).toBeGreaterThan(-1);
