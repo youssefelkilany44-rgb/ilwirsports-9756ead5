@@ -99,6 +99,9 @@ async function notifyClubCompetitionPublished(
 
 export { notifyClubCompetitionPublished };
 
+export const USE_PAID_TOURNAMENT_RAIL_MESSAGE =
+  "This tournament has an entry fee — register through the paid entry so your payment confirms the place.";
+
 export const registerTeam = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
@@ -118,11 +121,18 @@ export const registerTeam = createServerFn({ method: "POST" })
       .eq("tournament_id", data.tournament_id);
     const { data: t } = await supabase
       .from("tournaments")
-      .select("max_teams, status")
+      .select("max_teams, status, fee_cents")
       .eq("id", data.tournament_id)
       .single();
     if (!t) throw new Error("Tournament not found");
     if (t.status !== "open") throw new Error("Registration closed");
+    // Fail closed on money: this legacy free insert creates NO registration
+    // row and starts NO checkout, so on a paid tournament it would be entry
+    // without payment. Paid entry lives in registerForTournament
+    // (team + tournament_registrations + HitPay checkout + webhook confirm).
+    if (Number((t as any).fee_cents ?? 0) > 0) {
+      throw new Error(USE_PAID_TOURNAMENT_RAIL_MESSAGE);
+    }
     if ((count ?? 0) >= t.max_teams) throw new Error("Tournament full");
 
     const { data: team, error } = await supabase
