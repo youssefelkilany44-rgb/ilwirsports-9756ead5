@@ -726,7 +726,7 @@ function RootComponent() {
                   );
                 }}
               >
-                <main id="main-content">
+                <main id="main-content" className="min-w-0 overflow-x-hidden">
                   <Outlet />
                 </main>
                 {!hideAdSlot && <AdSlot />}

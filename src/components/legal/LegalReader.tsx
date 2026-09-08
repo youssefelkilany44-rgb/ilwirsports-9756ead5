@@ -63,8 +63,11 @@ export function LegalReader({
   const [activeId, setActiveId] = useState<string>(sections[0]?.id ?? "");
   const containerRef = useRef<HTMLDivElement | null>(null);
 
+  // Titles alone are enough for a stable estimate. Walking React element trees
+  // for body text is a hydration hazard (server/client element shapes can differ
+  // enough to change the word count and trip React #418 on text nodes).
   const minutes = useMemo(() => {
-    const total = sections.reduce((a, s) => a + countWords(s.body) + countWords(s.title), 0);
+    const total = sections.reduce((a, s) => a + countWords(s.title) + 40, 0);
     return Math.max(1, Math.round(total / WORDS_PER_MIN));
   }, [sections]);
 
@@ -148,7 +151,7 @@ export function LegalReader({
             <span aria-hidden>·</span>
             <span>Updated {updated}</span>
             <span aria-hidden>·</span>
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5" suppressHydrationWarning>
               <Clock className="h-3 w-3" />~{minutes} min read
             </span>
           </div>

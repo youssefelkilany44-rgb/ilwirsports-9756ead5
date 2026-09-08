@@ -1,3 +1,16 @@
+# LUNA BROWSER DEFECT WAVE — 2026-09-08
+
+DID: Live BROWSER QA against deployed `bd2b35f2` (84 rows / 7 widths). Fixed accepted-tree defects:
+- `/compete` mobile overflow containment (`overflow-x-hidden` / min-w-0 cards) + IntroSplash paint containment
+- Legal `/privacy`+`/terms` hydration risk: freeze `COMPANY.copyright` year; stabilize LegalReader minute estimate
+- Root `#main-content` clips horizontal overflow
+
+EVIDENCE: BROWSER live deploy measured 17 defects (compete overflow 5–60px; privacy/terms React #418). UNIT 32/32 focused; TYPECHECK 0. LOCAL browser re-proof of fixes NOT run (deploy lag). NOT PROVEN on live until Publish.
+
+NEXT: Astra review/integrate; Publish to clear deploy lag; re-run `node scripts/luna-browser-qa.mjs`.
+
+---
+
 # LUNA RELEASE QA CHECKPOINT — 2026-09-08
 
 | | |

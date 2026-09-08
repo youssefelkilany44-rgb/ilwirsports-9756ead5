@@ -277,7 +277,7 @@ function CompetePage() {
   void snapUpdatedAt;
 
   return (
-    <main className="mx-auto min-h-screen max-w-3xl bg-background pb-[calc(var(--bottom-nav-h)+1.25rem)]">
+    <main className="mx-auto min-h-screen max-w-3xl overflow-x-hidden bg-background pb-[calc(var(--bottom-nav-h)+1.25rem)]">
       <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border/40 bg-background/85 px-4 py-3 backdrop-blur-md">
         <BackButton fallbackTo="/" />
         <h1 className="font-display text-sm font-bold text-pearl">{t("home.compete.label")}</h1>
@@ -758,7 +758,7 @@ function Section({
           {emptyCta}
         </div>
       ) : (
-        <div className="grid gap-2.5">{arr}</div>
+        <div className="grid min-w-0 gap-2.5">{arr}</div>
       )}
     </section>
   );
@@ -782,7 +782,7 @@ function LeagueCard({ r }: { r: Row }) {
     <Link
       to="/leagues/$leagueId"
       params={{ leagueId: r.league_id }}
-      className="block rounded-2xl border border-border bg-card/70 p-3.5 hover:border-primary/40 transition-colors"
+      className="block min-w-0 max-w-full rounded-2xl border border-border bg-card/70 p-3.5 transition-colors hover:border-primary/40"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
