@@ -1,3 +1,35 @@
+# RELEASE WAVE 3 — root checkpoint, 2026-09-08. Read this first.
+
+Canonical `codex/commerce-kernel-convergence` @ `de181f10` (push-verify with
+`git ls-remote`). Deployed still orphan `bd2b35f2d`. Wave-3 lanes merged:
+A store `07a263f27` · E release `fccd55eef` · C clubs `c29a63983` ·
+B competition `0cea703b5` · UX root `510aff956` · test-mocks `de181f10`.
+
+GATES ON THIS TIP: tsc 0 · unit 6378/0 (701 files) · build exit 0 ·
+precheck 35/35 · owner-apply scan 513 PASS · browser 42/42 (7 viewports ×
+6 routes, 0 overflow, screenshots in test-results/w3-ux/).
+
+WAVE-3 LIVE FINDINGS (root anon probes, read-only):
+- `store_public_products` 404 → step-4 migration not applied; guest shop dark.
+- `sports`/`sponsors` 200 [] → step-5 not applied; `clubs` 200 [] same shape.
+- `store_volume_tiers` 1 row anon → unscoped campaign live; step 3 required
+  or every quote fails closed.
+- `clubs_read_failed` = connector query-shape (fixed, C); session-zero =
+  stale data + null-embed filter (fixed, C).
+- No HITPAY_* in env → sandbox BLOCKED_EXTERNAL; 8-step runbook in
+  reports/w3-store.md. HITPAY_LIVE_CUTOVER_READY = NO.
+- B's consumer table: membership/flex/tournament-bracket CONSUMED;
+  team-league PARTIAL (checkRoster needs eligibility source).
+
+DRAFTS AWAITING OWNER (apply AFTER the six §3 migrations, in order):
+1. `20260908_w3_clubs_guest_directory.DRAFT.sql` (guest directory reads)
+2. `20260909_membership_lifecycle_history.DRAFT.sql` (lifecycle RPC)
+3. `20260909_membership_lifecycle_member_history.DRAFT.sql` (billing history)
+
+OWNER ACTIONS (3): 1. six migrations §3 + three drafts above; 2. Publish,
+verify version.json == pushed SHA; 3. sandbox HitPay runbook (credentialed)
+then /admin/store health cards.
+
 # WORKER B — W3 competition runtime, 2026-09-08. Read this first in this worktree.
 
 Worktree: `D:\app\ilwirsports2\_codex_work\ilwir-w3-competition`, branch
