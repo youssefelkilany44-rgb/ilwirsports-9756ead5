@@ -15,9 +15,9 @@
  *
  *   MISMATCH  -> refuse. The order stays pending for a human.
  *   MATCH     -> proceed.
- *   ABSENT    -> proceed, and say so. Some topics legitimately omit the amount,
- *                and refusing to fulfil a real payment because a field is
- *                missing would be a worse bug than the one being closed.
+ *   ABSENT    -> do not fulfil. The caller records the delivery as needing
+ *                reconciliation. A missing or unreadable amount, or a missing
+ *                currency, is not payment authority.
  *
  * Pure and integer-only. The provider sends major units as a decimal string
  * ("212.63"); floats are used to parse it and never to decide anything.
@@ -48,8 +48,20 @@ export function verifyProviderAmount(
   const reportedCents = parseMajorUnitsToCents(payload.amount);
   const reportedCurrency = (payload.currency ?? "").trim().toUpperCase();
 
-  if (reportedCents === null && !reportedCurrency) {
-    return { state: "absent", detail: "provider payload carried no amount or currency" };
+  // Both fields are provider evidence, not optional display data. Currency is
+  // intentionally checked before any order currency can be used as a fallback:
+  // an omitted provider currency must never inherit the order's currency.
+  if (!reportedCurrency) {
+    return { state: "absent", detail: "provider payload carried no currency" };
+  }
+
+  if (reportedCents === null) {
+    return {
+      state: "absent",
+      detail: payload.amount
+        ? `provider amount "${payload.amount}" could not be read as money`
+        : "provider payload carried no amount",
+    };
   }
 
   const expectedCents = order.total_cents;
@@ -65,13 +77,6 @@ export function verifyProviderAmount(
     return {
       state: "mismatch",
       detail: `currency ${reportedCurrency} does not match order currency ${expectedCurrency}`,
-    };
-  }
-
-  if (reportedCents === null) {
-    return {
-      state: "absent",
-      detail: `provider amount "${String(payload.amount ?? "")}" could not be read as money; currency ${reportedCurrency} matched`,
     };
   }
 

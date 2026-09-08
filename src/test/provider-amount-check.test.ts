@@ -77,24 +77,34 @@ describe("what the webhook is allowed to fulfil", () => {
   });
 });
 
-describe("what it must NOT refuse", () => {
-  it("proceeds when the payload carries no amount at all", () => {
-    // Some topics legitimately omit it. Refusing to fulfil a genuine payment
-    // over a missing field would be a worse bug than the one being closed.
+describe("what requires reconciliation", () => {
+  it("reports absent when the payload carries no amount at all", () => {
+    // A missing amount is not proof of payment. The route must leave the order
+    // and payment ledger untouched while an operator reconciles the delivery.
     const verdict = verifyProviderAmount({ status: "completed" }, order);
     expect(verdict.state).toBe("absent");
   });
 
-  it("proceeds — but says so — when the currency matches and the amount is unreadable", () => {
+  it("reports absent when the amount is unreadable, even when currency matches", () => {
     const verdict = verifyProviderAmount(paid({ amount: "RM212.63" }), order);
     if (verdict.state !== "absent") throw new Error(`expected absent, got ${verdict.state}`);
     expect(verdict.detail).toContain("could not be read");
   });
 
-  it("still refuses on a bad currency even when the amount is unreadable", () => {
-    // NEGATIVE CONTROL for the rule above: "unreadable" must not become a way
-    // past the currency check.
-    expect(verifyProviderAmount(paid({ amount: "??", currency: "SGD" }), order).state).toBe("mismatch");
+  it("reports absent when currency is missing, even when amount matches", () => {
+    expect(verifyProviderAmount(paid({ currency: "" }), order).state).toBe("absent");
+  });
+
+  it("reports absent when both provider money fields are missing", () => {
+    const verdict = verifyProviderAmount({ status: "completed" }, order);
+    if (verdict.state !== "absent") throw new Error(`expected absent, got ${verdict.state}`);
+    expect(verdict.detail).toContain("no currency");
+  });
+
+  it("reports absent when amount is unreadable, even if currency is wrong", () => {
+    // Missing or malformed money evidence is always unverified; it cannot be
+    // upgraded into fulfillment authority by another malformed field.
+    expect(verifyProviderAmount(paid({ amount: "??", currency: "SGD" }), order).state).toBe("absent");
   });
 });
 
@@ -112,13 +122,13 @@ describe("the webhook actually asks", () => {
   it("leaves the order pending and records a row rather than failing loudly", () => {
     // 200 on purpose: a redelivery carries the same figures, so a 5xx would
     // repeat the mismatch forever instead of surfacing it once.
-    expect(src).toContain('action: "webhook_amount_mismatch"');
-    expect(src).toContain("Amount mismatch");
-    const block = src.slice(src.indexOf('action: "webhook_amount_mismatch"'));
+    expect(src).toContain('action: mismatch ? "webhook_amount_mismatch" : "webhook_amount_unverified"');
+    expect(src).toContain("Amount or currency mismatch");
+    const block = src.slice(src.indexOf('action: mismatch ? "webhook_amount_mismatch" : "webhook_amount_unverified"'));
     expect(block.slice(0, 1200)).toContain("status: 200");
   });
 
   it("records the unverifiable case instead of passing over it in silence", () => {
-    expect(src).toContain('action: "webhook_amount_unverified"');
+    expect(src).toContain('action: mismatch ? "webhook_amount_mismatch" : "webhook_amount_unverified"');
   });
 });

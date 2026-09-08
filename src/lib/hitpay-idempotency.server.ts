@@ -7,9 +7,10 @@
  *
  * Strategy: insert into `hitpay_webhook_events(payment_request_id, event_type)`
  * which has a UNIQUE constraint. Postgres returns SQLSTATE 23505 on duplicate
- * → we short-circuit the handler. Any other error is treated as soft (logged,
- * processing continues) to avoid losing legitimate events on a transient DB
- * hiccup.
+ * → we short-circuit the handler. Any other error is retryable infrastructure
+ * failure: it must stop the handler before financial writes. Treating an
+ * unavailable recorder as "not duplicate" would allow a webhook through with
+ * no durable replay claim.
  *
  * The caller (route handler) MUST call this AFTER HMAC verification but
  * BEFORE any DB writes (orders/payments/flex_players/audit).
@@ -38,8 +39,7 @@ export async function recordHitpayWebhookEvent(
   });
   if (!error) return { duplicate: false };
   if (error.code === "23505") return { duplicate: true };
-  console.warn("[hitpay] idempotency insert error:", error.message);
-  return { duplicate: false };
+  throw new Error(`HITPAY_DEDUPE_UNAVAILABLE: ${error.message ?? "webhook event could not be recorded"}`);
 }
 
 /**

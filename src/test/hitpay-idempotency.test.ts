@@ -55,15 +55,17 @@ describe("recordHitpayWebhookEvent — idempotency", () => {
     expect(second.duplicate).toBe(true);
   });
 
-  it("other DB errors are treated as soft (processing continues)", async () => {
+  it("other DB errors fail closed instead of masquerading as a first event", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { admin } = makeAdmin([{ error: { code: "08006", message: "connection lost" } }]);
-    const res = await recordHitpayWebhookEvent(admin, {
-      paymentRequestId: "pr_soft",
-      eventType: "completed",
-      payload: {},
-    });
-    expect(res.duplicate).toBe(false);
-    warn.mockRestore();
+    try {
+      await expect(recordHitpayWebhookEvent(admin, {
+        paymentRequestId: "pr_unavailable",
+        eventType: "completed",
+        payload: {},
+      })).rejects.toThrow("HITPAY_DEDUPE_UNAVAILABLE");
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

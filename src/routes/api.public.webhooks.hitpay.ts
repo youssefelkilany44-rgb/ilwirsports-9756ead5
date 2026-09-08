@@ -447,6 +447,107 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               ? "failed"
               : "pending";
 
+        // A completed callback may only touch the payment ledger after the
+        // order lookup and provider evidence have both succeeded. A valid HMAC
+        // authenticates the sender; it does not prove this order was paid in
+        // the expected amount or currency.
+        if (newPaymentStatus === "succeeded") {
+          let orderForCheck: Record<string, unknown> | null = null;
+          let orderLookupError: { code?: string; message: string } | null = null;
+          try {
+            const lookup = await supabaseAdmin
+              .from("orders")
+              .select("total_cents, currency, status")
+              .eq("id", orderId)
+              .maybeSingle();
+            orderForCheck = lookup.data as Record<string, unknown> | null;
+            orderLookupError = lookup.error;
+          } catch (error) {
+            orderLookupError = {
+              message: error instanceof Error ? error.message : String(error),
+            };
+          }
+
+          if (orderLookupError || !orderForCheck) {
+            const reason = orderLookupError
+              ? `${orderLookupError.code ?? "error"}: ${orderLookupError.message}`
+              : `order ${orderId} was not found`;
+            await logAudit({
+              payment_id: providerRef,
+              action: orderLookupError ? "webhook_order_lookup_failed" : "webhook_order_missing",
+              reason,
+            });
+            await logEvent({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 500,
+              payload,
+              error: `order_lookup_failed: ${reason}`,
+            });
+            if (dedupeKey && eventType) {
+              await releaseHitpayWebhookEvent(supabaseAdmin as any, {
+                paymentRequestId: dedupeKey,
+                eventType,
+              });
+            }
+            return new Response("Order lookup failed", { status: 500 });
+          }
+
+          const verdict = verifyProviderAmount(payload, orderForCheck as any);
+          if (verdict.state !== "match") {
+            const mismatch = verdict.state === "mismatch";
+            await logAudit({
+              payment_id: providerRef,
+              action: mismatch ? "webhook_amount_mismatch" : "webhook_amount_unverified",
+              previous_status: "pending",
+              new_status: "pending",
+              reason: `order ${orderId}: ${verdict.detail}`,
+            });
+            await logEvent({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 200,
+              payload,
+              error: `${mismatch ? "amount_mismatch" : "amount_unverified"}: ${verdict.detail}`,
+            });
+            return new Response(
+              mismatch
+                ? "Amount or currency mismatch — order left pending for reconciliation"
+                : "Payment evidence incomplete — order left pending for reconciliation",
+              { status: 200 },
+            );
+          }
+
+          // A valid payment against a closed order is still a human
+          // reconciliation case, never an automatic fulfilment.
+          const closedStatus = String((orderForCheck as any).status ?? "");
+          if (CLOSED_ORDER_STATUSES.has(closedStatus)) {
+            await logAudit({
+              payment_id: providerRef,
+              action: "webhook_paid_after_order_closed",
+              previous_status: closedStatus,
+              new_status: closedStatus,
+              reason: `order ${orderId}: payment succeeded but the order is '${closedStatus}'. Money was taken; reinstate or refund.`,
+            });
+            await logEvent({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 200,
+              payload,
+              error: `paid_after_order_closed: status '${closedStatus}'`,
+            });
+            return new Response("Order already closed — payment recorded for reconciliation", {
+              status: 200,
+            });
+          }
+        }
+
         // Read prior status for audit
         const { data: priorPayment } = await supabaseAdmin
           .from("payments")
@@ -486,93 +587,6 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         }
 
         if (newPaymentStatus === "succeeded") {
-          // A verified signature proves the message came from the merchant
-          // account. It does not prove the SUM. Nothing here had ever compared
-          // the amount HitPay reported against orders.total_cents, so a payment
-          // request created against an older total, a partial capture, or a
-          // settlement in another currency would all have been fulfilled as if
-          // they were exact.
-          //
-          // Refuse on a real mismatch; proceed when the payload simply does not
-          // carry the field, because failing to fulfil a genuine payment over a
-          // missing field would be a worse bug than the one being closed.
-          const { data: orderForCheck } = await supabaseAdmin
-            .from("orders")
-            .select("total_cents, currency, status")
-            .eq("id", orderId)
-            .maybeSingle();
-
-          // A payment that lands on an order which is already closed. The
-          // 30-minute reservation expires, the cron sweeper abandons the order,
-          // and then the customer completes payment on a page they still had
-          // open — or HitPay redelivers after a support cancellation.
-          //
-          // Until now this fell through to the UPDATE, where the inventory
-          // trigger raised PAYMENT_REQUIRES_RECONCILIATION, the handler answered
-          // 500, and HitPay retried the same doomed delivery indefinitely. The
-          // money was protected but the customer was stranded and the failure
-          // repeated forever instead of being seen once.
-          //
-          // This is not automatable: the money exists and the order cannot be
-          // filled, so somebody has to decide between reinstating and refunding.
-          const closedStatus = String((orderForCheck as any)?.status ?? "");
-          if (CLOSED_ORDER_STATUSES.has(closedStatus)) {
-            await logAudit({
-              payment_id: providerRef,
-              action: "webhook_paid_after_order_closed",
-              previous_status: closedStatus,
-              new_status: closedStatus,
-              reason: `order ${orderId}: payment succeeded but the order is '${closedStatus}'. Money was taken; reinstate or refund.`,
-            });
-            await logEvent({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 200,
-              payload,
-              error: `paid_after_order_closed: status '${closedStatus}'`,
-            });
-            return new Response("Order already closed — payment recorded for reconciliation", {
-              status: 200,
-            });
-          }
-
-          if (orderForCheck) {
-            const verdict = verifyProviderAmount(payload, orderForCheck as any);
-            if (verdict.state === "mismatch") {
-              await logAudit({
-                payment_id: providerRef,
-                action: "webhook_amount_mismatch",
-                previous_status: "pending",
-                new_status: "pending",
-                reason: `order ${orderId}: ${verdict.detail}`,
-              });
-              await logEvent({
-                event_type: eventType,
-                order_id: orderId,
-                payment_id: providerRef,
-                signature_valid: true,
-                http_status: 200,
-                payload,
-                error: `amount_mismatch: ${verdict.detail}`,
-              });
-              // 200, not 5xx: redelivery would carry the same figures and the
-              // mismatch would repeat forever. The order stays pending and the
-              // audit row is what an operator reconciles against.
-              return new Response("Amount mismatch — order left pending for reconciliation", {
-                status: 200,
-              });
-            }
-            if (verdict.state === "absent") {
-              await logAudit({
-                payment_id: providerRef,
-                action: "webhook_amount_unverified",
-                reason: `order ${orderId}: ${verdict.detail}`,
-              });
-            }
-          }
-
           // NEVER let this write fail quietly. Until 2026-09-05 only `data` was
           // destructured, so a rejected UPDATE was indistinguishable from a
           // successful one and the handler still answered 200 - which tells HitPay
