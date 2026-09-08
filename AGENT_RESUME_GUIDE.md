@@ -1,3 +1,55 @@
+# LUNA RELEASE QA CHECKPOINT — 2026-09-08
+
+| | |
+|---|---|
+| WORKTREE | `/workspace/ilwirsports-9756ead5-luna-qa` |
+| BRANCH | `codex/luna-release-qa-0908` tracking `origin/codex/commerce-kernel-convergence` |
+| BASE / CURRENT ROOT | `6bd18509890c66b295bfd6e09859746ed25d3d4d` verified on remote feature branch |
+| DEPLOYED SHA | `bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e` (`branch: "__orphan__"`) — NOT this tree |
+| ROLE | Merged-tree release QA + defect executor under Astra |
+
+## Worker classification (recovered, not re-run)
+
+| Worker | SHA | Status |
+|---|---|---|
+| Money | `48ec6725a` + follow-up `21fc1d07e` | ACCEPT — already integrated on root |
+| Clubs | `e11e760c5` | ACCEPT — already integrated (`be8b05c29`) |
+| AdSense | `4e4320a88` (includes `94815406d`) | ACCEPT — already integrated; this wave fixed residual TS on readiness test |
+| UX Hypatia | `e8066f1d5` | REJECT / returned for revision — object not present in this environment |
+| Popper helper renames | luna-0908-membership | PENDING / UNAVAILABLE — no newer commit object recovered here |
+
+## DID this wave
+
+1. Recovered exact root at `6bd18509` in isolated worktree (not main).
+2. Repaired catalogue injection scanner: `src/server/import-draft.ts` is covered by a real injection contract with negative control instead of a blanket exemption.
+3. Fixed 4 TypeScript diagnostics in `src/test/wave1-adsense-readiness.test.ts` from integrated AdSense work.
+4. Ran targeted money + catalogue gates green.
+
+## EVIDENCE
+
+- UNIT: 102 passed across catalogue/money/import suites; later 28/28 on scanner + adsense readiness.
+- TYPECHECK: `NODE_OPTIONS=--max-old-space-size=8192 npm run typecheck` → 0 errors.
+- STATIC: `node scripts/verify-owner-apply-sql.mjs` → PASS, 513 migrations / 0 offences.
+- SQL harness: NOT RUN — `.qa/commerce-sql-runtime` / PGlite package absent in this environment.
+- BROWSER: NOT RUN this wave after prior interrupted local server session.
+- LIVE_DB / SANDBOX_PROVIDER / DEVICE / TestSprite billed run: NOT PROVEN.
+
+## NOT DONE
+
+- Popper helper-rename commit still unavailable here; do not invent SHA.
+- Hypatia UX probes still unavailable / previously rejected.
+- Browser journeys across store/compete/clubs at 320–desktop.
+- Full unit suite / production build / publish / production SQL apply.
+- Payment release blockers named by Astra (membership callback amount/RPC, provider-reference binding, general commerce audit schema mismatch) remain open.
+
+## NEXT EXACT ACTION
+
+1. Root review this branch diff.
+2. If accepted, push to `origin/codex/commerce-kernel-convergence` (no force).
+3. Then browser-walk guest store at 375px on a local server, or recover Popper/Hypatia tips if present on another machine.
+
+---
+
 # ASTRA ROOT RELEASE CHECKPOINT - 2026-09-08 09:15 MYT
 
 - Current owner packet: attachments/16583bec-07a8-4343-9657-7dfb66c75cd9/pasted-text.txt. Same root worktree and approved remote feature branch; no production SQL/publish performed.

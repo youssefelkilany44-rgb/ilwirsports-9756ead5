@@ -1,6 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
+// The audit script is ESM JS without adjacent .d.ts; pin the surface this test uses.
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-expect-error JS module has no declaration file; runtime contract is covered below.
 import { collectAudit, summarizeAudit } from "../../scripts/adsense-content-audit.mjs";
+
+type AuditSection = {
+  section: string;
+  sectionStatus: number;
+  sectionRobotsTag: string;
+  declared: number;
+  sampled: number;
+  sampledOk: number;
+  thin: number;
+  sparse: number;
+  pages: Array<{
+    url: string;
+    status: number;
+    chars: number;
+    title: string;
+    description: string;
+    robotsTag: string;
+    noindexHtml?: boolean;
+  }>;
+};
 
 const blogIndex = readFileSync("src/routes/blog.index.tsx", "utf8");
 
@@ -31,15 +54,16 @@ describe("Wave 1 AdSense readiness audit", () => {
     const result = await collectAudit({
       target: "https://fixture.test",
       perSection: 6,
-      fetchImpl: async (url) => pages.get(url) ?? response("missing fixture", 404),
+      fetchImpl: async (url: string) => pages.get(url) ?? response("missing fixture", 404),
       sleepImpl: async () => undefined,
     });
 
     expect(result.totalDeclared).toBe(2);
     expect(result.flags.emptySections).toEqual(["sitemap-articles"]);
-    expect(result.report.find((section) => section.section === "sitemap-articles")?.declared).toBe(
-      0,
-    );
+    expect(
+      (result.report as AuditSection[]).find((section) => section.section === "sitemap-articles")
+        ?.declared,
+    ).toBe(0);
     expect(result.sampledThin).toBe(1);
     expect(result.sampledOk).toBe(1);
     expect(result.flags.failedPages).toEqual(["https://fixture.test/broken"]);
@@ -201,7 +225,7 @@ describe("Wave 1 AdSense readiness audit", () => {
 
     const result = await collectAudit({
       target: "https://fixture.test",
-      fetchImpl: async (url) => pages.get(url) ?? response("missing fixture", 404),
+      fetchImpl: async (url: string) => pages.get(url) ?? response("missing fixture", 404),
       sleepImpl: async () => undefined,
     });
 
