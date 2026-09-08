@@ -48,7 +48,7 @@ import {
   History as HistoryIcon,
   RotateCcw,
 } from "lucide-react";
-import { SeoPreviewPanel } from "./seo-preview-panel";
+import { SeoPreviewPanel } from "./-seo-preview-panel";
 import type { SingleImportPreview } from "./import-sources-panel";
 import { inputCls } from "./constants";
 
