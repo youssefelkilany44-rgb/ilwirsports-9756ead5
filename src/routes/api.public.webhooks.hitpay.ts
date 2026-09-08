@@ -801,11 +801,12 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               amount_cents: (order as any)?.total_cents ?? null,
               currency: (order as any)?.currency ?? null,
               // Was hardcoded "live", so every sandbox payment landed in the money
-              // ledger as real revenue. ProductDetail.tsx:444 and
-              // useAddToCartFlow.ts:152 already map sandbox -> "preview"; follow
-              // that convention rather than inventing a third value.
-              // Still hardcoded "live": guest-checkout.functions.ts:315 and
-              // orders.functions.ts:861.
+              // ledger as real revenue. ProductDetail.tsx:444 follows the same
+              // sandbox -> "preview" convention rather than inventing a third value.
+              // (2026-09-08: neither checkout fn records store events any more, so
+              // no hardcoded site remains on the HitPay path. The two hardcoded
+              // mode:"live" sites in admin.functions.ts are manual DuitNow/admin
+              // approvals — human-verified real money with no sandbox equivalent.)
               mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
               event_id: orderId,
             });
