@@ -191,9 +191,21 @@ export function knockoutWinner(
   match: BracketMatch,
   result: MatchResult | undefined,
 ): string | null {
+  // A result from another match must never advance a team here. The server
+  // persistence boundary can receive retried or stale submissions, so the
+  // pure helper fails closed before selecting a winner.
+  if (result && result.match_id !== match.id) return null;
   // Bye: the present entrant advances without playing.
   if (match.bye) return match.home_id ?? match.away_id;
   if (!result || !match.home_id || !match.away_id) return null;
+  if (
+    !Number.isInteger(result.home_score) ||
+    !Number.isInteger(result.away_score) ||
+    result.home_score < 0 ||
+    result.away_score < 0
+  ) {
+    return null;
+  }
   if (result.home_score === result.away_score) return null;
   return result.home_score > result.away_score ? match.home_id : match.away_id;
 }
