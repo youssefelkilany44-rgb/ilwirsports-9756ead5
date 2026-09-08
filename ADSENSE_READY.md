@@ -91,3 +91,19 @@ identifies the intended deployed build, confirm the sitemap index and every incl
 child have accurate URL counts, then review any remaining thin pages from current
 runtime evidence. A green local test or a successful HTTP status alone is not an
 AdSense approval signal.
+
+## Re-measurement — 2026-09-08 (Worker E, wave-2 release branch)
+
+Read-only: `node scripts/adsense-content-audit.mjs --per-section 6 --json` against
+the live site. Result identical in shape to the table above: 350 declared, 37
+sampled (all HTTP 200), 12 thin, 9 sparse, `~93` estimated thin, duplicate title /
+description groups `0`, `sitemap-articles` still advertised with zero URLs,
+exit `1`. Branch fixes remain undeployed; verdict unchanged: **NO**.
+
+Branch change since last measurement (unpublished): `src/routes/sitemap[.]xml.ts`
+now advertises `/sitemap-articles.xml` only when the published-articles count is
+`>= 1` (fail-closed on DB error, no fabricated content). After publication the
+live index should stop advertising the empty child and this blocking finding
+should clear on the index axis; re-run this audit to confirm. Locked by
+`src/test/adsense-lane-d-gates.test.ts` ("sitemap-articles.xml is advertised
+only when a published article exists").
