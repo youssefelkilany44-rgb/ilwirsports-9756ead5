@@ -15,6 +15,51 @@ export const BROADCAST_QUIET_END = "08:00";
 export const BROADCAST_AUDIENCE_CAP = 500;
 
 /**
+ * Per-recipient frequency cap — max session-broadcast pushes one user
+ * receives in a rolling 24h window. A Plus host creating several sessions
+ * in one day must not buzz the same city resident for every one of them;
+ * the city ladder is proximity marketing, and at volume it trains people
+ * to mute ILWIR (a deliverability risk, not just an annoyance).
+ */
+export const BROADCAST_RECIPIENT_DAY_CAP = 3;
+
+export type RecentBroadcastHit = {
+  userId: string;
+  /** When the earlier broadcast row was written. Unparseable values are ignored (fail open). */
+  sentAt: Date | string | number;
+};
+
+/**
+ * Per-recipient frequency cap over an already deduped + host-excluded
+ * candidate list (pure). Counts each candidate's earlier broadcast hits
+ * inside the rolling 24h window ending at `now`; candidates at or over
+ * `cap` are held back. Order-preserving — the audience cap slices the
+ * allowed list first, so frequency, not position, decides who is held.
+ */
+export function applyBroadcastFrequencyCap(
+  candidateIds: string[],
+  recentHits: RecentBroadcastHit[],
+  now: Date = new Date(),
+  cap: number = BROADCAST_RECIPIENT_DAY_CAP,
+): { allowed: string[]; capped: string[] } {
+  if (cap <= 0) return { allowed: [], capped: [...candidateIds] };
+  const windowStart = now.getTime() - 24 * 60 * 60_000;
+  const hitsByUser = new Map<string, number>();
+  for (const hit of recentHits) {
+    const t = hit.sentAt instanceof Date ? hit.sentAt.getTime() : new Date(hit.sentAt).getTime();
+    if (!Number.isFinite(t) || t < windowStart || t > now.getTime()) continue;
+    hitsByUser.set(hit.userId, (hitsByUser.get(hit.userId) ?? 0) + 1);
+  }
+  const allowed: string[] = [];
+  const capped: string[] = [];
+  for (const id of candidateIds) {
+    if ((hitsByUser.get(id) ?? 0) >= cap) capped.push(id);
+    else allowed.push(id);
+  }
+  return { allowed, capped };
+}
+
+/**
  * Tier gate for the instant city auto-broadcast perk. Plus/Pro/Elite hosts —
  * and platform admins — broadcast; free hosts fall back to standard listing +
  * manual ShareSheet.

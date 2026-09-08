@@ -149,6 +149,11 @@ vi.mock("@/integrations/supabase/client.server", () => {
           status: pgState.orderStatus,
           currency: "MYR",
           amount: 5000,
+          // Production shape: orders.total_cents is NOT NULL (see migrations
+          // 20260510100008 / 20260514061054). The handler verifies the provider
+          // amount against total_cents; a row without it is refused into
+          // reconciliation, so the mock must carry it like every real order.
+          total_cents: 5000,
           payment_intent_id: "pi_sandbox_789",
         },
         error: null,
@@ -160,6 +165,8 @@ vi.mock("@/integrations/supabase/client.server", () => {
           status: pgState.orderStatus,
           currency: "MYR",
           amount: 5000,
+          // Production shape (see above): every real order carries total_cents.
+          total_cents: 5000,
           payment_intent_id: "pi_sandbox_789",
         },
         error: null,

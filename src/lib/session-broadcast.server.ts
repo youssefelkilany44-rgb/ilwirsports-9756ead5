@@ -5,8 +5,9 @@
  * is bounded on every axis:
  *   - tier-gated (canBroadcastSession) — free hosts never broadcast;
  *   - KL quiet-hours guarded (22:00–08:00) — no unsolicited night pings;
- *   - zero-drop audience ladder: city+sport → city → all athletes (no
- *     `is_verified` gate); per-user `nearby` opt-out still honoured;
+ *   - zero-drop audience ladder scoped to the host's city (fails closed —
+ *     no city match means no broadcast, never a false "near you");
+ *   - per-recipient frequency cap (BROADCAST_RECIPIENT_DAY_CAP per 24h);
  *   - excludes the host, hard-capped at BROADCAST_AUDIENCE_CAP;
  *   - routed through the `nearby` category, so opted-out users are skipped
  *     inside notifyUsers;
@@ -20,6 +21,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { notifyUsers } from "@/lib/notify.server";
 import {
   BROADCAST_AUDIENCE_CAP,
+  BROADCAST_RECIPIENT_DAY_CAP,
+  applyBroadcastFrequencyCap,
   broadcastDecision,
   buildBroadcastMessage,
   filterBroadcastAudience,
@@ -47,6 +50,7 @@ export type BroadcastReason =
   | "tier"
   | "quiet_hours"
   | "no_audience"
+  | "frequency_capped"
   | "error";
 
 /** Which fallback tier served the broadcast (set on `ok` outcomes). */
@@ -58,6 +62,8 @@ export type BroadcastOutcome = BroadcastTierMeta & {
   broadcast: boolean;
   reason: BroadcastReason;
   recipients: number;
+  /** Candidates held back by the per-recipient 24h frequency cap. */
+  capped?: number;
 };
 
 export async function broadcastNewSession(input: BroadcastInput): Promise<BroadcastOutcome> {
@@ -111,6 +117,40 @@ export async function broadcastNewSession(input: BroadcastInput): Promise<Broadc
     const recipients = filterBroadcastAudience(candidates, input.hostId);
     if (recipients.length === 0) return { broadcast: false, reason: "no_audience", recipients: 0, tier };
 
+    // Per-recipient frequency cap — a host creating several sessions in one
+    // day must not buzz the same resident for every one. Read from the same
+    // notification_history rows this dispatch writes, keyed by the
+    // `session_broadcast:<sessionId>` dedupe convention. Fail OPEN on a read
+    // error: the cap is abuse protection, and a broken cap must never
+    // silently kill a legitimate broadcast (it logs instead).
+    let eligible = recipients;
+    let capped = 0;
+    try {
+      const since = new Date(now.getTime() - 24 * 60 * 60_000).toISOString();
+      const { data: recent, error: recentErr } = await supabaseAdmin
+        .from("notification_history")
+        .select("user_id, created_at")
+        .in("user_id", recipients)
+        .like("dedupe_key", "session_broadcast:%")
+        .gte("created_at", since);
+      if (recentErr) throw new Error(recentErr.message);
+      const gated = applyBroadcastFrequencyCap(
+        recipients,
+        ((recent ?? []) as Array<{ user_id: string; created_at: string }>).map((r) => ({
+          userId: r.user_id,
+          sentAt: r.created_at,
+        })),
+        now,
+        BROADCAST_RECIPIENT_DAY_CAP,
+      );
+      eligible = gated.allowed;
+      capped = gated.capped.length;
+    } catch (e) {
+      console.warn("[broadcastNewSession] frequency-cap check failed, proceeding", (e as Error).message);
+    }
+    if (eligible.length === 0)
+      return { broadcast: false, reason: "frequency_capped", recipients: 0, tier, capped };
+
     const { title, body } = buildBroadcastMessage({
       title: input.title,
       city,
@@ -118,7 +158,7 @@ export async function broadcastNewSession(input: BroadcastInput): Promise<Broadc
     });
 
     await notifyUsers({
-      userIds: recipients,
+      userIds: eligible,
       category: "nearby",
       title,
       body,
@@ -131,8 +171,9 @@ export async function broadcastNewSession(input: BroadcastInput): Promise<Broadc
     return {
       broadcast: true,
       reason: "ok",
-      recipients: recipients.length,
+      recipients: eligible.length,
       tier,
+      capped,
     };
   } catch (e) {
     console.warn("[broadcastNewSession] non-critical failure", (e as Error).message);

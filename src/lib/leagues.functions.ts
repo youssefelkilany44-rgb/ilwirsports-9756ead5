@@ -295,6 +295,20 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     if (sErr || !season) throw new Error("Season not found");
     if (season.status !== "open") throw new Error("Registration closed");
 
+    // Capacity BEFORE pricing or rows: reserve-then-pay starts with a slot.
+    // The race backstop is… nothing on this table (no partial unique index
+    // caps team count), so this check is the gate and the organizer console
+    // is the overflow review. Over-registration past max_teams is refused
+    // here rather than silently accepted.
+    const maxTeams = Number((season as any).max_teams ?? 8);
+    if (maxTeams > 0) {
+      const { count: teamCount } = await supabase
+        .from("league_teams")
+        .select("id", { count: "exact", head: true })
+        .eq("season_id", data.season_id);
+      if ((teamCount ?? 0) >= maxTeams) throw new Error("season_full");
+    }
+
     // Enforce FR-050 per-sport roster limits server-side (T130 / T208)
     let sportSlug = (season.leagues as any)?.sport ?? data.sport_slug ?? null;
     if (!sportSlug && season.league_id) {
@@ -397,7 +411,15 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
       })
       .select("id, status, featured")
       .single();
-    if (tErr || !team) throw new Error(tErr?.message ?? "Registration failed");
+    if (tErr || !team) {
+      // UNIQUE(season_id, captain_user_id): one captain, one team per season.
+      // The pre-check above cannot win a race, so the constraint is the
+      // backstop — map its raw violation to the sentence the captain needs.
+      if (/duplicate key/i.test(tErr?.message ?? "")) {
+        throw new Error("already_registered: you already entered a team in this season");
+      }
+      throw new Error(tErr?.message ?? "Registration failed");
+    }
     return {
       team_id: team.id,
       status: team.status,
@@ -552,9 +574,14 @@ export const generateFixtures = createServerFn({ method: "POST" })
 
     const { data: teams } = await supabase
       .from("league_teams")
-      .select("id")
+      .select("id, created_at")
       .eq("season_id", data.season_id)
-      .eq("status", "confirmed");
+      .eq("status", "confirmed")
+      // Circle-method fixtures are pure functions of input ORDER: an unordered
+      // select shuffles home/away on every regenerate. Registration order is
+      // the honest draw order (id breaks created_at ties deterministically).
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true });
     const ids = (teams ?? []).map((t: any) => t.id);
     if (ids.length < 2) throw new Error("Need at least 2 confirmed teams");
 

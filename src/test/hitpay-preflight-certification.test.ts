@@ -25,6 +25,18 @@ const IDEMPOTENCY = "src/lib/hitpay-idempotency.server.ts";
 const PRICING = "src/lib/store-pricing.ts";
 const TRIGGER = "20260818160000_amount_freeship_promo.sql";
 const STOCK_FN = "20260823160000_reserve_order_stock_guest_fix.sql";
+const ORDER_KERNEL = "src/lib/commerce-order.server.ts";
+const QUOTE_KERNEL = "src/lib/commerce-quote.server.ts";
+const QUOTE_SQL = "20260906110000_commerce_quote_snapshot.sql";
+
+/** Source with comments removed, for assertions about what the code does. */
+function withoutComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("//"))
+    .join("\n");
+}
 
 describe("CERT-1 · webhook HMAC security", () => {
   const wh = src(WEBHOOK);
@@ -34,7 +46,11 @@ describe("CERT-1 · webhook HMAC security", () => {
     expect(wh).toContain("timingSafeEqual");
     // The verify call must precede the idempotency gate CALL (import at top
     // of file also matches the name, so anchor on the awaited call site).
-    const verifyIdx = wh.indexOf("const valid = verifyHmac(payload, salt)");
+    // The handler tries each configured salt in turn (mode's first), so the
+    // single-salt call site this used to anchor on is now inside a loop. The
+    // invariant is unchanged and still checked: verification resolves BEFORE
+    // the dedupe gate and before any write.
+    const verifyIdx = wh.indexOf("const bodyOk = verifyHmac(payload, candidate.value)");
     const dedupeIdx = wh.indexOf("await recordHitpayWebhookEvent");
     expect(verifyIdx).toBeGreaterThan(-1);
     expect(verifyIdx).toBeLessThan(dedupeIdx);
@@ -57,8 +73,12 @@ describe("CERT-1 · webhook HMAC security", () => {
     expect(invalidBlock).not.toContain('"orders"');
   });
 
-  it("missing HITPAY_SALT → fail-closed 500, never process unsigned traffic", () => {
-    expect(wh).toMatch(/if \(!salt\)[\s\S]{0,200}status: 500/);
+  it("no configured salt → fail-closed 500, never process unsigned traffic", () => {
+    expect(wh).toMatch(/if \(salts\.length === 0\)[\s\S]{0,400}status: 500/);
+    // ...and the handler no longer reads one specific variable, which is what
+    // made a sandbox->live cutover break fulfilment silently. Statements only:
+    // the handler's comment names that variable while explaining the bug.
+    expect(withoutComments(wh)).not.toContain("process.env.HITPAY_SALT");
   });
 });
 
@@ -104,7 +124,15 @@ describe("CERT-2 · idempotent payment webhooks", () => {
 
   it("guest checkout is fail-closed: order creation requires server-side reserve", () => {
     const guest = src("src/lib/guest-checkout.functions.ts");
-    expect(guest).toContain("reserve_order_stock");
+    const member = src("src/lib/orders.functions.ts");
+    const writer = src(ORDER_KERNEL);
+    const quote = src(QUOTE_KERNEL);
+    const quoteSql = sqlFile(QUOTE_SQL);
+    expect(guest).toContain("createQuotedOrder");
+    expect(member).toContain("createQuotedOrder");
+    expect(writer).toContain("persistCommerceQuote");
+    expect(quote).toContain('client.rpc("finalize_commerce_quote"');
+    expect(quoteSql).toContain("reserve_commerce_quote_stock");
   });
 });
 

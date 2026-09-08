@@ -7,10 +7,11 @@
  *  - sitemap.xml includes /blog and every blog post slug
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { Route as BlogRoute } from "@/routes/blog.index";
 import { buildSeoArticleHead } from "@/lib/seo-article-meta";
+import { STATIC_BLOG_ENTRIES } from "@/lib/sitemap-shared";
 import { APP_ORIGIN } from "@/lib/routes";
 
 function head(route: any) {
@@ -18,10 +19,25 @@ function head(route: any) {
 }
 
 const blogHead = head(BlogRoute);
-const sitemapSrc = readFileSync(resolve(__dirname, "../routes/sitemap[.]xml.ts"), "utf-8");
+const blogIndexSrc = readFileSync(resolve(__dirname, "../routes/blog.index.tsx"), "utf-8");
 
-// STALE: asserts pre-refactor behavior — rewrite to the new contract.
-describe.skip("/blog index head", () => {
+/** Slugs rendered by the blog index, read from source so the test cannot drift. */
+function indexSlugs(): string[] {
+  return [...blogIndexSrc.matchAll(/slug:\s*"([^"]+)"/g)].map((m) => m[1]);
+}
+
+/** Slugs advertised to crawlers, excluding the /blog hub itself. */
+function sitemapSlugs(): string[] {
+  return STATIC_BLOG_ENTRIES.filter((e) => e.path !== "/blog").map((e) =>
+    e.path.replace("/blog/", ""),
+  );
+}
+
+// Revived 2026-09-08 (Worker E, wave-2 release): all three suites were
+// describe.skip with a STALE note. Suites 1-2 assert the live head contract
+// and pass against the current code unmodified; suite 3's hardcoded 8-slug
+// list had rotted (16 posts now) and is replaced by mechanical parity.
+describe("/blog index head", () => {
   it("has canonical pointing at /blog", () => {
     const canonical = blogHead.links.find((l: any) => l.rel === "canonical");
     expect(canonical?.href).toBe(`${APP_ORIGIN}/blog`);
@@ -44,7 +60,7 @@ describe.skip("/blog index head", () => {
   });
 });
 
-describe.skip("buildSeoArticleHead", () => {
+describe("buildSeoArticleHead", () => {
   const out = buildSeoArticleHead({
     path: "/blog/example",
     title: "Example Post",
@@ -76,23 +92,35 @@ describe.skip("buildSeoArticleHead", () => {
   });
 });
 
-describe.skip("sitemap.xml coverage", () => {
-  const blogSlugs = [
-    "best-futsal-courts-kuala-lumpur",
-    "padel-malaysia-2026-guide",
-    "how-to-host-your-first-sports-session",
-    "badminton-petaling-jaya-courts",
-    "padel-subang-where-to-play",
-    "sports-community-malaysia",
-    "women-sports-malaysia",
-    "sports-near-me-malaysia",
-  ];
-
+describe("sitemap.xml <-> blog index parity", () => {
   it("includes /blog index", () => {
-    expect(sitemapSrc).toContain('path: "/blog"');
+    expect(STATIC_BLOG_ENTRIES.map((e) => e.path)).toContain("/blog");
   });
 
-  it.each(blogSlugs)("includes /blog/%s", (slug) => {
-    expect(sitemapSrc).toContain(`/blog/${slug}`);
+  it("every index slug is advertised in the sitemap (no orphan content)", () => {
+    const advertised = new Set(sitemapSlugs());
+    for (const slug of indexSlugs()) {
+      expect(advertised.has(slug)).toBe(true);
+    }
+  });
+
+  it("every advertised post slug is listed in the index (no orphan sitemap URL)", () => {
+    const listed = new Set(indexSlugs());
+    for (const slug of sitemapSlugs()) {
+      expect(listed.has(slug)).toBe(true);
+    }
+  });
+
+  it("every advertised post slug keeps its dedicated route file", () => {
+    for (const slug of sitemapSlugs()) {
+      expect(existsSync(resolve(process.cwd(), `src/routes/blog.${slug}.tsx`))).toBe(true);
+    }
+  });
+
+  it("ItemList numberOfItems equals the rendered post count", () => {
+    const ld = JSON.parse(blogHead.scripts[0].children);
+    const itemList = ld["@graph"].find((g: any) => g["@type"] === "ItemList");
+    expect(itemList.numberOfItems).toBe(indexSlugs().length);
+    expect(itemList.itemListElement).toHaveLength(indexSlugs().length);
   });
 });

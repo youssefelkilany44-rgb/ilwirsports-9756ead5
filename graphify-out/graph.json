@@ -1,0 +1,577 @@
+{
+ "nodes": [
+  {
+   "id": "src/lib/commerce-quote.ts",
+   "group": "kernel",
+   "label": "commerce-quote.ts",
+   "size": 6
+  },
+  {
+   "id": "src/lib/commerce-quote.server.ts",
+   "group": "kernel",
+   "label": "commerce-quote.server.ts",
+   "size": 4
+  },
+  {
+   "id": "src/lib/commerce-quote.functions.ts",
+   "group": "kernel",
+   "label": "commerce-quote.functions.ts",
+   "size": 1
+  },
+  {
+   "id": "src/lib/commerce-order.server.ts",
+   "group": "kernel",
+   "label": "commerce-order.server.ts",
+   "size": 2
+  },
+  {
+   "id": "src/lib/commerce-payment.server.ts",
+   "group": "kernel",
+   "label": "commerce-payment.server.ts",
+   "size": 2
+  },
+  {
+   "id": "src/lib/commerce-events.ts",
+   "group": "kernel",
+   "label": "commerce-events.ts",
+   "size": 2
+  },
+  {
+   "id": "src/lib/store.functions.ts",
+   "group": "store_lib",
+   "label": "store.functions.ts",
+   "size": 8
+  },
+  {
+   "id": "src/lib/store-pricing.ts",
+   "group": "store_lib",
+   "label": "store-pricing.ts",
+   "size": 6
+  },
+  {
+   "id": "src/lib/store-public.functions.ts",
+   "group": "store_lib",
+   "label": "store-public.functions.ts",
+   "size": 3
+  },
+  {
+   "id": "src/lib/store-public-client.server.ts",
+   "group": "store_lib",
+   "label": "store-public-client.server.ts",
+   "size": 1
+  },
+  {
+   "id": "src/lib/cart.functions.ts",
+   "group": "store_lib",
+   "label": "cart.functions.ts",
+   "size": 4
+  },
+  {
+   "id": "src/lib/orders.functions.ts",
+   "group": "store_lib",
+   "label": "orders.functions.ts",
+   "size": 9
+  },
+  {
+   "id": "src/lib/guest-checkout.functions.ts",
+   "group": "store_lib",
+   "label": "guest-checkout.functions.ts",
+   "size": 4
+  },
+  {
+   "id": "src/lib/store-shipping.ts",
+   "group": "store_lib",
+   "label": "store-shipping.ts",
+   "size": 1
+  },
+  {
+   "id": "src/lib/store-offers.ts",
+   "group": "store_lib",
+   "label": "store-offers.ts",
+   "size": 3
+  },
+  {
+   "id": "src/lib/store-preview.functions.ts",
+   "group": "store_lib",
+   "label": "store-preview.functions.ts",
+   "size": 8
+  },
+  {
+   "id": "src/lib/admin.functions.ts",
+   "group": "store_lib",
+   "label": "admin.functions.ts",
+   "size": 68
+  },
+  {
+   "id": "src/lib/membership-perks.ts",
+   "group": "store_lib",
+   "label": "membership-perks.ts",
+   "size": 4
+  },
+  {
+   "id": "src/lib/membership.functions.ts",
+   "group": "store_lib",
+   "label": "membership.functions.ts",
+   "size": 2
+  },
+  {
+   "id": "src/components/store/ActiveOrderNudge.tsx",
+   "group": "store_ui",
+   "label": "ActiveOrderNudge.tsx",
+   "size": 1
+  },
+  {
+   "id": "src/components/store/BoostBanner.tsx",
+   "group": "store_ui",
+   "label": "BoostBanner.tsx",
+   "size": 1
+  },
+  {
+   "id": "src/components/store/BoostDetailsCard.tsx",
+   "group": "store_ui",
+   "label": "BoostDetailsCard.tsx",
+   "size": 1
+  },
+  {
+   "id": "src/components/store/Cart.tsx",
+   "group": "store_ui",
+   "label": "Cart.tsx",
+   "size": 14
+  },
+  {
+   "id": "src/components/store/CartBoundaryFallback.tsx",
+   "group": "store_ui",
+   "label": "CartBoundaryFallback.tsx",
+   "size": 1
+  },
+  {
+   "id": "src/components/store/Checkout.tsx",
+   "group": "store_ui",
+   "label": "Checkout.tsx",
+   "size": 29
+  },
+  {
+   "id": "src/components/store/CommerceQuoteSummary.tsx",
+   "group": "store_ui",
+   "label": "CommerceQuoteSummary.tsx",
+   "size": 1
+  },
+  {
+   "id": "src/components/store/DevPdpTools.tsx",
+   "group": "store_ui",
+   "label": "DevPdpTools.tsx",
+   "size": 3
+  },
+  {
+   "id": "src/components/store/PowerUpRail.tsx",
+   "group": "store_ui",
+   "label": "PowerUpRail.tsx",
+   "size": 4
+  },
+  {
+   "id": "src/components/store/ProductDetail.tsx",
+   "group": "store_ui",
+   "label": "ProductDetail.tsx",
+   "size": 49
+  },
+  {
+   "id": "src/components/store/ProductSpinViewer.tsx",
+   "group": "store_ui",
+   "label": "ProductSpinViewer.tsx",
+   "size": 1
+  },
+  {
+   "id": "src/components/store/ProductUnavailable.tsx",
+   "group": "store_ui",
+   "label": "ProductUnavailable.tsx",
+   "size": 1
+  },
+  {
+   "id": "src/components/store/ProductVideo.tsx",
+   "group": "store_ui",
+   "label": "ProductVideo.tsx",
+   "size": 4
+  },
+  {
+   "id": "src/components/store/PromoBanner.tsx",
+   "group": "store_ui",
+   "label": "PromoBanner.tsx",
+   "size": 2
+  },
+  {
+   "id": "src/components/store/QuickAddSheet.tsx",
+   "group": "store_ui",
+   "label": "QuickAddSheet.tsx",
+   "size": 5
+  },
+  {
+   "id": "src/components/store/RewardLadder.tsx",
+   "group": "store_ui",
+   "label": "RewardLadder.tsx",
+   "size": 3
+  },
+  {
+   "id": "src/components/store/SizeGuideDialog.tsx",
+   "group": "store_ui",
+   "label": "SizeGuideDialog.tsx",
+   "size": 4
+  },
+  {
+   "id": "src/components/store/Storefront.tsx",
+   "group": "store_ui",
+   "label": "Storefront.tsx",
+   "size": 22
+  },
+  {
+   "id": "src/components/store/StoreTeaser.tsx",
+   "group": "store_ui",
+   "label": "StoreTeaser.tsx",
+   "size": 1
+  },
+  {
+   "id": "src/components/store/types.ts",
+   "group": "store_ui",
+   "label": "types.ts",
+   "size": 1
+  },
+  {
+   "id": "src/components/store/useAddToCartFlow.ts",
+   "group": "store_ui",
+   "label": "useAddToCartFlow.ts",
+   "size": 2
+  },
+  {
+   "id": "src/components/store/useStorefrontData.ts",
+   "group": "store_ui",
+   "label": "useStorefrontData.ts",
+   "size": 3
+  },
+  {
+   "id": "src/components/store/WishlistButton.tsx",
+   "group": "store_ui",
+   "label": "WishlistButton.tsx",
+   "size": 3
+  },
+  {
+   "id": "src/routes/_tabs.store.tsx",
+   "group": "routes",
+   "label": "_tabs.store.tsx",
+   "size": 2
+  },
+  {
+   "id": "src/routes/cart.tsx",
+   "group": "routes",
+   "label": "cart.tsx",
+   "size": 1
+  },
+  {
+   "id": "src/routes/checkout.tsx",
+   "group": "routes",
+   "label": "checkout.tsx",
+   "size": 1
+  },
+  {
+   "id": "src/routes/checkout.guest.tsx",
+   "group": "routes",
+   "label": "checkout.guest.tsx",
+   "size": 8
+  },
+  {
+   "id": "src/routes/checkout.success.tsx",
+   "group": "routes",
+   "label": "checkout.success.tsx",
+   "size": 5
+  },
+  {
+   "id": "src/routes/orders.tsx",
+   "group": "routes",
+   "label": "orders.tsx",
+   "size": 5
+  },
+  {
+   "id": "src/routes/pro-insights.tsx",
+   "group": "routes",
+   "label": "pro-insights.tsx",
+   "size": 3
+  },
+  {
+   "id": "src/routes/leaderboards.tsx",
+   "group": "routes",
+   "label": "leaderboards.tsx",
+   "size": 13
+  },
+  {
+   "id": "src/routes/venues.$slug.tsx",
+   "group": "routes",
+   "label": "venues.$slug.tsx",
+   "size": 5
+  },
+  {
+   "id": "src/routes/_tabs.product.$slug.reviews.tsx",
+   "group": "routes",
+   "label": "_tabs.product.$slug.reviews.tsx",
+   "size": 5
+  },
+  {
+   "id": "src/routes/api.public.store-feed.google[.]xml.ts",
+   "group": "routes",
+   "label": "api.public.store-feed.google[.]xml.ts",
+   "size": 1
+  },
+  {
+   "id": "src/routes/sitemap-products[.]xml.ts",
+   "group": "routes",
+   "label": "sitemap-products[.]xml.ts",
+   "size": 1
+  },
+  {
+   "id": "src/routes/sitemap[.]xml.ts",
+   "group": "routes",
+   "label": "sitemap[.]xml.ts",
+   "size": 1
+  },
+  {
+   "id": "supabase/migrations/20260906110000_commerce_quote_snapshot.sql",
+   "group": "migration",
+   "label": "20260906110000_commerce_quote_snapshot.sql",
+   "size": 6
+  },
+  {
+   "id": "supabase/migrations/20260906111000_store_payment_attempts.sql",
+   "group": "migration",
+   "label": "20260906111000_store_payment_attempts.sql",
+   "size": 3
+  },
+  {
+   "id": "supabase/migrations/20260906112000_commerce_inventory_scope.sql",
+   "group": "migration",
+   "label": "20260906112000_commerce_inventory_scope.sql",
+   "size": 4
+  },
+  {
+   "id": "supabase/migrations/20260907040000_products_public_read_anon.sql",
+   "group": "migration",
+   "label": "20260907040000_products_public_read_anon.sql",
+   "size": 1
+  },
+  {
+   "id": "supabase/migrations/20260815072840_2c0a12df-bae6-4b5f-b22c-d4be4acadd62.sql",
+   "group": "migration",
+   "label": "20260815072840_2c0a12df-bae6-4b5f-b22c-d4be4acadd62.sql",
+   "size": 1
+  },
+  {
+   "id": "supabase/migrations/20260822010000_dynamic_catalog_visible.sql",
+   "group": "migration",
+   "label": "20260822010000_dynamic_catalog_visible.sql",
+   "size": 1
+  },
+  {
+   "id": "supabase/migrations/20260706180512_ffcdc70f-d0e3-46b7-80e4-4c58c65bea48.sql",
+   "group": "migration",
+   "label": "20260706180512_ffcdc70f-d0e3-46b7-80e4-4c58c65bea48.sql",
+   "size": 1
+  },
+  {
+   "id": "src/test/commerce-quote.test.ts",
+   "group": "test",
+   "label": "commerce-quote.test.ts",
+   "size": 3
+  },
+  {
+   "id": "src/test/commerce-payment.test.ts",
+   "group": "test",
+   "label": "commerce-payment.test.ts",
+   "size": 3
+  },
+  {
+   "id": "src/test/store-public-products-anon.test.ts",
+   "group": "test",
+   "label": "store-public-products-anon.test.ts",
+   "size": 1
+  },
+  {
+   "id": "src/test/store-e2e-comprehensive.test.ts",
+   "group": "test",
+   "label": "store-e2e-comprehensive.test.ts",
+   "size": 6
+  },
+  {
+   "id": "src/test/guest-checkout-promo.test.ts",
+   "group": "test",
+   "label": "guest-checkout-promo.test.ts",
+   "size": 2
+  },
+  {
+   "id": "src/test/store-money-path-never-silent.test.ts",
+   "group": "test",
+   "label": "store-money-path-never-silent.test.ts",
+   "size": 5
+  },
+  {
+   "id": "src/test/hitpay-spec011-rail-verification.test.ts",
+   "group": "test",
+   "label": "hitpay-spec011-rail-verification.test.ts",
+   "size": 4
+  },
+  {
+   "id": "src/test/membership-tier-resolution-fail-closed.test.ts",
+   "group": "test",
+   "label": "membership-tier-resolution-fail-closed.test.ts",
+   "size": 4
+  },
+  {
+   "id": "e2e/overnight-store-probe.spec.ts",
+   "group": "probe",
+   "label": "overnight-store-probe.spec.ts",
+   "size": 1
+  },
+  {
+   "id": "e2e/overnight-store-probe2.spec.ts",
+   "group": "probe",
+   "label": "overnight-store-probe2.spec.ts",
+   "size": 1
+  },
+  {
+   "id": "e2e/overnight-store-probe3.spec.ts",
+   "group": "probe",
+   "label": "overnight-store-probe3.spec.ts",
+   "size": 1
+  },
+  {
+   "id": "HANDOFF.md",
+   "group": "handoff",
+   "label": "HANDOFF.md",
+   "size": 45
+  },
+  {
+   "id": "specs/006-store-commerce-operations/HANDOFF.md",
+   "group": "handoff",
+   "label": "HANDOFF.md",
+   "size": 4
+  },
+  {
+   "id": "specs/006-store-commerce-operations/commerce-migration-review.md",
+   "group": "handoff",
+   "label": "commerce-migration-review.md",
+   "size": 2
+  }
+ ],
+ "edges": [
+  {
+   "from": "src/test/store-money-path-never-silent.test.ts",
+   "to": "supabase/migrations/20260906111000_store_payment_attempts.sql",
+   "kind": "references"
+  },
+  {
+   "from": "HANDOFF.md",
+   "to": "src/lib/store-shipping.ts",
+   "kind": "documents"
+  },
+  {
+   "from": "HANDOFF.md",
+   "to": "src/lib/admin.functions.ts",
+   "kind": "documents"
+  },
+  {
+   "from": "specs/006-store-commerce-operations/HANDOFF.md",
+   "to": "src/lib/admin.functions.ts",
+   "kind": "documents"
+  },
+  {
+   "from": "specs/006-store-commerce-operations/HANDOFF.md",
+   "to": "src/lib/store-pricing.ts",
+   "kind": "documents"
+  },
+  {
+   "from": "specs/006-store-commerce-operations/commerce-migration-review.md",
+   "to": "supabase/migrations/20260906110000_commerce_quote_snapshot.sql",
+   "kind": "documents"
+  },
+  {
+   "from": "specs/006-store-commerce-operations/commerce-migration-review.md",
+   "to": "supabase/migrations/20260906111000_store_payment_attempts.sql",
+   "kind": "documents"
+  },
+  {
+   "from": "specs/006-store-commerce-operations/commerce-migration-review.md",
+   "to": "supabase/migrations/20260906112000_commerce_inventory_scope.sql",
+   "kind": "documents"
+  },
+  {
+   "from": "src/lib/store.functions.ts",
+   "to": "supabase/migrations/20260907040000_products_public_read_anon.sql",
+   "kind": "gated-by"
+  },
+  {
+   "from": "supabase/migrations/20260815072840_2c0a12df-bae6-4b5f-b22c-d4be4acadd62.sql",
+   "to": "supabase/migrations/20260907040000_products_public_read_anon.sql",
+   "kind": "superseded-by"
+  },
+  {
+   "from": "src/lib/commerce-quote.ts",
+   "to": "src/lib/commerce-quote.server.ts",
+   "kind": "implemented-by"
+  },
+  {
+   "from": "src/lib/commerce-quote.server.ts",
+   "to": "src/lib/commerce-order.server.ts",
+   "kind": "feeds"
+  },
+  {
+   "from": "src/lib/commerce-order.server.ts",
+   "to": "src/lib/commerce-payment.server.ts",
+   "kind": "feeds"
+  },
+  {
+   "from": "src/test/commerce-quote.test.ts",
+   "to": "src/lib/commerce-quote.ts",
+   "kind": "locks"
+  },
+  {
+   "from": "src/test/store-public-products-anon.test.ts",
+   "to": "supabase/migrations/20260907040000_products_public_read_anon.sql",
+   "kind": "locks"
+  },
+  {
+   "from": "e2e/overnight-store-probe.spec.ts",
+   "to": "src/routes/_tabs.store.tsx",
+   "kind": "covers"
+  },
+  {
+   "from": "e2e/overnight-store-probe2.spec.ts",
+   "to": "src/routes/_tabs.store.tsx",
+   "kind": "covers"
+  },
+  {
+   "from": "src/components/store/Checkout.tsx",
+   "to": "src/lib/commerce-quote.ts",
+   "kind": "quotes-via"
+  },
+  {
+   "from": "src/components/store/Cart.tsx",
+   "to": "src/lib/commerce-quote.ts",
+   "kind": "quotes-via"
+  },
+  {
+   "from": "src/components/store/ProductDetail.tsx",
+   "to": "src/lib/store-pricing.ts",
+   "kind": "displays-via"
+  },
+  {
+   "from": "src/lib/store-pricing.ts",
+   "to": "src/lib/commerce-quote.ts",
+   "kind": "legacy-diverges"
+  },
+  {
+   "from": "HANDOFF.md",
+   "to": "supabase/migrations/20260907040000_products_public_read_anon.sql",
+   "kind": "records"
+  },
+  {
+   "from": "specs/006-store-commerce-operations/commerce-migration-review.md",
+   "to": "supabase/migrations/20260906110000_commerce_quote_snapshot.sql",
+   "kind": "reviews"
+  }
+ ]
+}

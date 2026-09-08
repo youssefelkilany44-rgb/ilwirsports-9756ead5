@@ -20,7 +20,10 @@ export const COMPANY = {
   country: "Malaysia",
   attribution: 'KILANY (M) SDN BHD ("ILWIR", "we", "our", or "us")',
   ownership: "ILWIR SPORTS is owned, operated, and managed by KILANY (M) SDN BHD.",
-  copyright: `© ${new Date().getFullYear()} KILANY (M) SDN BHD. All rights reserved.`,
+  // Freeze the year at the published policy date. `new Date().getFullYear()`
+  // at module load is a hydration trap if SSR and client disagree across a
+  // year boundary, and it is not the document's authored version.
+  copyright: "© 2026 KILANY (M) SDN BHD. All rights reserved.",
   sponsors: ["Little Egypt Shop", "MySportsActivitiesClub"] as const,
   emails: {
     support: "support@ilwirsports.app",

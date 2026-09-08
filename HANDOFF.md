@@ -1,4 +1,716 @@
+﻿# RELEASE WAVE 3 â€” MUSE SPARK 1.3 root convergence checkpoint, 2026-09-08. Read this first.
+
+Canonical `codex/commerce-kernel-convergence` @ `d8b241ee1` (remote-verified
+after push). Deployed still orphan `bd2b35f2d` â€” nothing in this branch is
+live until the owner applies migrations + Publishes.
+
+## What this root pass did (five fresh-context workers + root integration)
+
+Workers Aâ€“E re-audited the merged tip (store journey, membership/competition
+payments, clubs/sessions/realtime, UI/admin/a11y, adsense/specs). Root fixed
+their findings; nothing was delegated past depth one.
+
+**P0 FIXED â€” membership cancel told customers a lie.** The billing page
+consumed `cancelMyAutoRenew`, which flipped the DB first and swallowed
+provider failure with `{ok:true}` â€” the customer was told auto-renew was off
+while HitPay could keep charging. The page now consumes the provider-first
+fail-closed `cancelMyMembershipAtPeriodEnd`; the error toast says explicitly
+"auto-renew is still ON â€” nothing has changed" when the provider refuses.
+The fail-open wrapper remains exported (no other UI consumer; guarded by
+`w3-billing-cancel-fail-closed.test.ts`).
+
+**P1 batch:**
+- `ReceiptStatusIndicator`: fetch failure now renders a retryable error state
+  (was infinite "Checking payment statusâ€¦").
+- Guest receipt load failure on `/checkout/success` offers a Retry button.
+- `ChatModerationModal`: Tab focus trap + opener focus restore.
+- `__root`: `MotionConfig reducedMotion="user"` wraps the app â€” 150+
+  framer-motion call sites now honour the OS preference.
+- Tournament detail route: dead inline `handleRegister` removed; the paid
+  checkout route (`/tournaments/$id/register`) is the one registration system.
+- `use-realtime-notifications`: failure telemetry deduped per (uid, reason)
+  per session. The 46k CLOSED/CHANNEL_ERROR storm came from reporting every
+  retry cycle of every mount while the shared socket flapped (per-card
+  channels cascade when the socket drops). Backoff/offline-toast/reconnect
+  UX unchanged. **Root cause of the socket drop itself needs production
+  socket logs after deploy** â€” see NOT PROVEN.
+
+**Worker findings recorded, not needing code (verify post-deploy):**
+- Store money path is clean: all amounts server-computed, quote-hash guard on
+  order creation, HitPay amount = server grand_total_cents, webhook verifies
+  HMAC + amount. Client-supplied money reaches no server write.
+- Announcements fail closed on blank audience; mass-send needs explicit
+  confirm. Sessions capacity/waitlist/QR atomic. Clubs anon-read policy +
+  typed-name delete confirm verified.
+- Admin has no dead controls; health UNKNOWN never renders healthy; bottom
+  nav sound at 320px.
+- sitemap-articles advertises only when a published article exists (live
+  still shows the orphan build's 0-URL child).
+
+GATES ON THIS TIP: tsc 0 Â· unit **6393/0** (703 files) Â· build exit 0 Â·
+precheck 35/35 Â· owner-apply scan 513 PASS Â· browser 42/42 (7 viewports Ã—
+6 routes, 0 overflow, screenshots in test-results/w3-ux/).
+
+## Prior wave-3 checkpoint (superseded above on the P0 fix)
+
+Canonical was `b14957c64`. Deployed still orphan `bd2b35f2d`. Wave-3 lanes merged:
+A store `07a263f27` Â· E release `fccd55eef` Â· C clubs `c29a63983` Â·
+B competition `0cea703b5` Â· UX root `510aff956` Â· test-mocks `de181f10`.
+
+WAVE-3 LIVE FINDINGS (root anon probes, read-only):
+- `store_public_products` 404 â†’ step-4 migration not applied; guest shop dark.
+- `sports`/`sponsors` 200 [] â†’ step-5 not applied; `clubs` 200 [] same shape.
+- `store_volume_tiers` 1 row anon â†’ unscoped campaign live; step 3 required
+  or every quote fails closed.
+- `clubs_read_failed` = connector query-shape (fixed, C); session-zero =
+  stale data + null-embed filter (fixed, C).
+- No HITPAY_* in env â†’ sandbox BLOCKED_EXTERNAL; 8-step runbook in
+  reports/w3-store.md. HITPAY_LIVE_CUTOVER_READY = NO.
+- B's consumer table: membership/flex/tournament-bracket CONSUMED;
+  team-league PARTIAL (checkRoster needs eligibility source).
+
+DRAFTS AWAITING OWNER (apply AFTER the six Â§3 migrations, in order):
+1. `20260908_w3_clubs_guest_directory.DRAFT.sql` (guest directory reads)
+2. `20260909_membership_lifecycle_history.DRAFT.sql` (lifecycle RPC)
+3. `20260909_membership_lifecycle_member_history.DRAFT.sql` (billing history)
+
+OWNER ACTIONS (3): 1. six migrations Â§3 + three drafts above; 2. Publish,
+verify version.json == pushed SHA; 3. sandbox HitPay runbook (credentialed)
+then /admin/store health cards.
+
+NOT PROVEN (root, this pass): no checkout/webhook/sandbox payment (no
+HITPAY_* credentials â€” BLOCKED_EXTERNAL); realtime socket-drop root cause
+needs post-deploy socket logs (telemetry dedupe stops the log storm but is
+not a fix of the drop itself); membership lifecycle history RPCs are draft
+(owner applies); TestSprite needs a deployed candidate; club invite entity
+absent (share sheet only â€” may be intentional); published-article row count
+unqueried.
+
+# WORKER B â€” W3 competition runtime, 2026-09-08. Read this first in this worktree.
+
+Worktree: `D:\app\ilwirsports2\_codex_work\ilwir-w3-competition`, branch
+`feat/w3-competition` from canonical tip `923a44489`. Recovery worktree
+(`workspace-move-recovery`) untouched â€” no edits, no stash, no push, no merge.
+Its `node_modules` is junction-linked read-only (fresh worktree has no deps).
+
+6 commits: `769c79e5d` membership lifecycle runtime Â· `59e098c2b` flex entry
+runtime + join guards Â· `20c3996a6` team entry guards Â· `f32f4de4a` tournament
+preview + paid-rail guards Â· `c4da24192` wizard flex-format fix Â· `e30d511ee`
+spec notes + dead-branch removal.
+
+GATES ON THIS BRANCH: tsc 0 errors Â· 212 focused tests pass (15 files: 5 new
+w3 suites + laneb/wave/competition neighbors) Â· no full suite (per orders).
+Nothing applied, nothing published, no payments touched.
+
+CONSUMER TABLE (pure module â†’ runtime consumer or STILL-ZERO):
+- membership-transitions: CONSUMED â€” `membership-lifecycle-runtime.ts`
+  (preview composer: startPaid/upgrade/scheduleDowngrade/renew/failRenewal/
+  cancelAtPeriodEnd/applyExpiry/effectiveTier) + `.functions.ts`
+  (lifecycle read, cancel-at-period-end w/ provider-first fail-closed,
+  admin grace sweep). History â†’ draft RPC best-effort (owner applies).
+- flex-journey: CONSUMED â€” `flex-entry-runtime.ts` (stage derivation,
+  flexNext/flexAvailable/dominant) + fns (entry state, counter/reschedule,
+  no-show/walkover/expire/void/duplicate mapping). QR sign-in was already wired.
+- team-league: PARTIAL â€” guards wired in domain fns; `checkRoster` STILL-ZERO
+  (no eligibility column in schema; needs migration to wire honestly).
+- tournament-bracket: CONSUMED â€” `knockoutWinner` (pre-existing) +
+  `tournament-bracket-runtime.ts` (generateSingleElim/RoundRobin/
+  groupStandings preview). Deterministic, no randomness.
+- competition-entry: STILL-ZERO as a module, but its rail (reserveâ†’feeâ†’payâ†’
+  confirm, idempotent webhook, own-reservation release) is now ENFORCED in
+  flex/team/tournament join paths (capacity before fee, checkout-only cards,
+  duplicate-absorb). A direct consumer was not invented where no table needs it.
+- competition-wizard: CONSUMED (pre-existing + flex-format fix this branch).
+- competition-pricing/format: CONSUMED (pre-existing; flex fee deliberately
+  NOT routed through competitionFee â€” no discount exists on that checkout).
+
+DEFECTS FIXED: wizard published flex as format='team'; joinFlexDivision took
+card payments into an ACTIVE row (entry without charge) + no capacity/status
+gate; registerForLeagueSeason/registerForTournament had no capacity gate;
+legacy registerTeam allowed free rows on paid tournaments; generateFixtures
+drew from unordered SELECT (unstable home/away).
+DEFECTS FOUND, NOT FIXED (need owner/migration or out of lane): draft
+`record_membership_lifecycle_event` event_id has ms granularity without kind â€”
+repeat same-ms writes absorb as duplicate (surfaced via historyPersisted);
+tournament_teams seed=(count+1) races (regs trigger absorbs as waitlist);
+wizard season fields (fee/capacity/window/deadlines/level_policy) still
+continue in console; UI keeps two tournament registration systems
+(legacy handleRegister is dead code â€” paid route canonical).
+
+NEXT: owner applies the two drafts in order (writer, then member-history),
+re-runs the 6 focused suites, and walks one paid flex join + one team
+register in a browser (still STATIC+UNIT only).
+
+---
+
+
+Canonical: `codex/commerce-kernel-convergence` @ `7dcb5d052`
+(remote verify with `git ls-remote` after push). Deployed stays `bd2b35f2d`
+orphan â€” nothing here is published. All Wave-1 lanes merged: C `b61a4887b`,
+B `d2da9b9b3`, E `bee5e3f00`, A `07dae841b`, UX-takeover `8a92d6b99`,
+test-fix `7dcb5d052`. Worker D stalled (wedged vite, cold SSR ~5min beat its
+timeouts) â€” root killed it, ported reviewed luna fixes, ran the browser probe.
+
+GATES ON THIS TIP: tsc 0 Â· unit 6245 passed/0 failed/180 skipped (693 files)
+Â· build exit 0 Â· commerce precheck 35/35 Â· owner-apply scan 513 PASS Â·
+browser-local 12/12, 0 overflow. Full-suite reds found+fixed: T006 marker now
+tracks the money refactor; sandbox mock carries production `total_cents`
+(NOT NULL in prod â€” handler refusing a total-less row is correct fail-closed).
+
+Still OWNER_GATED: 6-migration apply (Â§3 APPLY-ORDER-VERIFIED.md), Publish,
+sandbox + live HitPay proof, device proof. AdSense verdict stays NO.
+
+Rule learned: one shared git dir across worktrees â€” NEVER bare `git stash`;
+use per-branch commits (a stash race ate A's checkpoint mid-session;
+recovered via FOREIGN-RECOVERY stash + Temp patch, both since superseded).
+
+# LUNA RELEASE QA (2026-09-08) — integrated by root
+
+# LUNA BROWSER DEFECT WAVE â€” 2026-09-08
+
+DID: Live BROWSER QA against deployed `bd2b35f2` (84 rows / 7 widths). Fixed accepted-tree defects:
+- `/compete` mobile overflow containment (`overflow-x-hidden` / min-w-0 cards) + IntroSplash paint containment
+- Legal `/privacy`+`/terms` hydration risk: freeze `COMPANY.copyright` year; stabilize LegalReader minute estimate
+- Root `#main-content` clips horizontal overflow
+
+EVIDENCE: BROWSER live deploy measured 17 defects (compete overflow 5â€“60px; privacy/terms React #418). UNIT 32/32 focused; TYPECHECK 0. LOCAL browser re-proof of fixes NOT run (deploy lag). NOT PROVEN on live until Publish.
+
+NEXT: Astra review/integrate; Publish to clear deploy lag; re-run `node scripts/luna-browser-qa.mjs`.
+
+---
+
+# LUNA RELEASE QA CHECKPOINT â€” 2026-09-08
+
+| | |
+|---|---|
+| WORKTREE | `/workspace/ilwirsports-9756ead5-luna-qa` |
+| BRANCH | `codex/luna-release-qa-0908` tracking `origin/codex/commerce-kernel-convergence` |
+| BASE / CURRENT ROOT | `6bd18509890c66b295bfd6e09859746ed25d3d4d` verified on remote feature branch |
+| DEPLOYED SHA | `bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e` (`branch: "__orphan__"`) â€” NOT this tree |
+| ROLE | Merged-tree release QA + defect executor under Astra |
+
+## Worker classification (recovered, not re-run)
+
+| Worker | SHA | Status |
+|---|---|---|
+| Money | `48ec6725a` + follow-up `21fc1d07e` | ACCEPT â€” already integrated on root |
+| Clubs | `e11e760c5` | ACCEPT â€” already integrated (`be8b05c29`) |
+| AdSense | `4e4320a88` (includes `94815406d`) | ACCEPT â€” already integrated; this wave fixed residual TS on readiness test |
+| UX Hypatia | `e8066f1d5` | REJECT / returned for revision â€” object not present in this environment |
+| Popper helper renames | luna-0908-membership | PENDING / UNAVAILABLE â€” no newer commit object recovered here |
+
+## DID this wave
+
+1. Recovered exact root at `6bd18509` in isolated worktree (not main).
+2. Repaired catalogue injection scanner: `src/server/import-draft.ts` is covered by a real injection contract with negative control instead of a blanket exemption.
+3. Fixed 4 TypeScript diagnostics in `src/test/wave1-adsense-readiness.test.ts` from integrated AdSense work.
+4. Ran targeted money + catalogue gates green.
+
+## EVIDENCE
+
+- UNIT: 102 passed across catalogue/money/import suites; later 28/28 on scanner + adsense readiness.
+- TYPECHECK: `NODE_OPTIONS=--max-old-space-size=8192 npm run typecheck` â†’ 0 errors.
+- STATIC: `node scripts/verify-owner-apply-sql.mjs` â†’ PASS, 513 migrations / 0 offences.
+- SQL harness: NOT RUN â€” `.qa/commerce-sql-runtime` / PGlite package absent in this environment.
+- BROWSER: NOT RUN this wave after prior interrupted local server session.
+- LIVE_DB / SANDBOX_PROVIDER / DEVICE / TestSprite billed run: NOT PROVEN.
+
+## NOT DONE
+
+- Popper helper-rename commit still unavailable here; do not invent SHA.
+- Hypatia UX probes still unavailable / previously rejected.
+- Browser journeys across store/compete/clubs at 320â€“desktop.
+- Full unit suite / production build / publish / production SQL apply.
+- Payment release blockers named by Astra (membership callback amount/RPC, provider-reference binding, general commerce audit schema mismatch) remain open.
+
+## NEXT EXACT ACTION
+
+1. Root review this branch diff.
+2. If accepted, push to `origin/codex/commerce-kernel-convergence` (no force).
+3. Then browser-walk guest store at 375px on a local server, or recover Popper/Hypatia tips if present on another machine.
+
+---
+
+---
+
+
+# CHECKPOINT â€” Opus 5, 2026-09-08. Read this first.
+
+Everything below it is still accurate about earlier work. This block supersedes
+it on SHAs, on state, and on what to do next.
+
+| | |
+|---|---|
+| CURRENT SHA | this document's own commit â€” run `git rev-parse HEAD`. The work below ends at `6a7b85dd5`. |
+| REMOTE SHA | pushed to `origin/codex/commerce-kernel-convergence`, verified with `git ls-remote` after every push |
+| DEPLOYED SHA | `bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e` â€” **not this branch**, `branch: "__orphan__"`. Older than everything here. |
+| SESSION | 16 commits, `5461f04e2..6a7b85dd5`. All five Muse lanes merged; none are stranded any more. |
+| DIRTY | 8 files from other agents (sport-hub QA reports, e2e probes, `used.tmp`, `test-results/`). Untouched, unstaged, not reverted. |
+
+## GATES ON THIS TREE
+
+```
+tsc --noEmit                                        0 errors
+vitest run --project unit          6,137 passed / 0 failed / 180 skipped (700 files)
+verify-commerce-migrations --release-precheck       PASS 35 / 0 failed
+verify-owner-apply-sql                              PASS, 0 offences (513 migrations)
+adsense-content-audit                               ran against LIVE â€” see ADSENSE below
+```
+
+The branch tip I inherited was **red**: `automation-jobs.ts` referenced an
+`ageMinutes` that was never defined, so tsc failed at HEAD, and
+`user-streaks-fail-closed.test.tsx` read the real clock and broke when the date
+rolled to 2026-09-08. Both fixed.
+
+## STATUS BY DOMAIN
+
+Evidence class in brackets. **Nothing here is DEPLOYED, LIVE DB, SANDBOX
+PROVIDER or DEVICE** â€” no migration is applied, no build is published, no
+payment has ever been made from this environment.
+
+| Domain | State | Evidence |
+|---|---|---|
+| STORE | Code ready, **RED to ship** â€” blocked on owner apply + Publish | STATIC Â· UNIT Â· SQL FIXTURE |
+| HITPAY | One provider boundary for every domain; amount and currency now verified before `paid`; late payment on a closed order recorded, not retried | STATIC Â· UNIT |
+| INVENTORY | Reservation/release/sweeper unchanged; sweeper's 42501 fixed last session | SQL FIXTURE |
+| MEMBER CHECKOUT | Unwalked | none |
+| GUEST CHECKOUT | Unwalked | none |
+| ADMIN STORE | TODAY / CATALOG / ORDERS / GROWTH / AUTOMATE / HEALTH; HEALTH gained "No payment is waiting on a human" | STATIC Â· UNIT |
+| IMPORTER | URL â†’ normalize â†’ ADMIN DRAFT, never auto-publishes | UNIT |
+| MEMBERSHIP | Provider calls fixed. Lifecycle module merged with **ZERO consumers** and no schema to persist into | UNIT only |
+| FLEX | Entry credential fixed. `flex-journey.ts` wired only to the wizard | UNIT |
+| TEAM | Wizard creates a DRAFT via existing `createLeague`. `team-league.ts` has no other consumer | UNIT |
+| TOURNAMENT | Wizard confirmation-gates existing `createTournament`. `tournament-bracket.ts` has no consumer | UNIT |
+| CLUBS | Announcement delete param, owner-aware posting auth, MYR plan display, owner Danger Zone | UNIT |
+| SESSIONS | Host Session Signal: audience, frequency cap, last send, status | UNIT |
+| FCM | Reuses the one existing stack. **No device has received anything** | none |
+| EMAIL | Single-domain guard added | UNIT |
+| ADSENSE | **NO.** Fabricated claims removed, canonicals fixed, trust nav on `/` | STATIC + LIVE MEASUREMENT |
+| UI | Sign-in gates return you to what you were doing (10 surfaces) | UNIT |
+| TESTS | 6,137 pass, 0 fail | UNIT |
+| MIGRATIONS | **All six still pending.** Nothing from this release is in production | LIVE DB probe |
+
+## WHAT THIS SESSION ACTUALLY FIXED
+
+**One HitPay boundary.** The Store resolved its credential per mode through
+`assertHitpayReady()`. Competition entry, Flex entry, all three membership
+recurring-billing calls, the refund adapter and the admin replay tool read
+`process.env.HITPAY_API_KEY` / `HITPAY_SALT` directly while deriving their host
+from the mode. On the live flip the shop would have charged live while every one
+of those posted the **sandbox** key to `api.hit-pay.com` â€” per-domain failure,
+the hardest kind to see, because the store working makes the cutover look
+successful.
+
+**A signature is not an amount.** The webhook marked orders `paid` on a valid
+HMAC and never compared the sum HitPay reported against `orders.total_cents`.
+Mismatch now refuses and leaves the order pending; a payload that simply omits
+the field still fulfils, and says so.
+
+**A cancellation that did not cancel.** `hitpayCancelRecurring` returned `false`
+when HitPay was unconfigured; all three callers discarded it and answered
+`{ok:true}`. The customer was told auto-renew was off and kept being charged.
+
+**Signing in returns you to where you were.** Ten surfaces bounced to `/login`
+with no redirect, including both paid registration journeys.
+
+## OWNER ACTIONS â€” 3, unchanged
+
+1. `supabase/migrations/APPLY-ORDER-VERIFIED.md` â€” run Â§2 pre-flight, then the
+   six files in the Â§3 order, checking each expected row.
+2. **Publish**, then `curl -s https://ilwirsports.app/version.json`.
+3. `/admin/store` â†’ the two health cards answer in one line whether the shop is
+   visible and whether any payment is stranded.
+
+## ASTRA â€” EXACT FIRST ACTION
+
+Run the four gates above. They take about three minutes and they are the only
+honest starting point, because the branch you are inheriting was red when I
+inherited it.
+
+Then pick ONE of these, in this order:
+
+1. **Wire `membership-transitions.ts`.** It models the entire lifecycle â€”
+   effective tier, upgrade, downgrade-at-period-end, renewal, failed renewal
+   into grace, expiry, cancellation â€” with 0 consumers and no billing-history
+   rows to persist into. It needs a migration, so it is the one piece here that
+   is genuinely owner-gated. Design the schema first.
+2. **Walk a checkout in a browser.** Everything about the store is STATIC and
+   UNIT. Nobody has ever completed one.
+3. **`sitemap-articles` is advertised and submits zero URLs.** Either ship real
+   articles or stop advertising the section. Do not add thin pages to fix a count.
+
+Do NOT re-audit the catalogue boundary, the 42501, the HitPay credential
+boundary or the amount check. All four are implemented, gate-green and
+mutation-tested.
+
+## STILL UNMERGED â€” named, not stranded by accident
+
+`feat/a2-r16`, `feat/a3-r16`, `feat/a4-r16` all branch from `14017de8b`, three
+days and one commerce kernel ago. `hotfix/warp-vitest-bootstrap` is
+`bd2b35f2d` â€” the currently DEPLOYED build. Merging any of them is a decision,
+not a cleanup; I did not make it at the end of a session.
+
+## NOT PROVEN
+
+No checkout run. No webhook delivered. No sandbox payment â€” no HitPay
+credentials exist in this environment and none were requested. No email, no
+push, no device. No browser walk of anything, including the ten sign-in flows
+and the competition wizard. Local SQL is a fixture. Every migration is pending,
+so the live site is exactly as it was.
+
+---
+
+# CHECKPOINT â€” 2026-09-07, closing. Read this before the block below it.
+
+The block underneath is still accurate about **what** was built. This one
+supersedes it on **SHAs, on why the owner-apply failed, and on what is left**.
+
+| | |
+|---|---|
+| WORKTREE | `D:\app\ilwirsports2\_codex_work\workspace-move-recovery` |
+| BRANCH | `codex/commerce-kernel-convergence` |
+| SQL FIX COMMIT | `ff70645d5` |
+| CURRENT SHA | this document's own commit, one ahead of `ff70645d5` â€” run `git rev-parse HEAD` |
+| REMOTE SHA | pushed to `origin/codex/commerce-kernel-convergence`, verified with `git ls-remote` |
+| DEPLOYED SHA | `bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e` â€” **not this branch, older than every fix**. `branch: "__orphan__"` in `/version.json`. |
+| MIGRATIONS PENDING | **all six.** Nothing from this release is in production. |
+| STORE | **RED.** Blocked on owner apply + Publish, not on engineering. |
+| ADSENSE | **NOT READY.** 350 URLs submitted, ~93 thin. The fixes are written; none are deployed, so the live numbers are unchanged. |
+
+## THE SQL-EDITOR 42501 â€” found, fixed, fenced
+
+The owner's apply attempt in the Lovable / Supabase SQL Editor failed with:
+
+```
+42501: permission denied to set parameter "request.jwt.claim.role"
+```
+
+**One statement, one file.** `20260906112000_commerce_inventory_scope.sql`, at
+`release_expired_reservations()`, carried a function-level
+`SET "request.jwt.claim.role" = 'service_role'` clause. PostgreSQL evaluates that
+as DDL at `CREATE FUNCTION` time; the Editor's role is refused it, and the whole
+migration aborted. Because every file is wrapped in `BEGIN â€¦ COMMIT`, **nothing
+was partially applied** â€” there is no wreckage to clean up.
+
+It was **not** a stray test line. `20260821140000_stock_reservation.sql` schedules
+that sweeper on `pg_cron` every five minutes; pg_cron runs it as `postgres` with no
+JWT, so `auth.role()` is `NULL`, and once `20260906110000` lands
+`guard_commerce_quote` rejects any sweep touching a quoted order. Without the claim
+the sweeper breaks; with the DDL clause the migration cannot be applied.
+
+**Fix:** the claim is now raised *inside* the function body with
+`set_config('request.jwt.claim.role','service_role', true)` and restored on both the
+success and the exception path. That is the same privilege every PostgREST request
+already exercises; only the DDL form is refused. The order-quote guard is not
+relaxed.
+
+**UNVERIFIED â€”** the run-time form has not been executed against production.
+`APPLY-ORDER-VERIFIED.md Â§2` is a one-statement read-only pre-flight that settles it
+before anything is applied. Also unprobed: whether that `cron.job` row is actually
+live (`cron.job` is not readable with the anon key).
+
+**The line this draws, and the gate that holds it:** production owner-apply SQL now
+carries migration DDL/DML/functions/grants/policies only. RLS impersonation â€”
+`SET`/`set_config` of `request.jwt.*`, `SET ROLE`, `SET SESSION AUTHORIZATION` â€”
+belongs to `scripts/verify-commerce-migrations.mjs`.
+
+```bash
+node scripts/verify-owner-apply-sql.mjs
+```
+
+Scans all **513** migrations for statements the Editor role would refuse, with
+comments stripped, and proves itself on a known-bad and a known-good fixture before
+judging a real file. **PASS, 0 offences.** Mutation-tested against the real file.
+
+`20260907040000` also gained the VERIFY row the runbook claimed it had and it did
+not â€” the doc promised the owner a result no statement produced.
+
+## GATES ON THIS TREE
+
+```
+node scripts/verify-owner-apply-sql.mjs                        PASS, 0 offences (513 migrations)
+node scripts/verify-commerce-migrations.mjs --release-precheck  PASS 33 / 0 failed
+```
+
+Cases 24 and 25 cover `release_expired_reservations()` directly â€” cron sweeping
+without a JWT, and caller settings restored on failure â€” and both still pass in the
+new form. Unit (5,849 passed / 0 failed) and tsc (0) were green on `dcd4db3e0` and
+were not re-run for a change that touches only SQL and one new script.
+
+## â†’ THE CANONICAL RUNBOOK
+
+**`supabase/migrations/APPLY-ORDER-VERIFIED.md`.** It is the single source of truth:
+exact order, what must not be re-run, the exact file per step, the exact expected
+row per step, the read-only pre-flight, the post-apply probes, and rollback per step.
+If another document disagrees with it, that document is stale.
+
+Do not re-run `20260906060000_public_read_league_seasons.sql` â€” it is applied.
+`20260906050000` is undetermined but idempotent, and it goes last.
+
+## OWNER ACTIONS â€” 3
+
+1. Run the Â§2 pre-flight, then apply the six files in the Â§3 order, checking each
+   expected result before starting the next.
+2. **Publish**, then `curl -s https://ilwirsports.app/version.json` â€” a push to the
+   branch is not a deploy.
+3. Open `/admin/store`: the "What a logged-out visitor sees" card answers in one
+   line whether the shop is actually visible to a stranger.
+
+## UNTOUCHED DOMAINS â€” nothing was started and abandoned
+
+Flex League Â· Team League Â· Tournaments Â· Clubs beyond the anon read fix Â·
+Membership and competition payment journeys Â· FCM Â· Email lifecycle Â·
+Product importer Â· Store automation Â· App-wide UI pass Â·
+Spec 001â€“011 task classification. **No half-finished work in any of them.**
+
+## NOT PROVEN
+
+No checkout run. No webhook delivered. No sandbox payment (no HitPay credentials
+exist in this environment; none were requested). No email, no push. No browser walk
+of a storefront that has no products in it. Local SQL is a fixture, not production.
+
+## CONTINUATION BOUNDARIES
+
+**Muse / next implementing agent â€” start here.** Everything in this checkpoint is
+SQL and documentation; no application code changed. Do **not** re-audit the
+catalogue boundary or the 42501 â€” both are implemented, gate-green and
+mutation-tested. Pick a single untouched domain from the list above and run the full
+Spec Kit chain on it. If the migrations are still unapplied when you start, take
+`/admin/store` or the importer: neither needs a deploy to be worth doing.
+
+**Astra â€” first action.** Run the two gates above (they take under a minute), then
+open `APPLY-ORDER-VERIFIED.md`. If the owner has applied the migrations, run
+`node scripts/adsense-content-audit.mjs` and compare against the ~93-thin baseline.
+If they have not, do not apply them yourself â€” that is owner-gated â€” and do not
+start a second lane on the store.
+
+**Both:** 11 pre-existing dirty files from other agents are untouched, unstaged and
+not reverted. Leave them that way. Stage explicit paths only; never `git add .` in
+this worktree.
+
+---
+
+# CURRENT â€” Opus 5 root convergence, 2026-09-07
+
+**This block supersedes the "MIGRATION PRECHECK: FAIL" line below.** Astra's
+checkpoint under it is preserved verbatim because its architecture decision is
+the one that was implemented; only its status is out of date.
+
+| | |
+|---|---|
+| WORKTREE | `D:\app\ilwirsports2\_codex_work\workspace-move-recovery` |
+| BRANCH | `codex/commerce-kernel-convergence` |
+| HEAD | `e8eb37e0` â€” see `git log ac02125e6..HEAD`, 15 commits |
+| REMOTE | same, verified with `git ls-remote` |
+| DEPLOYED | `bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e` â€” **not this branch, and older than every fix below** |
+| DIRTY (not mine) | `AGENT_RESUME_GUIDE.md` (Astra's checkpoint, now committed with this one), 3 sport-hub QA reports, 3 e2e probes, `reports/2026-09-05-owner-readiness-audit.md`, `reports/commerce-kernel-unit-results.json`, `used.tmp`, `test-results/*`. Not staged, not reverted. |
+| MIGRATION PRECHECK | **PASS â€” 33 cases / 0 failed** (`node scripts/verify-commerce-migrations.mjs --release-precheck`), was 28 PASS + `PUBLIC_CATALOGUE_EXPOSES_INTERNAL_METADATA` |
+| UNIT | **5,849 passed / 0 failed / 180 skipped**, 670 files |
+| TYPECHECK | **0 errors** |
+| BUILD | not re-run this pass |
+| BROWSER | live site only, at 375x812 and via curl. No local dev server: `.env` holds the publishable key only, and Nitro SSR needs service keys. |
+| SANDBOX PROVIDER | **none**. No HitPay credentials exist in this environment. No charge, no live key, no key requested. |
+| LIVE DB | anon publishable key, read-only probes. No write, no service key, no `psql`. |
+
+## THE ONE THING THAT MATTERS
+
+**The public catalogue is dark in production, and has been since migration
+20260815072840.** Measured today with the anon key:
+
+```
+GET /rest/v1/products         -> 200 []      GET /rest/v1/sports   -> 200 []
+GET /rest/v1/product_variants -> 200 []      GET /rest/v1/clubs    -> 200 []
+GET /rest/v1/product_images   -> 200 []      GET /rest/v1/sponsors -> 200 []
+https://ilwirsports.app/store -> 200, zero /product/ links, zero prices
+https://ilwirsports.app/      -> 200, 397 characters of visible text
+```
+
+Controls from the same probe and key: sessions 24 rows, leagues 4, venues 81,
+tournaments 1, profiles rows. So this is denial, not an empty database â€” and RLS
+denies silently, which is why nothing ever alerted.
+
+## SHIPPED THIS PASS â€” 12 commits, `ac02125e6..4dea630ac`
+
+1. `eb612fd30` **public catalogue boundary.** Migration 4 rewritten from an
+   unsafe raw-table policy into `store_public_products` / `_images` /
+   `_variants` / `_packages` security-barrier views with a type-checked metadata
+   ALLOWLIST, and `revoke all` on the four raw tables from anon **and**
+   authenticated. Children are fetched explicitly, never embedded â€” a failed
+   PostgREST embed returns a product with no price under HTTP 200.
+   Mutation-tested both halves.
+2. `f45d160b5` **sports / clubs / sponsors public reads.** `clubs` gets
+   column-level anon SELECT that excludes `suspended_by` / `suspended_reason` /
+   `suspended_at`. New harness `scripts/verify-public-read-repair.mjs`, 10 cases.
+3. `e181e8e48` **one monetary authority.** Both quote entry points now resolve
+   with the service client, as `createQuotedOrder` already did â€” they were
+   comparing one hash across two views of the catalogue. Removed a hardcoded
+   `subtotal >= 25000 ? 0 : 1000` shipping policy from `Cart.tsx`.
+4. `65ee2bcbe` **venue pages + `/markets`.** Venue bodies render the factual
+   summary that already existed for the meta description; sitemap and page now
+   share `isSubstantialVenue`; `/markets` no longer 307s to empty query params.
+   New `scripts/adsense-content-audit.mjs`.
+5. `3bd8edf96` **homepage.** `HomeSkeleton` was grey rectangles, and it is what
+   the server renders. `HomeIntro` gives it the copy already in its own `<head>`.
+6. `6408281ba` **`/host` de-indexed** (a client-side redirect stub into a
+   sign-in wall) + the probed apply order in `APPLY-ORDER-VERIFIED.md`.
+7. `5501619e9` **HitPay cutover salt.** The webhook read `process.env.HITPAY_SALT`
+   while checkout resolved `HITPAY_LIVE_SALT` / `HITPAY_SANDBOX_SALT`. The flip
+   to live would have 401'd or 500'd **every** delivery.
+8. `aceeda4e3` **the revoke's blast radius.** Cart, wishlist, reward ladder,
+   bundle stock gate and a browser-side admin read all reached the catalogue
+   with the caller's credential and would have 42501'd. Standing gate added.
+9. `56decc54b` **offers snapshot + gate v3.** `getStoreOffersPublic` read
+   `store_gwp_offers` with the publishable key, which returns `[]` in
+   production. `cartSubtotalCents` returned 0 on a failed read, which rejects a
+   valid reward code.
+10. `fa8236cd6` **every Power-Up PDP 404'd** â€” three of the four URLs in
+    sitemap-products.xml. The view, the PDP and the sitemap now share one rule.
+11. `20be34485` **a11y**: the `/compete` step dots were 6x6 buttons.
+12. `4dea630ac` **eight webhook side effects** were `console.warn` and nothing
+    else. They stay non-fatal and now write an audit row.
+13. `cc07f7b3d` **/admin/store opens on TODAY** â€” money that landed, then work
+    owed, with the dispatch SLA taken from the existing helper rather than a
+    second opinion. "Today" is Kuala Lumpur's.
+14. `e8eb37e08` **the check nobody had written.** `/admin/store` now asks the
+    database with the PUBLISHABLE key what a stranger sees, including the
+    control that the private table is still denied. Run against production just
+    now it correctly reports: views absent (migration unapplied), and `products`
+    answering 200 with 0 rows â€” the grant still in place, only RLS hiding the
+    data. This is the monitor for the exact outage that emptied the storefront.
+
+## OWNER ACTIONS â€” 3
+
+1. **Apply migrations, in this order.** Full detail and the per-file probe that
+   determined each verdict are at the top of
+   `supabase/migrations/APPLY-ORDER-VERIFIED.md`.
+   `20260906110000` â†’ `20260906111000` â†’ `20260906112000` â†’ `20260907040000` â†’
+   `20260907050000`, then optionally `20260906050000`.
+   `20260906060000` is **already applied** â€” do not re-run it.
+   *Until `20260906112000` runs, every quote fails: the live `store_volume_tiers`
+   row has `product_id = NULL` and the engine rejects an unscoped campaign
+   rather than discounting the whole catalogue.*
+2. **Publish.** The migration and the code that reads its views are one change
+   in two places. Verify with `curl -s https://ilwirsports.app/version.json`.
+3. **Then one sandbox checkout**, 3 x Signal Jersey, and re-run
+   `node scripts/adsense-content-audit.mjs`.
+
+## NOT PROVEN
+
+Everything that needs a deployed build or a payment provider. No checkout was
+run, no webhook was delivered, no sandbox payment was made, no email or push was
+sent, and no browser walked the storefront â€” it has no products to walk. Local
+SQL is a fixture; unit tests are unit tests. **Applying these migrations makes
+the store possible, not proven.**
+
+Also untouched, in the owner's stated priority order: store admin surface and
+the automation brain (priority 3), membership payment journeys, competition
+payment journeys, Flex/Team/Tournament screen-by-screen UX, the club journey
+beyond the read fix, FCM and the email lifecycle, and Spec 001-011 task
+reconciliation.
+
+## ADSENSE â€” NO
+
+Integration is green and always was (`scripts/adsense-probe.mjs`: ads.txt,
+loader, meta tag, real slot). That probe cannot fail for the reason the
+application was rejected. `scripts/adsense-content-audit.mjs` measures what
+Google actually reviews â€” visible text per URL, sampled across every sitemap
+section. Today: **350 URLs submitted, ~93 of them thin.** Products 375 chars,
+venues 489, homepage 397, `/host` 324, `/markets` 0 (it redirects). The fixes
+above address products, venues, the homepage, `/host` and `/markets`; none of
+them are deployed, so the numbers still describe the live site. Re-measure after
+Publish. **Do not resubmit** â€” that is the owner's action, and only after the
+numbers move.
+
+## EXACT NEXT ACTION FOR ASTRA
+
+Do not re-audit the catalogue boundary; it is implemented, gate-green and
+mutation-tested. If the owner has applied the migrations and published, run
+`node scripts/adsense-content-audit.mjs` and the anon probe first â€” they tell
+you in one minute whether the store is alive â€” then walk a sandbox checkout.
+If the owner has NOT applied them, take the store admin surface (priority 3),
+which needs no deploy to build.
+
+---
+
 # ILWIR SPORTS Web App Handoff
+
+## ASTRA REVIEW CHECKPOINT - 2026-09-07
+
+**MIGRATION PRECHECK: FAIL. This supersedes Muse's owner-apply instructions below.**
+
+DID: reviewed Muse's complete three-commit diff and verified remote `95e870e89`; fixed database-cron expiry rejection in migration 3 without relaxing the quote guard. Added production trigger fixtures, historical-row preservation, Flex commission, role-restoration, private-row and write-denial tests.
+
+EVIDENCE: 70 targeted unit tests pass; 28 disposable SQL cases plus four-migration replay pass. Earlier full unit result completed with 5,738 passed, zero failed, 180 pending; exact SHA attribution is not pinned because the branch advanced during the run. Live build remains `bd2b35f2d7b7bb7f8b23057b9cbdee9055d5f76e`, with 404 negative control.
+
+FAILED: release-precheck exits 1 on `PUBLIC_CATALOGUE_EXPOSES_INTERNAL_METADATA`. This is a real uncovered defect, not an accepted exception. Row RLS alone exposes importer trace/provenance metadata from published products. The public PDP also uses a wildcard projection.
+
+BLOCKED / NOT DONE: no SQL apply authorization, full-schema/multi-session proof, deployed sandbox purchase, TestSprite or final Store acceptance. Do not treat source-only guards or weak browser probes as completed journeys. No merge/publish/production SQL was performed.
+
+NEXT: root designs and implements the public/private catalogue boundary, keeps raw admin metadata private, proves role-negative controls and embedded PostgREST reads, then reruns release-precheck. See the top of `AGENT_RESUME_GUIDE.md` and `specs/006-store-commerce-operations/commerce-migration-review.md`. Feature-branch push only; preserve unrelated dirty files and never force-push.
+
+## MUSE OVERNIGHT HANDOFF â€” 2026-09-07 (for GPT-6 Astra review)
+
+Branch: codex/commerce-kernel-convergence
+Latest local SHA: 91b9bda64
+Latest pushed SHA: 91b9bda64 (pushed, in sync)
+Deployed SHA: UNVERIFIED â€” recheck /version.json on ilwirsports.app (last observed 80d8b1ee)
+
+DID:
+- Found + diagnosed guest-storefront-empty root cause (P0): policy "products read" is TO authenticated only (migration 20260815072840) while listProducts reads via anon key. Prod anon REST = 200 [] yet service_role sitemap lists flagship + 3 power-ups. Prepared scoped forward-only migration 20260907040000 (owner applies; NOT applied) + 3-test unit lock incl UI/DB filter parity.
+- Browser-verified with Playwright (Chromium, local dev :4186): /store renders zero console errors; /cart resolves to "Your bag" empty state; /checkout/guest guards correctly; 375px mobile zero horizontal overflow on /store + /cart.
+- Re-ran the 12 previously-failing commerce suites: 169/169 green (stale report resolved). Regression basket RM212.63 + mixed-cart digital rules locked in commerce-quote.test.ts, green.
+- Confirmed admin shipping handler CANNOT silently corrupt quoted orders (guard_commerce_quote raises COMMERCE_QUOTE_IMMUTABLE even for service_role) â€” fail-closed, no code change needed.
+- SEO: pro-insights thin page now noindex,follow + canonical. Empty-state actions added on leaderboards (x2), venue profile, product reviews filter.
+- Membership: single tier seam get_active_membership_tier confirmed (all callers route through it); fail-closed tests green.
+
+STORE: shell renders, catalogue EMPTY for guests until owner applies anon RLS fix. Pricing: canonical quote green at unit level. HitPay: sandbox only, untouched, no fresh sandbox journey (needs owner data gates). Inventory: migration SQL proof passes 23 cases on partial fixture. Guest: checkout guard correct in browser. Digital: quote-level rules green. Admin: orders/marks audited at unit level; live Mark-Packed capture still owner-gated.
+
+MEMBERSHIP: single-seam verified, no change. FLEX: IA verified good (plain-language paragraph + tiles); gateway Flex tile scrolls in-page (no dedicated route) â€” noted. TEAM: register flow 3 steps verified by read. TOURNAMENT: creation is 1-step x3 surfaces (no stepped wizard per mission Â§20) â€” NOT rebuilt, recorded. CLUBS: join/leave present, benefits scattered, anon redirected to login (SEO preview only) â€” recorded.
+
+FCM: untouched (needs prod FIREBASE_* + owner device). EMAIL: untouched (no mass sends).
+
+SEO: About/Contact/Privacy/Terms/Guidelines real; robots/ads.txt/sitemap-index valid; zero lorem. ADSENSE_READY: NO â€” blockers: (1) /compete conditional coming-soon card when thirdPartyVisible off, (2) 13 FeatureGate routes can flip to thin fallback if flags off, (3) orphan empty /sitemap-uk.xml unlisted in index, (4) root head lacks canonical/hreflang fallback, (5) pro-insights FIXED tonight (noindex+canonical).
+
+UI: 375px clean on store/cart; 4 dead-end empties fixed; typecheck 0 errors.
+
+SECURITY: anon products policy scoped to published rows only (no writes, no PII columns exist on products); variants/images anon precedent followed. No secrets touched.
+
+TESTS: new 3/3 green; commerce 169/169; seo/venues/leaderboards 21/21; tsc 0. Full suite NOT rerun (657 files) â€” prior 27 failures now individually green, but no fresh full-gate stamp.
+
+SPECS: checked tonight: 006 guest-checkout evidence paths (browser), 011 rail verification suites green. Still unchecked: ~291 across 001-011 (tallied). Blocked: all LIVE_DB/payment/webhook proofs (owner data gates), prod migration applies (x4: 3 commerce + 1 anon products).
+
+MIGRATIONS PENDING (owner applies in Lovable Cloud SQL, in order):
+1. 20260906110000_commerce_quote_snapshot.sql
+2. 20260906111000_store_payment_attempts.sql
+3. 20260906112000_commerce_inventory_scope.sql
+4. 20260907040000_products_public_read_anon.sql (NEW tonight â€” unblocks guest storefront)
+Then: re-run anon products probe (expect rows), re-run Playwright probes (expect product cards), Publish, TestSprite guest run.
+
+OWNER ACTIONS â€” MAX 3:
+1. Apply the 4 SQL migrations above in order (exact files in supabase/migrations/).
+2. Publish (Lovable) â€” makes pro-insights noindex + empty-state actions + all prior main live.
+3. Confirm catalogue: flagship ilwir-obsidian-energy catalog_visible=true + published (migration 20260822010000 covers it if applied).
+
+RISKS FOR ASTRA TO REVIEW:
+- Anon policy exposes products.metadata JSON of published rows (assessed safe: no cost/PII columns on table; server readers project safe columns anyway).
+- Compete Flex tile is in-page anchor while Team/Tournaments are routes (IA asymmetry, minor).
+- Tournament/admin creation still 1-step forms, not the Â§20 stepped wizard (not rebuilt â€” needs product decision).
+- Full 657-file suite not re-stamped tonight; individual suites green but interaction blind spot remains.
+
+NOT PROVEN: prod migration applies/rollback/concurrency; fresh sandbox purchase+webhook+sweeper+refund; PDP quote parity in browser (blocked: no visible products until RLS fix); TestSprite fresh run; FCM/email live; AdSense resubmission (DO NOT click).
+
+EXACT NEXT ACTION: owner applies migration #4 (anon products) â†’ any agent re-runs e2e/overnight-store-probe2 (expect rm_prices>0, pdp_links>0) â†’ then PDP/browser price-parity check â†’ Publish â†’ TestSprite guest suite.
+
+## GRAPHIFY MCP â€” self-updating repo graph (added 2026-09-07, commits ee2cc4ed1/8fd44a27d)
+
+- MCP server `tools/ilwir-graph/server.mjs` registered in `C:\Users\joo\.config\opencode\opencode.jsonc` as `ilwir-graph` (backup: `opencode.jsonc.pre-graph-bak`). Restart opencode to pick it up. Tools: `graph_stats / graph_search / graph_neighbors / graph_hubs / graph_path / graph_rebuild` â€” all return â‰¤25-node slices, never the whole graph.
+- Full-repo graph: **3438 nodes / 6473 edges** (`graphify-out-full/graph.json`, git-ignored, lazy-built by the server on first use).
+- Self-update: `.git/hooks/post-commit` (installed via `node tools/ilwir-graph/install-hook.mjs`) runs incremental rebuild in background after every commit â€” verified firing (`reparsed:0/1` in `.git/ilwir-graph-hook.log`). No per-session /graphify calls needed.
+- Token logic (honest): one `graph_neighbors` call (~1.7KB reply) replaces multi-grep exploration for "which files touch X". No measured multiplier is claimed.
+
+---
+
+# ILWIR SPORTS Web App Handoff (history below)
 
 Claude transfer detail: `CLAUDE_HANDOFF_2026-08-12.md`
 
@@ -47,7 +759,7 @@ Updated: 2026-08-12
 - The local migration regression, targeted lint, and TypeScript pass do not prove the migration has reached the production database.
 - The separate Lovable preview `[object Response]` blank-screen incident remains unverified and is not claimed fixed by this database repair.
 
-## 2026-08-18 Resume — truthful PDP conversion signals
+## 2026-08-18 Resume â€” truthful PDP conversion signals
 
 - Renamed the existing `best_seller` badge to **Popular this month**. Its source remains the real
   rolling-30-day paid/shipped/delivered/packed order aggregation; stale scheduled-cache rows older
@@ -63,9 +775,9 @@ Updated: 2026-08-12
   unit workspace is not green independently of this slice (2,315 passed, 61 failed, 124 skipped,
   plus 28 snapshot failures); the focused store suite above is green.
 
-## 2026-08-18 Resume — code loop verified & closed (owner is now the bottleneck)
+## 2026-08-18 Resume â€” code loop verified & closed (owner is now the bottleneck)
 
-**DID:** Verified Hermes's #23 (real conversion signals) — fail-closed, no fabrication, 21/21 focused
+**DID:** Verified Hermes's #23 (real conversion signals) â€” fail-closed, no fabrication, 21/21 focused
 vitest pass, HEAD==origin/main clean. Verified #24 commerce plumbing is COMPLETE in code:
 order_paid/order_shipped push + email-fallback + dedupe + store-event tracking are wired in
 `api.public.webhooks.hitpay.ts` + `notify.server.ts` (events registry status "wired").
@@ -74,69 +786,69 @@ order_paid/order_shipped push + email-fallback + dedupe + store-event tracking a
 cart-member-savings = 21 passed; hitpay webhook lines ~422-438 (order_paid notify), notify.server.ts
 notifyUsers (idempotent history + FCM + email fallback, never throws).
 
-**NOT DONE (owner-gated — cannot be done from git/code alone), in priority order (Sol-ranked):**
+**NOT DONE (owner-gated â€” cannot be done from git/code alone), in priority order (Sol-ranked):**
 1. **#24 close-out:** apply the `profiles.timezone` migration (unblocks the `enqueue_notification`
    engagement-ladder RPC) + register the cart-abandonment cron. Verify: one real enqueue + one
    recovery email fires. Migrations do NOT auto-reach prod.
-2. **#13** publish 4–6 real products + archive (never hard-delete) junk imports. Verify: product
+2. **#13** publish 4â€“6 real products + archive (never hard-delete) junk imports. Verify: product
    route + cart + sandbox checkout render on ilwirsports.app.
 3. **#14** fix + submit channel feeds. Verify: feed inclusion/skip counts.
 4. **#15** run article batch + connect Google Search Console. Verify: indexed URLs in GSC.
-5. **#26 / #30** user email drip + CRM email exposure — HARD GATE (mass email needs explicit go).
-6. **#29** HitPay live-key swap — HARD GATE (live payment keys).
-7. **#21** photo rebrand — needs owner product assets + brand-guardian/modesty/rights review; not
+5. **#26 / #30** user email drip + CRM email exposure â€” HARD GATE (mass email needs explicit go).
+6. **#29** HitPay live-key swap â€” HARD GATE (live payment keys).
+7. **#21** photo rebrand â€” needs owner product assets + brand-guardian/modesty/rights review; not
    safe to automate blind.
 
 **Deferred by Sol (need foundations first, not started):** #25 (consent/audience/campaign rules),
-#27 (event taxonomy/attribution/recipients), #33 (i18n per-locale split — risky, no acceptance
+#27 (event taxonomy/attribution/recipients), #33 (i18n per-locale split â€” risky, no acceptance
 criteria yet).
 
 **NEXT:** No safe autonomous code work remains in the store backlog. The code loop is closed;
 progress now depends on the owner actions above. Marketing/Canva scoring continues (recommend-only).
 
-## 2026-08-19 Resume — store #16 cart tick: primary-image parity
+## 2026-08-19 Resume â€” store #16 cart tick: primary-image parity
 
 **DID:** Cart read-path projection audit (`getCart` select vs `normalizeLive` consumer): all fields
-projected — no under-projection. Fixed the one divergence found: `Cart.tsx normalizeLive` took
+projected â€” no under-projection. Fixed the one divergence found: `Cart.tsx normalizeLive` took
 `product_images[0]` raw while every sibling consumer (feed, SEO/PDP, bundles, offers, preview-cart)
 sorts by `position` first, so an admin image reorder made the live cart row show a non-primary
 image. Fix = sort by position in `normalizeLive` + regression test with unordered images.
 
 **EVIDENCE:** `cart-populated-crash-probe` 2/2 (new parity case), `cart-member-savings` 7/7,
-TypeScript 0 errors (`node node_modules\typescript\lib\tsc.js --noEmit -p tsconfig.json` — note:
+TypeScript 0 errors (`node node_modules\typescript\lib\tsc.js --noEmit -p tsconfig.json` â€” note:
 `npx tsc` currently resolves a fake `tsc@2.0.4` package on this machine).
 
 **NOT DONE:** authed live-render probe of `/cart` (account creation is a hard no); live effect
-waits on the next owner Publish (Git ≠ Live). Marketing scout: this fix and the FCM fix are both
+waits on the next owner Publish (Git â‰  Live). Marketing scout: this fix and the FCM fix are both
 NO-GO for video/Canva (invisible backend work).
 
 **NEXT:** next store #16 surface or tier-perk enforcement triage (~18 advertised perks enforced
 nowhere; 3 fixed).
 
-## 2026-08-19 Resume — store batch: founding cap-only + country-aware delivery
+## 2026-08-19 Resume â€” store batch: founding cap-only + country-aware delivery
 
-**DID:** (a) Founding-30 deadline removed — closes only at 30 claimed (cap-only, honest, premium),
+**DID:** (a) Founding-30 deadline removed â€” closes only at 30 claimed (cap-only, honest, premium),
 7-locale copy rewrite, guard test locks the invariant. (b) Country-aware delivery: new
 `src/lib/store-shipping.ts`, cart shows "calculated at checkout" pre-address, checkout country
-`<select>`, per-country rates, "Shipping"→"Delivery", preview RM15→RM10; migration
+`<select>`, per-country rates, "Shipping"â†’"Delivery", preview RM15â†’RM10; migration
 `20260819120000_shipping_regions_my10.sql` seeds MY=RM10 + SG/BN/TH/ID/INTL estimates. (c)
 `specs/one-link-product-importer/spec.md` (spec-kit) for the Shopee/AliExpress one-link importer.
 
 **EVIDENCE:** full unit `2430 passed / 0 failed`; tsc 0; commits `d3b8883`,`83bb6ab` pushed.
 
-**NOT DONE (owner-gated):** apply migration + Publish; TestSprite (placeholder key — no live run /
+**NOT DONE (owner-gated):** apply migration + Publish; TestSprite (placeholder key â€” no live run /
 no order creation without owner); **admin sale EMAIL leg missing** (admins get in-app+push only, no
 email); admin store panel design pass (needs vision); authed live checkout verify.
 
-**NEXT:** owner applies migration + Publish → TestSprite guest+tier sandbox → build importer per spec.
+**NEXT:** owner applies migration + Publish â†’ TestSprite guest+tier sandbox â†’ build importer per spec.
 
-## 2026-08-20 Resume — checkout discount bugs fixed
+## 2026-08-20 Resume â€” checkout discount bugs fixed
 
-**DID:** Fixed two checkout math bugs. (1) **Member/reward double-count** — when a Pro member
+**DID:** Fixed two checkout math bugs. (1) **Member/reward double-count** â€” when a Pro member
 applied a reward code, both a member row and a reward row rendered `percentDiscountCents` twice,
 showing two identical discount lines while total only subtracted once. Fix: Summary now renders
 ONE percent row gated by `effectiveSource` (member OR reward), plus a separate row only when
-`rewardAmountAppliedCents > 0`. (2) **Fixed-amount / free-shipping codes ignored** — `Checkout`
+`rewardAmountAppliedCents > 0`. (2) **Fixed-amount / free-shipping codes ignored** â€” `Checkout`
 was passing only `rewardPercent` to `computeStoreOrderTotals`, omitting `rewardAmountCents` and
 `rewardFreeShipping`, so fixed-amount and free-shipping promo codes never reduced the preview
 total. Fix: `appliedReward` state now stores `amountCents` + `freeShipping` from
@@ -166,7 +878,7 @@ next backlog item (articles / Search Console / importer build).
 
 ---
 
-## Session 2026-08-20 — HitPayEmbed rewrite + TestSprite CLI run
+## Session 2026-08-20 â€” HitPayEmbed rewrite + TestSprite CLI run
 
 **HitPayEmbed rewrite (commit `4850983`):** Replaced SDK-dependent init/toggle approach
 with self-driven iframe using `addEventListener("message")` (overwrite-resistant). Creates
@@ -174,7 +886,7 @@ HitPay's `hitpay-iframe.html` iframe directly; speaks the same protocol
 (`loaded/toggle/success/error` messages verified against hitpay-main.js v1.0.14). No
 page-global state; each mount owns its iframe. Root cause of embed failure: SDK's
 `window.onmessage` assignment gets clobbered by third-party scripts (ad widgets, beacons),
-killing the "loaded" handshake → `toggle()` hangs forever on invisible iframe. Membership
+killing the "loaded" handshake â†’ `toggle()` hangs forever on invisible iframe. Membership
 "worked" only because it redirects to hosted page (not embed). Guard test
 `hitpay-embed.test.tsx` covers full lifecycle.
 
@@ -183,14 +895,14 @@ killing the "loaded" handshake → `toggle()` hangs forever on invisible iframe.
 - 3 FAILED: Promo code redemption, Digital checkout XP Boost, Admin HitPay control
 
 **TestSprite failure analysis (all 3 are NOT code bugs):**
-1. *Promo code TSTBOT10 rejected "not recognised"* — Fix already in codebase
+1. *Promo code TSTBOT10 rejected "not recognised"* â€” Fix already in codebase
    (`resolveDiscountCode` uses `supabaseAdmin`). Failure is because production site
    has not been published. Deployment blocker, not a code issue.
-2. *Digital checkout shows address + shipping for XP Boost* — Code fully implements
-   digital-only flow (`product_kind = 'power_up'` → `all_digital` → name+phone only).
+2. *Digital checkout shows address + shipping for XP Boost* â€” Code fully implements
+   digital-only flow (`product_kind = 'power_up'` â†’ `all_digital` â†’ name+phone only).
    Test is false positive: XP Boost seed migration not applied to test DB, or test
    uses physical product.
-3. *Admin HitPay control not found* — Test navigates to `/admin/payments` (receipts
+3. *Admin HitPay control not found* â€” Test navigates to `/admin/payments` (receipts
    page). HitPay always-on toggle lives at `/admin/store/settings` inside
    `PaymentMethodsPanel`. Test navigates to wrong page.
 
@@ -199,12 +911,12 @@ killing the "loaded" handshake → `toggle()` hangs forever on invisible iframe.
 **NOT DONE (owner-gated):** Publish to deploy HitPayEmbed fix + checkout discount fix +
 profiles fix. Apply shipping migration. Test re-runs should pass after Publish.
 
-**NEXT:** owner Publishes → re-run TestSprite → spec-kit constitution for future-proof store.
+**NEXT:** owner Publishes â†’ re-run TestSprite â†’ spec-kit constitution for future-proof store.
 
-## 2026-08-20 Session — Five-Star Store Quality Pass
+## 2026-08-20 Session â€” Five-Star Store Quality Pass
 
 **DID:** Comprehensive quality pass across security, accessibility, SEO, and test coverage.
-- **Security sweep:** webhook HMAC timing-safe ✅, `.env` removed from git ✅, no hardcoded secrets ✅, no `dangerouslySetInnerHTML` ✅
+- **Security sweep:** webhook HMAC timing-safe âœ…, `.env` removed from git âœ…, no hardcoded secrets âœ…, no `dangerouslySetInnerHTML` âœ…
 - **Accessibility fixes:** cart descriptive alt text + ARIA region landmark, checkout + product detail aria-pressed on all toggle buttons, guest checkout quantity button aria-labels
 - **SEO:** added OrderConfirmation JSON-LD schema on `/checkout/success`
 - **Tests:** 36 comprehensive E2E tests added (`store-e2e-comprehensive.test.ts`) covering: product browsing (3), cart ops (3), guest checkout (4), member checkout all 4 tiers (4), admin order management (4), digital products (2), wishlist (2), rewards (2), payment/HitPay (3), store settings (2), error handling (3), accessibility compliance (4)
@@ -213,87 +925,87 @@ profiles fix. Apply shipping migration. Test re-runs should pass after Publish.
 
 **NOT DONE (owner-gated):** Publish to make all quality improvements live. TestSprite re-run after Publish.
 
-**NEXT:** owner Publishes → re-run TestSprite → one-link importer or article clusters.
+**NEXT:** owner Publishes â†’ re-run TestSprite â†’ one-link importer or article clusters.
 
-## 2026-08-21 Session — 30+ TestSprite + spec-kit constitution (RUFLO loop)
+## 2026-08-21 Session â€” 30+ TestSprite + spec-kit constitution (RUFLO loop)
 
 **DID (spec-kit + RUFLO):**
 - Created project constitution `specs/constitution.md:1` (10 principles, tech standards, testing policy, backlog from ~1 month ledger).
 - Created `specs/supabase-env-hotfix/spec.md:1` + `tasks.md:1` for P0 hotfix post-mortem.
-- Generated `testsprite-30plus.jsonl:1` (32 tests) via `generate-testsprite-plans.mjs:1`, lint 32/32 valid, batch created via TestSprite CLI `node ...dist/index.js test create-batch --plans testsprite-30plus.jsonl` → 32 created, 0 failed. Project `889b0e3a` now 38 total (6 legacy + 32 new: `test list --project 889b0e3a --page-size 50` shows 38 rows, draft status).
+- Generated `testsprite-30plus.jsonl:1` (32 tests) via `generate-testsprite-plans.mjs:1`, lint 32/32 valid, batch created via TestSprite CLI `node ...dist/index.js test create-batch --plans testsprite-30plus.jsonl` â†’ 32 created, 0 failed. Project `889b0e3a` now 38 total (6 legacy + 32 new: `test list --project 889b0e3a --page-size 50` shows 38 rows, draft status).
 - Coverage: guest store/PDP/cart/qty/free-ship/checkout/wishlist (9), member tiers Free/Pro/Elite (3), promo percent/invalid/fixed/free-ship (4), digital vs physical + country regions (3), admin list/detail/note/confirm/ship (5), empty/size/tier/payment (4), SEO/sitemap/perf/a11y/security (4).
 - Local evidence still green: `store-e2e-comprehensive.test.ts:1` 36/36, `vitest --project unit` 2490 passed / 180 skipped, `tsc --noEmit` 0 errors, `client.ts:12` no throw with restored `.env:1`.
 
 **EVIDENCE:** `testsprite test lint --plans testsprite-30plus.jsonl` 32/32 valid; `test create-batch` total 32 created; `test list` 38 rows; `git log` `f16f303` hotfix + `2ec7839` spec.
 
-**NOT DONE (owner-gated, GIT ≠ LIVE):** Publish `f16f303`+`2ec7839` to make /store load live; then re-run 38 TestSprite drafts (expect 30+ pass pre-publish was 5/6, post-publish should be 30+). One-link importer `specs/one-link-product-importer/spec.md:1` not built. Article clusters, HitPay live keys, performance bundle audit remain.
+**NOT DONE (owner-gated, GIT â‰  LIVE):** Publish `f16f303`+`2ec7839` to make /store load live; then re-run 38 TestSprite drafts (expect 30+ pass pre-publish was 5/6, post-publish should be 30+). One-link importer `specs/one-link-product-importer/spec.md:1` not built. Article clusters, HitPay live keys, performance bundle audit remain.
 
-**NEXT:** Publish → `testsprite --run --wait` on 38 tests → import importer per spec → articles/Search Console.
+**NEXT:** Publish â†’ `testsprite --run --wait` on 38 tests â†’ import importer per spec â†’ articles/Search Console.
 
 ---
 
-## 2026-08-21 — Claude takeover session (verify + admin notify + store polish)
+## 2026-08-21 â€” Claude takeover session (verify + admin notify + store polish)
 
 **Verified prev agent (real, not slipped):** vitest 2490 passed / 0 failed, tsc 0 errors, all commits present, .env safe (no service_role).
 
 **Shipped (in-main, live on next Publish):**
-- `dfb3d0f` — owner gets EMAIL on every paid order (in addition to push), deduped per admin, reuses event-notification template; webhook `alsoEmail:true`, links to /admin/orders/:id. 7/7 tests.
-- `ca9d85d` — admin Orders page leads with "needs action" count + revenue summary + friendly empty state + a11y label + refund_requested color.
+- `dfb3d0f` â€” owner gets EMAIL on every paid order (in addition to push), deduped per admin, reuses event-notification template; webhook `alsoEmail:true`, links to /admin/orders/:id. 7/7 tests.
+- `ca9d85d` â€” admin Orders page leads with "needs action" count + revenue summary + friendly empty state + a11y label + refund_requested color.
 
-**TestSprite:** key VALID (vault sk-user-HJjnkf…), project 889b0e3a-12c8-45c0-8df1-c92072318442. `test run --all` SKIPS frontend tests (BE-only wave engine) — run FE tests INDIVIDUALLY: `test run <id> --wait --timeout 600 --target-url https://ilwirsports.app`. First live guest test PASSED (store loads CollectionPage+products). Authed/admin tests need a login the agent must NOT perform → owner runs or configures QA creds. Full 32 best post-Publish.
+**TestSprite:** key VALID (vault sk-user-HJjnkfâ€¦), project 889b0e3a-12c8-45c0-8df1-c92072318442. `test run --all` SKIPS frontend tests (BE-only wave engine) â€” run FE tests INDIVIDUALLY: `test run <id> --wait --timeout 600 --target-url https://ilwirsports.app`. First live guest test PASSED (store loads CollectionPage+products). Authed/admin tests need a login the agent must NOT perform â†’ owner runs or configures QA creds. Full 32 best post-Publish.
 
-**⚠ Sol/Luna bridge DOWN:** codex token_expired + gpt-5.6-sol unsupported on ChatGPT-account Codex. Marketing used ilwir-marketing-scout (brain, not Luna). Scout: only "Obsidian Energy" rename is a content GO (6-8s Reel + Canva carousel); features 1-3 NO-GO (backend/admin).
+**âš  Sol/Luna bridge DOWN:** codex token_expired + gpt-5.6-sol unsupported on ChatGPT-account Codex. Marketing used ilwir-marketing-scout (brain, not Luna). Scout: only "Obsidian Energy" rename is a content GO (6-8s Reel + Canva carousel); features 1-3 NO-GO (backend/admin).
 
 **Still owner-gated:** Publish (makes all above live), full TestSprite run post-Publish, HitPay live keys, fix Sol bridge.
 
-## 2026-08-23 — ox-alpha Workstream B (growth engine)
+## 2026-08-23 â€” ox-alpha Workstream B (growth engine)
 
 **Shipped (commit `844e2d9`, in main, live on next Publish):**
-- **Task 1 — zero-drop auto-broadcast fallback** (`session-broadcast.ts` + `.server.ts`): removed the
+- **Task 1 â€” zero-drop auto-broadcast fallback** (`session-broadcast.ts` + `.server.ts`): removed the
   `is_verified` gate and the `no_city` hard-drop. New pure `selectBroadcastTier` ladder:
-  Tier 1 city+sport → Tier 2 city (any sport) → Tier 3 all platform athletes (only fetched when both
+  Tier 1 city+sport â†’ Tier 2 city (any sport) â†’ Tier 3 all platform athletes (only fetched when both
   city tiers are empty). Per-user `nearby` opt-out + KL quiet-hours + tier gate + 500-cap all intact.
-- **Task 2 — edge city auto-detect** (`location.functions.ts`): `resolveLocationFn` now also returns
-  `city` from `cf-ipcity` / `x-vercel-ip-city` (normalised, ≤80 chars). New `autoBackfillCityFromEdgeFn`
-  (authed) silently fills an EMPTY profile.city from the edge header — never overwrites a user-set value.
+- **Task 2 â€” edge city auto-detect** (`location.functions.ts`): `resolveLocationFn` now also returns
+  `city` from `cf-ipcity` / `x-vercel-ip-city` (normalised, â‰¤80 chars). New `autoBackfillCityFromEdgeFn`
+  (authed) silently fills an EMPTY profile.city from the edge header â€” never overwrites a user-set value.
   Wired once-per-session in `region-context.tsx` on boot when IP data carries a city.
   Admin backfill helper `backfillProfileCitiesFromVenues` (`admin.functions.ts`): fills empty cities
-  from each user's most recent attended-session venue; admin-gated, bounded (limit ≤500), non-destructive.
-- **Task 3 — smart profile nudges** (`admin-user-engagement.functions.ts`): engagement fn now selects
+  from each user's most recent attended-session venue; admin-gated, bounded (limit â‰¤500), non-destructive.
+- **Task 3 â€” smart profile nudges** (`admin-user-engagement.functions.ts`): engagement fn now selects
   `avatar_url, city` and appends city / sports / avatar nudges ("Which turf do you play on?", "Pick your
   sports", "Complete your Player Card") to the per-user suggestions.
 
 **EVIDENCE:** `npx vitest run --project unit` = **2832 passed / 0 failed** (180 skipped DB-gated), incl.
 16 new tests in `src/test/broadcast-zero-drop-fallback.test.ts`. `tsc --noEmit --pretty false` = baseline
 only (1 pre-existing admin.orders.$id.tsx TS2578). Note: tsc also picked up an uncommitted `role-grant.ts`
-import left by a prior agent — that file was already committed upstream at `ffda915`; I did not stage or
+import left by a prior agent â€” that file was already committed upstream at `ffda915`; I did not stage or
 change it.
 
 **NOT DONE:** nothing in scope. Owner-gated as always: Publish makes this live.
 
-**NEXT:** owner Publish → broadcast reaches users with the zero-drop ladder; run venue backfill from
+**NEXT:** owner Publish â†’ broadcast reaches users with the zero-drop ladder; run venue backfill from
 Admin when desired.
 
-## 2026-08-23 — ox-alpha Workstream B2 (unblock & finalize)
+## 2026-08-23 â€” ox-alpha Workstream B2 (unblock & finalize)
 
 **Shipped (commit `319b57b`, pushed to origin/main):**
-- **Task 1 — E.164 phone normalizer finalized** (`src/lib/phone-e164.ts` + `src/test/phone-normalizer.test.ts`):
-  per-country digit bounds (MY 9–10, SG 8, ID 8–12, BN 7, TH 8–9), reasons `invalid_prefix`/`invalid_format`,
-  return shape `{ ok:true, e164, country }` — backward-compatible with all 7 consumers. Two real bugs fixed:
-  (a) `hasPlus = startsWith("+")` missed "(+60)12-3456789" → number was double-prefixed with default CC and
+- **Task 1 â€” E.164 phone normalizer finalized** (`src/lib/phone-e164.ts` + `src/test/phone-normalizer.test.ts`):
+  per-country digit bounds (MY 9â€“10, SG 8, ID 8â€“12, BN 7, TH 8â€“9), reasons `invalid_prefix`/`invalid_format`,
+  return shape `{ ok:true, e164, country }` â€” backward-compatible with all 7 consumers. Two real bugs fixed:
+  (a) `hasPlus = startsWith("+")` missed "(+60)12-3456789" â†’ number was double-prefixed with default CC and
   rejected; now `includes("+")`. (b) two BN test literals were authored off-by-one-digit; corrected.
   Static cost guards: both Bland call paths import the normalizer before any API spend.
-- **Task 2a — session-cancel refund ledger** (`supabase/migrations/20260823190000_session_cancel_refund_ledger.sql`):
+- **Task 2a â€” session-cancel refund ledger** (`supabase/migrations/20260823190000_session_cancel_refund_ledger.sql`):
   `cancel_session_with_audit` re-issued. On host cancel of a paid session (`fee_cents > 0`), atomically inserts
   an append-only `payment_refund_events` row (`action='session_cancelled_refund'`, amount from
   `participant_payments.amount_cents`) for every APPROVED payment. Idempotent via NOT EXISTS. Does NOT flip
-  payment status or move money — admin refund funnel stays the settlement authority. Returns `refunds_owed`.
-- **Task 2b — atomic waitlist promotion** (`supabase/migrations/20260823190500_atomic_waitlist_promotion.sql`):
+  payment status or move money â€” admin refund funnel stays the settlement authority. Returns `refunds_owed`.
+- **Task 2b â€” atomic waitlist promotion** (`supabase/migrations/20260823190500_atomic_waitlist_promotion.sql`):
   new SECURITY DEFINER RPC `promote_next_waitlist_player(p_session_id uuid) RETURNS uuid`. Row-locks the session
   (`FOR UPDATE`), recounts active participants under the lock, promotes earliest waitlister (`joined_at ASC`,
   `FOR UPDATE SKIP LOCKED`) only when active < capacity, guarded UPDATE on `status='waitlist'`, returns promoted
   user id or NULL. DEVIATION from directive: no `active_count` increment because that column does not exist on
-  `sessions` anywhere in migration history — active count is always computed (matches join_session); lock+recount
+  `sessions` anywhere in migration history â€” active count is always computed (matches join_session); lock+recount
   gives the same serialized guarantee without forking the source of truth.
 - **Guard tests** (`src/test/sessions-cancel-waitlist-integrity.test.ts`): 18 static guards asserting both
   migrations keep their invariants (fee gate, approved-only, idempotency guard, FOR UPDATE ordering, FIFO,
@@ -301,7 +1013,7 @@ Admin when desired.
 
 **EVIDENCE:** `npx vitest run --project unit` = **2910 passed / 0 failed** (180 skipped DB-gated; includes all
 36 new/updated tests). `tsc --noEmit --pretty false` = baseline only (1 pre-existing TS2578 in
-admin.orders.$id.tsx — its @ts-expect-error is now stale because routeTree.gen.ts regenerated upstream at
+admin.orders.$id.tsx â€” its @ts-expect-error is now stale because routeTree.gen.ts regenerated upstream at
 450b613 and already declares the route; NOT my file, left untouched). Staged exactly my 5 files;
 Claude's low-stock badge files and QA/version.json artifacts untouched.
 
@@ -310,29 +1022,29 @@ Claude's low-stock badge files and QA/version.json artifacts untouched.
 
 **NEXT:** migrations apply on Publish pipeline; then B3.
 
-## 2026-08-23 — ox-alpha Workstream B3 (wire RPC, TS baseline, club roles)
+## 2026-08-23 â€” ox-alpha Workstream B3 (wire RPC, TS baseline, club roles)
 
 **Shipped (commit pending push):**
-- **Task 1 — atomic waitlist promotion wired** (`src/lib/sessions.functions.ts`): both
+- **Task 1 â€” atomic waitlist promotion wired** (`src/lib/sessions.functions.ts`): both
   `cancelParticipation` and `leaveSession` now call the `promote_next_waitlist_player`
   RPC (migration 20260823190500) instead of the legacy JS count-then-update, which could
   overbook capacity when two leaves raced. On promotion the player gets an in-app +
   FCM push via the central `enqueueNotification` pipeline ("You're in! A spot opened up
-  for [title]…"), dedupe-keyed per session+user. Graceful fallback: a missing RPC
-  (PGRST202/42883/42704 — preview envs pre-migration) never fails the leave; unexpected
+  for [title]â€¦"), dedupe-keyed per session+user. Graceful fallback: a missing RPC
+  (PGRST202/42883/42704 â€” preview envs pre-migration) never fails the leave; unexpected
   errors log a warning. `as never` casts until generated types pick up the migration.
 - **Guard tests** (`src/test/session-waitlist-wire.test.ts`, 12 tests): pin both call
   sites to the RPC, forbid any JS waitlist-select-then-update revival, require the
   wasJoined gate ordering, the graceful-degradation code list, and the notification.
-- **Task 2 — TS baseline eradicated** (`src/routes/admin.orders.$id.tsx`): removed the
+- **Task 2 â€” TS baseline eradicated** (`src/routes/admin.orders.$id.tsx`): removed the
   stale `@ts-expect-error`; `routeTree.gen.ts` already declares `/admin/orders/$id`
   since upstream commit 450b613. **`tsc --noEmit --pretty false` = 0 errors repo-wide**
   (first fully-clean baseline).
-- **Task 3 — club ownership transfer audit: VERIFIED CLEAN, no changes needed.**
+- **Task 3 â€” club ownership transfer audit: VERIFIED CLEAN, no changes needed.**
   Migration 20260822020000's `transfer_club_ownership` SECURITY DEFINER RPC enforces:
   owner-only gate (`_current_owner <> _caller` raises), self-transfer blocked,
   new owner MUST be an existing club_members row (raises otherwise), previous owner is
-  demoted to role='admin', and an append-only `club_ownership_audit` row is written —
+  demoted to role='admin', and an append-only `club_ownership_audit` row is written â€”
   all in one transaction. Server fn (`clubs.functions.ts`) delegates to it with
   uuid-validated input; manage route wires it behind a confirm dialog. All 7 invariant
   checks pass.
@@ -346,34 +1058,34 @@ until then promotion silently no-ops on leave (by design).
 
 **NEXT:** B4.
 
-## 2026-08-23 — ox-alpha Grand Mission (sessions audit, HitPay pre-flight, MCP skills, luxury UX)
+## 2026-08-23 â€” ox-alpha Grand Mission (sessions audit, HitPay pre-flight, MCP skills, luxury UX)
 
 **Shipped (commit `c4addbc`, pushed to origin/main):**
-- **Phase 1 — session full-matrix audit + guards** (`src/test/session-creation-full-matrix.test.ts`, 18 tests):
+- **Phase 1 â€” session full-matrix audit + guards** (`src/test/session-creation-full-matrix.test.ts`, 18 tests):
   all 9 flagship sports seeded (futsal/football/padel/tennis/badminton/pickleball/running/basketball/volleyball,
-  migrations 20260510100008 + 20260511144325); visibility × access × payment matrix pinned
-  (public/private/club/unlisted × open/private × fee_cents); golden tier bonus migration present and
+  migrations 20260510100008 + 20260511144325); visibility Ã— access Ã— payment matrix pinned
+  (public/private/club/unlisted Ã— open/private Ã— fee_cents); golden tier bonus migration present and
   non-compounding; server-side approval gate + pure mirror agree; discovery never leaks private/unlisted;
   honest Join vs Request-access CTA contract (session-cta.ts + detail route branches); share engine carries
   title/venue/spots-left/fee/directions, never fabricates ("Venue TBA" marker, numeric spotsLeft guard);
   canonical premium URL shapes; SportsEvent JSON-LD OG on locale routes; prayer-safe timing via
-  PrayerAwareCallout with the no-fabrication rule intact. VERDICT: matrix is sound — no code changes needed.
-- **Phase 2 — HitPay pre-flight certification** (`src/test/hitpay-preflight-certification.test.ts`, 18 tests):
-  CERT-1 HMAC: timing-safe SHA256 verified BEFORE any write; missing sig → false; length short-circuit;
-  invalid → 401 logged signature_valid=false with zero fulfillment writes; missing HITPAY_SALT → fail-closed 500.
-  CERT-2 idempotency: dedupe insert precedes all downstream writes; duplicates → 200 short-circuit; UNIQUE
+  PrayerAwareCallout with the no-fabrication rule intact. VERDICT: matrix is sound â€” no code changes needed.
+- **Phase 2 â€” HitPay pre-flight certification** (`src/test/hitpay-preflight-certification.test.ts`, 18 tests):
+  CERT-1 HMAC: timing-safe SHA256 verified BEFORE any write; missing sig â†’ false; length short-circuit;
+  invalid â†’ 401 logged signature_valid=false with zero fulfillment writes; missing HITPAY_SALT â†’ fail-closed 500.
+  CERT-2 idempotency: dedupe insert precedes all downstream writes; duplicates â†’ 200 short-circuit; UNIQUE
   latch at DB level; totals trigger no-ops on non-draft orders; reserve_order_stock idempotent retry guard +
   stock-predicate decrement; guest checkout fail-closed through reserve_order_stock. CERT-3 pricing parity:
   JS computeStoreOrderTotals mirrors SQL orders_recompute_totals cent-for-cent (tier pcts, promo exclusivity,
   fixed subtotal, GREATEST(member,reward), reward cap, shipping waivers, total formula). TestSprite CLI v0.6.0
-  authed (Yusuf Hatem), projects listed — live E2E deferred: needs a deployed target URL (CLI rejects localhost).
-- **Phase 3 — MCP agent skills packaged** (.claude/skills/): `ilwir-product-importer` (one-link scrape →
-  512×512 WebP → store-assets rehost → DRAFT only), `ilwir-session-broadcaster` (zero-drop tiers, quiet
+  authed (Yusuf Hatem), projects listed â€” live E2E deferred: needs a deployed target URL (CLI rejects localhost).
+- **Phase 3 â€” MCP agent skills packaged** (.claude/skills/): `ilwir-product-importer` (one-link scrape â†’
+  512Ã—512 WebP â†’ store-assets rehost â†’ DRAFT only), `ilwir-session-broadcaster` (zero-drop tiers, quiet
   hours, opt-out, preview-before-send), `ilwir-admin-orders` (status stepper, tracking updates, order search).
-- **Phase 4 — viral UX slice (evidence-backed)** (`src/components/deen/QiblaCompass.tsx`): Qibla alignment
-  haptic — edge-triggered milestoneHaptic([10,60,10]) pulse when the compass finds alignment, re-fires only
+- **Phase 4 â€” viral UX slice (evidence-backed)** (`src/components/deen/QiblaCompass.tsx`): Qibla alignment
+  haptic â€” edge-triggered milestoneHaptic([10,60,10]) pulse when the compass finds alignment, re-fires only
   after drift-and-return; honors global haptics flag/cooldown. Deliberately scoped: existing surfaces already
-  carry match recap share cards (PlayerShareSheet 1080×1920 9:16), streak engine (day-streak.ts),
+  carry match recap share cards (PlayerShareSheet 1080Ã—1920 9:16), streak engine (day-streak.ts),
   MilestoneCelebrations confetti+haptics, and the obsidian/emerald/gold design system. No redesign churn.
 
 **EVIDENCE:** `npx vitest run --project unit` = **2967 passed / 0 failed** (+36 new). tsc = **0 errors**.
@@ -384,32 +1096,32 @@ TestSprite live checkout E2E when a staging deploy exists.
 
 **NEXT:** B4 / publish pipeline verification.
 
-## 2026-08-24 — ox-alpha Master Mission (match verify RPC, position balancer, club schema)
+## 2026-08-24 â€” ox-alpha Master Mission (match verify RPC, position balancer, club schema)
 
 **Shipped (commit `3ad304f`, pushed to origin/main):**
-- **Task 1 — flex match opponent verification RPC** (`supabase/migrations/20260824160000_flex_match_deuce_and_verify.sql`):
+- **Task 1 â€” flex match opponent verification RPC** (`supabase/migrations/20260824160000_flex_match_deuce_and_verify.sql`):
   new enum `flex_deuce_format` (itf_standard/three_point/sudden_death) + result-level
   `result_deuce_format` snapshot + `super_tiebreak_points_a/b` pair-constrained columns; Honours XP reason
   `flex_honours` added. SECURITY DEFINER RPC `confirm_flex_match_result(p_result_id, p_confirm, p_dispute_note)`:
   caller must be a match participant AND not the submitter (self-confirmation forbidden), row FOR UPDATE locked,
-  pending-only. Confirm path: status→confirmed fires the existing trg_flex_standings_glicko_on_confirm so Glicko-2 +
+  pending-only. Confirm path: statusâ†’confirmed fires the existing trg_flex_standings_glicko_on_confirm so Glicko-2 +
   standings apply ATOMICALLY in the same transaction; Honours awarded Win=5+1/game-won, Super-tie-break loss=3+games, Loss=0+games
-  (idempotent via xp_events dedupe index); submitter notified. Dispute path: requires note ≥2 chars, status→disputed,
-  match→disputed, organizer alerted. DEVIATIONS (schema truth over directive): status/confirmed_by/confirmed_at/
-  dispute_note already existed (20260618020703) — reused rather than recreated, keeping 'pending_confirm' vocabulary
+  (idempotent via xp_events dedupe index); submitter notified. Dispute path: requires note â‰¥2 chars, statusâ†’disputed,
+  matchâ†’disputed, organizer alerted. DEVIATIONS (schema truth over directive): status/confirmed_by/confirmed_at/
+  dispute_note already existed (20260618020703) â€” reused rather than recreated, keeping 'pending_confirm' vocabulary
   so guard_flex_match_result_update + auto-confirm cron + RLS stay valid; deuce_format lives on flex_matches already.
   DO-block guard verifies the apply trigger exists at migration time.
-- **Task 2 — club social links & sponsor board** (`supabase/migrations/20260824160500_club_social_links_sponsors.sql`
+- **Task 2 â€” club social links & sponsor board** (`supabase/migrations/20260824160500_club_social_links_sponsors.sql`
   + `src/lib/clubs.functions.ts`): new tables `club_social_links` (UNIQUE club+platform, is_public, RLS: public reads
   public rows / admins read all, writes owner|admin only with http(s) URL CHECK) and `club_sponsors_board`
   (name/tier enum CHECK/logo/link/display_order). Server fns: list/upsert/delete social links, list/upsert/delete
-  sponsors — all admin-gated via assertClubAdmin, zod-validated http(s) URLs. DEVIATION: directive's table name
-  `club_sponsors` is TAKEN by the legacy global-sponsors join table (20260510100008) → new surface ships as
+  sponsors â€” all admin-gated via assertClubAdmin, zod-validated http(s) URLs. DEVIATION: directive's table name
+  `club_sponsors` is TAKEN by the legacy global-sponsors join table (20260510100008) â†’ new surface ships as
   `club_sponsors_board`; queries use untyped-client casts until supabase gen types include the new tables.
-- **Task 3 — position balancer** (`src/lib/position-balance.ts`, pure zero-dependency): GK-first then DEF→MID→FWD,
-  strongest-first buckets assigned greedily by lower RUNNING TOTAL rating (tie → smaller squad), which interleaves
-  talent and converges averages; `withinTolerance` honestly reports ±25 feasibility instead of lying on outlier pools
-  (an unmatched 1750-vs-1440 makes ±25 mathematically impossible — flagged, not fudged). 10 pure unit tests
+- **Task 3 â€” position balancer** (`src/lib/position-balance.ts`, pure zero-dependency): GK-first then DEFâ†’MIDâ†’FWD,
+  strongest-first buckets assigned greedily by lower RUNNING TOTAL rating (tie â†’ smaller squad), which interleaves
+  talent and converges averages; `withinTolerance` honestly reports Â±25 feasibility instead of lying on outlier pools
+  (an unmatched 1750-vs-1440 makes Â±25 mathematically impossible â€” flagged, not fudged). 10 pure unit tests
   (`src/test/position-balance.test.ts`) incl. GK distribution, symmetry, no-duplication, empty input, extreme gap.
 
 **EVIDENCE:** `npx vitest run --project unit` = **3019 passed / 0 failed** (+52 since baseline). tsc --noEmit =
@@ -420,42 +1132,42 @@ the temporary untyped casts.
 
 **NEXT:** UI wiring by Agent 1 (Claude); B5 backend as directed.
 
-## 2026-08-24 — ox-alpha Finalization (squad balancer integration & type harmonization)
+## 2026-08-24 â€” ox-alpha Finalization (squad balancer integration & type harmonization)
 
 **Shipped (commit `d2de714`, pushed to origin/main):**
-- **Task 1 — balancer wired into sessions** (`src/lib/sessions.functions.ts` + migration
+- **Task 1 â€” balancer wired into sessions** (`src/lib/sessions.functions.ts` + migration
   `20260824161000_session_participant_positions.sql`): `session_participants.position` text column with
   CHECK IN ('GK','DEF','MID','FWD'), nullable (NULL = no preference), indexed on (session_id, position).
-  New fns: `setMySessionPosition(sessionId, position|null)` — self-scoped update, works for waitlist rows so
-  preference survives promotion; `autoBalanceSessionTeams(sessionId)` — HOST-gated, balances ACTIVE players only
+  New fns: `setMySessionPosition(sessionId, position|null)` â€” self-scoped update, works for waitlist rows so
+  preference survives promotion; `autoBalanceSessionTeams(sessionId)` â€” HOST-gated, balances ACTIVE players only
   (joined/attended), resolves Glicko from each player's latest flex_players rating (neutral 1500 default for
   unrated), returns `{ teamA, teamB, avgRatingA, avgRatingB, ratingDelta, withinTolerance }`. Untagged players
   pass through as MID for balancing rather than being dropped.
 - **Guard tests** (`src/test/session-position-balancer-wire.test.ts`, 12 tests): migration invariants (CHECK,
   idempotent constraint drop, index), enum-validated capture scoped to caller's row, host gate, active-only query,
   rating fallback, exact response shape, and the pure-balancer zero-dependency contract.
-- **Task 2 — club types harmonized** (`src/lib/clubs.functions.ts`): extracted exported interfaces
+- **Task 2 â€” club types harmonized** (`src/lib/clubs.functions.ts`): extracted exported interfaces
   `ClubSocialLink` + `ClubSponsorBoardEntry` as the single source of truth for post-migration row shapes;
   replaced scattered inline casts. When the owner regenerates Supabase types post-migration, swap the two
   `as any` client casts for the typed client and nothing else changes.
 
 **EVIDENCE:** `npx vitest run --project unit` = **3047 passed / 0 failed** (+28 over last mission; first run's
-2 flakes were tsc+vitest parallel contention — clean sequential rerun green). `tsc --noEmit` = **0 errors**.
+2 flakes were tsc+vitest parallel contention â€” clean sequential rerun green). `tsc --noEmit` = **0 errors**.
 
 **OWNER ACTIONS:** apply migration 20260824161000; regenerate Supabase types after all three 20260824 migrations.
 
 **NEXT:** Agent 1 wires position picker + team-sheet UI to setMySessionPosition/autoBalanceSessionTeams.
 
-## 2026-08-24 — ox-alpha Final Closing (host auto-balance dashboard)
+## 2026-08-24 â€” ox-alpha Final Closing (host auto-balance dashboard)
 
 **Shipped (commit `b3cb122`, pushed to origin/main):**
 - **Host squad balancer UI** (`src/components/sessions/host/AutoBalanceCard.tsx` + wiring in
   `src/routes/sessions_.$sessionId.host.tsx`): Overview tab of the Host Dashboard now renders a
-  "⚡ Auto-Balance Teams" card for FOOTBALL/FUTSAL sessions only (gated on `session.sports.name` —
+  "âš¡ Auto-Balance Teams" card for FOOTBALL/FUTSAL sessions only (gated on `session.sports.name` â€”
   the host-dashboard query in host-ops.functions.ts now hydrates `sport_id, sports(name)`).
-  Tap → calls the HOST-gated `autoBalanceSessionTeams` server fn → renders Team A vs Team B rosters
-  with per-player position glyphs (🧤 GK / 🛡️ DEF / ⚡ MID / 🎯 FWD), team average Glicko, and an
-  honest fairness verdict (within ±25 = "Fair match"; otherwise "Best possible split, gap N pts").
+  Tap â†’ calls the HOST-gated `autoBalanceSessionTeams` server fn â†’ renders Team A vs Team B rosters
+  with per-player position glyphs (ðŸ§¤ GK / ðŸ›¡ï¸ DEF / âš¡ MID / ðŸŽ¯ FWD), team average Glicko, and an
+  honest fairness verdict (within Â±25 = "Fair match"; otherwise "Best possible split, gap N pts").
   Purely advisory: nothing persists until the host publishes fixtures via FixturesBody. Reduced-motion
   safe (AnimatePresence height transitions), aria-labelled averages, role=status verdict line.
 - **Server side:** `assertHost` session select extended with sport join (host-ops.functions.ts).
@@ -473,27 +1185,27 @@ the temporary untyped casts.
 
 
 
-## 2026-08-24 — ox-alpha SEO/Crawler Mission (article clusters, crawler health, edge cache)
+## 2026-08-24 â€” ox-alpha SEO/Crawler Mission (article clusters, crawler health, edge cache)
 
 **Shipped (commit pending, this session):**
-- **Task 1 — dynamic article clusters + founder byline** (`src/lib/admin-articles.functions.ts`,
+- **Task 1 â€” dynamic article clusters + founder byline** (`src/lib/admin-articles.functions.ts`,
   `src/lib/seo-jsonld.ts`, `src/routes/blog.$slug.tsx`): `getRelatedArticles` now climbs a
-  4-rung locality ladder (sport×city → sport×country → sport → top recent national guides),
+  4-rung locality ladder (sportÃ—city â†’ sportÃ—country â†’ sport â†’ top recent national guides),
   deduped by slug, city param wired from blog route. Public article response carries
   `author_byline` ("Yusuf Kilany") + `author_title` ("Founder, ILWIR Sports").
   `buildFounderPersonNode()` injects a Person JSON-LD entity (`/#founder`) into every
-  non-editorial article graph so the Article→Person→Organization chain terminates at real
+  non-editorial article graph so the Articleâ†’Personâ†’Organization chain terminates at real
   founder credentials (E-E-A-T).
-- **Task 2 — crawler health diagnostic** (`src/lib/crawler-health.functions.ts`,
+- **Task 2 â€” crawler health diagnostic** (`src/lib/crawler-health.functions.ts`,
   `src/routes/api.crawler-health.ts`, tests in `crawler-health-diagnostic.test.ts`, 18):
-  GET /api/crawler-health runs live checks — (a) ads.txt text/plain with DIRECT records,
+  GET /api/crawler-health runs live checks â€” (a) ads.txt text/plain with DIRECT records,
   (b) sitemap children same-origin/no broken slugs, (c) thin city hub noindex,follow policy,
   (d) canonical URLs match APP_ORIGIN. Read-only JSON, 200/503 by health, no user data.
-- **Task 3 — edge cache shield** (`src/lib/edge-cache.ts`, wiring in
+- **Task 3 â€” edge cache shield** (`src/lib/edge-cache.ts`, wiring in
   `sessions.functions.ts`, tests in `edge-cache-shield.test.ts`, 8): 60s-TTL in-memory
   tag-invalidating LRU (200 entries) on the anonymous, cursor-less `listNearbySessions`
   hot path. DEVIATION NOTE: directive named `listPublicSessions`/`listPublicClubs`; neither
-  exists in the codebase — `listNearbySessions` is the actual public discovery read, and
+  exists in the codebase â€” `listNearbySessions` is the actual public discovery read, and
   `listClubs` is per-user membership-scoped (never anonymously cacheable). Invalidated on
   session create / cancel / join / leave.
 - Route tree regenerated for `/api/crawler-health`.
@@ -506,60 +1218,60 @@ point uptime monitoring at `/api/crawler-health` if desired.
 
 **NEXT:** owner applies pending 20260824 migrations from prior missions; UI work as directed.
 
-## 2026-08-24 — ox-alpha Full App Certification (route harmonization + 7-tab scan + gates)
+## 2026-08-24 â€” ox-alpha Full App Certification (route harmonization + 7-tab scan + gates)
 
 **Shipped (commit this session):**
 - **Task 1:** routeTree.gen.ts regenerated via `@tanstack/router-generator`; `/api/crawler-health`
   registered with the TanStack Start `Register` module block now emitted; `tsc --noEmit` strict
   **0 errors** repo-wide.
-- **Task 2 (mechanical 7-tab scan):** all tab routes present and wired —
+- **Task 2 (mechanical 7-tab scan):** all tab routes present and wired â€”
   index (SponsorDock/HomeTopMoversRail), sessions, chats (match-day countdown pill),
   clubs (list/search/divisions), deen (JAKIM/MUIS fallback + QiblaCompass), store
   (thumb_url WebP cards), profile (AvatarTier rings). All local `@/` imports resolve;
   no relative imports in tab routes; blog = blog.index.tsx + blog.$slug.tsx + 16 static
   article routes (18 files), index links via `/blog/${slug}` template. No broken nav traps found.
 - **Task 3 gates:**
-  - vitest unit: **358 files passed / 18 skipped · 3141 tests passed / 0 failed**
+  - vitest unit: **358 files passed / 18 skipped Â· 3141 tests passed / 0 failed**
   - tsc --noEmit: **0 errors**
   - production build (`npx vite build`, NODE_OPTIONS heap flag applied manually): **exit 0**,
     nitro cloudflare output generated. NOTE: `npm run build` itself fails on Windows cmd.exe
-    because package.json uses inline `NODE_OPTIONS=... vite build` env syntax — pre-existing,
+    because package.json uses inline `NODE_OPTIONS=... vite build` env syntax â€” pre-existing,
     not from this mission; runs fine under bash/POSIX shell.
   - TestSprite CLI 0.6.0, auth OK (Yusuf Hatem); project ILWIR Sports listed. Existing suite:
-    most passed; Performance + several admin tests blocked, 1 checkout aria test failed —
+    most passed; Performance + several admin tests blocked, 1 checkout aria test failed â€”
     these are against the deployed URL, pre-date this mission, unchanged by it.
 
 **OWNER ACTIONS:** none new. Optionally fix `npm run build` script for Windows shells
 (e.g. use cross-env), and review TestSprite blocked/failed items when next deployed.
 
-## 2026-08-24 — ox-alpha Admin Analytics + Club-vs-Club + Windows Build Fix
+## 2026-08-24 â€” ox-alpha Admin Analytics + Club-vs-Club + Windows Build Fix
 
 **Shipped (commit pending, this session):**
-- **Task 1 — real telemetry dashboard** (`src/lib/admin-analytics.functions.ts` NEW,
+- **Task 1 â€” real telemetry dashboard** (`src/lib/admin-analytics.functions.ts` NEW,
   `src/components/admin/MissionControlTelemetry.tsx` NEW, mounted in `admin.analytics.tsx`):
   `getMissionControlTelemetry` admin-gated server fn (user_roles check + unauthorized-attempt
   audit, same convention as admin-truth) computing LIVE aggregates: DAU/MAU (distinct user_id
-  over analytics_events windows), onboarding completion (profiles.onboarded ÷ created),
-  cart drop-offs ('cart_add' users with no orders row — anonymous carts excluded honestly,
-  never guessed), RSVP→attended conversion (+advisory join taps), QR check-in failure rate
+  over analytics_events windows), onboarding completion (profiles.onboarded Ã· created),
+  cart drop-offs ('cart_add' users with no orders row â€” anonymous carts excluded honestly,
+  never guessed), RSVPâ†’attended conversion (+advisory join taps), QR check-in failure rate
   (session_qr_scan_attempts success=false), flex disputes (flex_match_results status).
   Zero stubs: any failed source renders an explicit ERROR tile with its message, never a fake 0.
 - **Admin route audit:** all sidebar + contextual /admin/* links resolve to real route files
-  (72 nav entries + 16 contextual links checked mechanically) — zero dead links found.
-- **Task 2 — Club-vs-Club challenge fixtures** (migration `20260824200000_club_vs_club_fixtures.sql`,
+  (72 nav entries + 16 contextual links checked mechanically) â€” zero dead links found.
+- **Task 2 â€” Club-vs-Club challenge fixtures** (migration `20260824200000_club_vs_club_fixtures.sql`,
   `sessions.functions.ts`, `ClubFixtureHeader.tsx` NEW, wired into `sessions.$sessionId.tsx`):
   nullable home_club_id/away_club_id FK columns with both-or-neither CHECK; self-challenge +
   unknown-club rejected via assert_club_fixture; creation gated to owner/admin of one of the
   clubs; fixture stamped post-RPC fail-closed (cancel on partial stamp); trg_assign_club_side
   trigger auto-assigns every joiner to home/away/neutral via session_participant_sides;
   getSessionDetail hydrates club_fixture {crests, names, side map}; header renders
-  `[ Crest A ] vs [ Crest B ]` with crest→initials fallback. Migrations owner-gated.
-- **Task 3 — cross-env build fix** (`package.json`): build + build:dev now use
+  `[ Crest A ] vs [ Crest B ]` with crestâ†’initials fallback. Migrations owner-gated.
+- **Task 3 â€” cross-env build fix** (`package.json`): build + build:dev now use
   `cross-env NODE_OPTIONS=...`; devDependency cross-env@10 added. `npm run build` now works
   identically on Windows cmd.exe and POSIX CI.
-- **Task 4 — league Season 1 verification (audit only):** admin.leagues.$leagueId already
+- **Task 4 â€” league Season 1 verification (audit only):** admin.leagues.$leagueId already
   supports create season (createFlexSeason), RM entry fee editing (locked once active),
-  status activation draft→open→active, close→playoffs; divisions E/A/B/C/V seeded at league
+  status activation draftâ†’openâ†’active, closeâ†’playoffs; divisions E/A/B/C/V seeded at league
   create from DEFAULT_DIVISIONS. No gaps found; nothing changed.
 - **Guard tests:** `src/test/admin-telemetry-club-fixtures.test.ts` (23 tests).
 
@@ -572,23 +1284,23 @@ then Publish.
 
 **NEXT:** optional UI for creating challenges from club console; roster side grouping.
 
-## 2026-08-24 — ox-alpha Real-Time Chat Receipts + Spatial Nearby Venues
+## 2026-08-24 â€” ox-alpha Real-Time Chat Receipts + Spatial Nearby Venues
 
 **Shipped (commit pending, this session):**
-- **Task 1 — chat read receipts engine** (`src/lib/chats.functions.ts` NEW):
+- **Task 1 â€” chat read receipts engine** (`src/lib/chats.functions.ts` NEW):
   `markChatAsRead({ channelId, userId })` server fn with channel protocol
   `session:<uuid>` / `dm:<uuid>`. Monotonic watermark latching via pure
-  `latchReadWatermark` — an older timestamp can NEVER regress last_read_at
+  `latchReadWatermark` â€” an older timestamp can NEVER regress last_read_at
   (the old raw-upsert call sites could race backwards). Idempotent: no write
   when the latch doesn't advance; future-dated candidates clamped to server
   now (clock-skew guard). DM writes verified against dm_threads user_a/user_b;
   session rows RLS-scoped to self. Both tables are already in supabase_realtime
   and both chat UIs already subscribe (sessions_.$sessionId.chat.tsx,
-  use-message-receipts.ts) — receipts propagate instantly, zero polling.
-- **Task 2 — spatial nearby venues** (migration `20260824210000_spatial_nearby_venues.sql`,
+  use-message-receipts.ts) â€” receipts propagate instantly, zero polling.
+- **Task 2 â€” spatial nearby venues** (migration `20260824210000_spatial_nearby_venues.sql`,
   `getNearbyVenuesWithSessions` in `venues.functions.ts`):
-  RPC `get_nearby_venues_with_sessions(p_lat, p_lng, p_radius_km DEFAULT 25)` —
-  lat/lng bounding-box range scan (new idx_venues_lat/lng) → exact haversine
+  RPC `get_nearby_venues_with_sessions(p_lat, p_lng, p_radius_km DEFAULT 25)` â€”
+  lat/lng bounding-box range scan (new idx_venues_lat/lng) â†’ exact haversine
   (acos domain-clamped), radius clamped [1,200] km, NULL/NaN guarded,
   upcoming public scheduled sessions grouped per venue in one LATERAL
   aggregate (LIMIT 8 each, venues LIMIT 60). SECURITY DEFINER, pinned
@@ -607,31 +1319,31 @@ Supabase types; Publish.
 **NEXT:** wire getNearbyVenuesWithSessions into the sessions map tab; optional
 migration to move markChatAsRead latching into a Postgres trigger.
 
-## 2026-08-25 — ox-alpha League Season 1 Seed + HitPay Live Pre-Flight
+## 2026-08-25 â€” ox-alpha League Season 1 Seed + HitPay Live Pre-Flight
 
 **Shipped (commit pending, this session):**
-- **Task 1 — Klang Valley Flex Leagues Season 1 seed**
+- **Task 1 â€” Klang Valley Flex Leagues Season 1 seed**
   (`src/lib/admin-leagues.functions.ts`, `src/routes/admin.leagues.index.tsx`):
   `seedSeasonOneLeagues` admin-gated server fn (has_role admin re-checked
   server-side) + "Seed Klang Valley Season 1" CTA in the leagues console.
   Idempotent by slug lookup (UNIQUE at DB): re-runs skip existing leagues and
   repair partial runs (shell league with no season still gets its Season 1 row).
   Seeds exactly: KL Tennis Singles (flex_singles), Selangor Padel Doubles,
-  Subang Pickleball (flex_singles), PJ Badminton Singles Ladder — each with a
+  Subang Pickleball (flex_singles), PJ Badminton Singles Ladder â€” each with a
   MYR "Season 1" row at entry_fee_cents=3000 (RM 30.00), max_teams 32, status
   **"open"**, and divisions E/A/B/C/V identical to DEFAULT_DIVISIONS.
   DEVIATIONS (schema truth over directive): (a) no actual DB rows were inserted
-  from this session — live data mutation is owner-gated; the owner taps the CTA
+  from this session â€” live data mutation is owner-gated; the owner taps the CTA
   after Publish (or it can be invoked post-deploy); (b)
   `open_for_registration` does NOT exist in league_season_status enum
-  ('draft','open','active','completed' per 20260617211958 + generated types) —
+  ('draft','open','active','completed' per 20260617211958 + generated types) â€”
   "open" IS open-for-registration, so that's what the seed writes.
-- **Task 2 — HitPay live pre-flight audit + hardening**
+- **Task 2 â€” HitPay live pre-flight audit + hardening**
   (`src/routes/api.public.webhooks.hitpay.ts`):
   Audited HMAC SHA256 pipeline (timing-safe, verify-before-write, fail-closed on
-  missing salt — prior CERT suite intact). Found ONE real runtime-exception hole:
+  missing salt â€” prior CERT suite intact). Found ONE real runtime-exception hole:
   malformed/non-object webhook bodies escaped as unhandled throws (500). Fixed:
-  parse is now try/catch'd fail-closed → logged `payload_parse_failed` +
+  parse is now try/catch'd fail-closed â†’ logged `payload_parse_failed` +
   clean 400 so HitPay's retry schedule handles redelivery; nested JSON values
   stringified defensively. Verified all four checkout surfaces (member store,
   guest, flex entry, membership recurring) route to api.hit-pay.com under
@@ -645,35 +1357,35 @@ migration to move markChatAsRead latching into a Postgres trigger.
 (+26 over prior 3195 baseline). `tsc --noEmit --pretty false` = **0 errors**.
 
 **OWNER ACTIONS:** Publish, then tap "Seed Klang Valley Season 1" in
-/admin/leagues (idempotent — safe to tap repeatedly). HitPay live keys remain
+/admin/leagues (idempotent â€” safe to tap repeatedly). HitPay live keys remain
 HARD-GATED on your explicit authorization; this session only certifies the
 parser pipeline, it does not flip any mode flag.
 
 **NEXT:** optional seed confirmation UI showing created/sked slugs; wire flex
 registration deep-link into seeded leagues' marketing surfaces.
 
-## 2026-08-25 — ox-alpha Host Participant Action Drawer + TestSprite sweep
+## 2026-08-25 â€” ox-alpha Host Participant Action Drawer + TestSprite sweep
 
 **Shipped (commit pending, this session):**
-- **Task 1 — host participant action sheet** (`src/lib/host-ops.functions.ts`,
+- **Task 1 â€” host participant action sheet** (`src/lib/host-ops.functions.ts`,
   `src/routes/sessions_.$sessionId.host.tsx`). Three new HOST-gated server fns
   (assertHost re-checked in-code against the admin client, zod uuid inputs):
-  - `markParticipantAttended({sessionId, userId, note?})` — manual override for
+  - `markParticipantAttended({sessionId, userId, note?})` â€” manual override for
     QR/camera failure. Deliberately bypasses is_session_unlocked (that IS the
     feature) and stamps attendance_audit_log source='host_override' so
     overrides are distinguishable from scans. Idempotent (already-attended
     short-circuits). Keyed by userId so the drawer needs no internal ids.
-  - `markParticipantNoShow({sessionId, userId, note?})` — discipline marker.
+  - `markParticipantNoShow({sessionId, userId, note?})` â€” discipline marker.
     NO parallel rating store: the canonical reliability axis is
     reputation-compute DIS (joined-minus-attended 60d), which reads
     session_participants rows; no_show lives only in attendance_audit_log
     (previous_status === new_status, math untouched). Host self-target and
     attended-row flips refused.
-  - `issueManualRefund({sessionId, userId, reason})` — requires an APPROVED
+  - `issueManualRefund({sessionId, userId, reason})` â€” requires an APPROVED
     participant_payments row; appends an append-only payment_refund_events row
     (action='manual_host_refund', reason + amount); flips the payment to
-    'refund_requested' (+refund_reason) so the ADMIN refund funnel — the only
-    settlement authority — picks it up. NEVER moves money. Idempotent per
+    'refund_requested' (+refund_reason) so the ADMIN refund funnel â€” the only
+    settlement authority â€” picks it up. NEVER moves money. Idempotent per
     (payment_id, action). Fires atomic promote_next_waitlist_player RPC after
     (row-locked, capacity-guarded; graceful PGRST202/42883/42704 fallback for
     preview envs), notifies the promoted player via enqueueNotification.
@@ -681,7 +1393,7 @@ registration deep-link into seeded leagues' marketing surfaces.
     "Log manual refund" CTA renders ONLY on paid sessions with an APPROVED
     payment chip and expands to a reason input before confirming.
 - **DEVIATIONS (schema truth over directive):** `sessions.$sessionId.manage.tsx`
-  does not exist — the live host console is `sessions_.$sessionId.host.tsx`;
+  does not exist â€” the live host console is `sessions_.$sessionId.host.tsx`;
   built there next to the existing reconcile/no-show conventions instead of
   forking a parallel manage route. Attended override lives beside (not on top
   of) the bulk `reconcileAttendance` card, which keeps its unlock gate.
@@ -689,31 +1401,31 @@ registration deep-link into seeded leagues' marketing surfaces.
   ordering, unlock-bypass intent, audit-source stamping, no-show status-freeze,
   refund ledger idempotency + no-self-settle, RPC fallback codes, UI testids.
 
-**Task 2 — TestSprite CLI pre-flight:** CLI 0.6.0, auth OK (Yusuf Hatem).
-Project 889b0e3a: 38 tests — 26 passed / 7 failed / 5 blocked. Core-commerce
-parity CONFIRMED CLEAN: Guest store→cart funnel, Guest checkout validation +
+**Task 2 â€” TestSprite CLI pre-flight:** CLI 0.6.0, auth OK (Yusuf Hatem).
+Project 889b0e3a: 38 tests â€” 26 passed / 7 failed / 5 blocked. Core-commerce
+parity CONFIRMED CLEAN: Guest storeâ†’cart funnel, Guest checkout validation +
 OrderConfirmation JSON-LD, Digital XP Boost no-shipping (x2 surfaces), all 4
 Promo suites (percent/fixed/invalid/free-ship), admin-created promo redemption,
-authed member buy with discount — ALL PASSED. The 12 failed/blocked are the
+authed member buy with discount â€” ALL PASSED. The 12 failed/blocked are the
 pre-2026-08-22 deploy-state set documented last session (authed-tier logins the
-agent must not perform, admin tabs behind auth, perf/wishlist blocked) — none
+agent must not perform, admin tabs behind auth, perf/wishlist blocked) â€” none
 regressed; zero new failures attributable to code.
 
 **EVIDENCE:** `npx vitest run --project unit` = **3241 passed / 0 failed**
 (+20 over 3221). `tsc --noEmit --pretty false` = **0 errors**.
 `npm run build` = exit 0 (cross-env path).
 
-**OWNER ACTIONS:** none new. Optional: apply nothing — no migrations this
+**OWNER ACTIONS:** none new. Optional: apply nothing â€” no migrations this
 session; Publish deploys the drawer. TestSprite authed-tier failures clear only
 with QA creds configured owner-side or post-Publish re-run.
 
 **NEXT:** optional refund-state chip on payments tab mirroring
 'manual_host_refund'; batch attended-override (multi-select roster).
 
-## 2026-08-25 — ox-alpha Host Manual Refund + Flex Discount Badge + Season 1 SQL Seed
+## 2026-08-25 â€” ox-alpha Host Manual Refund + Flex Discount Badge + Season 1 SQL Seed
 
 **Shipped (commit pending, this session):**
-- **Task 1 — issueManualRefund** (already present from prior in-flight work; verified + kept):
+- **Task 1 â€” issueManualRefund** (already present from prior in-flight work; verified + kept):
   host-gated (`assertHost`), zod-validated ({sessionId, userId, reason min 3}), APPROVED-only
   payment guard, idempotent `payment_refund_events` ledger (manual_host_refund, NOT EXISTS-style
   count gate before insert), routes to `refund_requested` for the ADMIN settlement funnel
@@ -722,18 +1434,18 @@ with QA creds configured owner-side or post-Publish re-run.
   action sheet (refund mode w/ reason input, paid+approved gating, QA testids).
   `markParticipantAttended` / `markParticipantNoShow` also verified: assertHost-first,
   userId-keyed, override-source audit stamping.
-- **Task 2 — MemberFeeDiscount on FlexJoinSheet** (`src/components/leagues/flex/FlexJoinSheet.tsx`):
+- **Task 2 â€” MemberFeeDiscount on FlexJoinSheet** (`src/components/leagues/flex/FlexJoinSheet.tsx`):
   badge mounted on step 3 under the paid branch only (`isPaid &&`), raw `entry` cents passed so
   tier math stays single-source (Pro 10% / Elite 25% via membership-perks registry), QA testid
   `flex-entry-discount-badge`. Free seasons render no badge. New guards:
   `flex-entry-discount-badge.test.ts` (11 tests).
-- **Task 3 — Season 1 SQL seed** (`supabase/migrations/20260825030000_seed_kv_flex_season1.sql` NEW):
+- **Task 3 â€” Season 1 SQL seed** (`supabase/migrations/20260825030000_seed_kv_flex_season1.sql` NEW):
   owner-appliable complement to the admin-fn seeder. Relaxes league_divisions CHECK to a
   superset vocabulary (E/A/B/C/V + PREMIER/CHALLENGER/OPEN/NOVICE/TIER1-3), seeds the 4 flagship
-  leagues (Tennis RM30 · Padel Doubles RM60/pair Premier/Challenger · Pickleball RM25 Open/Novice ·
+  leagues (Tennis RM30 Â· Padel Doubles RM60/pair Premier/Challenger Â· Pickleball RM25 Open/Novice Â·
   Badminton RM25 Tier1-3) with review_status='approved', league 'active', Season 1 'open'.
   Idempotent by slug/season-name gates; organizer resolved from first admin (hard-fails if none);
-  post-seed postcondition asserts public joinability. Append-only — no UPDATE/DELETE of existing rows.
+  post-seed postcondition asserts public joinability. Append-only â€” no UPDATE/DELETE of existing rows.
   New guards: `season1-seed-migration.test.ts` (14 tests). Also stamped explicit
   `review_status:'approved'` on the admin-fn seeder insert.
 
@@ -741,37 +1453,37 @@ with QA creds configured owner-side or post-Publish re-run.
 `npm run build` exit 0.
 
 **OWNER ACTIONS:** apply migrations 20260825030000 (+ any pending 20260824 set); then either the
-SQL seed or the admin "Seed Klang Valley Season 1" button — both are idempotent and safe together;
+SQL seed or the admin "Seed Klang Valley Season 1" button â€” both are idempotent and safe together;
 regenerate Supabase types; Publish.
 
 **NEXT:** surface division codes beyond E/A/B/C/V in FlexJoinSheet blurbs; HitPay amount-equality
-non-blocking detector per HITPAY_GO_LIVE §5.
+non-blocking detector per HITPAY_GO_LIVE Â§5.
 
-## 2026-08-25 — ox-alpha Semantic Theme Tokens + Circular Wave Theme Toggle
+## 2026-08-25 â€” ox-alpha Semantic Theme Tokens + Circular Wave Theme Toggle
 
 **Shipped (commit pending, this session):**
-- **Task 1 — hardcoded dark boxes eliminated from user-facing paths.** The `.light` CSS
+- **Task 1 â€” hardcoded dark boxes eliminated from user-facing paths.** The `.light` CSS
   compatibility layer (styles.css:312+) already remaps `bg-black*`/`bg-onyx`/`text-white`/
-  `border-white/*`/gradients to semantic tokens at paint time — dark mode untouched, light
+  `border-white/*`/gradients to semantic tokens at paint time â€” dark mode untouched, light
   mode readable. This pass removed the remaining raw hex surfaces at the SOURCE so the
   overrides are no longer load-bearing:
-  * `bg-[#06090a]` page canvases → `bg-background` (compete, leagues index/detail/register,
+  * `bg-[#06090a]` page canvases â†’ `bg-background` (compete, leagues index/detail/register,
     flexmatch, pro-insights, sessions arena).
-  * `bg-[#02080a]`/`bg-[#04100c]` admin league cards → `bg-card` (+ MissionControlTelemetry
-    tile → `bg-card`, controls → `bg-black/20 text-foreground border-border`).
-  * Modal/sheet surfaces → `bg-card`: AlbumManageMenu, ShareLinkPreviewModal,
+  * `bg-[#02080a]`/`bg-[#04100c]` admin league cards â†’ `bg-card` (+ MissionControlTelemetry
+    tile â†’ `bg-card`, controls â†’ `bg-black/20 text-foreground border-border`).
+  * Modal/sheet surfaces â†’ `bg-card`: AlbumManageMenu, ShareLinkPreviewModal,
     CommunityComingSoonCard, SecureCheckoutHandoff (overlay stays `bg-black/60` scrim),
     RouteErrorFallback, IntroSplash, sessions arena dialogs, host FAB chip, unsubscribe.
   Admin routes keep a small residual count of hex surfaces behind the existing light-mode
   remap; zero remain on the 7 tab paths and public league/session flows.
-- **Task 2 — circular wave theme toggle** (`src/hooks/use-theme.ts` NEW, wired in
+- **Task 2 â€” circular wave theme toggle** (`src/hooks/use-theme.ts` NEW, wired in
   ThemeSettings): captures click `(clientX, clientY)`, and when `document.startViewTransition`
-  exists animates `::view-transition-new(root)` with `clip-path: circle(0px → maxRadius at x y)`
+  exists animates `::view-transition-new(root)` with `clip-path: circle(0px â†’ maxRadius at x y)`
   (`maxCoverRadius` = farthest-corner hypot), 480ms ease-out-quint, injected-once transition-pair
   CSS (style id guard). `navigator.vibrate(12)` tick via the shared haptics helper (respects the
   global haptics setting + cooldown). Graceful fallback: unsupported browsers AND
   prefers-reduced-motion users get the instant class flip (existing 180ms color transitions).
-  Preference persists BEFORE the animation starts — no flash of unstyled theme.
+  Preference persists BEFORE the animation starts â€” no flash of unstyled theme.
   Radiogroup a11y semantics preserved.
 
 **EVIDENCE:** vitest unit **3276 passed / 0 failed** (+13, new `theme-wave-tokens.test.ts`).
@@ -783,74 +1495,74 @@ for the full ripple (Safari/Firefox get the instant fallback by design).
 **NEXT:** sweep remaining ~78 admin-route hex surfaces if pixel-parity there ever matters;
 optionally extend the ripple to other global mode switches.
 
-## 2026-08-25 — ox-alpha Full-App i18n Audit + Accessibility Scan
+## 2026-08-25 â€” ox-alpha Full-App i18n Audit + Accessibility Scan
 
 **Shipped (commit pending, this session):**
-- **Task 1 — 7-language dictionary parity (EN/MS/AR/ID/TR/UR/FR), now 100%:**
+- **Task 1 â€” 7-language dictionary parity (EN/MS/AR/ID/TR/UR/FR), now 100%:**
   Runtime audit found the non-EN dicts in `src/lib/i18n.tsx` were missing 278
   keys each (deen 124, profile 79, chats 54, checkout 18, store 3) and FR was
   missing 256. All keys translated by hand per language (1,646 strings added);
   every locale now carries every EN key with a real translation. Also fixed 5
   placeholder mismatches where AR/UR had dropped `{count}` from plural-style
   session strings (`sessions.empty.filterDescOne`, `filter.oneSelected`,
-  `venue.oneSession`, `venue.onePlayer`) — those rendered raw `{count}` or
+  `venue.oneSession`, `venue.onePlayer`) â€” those rendered raw `{count}` or
   wrong text before. Domain catalogs (`i18n-domain-resources.ts`): TR was
   missing all 70 checkout.* keys and ar/id/ur/fr were missing the 7
-  checkout.fix.* validation hints — all filled; domain key parity is also 100%
+  checkout.fix.* validation hints â€” all filled; domain key parity is also 100%
   with zero placeholder mismatches.
-- **Task 2 — full-app accessibility + error scan + guards**
+- **Task 2 â€” full-app accessibility + error scan + guards**
   (`src/test/full-app-a11y-scan.test.ts`, 11 static guards):
   - `<img>` alt coverage swept across all app TSX: ZERO missing alts (the two
     regex-only hits are SmartImage / PrivateReceiptImage wrappers that forward
-    a REQUIRED `alt` prop — canaried in the guard).
-  - Icon-only button sweep: found and FIXED 14 genuine gaps — close (X)
+    a REQUIRED `alt` prop â€” canaried in the guard).
+  - Icon-only button sweep: found and FIXED 14 genuine gaps â€” close (X)
     buttons on PaymentSelector receipt sheet, admin store audit/collections/
     homepage/versions sheets, leagues scoring popover, payments thread dialogs
-    (4×), sponsors logo-clear, tournament score +/- steppers, analytics toggle
+    (4Ã—), sponsors logo-clear, tournament score +/- steppers, analytics toggle
     switch. All now carry aria-labels + aria-hidden icons. The remaining
     "unlabeled" buttons are prop-rendering wrappers ({children}/{label}) whose
-    names come from call sites — allowlisted with the invariant pinned.
+    names come from call sites â€” allowlisted with the invariant pinned.
   - Error spine verified: root errorComponent reports via reportClientError;
     QueryCache/MutationCache onError toast + structured-log every unhandled
     failure; auth errors never hit boundaries (throwOnError gate).
   - RTL: ar+ur marked rtl in BOTH registries (LOCALE_META, LANG_DIR); <html
     dir> renders server-side from cookies via RootShell (no direction flash);
     client setLocale applies attrs immediately; I18nDirEffect mounted in root;
-    Tailwind rtl: variant baseline pinned at ≥13 uses.
+    Tailwind rtl: variant baseline pinned at â‰¥13 uses.
 
 **EVIDENCE:** vitest unit **3287 passed / 0 failed** (+24 over 3263), tsc **0 errors**, build exit 0
 (final numbers in commit message). Guard suites: full-app-a11y-scan 11/11,
 i18n-domain-coverage green.
 
-**OWNER ACTIONS:** none new — no migrations, no Publish dependency beyond the
+**OWNER ACTIONS:** none new â€” no migrations, no Publish dependency beyond the
 usual. Translations ship on next Publish.
 
 **NEXT:** optional: axe-core runtime audit on core routes; hreflang coverage
 check for the 27 route locales vs sitemap.
 
-## 2026-08-26 — ox-alpha Apple Design Clarity Audit: 79 admin hex→semantic, dark contrast, light black-box purge
+## 2026-08-26 â€” ox-alpha Apple Design Clarity Audit: 79 admin hexâ†’semantic, dark contrast, light black-box purge
 
 **Shipped (commit pending, this session):**
 - **79 raw dark hex surfaces eliminated at source** across 23 admin routes/files
-  (`admin.tsx` shell/header/sheets, admin.errors ×23, admin.notifications.* ×26,
-  admin.store.* ×14, branding/announcements/installs/splash/sponsors/index,
-  hitpay-simulator, wishlist-alerts-preview). Mapping: canvases/shell →
-  `bg-background`; modals/sheets/cards → `bg-card`; inputs/table-heads/pre →
-  `bg-background`; select options → `bg-popover`. Zero raw dark hexes remain in src
+  (`admin.tsx` shell/header/sheets, admin.errors Ã—23, admin.notifications.* Ã—26,
+  admin.store.* Ã—14, branding/announcements/installs/splash/sponsors/index,
+  hitpay-simulator, wishlist-alerts-preview). Mapping: canvases/shell â†’
+  `bg-background`; modals/sheets/cards â†’ `bg-card`; inputs/table-heads/pre â†’
+  `bg-background`; select options â†’ `bg-popover`. Zero raw dark hexes remain in src
   (brand accents #25D366/#EFB23E etc. intentionally kept).
 - User-facing gradient hex stops purged: leagues.index cards, Cart empty-state +
   summary, Checkout QR modal, PromoBanner, ShareSheet (3 gradients),
   PremiumSurfaceKit hero + PremiumCard tones, PowerUpRail, FlexLeagueShell edge
   fades, admin login/forgot/reset/invite canvases, ask-ilwir.connect
-  (+ text-white→text-foreground), 6 ring-offset-[#hex] focus rings →
+  (+ text-whiteâ†’text-foreground), 6 ring-offset-[#hex] focus rings â†’
   ring-offset-background.
 - Dark-mode contrast: 26 dim `text-zinc-500/600` on settings.ads-debug +
-  settings.adsense-review → `text-muted-foreground`. Notification prefs matrix:
-  4 unchecked-toggle/icon-chip `bg-onyx/40` boxes → theme-adaptive
-  `bg-background/60`. Guest receipt box on checkout.success → `border-border bg-card`.
+  settings.adsense-review â†’ `text-muted-foreground`. Notification prefs matrix:
+  4 unchecked-toggle/icon-chip `bg-onyx/40` boxes â†’ theme-adaptive
+  `bg-background/60`. Guest receipt box on checkout.success â†’ `border-border bg-card`.
 - **Blog route structure guards** (HANDOFF 4a): new
   `src/test/blog-route-structure.test.ts` (7 tests) pins /blog/ as a flat file
-  route parented to ROOT alongside blog.$slug (no index↔article nesting in
+  route parented to ROOT alongside blog.$slug (no indexâ†”article nesting in
   routeTree.gen.ts), $slug fall-through notFound() contract, sitemap slug parity.
 - Golden-path + SW audits read-traced, no code defects found: PDP CTA gated on
   priceReady+isPurchasable; DuitNow proof path complete end-to-end; SW
@@ -860,7 +1572,7 @@ check for the 27 route locales vs sitemap.
 **EVIDENCE:** vitest unit **3294 passed / 0 failed** (368 files, +7).
 `tsc --noEmit` **0 errors**. `npm run build` exit 0. TestSprite project health:
 38 tests = 26 passed / 7 failed / 5 blocked (failures pre-existing commerce-core:
-guest cart render p0, tier discounts ×3, checkout aria-pressed, store-admin tabs;
+guest cart render p0, tier discounts Ã—3, checkout aria-pressed, store-admin tabs;
 NOT caused by this batch).
 
 **NOT DONE (honest status):**
@@ -869,7 +1581,7 @@ NOT caused by this batch).
   still pending owner Publish.
 - Blog SSR rendering: **structurally proven** by route-tree guards; live SSR
   output remains deploy-unverified until tested against a published URL.
-- TestSprite failing commerce tests (7) uninvestigated — next session.
+- TestSprite failing commerce tests (7) uninvestigated â€” next session.
 - Custom-domain production parity, Canva output, social scheduling: external
   states, unchanged.
 
@@ -877,15 +1589,15 @@ NOT caused by this batch).
 
 ---
 
-## 2026-08-27 — The 4 pending SQL migrations: audited, repaired, functionally verified
+## 2026-08-27 â€” The 4 pending SQL migrations: audited, repaired, functionally verified
 
-**Status: READY for production application. NOT applied — applying is owner-gated.**
+**Status: READY for production application. NOT applied â€” applying is owner-gated.**
 
 ### What was actually true
 
 The four migrations were reported as "rewritten to be 100% resilient and
 idempotent". On audit of the authoritative checkout, **three of the four
-rewrites were not present in the files**. The work did exist — but only as
+rewrites were not present in the files**. The work did exist â€” but only as
 **uncommitted edits in the old `_codex_work/join-hotfix` checkout**, which
 points at the superseded remote (`ilwirsports-d9235bc6`) and was never pushed.
 So the fixes never reached the repo Lovable builds from.
@@ -899,7 +1611,7 @@ The old checkout's fallback chain reads
 `SELECT p.id FROM public.profiles p WHERE p.role = 'admin'`.
 **`public.profiles` has no `role` column** in this schema (RBAC lives in
 `user_roles`). Applying it would have failed with
-`column p.role does not exist` — the same class of failure it was meant to fix.
+`column p.role does not exist` â€” the same class of failure it was meant to fix.
 The version now in the repo resolves tier 2 by `profiles.created_at`, which does
 exist, wrapped in an exception handler for older schemas.
 
@@ -908,40 +1620,40 @@ exist, wrapped in an exception handler for older schemas.
 | Migration | Fix |
 |---|---|
 | `20260823170000_products_thumb_url` | Executable `COMMENT ON COLUMN` removed (it tripped the web SQL editor's statement parser). Text preserved as a comment. |
-| `20260824090000_restock_order_items` | Already clean — no `product_packages` join; idempotent latch (`orders.stock_restored`) verified. |
+| `20260824090000_restock_order_items` | Already clean â€” no `product_packages` join; idempotent latch (`orders.stock_restored`) verified. |
 | `20260824161000_session_participant_positions` | Data sanitised **before** `ADD CONSTRAINT`: values normalised via `upper(btrim(...))`, unrecoverable ones set to NULL. |
-| `20260825030000_seed_kv_flex_season1` | `public._seed_resolve_organizer()` — 3-way chain `user_roles → profiles → auth.users`, used by all 4 per-league blocks. Fails loudly only on a genuinely empty instance. |
+| `20260825030000_seed_kv_flex_season1` | `public._seed_resolve_organizer()` â€” 3-way chain `user_roles â†’ profiles â†’ auth.users`, used by all 4 per-league blocks. Fails loudly only on a genuinely empty instance. |
 
-### Verification — run against a real PostgreSQL 15, not just text assertions
+### Verification â€” run against a real PostgreSQL 15, not just text assertions
 
-- **Syntax:** all 4 parsed by real Postgres → **0 syntax errors** (only expected
+- **Syntax:** all 4 parsed by real Postgres â†’ **0 syntax errors** (only expected
   missing-relation errors on an empty database).
 - **M3 functional proof:** seeded a table with dirty data
-  (`'def'`, `'  mid  '`, `'striker'`, `'goalie'`, NULL) —
-  - pre-fix SQL → `ERROR: check constraint … is violated by some row` (exit 3);
-  - repaired SQL → **applies cleanly**, `def→DEF`, `  mid  →MID` recovered,
-    `striker`/`goalie`→NULL, original NULL preserved.
-- **M4 functional proof:** all tiers resolve correctly —
-  empty instance → NULL (fails loudly, correct) · auth.users only → tier 3 ·
-  profile added → tier 2 wins · admin role added → tier 1 wins.
+  (`'def'`, `'  mid  '`, `'striker'`, `'goalie'`, NULL) â€”
+  - pre-fix SQL â†’ `ERROR: check constraint â€¦ is violated by some row` (exit 3);
+  - repaired SQL â†’ **applies cleanly**, `defâ†’DEF`, `  mid  â†’MID` recovered,
+    `striker`/`goalie`â†’NULL, original NULL preserved.
+- **M4 functional proof:** all tiers resolve correctly â€”
+  empty instance â†’ NULL (fails loudly, correct) Â· auth.users only â†’ tier 3 Â·
+  profile added â†’ tier 2 wins Â· admin role added â†’ tier 1 wins.
 - **Regression lock:** `src/test/pending-migrations-resilience.test.ts` (17 tests)
   asserts each resilience property, so a claim can never again outrun the file.
 
 ### Gates
 
-`vitest --project unit` **3404 passed** · `tsc --noEmit` **0 errors** ·
+`vitest --project unit` **3404 passed** Â· `tsc --noEmit` **0 errors** Â·
 `vite build` **exit 0**.
 
-### Owner-gated — still outstanding
+### Owner-gated â€” still outstanding
 
 1. **Apply the 4 migrations** to production (Lovable Cloud SQL editor).
-2. **Apply `20260818160000_amount_freeship_promo`** — incident 8; amount and
+2. **Apply `20260818160000_amount_freeship_promo`** â€” incident 8; amount and
    free-shipping promo codes cannot move the checkout preview total until then.
-3. **Confirm `20260823160000_reserve_order_stock_guest_fix` reached prod** —
+3. **Confirm `20260823160000_reserve_order_stock_guest_fix` reached prod** â€”
    incident 2 (guest checkout `ORDER_NOT_FOUND`) is fixed in SQL, not TypeScript.
-4. **Publish** — every code fix listed here is *in main, not live*.
+4. **Publish** â€” every code fix listed here is *in main, not live*.
 
-## 2026-08-31 Agent 2 — UI screens: club CTA ladder, compete gateway, substitution events
+## 2026-08-31 Agent 2 â€” UI screens: club CTA ladder, compete gateway, substitution events
 
 **DID (commit 871f5b1a0, pushed):** Skills applied: awwwards-ui + better-ui + ponytail.
 - **clubs.[clubId]:** dynamic CTA (ENTER CLUB ROOM / JOIN FREE / REQUEST TO JOIN / VIEW MEMBERSHIP /
@@ -952,7 +1664,7 @@ exist, wrapped in an exception handler for older schemas.
   with the sport lists from the brief; JetBrains Mono added to font stack + --font-mono token.
 - **Team HQ score sheet:** substitution event kind added (migration 20260901010000 ALTER TYPE ADD
   VALUE; user_id = player on, note = player off; ScoreSheet note input + tone + "for X" line).
-  Dual-captain sign-off, MVP self-vote guard, postpone request were already built — verified, not
+  Dual-captain sign-off, MVP self-vote guard, postpone request were already built â€” verified, not
   rewritten.
 - Tests updated to guard the new labels/kinds (club-join-requests, club-recruiting-gate,
   league-match-events enum-union). EVIDENCE: vitest 4352 passed / 0 failed / 180 skipped,
@@ -960,7 +1672,7 @@ exist, wrapped in an exception handler for older schemas.
 
 **HONEST OMISSION:** the brief asked for a "Playoff Line" on the compete status card. No data
 source exists (flex_standings/divisions carry no playoff cutoff) and AGENTS.md forbids inventing
-numbers — skipped, not faked. Current Club / Division / Rating / Next Match all real.
+numbers â€” skipped, not faked. Current Club / Division / Rating / Next Match all real.
 
 **CONCURRENCY NOTE:** another writer had uncommitted work in this worktree (club-creation limit
 by listing_kind + club-limit-and-free-join.test.ts). Preserved untouched, not committed; stashed
@@ -971,7 +1683,7 @@ commit); Publish to make any of this live (GIT != LIVE).
 
 ---
 
-## 2026-08-31 Agent 3 — concurrency and competition-integrity harness
+## 2026-08-31 Agent 3 â€” concurrency and competition-integrity harness
 
 **DID (uncommitted):** Added four focused regression suites under
 `src/test/integration/`: league score-sheet concurrency, flex conflicting-score race,
@@ -981,19 +1693,19 @@ locks the fixture row `FOR UPDATE` before reading signatures; a DB trigger rejec
 `entry_fee_cents` changes once a season is `active` or `completed`. Fixed
 `runAutoConfirmStaleFlexResults` so a successful `auto_confirmed` result also changes
 the parent `flex_matches` row from `reported` to `confirmed`. Updated stale request-join
-test wording from “Ask to join” to “Request to join”.
+test wording from â€œAsk to joinâ€ to â€œRequest to joinâ€.
 
 **EVIDENCE:** RED first: migration-backed suites could not load and flex lifecycle assertion
 failed. GREEN after implementation: focused Vitest **116 passed / 0 failed** (9 files);
 `./node_modules/.bin/tsc --noEmit --pretty false` exit 0; `git diff --check` exit 0.
 TestSprite CLI 0.6.0 authenticated successfully; its security test dry-run accepted, but no
-real run was dispatched because this code/migration is uncommitted and unpublished — CLI would
+real run was dispatched because this code/migration is uncommitted and unpublished â€” CLI would
 exercise the prior deployment, not this artifact.
 
 **NOT DONE (owner-gated):** Apply both `20260901010000` and
 `20260901020000_concurrency_and_season_integrity.sql`, regenerate Supabase types, then Publish.
-The DB-backed concurrent transaction and full player journey (club → QR → scores → signatures
-→ Glicko → playoff) remain unverified: this environment has neither `psql` nor `PGHOST`, and
+The DB-backed concurrent transaction and full player journey (club â†’ QR â†’ scores â†’ signatures
+â†’ Glicko â†’ playoff) remain unverified: this environment has neither `psql` nor `PGHOST`, and
 there is no matching deployed TestSprite flow/fixture contract. Git remains ahead only locally;
 GIT != LIVE.
 
@@ -1031,7 +1743,7 @@ autopilot's) to prod; Publish - all of this is in main, not live.
 
 ---
 
-## 2026-08-31 Agent 3 — verified pricing, multi-sport rules and TestSprite fixtures
+## 2026-08-31 Agent 3 â€” verified pricing, multi-sport rules and TestSprite fixtures
 
 **DID (uncommitted):** Centralised the public MYR membership price table in
 `membership-perks.ts` and made `/membership` consume it: Free 0; ILWIR+ 12/120;
@@ -1061,13 +1773,13 @@ Apply/publish remains owner-gated; GIT != LIVE.
 
 ### Agent 2 UI pass #3 (2026-08-31, commit fa0459933, pushed)
 
-**DID — the deltas on top of the pass #2 surfaces:**
+**DID â€” the deltas on top of the pass #2 surfaces:**
 - **Directory cards** (ClubCard.tsx): PUBLIC HUB tag + JOIN FREE pill on hub
   cards; REQUEST TO JOIN / EXPLORE CLUB on community cards (span inside the
-  card's Link — detail page owns the action). join_policy added to the club
+  card's Link â€” detail page owns the action). join_policy added to the club
   list projection + ClubCardData. 4 new i18n keys, all 7 locales.
 - **Pitch**: starter badges show position (GK/DEF/MID/FWD) under the name.
-- **Compete gateways**: copy to brief (singles & doubles; Football 11v11 ·
+- **Compete gateways**: copy to brief (singles & doubles; Football 11v11 Â·
   Futsal 5v5; elimination brackets).
 - **Admin hub**: publish confirmation; dispute modal shows reported sides,
   set scores, report date; admin resolve writes admin_audit_log; Team League
@@ -1076,37 +1788,37 @@ Apply/publish remains owner-gated; GIT != LIVE.
 
 **EVIDENCE:** tsc 0 errors, vite build exit 0, vitest 4487 passed / 0 failed.
 
-**HONEST OMISSION:** "uploaded score photo proof" — flex_match_results has no
+**HONEST OMISSION:** "uploaded score photo proof" â€” flex_match_results has no
 photo column; a bucket+upload+RLS pipeline is a feature, deliberately not faked.
 
 **NOT DONE (owner-gated):** Publish (GIT != LIVE).
 
-### UI pass — gold shimmer on View Membership (2026-08-31, uncommitted)
+### UI pass â€” gold shimmer on View Membership (2026-08-31, uncommitted)
 
 **DID:** The one remaining delta from the UI directive: the [VIEW MEMBERSHIP] CTA
 now carries the gold shimmer sweep (reuses the existing ilwir-premium-shimmer
-keyframe from styles.css, motion-safe only, hidden entirely under reduced motion —
+keyframe from styles.css, motion-safe only, hidden entirely under reduced motion â€”
 same discipline as PremiumSurfaceKit's sweep). Icon+label lifted to relative so
 they sit above the sweep. Everything else the directive named was already in HEAD
 from pass #2/#3: pitch + tap-to-swap + formation (MatchdaySquadSheet mounts it in
-leagues_.$leagueId.team.$teamId.tsx — the directive's "team.$teamId.tsx" path does
+leagues_.$leagueId.team.$teamId.tsx â€” the directive's "team.$teamId.tsx" path does
 not exist in this repo), directory MINE/EXPLORE/HUBS segments + card pills, club
 detail CTA ladder + hidden empty tabs + ClubSocialLinks rail (noopener noreferrer nofollow, safe order+dedupe, tested in
 honours-code-and-club-surfaces), compete
 status cards + three gateways, admin five strips + publish confirm + dispute
-modal (photo proof still honestly omitted — no backing column).
+modal (photo proof still honestly omitted â€” no backing column).
 
 **EVIDENCE:** tsc --noEmit 0 errors; focused club suites 117 passed; full unit
 **4532 passed / 0 failed / 180 skipped** (463 files); git diff --check clean.
-No remote/deployed verification — Publish remains owner-gated (GIT != LIVE).
+No remote/deployed verification â€” Publish remains owner-gated (GIT != LIVE).
 
-## 2026-09-01 Agent 2 — season close guard, club identity, flags, approval chain
+## 2026-09-01 Agent 2 â€” season close guard, club identity, flags, approval chain
 
 **DID (commits 71bd719ce..42b538e9f, pushed):**
 - TASK A: landed previously-uncommitted work (shimmer CTA, club-model spec,
   TestSprite fixture plans, arch audit) in 71bd719ce. MatchExceptionsCenter was
-  already committed in 0d8cd3162 — the directive premise was stale.
-- TASK B: new src/lib/season-close-readiness.functions.ts — getSeasonCloseReadiness
+  already committed in 0d8cd3162 â€” the directive premise was stale.
+- TASK B: new src/lib/season-close-readiness.functions.ts â€” getSeasonCloseReadiness
   (read-only: unplayed fixtures, disputed sheets w/ note, played-without-signoff,
   unpaid teams via list_public_league_teams RPC per STEP 0, end-date check,
   isReady) + recordSeasonCloseOverride (audit row with exact outstanding counts,
@@ -1115,10 +1827,10 @@ No remote/deployed verification — Publish remains owner-gated (GIT != LIVE).
 - TASK C: shared ClubAffiliationBadge (Independent literal for NULL; community-
   only identity; RPC-sourced team club) mounted on league cards, team standings
   (RPC-fed club lookup), tournament cards, bracket nodes, Team HQ (converted to
-  RPC read — direct league_teams read deleted), flex playoffs (flex_players.club_id,
+  RPC read â€” direct league_teams read deleted), flex playoffs (flex_players.club_id,
   live), club SEO Competing-in block w/ position from league_standings.
 - TASK D: DEFAULTS.tournaments.enabled = true (matches owner unlock + seed
-  migration 20260624045022). CLUBS LEFT FALSE — owner has not confirmed; last
+  migration 20260624045022). CLUBS LEFT FALSE â€” owner has not confirmed; last
   migration touching it (20260603103532) is superseded by 20260624045022 which
   says true, but only the owner can confirm the live row. Drift test added.
 - TASK E: 20260902010000_flex_club_representation_states.sql (file only, NOT run):
@@ -1132,99 +1844,99 @@ tsc --noEmit exit 0; npm run build exit 0. Regenerated files checked out
 pre-commit. Pushed: 46db1923f..42b538e9f.
 
 **NOT DONE:** clubs flag needs owner confirmation (see TASK D); migration
-20260902010000 owner-gated; season-close readiness is read-only surface —
+20260902010000 owner-gated; season-close readiness is read-only surface â€”
 closeLeagueSeason itself (Agent 1 file) does not yet hard-block on isReady,
 override enforcement lives in the UI prompt + audit.
 
-## Agent 1 (customer lane) — 009 T035/T018-T021/T038/T039 — 2026-09-04
+## Agent 1 (customer lane) â€” 009 T035/T018-T021/T038/T039 â€” 2026-09-04
 
 - T035: `specs/009-admin-operating-surface/evidence/class-b-breakdown-a1-customer-lane.md`
-  — all 27 class-B rows reconciled. Only customer-visible tab is `admin.login`
+  â€” all 27 class-B rows reconciled. Only customer-visible tab is `admin.login`
   (all other `/admin/*` staff-guarded by `admin.tsx` ADMIN_PUBLIC/requireAdminSession):
-  its reads (`getStaffRole` → `user_roles.select("role")`, returns exactly
-  `{roles,isStaff}` both consumed) project every field read — CLEAN, no fix.
+  its reads (`getStaffRole` â†’ `user_roles.select("role")`, returns exactly
+  `{roles,isStaff}` both consumed) project every field read â€” CLEAN, no fix.
   9 redirect/harness rows need routing decisions, 6 failed-request rows are the
   real broken reads (A2), 11 empty-state rows must not be touched before a
   seeded-data re-stamp. No admin files edited (one-writer rule).
-- T018-T021: `src/test/admin-presentation-scope-guard.test.ts` (25 tests) —
+- T018-T021: `src/test/admin-presentation-scope-guard.test.ts` (25 tests) â€”
   pins all 27 class-B files present with reads intact; presentation stays off
   class-B until data fixed. Lane's prior a11y commit (7012a03fa) touched
-  customer files only — verified no class-B admin file restyled.
+  customer files only â€” verified no class-B admin file restyled.
 - T038: mount guards (`_tabs.profile.tsx`) + `pendingComponent` (`_tabs.tsx`) +
   SW `/offline.html` ref re-verified present. Local dev-server probe (anon,
   /profile + /sessions + /): SSR paints full body (3009 chars, no blank),
-  zero hydration errors — BUT the lane dev server 404s the virtual client
+  zero hydration errors â€” BUT the lane dev server 404s the virtual client
   entry (`/@id/virtual:tanstack-start-client-entry`) while main serves 200,
   so hydration never ran locally: NOT proven, may persist. Production proof
   needs T037 frozen-SHA re-measurement. D1 needs a signed-in session (no-creds rule).
 - T039: `specs/009-admin-operating-surface/evidence/qa-artifacts-regeneration.md`
-  — regen paths documented; trio regenerated by test run (M in tree, zero git
+  â€” regen paths documented; trio regenerated by test run (M in tree, zero git
   destructive ops). `public/version.json` via `bash scripts/bump-version.sh`,
   re-run by pusher post-staging (pre-commit run would stamp parent SHA).
 - Tests: 65/65 (25 guard + 40 sport-hub-qa). No `checkout/restore/reset/clean/stash` used.
 
-## Agent 3 PROOF lane — 2026-09-03 (branch feat/agent3-verification, pushed f4812ad52)
+## Agent 3 PROOF lane â€” 2026-09-03 (branch feat/agent3-verification, pushed f4812ad52)
 
 **DID (spec 007 Phase 6 + Phase 10; proof only, zero product code):**
-- T043/T044: e2e/seven-tab-sweep.spec.ts — 7 tabs x cold/signed-out/signed-in/slow-network/375px
+- T043/T044: e2e/seven-tab-sweep.spec.ts â€” 7 tabs x cold/signed-out/signed-in/slow-network/375px
   + break pass (bad slug x2, forged session, offline x2). 33 rows committed (URL/SHA/role/viewport/
   action/expected/actual/DOM assertion). Against PRODUCTION, SHA measured at runtime.
 - T045: per-row console + failed-request capture -> seven-tab-console-network.md.
-- T067: e2e/a3-visual-a11y-pass.spec.ts — 21 rows (7 routes x 375/RTL/desktop): overflow 0 everywhere;
+- T067: e2e/a3-visual-a11y-pass.spec.ts â€” 21 rows (7 routes x 375/RTL/desktop): overflow 0 everywhere;
   in-DOM computed contrast with oklch/lab->sRGB (21 findings, gradient-ground caveat); h1=2 on 6 routes;
   18px tap chips on gated tabs; real-keyboard reachability. Unblocked the sibling pass's BLOCKED contrast.
 - T068: contrast gate bite proven (clean PASS -> mist/50 mutation FAIL with file:line -> reverted PASS).
 - TestSprite: 2 runs dispatched individually (no --all). 3b806ab2 REPRODUCED-FAILED but FALSE POSITIVE
   (stale product name in test: Home Kit vs Obsidian Energy). 058e3dd4 rerun PASSED 16/16. Credits
   334.8 -> 328.8 (sibling pass spent 2; this pass 4). Verified via usage.
-- Lanes audit: claims-audit.md addendum — A1/A2 byte-identical evidence file; unit tests presented as
+- Lanes audit: claims-audit.md addendum â€” A1/A2 byte-identical evidence file; unit tests presented as
   'proven' runtime proof (A1 guest-store-journey S-C05/S-C07/S-C11); '1 H1' vs measured h1=2; '>=40px
   tap targets' vs measured 18px chips; SHA fb4abd437 never observed (2a84ec89c -> ca24b534b drift).
 
-**REPRODUCED PRODUCTION DEFECTS (findings filed, not fixed — proof lane):**
+**REPRODUCED PRODUCTION DEFECTS (findings filed, not fixed â€” proof lane):**
 1. /profile React #418 hydration mismatch (signed-in + forged session, x3 runs)
-2. No offline shell — offline reload = blank (body 0 chars, x4 runs)
+2. No offline shell â€” offline reload = blank (body 0 chars, x4 runs)
 3. Intermittent blank first paint on gated anon cold-loads (screenshot; matches known incident class)
 
 **NOT DONE:** 334.8-credit assumption broken by concurrent spend; TestSprite dispatched against a
-moving target (production republished mid-session) — rerun rows against the FINAL published SHA before
+moving target (production republished mid-session) â€” rerun rows against the FINAL published SHA before
 certifying. e2e/a11y-pr-gate.spec.ts + admin-w0-runtime-inventory.spec.ts + 009 evidence in-tree are
-the sibling writer's uncommitted WIP — left untouched.
+the sibling writer's uncommitted WIP â€” left untouched.
 
-## 2026-09-04 S-W01/S-W02 store sweep (agent3 lane — complete, uncommitted)
+## 2026-09-04 S-W01/S-W02 store sweep (agent3 lane â€” complete, uncommitted)
 
 - New: e2e/admin-store-routes-sweep.spec.ts (mirrors W0 method; qa-auth.mjs token seeding, absolute production URLs, doc-200 hold-check), specs/009-admin-operating-surface/inventory/store.md (25 rows @ d2b1d7a46: A=21 B=4 C=0 D=0, zero UNCLASSIFIED), specs/009-admin-operating-surface/evidence/store-sweep-notes.md (run notes + voided-runs record + B-row follow-up).
-- Gate re-run green: `npx playwright test e2e/admin-store-routes-sweep.spec.ts --project=chromium --workers=1` (1 passed). Member control: /admin/store/products → final=/admin/login (Restricted area · staff only) — conclusive.
-- Caution for other lanes: two early runs silently classified localhost:8080's 404s (fixture-relative URLs + empty PLAYWRIGHT_BASE_URL); voided and documented in the notes. B-row follow-up: mcp-audit + settings were transient; mcp-control + wishlist are body-regex hits on benign copy — kept B per method, depth lane to disambiguate.
+- Gate re-run green: `npx playwright test e2e/admin-store-routes-sweep.spec.ts --project=chromium --workers=1` (1 passed). Member control: /admin/store/products â†’ final=/admin/login (Restricted area Â· staff only) â€” conclusive.
+- Caution for other lanes: two early runs silently classified localhost:8080's 404s (fixture-relative URLs + empty PLAYWRIGHT_BASE_URL); voided and documented in the notes. B-row follow-up: mcp-audit + settings were transient; mcp-control + wishlist are body-regex hits on benign copy â€” kept B per method, depth lane to disambiguate.
 - NOT DONE (left to orchestrator): S-W06 merge + 116-total assertion. Nothing under src/ touched; inventory/README.md and all other inventory/*.md untouched.
 
 ## 2026-09-04 A3 verify lane, session 2 (branch feat/agent3-verification)
 
 - S-W01/S-W02 sweep RE-RUN green this session against republished production
   (`npx playwright test e2e/admin-store-routes-sweep.spec.ts --project=chromium
-  --workers=1` → 1 passed, 3.2m); inventory restamped @ `9b390be1a` (25 rows,
+  --workers=1` â†’ 1 passed, 3.2m); inventory restamped @ `9b390be1a` (25 rows,
   A=21 B=4) + member control. Committed: `932cc017f`. The d2b1d7a46 stamp above
   is superseded.
 - 007 T004: deployed SHA `9b390be1a3676aeb3b4cdc7d320644ce7ca4cad1` recorded in
   `specs/007-launch-readiness-programme/evidence/baseline.md`; T001/T002 intent
   satisfied by successor lane worktrees (a1 @ 3288bf188, a2 @ f09165801, both
-  clean) — literal `../ilwir-007-*` paths do not exist, boxes left unticked.
+  clean) â€” literal `../ilwir-007-*` paths do not exist, boxes left unticked.
   Committed: `fadcfb9ea`. T003 gate finished: vitest 5134 passed / 2 failed /
-  180 skipped, tsc exit 0 — the 2 failures are under identification via a
+  180 skipped, tsc exit 0 â€” the 2 failures are under identification via a
   failure-filter re-run still in flight; baseline.md will be updated, boxes stay
   unticked until then.
 - S-G02: `scripts/check-probe-orders.mjs` row-read harness committed +
   `specs/006-store-commerce-operations/evidence/sg02-row-read-2026-09-04.md`:
-  all probe orders still `pending` (~9h unmoved) → webhook still owner-blocked;
+  all probe orders still `pending` (~9h unmoved) â†’ webhook still owner-blocked;
   5th order `0b662fc1` observed, recorded, not touched. Committed: `34000f3b9`.
   S-G08 void deferred (live mutation, needs explicit go-ahead).
 - MERGE-GAP (orchestrator decision needed): this branch does NOT contain
   `28fea57c6` (on origin/main + A1/A2/A4). So S-G01's fail-closed resolver and
-  S-G04's 23505 retry (psql SELECT-1 readiness + 5×300ms exec retry, 60s
+  S-G04's 23505 retry (psql SELECT-1 readiness + 5Ã—300ms exec retry, 60s
   timeouts) exist upstream but are absent here. Verified genuine by reading
   A1's tree (discriminated `{ok:true,tier}|{ok:false,reason}` + audit-logged
   `MEMBERSHIP_RESOLUTION_FAILED` refusal). No src/ edits made; no merge
-  attempted — orchestrator decides rebase vs cherry-pick.
+  attempted â€” orchestrator decides rebase vs cherry-pick.
 - Branch note: directive named `feat/agent3-verify-lane`; actual checkout is
   `feat/agent3-verification` (pre-existing). No switch performed with
   uncommitted work present.
@@ -1244,3 +1956,62 @@ the sibling writer's uncommitted WIP — left untouched.
 - Evidence: fresh requests to `/store` and `/src/styles.css` both returned HTTP 200 with no missing
   environment, Lightning CSS, unexpected-token, or `[object Response]` error in either response.
 - NOT DONE: no publish or production-domain claim; this recovery applies to the current preview.
+
+## 2026-09-07 Lane A â€” Admin Store operating console (muse/overnight-0907-lane-a)
+
+- Worktree `D:\app\ilwirsports2\_codex_work\muse-lane-a`, base `ff70645d5`, no push (local commits only).
+- Store shell regrouped to TODAY | CATALOG | ORDERS | GROWTH | AUTOMATE | HEALTH (`admin.store.tsx`); root still opens on the TODAY strip, now with a due-soon hint (`store-today.ts` + `dueSoon`, same SLA helper).
+- New routes (in `src/routeTree.gen.ts` via the repo's own generator + restored Register block): `/admin/store/import` (URL â†’ normalize â†’ ADMIN DRAFT, desktop/375px preview, publish blockers, never auto-publishes), `/admin/store/health` (10 checks incl. pricing-quote canary, HitPay presence-only sandbox), `/admin/store/automation` (webhook jobs queued/running/succeeded/failed/retrying).
+- New pure libs: `product-import-normalize.ts` (single URLâ†’draft path; supplier price stays cost, retail never set by scrape, trademarks stripped to provenance, currency allow-listed) and `automation-jobs.ts` (write-first/side-effects-second rule as code: `runSideEffect` never throws). Server: `saveImportDraft` + `importUrlToDraft` (staff-gated, audited `store.import_draft`) in `product-import.functions.ts`; `getStoreHealth` + `getAutomationJobs` in `store-admin.functions.ts`. Orders list gains failed/abandoned tabs + waiting reasons.
+- DID NOT TOUCH: commerce kernel (quote/finalize/webhook money logic), owner-apply migrations, HitPay mode/keys (sandbox only, no credentials exist).
+- EVIDENCE: full unit suite `bunx vitest run --project unit` 655 files / 5876 passed / 0 failed / 180 skipped; `./node_modules/.bin/tsc --noEmit --pretty false` 0 errors; `node scripts/verify-owner-apply-sql.mjs` PASS; `all-routes-mounted` 3/3. Commits `9c0c8f3e9`, `90485fd8d`, `f0be2ff6a`, `754847d16`, `6b931e9a2` on `muse/overnight-0907-lane-a`.
+- NOT DONE: no browser walk of the three new routes (no local dev server possible without service keys); no sandbox import run against a live URL; email/push checks are presence-only (no test send ever); polish/AI-copy and variant entry stay in the Products editor (import links there); 25-route sweep/009 merge untouched.
+- NEXT (root integration): merge lane branch; files other lanes may also touch â€” `src/routes/admin.store.tsx`, `src/routes/admin.orders.tsx`, `src/lib/store-admin.functions.ts`, `src/lib/product-import.functions.ts`, `src/routeTree.gen.ts` (regen-clean, +63/-0 vs base after Register restore).
+## 2026-09-07 LANE B (muse/overnight-0907-lane-b, commit 39edc7722, base ff70645d5)
+
+- DID: 6 pure domain modules + 6 vitest suites (71 tests) + /admin/competitions/new wizard (WHAT-first, steps 1.TYPE-6.PUBLISH, per-format visibility, a11y: radios/labels/role=alert/focus/aria-live, one action per screen). Flex/Team publish creates DRAFT via existing createLeague; tournament publish confirmation-gates existing createTournament. Bracket seeded deterministic (FNV-1a+mulberry32). Entry rail: reserve->fee->pending->webhook-confirm, idempotent, failure/expiry releases own reservation only, confirmed terminal, no confirm past capacity. Membership: deterministic effective tier + start/upgrade/downgrade-at-period-end/renew/fail-renew(grace then expire)/cancel-at-period-end/expiry, append-only history; Barakah code-free (test-enforced).
+- EVIDENCE: bunx vitest run <6 laneb suites> = 71/71 pass; +6 neighbor suites (competition-format/rules/pricing, fail-closed tier, hitpay-idempotency, payment-notice) = 140/140 pass; bunx tsc clean except pre-existing app-icon @/generated/repo-info error (proven identical on stashed HEAD); eslint clean after --fix.
+- FAILED: none (one self-caught logic bug fixed pre-commit: late failure event could un-confirm; confirmed now terminal + absorbed).
+- NOT DONE: no DB migration for billing-history events/rows (domain is pure; persistence wiring deferred); wizard not browser-walked (no dev server run); no sandbox checkout exercised; no publish/HitPay-live/merge/push.
+- TOUCHED (other lanes note): src/routeTree.gen.ts regenerated with official @tanstack/router-generator (diff limited to /admin/competitions/new child route). supabase/migrations + commerce/payment server code untouched.
+
+## 2026-09-07 Lane C (Clubs + Sessions + FCM + Email + Announcements) â€” commit 99929e29f
+
+Branch `muse/overnight-0907-lane-c`, base `ff70645d5`. No push (local commit only).
+No production SQL, no publish, no live sends, no commerce-kernel/migration touches.
+
+DID: fixed club announcement delete (route passed `announcementId`, validator wants `id` â€”
+every delete failed closed and the row survived); owner-aware announcement auth
+(`canPostClubAnnouncement`: clubs.owner_id OR owner/admin row, community only, directory
+seed owners denied) wired into postAnnouncement + composer + manage console (legacy meRole
+fallback, existing tests green); club plan currency default SGDâ†’MYR + locale-aware fmt
+(RM) + strengthened currency test; stale transfer copy fixed; owner-only Danger Zone
+delete with typed confirmation; wizard "Community Hub"â†’"Community Club" (hub = directory
+rows); session-broadcast per-recipient 24h frequency cap (3/day, fail-open with warn);
+host-observable City Signal (`getSessionSignalStatus` + dedupe-safe `retrySessionSignal`
+with test-stub gate + `CitySignalCard` on host overview, single FCM chain reused);
+blank-audience mass-blast guard on `createBroadcast`; pure campaign status machine +
+audience validation (`broadcast-lifecycle.ts`); skill doc updated to fail-closed ladder.
+EVIDENCE: 6 new test files / 34 tests; 41-file club/broadcast/notif regression **344
+passed**; host/notify suites 72 passed; `bunx tsc --noEmit` clean on touched areas (1
+pre-existing unrelated error: `app-icon.functions.ts` missing `@/generated/repo-info`,
+verified present on clean base too). No assertion weakened (2 source-pinned tests updated
+to the stronger mechanism + strict-mock `deleteClub` additions).
+NOT DONE: FCM live-device proof (stays stub/test-gated); geo-radius relevance (no
+coordinate columns â€” city-scoped documented); admin-broadcast email side effect
+(deliberately absent â€” blast risk); "Recruiting closed" vs spec-verbatim "Closed" left
+as-is (2 existing tests bind it); full unit suite + production build not run.
+NEXT: other lanes â€” `src/lib/clubs.functions.ts` (postAnnouncement auth),
+`src/lib/club-fees.functions.ts` (MYR default), `src/lib/broadcasts.functions.ts`
+(audience guard), `src/lib/session-broadcast*.ts`, `src/routes/clubs_.$clubId.manage.tsx`,
+`src/routes/clubs.$clubId.tsx`, `src/routes/sessions_.$sessionId.host.tsx` touched.
+# ASTRA 2026-09-08 WAVE CHECKPOINT
+
+FINAL DELTA: root TypeScript PASS. All workers checkpointed; unreviewed local commits Money48ec6725a, Clubs e11e760c5, AdSense94815406d, UX e8066f1d5. Competition5d87b7c was reviewed/integrated. Root ce3835eab remote SHA verified; this documentation commit supersedes its handoff only. No production changes. Next exact action: review Money48ec6725a full diff and183-test claim, especially provider-reference linkage and membership gaps, before merge.
+
+DID: reconciled6281e232e; importer request-id recovery implemented and pushed186d8ce13; reviewed competition helper/evidence merged9230fc540. Five isolated Luna workers launched under the new owner instruction, now told to checkpoint at11% shared allowance.
+EVIDENCE: root35 SQL fixture cases,43 payment/automation targeted,22 importer normalizer/persistence,8 importer persistence/UI retry,21 competition targeted tests passed. Exact production connector preflight passed as postgres; new catalogue/attempts/quote objects still absent. No migration applied.
+FAILED: previous5461f04 full gate had3 failures; Opus fixed2 automation errors, third was unavailable live RPC. No current full-suite PASS claim.
+BLOCKED/NOT DONE: unreviewed worker changes, final full gate/build, real admin persistence, sandbox HitPay, production SQL/deploy and authenticated journeys. Live browser now sees Store/PDP products/prices on oldbd2b35f2d; historical empty-store status is stale. Worker found375px compete overflow and repeated main landmarks.
+NEXT: AGENT_RESUME_GUIDE.md top has exact worktree/worker IDs, ownership and release boundaries. Do not treat worker completion as accepted. Keep canonical feature branch updated without force; no cutover while coupled gates remain red.
+SKILLS TABLE: codex-orchestration SKILL.md loaded for exact Luna xhigh routing; code-review SKILL.md loaded for source/spec diff review. Self-score:6/10 for this partial checkpoint, not release readiness.

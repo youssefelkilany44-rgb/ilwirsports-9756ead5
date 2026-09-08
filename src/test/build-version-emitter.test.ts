@@ -12,7 +12,6 @@
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { transformSync } from "esbuild";
 import { afterEach, describe, expect, it } from "vitest";
@@ -24,9 +23,10 @@ const BASH_CMD =
   process.platform === "win32" && existsSync("C:\\Program Files\\Git\\bin\\bash.exe")
     ? "C:\\Program Files\\Git\\bin\\bash.exe"
     : "bash";
+const SCRATCH_PREFIX = join(process.cwd(), ".bumpver-");
 
 function emit(env: Record<string, string>) {
-  const out = mkdtempSync(join(tmpdir(), "bumpver-"));
+  const out = mkdtempSync(SCRATCH_PREFIX);
   dirs.push(out);
   const outNormalized = out.replace(/\\/g, "/");
   execFileSync(BASH_CMD, [SCRIPT], {
@@ -40,7 +40,11 @@ function emit(env: Record<string, string>) {
 }
 
 afterEach(() => {
-  while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
+  while (dirs.length) {
+    const dir = dirs.pop()!;
+    if (!dir.startsWith(SCRATCH_PREFIX)) throw new Error("Refusing to clean outside the test scratch prefix");
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 describe("bump-version.sh artifact emission", () => {
@@ -98,4 +102,3 @@ describe("bump-version.sh artifact emission", () => {
     expect(parsed.build).toMatch(/^[0-9a-f]{40}$/);
   });
 });
-

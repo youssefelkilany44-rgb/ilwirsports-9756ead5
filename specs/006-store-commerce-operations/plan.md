@@ -1,5 +1,12 @@
 # Plan: 006 — Store & Commerce Operations
 
+## 2026-09-06 Commerce Release Amendment
+
+`commerce-kernel-release.md` defines the current scoped release. Its dependency
+order schedules S-K01, S-K02, S-K03, S-K04, S-K05, S-K06, S-K07, S-K08, S-K09,
+S-K10, S-K11 and S-K12. Earlier evidence snapshots below remain historical,
+not current production proof.
+
 **Base SHA:** `120fc6ae0` · **Deployed (behaviourally confirmed):** `ac959bf88` + `654d50d2f` present
 **Stack:** TanStack Start + React 19 SSR · Supabase Postgres with RLS · Vite 7 · vitest · TestSprite CLI
 

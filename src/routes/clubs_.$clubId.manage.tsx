@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -22,6 +22,7 @@ import {
   updateMemberRole,
   transferClubOwnership,
   removeClubMember,
+  deleteClub,
 } from "@/lib/clubs.functions";
 import { ClubJoinRequests } from "@/components/clubs/ClubJoinRequests";
 import {
@@ -64,7 +65,10 @@ export const Route = createFileRoute("/clubs_/$clubId/manage")({
 });
 
 function fmt(c: number, cur: string) {
-  return new Intl.NumberFormat("en-SG", {
+  // Format in the currency's own locale — MYR renders as RM, matching every
+  // other pricing surface (spec 008 SC-006).
+  const locale = cur === "MYR" ? "en-MY" : cur === "SGD" ? "en-SG" : "en-US";
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: cur,
     maximumFractionDigits: 0,
@@ -93,6 +97,7 @@ export const EMPTY: PlanDraft = {
 export function ManageClubPage() {
   const { clubId } = Route.useParams();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const getDetail = useServerFn(getClubDetail);
   const setPolicyFn = useServerFn(setClubJoinPolicy);
   const listPlans = useServerFn(listClubPlans);
@@ -104,12 +109,18 @@ export function ManageClubPage() {
   const setRole = useServerFn(updateMemberRole);
   const transferOwner = useServerFn(transferClubOwnership);
   const removeMember = useServerFn(removeClubMember);
+  const destroyClub = useServerFn(deleteClub);
   const { user } = useAuth();
   const [confirmAction, setConfirmAction] = useState<{
     kind: "transfer" | "remove";
     userId: string;
     name: string;
   } | null>(null);
+  // Danger zone: deleting a club is irreversible, so the typed confirmation
+  // holds the club name the viewer must reproduce before the button arms.
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const [deleteName, setDeleteName] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   const [draft, setDraft] = useState<PlanDraft | null>(null);
   const [memTab, setMemTab] = useState<"pending_payment" | "active" | "expired" | "all">(
@@ -120,7 +131,16 @@ export function ManageClubPage() {
     queryKey: ["club", clubId],
     queryFn: () => getDetail({ data: { id: clubId } }),
   });
-  const isAdmin = detail.data?.meRole === "owner" || detail.data?.meRole === "admin";
+  // Authority-first with the legacy role fallback: an owner recognised via
+  // `clubs.owner_id` (no membership row) still opens their own console.
+  const detailAuthority = (detail.data as any)?.authority as string | undefined;
+  const detailMeRole = (detail.data as any)?.meRole as string | null | undefined;
+  const isAdmin =
+    detailAuthority === "owner" ||
+    detailAuthority === "admin" ||
+    detailMeRole === "owner" ||
+    detailMeRole === "admin";
+  const isOwner = detailAuthority === "owner" || detailMeRole === "owner";
   const setPolicy = useMutation({
     mutationFn: (policy: ClubJoinPolicy) =>
       setPolicyFn({ data: { clubId: clubUuid ?? clubId, policy } }),
@@ -396,7 +416,7 @@ export function ManageClubPage() {
                     key={mem.user_id}
                     m={mem}
                     canManage={isAdmin}
-                    callerIsOwner={detail.data?.meRole === "owner"}
+                    callerIsOwner={detailAuthority === "owner" || detailMeRole === "owner"}
                     isSelf={mem.user_id === user?.id}
                     pending={roleBusy}
                     onPromote={(userId) => roleMut.mutate({ userId, role: "admin" })}
@@ -420,7 +440,7 @@ export function ManageClubPage() {
               </ul>
             )}
             <p className="mt-2 text-[10px] uppercase tracking-[0.18em] text-mist">
-              Vice-captains can manage the roster. Ownership transfer isn&apos;t available here.
+              Vice-captains can manage the roster. Only the owner can transfer ownership.
             </p>
           </section>
 
@@ -650,6 +670,92 @@ export function ManageClubPage() {
               .
             </p>
           </div>
+
+          {/* Danger zone — owner only. deleteClub is fail-closed server-side
+              (owner_id match + exact-count guard + audit row); this surface
+              adds the human confirmation so it cannot be tapped by accident. */}
+          {isOwner && (
+            <div className="rounded-2xl border border-red-500/30 bg-red-500/5 p-4">
+              <div className="mb-2 text-[11px] uppercase tracking-[0.22em] text-red-300">
+                Danger zone
+              </div>
+              {!deleteArmed ? (
+                <>
+                  <p className="text-[12px] text-mist">
+                    Deleting removes this club, its roster, announcements and plans
+                    permanently. This cannot be undone.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteArmed(true);
+                      setDeleteName("");
+                    }}
+                    className="mt-3 inline-flex min-h-9 items-center rounded-xl border border-red-500/50 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-red-300 transition hover:bg-red-500/10"
+                  >
+                    Delete this club
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p id="delete-club-help" className="text-[12px] text-mist">
+                    Type <span className="font-bold text-pearl">{club.name}</span> to
+                    confirm. The club and everything in it will be permanently deleted.
+                  </p>
+                  <label
+                    htmlFor="delete-club-confirm"
+                    className="mt-3 block text-[10px] uppercase tracking-[0.22em] text-mist"
+                  >
+                    Club name
+                  </label>
+                  <input
+                    id="delete-club-confirm"
+                    type="text"
+                    value={deleteName}
+                    onChange={(e) => setDeleteName(e.target.value)}
+                    autoComplete="off"
+                    aria-describedby="delete-club-help"
+                    placeholder={club.name ?? "Club name"}
+                    className="mt-1 w-full rounded-xl border border-red-500/40 bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-red-400 focus:outline-none"
+                  />
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={deleting || deleteName.trim() !== (club.name ?? "").trim()}
+                      onClick={async () => {
+                        if (!clubUuid) return;
+                        setDeleting(true);
+                        try {
+                          await destroyClub({ data: { clubId: clubUuid } });
+                          toast.success("Club deleted");
+                          qc.invalidateQueries({ queryKey: ["my-clubs"] });
+                          navigate({ to: "/clubs" });
+                        } catch (e: any) {
+                          toast.error(e?.message ?? "Could not delete this club");
+                        } finally {
+                          setDeleting(false);
+                        }
+                      }}
+                      className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl bg-red-500 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-white transition hover:bg-red-500/90 disabled:opacity-40"
+                    >
+                      {deleting ? "Deleting…" : "Delete permanently"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleting}
+                      onClick={() => {
+                        setDeleteArmed(false);
+                        setDeleteName("");
+                      }}
+                      className="inline-flex min-h-9 items-center rounded-xl border border-border px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-mist transition hover:text-pearl disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </TabsContent>
       </Tabs>
 

@@ -266,7 +266,12 @@ function EditProfilePage() {
       const __uid = getClientUserId();
       if (!__uid) {
         toast.error("Session expired");
-        navigate({ to: "/login" });
+        // An expired session mid-edit is an interruption, not a sign-out.
+        // Come back to the form they were filling in.
+        navigate({
+          to: "/login",
+          search: { redirect: "/settings/account/edit" } as never,
+        });
         return;
       }
       const uid = __uid;

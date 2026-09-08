@@ -57,7 +57,8 @@ async function runChecks(): Promise<Check[]> {
       expect: "ok",
       surface: "Home → store carousel",
       hint: "Missing GRANT SELECT on public.products to anon, or products.title/slug/price_cents renamed.",
-      run: () => sb.from("products").select("id,slug,title,price_cents").limit(1),
+      // Anon must reach the public catalogue CONTRACT, never the raw table.
+      run: () => sb.from("store_public_products").select("id,slug,title,price_cents").limit(1),
     },
     {
       name: "tournament_matches.anon_select",

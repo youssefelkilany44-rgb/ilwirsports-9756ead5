@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { logPaymentAudit } from "@/lib/payment-audit.server";
+import { verifyProviderAmount } from "@/lib/provider-amount-check";
 import { createHmac, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   recordHitpayWebhookEvent,
   releaseHitpayWebhookEvent,
 } from "@/lib/hitpay-idempotency.server";
-import { resolveHitpayMode } from "@/lib/hitpay-mode";
+import { resolveHitpayMode, resolveWebhookSalts } from "@/lib/hitpay-mode";
+import { orderPaymentMode } from "@/lib/payment-mode";
 import { parseEntryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 
 // HitPay HMAC: SHA256 over key=value sorted alphabetically (excluding hmac field), key = salt
@@ -40,6 +43,26 @@ function verifyHeaderHmac(rawBody: string, headerSig: string | null | undefined,
   }
 }
 
+/**
+ * Statuses from which an order can no longer be fulfilled by a webhook. A
+ * successful payment arriving here is a real payment against a dead order and
+ * needs a human decision, not a retry.
+ */
+const CLOSED_ORDER_STATUSES = new Set(["cancelled", "abandoned", "failed", "refunded"]);
+
+/**
+ * Which environment a verified delivery was signed in, read off the NAME of
+ * the salt that verified it — never the value. The shared HITPAY_SALT predates
+ * the mode-specific salts and could belong to either side, so it answers
+ * "unknown" and skips the mode check: single-pair deployments behave exactly
+ * as before, and only an unambiguous cross-mode delivery is ever refused.
+ */
+function deliveryModeFromSalt(saltName: string | null): "live" | "sandbox" | "unknown" {
+  if (saltName === "HITPAY_LIVE_SALT") return "live";
+  if (saltName === "HITPAY_SANDBOX_SALT") return "sandbox";
+  return "unknown";
+}
+
 const RECOGNIZED_STORE_TOPICS = new Set([
   "completed",
   "succeeded",
@@ -71,52 +94,122 @@ async function logEvent(row: {
   http_status: number;
   payload: any;
   error?: string | null;
-}) {
+}, required = false) {
   try {
-    await supabaseAdmin.from("webhook_events").insert({
+    const uuid = (value: string | null | undefined) =>
+      value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+        ? value : null;
+    const { error } = await supabaseAdmin.from("webhook_events").insert({
       provider: "hitpay",
       event_type: row.event_type ?? null,
-      order_id: row.order_id ?? null,
-      payment_id: row.payment_id ?? null,
+      order_id: uuid(row.order_id),
+      payment_id: uuid(row.payment_id),
       signature_valid: row.signature_valid ?? null,
       http_status: row.http_status,
       payload: row.payload ?? null,
       error: row.error ?? null,
     });
+    if (error) throw new Error(error.message);
   } catch (e) {
+    if (required) throw e;
     console.warn("[hitpay] webhook_events insert failed", (e as Error).message);
   }
 }
 
-async function logAudit(row: {
-  payment_id?: string | null;
-  actor_id?: string | null;
-  action: string;
-  previous_status?: string | null;
-  new_status?: string | null;
-  reason?: string | null;
-}) {
+// A reconciliation acknowledgement stops provider retries. It therefore needs
+// a durable operator-visible record, not a best-effort session-payment audit.
+async function acknowledgeReconciliation(
+  row: Parameters<typeof logEvent>[0],
+  message: string,
+  dedupeKey: string | null,
+  eventType: string | null,
+) {
   try {
-    await supabaseAdmin.from("payment_audit_logs").insert({
-      payment_id: row.payment_id ?? null,
-      actor_id: row.actor_id ?? null,
-      action: row.action,
-      previous_status: row.previous_status ?? null,
-      new_status: row.new_status ?? null,
-      reason: row.reason ?? null,
-    } as any);
-  } catch (e) {
-    console.warn("[hitpay] payment_audit_logs insert failed", (e as Error).message);
+    await logEvent(row, true);
+    return new Response(message, { status: 200 });
+  } catch {
+    if (dedupeKey && eventType) {
+      await releaseHitpayWebhookEvent(supabaseAdmin as any, {
+        paymentRequestId: dedupeKey, eventType,
+      });
+    }
+    return new Response("Reconciliation record unavailable", { status: 500 });
   }
+}
+
+// One recorder, shared with every other path that takes or stops money. This
+// was defined here; the membership cancel path needed the same durable trace,
+// and two recorders writing one table is how they drift apart.
+const logAudit = logPaymentAudit;
+
+/**
+ * A background step failed, and the paid order must survive it — but nobody may
+ * have to read a server log to find out.
+ *
+ * Every one of these steps was `catch { console.warn(...) }` and nothing else.
+ * A customer whose receipt email throws has paid, been fulfilled, and been told
+ * nothing; the owner whose sale notification throws never learns there was a
+ * sale. On a Worker, that console line is the only trace and it is gone by
+ * morning. The order still commits — that part was right — but the failure is
+ * now a row somebody can query.
+ */
+async function reportNonFatal(step: string, orderId: string | null, error: unknown, eventType: string | null = null) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.warn(`[hitpay] ${step} failed`, message);
+  await logAudit({
+    payment_id: null,
+    action: `webhook_step_failed:${step}`,
+    reason: `order ${orderId ?? "unknown"}: ${message}`.slice(0, 500),
+  });
+  // payment_audit_logs.payment_id is NOT NULL with an FK to participant_payments
+  // and actor_id is NOT NULL — neither holds for a commerce webhook (a HitPay
+  // payment_request_id is not a participant_payments id, and the actor is the
+  // system). Those inserts fail in production, which would leave this step
+  // console-only. The webhook ledger accepts commerce references, so mirror the
+  // failure there: still best-effort (the recorders stay console-only), but
+  // queryable in webhook-logs next to every other delivery for this order.
+  // Deliberately NOT a reconciliation-card prefix: a failed receipt email on an
+  // otherwise fulfilled order is not stranded money.
+  await logEvent({
+    event_type: eventType,
+    order_id: orderId,
+    payment_id: null,
+    signature_valid: true,
+    http_status: 200,
+    payload: null,
+    error: `step_failed:${step}: order ${orderId ?? "unknown"}: ${message}`.slice(0, 500),
+  });
 }
 
 export const Route = createFileRoute("/api/public/webhooks/hitpay")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const salt = process.env.HITPAY_SALT;
-        if (!salt) {
-          await logEvent({ http_status: 500, payload: null, error: "HITPAY_SALT missing" });
+        // The salt must be resolved the SAME way checkout resolves its
+        // credentials, or the sandbox->live cutover silently breaks fulfilment.
+        //
+        // resolveHitpayCredentials already prefers HITPAY_LIVE_SALT /
+        // HITPAY_SANDBOX_SALT over the shared HITPAY_SALT. This handler read
+        // process.env.HITPAY_SALT directly. So the moment the owner adds
+        // mode-specific variables and flips to live, one of two things happens:
+        // HITPAY_SALT is still the sandbox value and every live signature fails
+        // verification, or HITPAY_SALT is gone and every webhook returns 500
+        // "Not configured". Either way HitPay reports delivered, the money is
+        // taken, and every order sits at pending — the outage this app has
+        // already lived through once.
+        //
+        // Both candidates are tried because a webhook for an order created
+        // before the cutover can arrive after it. A signature valid under
+        // either of the merchant's own salts is authentic; it does not decide
+        // anything about the order, whose payment_mode is enforced separately
+        // and cannot be switched (see finalize/attempt guards).
+        const salts = resolveWebhookSalts();
+        if (salts.length === 0) {
+          await logEvent({
+            http_status: 500,
+            payload: null,
+            error: "no HitPay salt configured (HITPAY_SALT / HITPAY_SANDBOX_SALT / HITPAY_LIVE_SALT)",
+          });
           return new Response("Not configured", { status: 500 });
         }
 
@@ -167,8 +260,22 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // Path A: Form / JSON delivery with payload.hmac (sorted key concat HMAC)
         // Path B: JSON delivery with signature header (raw body HMAC)
         const isHeaderDelivery = Boolean(headerSig && ct.includes("application/json"));
-        const validHeader = isHeaderDelivery ? verifyHeaderHmac(rawBody, headerSig, salt) : false;
-        const valid = verifyHmac(payload, salt);
+        let validHeader = false;
+        let valid = false;
+        let verifiedWith: string | null = null;
+        for (const candidate of salts) {
+          const headerOk = isHeaderDelivery
+            ? verifyHeaderHmac(rawBody, headerSig, candidate.value)
+            : false;
+          const bodyOk = verifyHmac(payload, candidate.value);
+          if (headerOk || bodyOk) {
+            validHeader = headerOk;
+            valid = bodyOk;
+            // The NAME of the variable, never the value.
+            verifiedWith = candidate.name;
+            break;
+          }
+        }
         const signatureVerified = valid || validHeader;
         const orderId = payload.reference_number || payload.reference || null;
         const eventType = (
@@ -181,6 +288,23 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         const providerRef = payload.payment_request_id || payload.payment_id || payload.id || null;
         const recurringBillingId = payload.recurring_billing_id || payload.subscription_id || null;
 
+        // A delivery signed with a salt that is not the current mode's first
+        // choice is authentic but notable: during a cutover it means a webhook
+        // for an order created in the other mode has just landed. Record the
+        // variable NAME so the owner can see it in webhook_events; the value
+        // never leaves this process.
+        if (signatureVerified && verifiedWith && verifiedWith !== salts[0].name) {
+          await logEvent({
+            event_type: eventType,
+            order_id: orderId,
+            payment_id: providerRef,
+            signature_valid: true,
+            http_status: 200,
+            payload: null,
+            error: `signature_verified_with_secondary_salt:${verifiedWith}`,
+          });
+        }
+
         if (!signatureVerified) {
           await logEvent({
             event_type: eventType,
@@ -188,7 +312,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             signature_valid: false,
             http_status: 401,
             payload,
-            error: "Invalid signature",
+            error: `Invalid signature (tried ${salts.length} salt${salts.length === 1 ? "" : "s"})`,
           });
           await logAudit({
             payment_id: providerRef,
@@ -226,11 +350,28 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // BEFORE any downstream writes; if duplicate, short-circuit 200 OK.
         const dedupeKey = providerRef ?? orderId ?? recurringBillingId;
         if (dedupeKey && eventType) {
-          const { duplicate } = await recordHitpayWebhookEvent(supabaseAdmin as any, {
-            paymentRequestId: dedupeKey,
-            eventType,
-            payload,
-          });
+          let duplicate = false;
+          try {
+            ({ duplicate } = await recordHitpayWebhookEvent(supabaseAdmin as any, {
+              paymentRequestId: dedupeKey,
+              eventType,
+              payload,
+            }));
+          } catch (e) {
+            // Fail closed (no financial writes), but leave a durable trace that
+            // the gate itself was down — otherwise the throw below is a bare 500
+            // with no row saying why this order never moved.
+            await logEvent({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 500,
+              payload,
+              error: `dedupe_unavailable: ${(e as Error).message}`,
+            });
+            throw e;
+          }
           if (duplicate) {
             await logEvent({
               event_type: eventType,
@@ -381,25 +522,191 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               ? "failed"
               : "pending";
 
+        // A completed callback may only touch the payment ledger after the
+        // order lookup and provider evidence have both succeeded. A valid HMAC
+        // authenticates the sender; it does not prove this order was paid in
+        // the expected amount or currency.
+        if (newPaymentStatus === "succeeded") {
+          let orderForCheck: Record<string, unknown> | null = null;
+          let orderLookupError: { code?: string; message: string } | null = null;
+          try {
+            const lookup = await supabaseAdmin
+              .from("orders")
+              .select("total_cents, currency, status, payment_mode")
+              .eq("id", orderId)
+              .maybeSingle();
+            orderForCheck = lookup.data as Record<string, unknown> | null;
+            orderLookupError = lookup.error;
+          } catch (error) {
+            orderLookupError = {
+              message: error instanceof Error ? error.message : String(error),
+            };
+          }
+
+          if (orderLookupError || !orderForCheck) {
+            const reason = orderLookupError
+              ? `${orderLookupError.code ?? "error"}: ${orderLookupError.message}`
+              : `order ${orderId} was not found`;
+            await logAudit({
+              payment_id: providerRef,
+              action: orderLookupError ? "webhook_order_lookup_failed" : "webhook_order_missing",
+              reason,
+            });
+            await logEvent({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 500,
+              payload,
+              error: `order_lookup_failed: ${reason}`,
+            });
+            if (dedupeKey && eventType) {
+              await releaseHitpayWebhookEvent(supabaseAdmin as any, {
+                paymentRequestId: dedupeKey,
+                eventType,
+              });
+            }
+            return new Response("Order lookup failed", { status: 500 });
+          }
+
+          const verdict = verifyProviderAmount(payload, orderForCheck as any);
+          if (verdict.state !== "match") {
+            const mismatch = verdict.state === "mismatch";
+            await logAudit({
+              payment_id: providerRef,
+              action: mismatch ? "webhook_amount_mismatch" : "webhook_amount_unverified",
+              previous_status: "pending",
+              new_status: "pending",
+              reason: `order ${orderId}: ${verdict.detail}`,
+            });
+            return acknowledgeReconciliation({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 200,
+              payload,
+              error: `${mismatch ? "amount_mismatch" : "amount_unverified"}: ${verdict.detail}`,
+            },
+              mismatch
+                ? "Amount or currency mismatch — order left pending for reconciliation"
+                : "Payment evidence incomplete — order left pending for reconciliation",
+              dedupeKey, eventType,
+            );
+          }
+
+          // A valid payment against a closed order is still a human
+          // reconciliation case, never an automatic fulfilment.
+          const closedStatus = String((orderForCheck as any).status ?? "");
+          if (CLOSED_ORDER_STATUSES.has(closedStatus)) {
+            await logAudit({
+              payment_id: providerRef,
+              action: "webhook_paid_after_order_closed",
+              previous_status: closedStatus,
+              new_status: closedStatus,
+              reason: `order ${orderId}: payment succeeded but the order is '${closedStatus}'. Money was taken; reinstate or refund.`,
+            });
+            return acknowledgeReconciliation({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 200,
+              payload,
+              error: `paid_after_order_closed: status '${closedStatus}'`,
+            }, "Order already closed — payment recorded for reconciliation", dedupeKey, eventType);
+          }
+
+          // Provider-reference/mode binding. A signature valid under either of
+          // the merchant's own salts is authentic, but a live-signed delivery
+          // against a sandbox-stamped order (or the reverse) must never
+          // auto-fulfil: one side is real money and the other is a test, and
+          // guessing which side to honour ships goods nobody paid for or strands
+          // a real payment. Either side "unknown" (legacy rows predating
+          // payment_mode, or the shared HITPAY_SALT that could be either side)
+          // keeps today's behaviour and proceeds to the existing checks.
+          const orderMode = orderPaymentMode(orderForCheck as { payment_mode?: string | null });
+          const deliveryMode = deliveryModeFromSalt(verifiedWith);
+          if (orderMode !== "unknown" && deliveryMode !== "unknown" && orderMode !== deliveryMode) {
+            await logAudit({
+              payment_id: providerRef,
+              action: "webhook_mode_mismatch",
+              previous_status: "pending",
+              new_status: "pending",
+              reason: `order ${orderId}: ${deliveryMode}-signed payment against a ${orderMode}-stamped order. Real money may exist against the wrong generation of this order; left pending for a human.`,
+            });
+            return acknowledgeReconciliation({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 200,
+              payload,
+              error: `mode_mismatch: ${deliveryMode}-signed delivery for ${orderMode}-stamped order`,
+            }, "Payment environment does not match the order — left pending for reconciliation", dedupeKey, eventType);
+          }
+        }
+
         // Read prior status for audit
-        const { data: priorPayment } = await supabaseAdmin
+        const { data: priorPayment, error: paymentLookupError } = await supabaseAdmin
           .from("payments")
           .select("id, status")
           .eq("order_id", orderId)
           .eq("provider", "hitpay")
           .maybeSingle();
 
+        if (paymentLookupError || !priorPayment) {
+          await logEvent({
+            event_type: eventType, order_id: orderId, payment_id: providerRef,
+            signature_valid: true, http_status: 500, payload,
+            error: `payment_ledger_unavailable: ${paymentLookupError?.message ?? "payment row missing"}`,
+          });
+          if (dedupeKey && eventType) {
+            await releaseHitpayWebhookEvent(supabaseAdmin as any, {
+              paymentRequestId: dedupeKey, eventType,
+            });
+          }
+          return new Response("Payment ledger unavailable", { status: 500 });
+        }
+
+        // Monotonic ledger: a payment already recorded `succeeded` must never
+        // move backwards on a late 'failed' or 'pending' delivery. Statuses here
+        // are different HitPay topics for the same money, and a failure topic
+        // arriving after success describes an older event, not a refund — acting
+        // on it would un-pay a paid order. Same redelivery shape as a mismatch:
+        // acknowledge durably so the provider stops retrying a settled event.
+        if (priorPayment && (priorPayment as any).status === "succeeded" && newPaymentStatus !== "succeeded") {
+          await logAudit({
+            payment_id: providerRef,
+            action: "webhook_stale_event_ignored",
+            previous_status: "succeeded",
+            new_status: "succeeded",
+            reason: `order ${orderId}: '${eventType}' arrived after the payment was already recorded succeeded. Ledger left untouched.`,
+          });
+          return acknowledgeReconciliation({
+            event_type: eventType,
+            order_id: orderId,
+            payment_id: providerRef,
+            signature_valid: true,
+            http_status: 200,
+            payload,
+            error: `stale_event_ignored: '${eventType}' after succeeded`,
+          }, "Payment already recorded — ledger left untouched", dedupeKey, eventType);
+        }
+
         // A missing payments row is a real defect, not a no-op: the customer was
         // sent to HitPay without one, so there is nothing here to mark succeeded.
         // Record it rather than letting an UPDATE that matched zero rows pass for
         // success. Measured 2026-09-05: the 2026-09-02/03 orders had no row at all.
-        const { error: paymentUpdateError } = await supabaseAdmin
+        const { data: updatedPayment, error: paymentUpdateError } = await supabaseAdmin
           .from("payments")
           .update({ status: newPaymentStatus })
-          .eq("order_id", orderId)
-          .eq("provider", "hitpay");
+          .eq("id", priorPayment.id)
+          .select("id")
+          .maybeSingle();
 
-        if (paymentUpdateError || !priorPayment) {
+        if (paymentUpdateError || !updatedPayment) {
           await logAudit({
             payment_id: providerRef,
             action: priorPayment ? "webhook_payment_update_failed" : "webhook_payment_row_missing",
@@ -407,6 +714,17 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               ? `order ${orderId}: ${paymentUpdateError.message}`
               : `order ${orderId}: no hitpay payments row existed at webhook time`,
           });
+          await logEvent({
+            event_type: eventType, order_id: orderId, payment_id: providerRef,
+            signature_valid: true, http_status: 500, payload,
+            error: `payment_ledger_update_failed: ${paymentUpdateError?.message ?? "update matched no payment row"}`,
+          });
+          if (dedupeKey && eventType) {
+            await releaseHitpayWebhookEvent(supabaseAdmin as any, {
+              paymentRequestId: dedupeKey, eventType,
+            });
+          }
+          return new Response("Payment ledger update failed", { status: 500 });
         }
 
         if (priorPayment && priorPayment.status !== newPaymentStatus) {
@@ -483,16 +801,17 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               amount_cents: (order as any)?.total_cents ?? null,
               currency: (order as any)?.currency ?? null,
               // Was hardcoded "live", so every sandbox payment landed in the money
-              // ledger as real revenue. ProductDetail.tsx:444 and
-              // useAddToCartFlow.ts:152 already map sandbox -> "preview"; follow
-              // that convention rather than inventing a third value.
-              // Still hardcoded "live": guest-checkout.functions.ts:315 and
-              // orders.functions.ts:861.
+              // ledger as real revenue. ProductDetail.tsx:444 follows the same
+              // sandbox -> "preview" convention rather than inventing a third value.
+              // (2026-09-08: neither checkout fn records store events any more, so
+              // no hardcoded site remains on the HitPay path. The two hardcoded
+              // mode:"live" sites in admin.functions.ts are manual DuitNow/admin
+              // approvals — human-verified real money with no sandbox equivalent.)
               mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
               event_id: orderId,
             });
           } catch (e) {
-            console.warn("[hitpay] store_events(paid) failed", (e as Error).message);
+            await reportNonFatal("store_events_paid", orderId, e, eventType);
           }
 
           // ---- Notify the owner/admins that a sale happened (best-effort) ----
@@ -519,7 +838,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               alsoEmail: true,
             });
           } catch (e) {
-            console.warn("[hitpay] admin sale notify failed", (e as Error).message);
+            await reportNonFatal("admin_sale_notify", orderId, e, eventType);
           }
 
           // ---- Guest → stealth account creation + magic link + emails ----
@@ -538,7 +857,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               });
             } catch (e) {
               // Email/account failure never fails the paid order.
-              console.warn("[hitpay] guest account/email pipeline failed", (e as Error).message);
+              await reportNonFatal("guest_account_and_receipt_email", orderId, e, eventType);
             }
           } else if (order?.user_id) {
             // Member order — send order receipt (best-effort).
@@ -552,7 +871,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 currency: (order as any).currency ?? "MYR",
               });
             } catch (e) {
-              console.warn("[hitpay] member receipt failed", (e as Error).message);
+              await reportNonFatal("member_receipt_email", orderId, e, eventType);
             }
           }
 
@@ -607,17 +926,16 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                     rating_deviation: 350,
                   } as any);
                 }
-                await supabaseAdmin.from("payment_audit_logs").insert({
+                await logAudit({
                   actor_id: order.user_id as string,
                   action: "flex_entry_confirmed",
                   new_status: "active",
                   reason: `order:${orderId} ${notes}`,
                   payment_id: priorPayment?.id ?? null,
-                  session_id: null,
-                } as any);
+                });
               }
             } catch (e) {
-              console.warn("[hitpay] flex activation failed", (e as Error).message);
+              await reportNonFatal("flex_activation", orderId, e, eventType);
             }
           }
 
@@ -648,16 +966,15 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   .eq("user_id", order.user_id as string)
                   .is("cancelled_at", null);
               }
-              await supabaseAdmin.from("payment_audit_logs").insert({
+              await logAudit({
                 actor_id: order.user_id as string,
                 action: `${entry.kind}_confirmed`,
                 new_status: "confirmed",
                 reason: `order:${orderId} ${notes}`,
                 payment_id: priorPayment?.id ?? null,
-                session_id: null,
-              } as any);
+              });
             } catch (e) {
-              console.warn("[hitpay] entry confirmation failed", (e as Error).message);
+              await reportNonFatal("entry_confirmation", orderId, e, eventType);
             }
           }
 
@@ -675,7 +992,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 dedupeKey: `order_paid:${orderId}`,
               });
             } catch (e) {
-              console.warn("[hitpay] notify failed", (e as Error).message);
+              await reportNonFatal("participant_notify", orderId, e, eventType);
             }
           }
         } else if (newPaymentStatus === "failed") {
@@ -697,7 +1014,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               event_id: orderId,
             });
           } catch (e) {
-            console.warn("[hitpay] store_events(failed) failed", (e as Error).message);
+            await reportNonFatal("store_events_failed", orderId, e, eventType);
           }
         }
 

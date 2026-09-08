@@ -5,7 +5,13 @@ describe("T003-033 / FR-003-033: HitPay webhook idempotency and security contrac
   const webhookRouteSrc = readFileSync("src/routes/api.public.webhooks.hitpay.ts", "utf8");
 
   it("verifies HMAC signature prior to processing or deduplication", () => {
-    const hmacCheckIdx = webhookRouteSrc.indexOf("const valid = verifyHmac(payload, salt);");
+    // The handler tries each configured salt in turn (mode's first), so the
+    // single-salt call site this used to anchor on is now inside a loop. The
+    // invariant is unchanged and still checked: verification resolves BEFORE
+    // the dedupe gate and before any write.
+    const hmacCheckIdx = webhookRouteSrc.indexOf(
+      "const bodyOk = verifyHmac(payload, candidate.value);",
+    );
     const dedupeIdx = webhookRouteSrc.indexOf("recordHitpayWebhookEvent(", hmacCheckIdx);
 
     expect(hmacCheckIdx).toBeGreaterThan(-1);

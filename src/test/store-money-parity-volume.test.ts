@@ -149,24 +149,17 @@ describe("Journey C: the cart and the order agree on the volume discount", () =>
 });
 
 describe("both checkout paths apply the tier, and the price escapes the swallowing catch", () => {
-  it("guest checkout resolves a volume discount before inserting the order", () => {
+  it("guest checkout delegates to the shared quoted-order writer", () => {
     const src = readFileSync("src/lib/guest-checkout.functions.ts", "utf8");
-    // Before this change the file contained no volume logic whatsoever.
-    expect(src).toContain("resolveVolumeDiscount");
-    expect(src).toContain("volume_discount_cents");
-    // It must land on the insert, not a follow-up update that can fail alone.
-    const insertAt = src.indexOf('.from("orders")');
-    const resolveAt = src.indexOf("resolveVolumeDiscount(volumeLines)");
-    expect(resolveAt).toBeGreaterThan(-1);
-    expect(resolveAt).toBeLessThan(insertAt);
+    expect(src).toContain("createQuotedOrder(data, null, data.email)");
+    expect(src).toContain("order.commerce_quote.grand_total_cents");
   });
 
-  it("signed-in checkout persists the price OUTSIDE the offers try/catch", () => {
+  it("signed-in checkout uses the same writer without a second volume calculation", () => {
     const src = readFileSync("src/lib/orders.functions.ts", "utf8");
     expect(src).not.toMatch(/\.update\(\{ volume_discount_cents/);
-    const catchAt = src.indexOf("[STORE PASS H] applying offers failed");
-    const persistAt = src.indexOf("persistVolumeDiscount(order.id");
-    expect(catchAt).toBeGreaterThan(-1);
-    expect(persistAt).toBeGreaterThan(catchAt);
+    expect(src).toContain('import("@/lib/commerce-order.server")');
+    expect(src).toContain("await createQuotedOrder(");
+    expect(src).not.toContain("computeVolumeDiscount");
   });
 });

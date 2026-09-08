@@ -303,11 +303,14 @@ import { Route as AdminStoreOffersRouteImport } from './routes/admin.store.offer
 import { Route as AdminStoreMcpControlRouteImport } from './routes/admin.store.mcp-control'
 import { Route as AdminStoreMcpAuditRouteImport } from './routes/admin.store.mcp-audit'
 import { Route as AdminStoreJsonldCheckRouteImport } from './routes/admin.store.jsonld-check'
+import { Route as AdminStoreImportRouteImport } from './routes/admin.store.import'
 import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.homepage'
+import { Route as AdminStoreHealthRouteImport } from './routes/admin.store.health'
 import { Route as AdminStoreFeedDiffRouteImport } from './routes/admin.store.feed-diff'
 import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.collections'
 import { Route as AdminStoreBrainRouteImport } from './routes/admin.store.brain'
 import { Route as AdminStoreBoostsRouteImport } from './routes/admin.store.boosts'
+import { Route as AdminStoreAutomationRouteImport } from './routes/admin.store.automation'
 import { Route as AdminStoreAuditTrailRouteImport } from './routes/admin.store.audit-trail'
 import { Route as AdminStoreAuditRouteImport } from './routes/admin.store.audit'
 import { Route as AdminStoreAnalyticsRouteImport } from './routes/admin.store.analytics'
@@ -320,6 +323,7 @@ import { Route as AdminNotificationsAuditRouteImport } from './routes/admin.noti
 import { Route as AdminLeaguesLeagueIdRouteImport } from './routes/admin.leagues.$leagueId'
 import { Route as AdminInviteTokenRouteImport } from './routes/admin.invite.$token'
 import { Route as AdminFlexDisputesMatchIdRouteImport } from './routes/admin.flex-disputes.$matchId'
+import { Route as AdminCompetitionsNewRouteImport } from './routes/admin.competitions.new'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as TabsProductSlugRouteImport } from './routes/_tabs.product.$slug'
 import { Route as TabsChatsAdminSupportRouteImport } from './routes/_tabs.chats_.admin-support'
@@ -1900,9 +1904,19 @@ const AdminStoreJsonldCheckRoute = AdminStoreJsonldCheckRouteImport.update({
   path: '/jsonld-check',
   getParentRoute: () => AdminStoreRoute,
 } as any)
+const AdminStoreImportRoute = AdminStoreImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
 const AdminStoreHomepageRoute = AdminStoreHomepageRouteImport.update({
   id: '/homepage',
   path: '/homepage',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreHealthRoute = AdminStoreHealthRouteImport.update({
+  id: '/health',
+  path: '/health',
   getParentRoute: () => AdminStoreRoute,
 } as any)
 const AdminStoreFeedDiffRoute = AdminStoreFeedDiffRouteImport.update({
@@ -1923,6 +1937,11 @@ const AdminStoreBrainRoute = AdminStoreBrainRouteImport.update({
 const AdminStoreBoostsRoute = AdminStoreBoostsRouteImport.update({
   id: '/boosts',
   path: '/boosts',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
+const AdminStoreAutomationRoute = AdminStoreAutomationRouteImport.update({
+  id: '/automation',
+  path: '/automation',
   getParentRoute: () => AdminStoreRoute,
 } as any)
 const AdminStoreAuditTrailRoute = AdminStoreAuditTrailRouteImport.update({
@@ -1990,6 +2009,11 @@ const AdminFlexDisputesMatchIdRoute =
     path: '/flex-disputes/$matchId',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminCompetitionsNewRoute = AdminCompetitionsNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AdminCompetitionsRoute,
+} as any)
 const AdminArticlesIdRoute = AdminArticlesIdRouteImport.update({
   id: '/$id',
   path: '/$id',
@@ -2487,7 +2511,7 @@ export interface FileRoutesByFullPath {
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/clubs': typeof AdminClubsRoute
-  '/admin/competitions': typeof AdminCompetitionsRoute
+  '/admin/competitions': typeof AdminCompetitionsRouteWithChildren
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -2648,6 +2672,7 @@ export interface FileRoutesByFullPath {
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
+  '/admin/competitions/new': typeof AdminCompetitionsNewRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
@@ -2660,11 +2685,14 @@ export interface FileRoutesByFullPath {
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
   '/admin/store/audit-trail': typeof AdminStoreAuditTrailRoute
+  '/admin/store/automation': typeof AdminStoreAutomationRoute
   '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/feed-diff': typeof AdminStoreFeedDiffRoute
+  '/admin/store/health': typeof AdminStoreHealthRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
+  '/admin/store/import': typeof AdminStoreImportRoute
   '/admin/store/jsonld-check': typeof AdminStoreJsonldCheckRoute
   '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/mcp-control': typeof AdminStoreMcpControlRoute
@@ -2868,7 +2896,7 @@ export interface FileRoutesByTo {
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/clubs': typeof AdminClubsRoute
-  '/admin/competitions': typeof AdminCompetitionsRoute
+  '/admin/competitions': typeof AdminCompetitionsRouteWithChildren
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -3028,6 +3056,7 @@ export interface FileRoutesByTo {
   '/chats/admin-support': typeof TabsChatsAdminSupportRoute
   '/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
+  '/admin/competitions/new': typeof AdminCompetitionsNewRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
@@ -3040,11 +3069,14 @@ export interface FileRoutesByTo {
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
   '/admin/store/audit-trail': typeof AdminStoreAuditTrailRoute
+  '/admin/store/automation': typeof AdminStoreAutomationRoute
   '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/feed-diff': typeof AdminStoreFeedDiffRoute
+  '/admin/store/health': typeof AdminStoreHealthRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
+  '/admin/store/import': typeof AdminStoreImportRoute
   '/admin/store/jsonld-check': typeof AdminStoreJsonldCheckRoute
   '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/mcp-control': typeof AdminStoreMcpControlRoute
@@ -3251,7 +3283,7 @@ export interface FileRoutesById {
   '/admin/authorization-outcomes': typeof AdminAuthorizationOutcomesRoute
   '/admin/branding': typeof AdminBrandingRoute
   '/admin/clubs': typeof AdminClubsRoute
-  '/admin/competitions': typeof AdminCompetitionsRoute
+  '/admin/competitions': typeof AdminCompetitionsRouteWithChildren
   '/admin/competitions-queue': typeof AdminCompetitionsQueueRoute
   '/admin/debug': typeof AdminDebugRoute
   '/admin/diagnostics': typeof AdminDiagnosticsRoute
@@ -3413,6 +3445,7 @@ export interface FileRoutesById {
   '/_tabs/chats_/admin-support': typeof TabsChatsAdminSupportRoute
   '/_tabs/product/$slug': typeof TabsProductSlugRouteWithChildren
   '/admin/articles/$id': typeof AdminArticlesIdRoute
+  '/admin/competitions/new': typeof AdminCompetitionsNewRoute
   '/admin/flex-disputes/$matchId': typeof AdminFlexDisputesMatchIdRoute
   '/admin/invite/$token': typeof AdminInviteTokenRoute
   '/admin/leagues/$leagueId': typeof AdminLeaguesLeagueIdRoute
@@ -3425,11 +3458,14 @@ export interface FileRoutesById {
   '/admin/store/analytics': typeof AdminStoreAnalyticsRoute
   '/admin/store/audit': typeof AdminStoreAuditRoute
   '/admin/store/audit-trail': typeof AdminStoreAuditTrailRoute
+  '/admin/store/automation': typeof AdminStoreAutomationRoute
   '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/feed-diff': typeof AdminStoreFeedDiffRoute
+  '/admin/store/health': typeof AdminStoreHealthRoute
   '/admin/store/homepage': typeof AdminStoreHomepageRoute
+  '/admin/store/import': typeof AdminStoreImportRoute
   '/admin/store/jsonld-check': typeof AdminStoreJsonldCheckRoute
   '/admin/store/mcp-audit': typeof AdminStoreMcpAuditRoute
   '/admin/store/mcp-control': typeof AdminStoreMcpControlRoute
@@ -3798,6 +3834,7 @@ export interface FileRouteTypes {
     | '/chats/admin-support'
     | '/product/$slug'
     | '/admin/articles/$id'
+    | '/admin/competitions/new'
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
@@ -3810,11 +3847,14 @@ export interface FileRouteTypes {
     | '/admin/store/analytics'
     | '/admin/store/audit'
     | '/admin/store/audit-trail'
+    | '/admin/store/automation'
     | '/admin/store/boosts'
     | '/admin/store/brain'
     | '/admin/store/collections'
     | '/admin/store/feed-diff'
+    | '/admin/store/health'
     | '/admin/store/homepage'
+    | '/admin/store/import'
     | '/admin/store/jsonld-check'
     | '/admin/store/mcp-audit'
     | '/admin/store/mcp-control'
@@ -4178,6 +4218,7 @@ export interface FileRouteTypes {
     | '/chats/admin-support'
     | '/product/$slug'
     | '/admin/articles/$id'
+    | '/admin/competitions/new'
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
@@ -4190,11 +4231,14 @@ export interface FileRouteTypes {
     | '/admin/store/analytics'
     | '/admin/store/audit'
     | '/admin/store/audit-trail'
+    | '/admin/store/automation'
     | '/admin/store/boosts'
     | '/admin/store/brain'
     | '/admin/store/collections'
     | '/admin/store/feed-diff'
+    | '/admin/store/health'
     | '/admin/store/homepage'
+    | '/admin/store/import'
     | '/admin/store/jsonld-check'
     | '/admin/store/mcp-audit'
     | '/admin/store/mcp-control'
@@ -4562,6 +4606,7 @@ export interface FileRouteTypes {
     | '/_tabs/chats_/admin-support'
     | '/_tabs/product/$slug'
     | '/admin/articles/$id'
+    | '/admin/competitions/new'
     | '/admin/flex-disputes/$matchId'
     | '/admin/invite/$token'
     | '/admin/leagues/$leagueId'
@@ -4574,11 +4619,14 @@ export interface FileRouteTypes {
     | '/admin/store/analytics'
     | '/admin/store/audit'
     | '/admin/store/audit-trail'
+    | '/admin/store/automation'
     | '/admin/store/boosts'
     | '/admin/store/brain'
     | '/admin/store/collections'
     | '/admin/store/feed-diff'
+    | '/admin/store/health'
     | '/admin/store/homepage'
+    | '/admin/store/import'
     | '/admin/store/jsonld-check'
     | '/admin/store/mcp-audit'
     | '/admin/store/mcp-control'
@@ -6958,11 +7006,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreJsonldCheckRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/store/import': {
+      id: '/admin/store/import'
+      path: '/import'
+      fullPath: '/admin/store/import'
+      preLoaderRoute: typeof AdminStoreImportRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/store/homepage': {
       id: '/admin/store/homepage'
       path: '/homepage'
       fullPath: '/admin/store/homepage'
       preLoaderRoute: typeof AdminStoreHomepageRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/health': {
+      id: '/admin/store/health'
+      path: '/health'
+      fullPath: '/admin/store/health'
+      preLoaderRoute: typeof AdminStoreHealthRouteImport
       parentRoute: typeof AdminStoreRoute
     }
     '/admin/store/feed-diff': {
@@ -6991,6 +7053,13 @@ declare module '@tanstack/react-router' {
       path: '/boosts'
       fullPath: '/admin/store/boosts'
       preLoaderRoute: typeof AdminStoreBoostsRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
+    '/admin/store/automation': {
+      id: '/admin/store/automation'
+      path: '/automation'
+      fullPath: '/admin/store/automation'
+      preLoaderRoute: typeof AdminStoreAutomationRouteImport
       parentRoute: typeof AdminStoreRoute
     }
     '/admin/store/audit-trail': {
@@ -7076,6 +7145,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/flex-disputes/$matchId'
       preLoaderRoute: typeof AdminFlexDisputesMatchIdRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/admin/competitions/new': {
+      id: '/admin/competitions/new'
+      path: '/new'
+      fullPath: '/admin/competitions/new'
+      preLoaderRoute: typeof AdminCompetitionsNewRouteImport
+      parentRoute: typeof AdminCompetitionsRoute
     }
     '/admin/articles/$id': {
       id: '/admin/articles/$id'
@@ -7700,6 +7776,17 @@ const AdminArticlesRouteWithChildren = AdminArticlesRoute._addFileChildren(
   AdminArticlesRouteChildren,
 )
 
+interface AdminCompetitionsRouteChildren {
+  AdminCompetitionsNewRoute: typeof AdminCompetitionsNewRoute
+}
+
+const AdminCompetitionsRouteChildren: AdminCompetitionsRouteChildren = {
+  AdminCompetitionsNewRoute: AdminCompetitionsNewRoute,
+}
+
+const AdminCompetitionsRouteWithChildren =
+  AdminCompetitionsRoute._addFileChildren(AdminCompetitionsRouteChildren)
+
 interface AdminLeaguesRouteChildren {
   AdminLeaguesLeagueIdRoute: typeof AdminLeaguesLeagueIdRoute
   AdminLeaguesIndexRoute: typeof AdminLeaguesIndexRoute
@@ -7787,11 +7874,14 @@ interface AdminStoreRouteChildren {
   AdminStoreAnalyticsRoute: typeof AdminStoreAnalyticsRoute
   AdminStoreAuditRoute: typeof AdminStoreAuditRoute
   AdminStoreAuditTrailRoute: typeof AdminStoreAuditTrailRoute
+  AdminStoreAutomationRoute: typeof AdminStoreAutomationRoute
   AdminStoreBoostsRoute: typeof AdminStoreBoostsRoute
   AdminStoreBrainRoute: typeof AdminStoreBrainRoute
   AdminStoreCollectionsRoute: typeof AdminStoreCollectionsRoute
   AdminStoreFeedDiffRoute: typeof AdminStoreFeedDiffRoute
+  AdminStoreHealthRoute: typeof AdminStoreHealthRoute
   AdminStoreHomepageRoute: typeof AdminStoreHomepageRoute
+  AdminStoreImportRoute: typeof AdminStoreImportRoute
   AdminStoreJsonldCheckRoute: typeof AdminStoreJsonldCheckRoute
   AdminStoreMcpAuditRoute: typeof AdminStoreMcpAuditRoute
   AdminStoreMcpControlRoute: typeof AdminStoreMcpControlRoute
@@ -7809,11 +7899,14 @@ const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreAnalyticsRoute: AdminStoreAnalyticsRoute,
   AdminStoreAuditRoute: AdminStoreAuditRoute,
   AdminStoreAuditTrailRoute: AdminStoreAuditTrailRoute,
+  AdminStoreAutomationRoute: AdminStoreAutomationRoute,
   AdminStoreBoostsRoute: AdminStoreBoostsRoute,
   AdminStoreBrainRoute: AdminStoreBrainRoute,
   AdminStoreCollectionsRoute: AdminStoreCollectionsRoute,
   AdminStoreFeedDiffRoute: AdminStoreFeedDiffRoute,
+  AdminStoreHealthRoute: AdminStoreHealthRoute,
   AdminStoreHomepageRoute: AdminStoreHomepageRoute,
+  AdminStoreImportRoute: AdminStoreImportRoute,
   AdminStoreJsonldCheckRoute: AdminStoreJsonldCheckRoute,
   AdminStoreMcpAuditRoute: AdminStoreMcpAuditRoute,
   AdminStoreMcpControlRoute: AdminStoreMcpControlRoute,
@@ -7844,7 +7937,7 @@ interface AdminRouteChildren {
   AdminAuthorizationOutcomesRoute: typeof AdminAuthorizationOutcomesRoute
   AdminBrandingRoute: typeof AdminBrandingRoute
   AdminClubsRoute: typeof AdminClubsRoute
-  AdminCompetitionsRoute: typeof AdminCompetitionsRoute
+  AdminCompetitionsRoute: typeof AdminCompetitionsRouteWithChildren
   AdminCompetitionsQueueRoute: typeof AdminCompetitionsQueueRoute
   AdminDebugRoute: typeof AdminDebugRoute
   AdminDiagnosticsRoute: typeof AdminDiagnosticsRoute
@@ -7928,7 +8021,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminAuthorizationOutcomesRoute: AdminAuthorizationOutcomesRoute,
   AdminBrandingRoute: AdminBrandingRoute,
   AdminClubsRoute: AdminClubsRoute,
-  AdminCompetitionsRoute: AdminCompetitionsRoute,
+  AdminCompetitionsRoute: AdminCompetitionsRouteWithChildren,
   AdminCompetitionsQueueRoute: AdminCompetitionsQueueRoute,
   AdminDebugRoute: AdminDebugRoute,
   AdminDiagnosticsRoute: AdminDiagnosticsRoute,

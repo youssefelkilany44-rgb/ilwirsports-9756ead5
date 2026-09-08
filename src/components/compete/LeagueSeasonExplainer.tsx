@@ -76,8 +76,17 @@ export function LeagueSeasonExplainer() {
             Join · Play · Climb
           </h2>
         </div>
-        {/* Step dots */}
-        <div className="flex gap-1.5" role="tablist" aria-label="Season steps">
+        {/*
+          Step dots. Measured on the deployed site at 375x812: these buttons
+          were 6x6 CSS pixels — below the 24x24 minimum in WCAG 2.2 SC 2.5.8,
+          and far below anything a thumb can hit. They were the only controls on
+          /compete under that size.
+
+          The dot stays 6px. The BUTTON is 24px tall with the padding doing the
+          work, and -my-[9px] pulls the row back to its original height so the
+          header layout is unchanged. A bigger hit area is not a bigger dot.
+        */}
+        <div className="-my-[9px] flex gap-1.5" role="tablist" aria-label="Season steps">
           {STEPS.map((_, i) => (
             <button
               key={i}
@@ -85,10 +94,15 @@ export function LeagueSeasonExplainer() {
               aria-selected={active === i}
               aria-label={`Step ${i + 1}`}
               onClick={() => setActive(i)}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                active === i ? "w-6 bg-gold" : "w-1.5 bg-pearl/25 hover:bg-pearl/50"
-              }`}
-            />
+              className="group flex h-6 items-center px-1 py-[9px]"
+            >
+              <span
+                aria-hidden
+                className={`block h-1.5 rounded-full transition-all duration-300 ${
+                  active === i ? "w-6 bg-gold" : "w-1.5 bg-pearl/25 group-hover:bg-pearl/50"
+                }`}
+              />
+            </button>
           ))}
         </div>
       </div>

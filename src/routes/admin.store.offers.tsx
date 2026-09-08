@@ -10,11 +10,11 @@ import {
   getStoreOffersAdmin,
   getOffersPerformance,
 } from "@/lib/store-offers.functions";
-import { PerformanceCard } from "./admin.store.offers/performance-card";
-import { GwpSection } from "./admin.store.offers/gwp-section";
-import { TiersSection } from "./admin.store.offers/tiers-section";
-import { BannerSection } from "./admin.store.offers/banner-section";
-import { PromoCodesSection } from "./admin.store.offers/promo-codes-section";
+import { PerformanceCard } from "./admin.store.offers/-performance-card";
+import { GwpSection } from "./admin.store.offers/-gwp-section";
+import { TiersSection } from "./admin.store.offers/-tiers-section";
+import { BannerSection } from "./admin.store.offers/-banner-section";
+import { PromoCodesSection } from "./admin.store.offers/-promo-codes-section";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
 export const Route = createFileRoute("/admin/store/offers")({

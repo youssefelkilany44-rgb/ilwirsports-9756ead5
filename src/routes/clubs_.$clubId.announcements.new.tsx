@@ -41,7 +41,12 @@ export function NewClubAnnouncementPage() {
 
   const club = detail?.club as { id?: string; name?: string } | undefined;
   const clubUuid = club?.id ?? clubId;
-  const isAuthorized = detail?.meRole === "owner" || detail?.meRole === "admin";
+  // Authority-first with the legacy role fallback: an owner recognised via
+  // `clubs.owner_id` (no membership row) is still the owner at the composer.
+  const authority = (detail as any)?.authority as string | undefined;
+  const meRole = (detail as any)?.meRole as string | null | undefined;
+  const isAuthorized =
+    authority === "owner" || authority === "admin" || meRole === "owner" || meRole === "admin";
 
   // NEGATIVE CONTROL: Denied state for non-captains/non-vice-captains
   if (!isAuthorized) {

@@ -11,7 +11,24 @@ import { Shimmer } from "@/components/ui/Shimmer";
 import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
 
 export const Route = createFileRoute("/tournaments/")({
-  head: () => ({ meta: [{ title: "Tournaments — ILWIR" }] }),
+  head: () => ({
+    meta: [
+      { title: "Tournaments — ILWIR" },
+      {
+        name: "description",
+        content:
+          "Browse open sports tournaments across Malaysia — futsal, badminton, padel and more. Register your team on ILWIR.",
+      },
+      { property: "og:title", content: "Tournaments — ILWIR" },
+      {
+        property: "og:description",
+        content: "Open tournaments across Malaysia. Brackets, standings and live updates on ILWIR.",
+      },
+      { property: "og:url", content: "https://ilwirsports.app/tournaments" },
+      { property: "og:type", content: "website" },
+    ],
+    links: [{ rel: "canonical", href: "https://ilwirsports.app/tournaments" }],
+  }),
   component: () => (
     <FeatureGate feature="tournaments">
       <TournamentsIndex />

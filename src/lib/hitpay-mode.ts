@@ -46,9 +46,10 @@ export function hitpayPaymentRequestsUrl(mode: HitpayMode = resolveHitpayMode())
  * Until the owner adds the mode-specific pairs, behaviour is byte-identical to
  * today.
  *
- * NOTE: the webhook still verifies with HITPAY_SALT. Once mode-specific salts
- * exist, signature verification has to choose the same way this does, and that
- * change should be made against a real delivery rather than reasoned about.
+ * The webhook resolves its verification salt through resolveWebhookSalts()
+ * below, which follows the same precedence. It used to read
+ * `process.env.HITPAY_SALT` directly — see that function for why that made the
+ * cutover a fulfilment outage waiting to happen.
  */
 export interface HitpayResolvedCredentials {
   ok: boolean;
@@ -119,6 +120,54 @@ export function assertHitpayReady(
     );
   }
   return resolved;
+}
+
+export interface HitpaySaltCandidate {
+  /** The environment variable this salt came from. Safe to log. */
+  name: string;
+  /** The secret. Never log, never return to a client, never put in an error. */
+  value: string;
+}
+
+/**
+ * Every salt a webhook signature may legitimately have been signed with, in
+ * the order they should be tried.
+ *
+ * The current mode's salt comes first, because that is what almost every
+ * delivery will be signed with. The other mode's salt follows, because a
+ * webhook for an order created before a cutover can arrive after it, and both
+ * salts belong to the same merchant — a signature valid under either is
+ * authentic. Verification decides only whether HitPay really sent the message;
+ * whether the ORDER may transition is enforced separately, and an order's
+ * payment_mode cannot be switched.
+ *
+ * WHY THIS EXISTS: checkout resolves credentials through
+ * resolveHitpayCredentials, which prefers HITPAY_LIVE_SALT / HITPAY_SANDBOX_SALT
+ * over the shared HITPAY_SALT. The webhook handler read process.env.HITPAY_SALT
+ * directly. So on the day the owner adds mode-specific variables and flips to
+ * live, either HITPAY_SALT still holds the sandbox value and every live
+ * signature fails, or it is gone and every delivery answers 500. HitPay records
+ * a delivery attempt, the customer's money is taken, and every order stays
+ * pending. That is the exact outage this app has already had once.
+ */
+export function resolveWebhookSalts(
+  mode: HitpayMode = resolveHitpayMode(),
+  env: HitpayEnv = process.env as HitpayEnv,
+): HitpaySaltCandidate[] {
+  const order =
+    mode === "live"
+      ? ["HITPAY_LIVE_SALT", "HITPAY_SALT", "HITPAY_SANDBOX_SALT"]
+      : ["HITPAY_SANDBOX_SALT", "HITPAY_SALT", "HITPAY_LIVE_SALT"];
+  const seen = new Set<string>();
+  const candidates: HitpaySaltCandidate[] = [];
+  for (const name of order) {
+    const value = (env[name] ?? "").trim();
+    // Two variables holding the same secret are one candidate, not two.
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    candidates.push({ name, value });
+  }
+  return candidates;
 }
 
 export interface HitpayCredentialCheck {

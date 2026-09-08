@@ -18,25 +18,19 @@ export const listProducts = createServerFn({ method: "GET" })
       .parse(d ?? {}),
   )
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+    const publicClient = getPublicStoreClient();
     const { computeBestSellerIds, sumStock } = await import("@/lib/store-badges.server");
     const { deriveBadges } = await import("@/lib/store-badges");
-    let q = supabaseAdmin
-      .from("products")
-      .select(
-        "id, slug, title, description, price_cents, compare_at_price_cents, currency, status, product_kind, preorder, metadata, spin_frames, video_url, video_poster_url, video_aspect, primary_media, thumb_url, club_id, created_at, early_access_until, product_images(url, position), product_variants(id, size, color, sku, stock, price_cents, package_id, product_packages:package_id(code, title, included_items, price_cents, campaign_eligible, sort))",
-      )
-      .eq("is_active", true)
-      // Dynamic catalog: any product the owner marks catalog_visible = true is
-      // surfaced. Digital XP Power-Ups (product_kind='power_up') are always
-      // allowed through so the storefront Power-Up rail can surface them. This
-      // replaces the old hardcoded slug launch-lock — the single-hub invariant
-      // is now enforced by the catalog_visible column (see migration
-      // 20260822010000), so archived/reward/dupe rows stay out unless revealed.
-      .or("catalog_visible.eq.true,product_kind.eq.power_up")
-      .eq("status", "published")
-      .is("archived_at", null)
-      .is("draft_of", null)
+    const { PUBLIC_PRODUCTS_VIEW, PUBLIC_PRODUCT_COLUMNS, hydratePublicProductChildren } =
+      await import("@/lib/store-public-catalogue.server");
+    // The view IS the released catalogue: is_active / status / archived_at /
+    // draft_of / publish_at / catalog_visible are enforced in the database, so
+    // this query can no longer drift from the boundary the security review
+    // signed off. See migration 20260907040000.
+    let q = publicClient
+      .from(PUBLIC_PRODUCTS_VIEW)
+      .select(PUBLIC_PRODUCT_COLUMNS)
       .limit(data.limit);
     if (data.q) q = q.ilike("title", `%${data.q}%`);
     if (data.club_id) q = q.eq("club_id", data.club_id);
@@ -45,8 +39,9 @@ export const listProducts = createServerFn({ method: "GET" })
     else q = q.order("created_at", { ascending: false });
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
-    const bestSellers = await computeBestSellerIds(supabaseAdmin);
-    return (rows ?? []).map((r: any) => {
+    const products = await hydratePublicProductChildren(publicClient, rows ?? []);
+    const bestSellers = await computeBestSellerIds(publicClient);
+    return products.map((r: any) => {
       const total_stock = sumStock(r.product_variants);
       return {
         ...r,
@@ -60,24 +55,45 @@ export const listProducts = createServerFn({ method: "GET" })
 export const getProduct = createServerFn({ method: "GET" })
   .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+    const publicClient = getPublicStoreClient();
     // Dynamic PDP: any catalog-visible, published, non-archived product loads by
     // slug. catalog_visible is the anti-leak gate (replaces the old hardcoded
     // slug check) — a hidden product's PDP 404s exactly as before.
-    const { data: product, error } = await supabaseAdmin
-      .from("products")
-      .select(
-        "*, product_images(*), product_variants(*, product_packages(code, title, included_items, price_cents, campaign_eligible, sort)), clubs(id, name, slug, logo_url)",
-      )
+    const { PUBLIC_PRODUCTS_VIEW, PUBLIC_PRODUCT_COLUMNS, hydratePublicProductChildren } =
+      await import("@/lib/store-public-catalogue.server");
+    // `select *` used to be the PDP read. On the raw table that meant every
+    // future column — importer provenance included — was one deploy away from
+    // being public. The projection is explicit now and the row filter lives in
+    // the view, not here.
+    // No catalog_visible filter here on purpose. The view's own predicate is
+    // `catalog_visible = true OR product_kind = 'power_up'`, and repeating only
+    // the first half of it 404'd every Power-Up PDP — three of the four product
+    // URLs in sitemap-products.xml are Power-Ups
+    // (/product/ascend-2x-xp-7-days and friends), so Google was being sent to
+    // pages this function refused to serve. A hidden physical product still
+    // 404s, because the view does not return it at all.
+    const { data: row, error } = await publicClient
+      .from(PUBLIC_PRODUCTS_VIEW)
+      .select(PUBLIC_PRODUCT_COLUMNS)
       .eq("slug", data.slug)
-      .eq("is_active", true)
-      .eq("catalog_visible" as any, true)
-      .eq("status", "published")
-      .is("archived_at", null)
-      .is("draft_of", null)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (!product) throw new Error("Product not found");
+    if (!row) throw new Error("Product not found");
+    const [hydrated] = await hydratePublicProductChildren(publicClient, [row as any]);
+    const product: any = hydrated;
+    // The club badge is a nested read on a separately-public table; it is
+    // decoration, so it degrades rather than taking the product page down.
+    if (product.club_id) {
+      const { data: club } = await publicClient
+        .from("clubs")
+        .select("id, name, slug, logo_url")
+        .eq("id", product.club_id)
+        .maybeSingle();
+      product.clubs = club ?? null;
+    } else {
+      product.clubs = null;
+    }
 
     // Package-based products (kit sold as Signal Jersey / Match Kit / Complete
     // System) only sell variants that belong to a package. Products without any
@@ -95,7 +111,7 @@ export const getProduct = createServerFn({ method: "GET" })
     // the PDP into an "Unavailable/Not found" state.
     let reviews: any[] = [];
     try {
-      const { data: r } = await supabaseAdmin
+      const { data: r } = await publicClient
         .from("reviews")
         .select(
           "id, rating, body, photo_url, created_at, user_id, profiles:user_id(display_name, avatar_url)",
@@ -119,7 +135,7 @@ export const getProduct = createServerFn({ method: "GET" })
     try {
       const { computeBestSellerIds, sumStock } = await import("@/lib/store-badges.server");
       const { deriveBadges } = await import("@/lib/store-badges");
-      const bestSellers = await computeBestSellerIds(supabaseAdmin);
+      const bestSellers = await computeBestSellerIds(publicClient);
       total_stock = sumStock((product as any).product_variants) ?? 0;
       badges = deriveBadges(
         {
@@ -296,8 +312,14 @@ export const toggleWishlist = createServerFn({ method: "POST" })
 export const listWishlist = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context as any;
-    const { data, error } = await supabase
+    const { userId } = context as any;
+    // Scoped by the VERIFIED userId, read with the service client: the
+    // catalogue is no longer readable by `authenticated` (migration
+    // 20260907040000), and a saved item must still render after the product
+    // leaves the storefront — otherwise a wishlist quietly loses rows and the
+    // customer is never told why.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
       .from("wishlists")
       .select(
         "id, product_id, created_at, alert_prefs, unsubscribe_token, products:product_id(id, slug, title, price_cents, currency, product_images(url, position), product_variants(stock, price_cents))",

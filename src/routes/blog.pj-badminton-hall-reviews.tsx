@@ -9,7 +9,7 @@ export const Route = createFileRoute("/blog/pj-badminton-hall-reviews")({
   head: () =>
     buildSeoArticleHead({
       path: PATH,
-      title: "Petaling Jaya Badminton Halls Ranked by Airflow & Flooring | ILWIR",
+      title: "Petaling Jaya Badminton Halls: Airflow & Flooring Guide | ILWIR",
       description:
         "How to pick a badminton hall in Petaling Jaya that actually plays well: drift-free airflow, proper mat flooring, lighting, ceiling height, and honest court-rate ranges.",
       datePublished: PUBLISHED,
@@ -20,7 +20,7 @@ export const Route = createFileRoute("/blog/pj-badminton-hall-reviews")({
   component: () => (
     <BlogPost
       eyebrow="GUIDE · PETALING JAYA"
-      title="Petaling Jaya Badminton Halls Ranked by Airflow & Flooring"
+      title="Petaling Jaya Badminton Halls: Airflow & Flooring Guide"
       intro="Petaling Jaya is stacked with badminton halls, and to a beginner they all look the same. They are not. The two things that separate a hall you rebook from one you never return to are airflow and flooring, and almost nobody checks them before paying. Here is how to read a PJ hall like a regular."
       author={{ name: "Yusuf Kilany", role: "Founder, ILWIR Sports" }}
       datePublished={PUBLISHED}

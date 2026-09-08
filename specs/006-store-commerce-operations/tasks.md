@@ -429,3 +429,22 @@ before any session is visible.
 - [ ] S-C04 [P1] Discount precedence (decomposed into S-C05..S-C11).
 - [ ] S-A07 [P1] Inventory reservations and stock admin surface (Phase 10).
 - [ ] S-M01 [P1] Store MCP tool audit and safety verification.
+
+## Phase 12: Commerce Kernel Release (2026-09-06)
+
+Owner-scoped amendment and dependency graph: `commerce-kernel-release.md`.
+Existing unrelated unchecked work is not automatically a commerce blocker.
+
+- [ ] S-K01 [P1] Implement the integer-cent quote calculation and exact physical/mixed/digital regression baskets (CK-01, CK-02, CK-03, CK-04, CK-05).
+- [ ] S-K02 [P1] Resolve all quote inputs server-side with explicit authorization and failed-read handling; no service-role requirement for public catalogue reads (CK-05, CK-06).
+- [ ] S-K03 [P1] Persist immutable order quote snapshots with atomic ownership, reservation and pricing guards, legacy-order compatibility and migration rollback (CK-01, CK-06).
+- [ ] S-K04 [P1] Connect PDP, Buy Now, cart, member checkout and guest checkout to the authoritative quote, including refresh/retry and changed-price consent (CK-01, CK-04).
+- [ ] S-K05 [P1] Connect HitPay requests, ledger, admin, receipts and refunds to the persisted snapshot; prove idempotent retries and failure recovery (CK-01, CK-07).
+- [ ] S-K06 [P1] Verify physical reservation concurrency, explicit preorder policy, digital exclusions, and paid-order sweeper protection (CK-03, CK-07).
+  > 2026-09-07 Astra: 28 executable SQL cases cover sequential stock/payment/expiry paths plus real production pricing/commission trigger definitions. Database cron JWT incompatibility reproduced and repaired; paid survival, role denial, exception restoration verified. Four-migration replay preserves 48 synthetic orders / 14 payments. Separate-session races/full schema remain open. S-K02/S-K03 release precheck FAILS on raw public importer metadata; do not apply migration 4 or close these tasks from unit results.
+- [ ] S-K07 [P1] Verify effective membership tier plus upgrade, renewal, failed renewal and cancellation without duplicate entitlement or erased billing history (CK-07).
+- [ ] S-K08 [P1] Verify paid solo/team registration capacity holds, expiry release, webhook dedupe and full-capacity refusal before charging (CK-07).
+- [ ] S-K09 [P1] Verify admin import draft/validation/approval, feeds, committed domain-event outbox and independent consent-aware notifications (CK-08).
+- [ ] S-K10 [P1] Remove expired or unsubstantiated commercial claims, verify scoped volume rules and review QA promotions without deleting history (CK-02, CK-08).
+- [ ] S-K11 [P1] Measure Store UI on all requested viewports, semantic product links, one price/CTA and safe-area clearance after quote integration (CK-01).
+- [ ] S-K12 [P1] Execute the owner-requested journey matrix on one published SHA, correlate a fresh sandbox payment row, then run final full gate and convergence (CK-01, CK-07).

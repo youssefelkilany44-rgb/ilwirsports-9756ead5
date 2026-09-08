@@ -30,7 +30,7 @@
  * Mode comes from `resolveHitpayMode()`, so this stays in whatever mode the
  * environment is configured for. It does not itself enable live payments.
  */
-import { hitpayPaymentRequestsUrl, resolveHitpayMode, type HitpayMode } from "@/lib/hitpay-mode";
+import { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode, type HitpayMode } from "@/lib/hitpay-mode";
 import { stampOrderPaymentMode } from "@/lib/payment-mode";
 
 export type EntryCheckoutInput = {
@@ -75,13 +75,17 @@ export async function startEntryCheckout(
   const amount = Math.max(0, Math.round(input.amountCents));
   if (amount <= 0) throw new Error("entry_is_free");
 
-  const apiKey = process.env.HITPAY_API_KEY;
-  if (!apiKey) throw new Error("HitPay is not configured");
-
   const email = input.customerEmail.trim().toLowerCase();
   if (!email) throw new Error("Email required to start payment");
 
   const mode = resolveHitpayMode();
+  // The URL below is derived from `mode`, so the key must be too. Reading
+  // process.env.HITPAY_API_KEY directly meant that the moment the owner adds
+  // HITPAY_LIVE_API_KEY and flips to live, the Store charges live while this
+  // path posts the SANDBOX key to api.hit-pay.com and 4xxs — every entry fee
+  // failing while the shop works. assertHitpayReady resolves the mode-paired
+  // key and fails closed before a customer is sent anywhere.
+  const { apiKey } = assertHitpayReady(mode);
   const currency = (input.currency || "MYR").toUpperCase();
 
   const { data: order, error: oErr } = await supabaseAdmin

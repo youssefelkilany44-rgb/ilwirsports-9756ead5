@@ -295,6 +295,15 @@ export const joinClub = createServerFn({ method: "POST" })
     if (gate && (gate as any).is_recruiting === false) {
       throw new Error(CLUB_NOT_RECRUITING_MESSAGE);
     }
+    // Defense in depth: `is_recruiting` is DERIVED from `join_policy` by the
+    // `clubs_sync_recruiting` trigger (20260831090000), which only fires ON
+    // UPDATE OF join_policy — a direct write to `is_recruiting` can desync
+    // the two. A closed door must stay closed even then, so check the policy
+    // itself, not just its shadow. Verified: no such desync exists in code
+    // paths today; this is the backstop.
+    if (gate && (gate as any).join_policy === "closed") {
+      throw new Error(CLUB_NOT_RECRUITING_MESSAGE);
+    }
     // A request-only club has a queue, and this is the door that would walk
     // straight past it — the button is not the boundary.
     if (gate && (gate as any).join_policy === "request") {
@@ -883,15 +892,27 @@ export const postAnnouncement = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
 
-    // T002: Authorize from the server boundary — only club owner or admin can post announcements
+    // Authorize from the owning record AND the membership row — an owner
+    // recognised via `clubs.owner_id` (no `club_members` row) is still the
+    // owner at the composer, matching clubAuthority on the club page.
+    const { data: clubRow } = await supabaseAdmin
+      .from("clubs")
+      .select("owner_id, listing_kind")
+      .eq("id", data.clubId)
+      .maybeSingle();
     const { data: memberRecord } = await supabaseAdmin
       .from("club_members")
       .select("role")
       .eq("club_id", data.clubId)
       .eq("user_id", userId)
       .maybeSingle();
-    const role = (memberRecord as any)?.role;
-    if (role !== "owner" && role !== "admin") {
+    const { canPostClubAnnouncement } = await import("@/lib/club-announcement-auth");
+    const allowed = canPostClubAnnouncement({
+      club: clubRow as { owner_id?: string | null; listing_kind?: string | null } | null,
+      viewerId: userId,
+      memberRole: ((memberRecord as any)?.role as string | null) ?? null,
+    });
+    if (!allowed) {
       throw new Error("Only club captains and vice-captains can post announcements.");
     }
 

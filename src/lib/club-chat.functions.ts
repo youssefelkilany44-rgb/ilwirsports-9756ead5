@@ -35,6 +35,46 @@ export interface ClubMemberMute {
 /**
  * Pure helper functions for testability and business rules (T-CH11)
  */
+
+/**
+ * C-01 (spec 002): a schema failure must never report `reason: "unshipped"`.
+ *
+ * Before this helper, the channel select and the auto-provision insert both
+ * failed silently when `club_chat_channels` was absent, and the handler fell
+ * through to `status: "disabled", reason: "unshipped"` — which the room renders
+ * as "coming soon". A failed read rendered as absence (Constitution V).
+ *
+ * Four states, kept separate:
+ * - read threw (select or provision) -> `{ status: "error", reason: "schema" }`
+ *   with a retry at the surface. NEVER "unshipped".
+ * - channel exists and is enabled (or caller can bypass) -> ready.
+ * - channel exists but disabled for this caller -> disabled/unshipped (genuine).
+ */
+export type ClubChatReadState =
+  | { status: "ready"; reason: null }
+  | { status: "disabled"; reason: "unshipped" }
+  | { status: "error"; reason: "schema" };
+
+export function resolveChannelReadState(input: {
+  channelError: unknown;
+  channel: { enabled: boolean } | null;
+  provisionError: unknown;
+  canBypassDisabled: boolean;
+}): ClubChatReadState {
+  // A read that throws is a schema/backend failure, never "unshipped".
+  if (input.channelError) return { status: "error", reason: "schema" };
+  if (input.channel) {
+    if (input.channel.enabled || input.canBypassDisabled) {
+      return { status: "ready", reason: null };
+    }
+    return { status: "disabled", reason: "unshipped" };
+  }
+  // No channel and no select error means auto-provision was attempted: a
+  // provision failure is still a failed read, never absence.
+  if (input.provisionError) return { status: "error", reason: "schema" };
+  // No channel, no error anywhere: fail closed rather than claim "unshipped".
+  return { status: "error", reason: "schema" };
+}
 export function isUserMuted(
   mute: { muted_until: string } | null | undefined,
   now: number = Date.now()
@@ -137,27 +177,41 @@ export const getClubChatMessages = createServerFn({ method: "GET" })
       };
     }
 
-    // Get or auto-provision channel for club
-    let { data: channel } = await (supabaseAdmin as any)
+    // Get or auto-provision channel for club.
+    // C-01: capture read errors. A missing `club_chat_channels` table makes
+    // BOTH calls below fail; ignoring those errors reported "unshipped".
+    const { data: channelData, error: channelError } = await (supabaseAdmin as any)
       .from("club_chat_channels")
       .select("*")
       .eq("club_id", data.clubId)
       .maybeSingle();
 
-    if (!channel) {
+    let channel = channelData;
+    let provisionError: unknown = null;
+    if (!channel && !channelError) {
       // Auto-provision channel
       const { data: newChan, error } = await (supabaseAdmin as any)
         .from("club_chat_channels")
         .insert({ club_id: data.clubId, enabled: true, retention_days: 90 })
         .select()
         .single();
-      if (!error && newChan) channel = newChan;
+      if (!error && newChan) {
+        channel = newChan;
+      } else {
+        provisionError = error ?? new Error("channel provision returned no row");
+      }
     }
 
-    if (!channel || (!channel.enabled && !isOwner && membership?.role !== "admin")) {
+    const read = resolveChannelReadState({
+      channelError,
+      channel: channel ?? null,
+      provisionError,
+      canBypassDisabled: isOwner || membership?.role === "admin",
+    });
+    if (read.status !== "ready") {
       return {
-        status: "disabled" as const,
-        reason: "unshipped" as const,
+        status: read.status,
+        reason: read.reason,
         channel: channel ?? null,
         messages: [] as ClubChatMessage[],
         nextCursor: null,
@@ -387,15 +441,30 @@ export const deleteClubChatMessage = createServerFn({ method: "POST" })
     // Fetch existing message to capture target_id for audit
     const { data: msg } = await (supabaseAdmin as any)
       .from("club_chat_messages")
-      .select("sender_id")
+      .select("sender_id, channel_id")
       .eq("id", data.messageId)
       .maybeSingle();
+    if (!msg) {
+      throw new Error("Message not found");
+    }
+
+    // A message UUID is globally addressable. Verify its channel belongs to
+    // the club being moderated before allowing a staff member to mutate it.
+    const { data: channel } = await (supabaseAdmin as any)
+      .from("club_chat_channels")
+      .select("club_id")
+      .eq("id", msg.channel_id)
+      .maybeSingle();
+    if (!channel || channel.club_id !== data.clubId) {
+      throw new Error("Message does not belong to this club.");
+    }
 
     // Soft delete
     const { error: delError } = await (supabaseAdmin as any)
       .from("club_chat_messages")
       .update({ deleted_at: new Date().toISOString() })
-      .eq("id", data.messageId);
+      .eq("id", data.messageId)
+      .eq("channel_id", msg.channel_id);
 
     if (delError) {
       throw new Error("Failed to delete message");
@@ -445,6 +514,28 @@ export const muteClubMember = createServerFn({ method: "POST" })
     const isAdmin = club?.owner_id === userId || membership?.role === "admin";
     if (!isAdmin) {
       throw new Error("Unauthorized: Only club owners and administrators can mute members.");
+    }
+
+    if (data.targetUserId === userId) {
+      throw new Error("You cannot mute yourself.");
+    }
+    // An admin silencing the owner inverts the club's authority — the owner
+    // leaves via ownership transfer, never via mute. The owner may hold no
+    // club_members row, so check clubs.owner_id AND the member role.
+    if (club?.owner_id === data.targetUserId) {
+      throw new Error("The club owner cannot be muted. Transfer ownership first.");
+    }
+    const { data: targetMember } = await (supabaseAdmin as any)
+      .from("club_members")
+      .select("role")
+      .eq("club_id", data.clubId)
+      .eq("user_id", data.targetUserId)
+      .maybeSingle();
+    if (!targetMember) {
+      throw new Error("That user is not a member of this club.");
+    }
+    if ((targetMember as any)?.role === "owner") {
+      throw new Error("The club owner cannot be muted. Transfer ownership first.");
     }
 
     const mutedUntil = new Date(
@@ -505,6 +596,30 @@ export const reportClubChatMessage = createServerFn({ method: "POST" })
 
     if (!member && club?.owner_id !== userId) {
       throw new Error("You must be an active club member to report messages.");
+    }
+
+    // A message UUID is globally addressable. Verify it lives in this club
+    // before accepting the report — otherwise a member of club A can file
+    // moderation reports against club B's private conversation, polluting
+    // its queue (same guard as deleteClubChatMessage).
+    const { data: reported } = await (supabaseAdmin as any)
+      .from("club_chat_messages")
+      .select("sender_id, channel_id, deleted_at")
+      .eq("id", data.messageId)
+      .maybeSingle();
+    if (!reported) {
+      throw new Error("Message not found");
+    }
+    if ((reported as any).deleted_at != null) {
+      throw new Error("That message has already been removed.");
+    }
+    const { data: reportedChannel } = await (supabaseAdmin as any)
+      .from("club_chat_channels")
+      .select("club_id")
+      .eq("id", (reported as any).channel_id)
+      .maybeSingle();
+    if (!reportedChannel || (reportedChannel as any).club_id !== data.clubId) {
+      throw new Error("Message does not belong to this club.");
     }
 
     const { error } = await (supabaseAdmin as any).from("club_chat_reports").insert({

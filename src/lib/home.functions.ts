@@ -143,10 +143,12 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       .order("featured", { ascending: false })
       .order("member_count", { ascending: false })
       .limit(8),
+    // Public catalogue contract, not the raw table (migration 20260907040000).
+    // The embed is gone with it: images are hydrated below, so a home page can
+    // never render a product card with a silently empty image array.
     supabase
-      .from("products")
-      .select("id,slug,title,price_cents,currency,product_images(url,position)")
-      .eq("is_active", true)
+      .from("store_public_products")
+      .select("id,slug,title,price_cents,currency")
       .order("created_at", { ascending: false })
       .limit(4),
     supabase
@@ -191,7 +193,30 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
 
   const sessions = safe<any[]>("sessions", results[0], []);
   const clubs = safe<any[]>("clubs", results[1], []);
-  const products = safe<any[]>("products", results[2], []);
+  const productRows = safe<any[]>("products", results[2], []);
+  // The home rail renders p.product_images. That used to arrive as a PostgREST
+  // embed; the public catalogue contract has no embed, so hydrate it here. A
+  // failure degrades to a card without artwork rather than to no rail at all —
+  // the home page is not the storefront and must not 500 for a missing image.
+  let products = productRows.map((p) => ({ ...p, product_images: [] as any[] }));
+  if (productRows.length > 0) {
+    try {
+      const { data: images } = await supabase
+        .from("store_public_product_images")
+        .select("product_id,url,position")
+        .in("product_id", productRows.map((p: any) => String(p.id)));
+      const byProduct = new Map<string, any[]>();
+      for (const image of images ?? []) {
+        if (!image.product_id) continue;
+        const bucket = byProduct.get(image.product_id) ?? [];
+        bucket.push(image);
+        byProduct.set(image.product_id, bucket);
+      }
+      products = productRows.map((p: any) => ({ ...p, product_images: byProduct.get(p.id) ?? [] }));
+    } catch {
+      /* artwork is decoration here; the product link still works */
+    }
+  }
   const sponsors = safe<any[]>("sponsors", results[3], []);
   const whatsapp = safe<any[]>("whatsapp", results[4], []);
   const profile = safe<any>("profile", results[5], null);

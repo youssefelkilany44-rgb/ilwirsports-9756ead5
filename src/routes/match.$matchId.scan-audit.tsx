@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useSignInSearch } from "@/components/auth/SignInToContinue";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -66,6 +67,7 @@ function toCsv(rows: any[]): string {
 }
 
 function ScanAuditPage() {
+  const signInSearch = useSignInSearch();
   const { matchId } = Route.useParams();
   const { user, isReady } = useAuthReady();
   const fn = useServerFn(listMyFlexMatchScanAudit);
@@ -117,6 +119,7 @@ function ScanAuditPage() {
           </h1>
           <Link
             to="/login"
+            search={signInSearch}
             className="mt-4 inline-block rounded-full bg-gradient-to-r from-emerald-core to-emerald-glow px-6 py-2.5 text-sm font-bold text-onyx"
           >
             Sign in

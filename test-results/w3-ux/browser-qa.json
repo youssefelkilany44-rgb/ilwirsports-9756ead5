@@ -1,0 +1,636 @@
+{
+  "base": "http://127.0.0.1:5199",
+  "at": "2026-09-08T05:30:52.381Z",
+  "results": [
+    {
+      "route": "/",
+      "viewport": "w320",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 320,
+        "scrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "h1": "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues.",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/store",
+      "viewport": "w320",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 320,
+        "scrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "h1": "The House Store",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/compete",
+      "viewport": "w320",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 320,
+        "scrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "h1": "Compete",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/clubs",
+      "viewport": "w320",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 320,
+        "scrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "h1": "The Clubs",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/sessions",
+      "viewport": "w320",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 320,
+        "scrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "h1": "Sessions",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/membership",
+      "viewport": "w320",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 320,
+        "scrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "h1": "Membership",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/",
+      "viewport": "w360",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 360,
+        "scrollWidth": 360,
+        "bodyScrollWidth": 360,
+        "h1": "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues.",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/store",
+      "viewport": "w360",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 360,
+        "scrollWidth": 360,
+        "bodyScrollWidth": 360,
+        "h1": "The House Store",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/compete",
+      "viewport": "w360",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 360,
+        "scrollWidth": 360,
+        "bodyScrollWidth": 360,
+        "h1": "Compete",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/clubs",
+      "viewport": "w360",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 360,
+        "scrollWidth": 360,
+        "bodyScrollWidth": 360,
+        "h1": "The Clubs",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/sessions",
+      "viewport": "w360",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 360,
+        "scrollWidth": 360,
+        "bodyScrollWidth": 360,
+        "h1": "Sessions",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/membership",
+      "viewport": "w360",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 360,
+        "scrollWidth": 360,
+        "bodyScrollWidth": 360,
+        "h1": "Membership",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues.",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/store",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "The House Store",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/compete",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Compete",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/clubs",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "The Clubs",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/sessions",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Sessions",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/membership",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Membership",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/",
+      "viewport": "w390",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "h1": "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues.",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/store",
+      "viewport": "w390",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "h1": "The House Store",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/compete",
+      "viewport": "w390",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "h1": "Compete",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/clubs",
+      "viewport": "w390",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "h1": "The Clubs",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/sessions",
+      "viewport": "w390",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "h1": "Sessions",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/membership",
+      "viewport": "w390",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "h1": "Membership",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/",
+      "viewport": "w430",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 430,
+        "scrollWidth": 430,
+        "bodyScrollWidth": 430,
+        "h1": "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues.",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/store",
+      "viewport": "w430",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 430,
+        "scrollWidth": 430,
+        "bodyScrollWidth": 430,
+        "h1": "The House Store",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/compete",
+      "viewport": "w430",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 430,
+        "scrollWidth": 430,
+        "bodyScrollWidth": 430,
+        "h1": "Compete",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/clubs",
+      "viewport": "w430",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 430,
+        "scrollWidth": 430,
+        "bodyScrollWidth": 430,
+        "h1": "The Clubs",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/sessions",
+      "viewport": "w430",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 430,
+        "scrollWidth": 430,
+        "bodyScrollWidth": 430,
+        "h1": "Sessions",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/membership",
+      "viewport": "w430",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 430,
+        "scrollWidth": 430,
+        "bodyScrollWidth": 430,
+        "h1": "Membership",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/",
+      "viewport": "w768",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 768,
+        "scrollWidth": 768,
+        "bodyScrollWidth": 768,
+        "h1": "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues.",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/store",
+      "viewport": "w768",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 768,
+        "scrollWidth": 768,
+        "bodyScrollWidth": 768,
+        "h1": "The House Store",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/compete",
+      "viewport": "w768",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 768,
+        "scrollWidth": 768,
+        "bodyScrollWidth": 768,
+        "h1": "Compete",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/clubs",
+      "viewport": "w768",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 768,
+        "scrollWidth": 768,
+        "bodyScrollWidth": 768,
+        "h1": "The Clubs",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/sessions",
+      "viewport": "w768",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 768,
+        "scrollWidth": 768,
+        "bodyScrollWidth": 768,
+        "h1": "Sessions",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/membership",
+      "viewport": "w768",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 768,
+        "scrollWidth": 768,
+        "bodyScrollWidth": 768,
+        "h1": "Membership",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/",
+      "viewport": "w1280",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 1280,
+        "scrollWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "h1": "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues.",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/store",
+      "viewport": "w1280",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 1280,
+        "scrollWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "h1": "The House Store",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/compete",
+      "viewport": "w1280",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 1280,
+        "scrollWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "h1": "Compete",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/clubs",
+      "viewport": "w1280",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 1280,
+        "scrollWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "h1": "The Clubs",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/sessions",
+      "viewport": "w1280",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 1280,
+        "scrollWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "h1": "Sessions",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/membership",
+      "viewport": "w1280",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 1280,
+        "scrollWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "h1": "Membership",
+        "mains": 1
+      },
+      "errors": []
+    }
+  ]
+}

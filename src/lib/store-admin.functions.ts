@@ -65,6 +65,64 @@ export const getMyStorePerms = createServerFn({ method: "GET" })
     return { roles, perms: permsFor(roles) };
   });
 
+/**
+ * The shop's morning briefing.
+ *
+ * /admin/store opened on an inventory count and a grid of tiles linking to
+ * other tiles. Neither answers "did anything happen, and is anything waiting on
+ * me". admin.orders.tsx computes a "needs action" pill, but only from the page
+ * of rows it happens to have loaded, and the store overview never sees it.
+ *
+ * Reads a bounded window rather than the whole table: the figures are for today
+ * and the trailing week, plus everything still open, and an order that has been
+ * unpaid since June is not news. The aggregation and the lateness rule are the
+ * existing pure helpers, not a second opinion.
+ */
+export const getStoreToday = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { summariseStoreToday } = await import("@/lib/store-today");
+
+    const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const { data, error } = await supabaseAdmin
+      .from("orders")
+      .select("id, status, total_cents, currency, created_at, paid_at, updated_at")
+      .or(`created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`)
+      .order("created_at", { ascending: false })
+      .limit(2000);
+    // No silent zero. A briefing that cannot read the orders table must say so,
+    // not report a quiet morning.
+    if (error) throw new Error(`STORE_TODAY_UNAVAILABLE:${error.message}`);
+
+    const rows = (data ?? []) as any[];
+    return summariseStoreToday(
+      rows,
+      new Date(),
+      (rows.find((row) => row.currency)?.currency ?? "MYR").toUpperCase(),
+    );
+  });
+
+/**
+ * Ask the database the way a stranger does.
+ *
+ * The storefront was empty for every guest from migration 20260815072840 until
+ * 2026-09-07 and nothing in the app noticed, because RLS filters silently: the
+ * build passed, the gates were green, /store returned 200, and the shop had no
+ * products in it. The only check that would have caught it is the one nobody
+ * had written — a request made with the publishable key, the credential a
+ * browser holds.
+ */
+export const checkPublicCatalogueHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { probePublicCatalogue } = await import("@/lib/store-health.server");
+    return probePublicCatalogue();
+  });
+
 const STATUS = z.enum(["draft", "scheduled", "published", "archived"]);
 
 // ============ COLLECTIONS ============
@@ -794,4 +852,399 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
         authed_conversion_pct: conv(gva.authed.payment_success, gva.authed.checkout_start),
       },
     };
+  });
+
+// ============ STORE HEALTH ============
+
+export type StoreHealthState = "pass" | "fail" | "unknown";
+
+export type StoreHealthCheck = {
+  /** Stable key for the UI. */
+  key: string;
+  name: string;
+  state: StoreHealthState;
+  /** What "good" looks like, in operator words. */
+  expected: string;
+  /** What was actually observed. Status codes and counts only — never secrets. */
+  actual: string;
+  /** Where the operator goes to act on this. */
+  link: string;
+};
+
+/**
+ * The whole shop's pulse in one read: catalogue visibility, payment rail
+ * config, webhook deliveries, the payment ledger, inventory holds, feeds,
+ * messaging config, and the automation ledger.
+ *
+ * Every check is independent and none throws: a failed dependency reports a
+ * failed check, never a failed page. A surface that cannot read its source
+ * says so — a health page that renders "all clear" because a query died is
+ * the exact outage this console exists to prevent.
+ *
+ * HitPay is presence-and-mode ONLY (SANDBOX ONLY standing rule). No key, no
+ * salt, no credential value is ever read into a return value here.
+ */
+export const getStoreHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const checkedAt = new Date().toISOString();
+    const checks: StoreHealthCheck[] = [];
+    const push = (c: StoreHealthCheck) => checks.push(c);
+
+    // 1. Public catalogue — the stranger-view probe (commit e8eb37e08).
+    try {
+      const { probePublicCatalogue } = await import("@/lib/store-health.server");
+      const health = await probePublicCatalogue();
+      push({
+        key: "catalogue",
+        name: "Guests can see the shop",
+        state: health.ok ? "pass" : "fail",
+        expected: "Logged-out visitors see products, variants and prices",
+        actual: health.summary,
+        link: "/store",
+      });
+    } catch (e: any) {
+      push({
+        key: "catalogue",
+        name: "Guests can see the shop",
+        state: "fail",
+        expected: "Logged-out visitors see products, variants and prices",
+        actual: `The check itself failed: ${e?.message ?? "unknown error"}. That is not a healthy shop.`,
+        link: "/store",
+      });
+    }
+
+    // 2. HitPay mode + credential presence. Values never leave the server.
+    try {
+      const { checkHitpayBootStatus, resolveHitpayMode } = await import("@/lib/hitpay-mode");
+      const boot = checkHitpayBootStatus();
+      const mode = resolveHitpayMode();
+      if (mode !== "sandbox") {
+        push({
+          key: "hitpay",
+          name: "Payments are in sandbox",
+          state: "fail",
+          expected: "HITPAY_MODE=sandbox until the owner explicitly authorizes live",
+          actual: `Mode reads "${mode}" — checkout must stay sandbox. Do not take payments until this is resolved.`,
+          link: "/admin/payments-health",
+        });
+      } else {
+        push({
+          key: "hitpay",
+          name: "Payments are in sandbox",
+          state: boot.ready ? "pass" : "unknown",
+          expected: "Sandbox mode with API key and webhook salt present",
+          actual: boot.ready
+            ? "Sandbox mode, key and salt present (presence only — values never shown)."
+            : `Sandbox mode, but ${[!boot.hasApiKey && "API key", !boot.hasSalt && "webhook salt"].filter(Boolean).join(" and ")} missing — sandbox checkout cannot run yet.`,
+          link: "/admin/payments-health",
+        });
+      }
+    } catch (e: any) {
+      push({
+        key: "hitpay",
+        name: "Payments are in sandbox",
+        state: "unknown",
+        expected: "Sandbox mode with API key and webhook salt present",
+        actual: `Could not read payment config: ${e?.message ?? "unknown error"}.`,
+        link: "/admin/payments-health",
+      });
+    }
+
+    // 3 + 8. Webhook deliveries and the automation ledger (same source).
+    try {
+      const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
+      const { data, error } = await supabaseAdmin
+        .from("webhook_events")
+        .select(
+          "id, provider, event_type, order_id, signature_valid, http_status, error, created_at",
+        )
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []) as any[];
+      const { webhookRowToJob, summariseAutomationJobs } = await import("@/lib/automation-jobs");
+      const jobs = rows.map((r) => webhookRowToJob(r, new Date()));
+      const summary = summariseAutomationJobs(jobs);
+      const invalid = rows.filter((r) => r.signature_valid === false).length;
+      const verified = rows.filter((r) => r.signature_valid === true).length;
+      push({
+        key: "webhook",
+        name: "Webhook signature verification",
+        state: invalid > 0 ? "fail" : rows.length === 0 || verified !== rows.length ? "unknown" : "pass",
+        expected: "Every observed delivery has a recorded valid signature",
+        actual:
+          rows.length === 0
+            ? "No webhook deliveries in the last 24h — no traffic to judge."
+            : invalid > 0
+              ? `${invalid} of ${rows.length} deliveries failed signature in 24h — those orders were NOT moved. Check the webhook salt.`
+              : `${verified} of ${rows.length} deliveries have a recorded valid signature.`,
+        link: "/admin/store/automation",
+      });
+      push({
+        key: "automation",
+        name: "Webhook delivery outcomes",
+        state: summary.failed > 0 ? "fail" : rows.length === 0 || summary.unknown > 0 ? "unknown" : "pass",
+        expected: "Observed deliveries have recorded outcomes",
+        actual:
+          rows.length === 0
+            ? "No automation jobs in the last 24h."
+            : `${summary.succeeded} acknowledged · ${summary.failed} failed · ${summary.unknown} unknown, of ${summary.total}. Order and downstream notification outcomes must be checked separately.`,
+        link: "/admin/store/automation",
+      });
+    } catch (e: any) {
+      const actual = `Could not read webhook deliveries: ${e?.message ?? "unknown error"}.`;
+      push({
+        key: "webhook",
+        name: "Payment webhooks arrive and verify",
+        state: "unknown",
+        expected: "Deliveries verify and move their orders exactly once",
+        actual,
+        link: "/admin/store/automation",
+      });
+      push({
+        key: "automation",
+        name: "Side effects never block the money",
+        state: "unknown",
+        expected: "Every post-commit job succeeded or is visibly queued",
+        actual,
+        link: "/admin/store/automation",
+      });
+    }
+
+    // 4. Payment ledger — counts by status, never amounts alone.
+    try {
+      const { data, error } = await supabaseAdmin.from("payments").select("status").limit(2000);
+      if (error) throw new Error(error.message);
+      const counts: Record<string, number> = {};
+      for (const row of (data ?? []) as any[]) {
+        const s = String(row.status ?? "unknown");
+        counts[s] = (counts[s] ?? 0) + 1;
+      }
+      const parts = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([s, n]) => `${n} ${s}`);
+      push({
+        key: "ledger",
+        name: "Payment ledger is readable",
+        state: "pass",
+        expected: "Every money movement carries a status",
+        actual:
+          parts.length > 0
+            ? `${(data ?? []).length} payment rows: ${parts.join(" · ")}.`
+            : "Ledger readable, no payment rows yet.",
+        link: "/admin/payments-health",
+      });
+    } catch (e: any) {
+      push({
+        key: "ledger",
+        name: "Payment ledger is readable",
+        state: "fail",
+        expected: "Every money movement carries a status",
+        actual: `Ledger unreadable: ${e?.message ?? "unknown error"} — money without a readable ledger is money you cannot reconcile.`,
+        link: "/admin/payments-health",
+      });
+    }
+
+    // Pure commerce-kernel canaries; no claim about live rules or provider settlement.
+    try {
+      const { commercePricingCanary } = await import("@/lib/store-health-checks");
+      const quote = commercePricingCanary();
+      const sane = quote.ok;
+      push({
+        key: "pricing",
+        name: "Pricing engine quotes sanely",
+        state: sane ? "pass" : "fail",
+        expected: "The shared quote helper reconciles a reference basket to the cent",
+        actual: sane
+            ? "Kernel canary: Pro jersey basket RM 212.63; mixed physical/digital basket RM 287.68. Live campaign configuration is checked separately."
+          : `Kernel canary failed: physical ${quote.physicalCents}c, mixed ${quote.mixedCents}c.`,
+        link: "/admin/store/feed-diff",
+      });
+    } catch (e: any) {
+      push({
+        key: "pricing",
+        name: "Pricing engine quotes sanely",
+        state: "fail",
+        expected: "The shared quote helper reconciles a reference basket to the cent",
+        actual: `Quote helper failed to run: ${e?.message ?? "unknown error"} — totals cannot be proven.`,
+        link: "/admin/store/feed-diff",
+      });
+    }
+
+    // 5. Inventory + reservation holds.
+    try {
+      const [variants, holds] = await Promise.all([
+        supabaseAdmin.from("product_variants").select("stock, reserved").limit(5000),
+        supabaseAdmin
+          .from("orders")
+          .select("id")
+          .eq("reservation_released", false)
+          .gt("reservation_expires_at", new Date().toISOString())
+          .limit(500),
+      ]);
+      if (variants.error) throw new Error(variants.error.message);
+      if (holds.error) throw new Error(holds.error.message);
+      const rows = (variants.data ?? []) as any[];
+      const physical = rows.reduce((s, v) => s + (Number(v.stock) || 0), 0);
+      const reserved = rows.reduce((s, v) => s + (Number(v.reserved) || 0), 0);
+      const activeHolds = (holds.data ?? []).length;
+      const { hasInvalidInventory } = await import("@/lib/store-health-checks");
+      push({
+        key: "inventory",
+        name: "Inventory and reservation holds",
+        state: hasInvalidInventory(rows) ? "fail" : "pass",
+        expected: "Stock, held and net figures reconcile; holds expire and release",
+        actual: `${physical.toLocaleString()} physical · ${reserved.toLocaleString()} held · ${(physical - reserved).toLocaleString()} net · ${activeHolds} active holds.`,
+        link: "/admin/store/products",
+      });
+    } catch (e: any) {
+      push({
+        key: "inventory",
+        name: "Inventory and reservation holds",
+        state: "fail",
+        expected: "Stock, held and net figures reconcile; holds expire and release",
+        actual: `Inventory unreadable: ${e?.message ?? "unknown error"}.`,
+        link: "/admin/store/products",
+      });
+    }
+
+    // 6. Channel feeds — the product sitemap shoppers and crawlers read.
+    try {
+      const site = (process.env.PUBLIC_SITE_URL ?? "https://ilwirsports.app").replace(/\/+$/, "");
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        const res = await fetch(`${site}/sitemap-products.xml`, { signal: ctrl.signal });
+        const body = res.ok ? await res.text() : "";
+        const urls = (body.match(/<url>/g) ?? []).length;
+        push({
+          key: "feeds",
+          name: "Product feed is served",
+          state: res.ok && urls > 0 ? "pass" : "fail",
+          expected: "sitemap-products.xml returns URLs crawlers can follow",
+          actual: res.ok
+            ? `${urls} product URLs in the sitemap.`
+            : `Sitemap returned HTTP ${res.status} — products are invisible to shopping crawlers.`,
+          link: "/admin/store/feed-diff",
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (e: any) {
+      push({
+        key: "feeds",
+        name: "Product feed is served",
+        state: "unknown",
+        expected: "sitemap-products.xml returns URLs crawlers can follow",
+        actual: `Feed check could not run: ${e?.name === "AbortError" ? "timed out" : (e?.message ?? "unknown error")}.`,
+        link: "/admin/store/feed-diff",
+      });
+    }
+
+    // 7. Messaging config — presence only, never values, never a test send.
+    // A mass send is never a health check.
+    try {
+      const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
+      const hasVapid =
+        Boolean(process.env.VAPID_PUBLIC_KEY?.trim()) ||
+        Boolean(process.env.PUBLIC_VAPID_KEY?.trim());
+      const missing = [
+        !hasResend && "receipt email (RESEND_API_KEY)",
+        !hasVapid && "push (VAPID key)",
+      ].filter(Boolean);
+      push({
+        key: "messaging",
+        name: "Messaging credential hints",
+        state: "unknown",
+        expected: "Verify the configured email/FCM providers and a controlled delivery",
+        actual:
+          missing.length === 0
+            ? "Legacy email/VAPID variables are present; this does not verify the active provider or delivery."
+            : `Legacy variables absent: ${missing.join(" · ")}. The active provider may use different configuration; delivery is not verified here.`,
+        link: "/admin/email-health",
+      });
+    } catch (e: any) {
+      push({
+        key: "messaging",
+        name: "Email and push are configured",
+        state: "unknown",
+        expected: "Receipts and order updates can reach the customer",
+        actual: `Could not read messaging config: ${e?.message ?? "unknown error"}.`,
+        link: "/admin/email-health",
+      });
+    }
+
+    // 10. Money taken that no order absorbed.
+    //
+    // Read the webhook ledger. payment_audit_logs belongs to participant_payments
+    // and cannot accept commerce provider references or a null system actor.
+    try {
+      const since = new Date(Date.now() - 7 * 24 * 3_600_000).toISOString();
+      const { data, error } = await supabaseAdmin
+        .from("webhook_events")
+        .select("id, error, order_id, created_at")
+        .eq("provider", "hitpay")
+        .or("error.like.amount_mismatch:%,error.like.amount_unverified:%,error.like.paid_after_order_closed:%,error.like.fulfilment_failed:%,error.like.payment_ledger_unavailable:%,error.like.payment_ledger_update_failed:%,error.like.mode_mismatch:%")
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []) as any[];
+      push({
+        key: "reconciliation",
+        name: "No payment is waiting on a human",
+        state: rows.length === 0 ? "pass" : "fail",
+        expected: "No payment reconciliation failures recorded in the last 7 days",
+        actual:
+          rows.length === 0
+            ? "No reconciliation failures recorded in the last 7 days; this does not prove provider settlement."
+            : `${rows.length} reconciliation event${rows.length === 1 ? "" : "s"} recorded. Review current order state before acting. Most recent: ${String(rows[0].error).slice(0, 160)}`,
+        link: "/admin/webhook-logs",
+      });
+    } catch (e: any) {
+      push({
+        key: "reconciliation",
+        name: "No payment is waiting on a human",
+        state: "unknown",
+        expected: "No payment in the last 7 days was taken without its order being fulfilled",
+        actual: `Could not read the webhook ledger: ${e?.message ?? "unknown error"}. Money may be stranded and this check cannot say.`,
+        link: "/admin/webhook-logs",
+      });
+    }
+
+    const failed = checks.filter((c) => c.state === "fail").length;
+    const unknown = checks.filter((c) => c.state === "unknown").length;
+    return {
+      checkedAt,
+      checks,
+      summary:
+        failed > 0
+          ? `${failed} check${failed === 1 ? "" : "s"} need${failed === 1 ? "s" : ""} a human. Start at the top — the catalogue question outranks everything below it.`
+          : unknown > 0
+            ? `No failures. ${unknown} check${unknown === 1 ? "" : "s"} could not be judged (no traffic or not configured) — listed as unknown, never as healthy.`
+            : "All observed checks pass. Provider settlement and downstream delivery still require their own evidence.",
+    };
+  });
+
+// ============ AUTOMATION JOBS ============
+
+export const getAutomationJobs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { data, error } = await supabaseAdmin
+      .from("webhook_events")
+      .select("id, provider, event_type, order_id, signature_valid, http_status, error, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    // No silent empty: an unreadable ledger is a failed read, not a quiet shop.
+    if (error) throw new Error(`AUTOMATION_JOBS_UNAVAILABLE:${error.message}`);
+    const { webhookRowToJob, summariseAutomationJobs } = await import("@/lib/automation-jobs");
+    const jobs = ((data ?? []) as any[]).map((r) => webhookRowToJob(r, new Date()));
+    return { jobs, summary: summariseAutomationJobs(jobs) };
   });

@@ -166,6 +166,7 @@ describe("T208 / T209 — Server-side roster enforcement (FR-050)", () => {
           return {
             insert: vi.fn().mockReturnThis(),
             select: vi.fn().mockReturnThis(),
+            eq: vi.fn().mockReturnThis(),
             single: vi.fn().mockResolvedValue({
               data: {
                 id: "team-123",

@@ -8,6 +8,11 @@ import {
   resolveHitpayMode,
 } from "@/lib/hitpay-mode";
 
+/** Comments describing a banned pattern must not count as the pattern. */
+function stripLineComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/.*/g, " ");
+}
+
 describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Controls", () => {
   const SALT = "test_hitpay_salt_secret_xyz123";
   const API_KEY = "test_hitpay_api_key_456";
@@ -152,15 +157,27 @@ describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Contro
 
       const guestCheckoutSrc = readFileSync("src/lib/guest-checkout.functions.ts", "utf8");
       const orderCheckoutSrc = readFileSync("src/lib/orders.functions.ts", "utf8");
-      expect(guestCheckoutSrc).toContain("assertHitpayReady(mode)");
-      expect(orderCheckoutSrc).toContain("assertHitpayReady(mode)");
+      const paymentKernelSrc = readFileSync("src/lib/commerce-payment.server.ts", "utf8");
+      expect(guestCheckoutSrc).toContain("startQuotedStorePayment");
+      expect(orderCheckoutSrc).toContain("startQuotedStorePayment");
+      expect(paymentKernelSrc).toContain("assertHitpayReady(mode)");
 
-      // Flex entry checkout has NOT been migrated to the resolver yet, so it
-      // keeps its original inline guard. Recorded here rather than quietly
-      // dropped, so the gap stays visible.
-      const flexCheckoutSrc = readFileSync("src/lib/flex-leagues.functions.ts", "utf8");
-      expect(flexCheckoutSrc).toContain("const salt = process.env.HITPAY_SALT;");
-      expect(flexCheckoutSrc).toContain("if (!apiKey || !salt)");
+      // The gap this block used to record is CLOSED. Flex entry, competition
+      // entry and all three membership recurring-billing calls read
+      // process.env.HITPAY_API_KEY / HITPAY_SALT directly while deriving their
+      // host from the mode, so on the sandbox->live flip the Store would have
+      // charged live while every one of them posted the sandbox key. They now
+      // resolve through the same boundary the Store uses.
+      for (const path of [
+        "src/lib/flex-leagues.functions.ts",
+        "src/lib/entry-checkout.server.ts",
+        "src/lib/membership-billing.functions.ts",
+      ]) {
+        const src = stripLineComments(readFileSync(path, "utf8"));
+        expect(src, path).toContain("assertHitpayReady");
+        expect(src, path).not.toContain("process.env.HITPAY_SALT");
+        expect(src, path).not.toContain("process.env.HITPAY_API_KEY");
+      }
     });
   });
 
@@ -205,7 +222,12 @@ describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Contro
 
   describe("T006: Replay Once Idempotency", () => {
     it("Route code inspection: idempotency gate runs BEFORE order mutations and returns duplicate ignored", () => {
-      const dedupeGateIdx = webhookRouteSrc.indexOf("const { duplicate } = await recordHitpayWebhookEvent");
+      // Marker tracks the Wave-2 refactor (9d5ac1f09): the gate is now
+      // `let duplicate` + try/catch with a durable `dedupe_unavailable`
+      // trace, assigned via `({ duplicate } = await ...)`. The property
+      // pinned here is unchanged: the gate still runs before any order
+      // mutation and still answers `duplicate ignored`.
+      const dedupeGateIdx = webhookRouteSrc.indexOf("({ duplicate } = await recordHitpayWebhookEvent");
       const orderUpdateIdx = webhookRouteSrc.indexOf('.from("orders")\n            .update({ status: "paid" })');
 
       expect(dedupeGateIdx).toBeGreaterThan(-1);

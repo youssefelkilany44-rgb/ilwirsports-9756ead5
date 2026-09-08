@@ -185,15 +185,20 @@ describe("no store surface stamps a sandbox payment as live revenue", () => {
   });
 
   it.each(["src/lib/orders.functions.ts", "src/lib/guest-checkout.functions.ts"])(
-    "%s routes its HitPay payment row through the audited recorder",
+    "%s routes HitPay through mandatory atomic ledger completion",
     (file) => {
       const src = readFileSync(file, "utf8");
-      expect(src).toContain("recordPendingPayment");
-      // The HitPay create call and the payment row must stay adjacent, so a
-      // future edit cannot reintroduce a payment request with no local record.
-      const create = src.indexOf("hitpayPaymentRequestsUrl(mode)");
+      expect(src).toContain("return startQuotedStorePayment(");
+      const kernel = readFileSync("src/lib/commerce-payment.server.ts", "utf8");
+      const create = kernel.indexOf("hitpayPaymentRequestsUrl(mode)");
       expect(create).toBeGreaterThan(-1);
-      expect(src.slice(create).indexOf("recordPendingPayment")).toBeGreaterThan(-1);
+      const complete = kernel.indexOf('"complete_store_payment_attempt"', create);
+      expect(complete).toBeGreaterThan(create);
+      expect(kernel.indexOf("if (completeError || !completed)", complete)).toBeGreaterThan(complete);
+      expect(kernel.indexOf("return result(provider.id, provider.url)", complete)).toBeGreaterThan(complete);
+      const migration = readFileSync("supabase/migrations/20260906111000_store_payment_attempts.sql", "utf8");
+      expect(migration).toContain("INSERT INTO public.payments(order_id, user_id, provider, provider_ref, amount_cents, currency, status)");
+      expect(migration).toContain("RETURNING id INTO _payment_id");
     },
   );
 
@@ -217,7 +222,10 @@ describe("no store surface stamps a sandbox payment as live revenue", () => {
     "%s fails closed on credentials before creating a payment request",
     (file) => {
       const src = readFileSync(file, "utf8");
-      expect(src).toContain("assertHitpayReady");
+      expect(src).toContain("return startQuotedStorePayment(");
+      const kernel = readFileSync("src/lib/commerce-payment.server.ts", "utf8");
+      expect(kernel.indexOf("assertHitpayReady(mode)")).toBeGreaterThan(-1);
+      expect(kernel.indexOf("assertHitpayReady(mode)")).toBeLessThan(kernel.indexOf("await fetch("));
       // Reading the env var directly is what let mode and credentials drift.
       expect(src).not.toContain("process.env.HITPAY_API_KEY");
     },

@@ -81,7 +81,12 @@ export const STATIC_PAGE_ENTRIES: SitemapEntry[] = [
   { path: "/padel-subang", changefreq: "weekly", priority: "0.95" },
   { path: "/elite", changefreq: "weekly", priority: "0.9" },
   { path: "/discover", changefreq: "daily", priority: "0.9" },
-  { path: "/host", changefreq: "weekly", priority: "0.7" },
+  // /host is NOT here on purpose. It is a client-side <Navigate> stub to
+  // /sessions/new, an authenticated route — it renders 324 characters of nav
+  // and footer and nothing else (measured on the deployed site, 2026-09-07),
+  // and its canonical points at itself. Submitting a short-link that redirects
+  // into a sign-in wall is a soft-404 and it was the second thinnest URL in
+  // this list. The route still works for people who follow the link.
   { path: "/play", changefreq: "weekly", priority: "0.9" },
   { path: "/store", changefreq: "daily", priority: "0.9" },
   { path: "/guidelines", changefreq: "monthly", priority: "0.4" },

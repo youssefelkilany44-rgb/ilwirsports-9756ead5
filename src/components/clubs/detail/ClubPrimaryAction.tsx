@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { DoorOpen, LogIn, Settings } from "lucide-react";
+import { DoorOpen, LogIn, Settings, Trophy } from "lucide-react";
 import type { Authority } from "@/lib/club-authority";
 import { canManageClub, isClubMember } from "@/lib/club-authority";
 
@@ -82,14 +82,25 @@ export function ClubPrimaryAction({
         </motion.button>
         <div className="flex items-center gap-2">
           {isAdmin && (
-            <Link
-              to="/clubs/$clubId/manage"
-              params={{ clubId }}
-              className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-gold hover:underline underline-offset-4"
-            >
-              <Settings className="h-3 w-3" />
-              Manage club
-            </Link>
+            <>
+              <Link
+                to="/leagues/new"
+                search={{ clubId, clubIdInvalid: false }}
+                data-testid="header-create-competition-link"
+                className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:underline underline-offset-4"
+              >
+                <Trophy className="h-3 w-3" />
+                Create competition
+              </Link>
+              <Link
+                to="/clubs/$clubId/manage"
+                params={{ clubId }}
+                className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.18em] text-gold hover:underline underline-offset-4"
+              >
+                <Settings className="h-3 w-3" />
+                Manage club
+              </Link>
+            </>
           )}
           {!isOwner && (
             <button

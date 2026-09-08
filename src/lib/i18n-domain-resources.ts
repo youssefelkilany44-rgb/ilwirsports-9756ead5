@@ -1,6 +1,14 @@
 import type { Locale } from "@/lib/i18n";
 
 const en = {
+  "commerce.quote.volume": "Volume discount",
+  "commerce.quote.member": "Member discount",
+  "commerce.quote.welcome": "First-purchase discount",
+  "commerce.quote.promo": "Promo discount",
+  "commerce.quote.tax": "Tax",
+  "commerce.quote.loading": "Confirming your price...",
+  "commerce.quote.error": "We couldn't confirm this price. Please try again.",
+  "commerce.quote.wait": "Please wait until your price is confirmed.",
   "nav.more": "More",
   "common.signIn": "Sign in",
   "home.discovery.aria": "Discover sessions and clubs near you",
@@ -282,6 +290,14 @@ type DomainDictionary = Record<DomainTranslationKey, string>;
 
 const ms: DomainDictionary = {
   ...en,
+  "commerce.quote.volume": "Diskaun kuantiti",
+  "commerce.quote.member": "Diskaun ahli",
+  "commerce.quote.welcome": "Diskaun pembelian pertama",
+  "commerce.quote.promo": "Diskaun promosi",
+  "commerce.quote.tax": "Cukai",
+  "commerce.quote.loading": "Mengesahkan harga anda...",
+  "commerce.quote.error": "Harga ini tidak dapat disahkan. Sila cuba lagi.",
+  "commerce.quote.wait": "Sila tunggu sehingga harga anda disahkan.",
   "nav.more": "Lagi",
   "common.signIn": "Log masuk",
   "home.discovery.aria": "Temui sesi dan kelab berhampiran anda",
@@ -551,6 +567,14 @@ const ms: DomainDictionary = {
 
 const ar: DomainDictionary = {
   ...en,
+  "commerce.quote.volume": "خصم الكمية",
+  "commerce.quote.member": "خصم العضوية",
+  "commerce.quote.welcome": "خصم أول عملية شراء",
+  "commerce.quote.promo": "خصم الرمز الترويجي",
+  "commerce.quote.tax": "الضريبة",
+  "commerce.quote.loading": "جارٍ تأكيد السعر...",
+  "commerce.quote.error": "تعذر تأكيد هذا السعر. يرجى المحاولة مرة أخرى.",
+  "commerce.quote.wait": "يرجى الانتظار حتى يتم تأكيد السعر.",
   "nav.more": "المزيد",
   "common.signIn": "تسجيل الدخول",
   "home.discovery.aria": "اكتشف الجلسات والأندية القريبة منك",
@@ -814,6 +838,14 @@ const ar: DomainDictionary = {
 
 const id: DomainDictionary = {
   ...en,
+  "commerce.quote.volume": "Diskon jumlah",
+  "commerce.quote.member": "Diskon anggota",
+  "commerce.quote.welcome": "Diskon pembelian pertama",
+  "commerce.quote.promo": "Diskon promo",
+  "commerce.quote.tax": "Pajak",
+  "commerce.quote.loading": "Mengonfirmasi harga Anda...",
+  "commerce.quote.error": "Harga ini belum dapat dikonfirmasi. Silakan coba lagi.",
+  "commerce.quote.wait": "Tunggu hingga harga Anda dikonfirmasi.",
   "nav.more": "Lainnya",
   "common.signIn": "Masuk",
   "home.discovery.aria": "Temukan sesi dan klub di dekat Anda",
@@ -1083,6 +1115,14 @@ const id: DomainDictionary = {
 
 const tr: DomainDictionary = {
   ...en,
+  "commerce.quote.volume": "Adet indirimi",
+  "commerce.quote.member": "Üye indirimi",
+  "commerce.quote.welcome": "İlk alışveriş indirimi",
+  "commerce.quote.promo": "Promosyon indirimi",
+  "commerce.quote.tax": "Vergi",
+  "commerce.quote.loading": "Fiyatınız doğrulanıyor...",
+  "commerce.quote.error": "Bu fiyat doğrulanamadı. Lütfen tekrar deneyin.",
+  "commerce.quote.wait": "Lütfen fiyatınız doğrulanana kadar bekleyin.",
   "nav.more": "Daha fazla",
   "common.signIn": "Giriş yap",
   "home.discovery.aria": "Yakınındaki seansları ve kulüpleri keşfet",
@@ -1348,6 +1388,14 @@ const tr: DomainDictionary = {
 
 const ur: DomainDictionary = {
   ...en,
+  "commerce.quote.volume": "تعداد پر رعایت",
+  "commerce.quote.member": "رکنیت کی رعایت",
+  "commerce.quote.welcome": "پہلی خریداری کی رعایت",
+  "commerce.quote.promo": "پرومو رعایت",
+  "commerce.quote.tax": "ٹیکس",
+  "commerce.quote.loading": "آپ کی قیمت کی تصدیق ہو رہی ہے...",
+  "commerce.quote.error": "اس قیمت کی تصدیق نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+  "commerce.quote.wait": "قیمت کی تصدیق ہونے تک انتظار کریں۔",
   "nav.more": "مزید",
   "common.signIn": "سائن اِن",
   "home.discovery.aria": "اپنے قریب سیشنز اور کلب دریافت کریں",
@@ -1615,6 +1663,14 @@ const ur: DomainDictionary = {
 
 const fr: DomainDictionary = {
   ...en,
+  "commerce.quote.volume": "Remise sur quantité",
+  "commerce.quote.member": "Remise membre",
+  "commerce.quote.welcome": "Remise premier achat",
+  "commerce.quote.promo": "Remise promotionnelle",
+  "commerce.quote.tax": "Taxe",
+  "commerce.quote.loading": "Confirmation de votre prix...",
+  "commerce.quote.error": "Ce prix n'a pas pu être confirmé. Veuillez réessayer.",
+  "commerce.quote.wait": "Veuillez attendre la confirmation du prix.",
   "nav.more": "Plus",
   "common.signIn": "Se connecter",
   "home.discovery.aria": "Découvrez les sessions et clubs près de chez vous",

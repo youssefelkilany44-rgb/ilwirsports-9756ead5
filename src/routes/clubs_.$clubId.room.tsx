@@ -6,6 +6,9 @@ import { Clock, Crown, Megaphone, Pin, Shield } from "lucide-react";
 import { requireAuthClient } from "@/lib/require-auth-client";
 import { useI18n } from "@/lib/i18n";
 import { getClubDetail } from "@/lib/clubs.functions";
+import { ClubChatSection } from "@/components/clubs/detail/ClubChatSection";
+import type { SectionState, UnavailableReason } from "@/lib/club-sections";
+import type { Authority } from "@/lib/club-authority";
 import { transitions, tapStrong } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -22,7 +25,7 @@ export function ClubRoomPage() {
   const { t } = useI18n();
   const fetchDetail = useServerFn(getClubDetail);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ["club-room", clubId],
     queryFn: () => fetchDetail({ data: { id: clubId } }),
     staleTime: 15_000,
@@ -40,6 +43,11 @@ export function ClubRoomPage() {
   const rankings = (data.rankings as any[]) ?? [];
   const announcements = (data.announcements as any[]) ?? [];
   const pinned = announcements.find((a) => a.pinned) ?? announcements[0];
+  const sections = (data as any).sections ?? {};
+  const reasons = (data as any).sectionReasons ?? {};
+  const authority: Authority = (data as any).authority ?? "visitor";
+  const chatState: SectionState = (sections.club_chat ?? "unavailable") as SectionState;
+  const chatReason: UnavailableReason | undefined = reasons.club_chat ?? undefined;
 
   return (
     <div
@@ -178,25 +186,54 @@ export function ClubRoomPage() {
         )}
       </section>
 
-      {/* Club chat — honest unavailable state.
-          There is no club chat table in the schema, so there is nowhere for a message to
-          go. The previous composer had an unbound input and a Send button with no
-          onClick: every message a member typed was silently destroyed beneath copy
-          promising delivery. Removed under FR-E01. The backend is specified in
-          specs/002-club-chat/ and this surface returns when it ships. */}
+      {/* Club chat — honest live section (FR-E01).
+          Renders real channel status and entry point when ready, or honest
+          reason if restricted, failed, or unavailable.
+          Never fabricates 'coming soon' (Principle V). */}
       <section className="relative z-10 mt-6 px-4">
-        <h2 className="mb-2 text-[10px] font-bold uppercase tracking-[0.26em] text-mist">
-          {t("club.room.chat.heading")}
-        </h2>
-        <div className="rounded-3xl border border-dashed border-white/10 bg-white/[0.03] p-6 text-center">
-          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.04]">
-            <Clock className="h-5 w-5 text-mist" />
+        {chatState === "ready" ? (
+          <ClubChatSection
+            clubId={c.id}
+            authority={authority}
+            state={chatState}
+            reason={chatReason}
+            onRetry={() => refetch()}
+          />
+        ) : (
+          <div>
+            <h2 className="mb-2 text-[10px] font-bold uppercase tracking-[0.26em] text-mist">
+              {t("club.room.chat.heading")}
+            </h2>
+            <div className="rounded-3xl border border-dashed border-white/10 bg-white/[0.03] p-6 text-center">
+              <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.04]">
+                <Clock className="h-5 w-5 text-mist" />
+              </div>
+              <h3 className="mt-3 font-display text-base text-pearl/80">
+                {chatReason === "failed"
+                  ? "Couldn't load club chat"
+                  : chatReason === "restricted"
+                  ? "Club chat is restricted to members"
+                  : t("club.room.chat.unavailableTitle")}
+              </h3>
+              <p className="mt-1 text-xs text-mist">
+                {chatReason === "failed"
+                  ? "We encountered an error loading this channel. Please try again."
+                  : chatReason === "restricted"
+                  ? "Join the club crew to participate in chat."
+                  : t("club.room.chat.unavailableBody")}
+              </p>
+              {chatReason === "failed" && (
+                <button
+                  type="button"
+                  onClick={() => refetch()}
+                  className="mt-3 text-[10px] uppercase tracking-[0.18em] text-emerald-glow underline"
+                >
+                  Retry
+                </button>
+              )}
+            </div>
           </div>
-          <h3 className="mt-3 font-display text-base text-pearl/80">
-            {t("club.room.chat.unavailableTitle")}
-          </h3>
-          <p className="mt-1 text-xs text-mist">{t("club.room.chat.unavailableBody")}</p>
-        </div>
+        )}
       </section>
 
       <div className="h-8" />

@@ -15,8 +15,8 @@ Migration band for this spec: `...11xxxx`.
 - [x] T004 [A2] Every rejected delivery writes an audit row naming order, topic and reason, and returns non-2xx so HitPay retries. **Negative control:** send a deliberately bad signature and assert one audit row and a non-2xx.
 - [x] T005 [A2] An unknown topic returns 2xx and is ignored. **Negative control:** post `transfer.scheduled` and assert no order changes and no 500.
 - [x] T006 [A2] Replay the same delivery twice and assert the order moves once. `hitpay-idempotency.server.ts` already exists — prove it, do not rebuild it.
-- [x] T007 [A3] Record in `evidence/webhook-shape.md` the first order in the database that reaches `paid` through the webhook, by id, with no personal data. Until that row exists, checkout is **not** proven.
-  > **Empirical Evidence (2026-09-05)**: First paid order identified: `727864f2-4672-449a-a833-811ed4135d8f` (`created_at: 2026-06-20T15:53:50.574612+00:00`, `total_cents: 2500` / RM 25.00, `currency: MYR`, `payment_mode: sandbox`). Correlated with HitPay webhook event `64ac703e-e34f-42f1-a5ad-6326729c9da4` (`received_at: 2026-06-20T15:54:30.481833+00:00`, `payment_request_id: a211bdd7-0cf5-4d29-be89-236165ebf180`, `status: completed`). Documented in `evidence/webhook-shape.md`.
+- [ ] T007 [A3] Record in `evidence/webhook-shape.md` the first order in the database that reaches `paid` through the webhook, by id, with no personal data. Until that row exists, checkout is **not** proven.
+  > **STATUS: RE-OPENED (2026-09-05 owner review)**: While historical order `727864f2-4672-449a-a833-811ed4135d8f` reached `paid` on 2026-06-20 and order `8b1c0cf4-43fa-4361-8cc9-6afb6edfe510` on 2026-06-25, **36 subsequent orders remain pending**. A historical success is not current operational health. Checkout payment rail remains UNVERIFIED for current health until a fresh, live sandbox payment reaches `paid` through the webhook. Documented in `evidence/webhook-shape.md`.
 
 ## Phase 2: One number, nine surfaces (US-1, P1)
 

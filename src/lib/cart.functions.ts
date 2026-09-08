@@ -22,8 +22,25 @@ export const getCart = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
+    // Ownership first, and with the CALLER's credential: RLS decides which cart
+    // belongs to this user. Everything after that is scoped by the id it
+    // returned.
     const cartId = await getOrCreateCartId(supabase, userId);
-    const { data: items, error } = await supabase
+
+    // The catalogue join runs on the service client. Two reasons, and the
+    // second is the one that matters:
+    //
+    //  1. Migration 20260907040000 revokes products / product_variants /
+    //     product_images / product_packages from anon AND authenticated. A
+    //     signed-in customer's cart read would 42501 without this.
+    //  2. A cart line must render even when its product has since been
+    //     unpublished. Reading through the public catalogue view would drop
+    //     that row and the customer would watch an item vanish from their bag
+    //     with no explanation. The bag is a record of what they chose.
+    //
+    // The rows are still the user's own: cart_id came from the query above.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: items, error } = await supabaseAdmin
       .from("cart_items")
       .select(
         "id, quantity, variant_id, created_at, product_variants:variant_id(id, size, color, price_cents, stock, product_packages:package_id(code, title, included_items, campaign_eligible), products:product_id(id, slug, title, price_cents, currency, product_kind, product_images(url, position)))",
@@ -32,7 +49,13 @@ export const getCart = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
 
-    const { data: rates } = await supabase.from("shipping_rates").select("*");
+    // shipping_rates is not granted to anon and is the same row the quote
+    // engine reads. A failed read here used to fall through to `?? 0` and quote
+    // free delivery on a physical basket.
+    const { data: rates, error: ratesError } = await supabaseAdmin
+      .from("shipping_rates")
+      .select("*");
+    if (ratesError) throw new Error(`CART_SHIPPING_UNAVAILABLE:${ratesError.message}`);
     const my = (rates ?? []).find((r: any) => r.region === "MY");
     const subtotal = (items ?? []).reduce(
       (a: number, it: any) =>
@@ -127,7 +150,11 @@ export const addToCart = createServerFn({ method: "POST" })
     // Authoritative stock gate: never let the cart exceed available stock for a
     // non-preorder variant. The grid/PDP gate on `purchasable` client-side, but
     // this is the real guard (concurrent tabs, stale UI, direct calls).
-    const { data: variant, error: vErr } = await supabase
+    // Service client: the catalogue is no longer readable by `authenticated`
+    // (migration 20260907040000), and this is the authoritative stock gate —
+    // it must not be able to fail open because of a grant.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: variant, error: vErr } = await supabaseAdmin
       .from("product_variants")
       .select("stock, products:product_id(preorder)")
       .eq("id", data.variant_id)
@@ -180,7 +207,10 @@ export const updateCartItem = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
     } else {
       // Stock gate on quantity bumps too (the +/- steppers in the cart).
-      const { data: row } = await supabase
+      // Same stock gate, same reason. The row is reached by cart_items.id,
+      // which RLS scopes on the update below.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: row } = await supabaseAdmin
         .from("cart_items")
         .select("product_variants:variant_id(stock, products:product_id(preorder))")
         .eq("id", data.id)

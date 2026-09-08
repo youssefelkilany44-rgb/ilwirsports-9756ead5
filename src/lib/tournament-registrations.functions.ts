@@ -80,6 +80,20 @@ export const registerForTournament = createServerFn({ method: "POST" })
       amount = Math.max(0, Math.round(amount * (1 - discount_pct / 100)));
     }
 
+    // Capacity BEFORE the team row: reserve-then-pay starts with a slot.
+    // The DB backstop (trg_treg_capacity) demotes overflow CONFIRMS to
+    // waitlist, but it cannot un-create the team row above — so refuse here
+    // rather than minting teams that can never play. A simultaneous race can
+    // still overshoot; the trigger absorbs that overflow as waitlist.
+    const maxTeams = Number((t as any).max_teams ?? 8);
+    if (maxTeams > 0) {
+      const { count: teamCount } = await supabase
+        .from("tournament_teams")
+        .select("id", { count: "exact", head: true })
+        .eq("tournament_id", data.tournament_id);
+      if ((teamCount ?? 0) >= maxTeams) throw new Error("tournament_full");
+    }
+
     // Create the team (captain = current user).
     const { count } = await supabase
       .from("tournament_teams")

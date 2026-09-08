@@ -58,6 +58,8 @@ import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { usePaymentSettings } from "@/lib/store-payment-settings";
 import { trackBeginCheckout } from "@/lib/commerce-events";
+import { useCommerceQuote } from "@/hooks/useCommerceQuote";
+import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
 
 export type CheckoutSource = "live" | "preview";
 export type CheckoutMode = "real" | "sandbox";
@@ -263,6 +265,11 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
   } | null>(null);
   const [rewardError, setRewardError] = useState<string | null>(null);
   const [method, setMethod] = useState<"hitpay" | "duitnow">("hitpay");
+  const quoteQuery = useCommerceQuote({
+    items: (cart?.items ?? []).map((item) => ({ variant_id: item.id, quantity: item.quantity })),
+    shipping_country: form.shipping_country,
+    reward_code: appliedReward?.code ?? null,
+  }, user?.id ?? null, source === "live" && !!user && step === "ship");
   const beginCheckoutTracked = useRef(false);
 
   const applyRewardMut = useMutation({
@@ -347,9 +354,14 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     }
     setFieldErrors({});
     if (source === "live") {
+      if (!quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError) {
+        toast.error(t("commerce.quote.wait"));
+        return;
+      }
       liveOrderMut.mutate({
         ...parsed.data,
         reward_code: appliedReward?.code ?? null,
+        expected_quote_hash: quoteQuery.data.quote_hash,
       });
     } else {
       // sandbox: defer order creation until payment step (needs payment_method)
@@ -372,7 +384,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
         ? computeShippingFromRate(countryRate, cart.subtotal)
         : cart.shipping
     : 0;
-  const totals = cart
+  const totals = source === "preview" && cart
     ? computeStoreOrderTotals({
         subtotalCents: cart.subtotal,
         baseShippingCents,
@@ -391,10 +403,11 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
         rewardFreeShipping: appliedReward?.freeShipping ?? false,
       })
     : null;
-  const total = totals?.totalCents ?? 0;
+  const total = source === "live" ? (order?.commerce_quote?.grand_total_cents ?? quoteQuery.data?.grand_total_cents ?? 0) : totals?.totalCents ?? 0;
 
   useEffect(() => {
     if (beginCheckoutTracked.current || !cart || cart.items.length === 0) return;
+    if (source === "live" && !quoteQuery.data) return;
     beginCheckoutTracked.current = true;
     trackBeginCheckout({
       items: cart.items.map((item) => ({
@@ -407,7 +420,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
       value: total / 100,
       currency: cart.currency,
     });
-  }, [cart, total]);
+  }, [cart, total, source, quoteQuery.data]);
 
   if (source === "live" && !user) {
     return (
@@ -673,19 +686,25 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
               </p>
             </div>
 
-            <Summary
+            {source === "live" ? (
+              quoteQuery.data && !quoteQuery.isFetching ? <CommerceQuoteSummary quote={quoteQuery.data} /> :
+              <div role={quoteQuery.isError ? "alert" : "status"}>
+                <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
+                {quoteQuery.isError && <Button type="button" variant="ghost" onClick={() => quoteQuery.refetch()}><RefreshCw className="me-2 h-4 w-4" />{t("common.retry")}</Button>}
+              </div>
+            ) : <Summary
               cart={cart}
               appliedReward={appliedReward}
               total={total}
               totals={totals}
               tier={pricingTier}
-            />
+            />}
           </div>
 
           <Button
             type="submit"
             className="w-full"
-            disabled={source === "live" && liveOrderMut.isPending}
+            disabled={source === "live" && (liveOrderMut.isPending || !quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError)}
           >
             {source === "live" && liveOrderMut.isPending
               ? t("checkout.creatingOrder")
@@ -1026,6 +1045,7 @@ function RealPaymentStep({
             listed only the member rows, so a first-time buyer saw a reduced
             total with nothing explaining where the reduction came from — and no
             confirmation that the welcome discount had actually been granted. */}
+        {order.commerce_quote ? <div className="mt-3"><CommerceQuoteSummary quote={order.commerce_quote} /></div> : <>
         {(() => {
           const hasMember = (order.member_discount_cents ?? 0) > 0;
           const hasSignup = (order.signup_discount_cents ?? 0) > 0;
@@ -1066,6 +1086,7 @@ function RealPaymentStep({
         <p className="mt-1 text-2xl font-bold text-pearl">
           {fmt(order.total_cents, order.currency)}
         </p>
+        </>}
       </div>
 
       <div className={showDuitNow ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>

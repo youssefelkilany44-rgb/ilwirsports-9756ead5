@@ -314,7 +314,7 @@ describe("Spec 011 Phase 4: Promotions & Offers Proof", () => {
   describe("T023: Evaluations table honest empty state", () => {
     it("pinned check: evaluations-table.tsx renders honest empty message when zero evaluations", () => {
       const src = readFileSync(
-        join(process.cwd(), "src/routes/admin.store.offers/evaluations-table.tsx"),
+        join(process.cwd(), "src/routes/admin.store.offers/-evaluations-table.tsx"),
         "utf8",
       );
       expect(src).toContain('data-testid="evaluations-empty-message"');

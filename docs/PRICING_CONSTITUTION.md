@@ -1,5 +1,22 @@
 # ILWIR Store — Pricing Constitution
 
+## 2026-09-06 Cutover Amendment
+
+The owner-approved new-order contract is defined in
+`specs/006-store-commerce-operations/commerce-kernel-release.md` and implemented
+by `src/lib/commerce-quote.ts` with server-resolved inputs. PRODUCT discounts,
+then the best incompatible ORDER benefit, then SHIPPING. Welcome and member
+percentages never stack. Only physical merchandise qualifies physical shipping.
+The returning Pro 3 x RM79 basket totals 21263 cents including Malaysia delivery.
+
+An immutable saved quote supplies checkout, provider amount, ledger and receipt.
+UI may format it, not compute another authoritative total. New discounts change
+the quote version and regression matrix, not a component's arithmetic.
+
+The articles below document the LEGACY / PREVIEW formula only and are superseded
+for snapshotted orders. This amendment is not evidence of deployment. Do not
+release until the ordered migration review and sandbox journey proofs are green.
+
 > The one law for every price the user sees. Written because the checkout total
 > kept diverging from the cart. This is the contract; the code below enforces it.
 

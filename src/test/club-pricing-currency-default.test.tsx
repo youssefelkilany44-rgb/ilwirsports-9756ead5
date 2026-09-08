@@ -36,6 +36,7 @@ vi.mock("@/lib/clubs.functions", () => ({
   updateMemberRole: vi.fn(),
   transferClubOwnership: vi.fn(),
   removeClubMember: vi.fn(),
+  deleteClub: vi.fn(),
   getClubEarnings: vi.fn().mockResolvedValue({ totalRevenueCents: 0 }),
 }));
 
@@ -122,6 +123,9 @@ describe("T003: Club Fee Plan Default Currency (Real DOM Render)", () => {
     const feeFiles = [
       "src/routes/clubs_.$clubId.manage.tsx",
       "src/components/clubs/ClubFeeJoinSheet.tsx",
+      // Spec 008 SC-006: the server-side zod default is the backstop for any
+      // caller that omits currency — it must be MYR too.
+      "src/lib/club-fees.functions.ts",
     ];
 
     for (const file of feeFiles) {

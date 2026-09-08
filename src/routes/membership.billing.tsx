@@ -13,8 +13,8 @@ import { Receipt } from "lucide-react";
 import {
   getMyBillingHistory,
   getMyMembershipDetail,
-  cancelMyAutoRenew,
 } from "@/lib/membership-admin.functions";
+import { cancelMyMembershipAtPeriodEnd } from "@/lib/membership-lifecycle-runtime.functions";
 import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
 import { useMembership } from "@/hooks/use-membership";
 import { useI18n } from "@/lib/i18n";
@@ -65,7 +65,7 @@ function BillingPage() {
   const membership = useMembership();
   const histFn = useServerFn(getMyBillingHistory);
   const detailFn = useServerFn(getMyMembershipDetail);
-  const cancelFn = useServerFn(cancelMyAutoRenew);
+  const cancelFn = useServerFn(cancelMyMembershipAtPeriodEnd);
 
   const hist = useQuery({
     queryKey: ["my-billing"],
@@ -83,7 +83,12 @@ function BillingPage() {
       qc.invalidateQueries({ queryKey: ["my-membership-detail-billing"] });
       qc.invalidateQueries({ queryKey: ["my-membership-detail"] });
     },
-    onError: (e: any) => toast.error(e?.message ?? "Could not cancel"),
+    onError: (e: any) =>
+      toast.error(
+        String(e?.message ?? "").includes("provider_cancel_failed")
+          ? "We could not confirm the cancellation with the payment provider. Auto-renew is still ON — nothing has changed. Please retry or contact support."
+          : e?.message ?? "Could not cancel",
+      ),
   });
 
   const m = detail.data as any;

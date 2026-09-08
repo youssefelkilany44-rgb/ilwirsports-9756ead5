@@ -37,10 +37,17 @@ const TITLE = "Global Markets — ILWIR Sports worldwide";
 const DESCRIPTION =
   "ILWIR Sports across the world — explore sports, clubs, sessions and tournaments in 16+ countries from Kuala Lumpur to London, Dubai, Istanbul, Jakarta, Cairo, New York and Tokyo.";
 
+// OPTIONAL, not defaulted. `.default("")` made validateSearch return
+// {q:"",sport:"",city:""} for a bare /markets, which differs from the empty
+// search TanStack was given, so the router rewrote the URL — measured on the
+// deployed site 2026-09-07: GET /markets -> 307 -> /markets?q=&sport=&city=.
+// sitemap-pages.xml submits /markets, and the filtered page's canonical points
+// back at /markets, so Google was handed a URL that redirects to a page that
+// points back at the redirect. Defaults belong at the point of use.
 const searchSchema = z.object({
-  q: fallback(z.string(), "").default(""),
-  sport: fallback(z.string(), "").default(""),
-  city: fallback(z.string(), "").default(""),
+  q: fallback(z.string(), "").optional(),
+  sport: fallback(z.string(), "").optional(),
+  city: fallback(z.string(), "").optional(),
 });
 
 export const Route = createFileRoute("/markets")({
@@ -104,7 +111,7 @@ const ALL_SPORTS = Array.from(new Set(COUNTRIES.flatMap((c) => c.sports))).sort(
 const ALL_CITIES = Array.from(new Set(COUNTRIES.flatMap((c) => c.cities))).sort();
 
 function MarketsPage() {
-  const { q, sport, city } = Route.useSearch();
+  const { q = "", sport = "", city = "" } = Route.useSearch();
   const navigate = useNavigate({ from: "/markets" });
   const [draft, setDraft] = useState(q);
   // Debounce the free-text input so we sync the URL ~300ms after the

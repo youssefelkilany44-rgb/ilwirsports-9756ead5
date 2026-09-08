@@ -713,7 +713,13 @@ function SessionDetailPageInner() {
           toast.error("Sign in required", {
             description: "Please sign in again before joining this session.",
           });
-          navigate({ to: "/login" });
+          // Carry the session back. Without the redirect this dropped a player
+          // who tapped Join onto the homepage, with the session they wanted
+          // nowhere in sight and the moment of intent already gone.
+          navigate({
+            to: "/login",
+            search: { redirect: `/sessions/${sessionId}` } as never,
+          });
           return;
         }
         throw new Error(r.message ?? "Could not join session");

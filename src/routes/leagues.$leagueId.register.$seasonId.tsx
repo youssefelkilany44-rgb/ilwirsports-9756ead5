@@ -8,6 +8,7 @@
  * upsell banner. Member fee discount badge surfaces tier savings inline.
  */
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { SignInToContinue } from "@/components/auth/SignInToContinue";
 import { goBackOr } from "@/lib/safe-back";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -105,14 +106,7 @@ function RegisterSeason() {
 
   if (!uid) {
     return (
-      <div className="min-h-screen grid place-items-center p-6 text-center">
-        <div>
-          <p className="text-sm text-muted-foreground mb-3">Sign in to register a team.</p>
-          <Link to="/login" className="text-primary text-sm font-medium">
-            Sign in
-          </Link>
-        </div>
-      </div>
+      <SignInToContinue message="Sign in to register a team." />
     );
   }
   if (!season) {

@@ -162,11 +162,11 @@ export function normalizePlayLinks(raw: unknown): PlayLink[] {
 export const Route = createFileRoute("/play")({
   head: () => ({
     meta: [
-      { title: "ILWIR SPORTS — #1 Faith-First Sports App Malaysia | Free" },
+      { title: "ILWIR SPORTS — Faith-First Sports App Malaysia | Free" },
       {
         name: "description",
         content:
-          "Join 1000+ Muslim athletes on ILWIR SPORTS — Malaysia's prayer-aware sports community. Find futsal, badminton & padel sessions in KL. Free to join.",
+          "Join Muslim athletes on ILWIR SPORTS — Malaysia's prayer-aware sports community. Find futsal, badminton & padel sessions in KL. Free to join.",
       },
       {
         name: "keywords",
@@ -175,7 +175,7 @@ export const Route = createFileRoute("/play")({
       },
       { name: "robots", content: "index, follow" },
       { name: "author", content: "ILWIR SPORTS — KILANY (M) SDN BHD" },
-      { property: "og:title", content: "ILWIR SPORTS — #1 Faith-First Sports App Malaysia" },
+      { property: "og:title", content: "ILWIR SPORTS — Faith-First Sports App Malaysia" },
       {
         property: "og:description",
         content:
@@ -189,7 +189,7 @@ export const Route = createFileRoute("/play")({
           "https://storage.googleapis.com/gpt-engineer-file-uploads/gG6O6m9PaBam13lJ7c7dG0ozGqN2/social-images/social-1779252337000-ChatGPT_Image_May_12,_2026,_05_53_43_PM.webp",
       },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "ILWIR SPORTS — #1 Faith-First Sports App Malaysia" },
+      { name: "twitter:title", content: "ILWIR SPORTS — Faith-First Sports App Malaysia" },
       {
         name: "twitter:description",
         content: "Malaysia's prayer-aware sports community. Free to join.",

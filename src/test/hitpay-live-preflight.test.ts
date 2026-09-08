@@ -21,6 +21,16 @@ const ORDERS = "src/lib/orders.functions.ts";
 const GUEST = "src/lib/guest-checkout.functions.ts";
 const FLEX = "src/lib/flex-leagues.functions.ts";
 const MEMBERSHIP = "src/lib/membership-billing.functions.ts";
+const PAYMENT_KERNEL = "src/lib/commerce-payment.server.ts";
+
+/** Source with comments removed, for assertions about what the code does. */
+function withoutComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("//"))
+    .join("\n");
+}
 
 describe("LIVE-1 · webhook HMAC pipeline (live traffic)", () => {
   const wh = read(WEBHOOK);
@@ -28,7 +38,11 @@ describe("LIVE-1 · webhook HMAC pipeline (live traffic)", () => {
   it("verifies timing-safe SHA256 HMAC before any write", () => {
     expect(wh).toContain('createHmac("sha256", salt)');
     expect(wh).toContain("timingSafeEqual");
-    const verifyIdx = wh.indexOf("const valid = verifyHmac(payload, salt)");
+    // The handler tries each configured salt in turn (mode's first), so the
+    // single-salt call site this used to anchor on is now inside a loop. The
+    // invariant is unchanged and still checked: verification resolves BEFORE
+    // the dedupe gate and before any write.
+    const verifyIdx = wh.indexOf("const bodyOk = verifyHmac(payload, candidate.value)");
     expect(verifyIdx).toBeGreaterThan(-1);
     // HMAC must resolve BEFORE the idempotency gate call site.
     const dedupeIdx = wh.indexOf("await recordHitpayWebhookEvent");
@@ -46,8 +60,15 @@ describe("LIVE-1 · webhook HMAC pipeline (live traffic)", () => {
     expect(invalidBlock).not.toContain('"orders"');
   });
 
-  it("missing HITPAY_SALT fails closed with 500 — unsigned live traffic never processed", () => {
-    expect(wh).toMatch(/if \(!salt\)[\s\S]{0,200}status: 500/);
+  it("no configured salt at all fails closed with 500 — unsigned live traffic never processed", () => {
+    // Was `if (!salt)` reading process.env.HITPAY_SALT. The handler now resolves
+    // every salt the merchant has configured, so "missing" means the list is
+    // empty — which is also the state that used to 500 EVERY delivery the
+    // moment the owner switched to mode-specific variables.
+    expect(wh).toMatch(/if \(salts\.length === 0\)[\s\S]{0,400}status: 500/);
+    // Statements only: the handler's comment explains why reading one fixed
+    // variable was wrong, and naming it there must not fail this check.
+    expect(withoutComments(wh)).not.toContain("process.env.HITPAY_SALT");
   });
 });
 
@@ -55,14 +76,14 @@ describe("LIVE-2 · malformed-body parse hardening (no runtime exceptions)", () 
   const wh = read(WEBHOOK);
 
   it("body parsing is wrapped try/catch — malformed JSON/form can never throw unhandled", () => {
-    const parseBlock = wh.slice(wh.indexOf("Parse fail-closed"), wh.indexOf("const valid = verifyHmac"));
+    const parseBlock = wh.slice(wh.indexOf("Parse fail-closed"), wh.indexOf("const isHeaderDelivery"));
     expect(parseBlock).toContain("try {");
     expect(parseBlock).toMatch(/payload_parse_failed/);
     expect(parseBlock).toContain("status: 400");
   });
 
   it("non-object JSON payloads (arrays/null/scalars) are rejected as 400, not parsed", () => {
-    const parseBlock = wh.slice(wh.indexOf("Parse fail-closed"), wh.indexOf("const valid = verifyHmac"));
+    const parseBlock = wh.slice(wh.indexOf("Parse fail-closed"), wh.indexOf("const isHeaderDelivery"));
     expect(parseBlock).toMatch(/Array\.isArray\(parsed\)/);
     expect(parseBlock).toMatch(/typeof parsed !== "object"/);
   });
@@ -74,8 +95,9 @@ describe("LIVE-2 · malformed-body parse hardening (no runtime exceptions)", () 
 
   it("parse rejection happens BEFORE HMAC/write paths — logged with http_status 400", () => {
     const parseFailIdx = wh.indexOf("payload_parse_failed");
-    const validIdx = wh.indexOf("const valid = verifyHmac(payload, salt)");
+    const validIdx = wh.indexOf("const bodyOk = verifyHmac(payload, candidate.value)");
     expect(parseFailIdx).toBeGreaterThan(-1);
+    expect(validIdx).toBeGreaterThan(-1);
     expect(parseFailIdx).toBeLessThan(validIdx);
   });
 });
@@ -99,14 +121,27 @@ describe("LIVE-3 · HITPAY_MODE=live endpoint routing across all checkout surfac
   for (const [label, file] of surfaces) {
     it(`${label}: resolves mode through the shared helper, never its own env read`, () => {
       const src = read(file);
-      expect(src).toContain("resolveHitpayMode()");
       expect(src, `${label} reads HITPAY_MODE directly`).not.toContain("process.env.HITPAY_MODE");
-      // The endpoint is derived from the same value, not rebuilt inline.
-      expect(src).toContain("hitpayPaymentRequestsUrl(mode)");
-      expect(src).not.toContain(LIVE_BASE);
-      expect(src).not.toContain(SANDBOX_BASE);
+      if (file === ORDERS || file === GUEST) {
+        expect(src).toContain("createQuotedOrder");
+        expect(src).toContain("startQuotedStorePayment");
+      } else {
+        expect(src).toContain("resolveHitpayMode()");
+        // The endpoint is derived from the same value, not rebuilt inline.
+        expect(src).toContain("hitpayPaymentRequestsUrl(mode)");
+        expect(src).not.toContain(LIVE_BASE);
+        expect(src).not.toContain(SANDBOX_BASE);
+      }
     });
   }
+
+  it("shared Store payment kernel resolves mode and endpoint exactly once", () => {
+    const payment = read(PAYMENT_KERNEL);
+    expect(payment).toContain("resolveHitpayMode()");
+    expect(payment).toContain("hitpayPaymentRequestsUrl(mode)");
+    expect(payment).not.toContain(LIVE_BASE);
+    expect(payment).not.toContain(SANDBOX_BASE);
+  });
 
   it("the helper is the only place HITPAY_MODE is read", () => {
     expect(read(HITPAY_MODE_HELPER)).toContain("process.env.HITPAY_MODE");
@@ -120,7 +155,7 @@ describe("LIVE-3 · HITPAY_MODE=live endpoint routing across all checkout surfac
   });
 
   it("every payment-requests surface registers the shared webhook endpoint", () => {
-    for (const [, file] of surfaces) {
+    for (const file of [PAYMENT_KERNEL, FLEX]) {
       expect(read(file)).toContain("/api/public/webhooks/hitpay");
     }
     expect(read(MEMBERSHIP)).toContain("/api/public/webhooks/hitpay");

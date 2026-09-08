@@ -67,9 +67,17 @@ describe("startEntryCheckout", () => {
 
   beforeEach(() => {
     process.env.HITPAY_API_KEY = "test-key";
+    // Entry checkout now resolves credentials the way the Store does, and the
+    // Store requires a webhook salt as well as an API key. That is deliberate:
+    // an entry paid through a provider whose webhook cannot be verified is a
+    // customer whose money is taken and whose place in the competition is never
+    // confirmed. Refusing before the payment page is the only safe answer.
+    process.env.HITPAY_SALT = "test-salt";
   });
   afterEach(() => {
     globalThis.fetch = realFetch;
+    process.env.HITPAY_API_KEY = "test-key";
+    process.env.HITPAY_SALT = "test-salt";
     vi.restoreAllMocks();
   });
 
@@ -144,9 +152,21 @@ describe("startEntryCheckout", () => {
     );
   });
 
-  it("refuses when HitPay is not configured", async () => {
+  it("refuses when HitPay has no API key", async () => {
     delete process.env.HITPAY_API_KEY;
-    await expect(startEntryCheckout(makeAdmin(), BASE)).rejects.toThrow(/not configured/i);
+    // The message names the variables an operator must set, and never a value.
+    await expect(startEntryCheckout(makeAdmin(), BASE)).rejects.toThrow(/HITPAY_SANDBOX_API_KEY/);
+  });
+
+  it("refuses when HitPay has no webhook salt, before any money is requested", async () => {
+    // The tightening above, pinned. Without a salt every delivery for this
+    // payment is rejected or 500s, so the entry can never be confirmed — the
+    // outage shape this app has already lived through once.
+    delete process.env.HITPAY_SALT;
+    const fetchSpy = vi.fn();
+    globalThis.fetch = fetchSpy as any;
+    await expect(startEntryCheckout(makeAdmin(), BASE)).rejects.toThrow(/HITPAY_SANDBOX_SALT/);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("refuses without a payer email, which HitPay would reject anyway", async () => {

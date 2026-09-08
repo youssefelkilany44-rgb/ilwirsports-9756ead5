@@ -1,4 +1,4 @@
-import { hitpayApiBase } from "@/lib/hitpay-mode";
+import { hitpayApiBase, resolveHitpayCredentials } from "@/lib/hitpay-mode";
 import type { PaymentRow, RefundAdapterResult, RefundRailAdapter } from "../rail";
 
 export interface HitpayOnlineAdapterOptions {
@@ -19,7 +19,11 @@ export class HitpayOnlineRefundAdapter implements RefundRailAdapter {
   private fetch: typeof fetch;
 
   constructor(options?: HitpayOnlineAdapterOptions) {
-    this.apiKey = options?.apiKey ?? process.env.HITPAY_API_KEY;
+    // The base URL below is pinned to sandbox on purpose, so the key must be
+    // the SANDBOX key — not the shared HITPAY_API_KEY, which becomes the live
+    // key the moment the owner cuts over and would then be posted to the
+    // sandbox refund endpoint. Pair the credential with the host it is sent to.
+    this.apiKey = options?.apiKey ?? (resolveHitpayCredentials("sandbox").apiKey || undefined);
     this.baseUrl = options?.baseUrl ?? `${hitpayApiBase("sandbox")}/v1/refund`;
     this.fetch = options?.fetchFn ?? globalThis.fetch;
   }

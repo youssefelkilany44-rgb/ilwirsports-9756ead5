@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { orderPaymentMode } from "@/lib/payment-mode";
 import { Mail, Crown } from "lucide-react";
 import { z } from "zod";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -14,6 +14,8 @@ import { getOrderReceiptStatus } from "@/lib/payment-debug.functions";
 import { trackPurchase } from "@/lib/commerce-events";
 import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
+import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
+import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 
 export const Route = createFileRoute("/checkout/success")({
   validateSearch: (s) =>
@@ -61,6 +63,7 @@ type PurchaseItem = {
 };
 
 type PurchaseOrder = {
+  commerce_quote?: HashedCommerceQuote | null;
   payment_mode?: string | null;
   payment_status?: string | null;
   status?: string | null;
@@ -173,6 +176,7 @@ function SuccessPage() {
     >
       <div className="flex flex-col gap-3">
         {sandboxNotice}
+        {purchaseOrder?.commerce_quote && <CommerceQuoteSummary quote={purchaseOrder.commerce_quote} />}
         {order_id ? <ReceiptStatusIndicator orderId={order_id} /> : null}
         {upsell && (
           <MembershipUpsellCard upsell={upsell} onExplore={() => nav({ to: "/membership" })} />
@@ -211,6 +215,7 @@ function GuestReceiptView({
   const o: any = guestOrder.data;
   const resend = useServerFn(resendGuestSignInLink);
   const [cooldown, setCooldown] = useState(0);
+  const qc = useQueryClient();
   useEffect(() => {
     if (cooldown <= 0) return;
     const t = setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
@@ -238,7 +243,7 @@ function GuestReceiptView({
         o
           ? `${formatPriceCents(o.total_cents ?? 0, o.currency ?? "MYR")} · shipping to ${o.shipping_city ?? "you"}. Check your email for the magic-link sign-in and full receipt.`
           : guestOrder.isError
-            ? "We couldn't load this receipt. Please check the link from your email."
+            ? "We couldn't load this receipt. Retry below, or use the link from your email."
             : "Loading your receipt…"
       }
       icon={DiamondIcon}
@@ -259,6 +264,7 @@ function GuestReceiptView({
             ))}
           </div>
         ) : null}
+        {o?.commerce_quote && <CommerceQuoteSummary quote={o.commerce_quote} />}
         {(() => {
           const guestUpsell =
             o?.total_cents && o.total_cents > 0
@@ -268,6 +274,19 @@ function GuestReceiptView({
             <MembershipUpsellCard upsell={guestUpsell} onExplore={onStore} />
           ) : null;
         })()}
+        {guestOrder.isError && (
+          <PremiumButton
+            variant="ghost"
+            onClick={() =>
+              qc.invalidateQueries({
+                queryKey: ["guest-order", orderId, token],
+              })
+            }
+            className="w-full"
+          >
+            Retry loading receipt
+          </PremiumButton>
+        )}
         <PremiumButton
           variant="gold"
           onClick={() => m.mutate()}

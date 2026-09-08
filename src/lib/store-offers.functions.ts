@@ -11,10 +11,23 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { GwpOffer, PromoBanner, VolumeTier } from "@/lib/store-offers";
 import { computeGwpState, computeVolumeDiscount, isBannerLive } from "@/lib/store-offers";
 
-function serverPublicClient() {
-  return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-  });
+/**
+ * Offer configuration is read with the service client, server-side.
+ *
+ * This used to build a publishable-key client. Measured against production on
+ * 2026-09-07 with that same key: GET /rest/v1/store_gwp_offers returns 200 and
+ * an EMPTY ARRAY — there is no anon policy on that table — so the storefront's
+ * gift-with-purchase and volume-tier snapshot has been silently empty for every
+ * visitor, signed in or not. Migration 20260907040000 would then have taken the
+ * `products` read for the gift item as well.
+ *
+ * Nothing here is user-scoped: these are the shop's own campaign rows, the same
+ * ones resolveCommerceQuote reads to price a basket. Reading them with a
+ * credential that returns nothing is not a security posture, it is an outage.
+ */
+async function serverOfferClient() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
 }
 
 async function fetchActiveGwp(sb: any): Promise<GwpOffer | null> {
@@ -78,7 +91,7 @@ async function fetchLiveBanner(sb: any): Promise<PromoBanner | null> {
  * this fn stays cache-friendly.
  */
 export const getStoreOffersPublic = createServerFn({ method: "GET" }).handler(async () => {
-  const sb = serverPublicClient();
+  const sb = await serverOfferClient();
   const [gwp, tiers, banner] = await Promise.all([
     fetchActiveGwp(sb),
     fetchActiveTiers(sb),
@@ -95,7 +108,7 @@ export const getVolumeTiersForProduct = createServerFn({ method: "GET" })
     z.object({ product_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
-    const sb = serverPublicClient();
+    const sb = await serverOfferClient();
     const tiers = await fetchActiveTiers(sb, data.product_id);
     return { tiers };
   });
@@ -133,7 +146,7 @@ export const evaluateCartOffers = createServerFn({ method: "POST" })
         .parse(d),
   )
   .handler(async ({ data }) => {
-    const sb = serverPublicClient();
+    const sb = await serverOfferClient();
     const [gwp, tiers] = await Promise.all([fetchActiveGwp(sb), fetchActiveTiers(sb)]);
     const volume = computeVolumeDiscount(
       data.lines.map((l) => ({

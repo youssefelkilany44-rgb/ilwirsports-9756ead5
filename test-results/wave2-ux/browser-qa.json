@@ -1,0 +1,186 @@
+{
+  "base": "http://127.0.0.1:5199",
+  "at": "2026-09-08T03:56:36.005Z",
+  "results": [
+    {
+      "route": "/",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues.",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/store",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "The House Store",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/compete",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Compete",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/clubs",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "The Clubs",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/sessions",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Sessions",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/membership",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Membership",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/",
+      "viewport": "w1280",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 1280,
+        "scrollWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "h1": "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues.",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/store",
+      "viewport": "w1280",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 1280,
+        "scrollWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "h1": "The House Store",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/compete",
+      "viewport": "w1280",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 1280,
+        "scrollWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "h1": "Compete",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/clubs",
+      "viewport": "w1280",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 1280,
+        "scrollWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "h1": "The Clubs",
+        "mains": 2
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()",
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/sessions",
+      "viewport": "w1280",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 1280,
+        "scrollWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "h1": "Sessions",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/membership",
+      "viewport": "w1280",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 1280,
+        "scrollWidth": 1280,
+        "bodyScrollWidth": 1280,
+        "h1": "Membership",
+        "mains": 1
+      },
+      "errors": []
+    }
+  ]
+}

@@ -34,6 +34,7 @@ import { HomeTopMoversRail } from "@/components/home/HomeTopMoversRail";
 import { HomeFeedDiagnosticsPanel } from "@/components/home/HomeFeedDiagnosticsPanel";
 import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
 import { HomeCompeteCard } from "@/components/home/HomeCompeteCard";
+import { HomeIntro } from "@/components/home/HomeIntro";
 import { useI18n } from "@/lib/i18n";
 
 import { StackedDiscoveryRail } from "@/components/home/StackedDiscoveryRail";
@@ -71,7 +72,7 @@ import { PROOF_MOTION_TOKENS } from "@/components/home/proof-tiles-motion";
 export const Route = createFileRoute("/_tabs/")({
   head: () => ({
     meta: [
-      { title: "ILWIR Sports — Malaysia's #1 Muslim Sports Community App" },
+      { title: "ILWIR Sports — Malaysia's Muslim Sports Community App" },
       {
         name: "description",
         content:
@@ -454,30 +455,23 @@ function HomeSkeleton() {
   //   HomeLeaderboardCard → HomeCompeteCard → HomeTopMoversRail (h-scroller).
   // Below-the-fold rails (AI/Discovery/Friends/etc.) are intentionally NOT
   // skeletoned — they pop in as their queries settle.
+  //
+  // The hero is NOT a grey rectangle any more. This branch is what the server
+  // renders (the feed query never has data during SSR), so it was the entire
+  // homepage as far as a crawler, a link preview or an AdSense reviewer was
+  // concerned: 397 characters of tab bar and footer, measured 2026-09-07. It is
+  // also what a person on a slow connection reads while they wait.
   const { t } = useI18n();
   return (
     <div
-      className="animate-pulse"
       data-testid="home-skeleton"
       role="status"
       aria-busy="true"
       aria-live="polite"
       aria-label={t("home.loading")}
     >
-      {/* Hero */}
-      <section className="px-5 pt-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="h-3 w-44 rounded-full bg-graphite" />
-          <div className="h-7 w-24 rounded-full bg-graphite/70" />
-        </div>
-        <div className="mt-3 h-7 w-11/12 rounded-lg bg-graphite" />
-        <div className="mt-2 h-7 w-9/12 rounded-lg bg-graphite" />
-        <div className="mt-3 h-px w-16 rounded-full bg-emerald-core/40" />
-        <div className="mt-4 flex gap-2">
-          <div className="h-9 w-44 rounded-full bg-graphite" />
-          <div className="h-9 w-36 rounded-full bg-graphite/70" />
-        </div>
-      </section>
+      <HomeIntro />
+      <div className="animate-pulse">
 
       {/* GlobalProofTiles — 3-col grid */}
       <section className="mx-5 mt-6 grid grid-cols-3 gap-2.5">
@@ -501,6 +495,7 @@ function HomeSkeleton() {
             className="h-[190px] w-[160px] shrink-0 snap-start rounded-3xl border border-border bg-card"
           />
         ))}
+        </div>
       </div>
     </div>
   );

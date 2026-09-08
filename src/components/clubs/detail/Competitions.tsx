@@ -361,18 +361,27 @@ export function Competitions({
           data-testid="club-organiser-controls"
           className="rounded-2xl border border-gold/30 bg-gold/5 p-4 space-y-3"
         >
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
-              Organiser controls
-            </p>
-            <p className="mt-0.5 text-xs text-mist">
-              Host competitions and create brackets on behalf of this club.
-            </p>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold">
+                Organiser controls
+              </p>
+              <p className="mt-0.5 text-xs text-mist">
+                Create competitions, host leagues and run tournaments on behalf of this club.
+              </p>
+            </div>
+            <span
+              data-testid="club-create-competition-cta"
+              className="rounded-full bg-gold/15 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.2em] text-gold"
+            >
+              Create
+            </span>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Link
               to="/tournaments/new"
               search={{ clubId, clubIdInvalid: false }}
+              data-testid="club-create-tournament-link"
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-gold hover:bg-gold/20 transition-colors"
             >
               <Trophy className="h-3.5 w-3.5" /> Run tournament
@@ -380,6 +389,7 @@ export function Competitions({
             <Link
               to="/leagues/new"
               search={{ clubId, clubIdInvalid: false }}
+              data-testid="club-create-league-link"
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-2.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-glow/20 transition-colors"
             >
               <Trophy className="h-3.5 w-3.5" /> Launch league
@@ -389,14 +399,49 @@ export function Competitions({
       )}
 
       {/* Overall empty callout for empty club */}
-      {isAllEmpty && !isAdmin && (
-        <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
-          <Trophy className="mx-auto mb-2 h-5 w-5 text-gold" />
-          <p>No competitions yet.</p>
-          <p className="mt-1 text-[11px] text-mist">
-            The club hasn't organized or joined any competitions yet. Check back soon.
-          </p>
-        </div>
+      {isAllEmpty && (
+        isAdmin ? (
+          <div
+            data-testid="club-empty-competition-admin-cta"
+            className="rounded-2xl border border-gold/40 bg-gold/5 p-5 text-center space-y-3"
+          >
+            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-gold/10 text-gold">
+              <Trophy className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="font-display text-sm font-bold text-pearl">No competitions hosted yet</p>
+              <p className="mt-1 text-xs text-mist">
+                Launch your club's first league or tournament to start competing and tracking standings.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <Link
+                to="/leagues/new"
+                search={{ clubId, clubIdInvalid: false }}
+                data-testid="club-empty-create-league-link"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/15 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-glow/25 transition-colors"
+              >
+                <Trophy className="h-3.5 w-3.5" /> Launch league
+              </Link>
+              <Link
+                to="/tournaments/new"
+                search={{ clubId, clubIdInvalid: false }}
+                data-testid="club-empty-create-tournament-link"
+                className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/15 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-gold hover:bg-gold/25 transition-colors"
+              >
+                <Trophy className="h-3.5 w-3.5" /> Run tournament
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-mist">
+            <Trophy className="mx-auto mb-2 h-5 w-5 text-gold" />
+            <p>No competitions yet.</p>
+            <p className="mt-1 text-[11px] text-mist">
+              The club hasn't organized or joined any competitions yet. Enter an active league above or check back soon.
+            </p>
+          </div>
+        )
       )}
     </div>
   );

@@ -20,6 +20,7 @@ const src = (p: string) => readFileSync(`src/${p}`, "utf8");
 
 const guestFns = src("lib/guest-checkout.functions.ts");
 const orderFns = src("lib/orders.functions.ts");
+const quoteFns = src("lib/commerce-quote.server.ts");
 const guestRoute = src("routes/checkout.guest.tsx");
 
 /** The body of one `export const <name> = createServerFn(...)` declaration. */
@@ -76,16 +77,15 @@ describe("guest promo redemption", () => {
   it("createGuestOrder accepts a code and re-resolves it rather than trusting the client", () => {
     expect(guestFns).toContain("reward_code: z.string().trim().min(2).max(40).optional().nullable()");
     const block = serverFnBlock(guestFns, "createGuestOrder");
-    expect(block).toContain("resolveDiscountCode");
-    // The order carries the resolved values, so the totals trigger applies them.
-    expect(block).toContain("reward_code: rewardCode");
-    expect(block).toContain("reward_percent: rewardPercent");
-    expect(block).toContain("discount_code_id");
+    expect(block).toContain("createQuotedOrder");
+    expect(quoteFns).toContain("resolveDiscountCode(request.reward_code");
+    // The immutable quote finalization carries the resolved promotion into the order snapshot.
+    expect(quoteFns).toContain("promotion = { code: result.reward.code");
+    expect(quoteFns).toContain("discount_code_id: result.discountCodeId ?? null");
   });
 
   it("an unusable code fails the order loudly rather than silently dropping", () => {
-    const block = serverFnBlock(guestFns, "createGuestOrder");
-    expect(block).toContain("if (!res.ok) throw new Error(res.message)");
+    expect(quoteFns).toContain("if (!result.ok) throw new Error(result.message)");
   });
 
   it("the guest route renders a promo input and sends the code", () => {

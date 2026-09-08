@@ -8,12 +8,22 @@ const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
 describe("ILWIR catalog visibility lock", () => {
   it("limits public catalog and PDP access to catalog_visible products", () => {
     const source = read("src/lib/store.functions.ts");
-    // The single-hub invariant now lives in the catalog_visible column
-    // (migration 20260822010000), not a hardcoded slug. Only catalog_visible
-    // products (plus digital XP Power-Ups) surface, so no archived/reward/dupe
-    // product can leak into the public catalog. The PDP applies the same gate.
-    expect(source).toContain('.or("catalog_visible.eq.true,product_kind.eq.power_up")');
-    expect(source).toContain('.eq("catalog_visible" as any, true)');
+    const boundary = read("supabase/migrations/20260907040000_products_public_read_anon.sql");
+    // The single-hub invariant lives in the catalog_visible column (migration
+    // 20260822010000). It used to be re-stated as a .or() filter in the server
+    // query; it is now enforced by the public catalogue view, so an archived,
+    // reward or duplicate product cannot leak even if a caller forgets a filter.
+    expect(boundary).toMatch(/catalog_visible = true or p\.product_kind = 'power_up'/i);
+    // The PDP does NOT re-apply catalog_visible. The view's predicate is
+    // `catalog_visible = true OR product_kind = 'power_up'`, and repeating only
+    // the first half of it 404'd every Power-Up PDP — three of the four URLs in
+    // sitemap-products.xml. A hidden PHYSICAL product still 404s because the
+    // view never returns it.
+    expect(source).not.toContain('.eq("catalog_visible" as any, true)');
+    // ...and the sitemap now applies the same rule, so a product taken off the
+    // grid is not advertised to Google either.
+    const productSitemap = read("src/routes/sitemap-products[.]xml.ts");
+    expect(productSitemap).toContain('.or("catalog_visible.eq.true,product_kind.eq.power_up")');
     // The old hardcoded slug launch-lock must be gone.
     expect(source).not.toContain('.or("slug.eq.ilwir-home-kit');
     expect(source).not.toContain('if (data.slug !== "ilwir-home-kit")');
@@ -42,13 +52,14 @@ describe("ILWIR catalog visibility lock", () => {
   it("keeps preorder checkout package-aware for guests and signed-in players", () => {
     const guest = read("src/lib/guest-checkout.functions.ts");
     const signedIn = read("src/lib/orders.functions.ts");
-    for (const source of [guest, signedIn]) {
-      expect(source).toContain('=== "ilwir-obsidian-energy"');
-      expect(source).toContain("!preorder &&");
-      expect(source).toContain("product_packages");
-    }
-    expect(guest).toContain("package_snapshot");
-    expect(signedIn).toContain("package_snapshot");
+    const quote = read("src/lib/commerce-quote.server.ts");
+    const writer = read("src/lib/commerce-order.server.ts");
+    expect(guest).toContain("createQuotedOrder");
+    expect(signedIn).toContain("createQuotedOrder");
+    expect(quote).toContain('product.slug === "ilwir-obsidian-energy" && !variant.package_id');
+    expect(quote).toContain('product.product_kind === "physical" && product.preorder !== true');
+    expect(writer).toContain("product_packages:package_id");
+    expect(writer).toContain("package_snapshot");
   });
 
   it("preserves the selected package through live cart and preview", () => {

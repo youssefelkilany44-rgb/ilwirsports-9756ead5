@@ -9,7 +9,7 @@ export const Route = createFileRoute("/blog/subang-futsal-playbook")({
   head: () =>
     buildSeoArticleHead({
       path: PATH,
-      title: "Top 5 Futsal Arenas in Subang Jaya & USJ (2026) | ILWIR",
+      title: "Subang Jaya Futsal Playbook: Courts, Costs & Peak Hours (2026) | ILWIR",
       description:
         "A player's guide to booking futsal in Subang Jaya and USJ: what to look for in a court, honest price ranges, peak-hour tactics, and how to fill your team.",
       datePublished: PUBLISHED,
@@ -20,15 +20,15 @@ export const Route = createFileRoute("/blog/subang-futsal-playbook")({
   component: () => (
     <BlogPost
       eyebrow="GUIDE · SUBANG JAYA"
-      title="Top 5 Futsal Arenas in Subang Jaya & USJ (2026)"
-      intro="Subang Jaya and USJ have one of the densest clusters of futsal courts in the Klang Valley, which is a blessing and a trap: the good slots go fast and the surfaces vary wildly. This guide ranks what actually matters when you book, so you spend on a good game instead of a bad floor."
+      title="Subang Jaya Futsal Playbook: Courts, Costs & Peak Hours (2026)"
+      intro="Subang Jaya and USJ have one of the densest clusters of futsal courts in the Klang Valley, which is a blessing and a trap: the good slots go fast and the surfaces vary wildly. This guide covers what actually matters when you book, so you spend on a good game instead of a bad floor."
       author={{ name: "Yusuf Kilany", role: "Founder, ILWIR Sports" }}
       datePublished={PUBLISHED}
       sections={[
         {
-          heading: "How we rank a futsal court",
+          heading: "How to judge a futsal court",
           body: [
-            "Rates and operators change constantly in Subang, so ranking by price alone is useless within a season. We rank on the four things that do not change month to month: surface quality, ventilation, lighting, and how easy it is to actually get a booking at peak.",
+            "Rates and operators change constantly in Subang, so judging by price alone is useless within a season. Judge on the four things that do not change month to month: surface quality, ventilation, lighting, and how easy it is to actually get a booking at peak.",
             "Use this as a checklist when you scout a venue in person, not as a fixed leaderboard. Always confirm the current rate before you commit a group.",
           ],
         },

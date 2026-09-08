@@ -17,8 +17,11 @@ const BOARD_LABEL_KEYS: Record<string, string> = {
   sessions_hosted: "home.leaderboard.hosted",
   attendance: "home.leaderboard.attended",
   mvp: "home.leaderboard.mvps",
+  // Legacy board rows (pre-C3.5) share labels with the current boards.
   goals: "home.leaderboard.topScorers",
   assists: "home.leaderboard.topAssists",
+  top_scorers: "home.leaderboard.topScorers",
+  top_assists: "home.leaderboard.topAssists",
   streak: "home.leaderboard.streak",
 };
 

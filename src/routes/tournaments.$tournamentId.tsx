@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import {
-  registerTeam,
   withdrawTeam,
   generateBracket,
   getLeaderboard,
@@ -45,11 +44,9 @@ function TournamentDetail() {
   const qc = useQueryClient();
   const uid = useUserId() ?? null;
   const [tab, setTab] = useState<Tab>("overview");
-  const [teamName, setTeamName] = useState("");
   const [busy, setBusy] = useState(false);
   const [registeredName, setRegisteredName] = useState<string | null>(null);
 
-  const reg = useServerFn(registerTeam);
   const withdraw = useServerFn(withdrawTeam);
   const generate = useServerFn(generateBracket);
   const fetchLeaderboard = useServerFn(getLeaderboard);
@@ -158,21 +155,10 @@ function TournamentDetail() {
   const isHost = uid && tournament && tournament.created_by === uid;
   const myTeam = (teams ?? []).find((t) => t.captain_id === uid);
 
-  async function handleRegister() {
-    if (!teamName.trim()) return;
-    const tn = teamName.trim();
-    setBusy(true);
-    try {
-      await reg({ data: { tournament_id: tournamentId, name: tn } });
-      setTeamName("");
-      setRegisteredName(tn);
-      qc.invalidateQueries({ queryKey: ["t-teams", tournamentId] });
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
+  // Team registration lives on /tournaments/$tournamentId/register (the paid
+  // entry-checkout route, capacity-gated). The old inline free-form
+  // registration block was dead code — removed; "Register your team" below
+  // links to the canonical checkout flow.
 
   async function handleGenerate() {
     // The console only shows this while status is 'open', but a bracket can

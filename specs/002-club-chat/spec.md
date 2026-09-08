@@ -176,3 +176,35 @@ announcement, and rankings.
 **The constraint this places on 002**: when club chat is built, the surface comes back
 only once messages actually persist. A "Live" indicator requires a real presence source,
 and a composer requires a real destination. Principle V and Principle IX.
+
+## Addendum 2026-09-07 (Lane E) — closure of the honest-state packet
+
+- **T010–T013 / T015**: closed by `src/test/club-room-honest-state.test.tsx`
+  (5 cases, green): no textbox, no Send control, no "Live" text, no
+  delivery-promising copy; announcements + rankings still render (route not gated).
+- **T014**: the three honest-state strings resolve in all seven locales —
+  asserted behaviorally per locale in the same file (raw-key leak check).
+- **T016**: closed by `src/test/no-unbound-submit-controls.test.tsx` — no
+  `whileTap` submit control without a bound handler across the club/session
+  surfaces (`type="submit"` inside `<form onSubmit>` counts as bound;
+  `motion.div` wrapping a bound `Link` is decoration, not a violation).
+- **C-01**: fixed in `src/lib/club-chat.functions.ts` via exported
+  `resolveChannelReadState` (select/provision errors -> `{status:"error",
+  reason:"schema"}`), proven by `src/test/club-chat-schema-failure.test.ts`
+  (6 cases + negative control), and wired in `src/routes/clubs.$clubId.chat.tsx`
+  so `status === "error"` renders the failed state with retry instead of
+  falling through to the empty feed.
+- **C-02**: already closed before this pass — `club_chat` carries
+  `source: "live"` and `src/test/club-chat-section-integration.test.tsx`
+  pins position 11 / member authority / ready-for-members.
+- **C-06 audit** (the other two `source: "unshipped"` sections):
+  - `history_achievements` — genuinely unbuilt. No club-level history component
+    exists; `src/routes/clubs.$clubId.tsx` renders null for the slot with an
+    explicit "no component yet" comment. League honours surfaces
+    (`HonoursPodium`, Flex shells) are league-scoped and do not back this slot.
+  - `about_membership` — genuinely unbuilt. No component, route, or server
+    function implements it.
+  - Neither is built-and-hidden; both literals stay until the features exist.
+- **C-03 / C-05**: untouched — C-03 needs an owner decision (user-scoped read
+  vs documented application-level boundary; migration text is owner-applied),
+  C-05 is the owner-applied migration itself.
