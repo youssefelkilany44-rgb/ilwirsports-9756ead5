@@ -295,6 +295,15 @@ export const joinClub = createServerFn({ method: "POST" })
     if (gate && (gate as any).is_recruiting === false) {
       throw new Error(CLUB_NOT_RECRUITING_MESSAGE);
     }
+    // Defense in depth: `is_recruiting` is DERIVED from `join_policy` by the
+    // `clubs_sync_recruiting` trigger (20260831090000), which only fires ON
+    // UPDATE OF join_policy — a direct write to `is_recruiting` can desync
+    // the two. A closed door must stay closed even then, so check the policy
+    // itself, not just its shadow. Verified: no such desync exists in code
+    // paths today; this is the backstop.
+    if (gate && (gate as any).join_policy === "closed") {
+      throw new Error(CLUB_NOT_RECRUITING_MESSAGE);
+    }
     // A request-only club has a queue, and this is the door that would walk
     // straight past it — the button is not the boundary.
     if (gate && (gate as any).join_policy === "request") {
