@@ -3,21 +3,22 @@
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 
-const BASE = "http://127.0.0.1:5199";
-const OUT = "test-results/wave2-ux";
+const BASE = process.env.PROBE_BASE || "http://127.0.0.1:5199";
+const OUT = process.env.PROBE_OUT || "test-results/wave2-ux";
 mkdirSync(OUT, { recursive: true });
 
-const ROUTES = ["/", "/store", "/compete", "/clubs", "/sessions", "/membership"];
-const VIEWPORTS = [
-  { name: "w375", width: 375, height: 667 },
-  { name: "w1280", width: 1280, height: 800 },
-];
+const ROUTES = (process.env.PROBE_ROUTES || "/,/store,/compete,/clubs,/sessions,/membership").split(",");
+const VPS = (process.env.PROBE_VPS || "375x667,1280x800").split(",").map((s) => {
+  const [width, height] = s.split("x").map(Number);
+  return { name: `w${width}`, width, height };
+});
 
 const browser = await chromium.launch({
   executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   args: ["--no-sandbox", "--disable-dev-shm-usage"],
 });
 const results = [];
+const VIEWPORTS = VPS;
 for (const vp of VIEWPORTS) {
   for (const route of ROUTES) {
     const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
