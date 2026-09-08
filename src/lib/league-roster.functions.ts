@@ -21,6 +21,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SQUAD_POSITIONS, squadLockState } from "@/lib/league-roster";
+import { rosterRule } from "@/lib/roster-rules";
 import { playFormatSpec, type PlayFormatSpec } from "@/lib/play-format";
 
 const PositionSchema = z.enum(["GK", "DEF", "MID", "FWD"]);
@@ -36,6 +37,8 @@ type TeamContext = {
   organizerUserId: string | null;
   /** The league's squad rules, or null for a sport that has no squad shape. */
   formatSpec: PlayFormatSpec | null;
+  /** League sport slug for FR-050 roster-size rules (may be null). */
+  sport: string | null;
 };
 
 async function loadTeamContext(supabase: any, teamId: string): Promise<TeamContext> {
@@ -61,6 +64,7 @@ async function loadTeamContext(supabase: any, teamId: string): Promise<TeamConte
     organizerId: league?.organizer_id ?? null,
     organizerUserId: league?.organizer_user_id ?? null,
     formatSpec: playFormatSpec(league?.sport ?? null, league?.play_format ?? null),
+    sport: (league?.sport ?? null) as string | null,
   };
 }
 
@@ -119,6 +123,33 @@ export const addRosterPlayer = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
     const ctx = await loadTeamContext(supabase, data.team_id);
     await assertRosterManager(supabase, userId, ctx);
+
+    // One player, one team per season: refuse a player already rostered on a
+    // DIFFERENT team in this season. Roster SELECT is authenticated-wide, so
+    // this check sees across teams; the within-team duplicate stays on the
+    // UNIQUE(team_id, user_id) index mapped below.
+    const { data: clash } = await ((supabase as any).from("league_team_players"))
+      .select("team_id, league_teams!inner(season_id)")
+      .eq("user_id", data.user_id)
+      .eq("league_teams.season_id", ctx.seasonId)
+      .neq("team_id", data.team_id)
+      .limit(1);
+    if ((clash ?? []).length > 0) {
+      throw new Error("already_on_another_team: one player, one team per season.");
+    }
+
+    // Roster MAX (FR-050) at add time: count + newcomer vs the sport rule.
+    // MIN is not enforced here — a roster grows toward it; registration and
+    // the match sheet enforce fieldability, not the add button.
+    const { count: rosterCount } = await ((supabase as any).from("league_team_players"))
+      .select("id", { count: "exact", head: true })
+      .eq("team_id", data.team_id);
+    const maxRule = rosterRule(ctx.sport);
+    if ((rosterCount ?? 0) + 1 > maxRule.max) {
+      throw new Error(
+        `${maxRule.sport} allows at most ${maxRule.max} players (${maxRule.label})`,
+      );
+    }
 
     const { error } = await ((supabase as any).from("league_team_players")).insert({
       team_id: data.team_id,

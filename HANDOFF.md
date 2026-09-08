@@ -1,4 +1,60 @@
-# CHECKPOINT — Muse Spark root, 2026-09-08. Read this first.
+# WORKER B — W3 competition runtime, 2026-09-08. Read this first in this worktree.
+
+Worktree: `D:\app\ilwirsports2\_codex_work\ilwir-w3-competition`, branch
+`feat/w3-competition` from canonical tip `923a44489`. Recovery worktree
+(`workspace-move-recovery`) untouched — no edits, no stash, no push, no merge.
+Its `node_modules` is junction-linked read-only (fresh worktree has no deps).
+
+6 commits: `769c79e5d` membership lifecycle runtime · `59e098c2b` flex entry
+runtime + join guards · `20c3996a6` team entry guards · `f32f4de4a` tournament
+preview + paid-rail guards · `c4da24192` wizard flex-format fix · `e30d511ee`
+spec notes + dead-branch removal.
+
+GATES ON THIS BRANCH: tsc 0 errors · 212 focused tests pass (15 files: 5 new
+w3 suites + laneb/wave/competition neighbors) · no full suite (per orders).
+Nothing applied, nothing published, no payments touched.
+
+CONSUMER TABLE (pure module → runtime consumer or STILL-ZERO):
+- membership-transitions: CONSUMED — `membership-lifecycle-runtime.ts`
+  (preview composer: startPaid/upgrade/scheduleDowngrade/renew/failRenewal/
+  cancelAtPeriodEnd/applyExpiry/effectiveTier) + `.functions.ts`
+  (lifecycle read, cancel-at-period-end w/ provider-first fail-closed,
+  admin grace sweep). History → draft RPC best-effort (owner applies).
+- flex-journey: CONSUMED — `flex-entry-runtime.ts` (stage derivation,
+  flexNext/flexAvailable/dominant) + fns (entry state, counter/reschedule,
+  no-show/walkover/expire/void/duplicate mapping). QR sign-in was already wired.
+- team-league: PARTIAL — guards wired in domain fns; `checkRoster` STILL-ZERO
+  (no eligibility column in schema; needs migration to wire honestly).
+- tournament-bracket: CONSUMED — `knockoutWinner` (pre-existing) +
+  `tournament-bracket-runtime.ts` (generateSingleElim/RoundRobin/
+  groupStandings preview). Deterministic, no randomness.
+- competition-entry: STILL-ZERO as a module, but its rail (reserve→fee→pay→
+  confirm, idempotent webhook, own-reservation release) is now ENFORCED in
+  flex/team/tournament join paths (capacity before fee, checkout-only cards,
+  duplicate-absorb). A direct consumer was not invented where no table needs it.
+- competition-wizard: CONSUMED (pre-existing + flex-format fix this branch).
+- competition-pricing/format: CONSUMED (pre-existing; flex fee deliberately
+  NOT routed through competitionFee — no discount exists on that checkout).
+
+DEFECTS FIXED: wizard published flex as format='team'; joinFlexDivision took
+card payments into an ACTIVE row (entry without charge) + no capacity/status
+gate; registerForLeagueSeason/registerForTournament had no capacity gate;
+legacy registerTeam allowed free rows on paid tournaments; generateFixtures
+drew from unordered SELECT (unstable home/away).
+DEFECTS FOUND, NOT FIXED (need owner/migration or out of lane): draft
+`record_membership_lifecycle_event` event_id has ms granularity without kind —
+repeat same-ms writes absorb as duplicate (surfaced via historyPersisted);
+tournament_teams seed=(count+1) races (regs trigger absorbs as waitlist);
+wizard season fields (fee/capacity/window/deadlines/level_policy) still
+continue in console; UI keeps two tournament registration systems
+(legacy handleRegister is dead code — paid route canonical).
+
+NEXT: owner applies the two drafts in order (writer, then member-history),
+re-runs the 6 focused suites, and walks one paid flex join + one team
+register in a browser (still STATIC+UNIT only).
+
+---
+
 
 Canonical: `codex/commerce-kernel-convergence` @ `7dcb5d052`
 (remote verify with `git ls-remote` after push). Deployed stays `bd2b35f2d`

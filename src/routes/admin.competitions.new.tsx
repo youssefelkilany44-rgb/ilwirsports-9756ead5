@@ -8,9 +8,12 @@
  * `@/lib/competition-wizard`, the single source of truth).
  *
  * Safety notes:
- *  - Flex/Team publish calls the existing `createLeague`, which creates a
- *    DRAFT (never public, never charged). Format/fixtures/publish continue in
- *    the existing league console + review queue — this wizard says so.
+ *  - Flex publish calls `createFlexLeague` (correct flex_singles/doubles
+ *    format + seeded divisions), Team publish calls `createLeague`. Both
+ *    create a DRAFT (never public, never charged). The season itself —
+ *    entry fee, capacity, registration window, deadlines, level policy —
+ *    is created afterwards in the league console + review queue; the wizard
+ *    collects those values as DATA and this screen says so.
  *  - Tournament publish calls the existing `createTournament` behind an
  *    explicit irreversible-action confirmation (it opens immediately).
  *  - Entry fees collected here are DATA. The authoritative fee is resolved
@@ -28,6 +31,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { createLeague } from "@/lib/leagues.functions";
+import { createFlexLeague } from "@/lib/flex-leagues.functions";
 import { createTournament } from "@/lib/tournaments.functions";
 import {
   COMPETITION_KINDS,
@@ -86,9 +90,26 @@ const FIELD_LABEL: Record<WizardField, string> = {
 
 const SPORT_CHOICES = [...FLEX_SPORTS, "football", "futsal", "basketball"] as const;
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Slug for createFlexLeague (which takes it from the caller, unlike
+ *  createLeague). Same shape as createLeague's internal slugify. */
+function flexSlugFor(name: string): string {
+  const base =
+    name
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60) || "flex-league";
+  return `${base}-${crypto.randomUUID().slice(0, 4)}`;
+}
+
 function Page() {
   const navigate = useNavigate();
   const createLeagueFn = useServerFn(createLeague);
+  const createFlexLeagueFn = useServerFn(createFlexLeague);
   const createTournamentFn = useServerFn(createTournament);
   const [kind, setKind] = useState<CompetitionKind | null>(null);
   const [step, setStep] = useState<WizardStep>(1);
@@ -172,6 +193,30 @@ function Page() {
           to: "/tournaments/$tournamentId",
           params: { tournamentId: (t as { id: string }).id },
         });
+      } else if (kind === "flex") {
+        // Flex has its own creator (format flex_singles/flex_doubles +
+        // seeded E/A/B/C/V divisions). Routing flex through createLeague
+        // wrote format='team' — a ladder born as a team season. The season
+        // itself (fee, capacity, registration window, deadlines) is still
+        // created in the league console afterwards — see INTEGRATION NOTES.
+        const clubRaw = draft.club_id ? String(draft.club_id).trim() : "";
+        const row = await createFlexLeagueFn({
+          data: {
+            name,
+            slug: flexSlugFor(name),
+            sport,
+            city: city || null,
+            description: draft.description ? String(draft.description).trim() || null : null,
+            club_id: UUID_RE.test(clubRaw) ? clubRaw : null,
+            format: draft.flex_mode === "doubles" ? "flex_doubles" : "flex_singles",
+          },
+        });
+        toast.success("Flex draft created.");
+        navigate({
+          to: "/leagues/$leagueId/console",
+          params: { leagueId: (row as { leagueId: string }).leagueId },
+          search: { tab: undefined },
+        });
       } else {
         const row = await createLeagueFn({
           data: {
@@ -181,7 +226,7 @@ function Page() {
             description: draft.description ? String(draft.description).trim() || null : null,
           },
         });
-        toast.success(kind === "flex" ? "Flex draft created." : "Team season draft created.");
+        toast.success("Team season draft created.");
         navigate({
           to: "/leagues/$leagueId/console",
           params: { leagueId: (row as { id: string }).id },
