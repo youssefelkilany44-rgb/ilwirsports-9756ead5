@@ -50,7 +50,6 @@ import {
 } from "lucide-react";
 import { SeoPreviewPanel } from "./-seo-preview-panel";
 import type { SingleImportPreview } from "./-import-sources-panel";
-import type { SingleImportPreview } from "./-import-sources-panel";
 import { inputCls } from "./constants";
 
 export function ProductDialog({
@@ -1727,4 +1726,9 @@ export function ProductDialog({
       )}
     </div>
   );
+<<<<<<< HEAD
 }
+=======
+}
+
+>>>>>>> efd778c48 (fix(routes): hide store helpers from discovery)
