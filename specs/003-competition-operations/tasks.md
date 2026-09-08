@@ -210,3 +210,37 @@
 - [ ] **T003-053**: MEDIUM — OWNER SQL: Apply `supabase/migrations/20260904030800_fix_guest_order_support_trigger.sql` (71 lines) in Lovable Cloud SQL Editor. (OWNER-GATED).  
   - **Invariant**: Null guard on `user_id IS NULL` prevents Postgres 23502 inside trigger on guest checkout status updates.  
   - **Verification**: Live sandbox guest order paid → packed transition succeeds.
+
+---
+
+## Phase F — Wave 2 convergence (Worker B, 2026-09-08, branch `feat/wave2-competition`)
+
+Bounded lane: competition/membership domain files + wizard route + their tests.
+No HitPay webhook-core, club, FCM/email, sitemap, CSS, or route-tree changes.
+
+- [x] **T003-060**: Wire the deterministic pure advancement guard into the
+  tournament server boundary (`updateMatchScore` derives the winner through
+  `knockoutWinner`; single-sided slots resolve as byes; empty slots and
+  invalid scores refuse instead of advancing null into the next round).
+  - **Path**: `src/lib/tournaments.functions.ts`
+  - **Depends on**: T003-012, T003-013
+  - **Invariant**: Bracket generation stays immutable; completion is fail-closed.
+  - **Failure Mode**: Completing an unfilled match advances null and deadlocks the bracket.
+  - **Verification**: `npx vitest run --project unit src/test/wave2-competition-convergence.test.ts src/test/tournament-progression.test.ts src/test/tournament-bracket-idempotency.test.ts`
+
+- [x] **T003-061**: Refuse a knockout draw in staff dispute resolution, mirroring
+  the score path (a resolved 2-2 on single_elim previously stamped
+  `completed_at` with no advancible winner).
+  - **Path**: `src/lib/tournaments.functions.ts` (`resolveTournamentMatchDispute`)
+  - **Depends on**: T003-014
+  - **Invariant**: Dispute lock still requires audited staff resolution with before/after.
+  - **Failure Mode**: Illegitimate winner advances via the dispute path.
+  - **Verification**: `npx vitest run --project unit src/test/wave2-competition-convergence.test.ts src/test/tournament-dispute-audit.test.ts`
+
+- [x] **T003-062**: Wizard field guidance — every visible field of every kind
+  carries a why-line; kind pick seeds safe defaults (fee = 0 = free only);
+  defaults alone never satisfy review.
+  - **Path**: `src/lib/competition-wizard.ts`, `src/routes/admin.competitions.new.tsx`
+  - **Invariant**: Step 1 still asks WHAT first; validation stays fail-closed.
+  - **Failure Mode**: Money appears by surprise; admin publishes without understanding a field.
+  - **Verification**: `npx vitest run --project unit src/test/wave2-competition-convergence.test.ts src/test/laneb-competition-wizard.test.ts`

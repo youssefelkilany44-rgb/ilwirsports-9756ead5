@@ -264,3 +264,63 @@ export const IRREVERSIBLE_OPS: readonly { op: IrreversibleOp; confirmLabel: stri
 export function requiresConfirmation(op: IrreversibleOp): boolean {
   return IRREVERSIBLE_OPS.some((r) => r.op === op);
 }
+
+/**
+ * WHY each field is asked — rendered under the label on every wizard screen.
+ * One line, no jargon: an admin creating their first season should know what
+ * the value DOES, not just what it is called. Every visible field of every
+ * kind must have an entry (pinned by test); a field with no "why" may not
+ * ship on a screen.
+ */
+export const FIELD_WHY: Record<WizardField, string> = {
+  name: "Shown to members everywhere — make it searchable and unique.",
+  sport: "Decides the ladder, the icon, and which players can join.",
+  city: "Members browse by city; wrong city means nobody finds it.",
+  description: "Two sentences on who this is for and what they get.",
+  club_id: "Optional: link a club and its members get notified.",
+  flex_mode: "Singles is one player per entry; doubles needs pairs.",
+  level_policy: "How players are graded — e.g. self-rated 1.0–5.0, admin review.",
+  division_count: "How many skill bands the season splits into.",
+  season_start: "First day matches can be scheduled.",
+  season_end: "Last day results count; standings lock after this.",
+  match_deadline_days: "Days to play each tie before it expires unplayed.",
+  roster_min: "Smallest squad that can start a season — enforced at registration.",
+  roster_max: "Largest squad allowed — enforced at registration.",
+  max_teams: "Draw size. Registration closes when this fills.",
+  home_away: "Single round plays everyone once; home & away plays twice.",
+  fixture_policy: "How fixtures are built — e.g. round robin, balanced home/away.",
+  tournament_format: "Single elimination is one loss and out; round robin plays groups first.",
+  seed_policy: "How the draw is ordered — e.g. ranked, then random draw.",
+  max_entrants: "Draw size. Registration closes when this fills.",
+  third_place_playoff: "Adds one extra match for losing semi-finalists.",
+  entry_fee_cents: "Recorded now, charged only at checkout — 0 means free entry.",
+  registration_open: "Members can discover and join from this date.",
+  registration_close: "Entries lock at this date; late joiners wait for next season.",
+  capacity: "Total places across the whole competition.",
+  code_of_conduct: "The behaviour standard every entrant agrees to.",
+};
+
+/**
+ * Safe pre-selections applied when a kind is picked. Deliberately minimal:
+ * ONLY the entry fee defaults (to 0 = free), because money must never appear
+ * by surprise — charging requires typing a number. Every other field is an
+ * explicit admin choice, especially format and dates on the irreversible
+ * tournament publish path. Defaults never satisfy validation on their own
+ * (pinned by test): review still requires every required field.
+ */
+export const KIND_DEFAULTS: Record<
+  CompetitionKind,
+  Partial<Record<WizardField, string | number>>
+> = {
+  flex: { entry_fee_cents: 0 },
+  team: { entry_fee_cents: 0 },
+  tournament: { entry_fee_cents: 0 },
+};
+
+/** Draft with the kind's safe defaults applied (explicit values win). */
+export function defaultDraftFor(
+  kind: CompetitionKind,
+  draft: Partial<Record<WizardField, string | number>> = {},
+): Partial<Record<WizardField, string | number>> {
+  return { ...KIND_DEFAULTS[kind], ...draft };
+}

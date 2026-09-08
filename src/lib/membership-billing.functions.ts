@@ -25,6 +25,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { assertHitpayReady, hitpayApiBase, resolveHitpayMode } from "@/lib/hitpay-mode";
+import { parseMajorUnitsToCents } from "@/lib/provider-amount-check";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -389,6 +390,63 @@ export const approveMembershipIntent = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export type MembershipReturnAmountVerdict =
+  | { state: "match"; amountCents: number; currency: string }
+  | { state: "absent"; detail: string }
+  | { state: "mismatch"; detail: string };
+
+/**
+ * Fail-closed amount check for the membership checkout RETURN path.
+ *
+ * The return endpoint already verifies (server-side, via HitPay GET) that the
+ * subscription is active AND bound to this intent's reference. This adds the
+ * missing money comparison: when the provider response carries a readable
+ * amount/currency AND the intent carries an expected amount, they must agree
+ * or the return refuses instead of activating the tier.
+ *
+ * Deliberately asymmetric, and why: a MISMATCH is positive evidence of wrong
+ * money, so it refuses. ABSENT (provider omits the field on this endpoint, or
+ * the intent is a zero-amount record) does NOT refuse — the status+reference
+ * verification above still stands, the raw provider figure is snapshotted into
+ * the RPC payload for audit, and the webhook branch (which owns amount
+ * reconciliation for renewals) remains the second check. Refusing on absent
+ * here would brick every checkout the day HitPay renames a JSON key; refusing
+ * on mismatch costs nothing when the money is right.
+ *
+ * Pure: same (billing, intent) → same verdict, no I/O.
+ */
+export function verifyMembershipReturnAmount(
+  billing: Record<string, unknown> | null | undefined,
+  intent: { amount_cents?: number | null; currency?: string | null },
+): MembershipReturnAmountVerdict {
+  const expectedCents = intent?.amount_cents ?? null;
+  const expectedCurrency = (intent?.currency ?? "").trim().toUpperCase();
+  if (!Number.isSafeInteger(expectedCents) || (expectedCents as number) <= 0 || !expectedCurrency) {
+    return { state: "absent", detail: "intent carries no comparable total" };
+  }
+  const b = (billing ?? {}) as Record<string, unknown>;
+  const rawAmount = b.total_charge ?? b.amount ?? b.charged_amount ?? null;
+  const rawCurrency = b.currency ?? b.plan_currency ?? null;
+  // Only strict money-literal strings ("12.00") are compared. A bare JSON
+  // number is ambiguous (major vs minor units) and the provider shape here is
+  // otherwise unverified — guessing the unit risks refusing a legitimate
+  // payment, so numbers fall through to absent, never to mismatch.
+  const reportedCents =
+    typeof rawAmount === "string" ? parseMajorUnitsToCents(rawAmount) : null;
+  const reportedCurrency =
+    typeof rawCurrency === "string" ? rawCurrency.trim().toUpperCase() : "";
+  if (reportedCents === null || !reportedCurrency) {
+    return { state: "absent", detail: "provider response carried no comparable amount" };
+  }
+  if (reportedCurrency !== expectedCurrency || reportedCents !== expectedCents) {
+    return {
+      state: "mismatch",
+      detail: `provider reported ${reportedCurrency} ${(reportedCents / 100).toFixed(2)} but the intent total is ${expectedCurrency} ${((expectedCents as number) / 100).toFixed(2)}`,
+    };
+  }
+  return { state: "match", amountCents: reportedCents, currency: expectedCurrency };
+}
+
 export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { intent_id: string; status?: string; reference?: string }) =>
@@ -428,6 +486,17 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
     if (billingStatus !== "active" && billingStatus !== "completed") {
       throw new Error("Membership checkout is still syncing");
     }
+    // Fail closed on positive evidence of wrong money: when the provider
+    // response carries a readable amount AND the intent carries an expected
+    // total, they must agree. Absent evidence does not refuse (see
+    // verifyMembershipReturnAmount) — the raw figure is snapshotted below.
+    const amountVerdict = verifyMembershipReturnAmount(billing, {
+      amount_cents: intent.amount_cents,
+      currency: intent.currency,
+    });
+    if (amountVerdict.state === "mismatch") {
+      throw new Error(`Membership checkout amount mismatch: ${amountVerdict.detail}`);
+    }
 
     const eventId = `hitpay:return:${intent.id}:${recurringId ?? "active"}`;
     const { error: rErr } = await supabaseAdmin.rpc("apply_membership_event", {
@@ -446,6 +515,11 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
         hitpay_status: billingStatus,
         total_charge: billing?.total_charge ?? null,
         payment_provider_charge_method: billing?.payment_provider_charge_method ?? null,
+        amount_check: amountVerdict.state,
+        amount_check_detail:
+          amountVerdict.state === "match"
+            ? `match ${amountVerdict.currency} ${(amountVerdict.amountCents / 100).toFixed(2)}`
+            : amountVerdict.detail,
       },
     });
     if (rErr) throw new Error(rErr.message);

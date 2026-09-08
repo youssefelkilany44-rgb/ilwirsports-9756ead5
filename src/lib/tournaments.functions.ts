@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertCanOrganize } from "@/lib/organizer-capability";
+import { knockoutWinner } from "@/lib/tournament-bracket";
 
 export const createTournament = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -439,10 +440,30 @@ export const updateMatchScore = createServerFn({ method: "POST" })
 
     // T003-013 / FR-003-012: Winner progression into next match for single_elim
     if (data.completed && tFormat === "single_elim") {
-      const winnerTeamId =
-        data.home_score > data.away_score ? currentMatch.home_team_id : currentMatch.away_team_id;
-      const winnerClub =
-        data.home_score > data.away_score ? currentMatch.home_club : currentMatch.away_club;
+      // Derive the winner through the deterministic pure guard, not an inline
+      // ternary. knockoutWinner fails closed (null) on a cross-match result,
+      // non-integer/negative scores, a draw, and empty slots — so completing a
+      // match whose teams were never filled cannot advance a null into the
+      // next round. A single-sided slot is a bye: the present team advances.
+      const homeId = currentMatch.home_team_id as string | null;
+      const awayId = currentMatch.away_team_id as string | null;
+      const winnerTeamId = knockoutWinner(
+        {
+          id: currentMatch.id,
+          round: (currentMatch.round as number) ?? 1,
+          position: (currentMatch.bracket_slot as number) ?? 0,
+          home_id: homeId,
+          away_id: awayId,
+          bye: (!!homeId && !awayId) || (!homeId && !!awayId),
+        },
+        { match_id: data.match_id, home_score: data.home_score, away_score: data.away_score },
+      );
+      if (!winnerTeamId) {
+        throw new Error(
+          "Cannot complete: no decisive winner (both teams must be set and scores must decide)",
+        );
+      }
+      const winnerClub = winnerTeamId === homeId ? currentMatch.home_club : currentMatch.away_club;
 
       if (currentMatch.next_match_id) {
         const { data: nextMatch, error: nextErr } = await supabase
@@ -661,6 +682,18 @@ export const resolveTournamentMatchDispute = createServerFn({ method: "POST" })
       .eq("id", data.match_id)
       .single();
     if (mErr || !currentMatch) throw new Error("Match not found");
+
+    // Same rule as updateMatchScore: a knockout match cannot end level, and a
+    // staff resolution must not be the path around it. Without this, resolving
+    // a dispute 2-2 on a single_elim match writes a draw the bracket cannot
+    // advance (knockoutWinner returns null) while stamping completed_at.
+    const disputeFormat = (currentMatch as any).tournaments?.format;
+    if (
+      disputeFormat === "single_elim" &&
+      data.home_score === data.away_score
+    ) {
+      throw new Error("Knockout matches cannot end in a tie");
+    }
 
     const before = {
       home_score: currentMatch.home_score,
