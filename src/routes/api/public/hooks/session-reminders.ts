@@ -663,7 +663,7 @@ export async function runEmailReminders(args: RunEmailRemindersArgs) {
       if (args.windowKey === "24h") {
         try {
           const { mintRsvpActionPair } = await import("@/lib/signed-action.server");
-          const pair = mintRsvpActionPair({ userId: uid, sessionId: args.sessionId, ttlSeconds: 30 * 3600 });
+          const pair = await mintRsvpActionPair({ userId: uid, sessionId: args.sessionId, ttlSeconds: 30 * 3600 });
           yesUrl = pair.yesUrl;
           releaseUrl = pair.releaseUrl;
         } catch {

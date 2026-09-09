@@ -1,3 +1,5 @@
+import "@tanstack/react-start/server-only";
+
 /**
  * Signed-action primitive (server only — never import from client bundles).
  *
@@ -35,8 +37,6 @@
  * it never falls back to an unauthenticated mutation.
  */
 
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-
 export const SIGNED_ACTION_VERSION = "sa1";
 export const SIGNED_ACTION_ALLOWED = ["rsvp_yes", "release_spot"] as const;
 export type SignedAllowedAction = (typeof SIGNED_ACTION_ALLOWED)[number];
@@ -70,14 +70,36 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NONCE_RE = /^[A-Za-z0-9_-]{8,128}$/;
 
-function b64urlEncode(input: string | Buffer): string {
-  const buf = typeof input === "string" ? Buffer.from(input, "utf8") : input;
-  return buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function b64urlEncode(input: string | Uint8Array): string {
+  const bytes = typeof input === "string" ? new TextEncoder().encode(input) : input;
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function b64urlDecode(input: string): Buffer {
+function b64urlDecode(input: string): Uint8Array {
   const padded = input.replace(/-/g, "+").replace(/_/g, "/");
-  return Buffer.from(padded, "base64");
+  const binary = atob(padded + "=".repeat((4 - (padded.length % 4)) % 4));
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+async function hmacKey(secret: string): Promise<CryptoKey> {
+  return globalThis.crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign", "verify"],
+  );
+}
+
+async function signPayload(payloadB64: string, secret: string): Promise<Uint8Array> {
+  const signature = await globalThis.crypto.subtle.sign(
+    "HMAC",
+    await hmacKey(secret),
+    new TextEncoder().encode(payloadB64),
+  );
+  return new Uint8Array(signature);
 }
 
 function getSecret(): string | null {
@@ -99,14 +121,14 @@ function isUuid(s: unknown): s is string {
  * Returns null when misconfigured — callers must fall back to the plain
  * deep link, never to an unsigned mutation URL.
  */
-export function mintSignedActionUrl(args: {
+export async function mintSignedActionUrl(args: {
   userId: string;
   sessionId: string;
   allowedAction: SignedAllowedAction;
   /** Seconds until expiry. Default 24h (covers the 24h reminder window). */
   ttlSeconds?: number;
   origin?: string;
-}): { token: string; url: string } | null {
+}): Promise<{ token: string; url: string } | null> {
   const secret = getSecret();
   if (!secret) return null;
   if (!isUuid(args.userId) || !isUuid(args.sessionId)) return null;
@@ -118,32 +140,36 @@ export function mintSignedActionUrl(args: {
     session_id: args.sessionId,
     allowed_action: args.allowedAction,
     expires_at: Date.now() + ttl * 1000,
-    nonce: randomUUID().replace(/-/g, ""),
+    // Web Crypto is available in Node and avoids pulling the Node-only named
+    // UUID export into the browser graph when this route is code-split.
+    nonce: globalThis.crypto.randomUUID().replace(/-/g, ""),
   };
   const payloadB64 = b64urlEncode(JSON.stringify(payload));
-  const sig = createHmac("sha256", secret).update(payloadB64).digest();
+  const sig = await signPayload(payloadB64, secret);
   const token = `${SIGNED_ACTION_VERSION}.${payloadB64}.${b64urlEncode(sig)}`;
   const origin = (args.origin || appOrigin()).replace(/\/+$/, "");
   return { token, url: `${origin}/api/public/signed-action?token=${encodeURIComponent(token)}` };
 }
 
 /** Convenience: YES + RELEASE SPOT pair for one (user, session). */
-export function mintRsvpActionPair(args: {
+export async function mintRsvpActionPair(args: {
   userId: string;
   sessionId: string;
   ttlSeconds?: number;
   origin?: string;
-}): { yesUrl: string | null; releaseUrl: string | null } {
-  const yes = mintSignedActionUrl({ ...args, allowedAction: "rsvp_yes" });
-  const release = mintSignedActionUrl({ ...args, allowedAction: "release_spot" });
+}): Promise<{ yesUrl: string | null; releaseUrl: string | null }> {
+  const [yes, release] = await Promise.all([
+    mintSignedActionUrl({ ...args, allowedAction: "rsvp_yes" }),
+    mintSignedActionUrl({ ...args, allowedAction: "release_spot" }),
+  ]);
   return { yesUrl: yes?.url ?? null, releaseUrl: release?.url ?? null };
 }
 
 /** Pure signature + shape + expiry check. No DB. */
-export function verifySignedActionSignature(
+export async function verifySignedActionSignature(
   token: unknown,
   nowMs = Date.now(),
-): { ok: true; payload: SignedActionPayload } | { ok: false; error: "INVALID" | "EXPIRED" | "CONFIG" } {
+): Promise<{ ok: true; payload: SignedActionPayload } | { ok: false; error: "INVALID" | "EXPIRED" | "CONFIG" }> {
   const secret = getSecret();
   if (!secret) return { ok: false, error: "CONFIG" };
   if (typeof token !== "string") return { ok: false, error: "INVALID" };
@@ -151,24 +177,28 @@ export function verifySignedActionSignature(
   if (parts.length !== 3 || parts[0] !== SIGNED_ACTION_VERSION) return { ok: false, error: "INVALID" };
   const [, payloadB64, sigB64] = parts;
   if (!payloadB64 || !sigB64) return { ok: false, error: "INVALID" };
-  let sigBytes: Buffer;
-  let payloadBytes: Buffer;
+  let sigBytes: Uint8Array;
+  let payloadBytes: Uint8Array;
   try {
     sigBytes = b64urlDecode(sigB64);
     payloadBytes = b64urlDecode(payloadB64);
   } catch {
     return { ok: false, error: "INVALID" };
   }
-  const expected = createHmac("sha256", secret).update(payloadB64).digest();
-  if (sigBytes.length !== expected.length) return { ok: false, error: "INVALID" };
   try {
-    if (!timingSafeEqual(sigBytes, expected)) return { ok: false, error: "INVALID" };
+    const valid = await globalThis.crypto.subtle.verify(
+      "HMAC",
+      await hmacKey(secret),
+      sigBytes as unknown as BufferSource,
+      new TextEncoder().encode(payloadB64),
+    );
+    if (!valid) return { ok: false, error: "INVALID" };
   } catch {
     return { ok: false, error: "INVALID" };
   }
   let p: Record<string, unknown>;
   try {
-    p = JSON.parse(payloadBytes.toString("utf8")) as Record<string, unknown>;
+    p = JSON.parse(new TextDecoder().decode(payloadBytes)) as Record<string, unknown>;
   } catch {
     return { ok: false, error: "INVALID" };
   }
@@ -236,7 +266,7 @@ export async function consumeSignedAction(
   deps: { admin: SignedActionDb; nowMs?: number },
 ): Promise<SignedConsumeResult> {
   const nowMs = deps.nowMs ?? Date.now();
-  const verified = verifySignedActionSignature(token, nowMs);
+  const verified = await verifySignedActionSignature(token, nowMs);
   if (!verified.ok) {
     return { ok: false, error: verified.error === "CONFIG" ? "CONFIG" : verified.error };
   }

@@ -80,11 +80,11 @@ NEXT: Astra review/integrate; Publish to clear deploy lag; re-run `node scripts/
 
 ## ASTRA / LUNA CONTINUATION CHECKPOINT - 2026-09-10
 
-- DID: completed OpenCode integration checkpoint `2728d7453`, including guest checkout order-resume protection and signed-action/session changes.
-- EVIDENCE: focused `93/93`; full unit `6535 passed / 172 skipped`; webhook file standalone `22/22`; typecheck passed with an 8 GB Node heap.
+- DID: completed OpenCode integration checkpoint `2728d7453`, docs checkpoint `137d36bed`, and the follow-up production-build fix. Signed-action HMAC now uses Web Crypto rather than a static Node crypto import reachable from the browser graph; the `sa1.payload.signature` contract and fail-closed secret behavior are preserved.
+- EVIDENCE: signed-action + guest-resume `17/17`; full focused gate `93/93`; full unit `6535 passed / 172 skipped`; webhook file standalone `22/22`; strict typecheck `0` errors; production `vite build` exit `0`.
 - SEPARATION: realtime hub `9a3741e89` remains separate from canonical QA artifact deletions; no QA deletion was staged here.
-- NOT DONE: no HitPay request, sandbox payment, webhook delivery, production migration, Lovable publish, or TestSprite run. T007/T017/T033 remain open.
-- NEXT: push the feature checkpoint and verify the remote SHA; owner runs the sandbox runbook on a deployed candidate.
+- NOT DONE: no HitPay request, sandbox payment, webhook delivery, production migration, Lovable publish, TestSprite run, or deployed browser proof. The full unit run retains the known live-membership network-control failure and one webhook timeout under suite load; the webhook file passes standalone `22/22`. T007/T017/T033 remain open.
+- NEXT: commit this build fix plus guide update, push only `codex/commerce-kernel-convergence`, verify `git ls-remote`, then stop for owner-gated sandbox/deployment proof.
 
 ## NOT DONE
 

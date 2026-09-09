@@ -82,7 +82,7 @@ export const Route = createFileRoute("/api/public/signed-action")({
         const { verifySignedActionSignature } = await import(
           "@/lib/signed-action.server"
         );
-        const pre = verifySignedActionSignature(token);
+        const pre = await verifySignedActionSignature(token);
         if (!pre.ok) {
           const status = pre.error === "EXPIRED" ? 410 : pre.error === "CONFIG" ? 503 : 400;
           return Response.json({ ok: false, error: pre.error }, { status });
@@ -104,7 +104,7 @@ export const Route = createFileRoute("/api/public/signed-action")({
         const { verifySignedActionSignature, consumeSignedAction } = await import(
           "@/lib/signed-action.server"
         );
-        const pre = verifySignedActionSignature(token);
+        const pre = await verifySignedActionSignature(token);
         if (!pre.ok) return errorFlagRedirect(pre.error);
         // session_id comes from a signature-verified payload, so it is
         // safe routing context (the mutation re-verifies everything).

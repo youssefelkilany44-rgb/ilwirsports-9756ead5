@@ -209,14 +209,14 @@ afterEach(() => {
 });
 
 describe("signed-action: mint + pure verify", () => {
-  it("round-trips a YES token with an /api/public/signed-action URL", () => {
-    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" });
+  it("round-trips a YES token with an /api/public/signed-action URL", async () => {
+    const minted = await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" });
     expect(minted).not.toBeNull();
     expect(minted!.url).toContain("/api/public/signed-action?token=");
     expect(minted!.url).not.toContain("secret");
     expect(minted!.token.split(".")).toHaveLength(3);
     expect(minted!.token.startsWith("sa1.")).toBe(true);
-    const v = verifySignedActionSignature(minted!.token);
+    const v = await verifySignedActionSignature(minted!.token);
     expect(v.ok).toBe(true);
     if (v.ok) {
       expect(v.payload.user_id).toBe(UID);
@@ -225,23 +225,23 @@ describe("signed-action: mint + pure verify", () => {
     }
   });
 
-  it("mints a YES + RELEASE SPOT pair", () => {
-    const pair = mintRsvpActionPair({ userId: UID, sessionId: SID });
+  it("mints a YES + RELEASE SPOT pair", async () => {
+    const pair = await mintRsvpActionPair({ userId: UID, sessionId: SID });
     expect(pair.yesUrl).toContain("/api/public/signed-action?token=");
     expect(pair.releaseUrl).toContain("/api/public/signed-action?token=");
     expect(pair.yesUrl).not.toBe(pair.releaseUrl);
   });
 
-  it("rejects tampered payloads, wrong secrets, bad shapes, expired tokens", () => {
-    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })!;
+  it("rejects tampered payloads, wrong secrets, bad shapes, expired tokens", async () => {
+    const minted = (await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" }))!;
     const [v, payloadB64, sig] = minted.token.split(".");
     const tampered = `${v}.${payloadB64.replace(/.$/, (c) => (c === "A" ? "B" : "A"))}.${sig}`;
-    expect(verifySignedActionSignature(tampered)).toEqual({ ok: false, error: "INVALID" });
-    expect(verifySignedActionSignature("garbage")).toEqual({ ok: false, error: "INVALID" });
-    expect(verifySignedActionSignature(`${v}.${payloadB64}.bogus`)).toEqual({ ok: false, error: "INVALID" });
+    expect(await verifySignedActionSignature(tampered)).toEqual({ ok: false, error: "INVALID" });
+    expect(await verifySignedActionSignature("garbage")).toEqual({ ok: false, error: "INVALID" });
+    expect(await verifySignedActionSignature(`${v}.${payloadB64}.bogus`)).toEqual({ ok: false, error: "INVALID" });
 
     process.env.SIGNED_ACTION_SECRET = "a-different-test-secret-0123456789abcdef-99";
-    expect(verifySignedActionSignature(minted.token)).toEqual({ ok: false, error: "INVALID" });
+    expect(await verifySignedActionSignature(minted.token)).toEqual({ ok: false, error: "INVALID" });
     process.env.SIGNED_ACTION_SECRET = TEST_SECRET;
 
     // Hand-forged disallowed action, correctly signed → still INVALID.
@@ -249,25 +249,25 @@ describe("signed-action: mint + pure verify", () => {
       JSON.stringify({ v: 1, user_id: UID, session_id: SID, allowed_action: "make_admin", expires_at: Date.now() + 3600_000, nonce: "forgednonce01" }),
     ).toString("base64url");
     const forgedSig = createHmac("sha256", TEST_SECRET).update(forgedPayload).digest("base64url");
-    expect(verifySignedActionSignature(`sa1.${forgedPayload}.${forgedSig}`)).toEqual({ ok: false, error: "INVALID" });
+    expect(await verifySignedActionSignature(`sa1.${forgedPayload}.${forgedSig}`)).toEqual({ ok: false, error: "INVALID" });
 
-    const old = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes", ttlSeconds: 300 })!;
-    expect(verifySignedActionSignature(old.token, Date.now() + 301_000)).toEqual({ ok: false, error: "EXPIRED" });
+    const old = (await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes", ttlSeconds: 300 }))!;
+    expect(await verifySignedActionSignature(old.token, Date.now() + 301_000)).toEqual({ ok: false, error: "EXPIRED" });
   });
 
-  it("fails closed without a secret (mint null, verify CONFIG)", () => {
+  it("fails closed without a secret (mint null, verify CONFIG)", async () => {
     delete process.env.SIGNED_ACTION_SECRET;
-    expect(mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })).toBeNull();
-    expect(mintRsvpActionPair({ userId: UID, sessionId: SID })).toEqual({ yesUrl: null, releaseUrl: null });
+    expect(await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })).toBeNull();
+    expect(await mintRsvpActionPair({ userId: UID, sessionId: SID })).toEqual({ yesUrl: null, releaseUrl: null });
     const minted = "sa1.e30.e30";
-    expect(verifySignedActionSignature(minted)).toEqual({ ok: false, error: "CONFIG" });
+    expect(await verifySignedActionSignature(minted)).toEqual({ ok: false, error: "CONFIG" });
   });
 });
 
 describe("signed-action: consume (one-time, idempotent, audited)", () => {
   it("confirms YES once, audits, then rejects the replay", async () => {
     const { admin, state } = makeFakeAdmin({ session: schedSession(), participant: joinedPending() });
-    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })!;
+    const minted = (await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" }))!;
     const first = await consumeSignedAction(minted.token, { admin });
     expect(first).toEqual({ ok: true, action: "rsvp_yes", userId: UID, sessionId: SID, deduped: false });
     expect(state.participants.get(`${SID}:${UID}`)?.rsvp_status).toBe("in");
@@ -284,7 +284,7 @@ describe("signed-action: consume (one-time, idempotent, audited)", () => {
       session: schedSession(),
       participant: { ...joinedPending(), rsvp_status: "in" },
     });
-    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })!;
+    const minted = (await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" }))!;
     const res = await consumeSignedAction(minted.token, { admin });
     expect(res).toEqual({ ok: true, action: "rsvp_yes", userId: UID, sessionId: SID, deduped: true });
     expect(state.changeLog).toHaveLength(0);
@@ -296,7 +296,7 @@ describe("signed-action: consume (one-time, idempotent, audited)", () => {
       participant: { ...joinedPending(), rsvp_status: "in" },
       waitlist: [{ session_id: SID, user_id: WID, status: "waitlist", joined_at: new Date().toISOString() }],
     });
-    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "release_spot" })!;
+    const minted = (await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "release_spot" }))!;
     const res = await consumeSignedAction(minted.token, { admin });
     expect(res).toEqual({ ok: true, action: "release_spot", userId: UID, sessionId: SID, deduped: false });
     expect(state.participants.get(`${SID}:${UID}`)).toMatchObject({ status: "left", rsvp_status: "out" });
@@ -312,7 +312,7 @@ describe("signed-action: consume (one-time, idempotent, audited)", () => {
       waitlist: [{ session_id: SID, user_id: WID, status: "waitlist", joined_at: new Date().toISOString() }],
       missingRpcs: ["promote_next_waitlist_player"],
     });
-    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "release_spot" })!;
+    const minted = (await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "release_spot" }))!;
     const res = await consumeSignedAction(minted.token, { admin });
     expect(res.ok).toBe(true);
     expect(rpcCalls).toEqual([]);
@@ -322,7 +322,7 @@ describe("signed-action: consume (one-time, idempotent, audited)", () => {
 
   it("rejects expired tokens without touching the DB", async () => {
     const { admin, state } = makeFakeAdmin({ session: schedSession(), participant: joinedPending() });
-    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes", ttlSeconds: 300 })!;
+    const minted = (await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes", ttlSeconds: 300 }))!;
     const res = await consumeSignedAction(minted.token, { admin, nowMs: Date.now() + 301_000 });
     expect(res).toEqual({ ok: false, error: "EXPIRED" });
     expect(state.consumptions.size).toBe(0);
@@ -330,27 +330,27 @@ describe("signed-action: consume (one-time, idempotent, audited)", () => {
   });
 
   it("re-checks live authorization/state: stranger, moderated, left, closed", async () => {
-    const yes = () => mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })!.token;
+    const yes = async () => (await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" }))!.token;
     const stranger = makeFakeAdmin({ session: schedSession(), participant: null });
-    expect(await consumeSignedAction(yes(), { admin: stranger.admin })).toEqual({ ok: false, error: "NOT_PARTICIPANT" });
+    expect(await consumeSignedAction(await yes(), { admin: stranger.admin })).toEqual({ ok: false, error: "NOT_PARTICIPANT" });
 
     const moderated = makeFakeAdmin({
       session: schedSession(),
       participant: { ...joinedPending(), moderation_status: "muted" },
     });
-    expect(await consumeSignedAction(yes(), { admin: moderated.admin })).toEqual({ ok: false, error: "MODERATED" });
+    expect(await consumeSignedAction(await yes(), { admin: moderated.admin })).toEqual({ ok: false, error: "MODERATED" });
 
     const left = makeFakeAdmin({
       session: schedSession(),
       participant: { ...joinedPending(), status: "left", rsvp_status: "out" },
     });
-    expect(await consumeSignedAction(yes(), { admin: left.admin })).toEqual({ ok: false, error: "NOT_JOINED" });
+    expect(await consumeSignedAction(await yes(), { admin: left.admin })).toEqual({ ok: false, error: "NOT_JOINED" });
 
     const closed = makeFakeAdmin({
       session: { ...schedSession(), status: "cancelled" },
       participant: joinedPending(),
     });
-    expect(await consumeSignedAction(yes(), { admin: closed.admin })).toEqual({ ok: false, error: "SESSION_CLOSED" });
+    expect(await consumeSignedAction(await yes(), { admin: closed.admin })).toEqual({ ok: false, error: "SESSION_CLOSED" });
   });
 
   it("fails CLOSED when the consumptions table is absent (never mutates without replay protection)", async () => {
@@ -359,7 +359,7 @@ describe("signed-action: consume (one-time, idempotent, audited)", () => {
       participant: joinedPending(),
       missingTables: ["signed_action_consumptions"],
     });
-    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })!;
+    const minted = (await mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" }))!;
     const res = await consumeSignedAction(minted.token, { admin });
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error).toBe("CONFIG");

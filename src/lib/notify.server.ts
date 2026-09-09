@@ -133,7 +133,7 @@ async function pushEnqueuedToDevices(args: {
     if (isUrgentAttendance && sessionId) {
       try {
         const { mintRsvpActionPair } = await import("@/lib/signed-action.server");
-        const pair = mintRsvpActionPair({
+        const pair = await mintRsvpActionPair({
           userId: args.userId,
           sessionId,
           // Cover the window the ask belongs to (24h ask needs a day+).
