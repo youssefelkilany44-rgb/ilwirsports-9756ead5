@@ -12,7 +12,7 @@ import {
   deleteDiscountCode,
 } from "@/lib/store-offers.functions";
 import { formatMoney } from "@/lib/store-offers";
-import { Field } from "./field";
+import { Field } from "./-field";
 
 export function PromoCodesSection() {
   const listFn = useServerFn(listDiscountCodes);

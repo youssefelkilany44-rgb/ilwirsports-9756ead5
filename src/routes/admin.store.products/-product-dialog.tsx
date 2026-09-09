@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -50,7 +50,7 @@ import {
 } from "lucide-react";
 import { SeoPreviewPanel } from "./-seo-preview-panel";
 import type { SingleImportPreview } from "./-import-sources-panel";
-import { inputCls } from "./constants";
+import { inputCls } from "./-constants";
 
 export function ProductDialog({
   editing,
@@ -1726,9 +1726,4 @@ export function ProductDialog({
       )}
     </div>
   );
-<<<<<<< HEAD
 }
-=======
-}
-
->>>>>>> efd778c48 (fix(routes): hide store helpers from discovery)

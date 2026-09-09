@@ -9,7 +9,7 @@ import {
   upsertVolumeTier,
   deleteVolumeTier,
 } from "@/lib/store-offers.functions";
-import { Field } from "./field";
+import { Field } from "./-field";
 
 export function TiersSection({ tiers, onChanged }: { tiers: any[]; onChanged: () => void }) {
   const save = useServerFn(upsertVolumeTier);

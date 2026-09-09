@@ -9,7 +9,7 @@ import {
   upsertPromoBanner,
   deletePromoBanner,
 } from "@/lib/store-offers.functions";
-import { Field } from "./field";
+import { Field } from "./-field";
 
 export function BannerSection({ banners, onChanged }: { banners: any[]; onChanged: () => void }) {
   const save = useServerFn(upsertPromoBanner);

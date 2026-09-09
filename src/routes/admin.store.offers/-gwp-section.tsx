@@ -12,7 +12,7 @@ import {
   listGiftProductVariants,
 } from "@/lib/store-offers.functions";
 import { formatMoney } from "@/lib/store-offers";
-import { Field } from "./field";
+import { Field } from "./-field";
 
 export function GwpSection({
   offers,

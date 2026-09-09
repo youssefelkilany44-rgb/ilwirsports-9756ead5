@@ -23,7 +23,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
-import { inputCls } from "./constants";
+import { inputCls } from "./-constants";
 
 export type SingleImportPreview = {
   source_url: string;
