@@ -1723,6 +1723,32 @@ export type Database = {
           },
         ]
       }
+      commerce_welcome_claims: {
+        Row: {
+          claimed_at: string
+          order_id: string
+          user_id: string
+        }
+        Insert: {
+          claimed_at?: string
+          order_id: string
+          user_id: string
+        }
+        Update: {
+          claimed_at?: string
+          order_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commerce_welcome_claims_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       country_sports: {
         Row: {
           country: string
@@ -4779,6 +4805,7 @@ export type Database = {
           barakah_contribution_cents: number
           bundle_discount_cents: number
           carrier: string | null
+          commerce_quote: Json | null
           commission_cents: number | null
           commission_rate_bps_snapshot: number | null
           created_at: string
@@ -4830,6 +4857,7 @@ export type Database = {
           barakah_contribution_cents?: number
           bundle_discount_cents?: number
           carrier?: string | null
+          commerce_quote?: Json | null
           commission_cents?: number | null
           commission_rate_bps_snapshot?: number | null
           created_at?: string
@@ -4881,6 +4909,7 @@ export type Database = {
           barakah_contribution_cents?: number
           bundle_discount_cents?: number
           carrier?: string | null
+          commerce_quote?: Json | null
           commission_cents?: number | null
           commission_rate_bps_snapshot?: number | null
           created_at?: string
@@ -11687,81 +11716,6 @@ export type Database = {
       }
     }
     Views: {
-      store_public_products: {
-        Row: {
-          catalog_visible: boolean | null
-          club_id: string | null
-          collection_id: string | null
-          compare_at_price_cents: number | null
-          created_at: string | null
-          currency: string | null
-          description: string | null
-          drop_at: string | null
-          early_access_until: string | null
-          faq: Json | null
-          id: string | null
-          is_active: boolean | null
-          metadata: Json | null
-          pillars: Json | null
-          preorder: boolean | null
-          price_cents: number | null
-          primary_media: string | null
-          product_kind: string | null
-          publish_at: string | null
-          slug: string | null
-          sort: number | null
-          spin_frames: Json | null
-          status: Database["public"]["Enums"]["store_entity_status"] | null
-          thumb_url: string | null
-          title: string | null
-          unlock_level: number | null
-          updated_at: string | null
-          upsell_product_id: string | null
-          video_aspect: number | null
-          video_height: number | null
-          video_poster_url: string | null
-          video_url: string | null
-          video_width: number | null
-        }
-        Relationships: []
-      }
-      store_public_product_images: {
-        Row: {
-          alt: string | null
-          id: string | null
-          position: number | null
-          product_id: string | null
-          url: string | null
-        }
-        Relationships: []
-      }
-      store_public_product_variants: {
-        Row: {
-          color: string | null
-          id: string | null
-          package_id: string | null
-          price_cents: number | null
-          product_id: string | null
-          size: string | null
-          sku: string | null
-          sort: number | null
-          stock: number | null
-        }
-        Relationships: []
-      }
-      store_public_product_packages: {
-        Row: {
-          campaign_eligible: boolean | null
-          code: string | null
-          id: string | null
-          included_items: Json | null
-          price_cents: number | null
-          product_id: string | null
-          sort: number | null
-          title: string | null
-        }
-        Relationships: []
-      }
       community_builder_stats: {
         Row: {
           builder_level: number | null
@@ -12258,6 +12212,10 @@ export type Database = {
           top_code: string
           triggered: boolean
         }[]
+      }
+      finalize_commerce_quote: {
+        Args: { _order_id: string; _quote: Json }
+        Returns: Json
       }
       flex_apply_confirmed_result: {
         Args: { _result_id: string }
