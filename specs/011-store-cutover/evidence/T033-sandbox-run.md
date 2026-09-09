@@ -1,5 +1,16 @@
 # T033 — runbook executed against sandbox: what ran, what was wrong
 
+## 2026-09-10 preparation checkpoint
+
+The guest checkout now retains the created order, guest token, immutable quote,
+and submitted contact/cart inputs when payment startup fails or the HitPay embed
+closes. A retry reuses that order; it does not create a second order or silently
+reprice changed form state. Focused regression coverage is in
+`src/test/guest-checkout-payment-resume.test.tsx`.
+
+This is preparation evidence only. No HitPay request, sandbox credential check,
+webhook delivery, or paid-order proof was performed in this environment.
+
 Date: 2026-09-05. Lane A3. Runbook: `specs/011-store-cutover/runbook.md`.
 
 ## Executed (this round, evidence attached)

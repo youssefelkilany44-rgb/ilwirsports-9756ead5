@@ -6,8 +6,8 @@
  * - Free / Plus users: shows the regular price with a small teaser
  *   "ILWIR Pro price RM X · upgrade" → /membership.
  *
- * The server-side `orders_recompute_totals` trigger is the source of truth;
- * this component just mirrors that math for display.
+ * The server-side `calculateCommerceQuote()` engine is the source of truth;
+ * this component just mirrors its member math for display.
  */
 import { Link } from "@tanstack/react-router";
 import { Crown } from "lucide-react";

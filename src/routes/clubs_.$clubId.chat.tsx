@@ -1,4 +1,4 @@
-﻿import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ShieldAlert, MessageCircle, AlertCircle, RefreshCw } from "lucide-react";
@@ -21,8 +21,9 @@ import {
 } from "@/components/clubs/chat/ChatModerationModal";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/clubs/$clubId/chat")({
+export const Route = createFileRoute("/clubs_/$clubId/chat")({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
+  head: () => ({ meta: [{ title: "Club Chat — ILWIR" }] }),
   component: ClubChatPage,
 });
 
@@ -49,7 +50,7 @@ function ClubChatSkeleton() {
 }
 
 function ClubChatPage() {
-  const { clubId } = useParams({ from: "/clubs/$clubId/chat" });
+  const { clubId } = Route.useParams();
   const { t } = useI18n();
   const qc = useQueryClient();
   const messagesEndRef = useRef<HTMLDivElement | null>(null);

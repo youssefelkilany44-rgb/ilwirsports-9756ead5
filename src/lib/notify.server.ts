@@ -90,6 +90,7 @@ export async function enqueueNotification(args: EnqueueArgs): Promise<EnqueueRes
       link: args.link ?? null,
       notificationId: row.notification_id,
       category: args.category,
+      metadata: args.metadata,
     });
     return { sent: true, notificationId: row.notification_id };
   }
@@ -109,11 +110,41 @@ async function pushEnqueuedToDevices(args: {
   link: string | null;
   notificationId: string;
   category: NotificationCategory;
+  metadata?: Record<string, unknown>;
 }): Promise<void> {
   try {
     // Skip the token query entirely when FCM isn't configured on this server.
     const status = fcmConfigStatus();
     if (!status.serviceAccount || !status.projectId) return;
+
+    // Lane C: urgent attendance checks carry one-tap YES / RELEASE SPOT
+    // actions (server-minted signed URLs). Gated on the caller EXPLICITLY
+    // flagging rsvp_ask / reconfirm_ask in metadata — never inferred from
+    // copy, never attached to other categories. Best-effort: mint failure
+    // falls back to the plain push below.
+    const md = args.metadata ?? {};
+    const sessionId = typeof md.session_id === "string" ? md.session_id : null;
+    const rsvpAsk = md.rsvp_ask === true;
+    const reconfirmAsk = md.reconfirm_ask === true;
+    const isUrgentAttendance =
+      args.category === "session_reminder" && !!sessionId && (rsvpAsk || reconfirmAsk);
+    let yesUrl: string | null = null;
+    let releaseUrl: string | null = null;
+    if (isUrgentAttendance && sessionId) {
+      try {
+        const { mintRsvpActionPair } = await import("@/lib/signed-action.server");
+        const pair = mintRsvpActionPair({
+          userId: args.userId,
+          sessionId,
+          // Cover the window the ask belongs to (24h ask needs a day+).
+          ttlSeconds: rsvpAsk ? 30 * 3600 : 4 * 3600,
+        });
+        yesUrl = pair.yesUrl;
+        releaseUrl = pair.releaseUrl;
+      } catch {
+        /* fall through to plain push */
+      }
+    }
 
     const { data, error } = await supabaseAdmin
       .from("fcm_tokens")
@@ -136,6 +167,12 @@ async function pushEnqueuedToDevices(args: {
             url: args.link ?? null,
             notificationId: args.notificationId,
             category: args.category,
+            sessionId: isUrgentAttendance ? sessionId : null,
+            urgent: isUrgentAttendance && !!(yesUrl || releaseUrl),
+            rsvpAsk: isUrgentAttendance && rsvpAsk,
+            reconfirmAsk: isUrgentAttendance && reconfirmAsk,
+            yesUrl,
+            releaseUrl,
           }).catch(() => ({ ok: false, status: 0, invalidToken: false }) as const),
         ),
       );

@@ -194,6 +194,18 @@ export type FcmSendInput = {
   category?: string | null;
   /** Time-to-live in seconds (defaults to 86400 = 24h). Ensures delivery when device wakes up. */
   ttlSeconds?: number;
+  /**
+   * Lane C urgent-attendance extension. ONLY set for server-flagged urgent
+   * attendance checks (session_reminder RSVP asks). The SW shows YES /
+   * RELEASE SPOT actions solely from these fields — never globally.
+   * All values land in FCM `data` (strings only) for the SW to consume.
+   */
+  sessionId?: string | null;
+  urgent?: boolean;
+  rsvpAsk?: boolean;
+  reconfirmAsk?: boolean;
+  yesUrl?: string | null;
+  releaseUrl?: string | null;
 };
 
 export type FcmSendResult = {
@@ -211,6 +223,14 @@ export function buildFcmPayload(input: FcmSendInput): { message: Record<string, 
   if (input.notificationId) data.notificationId = input.notificationId;
   if (input.iconUrl) data.icon = input.iconUrl;
   if (input.category) data.category = input.category;
+  // Urgent-attendance one-tap actions (Lane C). Present ONLY when the
+  // caller flagged this push urgent — the SW gates actions on these keys.
+  if (input.sessionId) data.sessionId = input.sessionId;
+  if (input.urgent) data.urgent = "1";
+  if (input.rsvpAsk) data.rsvpAsk = "1";
+  if (input.reconfirmAsk) data.reconfirmAsk = "1";
+  if (input.yesUrl) data.yesUrl = input.yesUrl;
+  if (input.releaseUrl) data.releaseUrl = input.releaseUrl;
 
   const target: Record<string, string> = input.topic
     ? { topic: input.topic }

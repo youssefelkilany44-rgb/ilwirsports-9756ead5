@@ -654,6 +654,22 @@ export async function runEmailReminders(args: RunEmailRemindersArgs) {
         continue;
       }
       base.recipient_email = email.toLowerCase();
+      // Lane C: the 24h window IS the flagged RSVP ask — attach one-tap
+      // YES / RELEASE SPOT links (server-minted signed URLs). Other windows
+      // keep the plain session link. Best-effort: mint failure sends the
+      // plain email rather than dropping the reminder.
+      let yesUrl: string | null = null;
+      let releaseUrl: string | null = null;
+      if (args.windowKey === "24h") {
+        try {
+          const { mintRsvpActionPair } = await import("@/lib/signed-action.server");
+          const pair = mintRsvpActionPair({ userId: uid, sessionId: args.sessionId, ttlSeconds: 30 * 3600 });
+          yesUrl = pair.yesUrl;
+          releaseUrl = pair.releaseUrl;
+        } catch {
+          /* plain email fallback */
+        }
+      }
       const res = await sendTransactionalEmailServer({
         templateName: args.templateName,
         recipientEmail: email,
@@ -662,6 +678,8 @@ export async function runEmailReminders(args: RunEmailRemindersArgs) {
           whenLine,
           startTime,
           sessionUrl: `https://ilwirsports.app${args.link}`,
+          yesUrl,
+          releaseUrl,
         },
         idempotencyKey,
       });

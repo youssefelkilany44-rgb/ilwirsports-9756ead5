@@ -4,6 +4,30 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { fetchProfilesByIds } from "@/lib/profile-cache.server";
 
 /**
+ * CANONICAL participant-membership predicates (conv-B).
+ *
+ * participant_status enum = joined | waitlist | left | kicked | attended
+ * (there is no 'confirmed'/'cancelled' participant status — those belong to
+ * other tables). `left`/`kicked` rows are HISTORY, never membership:
+ * after leave→reload the client must see "not a member" so rejoin works.
+ *
+ * Client mirror: sessions.$sessionId.tsx keeps a local copy (this module is
+ * server-only and must never enter the client bundle).
+ */
+export const ACTIVE_PARTICIPANT_STATUSES = ["joined", "attended", "waitlist"] as const;
+export type ActiveParticipantStatus = (typeof ACTIVE_PARTICIPANT_STATUSES)[number];
+
+/** Holds a seat or a live waitlist intent — i.e. counts as a member. */
+export function isActiveParticipantStatus(status: unknown): status is ActiveParticipantStatus {
+  return status === "joined" || status === "attended" || status === "waitlist";
+}
+
+/** Occupies a roster seat (capacity counts, attendance lists). Waitlist is intent, not a seat. */
+export function isOccupiedSeatStatus(status: unknown): status is "joined" | "attended" {
+  return status === "joined" || status === "attended";
+}
+
+/**
  * Load a session row through the service-role client for HOST AUTHORIZATION.
  * Never depend on RLS row visibility for authz — a transient auth.uid() gap
  * would masquerade as "Session not found". Import inside the handler so the
@@ -294,12 +318,15 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
       };
     }
 
-    // Waitlisted / cancelled / no-show participants must never receive an
-    // unlocked QR payload — only confirmed joiners (or already-attended) do.
+    // Waitlisted / departed participants must never receive an unlocked QR
+    // payload — only confirmed joiners (or already-attended) do. Departed
+    // rows (left/kicked/…) report "not_joined" so the client hides the pass
+    // instead of showing a misleading "waitlist" state (conv-B coherence:
+    // join/pending/waitlist/promote/joined/attended/left/rejoin/kicked).
     if (part.status !== "joined" && part.status !== "attended") {
       return {
         unlocked: false,
-        reason: "waitlist" as const,
+        reason: part.status === "waitlist" ? ("waitlist" as const) : ("not_joined" as const),
         participant_id: part.id,
         payload: null as string | null,
         attended: false,
@@ -656,9 +683,7 @@ export const listAttendance = createServerFn({ method: "POST" })
         (a: any, b: any) =>
           new Date(b.attended_at ?? 0).getTime() - new Date(a.attended_at ?? 0).getTime(),
       );
-    const rosterCount = hydrated.filter(
-      (p: any) => p.status === "joined" || p.status === "attended",
-    ).length;
+    const rosterCount = hydrated.filter((p: any) => isOccupiedSeatStatus(p.status)).length;
     return {
       attended,
       attended_count: attended.length,

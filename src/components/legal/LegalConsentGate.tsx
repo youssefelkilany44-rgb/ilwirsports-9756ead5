@@ -9,7 +9,7 @@
  */
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { FileText, ShieldCheck, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
@@ -58,13 +58,28 @@ export function LegalConsentGate() {
   const [submitting, setSubmitting] = useState(false);
   const { locale } = useI18n();
 
+  // Route exemption (conv-B): a fresh user has terms_version_accepted=null,
+  // so without this the modal hijacks onboarding/login before they can finish
+  // either flow. Consent is collected post-onboarding when they land in-app.
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isAuthFlowPath =
+    pathname === "/login" ||
+    pathname === "/onboarding" ||
+    pathname.startsWith("/onboarding/");
+
   // Clear pending consent state whenever the user signs out.
   useEffect(() => {
     if (!userId) setPending(null);
   }, [userId]);
 
+  // Entering an exempt route clears a stale prompt; leaving one re-arms the
+  // check via the effect below (isAuthFlowPath in deps).
   useEffect(() => {
-    if (!userId) return;
+    if (isAuthFlowPath) setPending(null);
+  }, [isAuthFlowPath]);
+
+  useEffect(() => {
+    if (!userId || isAuthFlowPath) return;
     let cancelled = false;
     (async () => {
       const { data, error } = await supabase
@@ -102,10 +117,10 @@ export function LegalConsentGate() {
         setPending(null);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, [userId]);
+     return () => {
+       cancelled = true;
+     };
+  }, [userId, isAuthFlowPath]);
 
   async function accept() {
     if (!userId || !pending) return;
@@ -151,7 +166,8 @@ export function LegalConsentGate() {
 
   return (
     <AnimatePresence>
-      {pending && (
+      {/* Exempt routes never render the modal, even with stale pending state. */}
+      {!isAuthFlowPath && pending && (
         <motion.div
           key="legal-gate"
           initial={{ opacity: 0 }}

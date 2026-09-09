@@ -1,7 +1,8 @@
 /**
  * Regression guard for the cart "−MYR member discount shown but Total unchanged"
  * bug. The cart must subtract the SAME member-savings number it displays, and
- * that number must mirror the `orders_recompute_totals` trigger:
+ * that number must mirror the commerce quote engine (`calculateCommerceQuote`,
+ * constitution Principle II):
  *   member_pct applies to the fixed subtotal (subtotal − bundle − signup − volume),
  *   never to shipping, never additive (elite 10%, pro 5%, plus/free 0).
  */

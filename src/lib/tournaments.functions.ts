@@ -344,6 +344,16 @@ export const generateBracket = createServerFn({ method: "POST" })
         for (let i = 0; i < count; i++) {
           const home = round === 1 ? slots[i * 2] : null;
           const away = round === 1 ? slots[i * 2 + 1] : null;
+          // No phantom rows: an all-null first-round pairing (5- and 6-team
+          // draws pad two trailing nulls into one pair) is unplayable AND
+          // uncompletable — knockoutWinner refuses empty slots — so it would
+          // sit pending forever and the tournament could never reach
+          // completed/champion. Nulls pad at the end, so skipped pairs only
+          // ever trail: earlier indices and next_match_id wiring are
+          // unaffected, and later (all-null skeleton) rounds still insert.
+          // Single-sided pairs stay: the present side advances through the
+          // existing bye path in updateMatchScore.
+          if (round === 1 && !home && !away) continue;
           const { data: m, error } = await supabase
             .from("tournament_matches")
             .insert({

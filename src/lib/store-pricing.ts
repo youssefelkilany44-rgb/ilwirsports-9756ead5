@@ -1,11 +1,13 @@
 /**
- * Store pricing helpers — single source of truth for the *display* of member
- * prices. The authoritative discount is applied SERVER-SIDE by the
- * `orders_recompute_totals` trigger; this module only mirrors that math so
- * UI teasers and cart strips match what the user will actually pay.
- *
- * Keep in sync with the trigger:
- *   elite → 10%, pro → 5%, plus/free → 0
+ * Store pricing helpers — display mirrors of the commerce quote, never the
+ * authority. The authoritative discount is computed SERVER-SIDE by
+ * `calculateCommerceQuote()` (`src/lib/commerce-quote.ts`), resolved with
+ * server inputs by `resolveCommerceQuote()` and snapshotted immutably by the
+ * `finalize_commerce_quote` RPC; `orders_recompute_totals()` remains
+ * legacy/preview compatibility only and must not reprice a snapshotted order
+ * (constitution Principle II). Every helper below that derives a saving uses
+ * the server-exact rule `round(fixed × pct)`, never
+ * `fixed − round(fixed × (1 − pct))`.
  */
 import { type MembershipTier, MEMBERSHIP_PRICING, TIER_LABEL } from "@/lib/membership-perks";
 import { ALLOWED_STORE_CURRENCIES } from "@/lib/store-product-schema";
@@ -26,7 +28,11 @@ export function teaserTierFor(tier: MembershipTier): MembershipTier {
 export function applyMemberPrice(priceCents: number, tier: MembershipTier): number {
   const pct = memberDiscountPct(tier);
   if (pct <= 0) return priceCents;
-  return Math.round(priceCents * (1 - pct / 100));
+  // Server-exact (constitution Principle II): the quote engine computes the
+  // discount as round(fixed × pct) and subtracts it. Rounding the discounted
+  // price directly — round(fixed × (1 − pct)) — disagrees by one cent on
+  // half-cent edges (e.g. 105¢ elite: 95 vs the server's 94).
+  return priceCents - Math.round((priceCents * pct) / 100);
 }
 
 export function formatPriceCents(cents: number, currency = "MYR"): string {
@@ -40,9 +46,10 @@ export function eliteGetsFreeShipping(tier: MembershipTier): boolean {
 }
 
 /**
- * Member (Pro/Elite) savings for a cart, mirroring the `orders_recompute_totals`
- * trigger EXACTLY: member_pct applies to the *fixed subtotal*
- * (subtotal − bundle − signup − volume), never to shipping and never additive.
+ * Member (Pro/Elite) savings for the preview cart, mirroring the commerce
+ * quote engine (`calculateCommerceQuote`) EXACTLY: member_pct applies to the
+ * *fixed subtotal* (subtotal − bundle − signup − volume), never to shipping
+ * and never additive.
  *
  * Returns the fixed subtotal and the cents saved so the cart can show the saving
  * AND subtract the SAME number from the grand total — they can never diverge.
@@ -64,12 +71,14 @@ export function memberSavingsForCart(
 }
 
 /**
- * Single source of truth for the *displayed* order total across the cart AND
- * checkout summary — mirrors `orders_recompute_totals()` (migration
- * 20260818160000_amount_freeship_promo.sql) EXACTLY so the number the user sees
- * before paying equals what the server charges. Cart and checkout MUST both call
- * this; never re-derive the total inline (that is how they drifted — cart showed
- * the member discount, checkout showed only a reward code → different totals).
+ * Legacy/preview mirror of the old `orders_recompute_totals()` trigger
+ * (migration 20260818160000_amount_freeship_promo.sql), kept for the admin
+ * preview carts that cannot carry a persisted quote. It MUST NOT reprice a
+ * snapshotted order: live cart, checkout, payment, receipt and refund all
+ * consume `calculateCommerceQuote()` via `CommerceQuoteSummary`, never this.
+ * Cart and checkout preview paths may call this; never derive a total inline
+ * (that is how they drifted — cart showed the member discount, checkout showed
+ * only a reward code → different totals).
  *
  * Trigger order of operations, reproduced:
  *   1. member_pct: elite 10, pro 5, else 0.

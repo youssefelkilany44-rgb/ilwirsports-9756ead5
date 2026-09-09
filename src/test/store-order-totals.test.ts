@@ -1,8 +1,10 @@
 /**
- * Pins computeStoreOrderTotals to orders_recompute_totals()
- * (migration 20260818160000_amount_freeship_promo.sql). The cart and checkout
- * summaries both consume this helper, so these cases are the regression guard
- * for the "cart shows RM160.10 but checkout shows RM168" divergence.
+ * Pins computeStoreOrderTotals to the legacy preview contract (originally the
+ * orders_recompute_totals() trigger, migration
+ * 20260818160000_amount_freeship_promo.sql). Only the admin preview carts
+ * consume this helper now; live cart, checkout, payment, receipt and refund
+ * consume `calculateCommerceQuote()` (constitution Principle II), so these
+ * cases are the regression guard for the preview path only.
  */
 import { describe, it, expect } from "vitest";
 import { computeStoreOrderTotals } from "@/lib/store-pricing";

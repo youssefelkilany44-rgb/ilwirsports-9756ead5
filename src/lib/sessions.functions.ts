@@ -558,6 +558,29 @@ export const joinSession = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+
+    // Kicked means kicked (Astra blocker 3): a host-moderated removal must
+    // not be reversible by re-calling join_session. The DB RPC gets the same
+    // guard via 20260909_join_session_no_kicked_reactivation_NOT_APPLIED.sql
+    // (owner-applied); the wrapper also refuses here so the deployed build is
+    // safe before that migration lands.
+    {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: myExisting, error: myExistingError } = await supabaseAdmin
+        .from("session_participants")
+        .select("status")
+        .eq("session_id", data.id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!myExistingError && myExisting?.status === "kicked") {
+        return {
+          status: null,
+          error: "KICKED",
+          message: "You were removed from this session.",
+        };
+      }
+    }
+
     let { data: status, error } = await supabase.rpc("join_session", {
       _session_id: data.id,
     });

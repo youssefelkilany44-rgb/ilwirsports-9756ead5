@@ -748,7 +748,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   return (
     <div
       data-testid="pdp-success"
-      className="relative min-h-screen bg-onyx pb-[calc(var(--action-bar-offset)+5.5rem)] text-pearl md:pb-32"
+      className="relative min-h-screen bg-onyx pb-[calc(var(--action-bar-offset)+9rem)] text-pearl md:pb-32"
     >
       {/* gold ambient — static, no animation */}
       <div
@@ -768,7 +768,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               navigate({ to: source === "preview" ? "/admin/store/preview" : "/store" }),
             )
           }
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-pearl ring-1 ring-white/10 backdrop-blur transition hover:bg-black/60 hover:ring-gold/40"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-pearl ring-1 ring-white/10 backdrop-blur transition hover:bg-black/60 hover:ring-gold/40"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -950,7 +950,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             <button
               type="button"
               onClick={() => void handleShare()}
-              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-mist transition hover:border-gold/50 hover:text-pearl"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-mist transition hover:border-gold/50 hover:text-pearl"
             >
               <Share2 className="h-4 w-4" aria-hidden="true" />
               {t("store.share.button")}
@@ -1167,7 +1167,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                         disabled={out}
                         aria-pressed={isActive}
                         onClick={() => setVariantId(v.id)}
-                        className={`rounded-full border px-4 py-1.5 text-xs font-medium transition ${
+                        className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border px-4 py-1.5 text-xs font-medium transition ${
                           isActive
                             ? "border-amber-400 bg-amber-400/15 text-pearl"
                             : "border-border text-mist hover:border-amber-400/40"
@@ -1295,7 +1295,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       aria-label={t("store.cart.decreaseQuantity", { item: product.title })}
                       onClick={() => setQty((q) => Math.max(1, q - 1))}
                       disabled={qty <= 1}
-                      className="grid h-9 w-9 place-items-center text-mist transition hover:text-gold disabled:opacity-40"
+                      className="grid h-11 w-11 place-items-center text-mist transition hover:text-gold disabled:opacity-40"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
@@ -1305,7 +1305,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       aria-label={t("store.cart.increaseQuantity", { item: product.title })}
                       onClick={() => setQty((q) => Math.min(20, q + 1))}
                       disabled={qty >= 20}
-                      className="grid h-9 w-9 place-items-center text-mist transition hover:text-gold disabled:opacity-40"
+                      className="grid h-11 w-11 place-items-center text-mist transition hover:text-gold disabled:opacity-40"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -1737,10 +1737,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           which let the z-50 tab bar paint over the buy button and steal taps
           in the overlap band (a tap on "Pre-order" landed on the Clubs tab). */}
       <div
-        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border border-border bg-onyx/95 px-4 pt-2 pb-3 shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
+        className={`fixed inset-x-0 z-30 mx-auto max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl rounded-t-2xl border border-border bg-onyx/95 px-3 min-[360px]:px-4 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-10px_30px_-12px_rgba(0,0,0,0.6)] backdrop-blur-md ${
           inlineCtaOut ? "" : "lg:hidden"
         }`}
-        style={{ bottom: "var(--action-bar-offset)" }}
+        style={{ bottom: "calc(var(--action-bar-offset) + var(--kb-inset, 0px))" }}
       >
         {priceReady && <MobileTrustRail />}
         {!added && (
@@ -1748,15 +1748,19 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             {t(psych.lineKey)}
           </p>
         )}
-        <div className="mt-1.5 flex items-center gap-2">
+        {/* P2-320: wrap so the primary action always gets a full-width line
+            on narrow phones (stepper + cart share line 1, CTA takes line 2).
+            sm+ keeps the original single-row layout; desktop uses the
+            separate inline CTA above and is untouched. */}
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
           {isPurchasable && (
-            <div className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-border px-0.5">
+            <div className="inline-flex order-1 shrink-0 items-center gap-0.5 rounded-full border border-border px-0.5">
               <button
                 type="button"
                 aria-label={t("store.cart.decreaseQuantity", { item: product.title })}
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
                 disabled={qty <= 1}
-                className="grid h-10 w-9 place-items-center text-mist disabled:opacity-40"
+                className="grid h-11 w-9 place-items-center rounded-full text-mist transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-40"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
@@ -1766,7 +1770,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 aria-label={t("store.cart.increaseQuantity", { item: product.title })}
                 onClick={() => setQty((q) => Math.min(20, q + 1))}
                 disabled={qty >= 20}
-                className="grid h-10 w-9 place-items-center text-mist disabled:opacity-40"
+                className="grid h-11 w-9 place-items-center rounded-full text-mist transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -1787,12 +1791,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       ? t("store.pdp.buyNow")
                       : t("store.pdp.addToCart")
             }
-            className={`shimmer-bar inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 ${
+            className={`shimmer-bar inline-flex order-3 min-h-[44px] min-w-0 flex-1 basis-full items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200 focus-visible:ring-offset-2 focus-visible:ring-offset-onyx disabled:opacity-50 sm:order-2 sm:basis-0 ${
               added ? "ilwir-buy-pop" : ""
             }`}
           >
-            {added ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-            <span className="truncate">
+            {added ? <Check className="h-4 w-4 shrink-0" /> : <ShoppingBag className="h-4 w-4 shrink-0" />}
+            <span className="min-w-0 truncate">
               {!priceReady
                 ? t("store.pdp.setPriceBeforeCheckout")
                 : added
@@ -1807,7 +1811,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 exact, speakable "Buy now"/"Add to cart" — not a compound
                 string a screen reader or QA probe has to parse. */}
             {priceReady && !added && (
-              <span className="font-mono text-[13px] font-bold tabular-nums opacity-80">
+              <span className="shrink-0 font-mono text-[13px] font-bold tabular-nums opacity-80">
                 · {product.currency?.toUpperCase()} {(price / 100).toFixed(2)}
               </span>
             )}
@@ -1815,7 +1819,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           {added && (
             <button
               onClick={() => navigate({ to: cartHref as any })}
-              className="shrink-0 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-xs font-semibold text-amber-200"
+              className="order-2 ms-auto inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-xs font-semibold text-amber-200 sm:order-3 sm:ms-0"
             >
               {t("store.pdp.viewCart")}
             </button>
@@ -1824,7 +1828,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             <button
               onClick={() => navigate({ to: cartHref as any })}
               aria-label={t("store.pdp.viewCart")}
-              className="shrink-0 rounded-full border border-border px-3 py-3 text-mist hover:text-pearl"
+              className="order-2 ms-auto grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border text-mist transition hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 sm:order-3 sm:ms-0"
             >
               <ArrowRight className="h-4 w-4" />
             </button>
@@ -1834,7 +1838,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           <button
             onClick={(e) => addSelected(e.currentTarget, { express: true })}
             disabled={addFlow.isPending}
-            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
+            className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-6 py-2 text-xs font-medium text-amber-200 hover:bg-amber-400/10"
           >
             <Lock className="h-3.5 w-3.5" /> {t("store.pdp.buyNowExpress")}
           </button>
@@ -1860,7 +1864,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   {t("store.pdp.completeYourKit")}
                 </h3>
               </div>
-              <button onClick={() => setUpsell(null)} className="text-mist">
+              <button
+                onClick={() => setUpsell(null)}
+                aria-label={t("store.pdp.noThanks")}
+                className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full text-mist transition hover:text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -1890,13 +1898,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   setUpsell(null);
                   navigate({ to: "/product/$slug" as any, params: { slug } as any });
                 }}
-                className="flex-1 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-semibold text-onyx hover:bg-amber-300"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-amber-400 px-4 py-2.5 text-sm font-semibold text-onyx hover:bg-amber-300"
               >
                 {t("store.pdp.viewIt")}
               </button>
               <button
                 onClick={() => setUpsell(null)}
-                className="rounded-full border border-border px-4 py-2.5 text-sm text-pearl hover:bg-amber-400/10"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-border px-4 py-2.5 text-sm text-pearl hover:bg-amber-400/10"
               >
                 {t("store.pdp.noThanks")}
               </button>
@@ -1973,12 +1981,12 @@ function RatingSummary({
     </>
   );
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-mist">
+    <div className="mt-2 flex min-h-[44px] flex-wrap items-center gap-2 text-xs text-mist">
       {canLink ? (
         <Link
           to={"/product/$slug/reviews" as any}
           params={{ slug: productSlug! } as any}
-          className="flex flex-wrap items-center gap-2"
+          className="flex min-h-[44px] flex-wrap items-center gap-2"
         >
           {inner}
         </Link>
@@ -2029,7 +2037,7 @@ function ReviewComposer({
     return (
       <button
         onClick={() => setOpen(true)}
-        className="mt-6 inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-5 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-amber-400/10"
+        className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/5 px-5 py-2.5 text-sm font-semibold text-amber-200 transition hover:bg-amber-400/10"
       >
          <Star className="h-4 w-4" /> {t("store.product.rateKit")}
       </button>
@@ -2049,7 +2057,7 @@ function ReviewComposer({
             type="button"
              aria-label={t("store.product.starAria", { count: n })}
             onClick={() => setRating(n)}
-            className="transition"
+            className="grid h-11 w-11 place-items-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
           >
             <Star
               className={`h-6 w-6 ${
@@ -2074,13 +2082,13 @@ function ReviewComposer({
         <button
           onClick={() => submit.mutate()}
           disabled={rating === 0 || submit.isPending}
-          className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-5 py-2 text-sm font-semibold text-onyx transition hover:bg-amber-300 disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-amber-400 px-5 py-2 text-sm font-semibold text-onyx transition hover:bg-amber-300 disabled:opacity-50"
         >
            {submit.isPending ? t("store.product.posting") : t("store.product.postReview")}
         </button>
         <button
           onClick={() => setOpen(false)}
-          className="rounded-full border border-border px-4 py-2 text-sm text-mist hover:text-pearl"
+          className="inline-flex min-h-[44px] items-center rounded-full border border-border px-4 py-2 text-sm text-mist hover:text-pearl"
         >
            {t("store.product.cancel")}
         </button>

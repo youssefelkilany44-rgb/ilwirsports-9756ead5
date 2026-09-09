@@ -234,7 +234,7 @@ export function SizeGuideTrigger({
       type="button"
       onClick={onClick}
       aria-label={t("store.sizeGuide.trigger")}
-      className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-card/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-mist transition hover:border-gold/50 hover:text-gold focus:outline-none focus:ring-1 focus:ring-gold"
+      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-border/60 bg-card/40 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-mist transition hover:border-gold/50 hover:text-gold focus:outline-none focus:ring-1 focus:ring-gold"
     >
       <Ruler className="h-3 w-3 text-gold/80" />
       <span>{t("store.sizeGuide.trigger")}</span>

@@ -199,6 +199,13 @@ function SessionInfoPage() {
 
   async function handleJoin() {
     if (busy) return;
+    // Astra blocker 3: kicked is a moderation removal, not a state the player
+    // can leave. The DB RPC also refuses (pending NOT_APPLIED migration); the
+    // client stops the call with a truthful message either way.
+    if (myStatus === "kicked") {
+      toast.error("You were removed from this session.");
+      return;
+    }
     setBusy(true);
     try {
       const { error } = await supabase.rpc("join_session", { _session_id: sessionId });

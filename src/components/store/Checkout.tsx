@@ -369,10 +369,9 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
     }
   };
 
-  // Single source of truth — mirrors the orders_recompute_totals trigger so the
-  // checkout summary shows the SAME number the cart shows and the server charges.
-  // Previously this applied only the reward code and ignored the member tier, so
-  // a Pro member saw RM168 here but RM160.10 in the cart. See computeStoreOrderTotals.
+  // Preview-only mirror of the legacy trigger order of operations (see
+  // computeStoreOrderTotals). Live checkout shows the SAME number the server
+  // charges via the persisted CommerceQuoteSummary above — never this.
   // Shipping is country-aware: resolve the selected country to a region and pull
   // its public rate (falls back to the cart's MY rate when rates are absent).
   const shippingRegion = resolveShippingRegion(form.shipping_country);
@@ -1338,6 +1337,7 @@ function SandboxPaymentStep({
       {terminal && (
         <HitPayTerminal
           total={terminal.total}
+          currency={cart.currency}
           method={payMethod}
           state={terminalState}
           onApprove={() => pay.mutate("success")}
@@ -1354,6 +1354,7 @@ function SandboxPaymentStep({
 
 function HitPayTerminal({
   total,
+  currency,
   method,
   state,
   onApprove,
@@ -1361,6 +1362,7 @@ function HitPayTerminal({
   onClose,
 }: {
   total: number;
+  currency: string;
   method: string;
   state: "idle" | "processing" | "success" | "failed";
   onApprove: () => void;
@@ -1395,7 +1397,7 @@ function HitPayTerminal({
             {t("checkout.amountDue")}
           </p>
           <p className="mt-1 font-display text-4xl font-black text-emerald-50">
-            MYR {(total / 100).toFixed(2)}
+            {fmt(total, currency)}
           </p>
         </div>
 

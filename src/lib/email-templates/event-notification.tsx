@@ -26,14 +26,22 @@ export interface EventNotificationProps {
   title?: string;
   body?: string;
   url?: string | null;
+  /** Lane C one-tap RSVP links (server-minted signed URLs). Rendered as
+   *  YES / RELEASE SPOT buttons ONLY when present — otherwise the single
+   *  Open ILWIR button below is unchanged. */
+  yesUrl?: string | null;
+  releaseUrl?: string | null;
 }
 
 const EventNotification: React.FC<EventNotificationProps> = ({
   title = "Update from ILWIR",
   body = "You have a new update.",
   url,
+  yesUrl,
+  releaseUrl,
 }) => {
   const ctaHref = url ? (url.startsWith("http") ? url : deepLink(url)) : deepLink("/notifications");
+  const showRsvpActions = !!(yesUrl || releaseUrl);
   return (
     <Html lang="en" dir="ltr">
       <Head />
@@ -45,11 +53,31 @@ const EventNotification: React.FC<EventNotificationProps> = ({
             <Text style={s.eyebrow}>Notification</Text>
             <Heading style={s.h1}>{title}</Heading>
             {body && <Text style={s.emphasis}>{body}</Text>}
-            <Section style={{ textAlign: "center", margin: "26px 0 6px" }}>
-              <Link href={ctaHref} style={s.buttonPrimary}>
-                Open ILWIR
-              </Link>
-            </Section>
+            {showRsvpActions ? (
+              <Section style={{ textAlign: "center", margin: "26px 0 6px" }}>
+                {yesUrl && (
+                  <Link href={yesUrl} style={{ ...s.buttonPrimary, marginRight: "8px" }}>
+                    YES, I&apos;M IN
+                  </Link>
+                )}
+                {releaseUrl && (
+                  <Link href={releaseUrl} style={s.buttonSecondary}>
+                    RELEASE SPOT
+                  </Link>
+                )}
+                <Section style={{ marginTop: "14px" }}>
+                  <Link href={ctaHref} style={{ color: "rgba(212,175,55,0.7)", fontSize: "12px" }}>
+                    View session details
+                  </Link>
+                </Section>
+              </Section>
+            ) : (
+              <Section style={{ textAlign: "center", margin: "26px 0 6px" }}>
+                <Link href={ctaHref} style={s.buttonPrimary}>
+                  Open ILWIR
+                </Link>
+              </Section>
+            )}
           </Section>
           <Text style={s.motto}>{BRAND.motto}</Text>
           <Text style={s.footer}>

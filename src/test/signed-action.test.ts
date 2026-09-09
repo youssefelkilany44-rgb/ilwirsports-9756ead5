@@ -1,0 +1,407 @@
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { createHmac } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+/**
+ * Lane C (+ integration hardening): reusable signed-action primitive
+ * (server-minted expiring one-time token). No DB, no deploy: the admin
+ * client is an in-memory fake injected through `SignedActionDb` + an atomic
+ * `promote_next_waitlist_player` RPC seam. The waitlist-promotion
+ * notification is mocked — the unit under test is verify → claim → mutate →
+ * audit. The public route pins: GET renders a confirm page and never
+ * consumes; only POST consumes.
+ */
+vi.mock("@/lib/notify.server", () => ({
+  enqueueNotification: vi.fn(async () => ({ sent: true, notificationId: "mock-n1" })),
+}));
+
+const TEST_SECRET = "lane-c-test-secret-0123456789abcdef-0123456789";
+const UID = "11111111-1111-4111-8111-111111111111";
+const SID = "22222222-2222-4222-8222-222222222222";
+const WID = "33333333-3333-4333-8333-333333333333";
+
+import {
+  mintSignedActionUrl,
+  mintRsvpActionPair,
+  verifySignedActionSignature,
+  consumeSignedAction,
+} from "@/lib/signed-action.server";
+
+/* ------------------------------ fake admin ------------------------------ */
+
+type Row = Record<string, unknown>;
+
+function makeFakeAdmin(seed: {
+  session?: Row;
+  participant?: Row | null;
+  waitlist?: Row[];
+  missingTables?: string[];
+  missingRpcs?: string[];
+}) {
+  const rpcCalls: string[] = [];
+  const missingRpcs = new Set(seed.missingRpcs ?? []);
+  const state = {
+    sessions: new Map<string, Row>(seed.session ? [[seed.session.id as string, { ...seed.session }]] : []),
+    participants: new Map<string, Row>(),
+    changeLog: [] as Row[],
+    consumptions: new Set<string>(),
+    missingTables: new Set(seed.missingTables ?? []),
+  };
+  if (seed.participant !== null && seed.participant !== undefined) {
+    state.participants.set(
+      `${seed.participant.session_id}:${seed.participant.user_id}`,
+      { ...seed.participant },
+    );
+  }
+  for (const w of seed.waitlist ?? []) {
+    state.participants.set(`${w.session_id}:${w.user_id}`, { ...w });
+  }
+  const missingErr = (t: string) => ({
+    message: `Could not find the table 'public.${t}' in the schema cache`,
+  });
+
+  const from = (table: string) => {
+    interface FakeChain {
+      filters: Array<{ col: string; val: unknown }>;
+      row?: Row;
+      patch?: Row;
+      cols?: string;
+      select(cols: string): FakeChain;
+      insert(row: Row): Promise<{ data: unknown; error: { message: string } | null }>;
+      update(patch: Row): FakeChain;
+      eq(col: string, val: unknown): FakeChain;
+      in(): FakeChain;
+      order(): FakeChain;
+      limit(): FakeChain;
+      maybeSingle(): Promise<{ data: unknown; error: { message: string } | null }>;
+      then(resolve: (v: unknown) => void): void;
+    }
+    const chain: FakeChain = {
+      filters: [],
+      select(cols: string) {
+        this.cols = cols;
+        return this;
+      },
+      insert(row: Row) {
+        if (state.missingTables.has(table)) {
+          return Promise.resolve({ data: null, error: missingErr(table) });
+        }
+        if (table === "signed_action_consumptions") {
+          if (state.consumptions.has(row.nonce as string)) {
+            return Promise.resolve({ data: null, error: { message: 'duplicate key value violates unique constraint "signed_action_consumptions_pkey" (23505)' } });
+          }
+          state.consumptions.add(row.nonce as string);
+          return Promise.resolve({ data: [row], error: null });
+        }
+        if (table === "session_change_log") {
+          state.changeLog.push({ ...row });
+          return Promise.resolve({ data: [row], error: null });
+        }
+        return Promise.resolve({ data: null, error: { message: `unexpected insert into ${table}` } });
+      },
+      update(patch: Row) {
+        this.patch = patch;
+        return this;
+      },
+      eq(col: string, val: unknown) {
+        this.filters.push({ col, val });
+        return this;
+      },
+      in() {
+        return this;
+      },
+      order() {
+        return this;
+      },
+      limit() {
+        return this;
+      },
+      async maybeSingle() {
+        if (state.missingTables.has(table)) {
+          return { data: null, error: missingErr(table) };
+        }
+        const by = (c: string) => this.filters.find((f) => f.col === c)?.val;
+        if (table === "sessions") {
+          return { data: state.sessions.get(by("id") as string) ?? null, error: null };
+        }
+        if (table === "session_participants") {
+          if (by("status") === "waitlist") {
+            const w = [...state.participants.values()].find(
+              (r) => r.session_id === by("session_id") && r.status === "waitlist",
+            );
+            return { data: w ? { user_id: w.user_id } : null, error: null };
+          }
+          const key = `${by("session_id")}:${by("user_id")}`;
+          return { data: state.participants.get(key) ?? null, error: null };
+        }
+        return { data: null, error: { message: `unexpected select from ${table}` } };
+      },
+      // Awaited update chains resolve here.
+      then(resolve: (v: unknown) => void) {
+        if (state.missingTables.has(table)) {
+          resolve({ data: null, error: missingErr(table) });
+          return;
+        }
+        if (table === "session_participants" && this.patch) {
+          const by = (c: string) => this.filters.find((f) => f.col === c)?.val;
+          const key = `${by("session_id")}:${by("user_id")}`;
+          const row = state.participants.get(key);
+          if (!row) {
+            resolve({ data: null, error: { message: "row not found" } });
+            return;
+          }
+          // Conditional promote update carries an extra status=waitlist guard.
+          if (by("status") && row.status !== by("status")) {
+            resolve({ data: [], error: null });
+            return;
+          }
+          Object.assign(row, this.patch);
+          resolve({ data: [row], error: null });
+          return;
+        }
+        resolve({ data: null, error: { message: `unexpected update on ${table}` } });
+      },
+    };
+    return chain;
+  };
+
+  // Atomic waitlist-promotion RPC seam: mirrors
+  // promote_next_waitlist_player(p_session_id) — recounts joined under a
+  // lock, promotes the earliest waitlister only when a seat is free.
+  const rpc = async (fn: string, args: { p_session_id: string }) => {
+    if (fn !== "promote_next_waitlist_player" || missingRpcs.has(fn)) {
+      return { data: null, error: { message: `function ${fn} does not exist`, code: "42883" } };
+    }
+    rpcCalls.push(args.p_session_id);
+    const joined = [...state.participants.values()].filter(
+      (r) => r.session_id === args.p_session_id && r.status === "joined",
+    ).length;
+    const cap = Number(state.sessions.get(args.p_session_id)?.capacity ?? 0);
+    if (joined >= cap) return { data: null, error: null };
+    const next = [...state.participants.values()]
+      .filter((r) => r.session_id === args.p_session_id && r.status === "waitlist")
+      .sort((a, b) => String(a.joined_at ?? "").localeCompare(String(b.joined_at ?? "")))[0];
+    if (!next) return { data: null, error: null };
+    next.status = "joined";
+    return { data: next.user_id, error: null };
+  };
+
+  return { admin: { from, rpc } as never, state, rpcCalls };
+}
+
+const schedSession = () => ({ id: SID, status: "scheduled", capacity: 10, title: "Friday Game" });
+const joinedPending = () => ({
+  session_id: SID,
+  user_id: UID,
+  status: "joined",
+  moderation_status: "active",
+  rsvp_status: "pending",
+});
+
+beforeEach(() => {
+  process.env.SIGNED_ACTION_SECRET = TEST_SECRET;
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  delete process.env.SIGNED_ACTION_SECRET;
+});
+
+describe("signed-action: mint + pure verify", () => {
+  it("round-trips a YES token with an /api/public/signed-action URL", () => {
+    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" });
+    expect(minted).not.toBeNull();
+    expect(minted!.url).toContain("/api/public/signed-action?token=");
+    expect(minted!.url).not.toContain("secret");
+    expect(minted!.token.split(".")).toHaveLength(3);
+    expect(minted!.token.startsWith("sa1.")).toBe(true);
+    const v = verifySignedActionSignature(minted!.token);
+    expect(v.ok).toBe(true);
+    if (v.ok) {
+      expect(v.payload.user_id).toBe(UID);
+      expect(v.payload.session_id).toBe(SID);
+      expect(v.payload.allowed_action).toBe("rsvp_yes");
+    }
+  });
+
+  it("mints a YES + RELEASE SPOT pair", () => {
+    const pair = mintRsvpActionPair({ userId: UID, sessionId: SID });
+    expect(pair.yesUrl).toContain("/api/public/signed-action?token=");
+    expect(pair.releaseUrl).toContain("/api/public/signed-action?token=");
+    expect(pair.yesUrl).not.toBe(pair.releaseUrl);
+  });
+
+  it("rejects tampered payloads, wrong secrets, bad shapes, expired tokens", () => {
+    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })!;
+    const [v, payloadB64, sig] = minted.token.split(".");
+    const tampered = `${v}.${payloadB64.replace(/.$/, (c) => (c === "A" ? "B" : "A"))}.${sig}`;
+    expect(verifySignedActionSignature(tampered)).toEqual({ ok: false, error: "INVALID" });
+    expect(verifySignedActionSignature("garbage")).toEqual({ ok: false, error: "INVALID" });
+    expect(verifySignedActionSignature(`${v}.${payloadB64}.bogus`)).toEqual({ ok: false, error: "INVALID" });
+
+    process.env.SIGNED_ACTION_SECRET = "a-different-test-secret-0123456789abcdef-99";
+    expect(verifySignedActionSignature(minted.token)).toEqual({ ok: false, error: "INVALID" });
+    process.env.SIGNED_ACTION_SECRET = TEST_SECRET;
+
+    // Hand-forged disallowed action, correctly signed → still INVALID.
+    const forgedPayload = Buffer.from(
+      JSON.stringify({ v: 1, user_id: UID, session_id: SID, allowed_action: "make_admin", expires_at: Date.now() + 3600_000, nonce: "forgednonce01" }),
+    ).toString("base64url");
+    const forgedSig = createHmac("sha256", TEST_SECRET).update(forgedPayload).digest("base64url");
+    expect(verifySignedActionSignature(`sa1.${forgedPayload}.${forgedSig}`)).toEqual({ ok: false, error: "INVALID" });
+
+    const old = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes", ttlSeconds: 300 })!;
+    expect(verifySignedActionSignature(old.token, Date.now() + 301_000)).toEqual({ ok: false, error: "EXPIRED" });
+  });
+
+  it("fails closed without a secret (mint null, verify CONFIG)", () => {
+    delete process.env.SIGNED_ACTION_SECRET;
+    expect(mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })).toBeNull();
+    expect(mintRsvpActionPair({ userId: UID, sessionId: SID })).toEqual({ yesUrl: null, releaseUrl: null });
+    const minted = "sa1.e30.e30";
+    expect(verifySignedActionSignature(minted)).toEqual({ ok: false, error: "CONFIG" });
+  });
+});
+
+describe("signed-action: consume (one-time, idempotent, audited)", () => {
+  it("confirms YES once, audits, then rejects the replay", async () => {
+    const { admin, state } = makeFakeAdmin({ session: schedSession(), participant: joinedPending() });
+    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })!;
+    const first = await consumeSignedAction(minted.token, { admin });
+    expect(first).toEqual({ ok: true, action: "rsvp_yes", userId: UID, sessionId: SID, deduped: false });
+    expect(state.participants.get(`${SID}:${UID}`)?.rsvp_status).toBe("in");
+    expect(state.changeLog).toHaveLength(1);
+    expect(state.changeLog[0]).toMatchObject({ field: "rsvp", new_value: "in", actor_id: UID });
+
+    const replay = await consumeSignedAction(minted.token, { admin });
+    expect(replay).toEqual({ ok: false, error: "REPLAY" });
+    expect(state.changeLog).toHaveLength(1); // no duplicate audit
+  });
+
+  it("is idempotent when already confirmed via another path (no audit dup)", async () => {
+    const { admin, state } = makeFakeAdmin({
+      session: schedSession(),
+      participant: { ...joinedPending(), rsvp_status: "in" },
+    });
+    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })!;
+    const res = await consumeSignedAction(minted.token, { admin });
+    expect(res).toEqual({ ok: true, action: "rsvp_yes", userId: UID, sessionId: SID, deduped: true });
+    expect(state.changeLog).toHaveLength(0);
+  });
+
+  it("releases the spot and promotes via the atomic RPC (never hand-rolled)", async () => {
+    const { admin, state, rpcCalls } = makeFakeAdmin({
+      session: schedSession(),
+      participant: { ...joinedPending(), rsvp_status: "in" },
+      waitlist: [{ session_id: SID, user_id: WID, status: "waitlist", joined_at: new Date().toISOString() }],
+    });
+    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "release_spot" })!;
+    const res = await consumeSignedAction(minted.token, { admin });
+    expect(res).toEqual({ ok: true, action: "release_spot", userId: UID, sessionId: SID, deduped: false });
+    expect(state.participants.get(`${SID}:${UID}`)).toMatchObject({ status: "left", rsvp_status: "out" });
+    expect(rpcCalls).toEqual([SID]); // the atomic RPC, not a select+update race
+    expect(state.participants.get(`${SID}:${WID}`)?.status).toBe("joined");
+    expect(state.changeLog.some((r) => r.new_value === "out")).toBe(true);
+  });
+
+  it("still releases when the promotion RPC is absent (leave lands, no promotion)", async () => {
+    const { admin, state, rpcCalls } = makeFakeAdmin({
+      session: schedSession(),
+      participant: { ...joinedPending(), rsvp_status: "in" },
+      waitlist: [{ session_id: SID, user_id: WID, status: "waitlist", joined_at: new Date().toISOString() }],
+      missingRpcs: ["promote_next_waitlist_player"],
+    });
+    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "release_spot" })!;
+    const res = await consumeSignedAction(minted.token, { admin });
+    expect(res.ok).toBe(true);
+    expect(rpcCalls).toEqual([]);
+    expect(state.participants.get(`${SID}:${UID}`)).toMatchObject({ status: "left", rsvp_status: "out" });
+    expect(state.participants.get(`${SID}:${WID}`)?.status).toBe("waitlist");
+  });
+
+  it("rejects expired tokens without touching the DB", async () => {
+    const { admin, state } = makeFakeAdmin({ session: schedSession(), participant: joinedPending() });
+    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes", ttlSeconds: 300 })!;
+    const res = await consumeSignedAction(minted.token, { admin, nowMs: Date.now() + 301_000 });
+    expect(res).toEqual({ ok: false, error: "EXPIRED" });
+    expect(state.consumptions.size).toBe(0);
+    expect(state.participants.get(`${SID}:${UID}`)?.rsvp_status).toBe("pending");
+  });
+
+  it("re-checks live authorization/state: stranger, moderated, left, closed", async () => {
+    const yes = () => mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })!.token;
+    const stranger = makeFakeAdmin({ session: schedSession(), participant: null });
+    expect(await consumeSignedAction(yes(), { admin: stranger.admin })).toEqual({ ok: false, error: "NOT_PARTICIPANT" });
+
+    const moderated = makeFakeAdmin({
+      session: schedSession(),
+      participant: { ...joinedPending(), moderation_status: "muted" },
+    });
+    expect(await consumeSignedAction(yes(), { admin: moderated.admin })).toEqual({ ok: false, error: "MODERATED" });
+
+    const left = makeFakeAdmin({
+      session: schedSession(),
+      participant: { ...joinedPending(), status: "left", rsvp_status: "out" },
+    });
+    expect(await consumeSignedAction(yes(), { admin: left.admin })).toEqual({ ok: false, error: "NOT_JOINED" });
+
+    const closed = makeFakeAdmin({
+      session: { ...schedSession(), status: "cancelled" },
+      participant: joinedPending(),
+    });
+    expect(await consumeSignedAction(yes(), { admin: closed.admin })).toEqual({ ok: false, error: "SESSION_CLOSED" });
+  });
+
+  it("fails CLOSED when the consumptions table is absent (never mutates without replay protection)", async () => {
+    const { admin, state } = makeFakeAdmin({
+      session: schedSession(),
+      participant: joinedPending(),
+      missingTables: ["signed_action_consumptions"],
+    });
+    const minted = mintSignedActionUrl({ userId: UID, sessionId: SID, allowedAction: "rsvp_yes" })!;
+    const res = await consumeSignedAction(minted.token, { admin });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error).toBe("CONFIG");
+    expect(state.participants.get(`${SID}:${UID}`)?.rsvp_status).toBe("pending");
+  });
+});
+
+describe("signed-action: public endpoint contract (confirm page, POST-only consume)", () => {
+  const ROUTE = "src/routes/api.public.signed-action.ts";
+  const src = () => readFileSync(resolve(process.cwd(), ROUTE), "utf8");
+
+  it("GET renders a confirm page and never consumes (mail scanners cannot mutate)", () => {
+    expect(existsSync(resolve(process.cwd(), ROUTE))).toBe(true);
+    const s = src();
+    expect(s).toContain('createFileRoute("/api/public/signed-action")');
+    expect(s).toContain("GET:");
+    expect(s).toContain("POST:");
+    expect(s).toContain("consumeSignedAction");
+    expect(s).toContain("Response.redirect");
+    // No login gate: the token is the credential. No service-role leak:
+    // the URL carries only `token`.
+    expect(s).not.toContain("requireAuth");
+    expect(s).not.toContain("SERVICE_ROLE");
+    expect(s).toContain("searchParams.get(\"token\")");
+    // The Astra HOLD fix: GET must never call consumeSignedAction — only the
+    // human confirm POST may. The nonce survives GET untouched.
+    const getBlock = s.slice(s.indexOf("GET:"), s.indexOf("POST:"));
+    expect(getBlock).not.toContain("consumeSignedAction");
+    expect(getBlock).toContain("confirmPage");
+    expect(s).toContain('method="POST"');
+  });
+
+  it("is registered in routeTree (otherwise the one-tap links 404)", () => {
+    const tree = readFileSync(resolve(process.cwd(), "src/routeTree.gen.ts"), "utf8");
+    expect(tree).toContain("id: '/api/public/signed-action'");
+    expect(tree).toContain("ApiPublicSignedActionRoute: ApiPublicSignedActionRoute,");
+  });
+
+  it("creates NO quick-rsvp-style unauthenticated mutation besides this one", () => {
+    // The only public mutating surface for RSVP state is the signed token
+    // endpoint; setRsvp itself stays behind requireSupabaseAuth.
+    const rsvp = readFileSync(resolve(process.cwd(), "src/lib/rsvp.functions.ts"), "utf8");
+    expect(rsvp).toContain("requireSupabaseAuth");
+  });
+});

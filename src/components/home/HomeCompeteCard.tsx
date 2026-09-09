@@ -78,7 +78,10 @@ export function HomeCompeteCard() {
           </span>
         </div>
 
-        <div className="mt-4 flex items-center gap-2 border-t border-emerald-core/15 pt-3">
+        {/* P2-320: contained horizontal scroll (repo .no-scrollbar convention)
+            instead of a 12.8px bleed. flex-1 keeps the 3-up desktop layout;
+            min-w + truncate keep 320px tiles legible inside the scroll. */}
+        <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto border-t border-emerald-core/15 pb-1 pt-3">
           {[
             // Gateway icons resolve through sportIcon() (FR-062). Tournaments
             // keeps a trophy literal — sport-icons.ts has no tournament key.
@@ -88,12 +91,12 @@ export function HomeCompeteCard() {
           ].map(({ key, icon }) => (
             <div
               key={key}
-              className="flex flex-1 items-center gap-1.5 rounded-xl border border-emerald-core/20 bg-emerald-core/5 px-2.5 py-1.5"
+              className="flex min-w-[120px] flex-1 items-center gap-1.5 rounded-xl border border-emerald-core/20 bg-emerald-core/5 px-2.5 py-1.5"
             >
-              <span className="text-[13px]" aria-hidden>
+              <span className="shrink-0 text-[13px]" aria-hidden>
                 {icon}
               </span>
-              <span className="text-[10px] font-semibold text-pearl/70">{t(key)}</span>
+              <span className="min-w-0 truncate text-[10px] font-semibold text-pearl/70">{t(key)}</span>
             </div>
           ))}
         </div>

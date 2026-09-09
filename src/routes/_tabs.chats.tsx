@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
   UserPlus2,
@@ -112,6 +112,11 @@ function ChatsPage() {
   const [segment, setSegment] = useState<ChatSegment>("all");
   const [showArchived, setShowArchived] = useState(false);
   const [q, setQ] = useState("");
+  // The new-message button focuses this input: universal search IS the
+  // compose entry (results → player sheet → Message → /dm/$userId). No
+  // second messaging architecture.
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const focusSearch = () => searchInputRef.current?.focus();
 
   const qc = useQueryClient();
   const listRequestsFn = useServerFn(listIncomingFriendRequests);
@@ -300,7 +305,7 @@ function ChatsPage() {
                   <span
                     aria-label={t("chats.requests.pending", { count: requestCount })}
                     className={cn(
-                      "ml-2 inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold leading-4",
+                      "ms-2 inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold leading-4",
                       active
                         ? "bg-onyx/80 text-emerald-glow"
                         : "bg-emerald-glow/20 text-emerald-glow",
@@ -317,17 +322,24 @@ function ChatsPage() {
         {/* Search row */}
         <div className="mt-4 flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-mist" />
+            <Search className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 h-4 w-4 text-mist" />
             <Input
+              ref={searchInputRef}
+              id="chats-search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("chats.search.placeholder")}
-              className="h-12 rounded-2xl bg-white/[0.04] border-white/10 pl-11 text-pearl placeholder:text-mist focus-visible:ring-2 focus-visible:ring-[var(--emerald-glow)]/40"
+              aria-label={t("chats.search.placeholder")}
+              className="h-12 rounded-2xl bg-white/[0.04] border-white/10 ps-11 text-pearl placeholder:text-mist focus-visible:ring-2 focus-visible:ring-[var(--emerald-glow)]/40"
             />
           </div>
           <button
+            type="button"
+            onClick={focusSearch}
+            data-testid="new-message-btn"
             aria-label={t("chats.action.newMessage")}
-            className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm"
+            title={t("chats.action.newMessage")}
+            className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm transition active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald-glow)]"
           >
             <UserPlus2 className="h-5 w-5" />
           </button>
@@ -343,7 +355,7 @@ function ChatsPage() {
                   onClick={() => setSegment(f)}
                   aria-pressed={active}
                   className={cn(
-                    "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors",
+                    "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald-glow)]",
                     active
                       ? "border-[var(--emerald-glow)]/50 bg-[var(--emerald-core)]/15 font-semibold text-[var(--emerald-glow)]"
                       : "border-white/10 text-mist hover:text-pearl",
@@ -368,7 +380,7 @@ function ChatsPage() {
               onClick={() => setShowArchived((v) => !v)}
               aria-pressed={showArchived}
               className={cn(
-                "ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors",
+                "ms-auto shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]",
                 showArchived
                   ? "border-[var(--gold)]/50 bg-[var(--gold)]/10 font-semibold text-[var(--gold)]"
                   : "border-white/10 text-mist hover:text-pearl",
@@ -740,7 +752,7 @@ function UniversalSearchResults({
               key={p.id}
               type="button"
               onClick={() => openPlayer(p.id)}
-              className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left active:bg-white/[0.04]"
+              className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-start active:bg-white/[0.04]"
             >
               <PlayerChip
                 userId={p.id}
@@ -895,7 +907,10 @@ async function fetchChats(): Promise<ChatRow[]> {
       .from("session_participants")
       .select(`session_id, status, sessions!inner(${sessionCols})`)
       .eq("user_id", uid)
-      .in("status", ["joined", "attended", "kicked"])
+      // Active membership only (conv-B): kicked/left rows are history and must
+      // not keep dead sessions in the inbox. Matches the server chat gate
+      // (is_session_unlocked requires joined/attended).
+      .in("status", ["joined", "attended"])
       .limit(60),
     supabase
       .from("club_members")

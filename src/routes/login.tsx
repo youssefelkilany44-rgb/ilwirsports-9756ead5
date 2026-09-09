@@ -98,13 +98,21 @@ export const Route = createFileRoute("/login")({
   }),
   validateSearch: (
     search,
-  ): { redirect?: string; oauth_error?: string; oauth_error_description?: string } => {
+  ): {
+    redirect?: string;
+    tab?: Tab;
+    oauth_error?: string;
+    oauth_error_description?: string;
+  } => {
     const r = (search as Record<string, unknown>).redirect;
+    const t = (search as Record<string, unknown>).tab;
     const oauthError = (search as Record<string, unknown>).oauth_error;
     const oauthDescription = (search as Record<string, unknown>).oauth_error_description;
     // Single source of truth for "what counts as a safe internal redirect".
     return {
       ...(isSafeInternalPath(r) ? { redirect: r } : {}),
+      // Deep-linkable auth tab: /signup redirects here with tab=signup.
+      ...(t === "signin" || t === "signup" ? { tab: t } : {}),
       ...(typeof oauthError === "string" ? { oauth_error: oauthError } : {}),
       ...(typeof oauthDescription === "string"
         ? { oauth_error_description: oauthDescription }
@@ -118,7 +126,12 @@ function LoginPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const redirectTo = search.redirect ?? "/";
-  const [tab, setTab] = useState<Tab>("signin");
+  // Deep-link entry (/signup → ?tab=signup). Tab taps stay local state;
+  // this only syncs inbound navigation (redirects, back/forward).
+  const [tab, setTab] = useState<Tab>(search.tab ?? "signin");
+  useEffect(() => {
+    if (search.tab === "signin" || search.tab === "signup") setTab(search.tab);
+  }, [search.tab]);
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
   const [otpCode, setOtpCode] = useState("");

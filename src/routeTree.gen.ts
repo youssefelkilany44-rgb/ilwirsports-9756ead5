@@ -22,6 +22,7 @@ import { Route as SitemapPagesDotxmlRouteImport } from './routes/sitemap-pages[.
 import { Route as SitemapClubsDotxmlRouteImport } from './routes/sitemap-clubs[.]xml'
 import { Route as SitemapBlogDotxmlRouteImport } from './routes/sitemap-blog[.]xml'
 import { Route as SitemapArticlesDotxmlRouteImport } from './routes/sitemap-articles[.]xml'
+import { Route as SignupRouteImport } from './routes/signup'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as RewardsRouteImport } from './routes/rewards'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -280,8 +281,9 @@ import { Route as FlexmatchLeagueIdMatchIdRouteImport } from './routes/flexmatch
 import { Route as DeepWalkthroughIdRouteImport } from './routes/deep.walkthrough.$id'
 import { Route as ClubsClubIdRoomRouteImport } from './routes/clubs_.$clubId.room'
 import { Route as ClubsClubIdManageRouteImport } from './routes/clubs_.$clubId.manage'
-import { Route as ClubsClubIdChatRouteImport } from './routes/clubs.$clubId.chat'
+import { Route as ClubsClubIdChatRouteImport } from './routes/clubs_.$clubId.chat'
 import { Route as ApiPublicSwErrorRouteImport } from './routes/api.public.sw-error'
+import { Route as ApiPublicSignedActionRouteImport } from './routes/api.public.signed-action'
 import { Route as ApiPublicSeoJsonldCheckRouteImport } from './routes/api/public/seo-jsonld-check'
 import { Route as ApiPublicSeoDispatchRouteImport } from './routes/api/public/seo-dispatch'
 import { Route as ApiPublicSeoCoverageRouteImport } from './routes/api/public/seo-coverage'
@@ -460,6 +462,11 @@ const SitemapBlogDotxmlRoute = SitemapBlogDotxmlRouteImport.update({
 const SitemapArticlesDotxmlRoute = SitemapArticlesDotxmlRouteImport.update({
   id: '/sitemap-articles.xml',
   path: '/sitemap-articles.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -1790,13 +1797,18 @@ const ClubsClubIdManageRoute = ClubsClubIdManageRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClubsClubIdChatRoute = ClubsClubIdChatRouteImport.update({
-  id: '/chat',
-  path: '/chat',
-  getParentRoute: () => ClubsClubIdRoute,
+  id: '/clubs_/$clubId/chat',
+  path: '/clubs/$clubId/chat',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicSwErrorRoute = ApiPublicSwErrorRouteImport.update({
   id: '/api/public/sw-error',
   path: '/api/public/sw-error',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicSignedActionRoute = ApiPublicSignedActionRouteImport.update({
+  id: '/api/public/signed-action',
+  path: '/api/public/signed-action',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicSeoJsonldCheckRoute = ApiPublicSeoJsonldCheckRouteImport.update({
@@ -2473,6 +2485,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/signup': typeof SignupRoute
   '/sitemap-articles.xml': typeof SitemapArticlesDotxmlRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
@@ -2600,7 +2613,7 @@ export interface FileRoutesByFullPath {
   '/checkout/guest': typeof CheckoutGuestRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/club/$clubId': typeof ClubClubIdRoute
-  '/clubs/$clubId': typeof ClubsClubIdRouteWithChildren
+  '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
@@ -2714,6 +2727,7 @@ export interface FileRoutesByFullPath {
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
+  '/api/public/signed-action': typeof ApiPublicSignedActionRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs/$clubId/chat': typeof ClubsClubIdChatRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
@@ -2858,6 +2872,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/signup': typeof SignupRoute
   '/sitemap-articles.xml': typeof SitemapArticlesDotxmlRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
@@ -2984,7 +2999,7 @@ export interface FileRoutesByTo {
   '/checkout/guest': typeof CheckoutGuestRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/club/$clubId': typeof ClubClubIdRoute
-  '/clubs/$clubId': typeof ClubsClubIdRouteWithChildren
+  '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
@@ -3097,6 +3112,7 @@ export interface FileRoutesByTo {
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
+  '/api/public/signed-action': typeof ApiPublicSignedActionRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
   '/clubs/$clubId/chat': typeof ClubsClubIdChatRoute
   '/clubs/$clubId/manage': typeof ClubsClubIdManageRoute
@@ -3245,6 +3261,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/rewards': typeof RewardsRouteWithChildren
   '/settings': typeof SettingsRouteWithChildren
+  '/signup': typeof SignupRoute
   '/sitemap-articles.xml': typeof SitemapArticlesDotxmlRoute
   '/sitemap-blog.xml': typeof SitemapBlogDotxmlRoute
   '/sitemap-clubs.xml': typeof SitemapClubsDotxmlRoute
@@ -3372,7 +3389,7 @@ export interface FileRoutesById {
   '/checkout/guest': typeof CheckoutGuestRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/club/$clubId': typeof ClubClubIdRoute
-  '/clubs/$clubId': typeof ClubsClubIdRouteWithChildren
+  '/clubs/$clubId': typeof ClubsClubIdRoute
   '/clubs/new': typeof ClubsNewRoute
   '/country/$code': typeof CountryCodeRoute
   '/debug/dropouts': typeof DebugDropoutsRoute
@@ -3487,8 +3504,9 @@ export interface FileRoutesById {
   '/api/public/seo-coverage': typeof ApiPublicSeoCoverageRoute
   '/api/public/seo-dispatch': typeof ApiPublicSeoDispatchRoute
   '/api/public/seo-jsonld-check': typeof ApiPublicSeoJsonldCheckRoute
+  '/api/public/signed-action': typeof ApiPublicSignedActionRoute
   '/api/public/sw-error': typeof ApiPublicSwErrorRoute
-  '/clubs/$clubId/chat': typeof ClubsClubIdChatRoute
+  '/clubs_/$clubId/chat': typeof ClubsClubIdChatRoute
   '/clubs_/$clubId/manage': typeof ClubsClubIdManageRoute
   '/clubs_/$clubId/room': typeof ClubsClubIdRoomRoute
   '/deep/walkthrough/$id': typeof DeepWalkthroughIdRoute
@@ -3635,6 +3653,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rewards'
     | '/settings'
+    | '/signup'
     | '/sitemap-articles.xml'
     | '/sitemap-blog.xml'
     | '/sitemap-clubs.xml'
@@ -3876,6 +3895,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-coverage'
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
+    | '/api/public/signed-action'
     | '/api/public/sw-error'
     | '/clubs/$clubId/chat'
     | '/clubs/$clubId/manage'
@@ -4020,6 +4040,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rewards'
     | '/settings'
+    | '/signup'
     | '/sitemap-articles.xml'
     | '/sitemap-blog.xml'
     | '/sitemap-clubs.xml'
@@ -4259,6 +4280,7 @@ export interface FileRouteTypes {
     | '/api/public/seo-coverage'
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
+    | '/api/public/signed-action'
     | '/api/public/sw-error'
     | '/clubs/$clubId/chat'
     | '/clubs/$clubId/manage'
@@ -4406,6 +4428,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rewards'
     | '/settings'
+    | '/signup'
     | '/sitemap-articles.xml'
     | '/sitemap-blog.xml'
     | '/sitemap-clubs.xml'
@@ -4648,8 +4671,9 @@ export interface FileRouteTypes {
     | '/api/public/seo-coverage'
     | '/api/public/seo-dispatch'
     | '/api/public/seo-jsonld-check'
+    | '/api/public/signed-action'
     | '/api/public/sw-error'
-    | '/clubs/$clubId/chat'
+    | '/clubs_/$clubId/chat'
     | '/clubs_/$clubId/manage'
     | '/clubs_/$clubId/room'
     | '/deep/walkthrough/$id'
@@ -4796,6 +4820,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   RewardsRoute: typeof RewardsRouteWithChildren
   SettingsRoute: typeof SettingsRouteWithChildren
+  SignupRoute: typeof SignupRoute
   SitemapArticlesDotxmlRoute: typeof SitemapArticlesDotxmlRoute
   SitemapBlogDotxmlRoute: typeof SitemapBlogDotxmlRoute
   SitemapClubsDotxmlRoute: typeof SitemapClubsDotxmlRoute
@@ -4834,7 +4859,7 @@ export interface RootRouteChildren {
   BlogSunwayPickleballSceneRoute: typeof BlogSunwayPickleballSceneRoute
   BlogWomenSportsMalaysiaRoute: typeof BlogWomenSportsMalaysiaRoute
   ClubClubIdRoute: typeof ClubClubIdRoute
-  ClubsClubIdRoute: typeof ClubsClubIdRouteWithChildren
+  ClubsClubIdRoute: typeof ClubsClubIdRoute
   ClubsNewRoute: typeof ClubsNewRoute
   CountryCodeRoute: typeof CountryCodeRoute
   DebugDropoutsRoute: typeof DebugDropoutsRoute
@@ -4884,7 +4909,9 @@ export interface RootRouteChildren {
   ApiPublicSeoDispatchRoute: typeof ApiPublicSeoDispatchRoute
   ApiPublicSeoJsonldCheckRoute: typeof ApiPublicSeoJsonldCheckRoute
   ApiPublicSwErrorRoute: typeof ApiPublicSwErrorRoute
+  ApiPublicSignedActionRoute: typeof ApiPublicSignedActionRoute
   ClubsClubIdManageRoute: typeof ClubsClubIdManageRoute
+  ClubsClubIdChatRoute: typeof ClubsClubIdChatRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
   DeepWalkthroughIdRoute: typeof DeepWalkthroughIdRoute
   FlexmatchLeagueIdMatchIdRoute: typeof FlexmatchLeagueIdMatchIdRoute
@@ -5037,6 +5064,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap-articles.xml'
       fullPath: '/sitemap-articles.xml'
       preLoaderRoute: typeof SitemapArticlesDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -6845,18 +6879,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClubsClubIdManageRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/clubs/$clubId/chat': {
-      id: '/clubs/$clubId/chat'
-      path: '/chat'
+    '/clubs_/$clubId/chat': {
+      id: '/clubs_/$clubId/chat'
+      path: '/clubs/$clubId/chat'
       fullPath: '/clubs/$clubId/chat'
       preLoaderRoute: typeof ClubsClubIdChatRouteImport
-      parentRoute: typeof ClubsClubIdRoute
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/sw-error': {
       id: '/api/public/sw-error'
       path: '/api/public/sw-error'
       fullPath: '/api/public/sw-error'
       preLoaderRoute: typeof ApiPublicSwErrorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/signed-action': {
+      id: '/api/public/signed-action'
+      path: '/api/public/signed-action'
+      fullPath: '/api/public/signed-action'
+      preLoaderRoute: typeof ApiPublicSignedActionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/seo-jsonld-check': {
@@ -8263,18 +8304,6 @@ const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
   SettingsRouteChildren,
 )
 
-interface ClubsClubIdRouteChildren {
-  ClubsClubIdChatRoute: typeof ClubsClubIdChatRoute
-}
-
-const ClubsClubIdRouteChildren: ClubsClubIdRouteChildren = {
-  ClubsClubIdChatRoute: ClubsClubIdChatRoute,
-}
-
-const ClubsClubIdRouteWithChildren = ClubsClubIdRoute._addFileChildren(
-  ClubsClubIdRouteChildren,
-)
-
 interface LeaguesLeagueIdRouteChildren {
   LeaguesLeagueIdConsoleRoute: typeof LeaguesLeagueIdConsoleRoute
   LeaguesLeagueIdRegisterSeasonIdRoute: typeof LeaguesLeagueIdRegisterSeasonIdRoute
@@ -8391,6 +8420,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   RewardsRoute: RewardsRouteWithChildren,
   SettingsRoute: SettingsRouteWithChildren,
+  SignupRoute: SignupRoute,
   SitemapArticlesDotxmlRoute: SitemapArticlesDotxmlRoute,
   SitemapBlogDotxmlRoute: SitemapBlogDotxmlRoute,
   SitemapClubsDotxmlRoute: SitemapClubsDotxmlRoute,
@@ -8432,7 +8462,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogSunwayPickleballSceneRoute: BlogSunwayPickleballSceneRoute,
   BlogWomenSportsMalaysiaRoute: BlogWomenSportsMalaysiaRoute,
   ClubClubIdRoute: ClubClubIdRoute,
-  ClubsClubIdRoute: ClubsClubIdRouteWithChildren,
+  ClubsClubIdRoute: ClubsClubIdRoute,
   ClubsNewRoute: ClubsNewRoute,
   CountryCodeRoute: CountryCodeRoute,
   DebugDropoutsRoute: DebugDropoutsRoute,
@@ -8482,7 +8512,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSeoDispatchRoute: ApiPublicSeoDispatchRoute,
   ApiPublicSeoJsonldCheckRoute: ApiPublicSeoJsonldCheckRoute,
   ApiPublicSwErrorRoute: ApiPublicSwErrorRoute,
+  ApiPublicSignedActionRoute: ApiPublicSignedActionRoute,
   ClubsClubIdManageRoute: ClubsClubIdManageRoute,
+  ClubsClubIdChatRoute: ClubsClubIdChatRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
   DeepWalkthroughIdRoute: DeepWalkthroughIdRoute,
   FlexmatchLeagueIdMatchIdRoute: FlexmatchLeagueIdMatchIdRoute,

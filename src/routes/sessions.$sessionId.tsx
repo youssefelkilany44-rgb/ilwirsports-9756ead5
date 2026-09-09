@@ -350,7 +350,17 @@ function SessionDetailPageInner() {
   const fallbackJoinedCount = Number((sBase as any)?.joined_count ?? 0) || 0;
   const joinedCount = participants.length > 0 ? participantsJoinedCount : fallbackJoinedCount;
   const isHost = !!s && me?.id === s.host_id;
-  const myPart = participants.find((p) => p.user_id === me?.id);
+  // Active membership ONLY (conv-B): getSessionDetail returns every row
+  // including left/kicked history. A bare user_id match would treat a `left`
+  // row as membership after leave→reload — the CTA would stick on "Leave
+  // session" (a no-op alreadyLeft loop) and rejoin becomes unreachable.
+  // Mirror of isActiveParticipantStatus in attendance.functions.ts, kept local
+  // so the server-only module never enters the client bundle.
+  const myPart = participants.find(
+    (p) =>
+      p.user_id === me?.id &&
+      (p.status === "joined" || p.status === "attended" || p.status === "waitlist"),
+  );
 
   // Position pick — optimistic so the squad pill reacts on the tap, rolled back
   // and surfaced if the write fails. A silent failure here would leave the

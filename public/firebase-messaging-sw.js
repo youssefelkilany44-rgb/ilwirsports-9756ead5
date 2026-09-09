@@ -4,9 +4,40 @@ importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js
 importScripts("https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging-compat.js");
 
 // Bump on every SW change so error reports are versioned end-to-end.
-const SW_VERSION = "fcm-sw@2026.06.11-3";
+const SW_VERSION = "fcm-sw@2026.09.09-4";
 const OFFLINE_CACHE = "ilwir-offline-v1";
 const OFFLINE_URL = "/offline.html";
+
+// Lane C: urgent-attendance actions are progressive enhancement ONLY.
+// Plain notifications keep the exact pre-existing behaviour (no global
+// requireInteraction / actions / renotify). Only a server-flagged urgent
+// attendance check (session_reminder with rsvpAsk/reconfirmAsk, or explicit
+// urgent=1) may carry YES / RELEASE SPOT actions — and only with
+// per-notification tag/renotify scoped to that session.
+function isUrgentAttendance(data) {
+  try {
+    if (!data) return false;
+    if (data.urgent === "1" || data.urgent === 1 || data.urgent === true) return true;
+    if (data.category !== "session_reminder") return false;
+    return data.rsvpAsk === "1" || data.reconfirmAsk === "1";
+  } catch {
+    return false;
+  }
+}
+
+// Safari / iOS Web Push ignores Notification actions + requireInteraction.
+// Feature-detect so the enhancement never breaks the fallback path: when
+// actions are unsupported we show the plain notification (deep-link intact).
+function supportsNotificationActions() {
+  try {
+    return (
+      typeof Notification !== "undefined" &&
+      "actions" in Notification.prototype
+    );
+  } catch {
+    return false;
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -189,7 +220,7 @@ bootstrap().then((messaging) => {
       const icon = n.icon || data.icon || "/icon-192.png";
       const image = n.image || data.image;
       if (!checkNotificationPermission("onBackgroundMessage")) return;
-      await self.registration.showNotification(title, {
+      const baseOptions = {
         body,
         icon,
         image,
@@ -201,9 +232,38 @@ bootstrap().then((messaging) => {
           category: data.category || null,
           targetType: data.targetType || null,
           targetId: data.targetId || null,
+          // One-tap signed-action URLs (server-minted, expiring, one-time).
+          // Absent on non-urgent notifications — never guessed client-side.
+          yesUrl: data.yesUrl || null,
+          releaseUrl: data.releaseUrl || null,
         },
         tag: data.tag || data.campaignId || undefined,
-      });
+      };
+      // Progressive enhancement: urgent attendance checks ONLY.
+      const urgent = isUrgentAttendance(data);
+      const actionChoices = [];
+      if (data.yesUrl) actionChoices.push({ action: "yes", title: "YES" });
+      if (data.releaseUrl) actionChoices.push({ action: "release", title: "RELEASE SPOT" });
+      if (urgent && actionChoices.length > 0 && supportsNotificationActions()) {
+        const urgentOptions = {
+          ...baseOptions,
+          requireInteraction: true,
+          actions: actionChoices,
+          // Session-scoped tag so a re-confirm replaces its own reminder
+          // instead of stacking; never a global tag.
+          tag: data.tag || (data.sessionId ? `rsvp-${data.sessionId}` : baseOptions.tag),
+          renotify: true,
+        };
+        try {
+          await self.registration.showNotification(title, urgentOptions);
+        } catch {
+          // Safari/iOS (or any engine rejecting actions): fall back to the
+          // plain notification so delivery is never lost to the enhancement.
+          await self.registration.showNotification(title, baseOptions);
+        }
+      } else {
+        await self.registration.showNotification(title, baseOptions);
+      }
       track({
         campaignId: data.campaignId || undefined,
         notificationId: data.notificationId || undefined,
@@ -245,7 +305,15 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const d = event.notification?.data || {};
-  const url = d.url || "/";
+  // One-tap signed actions: YES / RELEASE SPOT open their server-minted
+  // URLs (the endpoint verifies, mutates once, then redirects to the
+  // session). Any other tap keeps the pre-existing deep-link behaviour.
+  const targetUrl =
+    (event.action === "yes" && d.yesUrl) ||
+    (event.action === "release" && d.releaseUrl) ||
+    d.url ||
+    "/";
+  const url = targetUrl;
   const campaignId = d.campaignId;
   const notificationId = d.notificationId;
   event.waitUntil(

@@ -46,8 +46,11 @@ function AdminLoginPage() {
         await recordAttempt({
           data: { outcome: "access_denied", method, isStaff: false, roles: res.roles ?? [] },
         }).catch(() => {});
-        await supabase.auth.signOut();
-        throw new Error("Access denied");
+        // NEVER sign out here: a legit non-staff session must survive a visit
+        // to the staff gate. Bounce to the app; the notice toast + audit row
+        // are the denial signal (conv-B).
+        navigate({ to: "/" as any });
+        throw new Error("Access denied — staff only");
       }
       await recordAttempt({
         data: {
@@ -125,8 +128,10 @@ function AdminLoginPage() {
               roles: res.roles ?? [],
             },
           }).catch(() => {});
-          await supabase.auth.signOut();
-          toast.error("Access denied");
+          // Same no-signOut rule as verifyAndEnter: keep the legit session,
+          // bounce to the app with a staff-only notice. Audit row above stays.
+          navigate({ to: "/" as any });
+          toast.error("Access denied — staff only");
         }
       } catch (e: any) {
         if (!cancelled) toast.error(e?.message ?? "Access denied");

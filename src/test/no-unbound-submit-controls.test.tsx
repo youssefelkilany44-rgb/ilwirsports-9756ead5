@@ -15,7 +15,7 @@ import { resolve, join, relative } from "node:path";
  */
 const SCOPE: string[] = [
   "src/routes/clubs_.$clubId.room.tsx",
-  "src/routes/clubs.$clubId.chat.tsx",
+  "src/routes/clubs_.$clubId.chat.tsx",
   "src/routes/clubs.$clubId.tsx",
   "src/routes/sessions.$sessionId.tsx",
   "src/routes/sessions_.$sessionId.chat.tsx",

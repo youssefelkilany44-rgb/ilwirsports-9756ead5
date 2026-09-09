@@ -1430,21 +1430,27 @@ function OnboardingPage() {
 
     // Ensure the public profile row exists before touching the private one
     // (profiles_private.id has a FK to profiles.id).
-    const { error: pErr } = await supabase.from("profiles").upsert(
-      {
-        id: userId,
-        onboarded: true,
-        gender: picked.gender,
-        phone: phoneE164,
-        ...(avatarUrl
-          ? { avatar_url: avatarUrl }
-          : fallbackAvatar
-            ? { avatar_url: fallbackAvatar }
-            : {}),
-        ...(fallbackDisplayName ? { display_name: fallbackDisplayName } : {}),
-      },
-      { onConflict: "id" },
-    );
+    //
+    // RLS-SAFE WRITE (conv-B): the auth trigger (handle_new_user) already
+    // created this row, so UPDATE is the correct path — client upsert()
+    // evaluates the INSERT policy and throws 42501 even when the row exists.
+    // UPDATE self is covered by "profiles update self" (USING id=auth.uid());
+    // INSERT is only the backstop for legacy users predating the trigger,
+    // covered by "profiles insert self". No RLS widening, no RPC.
+    const profilePatch = {
+      onboarded: true,
+      gender: picked.gender,
+      phone: phoneE164,
+      ...(avatarUrl
+        ? { avatar_url: avatarUrl }
+        : fallbackAvatar
+          ? { avatar_url: fallbackAvatar }
+          : {}),
+      ...(fallbackDisplayName ? { display_name: fallbackDisplayName } : {}),
+    };
+    const { error: pErr } = existing
+      ? await supabase.from("profiles").update(profilePatch).eq("id", userId)
+      : await supabase.from("profiles").insert({ id: userId, ...profilePatch });
     if (pErr) {
       completing.current = false;
       setBusy(false);

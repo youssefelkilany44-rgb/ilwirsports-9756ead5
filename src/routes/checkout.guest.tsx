@@ -9,7 +9,7 @@
  */
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { STORE_CURRENCY } from "@/lib/orders.functions";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -26,7 +26,9 @@ import { toast } from "sonner";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
+import { formatPriceCents } from "@/lib/store-pricing";
 import { useI18n } from "@/lib/i18n";
+import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 
 export const Route = createFileRoute("/checkout/guest")({
   head: () => ({ meta: [{ title: "Secure checkout — ILWIR" }] }),
@@ -43,6 +45,101 @@ export const Route = createFileRoute("/checkout/guest")({
 
 const CART_KEY = "ilwir_guest_cart";
 type CartLine = { variant_id: string; quantity: number; title?: string; variant_label?: string };
+
+export type GuestOrderInput = {
+  email: string;
+  shipping_name: string;
+  shipping_phone: string;
+  shipping_address: string;
+  shipping_city: string;
+  shipping_postcode: string;
+  shipping_country: string;
+  notes: null;
+  reward_code: string | null;
+  expected_quote_hash: string;
+  items: Array<{ variant_id: string; quantity: number }>;
+};
+
+export type GuestOrderResult = {
+  id: string;
+  guest_token: string;
+  total_cents: number;
+  currency: string;
+};
+
+export type GuestPaymentResult = {
+  url: string;
+  id: string;
+  mode: "sandbox" | "live";
+  order_id: string;
+  guest_token: string;
+};
+
+export type GuestOrderAttempt = {
+  order: GuestOrderResult;
+  input: GuestOrderInput;
+  quote: HashedCommerceQuote;
+};
+
+type GuestOrderCreator = (args: { data: GuestOrderInput }) => Promise<GuestOrderResult>;
+type GuestPaymentStarter = (args: {
+  data: { order_id: string; guest_token: string };
+}) => Promise<Omit<GuestPaymentResult, "guest_token">>;
+
+function cloneAndFreeze<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return Object.freeze(value.map((item) => cloneAndFreeze(item))) as T;
+  }
+  if (value !== null && typeof value === "object") {
+    const copy = Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, nested]) => [
+        key,
+        cloneAndFreeze(nested),
+      ]),
+    );
+    return Object.freeze(copy) as T;
+  }
+  return value;
+}
+
+function freezeGuestOrderAttempt(
+  order: GuestOrderResult,
+  input: GuestOrderInput,
+  quote: HashedCommerceQuote,
+): GuestOrderAttempt {
+  return cloneAndFreeze({ order, input, quote }) as GuestOrderAttempt;
+}
+
+export async function createOrResumeGuestPayment({
+  attempt,
+  input,
+  quote,
+  createOrder,
+  startPayment,
+  onOrderCreated,
+}: {
+  attempt: GuestOrderAttempt | null;
+  input: GuestOrderInput;
+  quote: HashedCommerceQuote;
+  createOrder: GuestOrderCreator;
+  startPayment: GuestPaymentStarter;
+  onOrderCreated?: (attempt: GuestOrderAttempt) => void;
+}): Promise<{ attempt: GuestOrderAttempt; payment: GuestPaymentResult }> {
+  let current = attempt;
+  if (!current) {
+    const order = await createOrder({ data: input });
+    current = freezeGuestOrderAttempt(order, input, quote);
+    onOrderCreated?.(current);
+  }
+
+  const payment = await startPayment({
+    data: { order_id: current.order.id, guest_token: current.order.guest_token },
+  });
+  return {
+    attempt: current,
+    payment: { ...payment, guest_token: current.order.guest_token },
+  };
+}
 
 function readLocalCart(): CartLine[] {
   if (typeof window === "undefined") return [];
@@ -79,13 +176,11 @@ function GuestCheckoutPage() {
     if (variant) return [{ variant_id: variant, quantity: Math.max(1, qty ?? 1) }];
     return readLocalCart();
   });
-  const [pay, setPay] = useState<{
-    url: string;
-    id: string;
-    mode: "sandbox" | "live";
-    order_id: string;
-    guest_token: string;
-  } | null>(null);
+  const [pay, setPay] = useState<GuestPaymentResult | null>(null);
+  const [orderAttempt, setOrderAttempt] = useState<GuestOrderAttempt | null>(null);
+  const orderAttemptRef = useRef<GuestOrderAttempt | null>(null);
+  const [paymentStatus, setPaymentStatus] = useState<"idle" | "starting" | "ready" | "closed" | "error">("idle");
+  const [paymentError, setPaymentError] = useState<string | null>(null);
 
   const fetchProduct = useServerFn(getProduct);
   const productQ = useQuery({
@@ -132,8 +227,13 @@ function GuestCheckoutPage() {
   // The code is only held here for display and to name it on the order. The
   // server re-resolves it at order creation against the live discount_codes row
   // and recomputes the totals, so nothing shown here can decide the price.
-  const quoteQuery = useCommerceQuote({ items, shipping_country: country, reward_code: appliedReward?.code ?? null }, null, !pay);
-  const digitalOnly = !!quoteQuery.data && quoteQuery.data.shipping_region === null;
+  const quoteQuery = useCommerceQuote(
+    { items, shipping_country: country, reward_code: appliedReward?.code ?? null },
+    null,
+    !pay && !orderAttempt,
+  );
+  const activeQuote = orderAttempt?.quote ?? quoteQuery.data;
+  const digitalOnly = !!activeQuote && activeQuote.shipping_region === null;
   const applyReward = useMutation({
     mutationFn: (code: string) =>
       validateReward({ data: { code, currency: STORE_CURRENCY, items } }),
@@ -158,31 +258,58 @@ function GuestCheckoutPage() {
   });
 
   const submit = useMutation({
+    // The order is created before payment startup. Automatic mutation retries
+    // could create a second order after startup fails before state rerenders.
+    retry: false,
     mutationFn: async () => {
-      if (items.length === 0) throw new Error("Nothing to check out.");
-      if (!quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError) throw new Error(t("commerce.quote.wait"));
-      const order = await create({
-        data: {
-          email,
-          shipping_name: shippingName,
-          shipping_phone: phone,
-          shipping_address: address,
-          shipping_city: city,
-          shipping_postcode: postcode,
-          shipping_country: country,
-          notes: null,
-          reward_code: appliedReward?.code ?? null,
-          expected_quote_hash: quoteQuery.data.quote_hash,
-          items,
+      const savedAttempt = orderAttemptRef.current ?? orderAttempt;
+      const quoteForSubmit = savedAttempt?.quote ?? activeQuote;
+      if (!savedAttempt && items.length === 0) throw new Error("Nothing to check out.");
+      if (!quoteForSubmit || (!savedAttempt && (quoteQuery.isFetching || quoteQuery.isError))) {
+        throw new Error(t("commerce.quote.wait"));
+      }
+      const input = savedAttempt?.input ?? {
+        email,
+        shipping_name: shippingName,
+        shipping_phone: phone,
+        shipping_address: address,
+        shipping_city: city,
+        shipping_postcode: postcode,
+        shipping_country: country,
+        notes: null,
+        reward_code: appliedReward?.code ?? null,
+        expected_quote_hash: quoteForSubmit.quote_hash,
+        items,
+      };
+      return createOrResumeGuestPayment({
+        attempt: savedAttempt,
+        input,
+        quote: quoteForSubmit,
+        createOrder: create,
+        startPayment: start,
+        onOrderCreated: (attempt) => {
+          orderAttemptRef.current = attempt;
+          setOrderAttempt(attempt);
         },
       });
-      const payReq = await start({
-        data: { order_id: order.id, guest_token: order.guest_token },
-      });
-      return { ...payReq, guest_token: order.guest_token };
     },
-    onSuccess: (res) => setPay(res),
-    onError: (e: any) => toast.error(e?.message ?? "Could not start checkout"),
+    onMutate: () => {
+      setPaymentStatus("starting");
+      setPaymentError(null);
+    },
+    onSuccess: (res) => {
+      orderAttemptRef.current = res.attempt;
+      setOrderAttempt(res.attempt);
+      setPay(res.payment);
+      setPaymentStatus("ready");
+      setPaymentError(null);
+    },
+    onError: (e: any) => {
+      const message = e?.message ?? "Could not start secure payment.";
+      setPaymentStatus("error");
+      setPaymentError(message);
+      toast.error(message);
+    },
   });
 
   if (items.length === 0) {
@@ -237,6 +364,7 @@ function GuestCheckoutPage() {
                 <button
                   type="button"
                   onClick={() => updateQty(l.variant_id, -1)}
+                  disabled={!!orderAttempt}
                   aria-label={`Decrease ${l.title ?? "item"} quantity`}
                   className="h-7 w-7 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
                 >
@@ -246,6 +374,7 @@ function GuestCheckoutPage() {
                 <button
                   type="button"
                   onClick={() => updateQty(l.variant_id, +1)}
+                  disabled={!!orderAttempt}
                   aria-label={`Increase ${l.title ?? "item"} quantity`}
                   className="h-7 w-7 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
                 >
@@ -277,6 +406,21 @@ function GuestCheckoutPage() {
         </div>
       </div>
 
+      {orderAttempt && !pay && (
+        <div
+          role={paymentStatus === "error" ? "alert" : "status"}
+          className="mt-5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100/90"
+        >
+          {paymentStatus === "starting"
+            ? "Preparing secure payment for your saved order…"
+            : paymentStatus === "closed"
+              ? "Secure payment was closed. This order is still pending. Retry to reopen payment."
+              : paymentStatus === "error"
+                ? `Secure payment could not be opened. ${paymentError ?? "This order is still pending."} Retry to reopen payment.`
+                : "This order is saved and still pending. Retry secure payment to continue."}
+        </div>
+      )}
+
       {pay ? (
         <div className="mt-6 rounded-3xl border border-white/10 bg-black/30 p-4">
           <HitPayEmbed
@@ -289,8 +433,18 @@ function GuestCheckoutPage() {
                 search: { order_id: pay.order_id, token: pay.guest_token } as any,
               })
             }
-            onClose={() => setPay(null)}
-            onError={(e) => toast.error(String((e as any)?.message ?? "Payment failed"))}
+            onClose={() => {
+              setPay(null);
+              setPaymentStatus("closed");
+              setPaymentError(null);
+            }}
+            onError={(e) => {
+              const message = String((e as any)?.message ?? "Payment failed");
+              setPay(null);
+              setPaymentStatus("error");
+              setPaymentError(message);
+              toast.error(message);
+            }}
           />
         </div>
       ) : (
@@ -301,16 +455,16 @@ function GuestCheckoutPage() {
             submit.mutate();
           }}
         >
-          <Field label="Email" value={email} onChange={setEmail} type="email" required />
-          <Field label="Full name" value={shippingName} onChange={setShippingName} required />
-          <Field label="Phone" value={phone} onChange={setPhone} required />
+          <Field label="Email" value={email} onChange={setEmail} type="email" required disabled={!!orderAttempt} />
+          <Field label="Full name" value={shippingName} onChange={setShippingName} required disabled={!!orderAttempt} />
+          <Field label="Phone" value={phone} onChange={setPhone} required disabled={!!orderAttempt} />
           {!digitalOnly && <>
-          <Field label="Address" value={address} onChange={setAddress} required />
+          <Field label="Address" value={address} onChange={setAddress} required disabled={!!orderAttempt} />
           <div className="grid grid-cols-2 gap-3">
-            <Field label="City" value={city} onChange={setCity} required />
-            <Field label="Postcode" value={postcode} onChange={setPostcode} required />
+            <Field label="City" value={city} onChange={setCity} required disabled={!!orderAttempt} />
+            <Field label="Postcode" value={postcode} onChange={setPostcode} required disabled={!!orderAttempt} />
           </div>
-          <Field label="Country" value={country} onChange={setCountry} required />
+          <Field label="Country" value={country} onChange={setCountry} required disabled={!!orderAttempt} />
           </>}
 
           {/* Guest promo redemption. The signed-in checkout has had this since
@@ -326,7 +480,7 @@ function GuestCheckoutPage() {
               <input
                 id="guest-reward"
                 value={rewardInput}
-                disabled={!!appliedReward}
+                disabled={!!appliedReward || !!orderAttempt}
                 placeholder="ILWIR10"
                 aria-invalid={rewardError ? true : undefined}
                 aria-describedby={rewardError ? "guest-reward-error" : undefined}
@@ -351,7 +505,7 @@ function GuestCheckoutPage() {
               ) : (
                 <button
                   type="button"
-                  disabled={!rewardInput.trim() || applyReward.isPending}
+                  disabled={!rewardInput.trim() || applyReward.isPending || !!orderAttempt}
                   aria-busy={applyReward.isPending}
                   onClick={() => applyReward.mutate(rewardInput.trim())}
                   className="shrink-0 rounded-xl border border-amber-400/40 px-4 py-2 text-sm text-amber-300 disabled:opacity-50"
@@ -371,7 +525,7 @@ function GuestCheckoutPage() {
                 {appliedReward.freeShipping
                   ? " — free shipping"
                   : appliedReward.amountCents > 0
-                    ? ` — ${(appliedReward.amountCents / 100).toFixed(2)} off`
+                    ? ` — ${formatPriceCents(appliedReward.amountCents, STORE_CURRENCY)} off`
                     : appliedReward.percent > 0
                       ? ` — ${appliedReward.percent}% off`
                       : ""}
@@ -380,17 +534,17 @@ function GuestCheckoutPage() {
             )}
           </div>
 
-          {quoteQuery.data && !quoteQuery.isFetching ? <CommerceQuoteSummary quote={quoteQuery.data} /> :
+          {activeQuote && (orderAttempt || !quoteQuery.isFetching) ? <CommerceQuoteSummary quote={activeQuote} /> :
             <div role={quoteQuery.isError ? "alert" : "status"}>
               <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
               {quoteQuery.isError && <button type="button" onClick={() => quoteQuery.refetch()} className="min-h-11 underline">{t("common.retry")}</button>}
             </div>}
           <button
             type="submit"
-            disabled={submit.isPending || !quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError}
+            disabled={submit.isPending || !activeQuote || (!orderAttempt && (quoteQuery.isFetching || quoteQuery.isError))}
             className="mt-4 w-full rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50"
           >
-            {submit.isPending ? "Preparing checkout…" : "Continue to secure payment"}
+            {submit.isPending ? "Preparing checkout…" : orderAttempt ? "Retry secure payment" : "Continue to secure payment"}
           </button>
           <p className="pt-2 text-center text-[11px] text-pearl/50">
             By continuing you agree to receive your receipt by email.
@@ -407,12 +561,14 @@ function Field({
   onChange,
   type = "text",
   required,
+  disabled,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   type?: string;
   required?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <label className="block">
@@ -421,6 +577,7 @@ function Field({
         type={type}
         value={value}
         required={required}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-pearl outline-none focus:border-amber-400/40"
       />
