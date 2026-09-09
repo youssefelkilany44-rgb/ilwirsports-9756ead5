@@ -1,0 +1,9 @@
+{
+    "at":  "2026-09-09T01:43:45.2742340Z",
+    "base":  "http://127.0.0.1:5199",
+    "note":  "70 public matrix (10 routes x 7 vp) + 5 deep (checkout/guest, admin/store, import, health, PDP). Known guest-401 fail-closed noise only; PDP unavailable until owner applies store_public_products migration.",
+    "non401Console":  1,
+    "totalProbes":  75,
+    "pageErrors":  0,
+    "overflowBad":  0
+}

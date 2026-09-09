@@ -1,0 +1,76 @@
+{
+  "base": "http://127.0.0.1:5199",
+  "at": "2026-09-09T01:42:45.411Z",
+  "results": [
+    {
+      "route": "/checkout/guest",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Nothing selected",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/admin/store",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Admin console",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/admin/store/import",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Admin console",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/admin/store/health",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Admin console",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/product/ilwir-obsidian-energy",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Piece unavailable",
+        "mains": 2
+      },
+      "errors": []
+    }
+  ]
+}

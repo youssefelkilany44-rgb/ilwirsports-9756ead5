@@ -1,0 +1,180 @@
+{
+  "base": "http://127.0.0.1:5199",
+  "at": "2026-09-09T01:33:26.752Z",
+  "results": [
+    {
+      "route": "/",
+      "viewport": "w320",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 320,
+        "scrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "h1": "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues.",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/store",
+      "viewport": "w320",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 320,
+        "scrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "h1": "The House Store",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/cart",
+      "viewport": "w320",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 320,
+        "scrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "h1": "Your bag",
+        "mains": 1
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/membership",
+      "viewport": "w320",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 320,
+        "scrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "h1": "Membership",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues.",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/store",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "The House Store",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/cart",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Your bag",
+        "mains": 1
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/membership",
+      "viewport": "w375",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 375,
+        "scrollWidth": 375,
+        "bodyScrollWidth": 375,
+        "h1": "Membership",
+        "mains": 1
+      },
+      "errors": []
+    },
+    {
+      "route": "/",
+      "viewport": "w390",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "h1": "Your sports ecosystem for prayer-aware sessions, brotherhood, and venues.",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/store",
+      "viewport": "w390",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "h1": "The House Store",
+        "mains": 2
+      },
+      "errors": []
+    },
+    {
+      "route": "/cart",
+      "viewport": "w390",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "h1": "Your bag",
+        "mains": 1
+      },
+      "errors": [
+        "console: Failed to load resource: the server responded with a status of 401 ()"
+      ]
+    },
+    {
+      "route": "/membership",
+      "viewport": "w390",
+      "status": "ok",
+      "overflowPx": 0,
+      "metrics": {
+        "innerWidth": 390,
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "h1": "Membership",
+        "mains": 1
+      },
+      "errors": []
+    }
+  ]
+}
