@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, afterEach } from "vitest";
+﻿import { describe, expect, it, vi, afterEach } from "vitest";
 import React from "react";
 import { render, screen, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
@@ -61,7 +61,7 @@ afterEach(() => {
 });
 
 describe("004 T015: club room honest state (FR-E01/FR-E02)", () => {
-  it("renders announcements and rankings — the route is NOT gated off (T013)", () => {
+  it("renders announcements and rankings â€” the route is NOT gated off (T013)", () => {
     render(<ClubRoomPage />);
     // Vacuity guard: the page renders real content, so the absences below are
     // proven against a live DOM, not an empty one.
@@ -85,7 +85,7 @@ describe("004 T015: club room honest state (FR-E01/FR-E02)", () => {
 
   it("renders the honest unavailable state instead (T011)", () => {
     render(<ClubRoomPage />);
-    expect(screen.getByText("Club chat is coming soon")).toBeInTheDocument();
+    expect(screen.getByText("Club chat unavailable")).toBeInTheDocument();
   });
 
   it("T014: the honest-state strings resolve in all seven locales (never the raw key)", () => {
