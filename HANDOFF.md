@@ -1,4 +1,21 @@
-﻿# CANONICAL RELEASE 0909-WAVE4 — REALTIME STORM FIXED, 2026-09-09. Read this first.
+# CANONICAL RELEASE 0924-PR14 — RLS CLOSURE APPLIED TO PROD, MAIN PUBLISHED, 2026-09-24. Read this first.
+
+MAIN_SHA=`548ab7caceedb43f0cef48e4a17023ed53094e64` (PR #14 merged). DB path: Lovable Cloud
+(project `30f83fcd-…`, Supabase stack) — NO personal supabase CLI, NO tokens/DB passwords used.
+Migration `20260924120000_club_members_direct_join_policy_hardening.sql` applied verbatim from
+GitHub main + history row recorded (`club_members_direct_join_policy_hardening`, same
+`chatgpt-lovable-connector` convention). REMOTE_LATEST=`20260924120000`. Prod RLS matrix green
+(open ALLOWED; request/closed/not-recruiting/self-admin/self-owner/other-user DENIED 42501;
+owner approve WORKS; stranger DENIED; bootstrap WORKS incl. direct-clause proof; duplicates
+23505/settled-guard). Fixtures fully rolled back (0 residue). Lovable source SHA == MAIN;
+published (`deployment_id 555e43cf-…`); live `/version.json` build == MAIN_SHA → identity YES.
+READY_FOR_ANTIGRAVITY_LIVE_ACCEPTANCE=YES. HitPay SANDBOX, live keys never enabled.
+Detail: prior session ledger 2026-09-24 (team-orchestration train); this file's older entries below
+are pre-PR14 history. Test-user uuids used as JWT claimants are recorded only in that ledger.
+
+---
+
+# CANONICAL RELEASE 0909-WAVE4 — REALTIME STORM FIXED, 2026-09-09. Read this first.
 
 `main` @ `9a3741e89` (remote-verified; includes Lovable's owner-driven
 `a08552b49` — regenerated types + preview-server secret config).
