@@ -18,7 +18,9 @@ export function SessionsCreateFab({ hidden = false }: { hidden?: boolean }) {
       to="/sessions/new"
       icon={<Plus className="h-6 w-6" strokeWidth={2.4} />}
       label={t("sessions.host.label")}
-      ariaLabel={t("sessions.host.newAria")}
+      // Accessible name matches the empty-state CTA ("Host a session") so
+      // screen readers and QA probes announce one consistent destination.
+      ariaLabel={t("sessions.empty.fallback.cta")}
       hidden={hidden}
       compact
     />

@@ -1,0 +1,66 @@
+{
+  "at": "2026-09-09T03:19:11.195Z",
+  "evidence": "LIVE_DB read-only anon PostgREST",
+  "probes": [
+    {
+      "id": "step1",
+      "probe": "commerce_quote_snapshot",
+      "verdict": "APPLIED",
+      "detail": "orders cols: HTTP 401; welcome_claims: HTTP 401"
+    },
+    {
+      "id": "step2",
+      "probe": "store_payment_attempts",
+      "verdict": "APPLIED",
+      "detail": "table HTTP 401; rpc HTTP 401 (EXECUTE denied — by design)"
+    },
+    {
+      "id": "step3",
+      "probe": "commerce_inventory_scope",
+      "verdict": "APPLIED",
+      "detail": "unscoped rows=0; reserve rpc HTTP 401; release rpc HTTP 401"
+    },
+    {
+      "id": "step4",
+      "probe": "products_public_read_anon",
+      "verdict": "APPLIED",
+      "detail": "products:200 product_images:200 product_variants:200 product_packages:200; products:401 variants:401"
+    },
+    {
+      "id": "step5",
+      "probe": "public_read_sports_clubs",
+      "verdict": "APPLIED",
+      "detail": "sports=200/3 clubs=200/3 sponsors=200/2"
+    },
+    {
+      "id": "step6",
+      "probe": "retire_barakah_offer",
+      "verdict": "UNDETERMINED",
+      "detail": "store_gwp_offers HTTP 200 rows=0 — idempotent/optional per runbook"
+    },
+    {
+      "id": "draft1",
+      "probe": "w3_clubs_guest_directory",
+      "verdict": "APPLIED",
+      "detail": "sports rows=3, clubs rows=3"
+    },
+    {
+      "id": "draft2",
+      "probe": "membership_lifecycle_history",
+      "verdict": "NOT-APPLIED",
+      "detail": "rpc HTTP 404 {\"code\":\"PGRST202\",\"details\":\"Searched for the function public.record_membership_lifecycle"
+    },
+    {
+      "id": "draft3",
+      "probe": "member_billing_history",
+      "verdict": "APPLIED",
+      "detail": "rpc HTTP 401 {\"code\":\"42501\",\"details\":null,\"hint\":null,\"message\":\"permission denied for function my_bi"
+    },
+    {
+      "id": "ctx",
+      "probe": "session sport embed",
+      "verdict": "RESOLVED",
+      "detail": "HTTP 200"
+    }
+  ]
+}

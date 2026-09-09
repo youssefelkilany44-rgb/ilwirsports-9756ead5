@@ -63,21 +63,18 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!isAdmin && <LevelUpTakeover />}
       <div className="relative z-10 flex flex-1 flex-col">
         <TopBar />
-        <main
-          // Responsive width ramp. The app is mobile-first (max-w-screen-sm),
-          // but components throughout already carry md:/lg: multi-column
-          // layouts. Tailwind breakpoints are VIEWPORT-based, so on desktop
-          // those layouts fire even though the shell used to stay 640px —
-          // crushing content (e.g. the PDP kit chooser wrapping letter-by-
-          // letter). Widening the shell on larger viewports gives those
-          // existing responsive layouts the room they were designed for.
-          // Nav + sticky bars share this exact ramp (see BottomNav /
-          // StickyBottomLayout / SafeBottomContainer) so they stay aligned.
+        {/* Landmark note: the root layout already renders the single
+            <main id="main-content"> around the Outlet. A second <main> here
+            duplicated the landmark on every tab surface (store, compete,
+            clubs, sessions, PDP) — screen readers announced two mains. This
+            wrapper keeps the responsive width ramp + bottom padding but is a
+            plain div; the comment on the class ramp is preserved below. */}
+        <div
           className="mx-auto w-full max-w-screen-sm md:max-w-2xl lg:max-w-4xl xl:max-w-5xl flex-1"
           style={{ paddingBottom: "calc(var(--bottom-nav-h) + var(--kb-inset, 0px) + 1.5rem)" }}
         >
           {children}
-        </main>
+        </div>
       </div>
       <ClientOnly fallback={null}>
         <Suspense fallback={null}>

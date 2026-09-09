@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft } from "lucide-react";
+import { ShoppingBag, Check, Shield, Truck, Undo2, Wind, Feather, Droplets, Trophy, Snowflake, ChevronDown, Ruler, X, Sparkle, BadgeCheck, Star, CreditCard, Lock, HeartHandshake, Clock, Flame, ListChecks, PackageCheck, Share2, Minus, Plus, ArrowLeft, ArrowRight } from "lucide-react";
 import { goBackOr } from "@/lib/safe-back";
 import { useAuth } from "@/lib/auth";
 import { getProductExtras } from "@/lib/store-extras.functions";
@@ -1776,6 +1776,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             data-psych={psych.effect}
             onClick={(e) => addSelected(e.currentTarget)}
             disabled={!priceReady || !isPurchasable || addFlow.isPending}
+            aria-label={
+              !priceReady
+                ? t("store.pdp.setPriceBeforeCheckout")
+                : added
+                  ? t("store.pdp.added")
+                  : mode === "sandbox"
+                    ? t("store.pdp.addSandbox")
+                    : isPreorder
+                      ? t("store.pdp.buyNow")
+                      : t("store.pdp.addToCart")
+            }
             className={`shimmer-bar inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-onyx shadow-[0_0_32px_rgba(212,175,55,0.35)] transition hover:bg-amber-300 disabled:opacity-50 ${
               added ? "ilwir-buy-pop" : ""
             }`}
@@ -1786,11 +1797,38 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 ? t("store.pdp.setPriceBeforeCheckout")
                 : added
                   ? t("store.pdp.added")
-                  : `${mode === "sandbox" ? t("store.pdp.addSandbox") : isPreorder ? t("store.pdp.buyNow") : t("store.pdp.addToCart")} · ${product.currency?.toUpperCase()} ${(
-                      price / 100
-                    ).toFixed(2)}`}
+                  : mode === "sandbox"
+                    ? t("store.pdp.addSandbox")
+                    : isPreorder
+                      ? t("store.pdp.buyNow")
+                      : t("store.pdp.addToCart")}
             </span>
+            {/* Price rides in a muted sibling so the action label stays an
+                exact, speakable "Buy now"/"Add to cart" — not a compound
+                string a screen reader or QA probe has to parse. */}
+            {priceReady && !added && (
+              <span className="font-mono text-[13px] font-bold tabular-nums opacity-80">
+                · {product.currency?.toUpperCase()} {(price / 100).toFixed(2)}
+              </span>
+            )}
           </button>
+          {added && (
+            <button
+              onClick={() => navigate({ to: cartHref as any })}
+              className="shrink-0 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-xs font-semibold text-amber-200"
+            >
+              {t("store.pdp.viewCart")}
+            </button>
+          )}
+          {!added && (
+            <button
+              onClick={() => navigate({ to: cartHref as any })}
+              aria-label={t("store.pdp.viewCart")}
+              className="shrink-0 rounded-full border border-border px-3 py-3 text-mist hover:text-pearl"
+            >
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )}
         </div>
         {mode !== "sandbox" && isPurchasable && !isPreorder && (
           <button
