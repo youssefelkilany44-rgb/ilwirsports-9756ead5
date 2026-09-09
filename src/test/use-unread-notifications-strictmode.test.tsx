@@ -6,12 +6,13 @@
  *   "cannot add `postgres_changes` callbacks for realtime:unread-notifs:<id>
  *    after `subscribe()`"
  *
- * The hook now mints a unique channel topic per effect-run and tracks the
- * exact channel instance for cleanup. This test renders the hook under
- * `<StrictMode>` (forcing the double mount/unmount/mount cycle) and asserts:
- *   1. each effect run creates a distinct channel
- *   2. `.on()` is only ever called before `.subscribe()` on the same channel
- *   3. cleanup removes the exact channel instance it created
+ * The hook now consumes the shared per-user realtime hub (ONE channel per
+ * user, ref-counted). This test renders the hook under `<StrictMode>`
+ * (forcing the double mount/unmount/mount cycle) plus a second simultaneous
+ * mount, and asserts the new invariants:
+ *   1. N mounts create exactly ONE channel (the shared hub)
+ *   2. `.on()` is only ever called before `.subscribe()` on that channel
+ *   3. cleanup removes the channel only after the LAST consumer unmounts
  *   4. no `reportClientError` is fired (no subscribe-guard collision)
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -89,6 +90,7 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
+import { __hubRegistryForTests } from "@/integrations/supabase/user-realtime-hub";
 
 beforeEach(() => {
   created.length = 0;
@@ -96,7 +98,7 @@ beforeEach(() => {
 });
 
 describe("useUnreadNotifications under StrictMode", () => {
-  it("never triggers callback-after-subscribe and removes the exact channel instance", async () => {
+  it("N mounts share ONE hub channel; callbacks never land after subscribe", async () => {
     const { unmount } = renderHook(() => useUnreadNotifications(), {
       wrapper: ({ children }) => <StrictMode>{children}</StrictMode>,
     });
@@ -108,23 +110,30 @@ describe("useUnreadNotifications under StrictMode", () => {
       wrapper: ({ children }) => <StrictMode>{children}</StrictMode>,
     });
 
-    expect(created.length).toBeGreaterThanOrEqual(2);
-    const topics = new Set(created.map((c) => c.topic));
-    expect(topics.size).toBe(created.length);
+    // NEW invariant: the shared hub creates exactly ONE channel for the
+    // user, no matter how many mounts consume it. This is the fix for the
+    // reconnect-storm (per-mount channels closing/reopening together).
+    expect(created.length).toBe(1);
+    expect(__hubRegistryForTests().size).toBe(1);
 
+    const ch = created[0];
     // The critical invariant: every .on() happened BEFORE .subscribe() on
-    // its own channel. Zero "after subscribe" calls means the original
-    // error message can no longer be produced.
-    for (const ch of created) {
-      expect(ch.onCallsAfterSubscribe).toBe(0);
-      expect(ch.onCallsBeforeSubscribe).toBeGreaterThan(0);
-      expect(ch.subscribed).toBe(true);
-    }
+    // the channel. Zero "after subscribe" calls means the original error
+    // message can no longer be produced.
+    expect(ch.onCallsAfterSubscribe).toBe(0);
+    expect(ch.onCallsBeforeSubscribe).toBeGreaterThan(0);
+    expect(ch.subscribed).toBe(true);
 
-    // After full unmount of both hook instances, all channels are removed.
+    // First unmount does NOT remove the shared channel — second consumer
+    // still holds it.
     unmount();
+    expect(ch.removed).toBe(false);
+    expect(__hubRegistryForTests().size).toBe(1);
+
+    // After the LAST consumer unmounts, the channel is removed.
     second.unmount();
-    for (const ch of created) expect(ch.removed).toBe(true);
+    expect(ch.removed).toBe(true);
+    expect(__hubRegistryForTests().size).toBe(0);
 
     // Subscribe-guard never fired (no duplicate-topic collision).
     expect(reportClientError).not.toHaveBeenCalled();

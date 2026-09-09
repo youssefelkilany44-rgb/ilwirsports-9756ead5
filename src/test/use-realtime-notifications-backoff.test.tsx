@@ -65,6 +65,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { useRealtimeNotifications } from "@/hooks/use-realtime-notifications";
+import { __resetUserRealtimeHubsForTests } from "@/integrations/supabase/user-realtime-hub";
 
 const wrapper = ({ children }: { children: React.ReactNode }) => {
   const qc = new QueryClient();
@@ -79,6 +80,7 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: false });
   subscribeCallbacks.length = 0;
   channels.length = 0;
+  __resetUserRealtimeHubsForTests();
   toastFn.mockClear();
   toastFn.success.mockClear();
   toastFn.error.mockClear();

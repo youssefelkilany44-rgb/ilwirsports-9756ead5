@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import { acquireUserRealtimeHub, releaseUserRealtimeHub } from "@/integrations/supabase/user-realtime-hub";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
@@ -58,6 +59,8 @@ export function TopBar() {
   // Realtime: toast the player when the host approves/declines any of their
   // access requests, regardless of which page they're on. Filtered by user_id
   // so the channel stays cheap and we never leak other users' updates.
+  // (session_access_requests is NOT a notifications table — it keeps its own
+  // channel via createSafeChannel.)
   const seenRef = useRef<Map<string, string>>(new Map());
   useEffect(() => {
     if (!user?.id) return;
@@ -117,58 +120,37 @@ export function TopBar() {
     );
   }, [user?.id, qc]);
 
-  // Realtime: bump the bell badge the moment a new notification_history row
-  // is written for this user (push delivery, in-app campaign, etc.).
+  // Realtime: bump the bell badge + toast when a new notification_history row
+  // is written for this user (push delivery, in-app campaign, etc.). Consumes
+  // the shared per-user hub — no dedicated channel of its own.
   useEffect(() => {
     if (!user?.id) return;
-    return createSafeChannel(`tb-notif:${user.id}`, (ch) =>
-      ch
-        .on(
-          "postgres_changes",
-          {
-            event: "INSERT",
-            schema: "public",
-            table: "notification_history",
-            filter: `user_id=eq.${user.id}`,
-          },
-          (payload) => {
-            const row = payload?.new as NotificationRealtimeRow | undefined;
-            if (!row?.id || row.opened_at) return;
-            if (row.title || row.body) {
-              const url = row.url;
-              toast(row.title || "New notification", {
-                description: row.body || undefined,
-                action: url
-                  ? {
-                      label: "Open",
-                      onClick: () => {
-                        if (typeof window !== "undefined") {
-                          window.location.assign(url);
-                        }
-                      },
-                    }
-                  : undefined,
-              });
-            }
-          },
-        )
-        .on(
-          "postgres_changes",
-          {
-            event: "UPDATE",
-            schema: "public",
-            table: "notification_history",
-            filter: `user_id=eq.${user.id}`,
-          },
-          (payload) => {
-            const prev = payload?.old as NotificationRealtimeRow | undefined;
-            const next = payload?.new as NotificationRealtimeRow | undefined;
-            if (!next) return;
-            void prev;
-            void next;
-          },
-        ),
-    );
+    const hub = acquireUserRealtimeHub(user.id);
+    const onHistoryInsert = (payload: { new: Record<string, unknown> }) => {
+      const row = payload?.new as NotificationRealtimeRow | undefined;
+      if (!row?.id || row.opened_at) return;
+      if (row.title || row.body) {
+        const url = row.url;
+        toast(row.title || "New notification", {
+          description: row.body || undefined,
+          action: url
+            ? {
+                label: "Open",
+                onClick: () => {
+                  if (typeof window !== "undefined") {
+                    window.location.assign(url);
+                  }
+                },
+              }
+            : undefined,
+        });
+      }
+    };
+    hub.onHistoryInsert.add(onHistoryInsert);
+    return () => {
+      hub.onHistoryInsert.delete(onHistoryInsert);
+      releaseUserRealtimeHub(user.id);
+    };
   }, [user?.id]);
 
   return (

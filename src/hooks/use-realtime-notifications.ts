@@ -2,7 +2,12 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import {
+  acquireUserRealtimeHub,
+  releaseUserRealtimeHub,
+  resyncUserRealtimeHub,
+  type Hub,
+} from "@/integrations/supabase/user-realtime-hub";
 import { currentUserId } from "@/lib/current-user";
 import { reportClientError } from "@/lib/error-reporter";
 
@@ -20,14 +25,14 @@ const BACKOFF_STEPS_MS = [2000, 4000, 8000, 16000, 32000, 60000];
 const OFFLINE_THRESHOLD = 3;
 
 /**
- * Subscribes to the current user's notifications row inserts and surfaces
- * them as in-app toasts. MVP-related notifications also invalidate caches
- * so award/revoke UI reacts immediately across the app.
+ * App-wide notifications realtime owner. Mounted ONCE from __root.
  *
- * Includes resilience: on subscription failures, retries with exponential
- * backoff (2s → 60s), reports to error-reporter, surfaces a single
- * "offline" toast after 3 consecutive failures, and a "restored" toast on
- * recovery.
+ * Owns the SINGLE per-user hub channel (see user-realtime-hub.ts): toasts on
+ * new notifications, cache invalidation, retry with exponential backoff
+ * (2s → 60s) on channel failure, "offline"/"restored" toasts, and
+ * resyncUserRealtimeHub on reconnect. Every other consumer (TopBar bell,
+ * useUnreadNotifications) listens to the hub without creating channels —
+ * so one socket drop produces ONE reconnect, not one per consumer.
  */
 export function useRealtimeNotifications() {
   const qc = useQueryClient();
@@ -43,10 +48,13 @@ export function useRealtimeNotifications() {
   const reconnectingRef = useRef(false);
   // Per-session (uid, reason) telemetry dedupe — see handleFailure.
   const reportedFailureKeysRef = useRef<Set<string>>(new Set());
+  // Hub handle for the current subscription; null when unsubscribed.
+  const hubRef = useRef<Hub | null>(null);
 
   useEffect(() => {
-    let cleanupChannel: (() => void) | null = null;
     let cancelled = false;
+    // Credentials for the status listener — reset on each (re)subscribe.
+    let subUid: string | null = null;
 
     const clearRetry = () => {
       if (retryTimerRef.current) {
@@ -64,15 +72,7 @@ export function useRealtimeNotifications() {
         retryTimerRef.current = null;
         if (cancelled) return;
         reconnectingRef.current = false;
-        // Tear down any half-open channel before retrying.
-        if (cleanupChannel) {
-          try {
-            cleanupChannel();
-          } catch {}
-          cleanupChannel = null;
-        }
-        userIdRef.current = null;
-        void subscribeFor(uid);
+        resyncUserRealtimeHub(uid);
       }, delay);
     };
 
@@ -111,14 +111,7 @@ export function useRealtimeNotifications() {
               offlineToastShownRef.current = false;
               toast.dismiss("realtime-notifications-offline");
               clearRetry();
-              if (cleanupChannel) {
-                try {
-                  cleanupChannel();
-                } catch {}
-                cleanupChannel = null;
-              }
-              userIdRef.current = null;
-              void subscribeFor(uid);
+              resyncUserRealtimeHub(uid);
             },
           },
         });
@@ -144,80 +137,81 @@ export function useRealtimeNotifications() {
       wasConnectedRef.current = true;
     };
 
-    const subscribeFor = async (uid: string) => {
-      if (cancelled) return;
-      if (userIdRef.current === uid && cleanupChannel) return;
-      userIdRef.current = uid;
+    const onInsert = (payload: { new: Record<string, unknown> }) => {
+      const n = payload.new as unknown as NotificationRow;
+      if (!n || seen.current.has(n.id)) return;
+      seen.current.add(n.id);
 
-      cleanupChannel = createSafeChannel(
-        `notifications:${uid}`,
-        (ch) =>
-          ch.on(
-            "postgres_changes",
-            {
-              event: "INSERT",
-              schema: "public",
-              table: "notifications",
-              filter: `user_id=eq.${uid}`,
-            },
-            (payload: any) => {
-              const n = payload.new as NotificationRow;
-              if (!n || seen.current.has(n.id)) return;
-              seen.current.add(n.id);
+      const isMvp = n.type === "mvp_award" || n.type === "mvp_revoked";
+      const isWeather = n.type === "weather_alert";
+      const flavor =
+        n.type === "mvp_award"
+          ? toast.success
+          : n.type === "mvp_revoked"
+            ? toast.warning
+            : isWeather
+              ? toast.warning
+              : toast;
 
-              const isMvp = n.type === "mvp_award" || n.type === "mvp_revoked";
-              const isWeather = n.type === "weather_alert";
-              const flavor =
-                n.type === "mvp_award"
-                  ? toast.success
-                  : n.type === "mvp_revoked"
-                    ? toast.warning
-                    : isWeather
-                      ? toast.warning
-                      : toast;
+      const displayTitle = isWeather ? n.title.replace(/^weather:[^·]*·\s*/, "") : n.title;
 
-              const displayTitle = isWeather ? n.title.replace(/^weather:[^·]*·\s*/, "") : n.title;
+      flavor(displayTitle, {
+        description: n.body ?? undefined,
+        duration: isMvp || isWeather ? 8000 : 5000,
+        action: n.link
+          ? {
+              label: "View",
+              onClick: () => {
+                if (typeof window !== "undefined") {
+                  window.location.assign(n.link!);
+                }
+              },
+            }
+          : undefined,
+      });
 
-              flavor(displayTitle, {
-                description: n.body ?? undefined,
-                duration: isMvp || isWeather ? 8000 : 5000,
-                action: n.link
-                  ? {
-                      label: "View",
-                      onClick: () => {
-                        if (typeof window !== "undefined") {
-                          window.location.assign(n.link!);
-                        }
-                      },
-                    }
-                  : undefined,
-              });
-
-              if (isMvp) {
-                qc.invalidateQueries({ queryKey: ["mvp-awards"] });
-                qc.invalidateQueries({ queryKey: ["mvp-history"] });
-                qc.invalidateQueries({ queryKey: ["rewards"] });
-                qc.invalidateQueries({ queryKey: ["xp-feed"] });
-                qc.invalidateQueries({ queryKey: ["achievements-rewards"] });
-              }
-              qc.invalidateQueries({ queryKey: ["notifications"] });
-            },
-          ),
-        (status, err) => {
-          if (cancelled) return;
-          if (status === "SUBSCRIBED") {
-            handleSuccess();
-          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-            handleFailure(uid, status, err);
-          }
-        },
-      );
+      if (isMvp) {
+        qc.invalidateQueries({ queryKey: ["mvp-awards"] });
+        qc.invalidateQueries({ queryKey: ["mvp-history"] });
+        qc.invalidateQueries({ queryKey: ["rewards"] });
+        qc.invalidateQueries({ queryKey: ["xp-feed"] });
+        qc.invalidateQueries({ queryKey: ["achievements-rewards"] });
+      }
+      qc.invalidateQueries({ queryKey: ["notifications"] });
     };
+
+    const subscribeFor = (uid: string) => {
+      if (cancelled) return;
+      if (userIdRef.current === uid && hubRef.current) return;
+      // Release a previous hub hold if the user changed.
+      if (userIdRef.current && userIdRef.current !== uid) {
+        releaseUserRealtimeHub(userIdRef.current);
+        hubRef.current = null;
+      }
+      userIdRef.current = uid;
+      const hub = acquireUserRealtimeHub(uid);
+      hubRef.current = hub;
+      subUid = uid;
+      hub.onNotificationsInsert.add(onInsert);
+      const onStatus = (status: string, err?: Error) => {
+        if (cancelled || subUid !== uid) return;
+        if (status === "SUBSCRIBED") {
+          handleSuccess();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          handleFailure(uid, status, err);
+        }
+      };
+      hub.onStatus.add(onStatus);
+      // Track for cleanup below.
+      listenersRef.current = { onStatus, onInsert };
+    };
+
+    const listenersRef = { current: null as null | { onStatus: (s: string, e?: Error) => void; onInsert: (p: { new: Record<string, unknown> }) => void } };
 
     const subscribe = async () => {
       const uid = await currentUserId();
       if (!uid || cancelled) return;
-      await subscribeFor(uid);
+      subscribeFor(uid);
     };
 
     void subscribe();
@@ -231,14 +225,14 @@ export function useRealtimeNotifications() {
           toast.dismiss("realtime-notifications-offline");
           offlineToastShownRef.current = false;
         }
-        if (cleanupChannel) {
-          try {
-            cleanupChannel();
-          } catch {}
-          cleanupChannel = null;
+        if (userIdRef.current && hubRef.current && listenersRef.current) {
+          hubRef.current.onNotificationsInsert.delete(listenersRef.current.onInsert);
+          hubRef.current.onStatus.delete(listenersRef.current.onStatus);
+          releaseUserRealtimeHub(userIdRef.current);
         }
+        hubRef.current = null;
         userIdRef.current = null;
-        if (nextId) void subscribeFor(nextId);
+        if (nextId) subscribeFor(nextId);
       }
     });
 
@@ -246,12 +240,14 @@ export function useRealtimeNotifications() {
       cancelled = true;
       clearRetry();
       authSub.subscription.unsubscribe();
-      if (cleanupChannel) {
-        try {
-          cleanupChannel();
-        } catch {}
-        cleanupChannel = null;
+      const uid = userIdRef.current;
+      if (uid && hubRef.current && listenersRef.current) {
+        hubRef.current.onNotificationsInsert.delete(listenersRef.current.onInsert);
+        hubRef.current.onStatus.delete(listenersRef.current.onStatus);
+        releaseUserRealtimeHub(uid);
       }
+      hubRef.current = null;
+      userIdRef.current = null;
       if (offlineToastShownRef.current) {
         toast.dismiss("realtime-notifications-offline");
         offlineToastShownRef.current = false;
