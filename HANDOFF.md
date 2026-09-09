@@ -1,4 +1,66 @@
-﻿# CANONICAL RELEASE 0909-PHASE2 — DB CUTOVER VERIFIED LIVE, 2026-09-09. Read this first.
+﻿# CANONICAL RELEASE 0909-WAVE4 — REALTIME STORM FIXED, 2026-09-09. Read this first.
+
+`main` @ `9a3741e89` (remote-verified; includes Lovable's owner-driven
+`a08552b49` — regenerated types + preview-server secret config).
+Deployed at last check: `0637ef694` lineage — publish needed for the
+realtime fix below.
+
+## P0 REALTIME — root cause found and fixed (`9a3741e89`)
+
+The tens-of-thousands `Realtime subscription CLOSED` / `CHANNEL_ERROR`
+storm on `notifications` + `notification_history` was NOT a Supabase
+outage: FIVE independent subscribers each created their own channel
+(root toast hook, TopBar bell, useUnreadNotifications ×2, plus per-card
+channels elsewhere), each with a RANDOM topic suffix per mount. One
+socket drop closed every channel simultaneously; every consumer retried
+on its own timer; every remount re-subscribed — an amplifying
+reconnect/storm loop that also drowned telemetry.
+
+Fix: `src/integrations/supabase/user-realtime-hub.ts` — ONE channel per
+user (deterministic topic `user-notif-hub:{uid}`, no random suffix), 6
+postgres_changes bindings covering both tables, ref-counted
+acquire/release, listener fan-out, resync API.
+- `useRealtimeNotifications` (root mount) is the single lifecycle owner —
+  backoff 2s→60s, offline/restored toasts, telemetry dedupe preserved;
+  a reconnect now resyncs ONE channel.
+- `useUnreadNotifications` + TopBar bell consume the hub — zero own
+  channels. Unread stays ONE canonical derivation
+  (historyCount + notifCount; deletes recount from source).
+- Tests: StrictMode invariant rewritten (N mounts → 1 channel),
+  backoff suite 4/4, new hub contract suite — 9/9 across the three
+  files; chat/DM channels intentionally NOT merged (different domain).
+- Per-card `sp:*` channels (PremiumSessionCard) remain a known
+  proliferation source on long lists — smaller storm (cards don't
+  self-report), follow-up candidate, NOT release-blocking.
+
+## Preview SUPABASE_SERVICE_ROLE_KEY
+
+Lovable's `a08552b49` "Fixed Supabase preview server" configured the
+secret owner-side; local code path (client.server.ts) already fails with
+the actionable "Connect Supabase in Lovable Cloud" message, server-only,
+no client exposure, no auth weakened. No code change needed.
+
+## Deployed store acceptance (BROWSER_DEPLOYED, 2026-09-09)
+
+All 13 public/admin store routes HTTP 200. Storefront HTML carries
+products + prices; PDP JSON-LD + canonical verified; guest checkout
+reachable. Live catalogue: 4 published rows via
+`store_public_products` (3 power-ups + Signal Jersey `fcab8016`, now
+LIVE); raw tables 401-locked (correct). Owner's 12-total/8-draft claim is
+consistent — drafts are admin-only by design and unverifiable via anon.
+
+Gates on `9a3741e89`: tsc 0 · unit 706/707 files green (one known
+full-suite money-webhook flake, passes standalone in 1.2s) · build 0 ·
+local smoke: 1 main landmark, 0 pageerror.
+
+OWNER ACTIONS (3): 1. **Publish** so the realtime fix ships (verify
+version.json); 2. HitPay sandbox credentials when ready (cutover stays
+NO); 3. after publish: watch telemetry — CLOSED events should drop from
+tens-of-thousands to ~zero per socket drop.
+
+---
+
+# PRIOR: CANONICAL RELEASE 0909-PHASE2 — DB CUTOVER VERIFIED LIVE.
 
 `main` @ `ccf3e402b` (remote-verified; includes Lovable's owner-driven merge
 `954e4444f` — regenerated `types.ts` + re-apply migration
