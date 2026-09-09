@@ -743,6 +743,13 @@ export type Database = {
             referencedRelation: "product_variants"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "cart_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_variants"
+            referencedColumns: ["id"]
+          },
         ]
       }
       carts: {
@@ -1719,6 +1726,32 @@ export type Database = {
             columns: ["sport_id"]
             isOneToOne: false
             referencedRelation: "sports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commerce_welcome_claims: {
+        Row: {
+          claimed_at: string
+          order_id: string
+          user_id: string
+        }
+        Insert: {
+          claimed_at?: string
+          order_id: string
+          user_id: string
+        }
+        Update: {
+          claimed_at?: string
+          order_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commerce_welcome_claims_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
             referencedColumns: ["id"]
           },
         ]
@@ -4734,6 +4767,13 @@ export type Database = {
             referencedRelation: "product_variants"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "order_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_variants"
+            referencedColumns: ["id"]
+          },
         ]
       }
       order_notes: {
@@ -4779,6 +4819,7 @@ export type Database = {
           barakah_contribution_cents: number
           bundle_discount_cents: number
           carrier: string | null
+          commerce_quote: Json | null
           commission_cents: number | null
           commission_rate_bps_snapshot: number | null
           created_at: string
@@ -4830,6 +4871,7 @@ export type Database = {
           barakah_contribution_cents?: number
           bundle_discount_cents?: number
           carrier?: string | null
+          commerce_quote?: Json | null
           commission_cents?: number | null
           commission_rate_bps_snapshot?: number | null
           created_at?: string
@@ -4881,6 +4923,7 @@ export type Database = {
           barakah_contribution_cents?: number
           bundle_discount_cents?: number
           carrier?: string | null
+          commerce_quote?: Json | null
           commission_cents?: number | null
           commission_rate_bps_snapshot?: number | null
           created_at?: string
@@ -5759,6 +5802,13 @@ export type Database = {
             referencedRelation: "product_variants"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "preview_cart_items_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_variants"
+            referencedColumns: ["id"]
+          },
         ]
       }
       preview_carts: {
@@ -5922,6 +5972,13 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "product_ai_drafts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
         ]
       }
       product_bundles: {
@@ -5987,6 +6044,13 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "product_images_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
         ]
       }
       product_packages: {
@@ -6028,6 +6092,13 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "product_packages_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
         ]
       }
       product_seo_drafts: {
@@ -6058,6 +6129,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: true
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_seo_drafts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "store_public_products"
             referencedColumns: ["id"]
           },
         ]
@@ -6114,10 +6192,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "product_variants_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_packages"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "product_variants_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
             referencedColumns: ["id"]
           },
         ]
@@ -6153,6 +6245,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: true
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_xp_rules_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "store_public_products"
             referencedColumns: ["id"]
           },
         ]
@@ -6295,10 +6394,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "products_draft_of_fkey"
+            columns: ["draft_of"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "products_upsell_product_id_fkey"
             columns: ["upsell_product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_upsell_product_id_fkey"
+            columns: ["upsell_product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
             referencedColumns: ["id"]
           },
         ]
@@ -7129,6 +7242,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
             referencedColumns: ["id"]
           },
         ]
@@ -9557,6 +9677,13 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "store_best_sellers_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
         ]
       }
       store_collections: {
@@ -9747,10 +9874,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "store_gwp_offers_gift_product_id_fkey"
+            columns: ["gift_product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "store_gwp_offers_gift_variant_id_fkey"
             columns: ["gift_variant_id"]
             isOneToOne: false
             referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_gwp_offers_gift_variant_id_fkey"
+            columns: ["gift_variant_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_variants"
             referencedColumns: ["id"]
           },
         ]
@@ -9873,6 +10014,13 @@ export type Database = {
             columns: ["gwp_gift_variant_id"]
             isOneToOne: false
             referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_offer_evaluations_gwp_gift_variant_id_fkey"
+            columns: ["gwp_gift_variant_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_variants"
             referencedColumns: ["id"]
           },
           {
@@ -10000,6 +10148,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_volume_tiers_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
             referencedColumns: ["id"]
           },
         ]
@@ -11467,10 +11622,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "wishlist_alert_log_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "wishlist_alert_log_variant_id_fkey"
             columns: ["variant_id"]
             isOneToOne: false
             referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wishlist_alert_log_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_variants"
             referencedColumns: ["id"]
           },
           {
@@ -11687,81 +11856,6 @@ export type Database = {
       }
     }
     Views: {
-      store_public_products: {
-        Row: {
-          catalog_visible: boolean | null
-          club_id: string | null
-          collection_id: string | null
-          compare_at_price_cents: number | null
-          created_at: string | null
-          currency: string | null
-          description: string | null
-          drop_at: string | null
-          early_access_until: string | null
-          faq: Json | null
-          id: string | null
-          is_active: boolean | null
-          metadata: Json | null
-          pillars: Json | null
-          preorder: boolean | null
-          price_cents: number | null
-          primary_media: string | null
-          product_kind: string | null
-          publish_at: string | null
-          slug: string | null
-          sort: number | null
-          spin_frames: Json | null
-          status: Database["public"]["Enums"]["store_entity_status"] | null
-          thumb_url: string | null
-          title: string | null
-          unlock_level: number | null
-          updated_at: string | null
-          upsell_product_id: string | null
-          video_aspect: number | null
-          video_height: number | null
-          video_poster_url: string | null
-          video_url: string | null
-          video_width: number | null
-        }
-        Relationships: []
-      }
-      store_public_product_images: {
-        Row: {
-          alt: string | null
-          id: string | null
-          position: number | null
-          product_id: string | null
-          url: string | null
-        }
-        Relationships: []
-      }
-      store_public_product_variants: {
-        Row: {
-          color: string | null
-          id: string | null
-          package_id: string | null
-          price_cents: number | null
-          product_id: string | null
-          size: string | null
-          sku: string | null
-          sort: number | null
-          stock: number | null
-        }
-        Relationships: []
-      }
-      store_public_product_packages: {
-        Row: {
-          campaign_eligible: boolean | null
-          code: string | null
-          id: string | null
-          included_items: Json | null
-          price_cents: number | null
-          product_id: string | null
-          sort: number | null
-          title: string | null
-        }
-        Relationships: []
-      }
       community_builder_stats: {
         Row: {
           builder_level: number | null
@@ -11844,6 +11938,295 @@ export type Database = {
             columns: ["session_id"]
             isOneToOne: false
             referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_public_product_images: {
+        Row: {
+          alt: string | null
+          id: string | null
+          position: number | null
+          product_id: string | null
+          url: string | null
+        }
+        Insert: {
+          alt?: string | null
+          id?: string | null
+          position?: number | null
+          product_id?: string | null
+          url?: string | null
+        }
+        Update: {
+          alt?: string | null
+          id?: string | null
+          position?: number | null
+          product_id?: string | null
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_images_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_images_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_public_product_packages: {
+        Row: {
+          campaign_eligible: boolean | null
+          code: string | null
+          id: string | null
+          included_items: Json | null
+          price_cents: number | null
+          product_id: string | null
+          sort: number | null
+          title: string | null
+        }
+        Insert: {
+          campaign_eligible?: boolean | null
+          code?: string | null
+          id?: string | null
+          included_items?: Json | null
+          price_cents?: number | null
+          product_id?: string | null
+          sort?: number | null
+          title?: string | null
+        }
+        Update: {
+          campaign_eligible?: boolean | null
+          code?: string | null
+          id?: string | null
+          included_items?: Json | null
+          price_cents?: number | null
+          product_id?: string | null
+          sort?: number | null
+          title?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_packages_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_packages_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_public_product_variants: {
+        Row: {
+          color: string | null
+          id: string | null
+          package_id: string | null
+          price_cents: number | null
+          product_id: string | null
+          size: string | null
+          sku: string | null
+          sort: number | null
+          stock: number | null
+        }
+        Insert: {
+          color?: string | null
+          id?: string | null
+          package_id?: string | null
+          price_cents?: number | null
+          product_id?: string | null
+          size?: string | null
+          sku?: string | null
+          sort?: number | null
+          stock?: number | null
+        }
+        Update: {
+          color?: string | null
+          id?: string | null
+          package_id?: string | null
+          price_cents?: number | null
+          product_id?: string | null
+          size?: string | null
+          sku?: string | null
+          sort?: number | null
+          stock?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_variants_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "product_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_variants_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_product_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_public_products: {
+        Row: {
+          catalog_visible: boolean | null
+          club_id: string | null
+          collection_id: string | null
+          compare_at_price_cents: number | null
+          created_at: string | null
+          currency: string | null
+          description: string | null
+          drop_at: string | null
+          early_access_until: string | null
+          faq: Json | null
+          id: string | null
+          is_active: boolean | null
+          metadata: Json | null
+          pillars: Json | null
+          preorder: boolean | null
+          price_cents: number | null
+          primary_media: string | null
+          product_kind: string | null
+          publish_at: string | null
+          slug: string | null
+          sort: number | null
+          spin_frames: Json | null
+          status: Database["public"]["Enums"]["store_entity_status"] | null
+          thumb_url: string | null
+          title: string | null
+          unlock_level: number | null
+          updated_at: string | null
+          upsell_product_id: string | null
+          video_aspect: number | null
+          video_height: number | null
+          video_poster_url: string | null
+          video_url: string | null
+          video_width: number | null
+        }
+        Insert: {
+          catalog_visible?: boolean | null
+          club_id?: string | null
+          collection_id?: string | null
+          compare_at_price_cents?: number | null
+          created_at?: string | null
+          currency?: string | null
+          description?: string | null
+          drop_at?: string | null
+          early_access_until?: string | null
+          faq?: Json | null
+          id?: string | null
+          is_active?: boolean | null
+          metadata?: never
+          pillars?: Json | null
+          preorder?: boolean | null
+          price_cents?: number | null
+          primary_media?: string | null
+          product_kind?: string | null
+          publish_at?: string | null
+          slug?: string | null
+          sort?: number | null
+          spin_frames?: Json | null
+          status?: Database["public"]["Enums"]["store_entity_status"] | null
+          thumb_url?: string | null
+          title?: string | null
+          unlock_level?: number | null
+          updated_at?: string | null
+          upsell_product_id?: string | null
+          video_aspect?: number | null
+          video_height?: number | null
+          video_poster_url?: string | null
+          video_url?: string | null
+          video_width?: number | null
+        }
+        Update: {
+          catalog_visible?: boolean | null
+          club_id?: string | null
+          collection_id?: string | null
+          compare_at_price_cents?: number | null
+          created_at?: string | null
+          currency?: string | null
+          description?: string | null
+          drop_at?: string | null
+          early_access_until?: string | null
+          faq?: Json | null
+          id?: string | null
+          is_active?: boolean | null
+          metadata?: never
+          pillars?: Json | null
+          preorder?: boolean | null
+          price_cents?: number | null
+          primary_media?: string | null
+          product_kind?: string | null
+          publish_at?: string | null
+          slug?: string | null
+          sort?: number | null
+          spin_frames?: Json | null
+          status?: Database["public"]["Enums"]["store_entity_status"] | null
+          thumb_url?: string | null
+          title?: string | null
+          unlock_level?: number | null
+          updated_at?: string | null
+          upsell_product_id?: string | null
+          video_aspect?: number | null
+          video_height?: number | null
+          video_poster_url?: string | null
+          video_url?: string | null
+          video_width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_collection_fk"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "store_collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_upsell_product_id_fkey"
+            columns: ["upsell_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_upsell_product_id_fkey"
+            columns: ["upsell_product_id"]
+            isOneToOne: false
+            referencedRelation: "store_public_products"
             referencedColumns: ["id"]
           },
         ]
@@ -12258,6 +12641,10 @@ export type Database = {
           top_code: string
           triggered: boolean
         }[]
+      }
+      finalize_commerce_quote: {
+        Args: { _order_id: string; _quote: Json }
+        Returns: Json
       }
       flex_apply_confirmed_result: {
         Args: { _result_id: string }
@@ -12708,6 +13095,10 @@ export type Database = {
       storage_mark_purged: {
         Args: { _error?: string; _id: string }
         Returns: undefined
+      }
+      store_public_product_metadata: {
+        Args: { kind: string; raw: Json }
+        Returns: Json
       }
       store_recent_aov_cents: { Args: { _days?: number }; Returns: number }
       store_suggested_gwp_threshold_cents: {
