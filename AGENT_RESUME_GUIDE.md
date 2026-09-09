@@ -84,7 +84,7 @@ NEXT: Astra review/integrate; Publish to clear deploy lag; re-run `node scripts/
 - EVIDENCE: signed-action + guest-resume `17/17`; full focused gate `93/93`; full unit `6535 passed / 172 skipped`; webhook file standalone `22/22`; strict typecheck `0` errors; production `vite build` exit `0`.
 - SEPARATION: realtime hub `9a3741e89` remains separate from canonical QA artifact deletions; no QA deletion was staged here.
 - NOT DONE: no HitPay request, sandbox payment, webhook delivery, production migration, Lovable publish, TestSprite run, or deployed browser proof. The full unit run retains the known live-membership network-control failure and one webhook timeout under suite load; the webhook file passes standalone `22/22`. T007/T017/T033 remain open.
-- PUSH: feature branch `codex/commerce-kernel-convergence` is verified at `3b070ff2bed28289d57c13485c92db708399b7e1`; no main merge, Lovable publish, or production migration was performed.
+- PUSH: feature branch `codex/commerce-kernel-convergence` is verified at `9c38de462822e4f1dbbd94a680868d83515aa893`; no main merge, Lovable publish, or production migration was performed.
 - NEXT: owner deploys the candidate and supplies the gated HitPay sandbox request/payment/webhook evidence; then rerun deployed browser/TestSprite proof. Keep T007/T017/T033 open until that evidence exists.
 
 ## NOT DONE
