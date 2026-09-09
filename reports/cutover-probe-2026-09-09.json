@@ -1,0 +1,49 @@
+﻿
+JSON:
+{
+  "at": "2026-09-09T02:26:33.349Z",
+  "probes": [
+    {
+      "step": 1,
+      "probe": "orders.quote_snapshot",
+      "verdict": "NOT-APPLIED",
+      "detail": "orders.id exists, but quote_snapshot column absent (42703)"
+    },
+    {
+      "step": 2,
+      "probe": "store_payment_attempts",
+      "verdict": "NOT-APPLIED",
+      "detail": "PGRST205 table does not exist"
+    },
+    {
+      "step": 3,
+      "probe": "store_volume_tiers scope",
+      "verdict": "NOT-APPLIED",
+      "detail": "1 unscoped campaign row(s) still live"
+    },
+    {
+      "step": 4,
+      "probe": "store_public_products / products",
+      "verdict": "UNKNOWN",
+      "detail": "view HTTP 200, products HTTP 401"
+    },
+    {
+      "step": 5,
+      "probe": "sports/clubs/sponsors anon rows",
+      "verdict": "NOT-APPLIED",
+      "detail": "sports=200/0 clubs=200/0 sponsors=200/0 (200/0 = policy missing)"
+    },
+    {
+      "step": 6,
+      "probe": "store_gwp_offers (barakah retire)",
+      "verdict": "UNDETERMINED",
+      "detail": "probe HTTP 200 ΓÇö runbook: idempotent, optional, goes last"
+    },
+    {
+      "step": 0,
+      "probe": "league_seasons baseline",
+      "verdict": "APPLIED",
+      "detail": "HTTP 200"
+    }
+  ]
+}
