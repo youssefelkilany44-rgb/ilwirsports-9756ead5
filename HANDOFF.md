@@ -1,7 +1,69 @@
-﻿# RELEASE WAVE 3 â€” MUSE SPARK 1.3 root convergence checkpoint, 2026-09-08. Read this first.
+﻿# CANONICAL RELEASE 0909 — ONE GREEN TREE ON MAIN, 2026-09-09. Read this first.
+
+`main` @ `15007e2ff` (remote-verified after push; fast-forward from orphan
+`bd2b35f2d`, no force). Deployed still orphan `bd2b35f2d` — nothing is live
+until the owner applies migrations + Publishes.
+
+## What this root pass did (GLM-5.3 root integrator)
+
+Recovery of ALL scattered agent work into ONE canonical release line:
+
+- Verified ancestry of every worktree/branch tip (34 branches). All were
+  already merged through `release/main-integration` `734ef8fe2` EXCEPT five
+  stragglers, which were cherry-picked in dependency-safe order onto
+  `integration/root-glm-canonical-0909`:
+  - `ceba53fbf` luna-0908-ux wave1 live UX evidence probes (e2e spec + report)
+  - `4da826e6f` luna-0908-membership route-helper discovery fix (remainder —
+    the rename itself was already in canon; only the product-dialog import
+    dedup was missing)
+  - `09bd46383`/`adb5570c3`/`f7edbf63d`/`7eaa8b88a` a3-r16 evidence + the
+    signed-completed-webhook money test (`hitpay-webhook-paid-order.test.ts`)
+  - `00115cc91` a4-r16 home leaderboard board-keys test (the HomeLeaderboardCard
+    fix blob was already identical in canon)
+  - `feat/a2-r16` `2194948d6` = content-duplicate of canonical-merge `064a983ed`
+    (same patch, different parent) — no re-stack needed
+- `1660a88e3` repaired the dashed helper imports the route-discovery rename
+  left broken (`./field`→`./-field`, `./constants`→`./-constants` across 7
+  admin store helpers) — this is what had kept the canon tip from typechecking
+  cleanly against the renamed tree. The corrupted (mojibake) working-copy edits
+  found in the `ilwir-release-main` worktree were DISCARDED; the fix was
+  applied from clean git blobs.
+- `90dbd87e0` aligned the stale T015 test with the shipped honest copy
+  ("Club chat unavailable" — Principle V; a2 had removed the fabricated
+  "coming soon").
+- `0c5b82585` browser matrix on the integrated tree; `15007e2ff` stamped
+  `public/version.json` with the canonical main SHA.
+
+GATES ON THE FINAL MERGED TREE (this tip, not branch-local claims):
+tsc 0 errors · unit **6403 passed / 0 failed / 165 skipped (707 files)** ·
+build exit 0 · commerce release precheck **35/35** · owner-apply SQL scanner
+**513 migrations PASS** · browser **75 probes, 0 overflow, 0 pageerror**
+(10 public routes × 7 viewports 320–1280 + /checkout/guest + admin store
+surfaces + PDP; only known guest-401 fail-closed console noise + one
+report-only CSP notice). Evidence: `reports/integ-browser-qa-summary.json`,
+`test-results/integ-ux-*/`.
+
+MIGRATION TRUTH (unchanged from wave 3, files verified present on main):
+- Six commerce migrations to run in order per `APPLY-ORDER-VERIFIED.md` §3.
+- Three w3 drafts in `supabase/drafts/` (apply after the six, in order).
+- Steps 7–15 of the older list remain PENDING OWNER APPLY.
+
+OWNER ACTIONS (3): 1. apply the six migrations + three drafts in order;
+2. verify Lovable editor synced to `15007e2ff`, then Publish and confirm
+`https://ilwirsports.app/version.json` == `15007e2ff`; 3. sandbox HitPay
+runbook (credentialed) on the deployed build, then /admin/store health cards.
+
+NOT PROVEN (root): Lovable editor sync state (owner-gated — verify in the
+Lovable UI); no checkout/webhook/sandbox payment (no HITPAY_* credentials);
+TestSprite needs the deployed candidate; deployed site still shows orphan
+`bd2b35f2d`.
+
+---
+
+# PRIOR: RELEASE WAVE 3 — MUSE SPARK 1.3 root convergence checkpoint, 2026-09-08.
 
 Canonical `codex/commerce-kernel-convergence` @ `d8b241ee1` (remote-verified
-after push). Deployed still orphan `bd2b35f2d` â€” nothing in this branch is
+after push). Deployed still orphan `bd2b35f2d` — nothing in this branch is
 live until the owner applies migrations + Publishes.
 
 ## What this root pass did (five fresh-context workers + root integration)
