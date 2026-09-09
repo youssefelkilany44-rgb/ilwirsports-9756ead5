@@ -5510,7 +5510,7 @@ export type Database = {
           provider_ref: string | null
           session_id: string | null
           status: Database["public"]["Enums"]["payment_status"]
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           amount_cents: number
@@ -5522,7 +5522,7 @@ export type Database = {
           provider_ref?: string | null
           session_id?: string | null
           status?: Database["public"]["Enums"]["payment_status"]
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           amount_cents?: number
@@ -5534,7 +5534,7 @@ export type Database = {
           provider_ref?: string | null
           session_id?: string | null
           status?: Database["public"]["Enums"]["payment_status"]
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -10039,6 +10039,60 @@ export type Database = {
           },
         ]
       }
+      store_payment_attempts: {
+        Row: {
+          attempt_token: string
+          created_at: string
+          mode: string
+          order_id: string
+          payment_id: string | null
+          provider_ref: string | null
+          quote_hash: string
+          state: string
+          updated_at: string
+          url: string | null
+        }
+        Insert: {
+          attempt_token?: string
+          created_at?: string
+          mode: string
+          order_id: string
+          payment_id?: string | null
+          provider_ref?: string | null
+          quote_hash: string
+          state?: string
+          updated_at?: string
+          url?: string | null
+        }
+        Update: {
+          attempt_token?: string
+          created_at?: string
+          mode?: string
+          order_id?: string
+          payment_id?: string | null
+          provider_ref?: string | null
+          quote_hash?: string
+          state?: string
+          updated_at?: string
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_payment_attempts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_payment_attempts_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_promo_banners: {
         Row: {
           active: boolean
@@ -12360,6 +12414,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      begin_store_payment_attempt: {
+        Args: { _mode: string; _order_id: string; _quote_hash: string }
+        Returns: Json
+      }
       can_access_session_chat: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
@@ -12440,6 +12498,16 @@ export type Database = {
         }
       }
       close_session_poll: { Args: { _poll_id: string }; Returns: undefined }
+      complete_store_payment_attempt: {
+        Args: {
+          _attempt_token: string
+          _mode: string
+          _order_id: string
+          _provider_ref: string
+          _url: string
+        }
+        Returns: string
+      }
       confirm_flex_match_result: {
         Args: {
           p_confirm: boolean
@@ -13045,6 +13113,10 @@ export type Database = {
       }
       request_league_fixture_postponement: {
         Args: { _fixture_id: string; _reason: string }
+        Returns: undefined
+      }
+      reserve_commerce_quote_stock: {
+        Args: { _order_id: string; _quote: Json }
         Returns: undefined
       }
       reserve_order_stock: { Args: { _order_id: string }; Returns: undefined }
