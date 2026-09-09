@@ -78,6 +78,14 @@ NEXT: Astra review/integrate; Publish to clear deploy lag; re-run `node scripts/
 - BROWSER: NOT RUN this wave after prior interrupted local server session.
 - LIVE_DB / SANDBOX_PROVIDER / DEVICE / TestSprite billed run: NOT PROVEN.
 
+## ASTRA / LUNA CONTINUATION CHECKPOINT - 2026-09-10
+
+- DID: completed OpenCode integration checkpoint `2728d7453`, including guest checkout order-resume protection and signed-action/session changes.
+- EVIDENCE: focused `93/93`; full unit `6535 passed / 172 skipped`; webhook file standalone `22/22`; typecheck passed with an 8 GB Node heap.
+- SEPARATION: realtime hub `9a3741e89` remains separate from canonical QA artifact deletions; no QA deletion was staged here.
+- NOT DONE: no HitPay request, sandbox payment, webhook delivery, production migration, Lovable publish, or TestSprite run. T007/T017/T033 remain open.
+- NEXT: push the feature checkpoint and verify the remote SHA; owner runs the sandbox runbook on a deployed candidate.
+
 ## NOT DONE
 
 - Popper helper-rename commit still unavailable here; do not invent SHA.
