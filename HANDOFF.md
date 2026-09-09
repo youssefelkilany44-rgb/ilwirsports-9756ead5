@@ -1,4 +1,70 @@
-﻿# CANONICAL RELEASE 0909 — ONE GREEN TREE ON MAIN, 2026-09-09. Read this first.
+﻿# CANONICAL RELEASE 0909-PHASE2 — DB CUTOVER VERIFIED LIVE, 2026-09-09. Read this first.
+
+`main` @ `ccf3e402b` (remote-verified; includes Lovable's owner-driven merge
+`954e4444f` — regenerated `types.ts` + re-apply migration
+`20260909022620_84b95bf6…sql` for the public-catalogue views in its instance).
+Deployed site: `8eff60403` at last check (publish predates the UX/a11y commit
+`b45af6ada` — republish needed to ship it).
+
+## LIVE_DB cutover audit (read-only anon probes, evidence:
+`reports/cutover-live-audit-2026-09-09.json`, script
+`scripts/probe-cutover-full.mjs`)
+
+The owner ran ALL migration files in the Lovable SQL Editor. Naive probes
+misread the state (wrong column names, RPCs called without typed args —
+PostgREST parses select lists before grant checks, so 401/42501 means the
+object EXISTS and grants are refused BY DESIGN; PGRST202 "without parameters"
+fires for correctly-arg'd RPCs called with the wrong arg shape). Corrected
+methodology, corrected verdicts:
+
+| Migration | Verdict | Live proof |
+|---|---|---|
+| 1 `commerce_quote_snapshot` | **APPLIED** | `orders.commerce_quote` + `commerce_welcome_claims` columns selectable (401 = RLS-locked, exists) |
+| 2 `store_payment_attempts` | **APPLIED** | table + `begin_store_payment_attempt` EXECUTE denied to anon — exactly the lockdown the file creates |
+| 3 `commerce_inventory_scope` | **APPLIED** | zero unscoped volume-tier rows; `reserve_commerce_quote_stock` + `release_expired_reservations` exist + locked |
+| 4 `products_public_read_anon` | **APPLIED** | all 4 `store_public_*` views 200 with rows; raw `products`/`product_variants` 401 |
+| 5 `public_read_sports_clubs_sponsors` | **APPLIED** | sports 200/3 rows, clubs 200/3, sponsors 200/2; session sport embed resolves (was null) |
+| 6 `retire_barakah_offer` | UNDETERMINED (by design — optional/idempotent; table empty) |
+| draft1 `w3_clubs_guest_directory` | **APPLIED** | sports+clubs anon rows visible |
+| draft2 `membership_lifecycle_history` | **NOT-APPLIED** (DRAFT, owner steps in file header) |
+| draft3 `member_billing_history` | **APPLIED** | `my_billing_history` exists, anon denied |
+
+The owner's earlier "store_public_products not in schema cache" app error was
+the DEPLOYED-BUILD-BEFORE-MIGRATIONS gap: deploy `8eff60403` knew the views,
+the DB then lacked them; both sides are now aligned. Deployed /store shows
+"The House Store" with products (Obsidian Signal Jersey) + prices in HTML.
+
+## Deployed browser matrix (BROWSER_DEPLOYED, wave1 spec @ production)
+
+All 10 surfaces × 320/375/430/desktop: HTTP 200, zero overflow, zero
+pageerrors, store prices + PDP data rendering. Real findings found & fixed
+in `b45af6ada` (awaiting publish):
+
+1. PDP mobile ≤430px: sticky-bar button names were compound ("Buy now —
+   MYR 79.00") and there was no View-cart control — now exact accessible
+   names with price as a muted sibling + persistent View-cart.
+2. Sessions FAB accessible name was "Host a new session" (didn't match the
+   empty-state vocabulary) — now "Host a session".
+3. Duplicate `<main>` landmark on every tab surface (AppShell + compete
+   rendered nested mains inside root's main) — AppShell wrapper is now a
+   div; compete.tsx likewise. ~40 lower-traffic routes carry the same
+   nested-main pattern (systemic, follow-up sweep, NOT release-blocking).
+4. Store 320px no-price was NOT reproduced locally post-fix (price + Shop
+   the Drop CTA verified at 320).
+
+Gates on `b45af6ada` + Lovable merge `ccf3e402b`: tsc 0 · unit 6403/0 (707
+files) · build 0 · precheck 35/35 · owner-apply 513 PASS · public-read 10/10
+· local browser matrix green.
+
+OWNER ACTIONS (3): 1. Publish in Lovable so `b45af6ada`+ ships (verify
+version.json == `ccf3e402b`-lineage publish SHA); 2. decide draft2
+(membership lifecycle history — apply steps are inside the DRAFT file
+header); 3. HitPay sandbox credentials when ready (HITPAY_LIVE_CUTOVER_READY
+stays NO until SANDBOX_PROVIDER proof on the deployed build).
+
+---
+
+# PRIOR: CANONICAL RELEASE 0909 — ONE GREEN TREE ON MAIN, 2026-09-09.
 
 `main` @ `15007e2ff` (remote-verified after push; fast-forward from orphan
 `bd2b35f2d`, no force). Deployed still orphan `bd2b35f2d` — nothing is live
