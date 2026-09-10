@@ -1,8 +1,8 @@
 # Release Convergence 0910 Status Matrix
 
 Evidence timestamp: 2026-09-10T06:40:15Z. Candidate branch
-`codex/commerce-kernel-convergence-0910`; baseline
-`ea6d75d9d2bfdbec2fdf7fc29fe1c5820606df46`.
+`codex/commerce-kernel-convergence-0910`; reviewed source baseline
+`821a1432067171baf566177a45e9c04d44fd6fd6`.
 
 | ID | Status | Layer | Source SHA or artifact | Command/URL | UTC | Role/viewport | Expected | Observed | Negative control | Artifact | Remaining dependency |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -36,7 +36,10 @@ deployment, Lovable, and final-SHA TestSprite remain external or owner-gated.
 
 ## Push receipt
 
-Feature ref `codex/commerce-kernel-convergence` was verified remotely at
-`c090a7d081ee73b8ee677d1ddf78eabea37fbb33`. Remote `main` remained
-`8bc6043f6b22ed98c66a5696a962b3d1aa5736cf`. No merge, publish, production SQL, provider request,
-or TestSprite run occurred.
+Before this pointer commit, feature ref `codex/commerce-kernel-convergence` was
+verified remotely at `821a1432067171baf566177a45e9c04d44fd6fd6`. Remote `main`
+was `8bc6043f6b22ed98c66a5696a962b3d1aa5736cf`. The focused release/QA run
+then passed 16 files and 173 tests; typecheck and `git diff --check` passed.
+No production SQL, provider request, Lovable Publish, or TestSprite run
+occurred. The final feature SHA and main SHA must be re-verified after the
+pointer commit and integration.

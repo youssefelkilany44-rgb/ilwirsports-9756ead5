@@ -1,4 +1,11 @@
-﻿# CANONICAL RELEASE 0909-WAVE4 — REALTIME STORM FIXED, 2026-09-09. Read this first.
+﻿# FINAL MAIN CONVERGENCE HANDOFF - 2026-09-10
+
+Read `docs/ai/RELEASE_POINTER.md` first. It is the current release pointer.
+The checkpoint records below are historical evidence and must not override it.
+
+---
+
+# CANONICAL RELEASE 0909-WAVE4 - REALTIME STORM FIXED (historical)
 
 `main` @ `9a3741e89` (remote-verified; includes Lovable's owner-driven
 `a08552b49` — regenerated types + preview-server secret config).

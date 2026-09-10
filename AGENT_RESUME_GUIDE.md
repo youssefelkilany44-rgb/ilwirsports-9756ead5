@@ -1,4 +1,12 @@
-﻿# MUSE SPARK 1.3 ROOT CHECKPOINT - 2026-09-08 (Wave 3 finish pass)
+﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-10
+
+Read `docs/ai/RELEASE_POINTER.md` first. It is the current source-of-truth
+pointer for branch ancestry, SQL gates, runtime evidence, and the 001-011 task
+inventory. The checkpoint material below is historical context only.
+
+---
+
+# MUSE SPARK 1.3 ROOT CHECKPOINT - 2026-09-08 (historical)
 
 - Canonical `codex/commerce-kernel-convergence` @ `d8b241ee1`, remote-verified
   after push. Deployed still orphan `bd2b35f2d` â€” NOTHING in this branch is

@@ -1,5 +1,11 @@
 # DB Apply Manifest
 
+## CURRENT MAIN CONVERGENCE
+
+Read [`RELEASE_POINTER.md`](RELEASE_POINTER.md) first. The three new files are
+still `NOT_APPLIED`; no SQL was executed in this checkpoint. Use the exact
+states and dependency order in the pointer, not older apply prose below.
+
 Status: proposal only. No agent in this packet applies production SQL.
 
 ## Dependency and order

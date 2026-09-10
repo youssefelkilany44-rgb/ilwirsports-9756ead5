@@ -1,5 +1,14 @@
 # Lovable Handoff
 
+## CURRENT MAIN CONVERGENCE
+
+Start with [`RELEASE_POINTER.md`](RELEASE_POINTER.md). The remote feature ref
+must be verified with `git ls-remote` before syncing. Git sync is not Lovable
+Publish; do not apply production SQL or expose a service-role key. The reviewed
+source baseline is `821a1432067171baf566177a45e9c04d44fd6fd6`, and all remaining
+deployment, DB, HitPay, FCM-device, AdSense-account, and TestSprite checks are
+explicitly unproven.
+
 ## Candidate
 
 - Feature branch: `codex/commerce-kernel-convergence-0910`.

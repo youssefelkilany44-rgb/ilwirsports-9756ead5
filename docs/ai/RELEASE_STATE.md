@@ -1,5 +1,15 @@
 # Release State
 
+## CURRENT MAIN CONVERGENCE
+
+Read [`RELEASE_POINTER.md`](RELEASE_POINTER.md) first. The reviewed feature
+source is `821a1432067171baf566177a45e9c04d44fd6fd6`; remote main was
+`8bc6043f6b22ed98c66a5696a962b3d1aa5736cf` before integration. After the
+fast-forward, prove canonical main by matching `git rev-parse HEAD` with
+`git ls-remote origin refs/heads/main`. The three new SQL gates remain
+`NOT_APPLIED`; deployed SHA, Lovable Publish, HitPay, device FCM, and TestSprite
+remain `NOT_PROVEN`.
+
 Date: 2026-09-10. Candidate branch: `codex/commerce-kernel-convergence-0910`.
 
 ## Candidate

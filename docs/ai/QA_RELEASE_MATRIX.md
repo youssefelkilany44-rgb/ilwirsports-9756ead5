@@ -1,5 +1,12 @@
 # QA Release Matrix
 
+## CURRENT MAIN CONVERGENCE
+
+Read [`RELEASE_POINTER.md`](RELEASE_POINTER.md) first. The final focused run
+passed 16 files and 173 tests; TypeScript no-emit and `git diff --check` passed.
+Production SQL, provider, device, deployed browser, and TestSprite evidence is
+still `NOT_PROVEN`.
+
 | Boundary | Local evidence | External state |
 |---|---|---|
 | Store amount/currency/reference | focused tests and SQL fixture pass | HitPay callback and production DB unverified |
