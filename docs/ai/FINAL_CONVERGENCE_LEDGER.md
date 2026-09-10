@@ -1,0 +1,144 @@
+# ILWIR SPORTS — FINAL CONVERGENCE LEDGER
+
+Durable foreman for the final convergence programme. Update this file at the end
+of every wave. It exists so a compacted context or a new session can resume
+without repeating discovery.
+
+Read order for a resuming agent: `AGENTS.md` → `docs/ai/RELEASE_POINTER.md` →
+this ledger → the domain row you are picking up.
+
+Status vocabulary:
+`DONE_AND_PROVEN`, `CODE_REQUIRED`, `TEST_REQUIRED`, `OWNER_GATED`,
+`SANDBOX_PROVIDER_REQUIRED`, `DEPLOY_REQUIRED`, `PHYSICAL_DEVICE_REQUIRED`,
+`STALE_OR_SUPERSEDED`.
+
+---
+
+## Wave log
+
+| Wave | Date | Scope | Outcome |
+|---|---|---|---|
+| 1 | 2026-09-10 | Repository truth, race-free auth reads, canonical club-chat avatar, six guardrail regressions | Landed (`e55dfd67c`) |
+| 2 | 2026-09-10 | Owner SQL gate truth, signed-action store applied, ledger created | This document |
+
+---
+
+## PRIORITY 2 — Owner SQL gates (resolved this wave)
+
+Determined against the **live schema**, not against file headers. A file named
+`*_NOT_APPLIED.sql` is not evidence of live state.
+
+| Subject | Source artifact | Live evidence | Verdict |
+|---|---|---|---|
+| Signed-action consumption store | `supabase/migrations/20260909_laneC_signed_action_consumptions_NOT_APPLIED.sql` | `to_regclass` was NULL; shipped `src/lib/signed-action.server.ts` claims nonces in this table and fails **closed** (`CONFIG`) without it | **WAS REQUIRED → NOW APPLIED** (additive, non-destructive) |
+| Signed-action outcome semantics | `supabase/drafts/release-0910/20260910_signed_action_consumption_outcomes.DRAFT.sql` | Code writes `outcome`/`failure_code`/`failure_detail`/`completed_at` | **SUPERSEDED** — folded into the single applied forward migration; do not apply the draft separately |
+| Kicked-user session reactivation | `supabase/migrations/20260909120000_join_session_no_kicked_reactivation_NOT_APPLIED.sql` | `pg_get_functiondef(join_session)` contains the kicked rejection | **ALREADY_APPLIED** — the file itself is **STALE**: it predates the live phone/profile, `gender_restriction` and `joins_locked` behaviour and would regress `join_session` if replayed verbatim. Do not run it. |
+
+Applied contract, verified live:
+- table exists with the outcome columns and the three-value check constraint;
+- RLS enabled, **no policy** (intentional: server-only table);
+- `anon` SELECT = false, `authenticated` SELECT = false, `service_role` has
+  SELECT/INSERT/UPDATE.
+
+Focused proof: `src/test/signed-action.test.ts` + `src/test/release-db-contracts.test.ts`
+— 16 passed.
+
+Security linter after the migration reports 203 findings vs 202 before. The one
+delta is `RLS Enabled No Policy` on the new server-only table, which is the
+intended design (no PostgREST role may reach it). The other 202 are pre-existing
+and out of scope for this migration.
+
+---
+
+## Domain ledger
+
+### A. Store + inventory + HitPay
+| Item | Status | Note |
+|---|---|---|
+| Server-authoritative quote, integer cents | DONE_AND_PROVEN | `commerce-quote.server.ts`, focused tests |
+| Webhook HMAC verify before any write | DONE_AND_PROVEN | `wave1-money-webhook-handler.test.ts` all pass |
+| Duplicate callback safety / dedupe claim + release | DONE_AND_PROVEN | `hitpay-idempotency.server.ts` |
+| paid → pending downgrade blocked (compare-and-set) | DONE_AND_PROVEN | `payments-record.server.ts`, release notes |
+| Guest checkout resume | DONE_AND_PROVEN | frozen-order/attempt tests |
+| Sandbox paid request + real dashboard webhook | SANDBOX_PROVIDER_REQUIRED | needs `HITPAY_API_KEY`/`HITPAY_SALT` sandbox pair + public origin |
+| Live cutover | OWNER_GATED | `specs/011-store-cutover/runbook.md` C1–C3, owner only |
+| Inventory reservation TTL under real concurrency | TEST_REQUIRED | PGlite fixture cannot prove multi-session Postgres |
+
+### B. Membership + paid rails
+| Item | Status | Note |
+|---|---|---|
+| Single initial-activation idempotency key | DONE_AND_PROVEN | one payment cannot grant two initial periods |
+| Renewal / past_due / expiry transitions | DONE_AND_PROVEN | focused tests |
+| Recurring provider callbacks | SANDBOX_PROVIDER_REQUIRED | |
+| Advertised perk ↔ entitlement parity audit | TEST_REQUIRED | `docs/entitlements-inventory.md` is the source list |
+
+### C. Sessions + host operations
+| Item | Status | Note |
+|---|---|---|
+| Kicked user cannot rejoin | DONE_AND_PROVEN | live function guard verified this wave |
+| join / waitlist / promotion / leave / capacity race | DONE_AND_PROVEN | RPC-level, existing suites |
+| Leave-then-rejoin actually releases the spot | TEST_REQUIRED | psql-seeded suites cannot run under the restricted sandbox role |
+| Signed one-tap RSVP / release-spot | DONE_AND_PROVEN | store now exists; replay-safe, single-use, scoped, audited |
+
+### D. Flex / Team League / Tournament
+| Item | Status | Note |
+|---|---|---|
+| Self-rating manipulation blocked | DONE_AND_PROVEN | `guard_flex_player_rating` |
+| Result dispute / confirm guard | DONE_AND_PROVEN | `guard_flex_match_result_update` |
+| Captain self-approval blocked | DONE_AND_PROVEN | league team triggers |
+| Roster eligibility schema issue | STALE_OR_SUPERSEDED | superseded by `league_team_players` authenticated-only policy |
+| Full screen-by-screen competition journeys | DEPLOY_REQUIRED | needs a published candidate + authenticated browser |
+
+### E. FCM / realtime / email
+| Item | Status | Note |
+|---|---|---|
+| Single per-user realtime hub, no channel proliferation | DONE_AND_PROVEN | `9a3741e89` |
+| Token registration / refresh / dedupe / invalid cleanup | DONE_AND_PROVEN | contract tests |
+| Managed email send, idempotency, suppression, unsubscribe | DONE_AND_PROVEN | `src/lib/email/send.server.ts`, events receiver |
+| Email actually delivering | OWNER_GATED | `updates.ilwirsports.app` awaiting DNS verification |
+| Device delivery, lock-screen action buttons | PHYSICAL_DEVICE_REQUIRED | never fabricate this evidence |
+
+### F. Clubs + chat
+| Item | Status | Note |
+|---|---|---|
+| Canonical avatar in club chat | DONE_AND_PROVEN | wave 1 |
+| Membership-checked in-session DMs | DONE_AND_PROVEN | |
+| Chat search injection hardened | DONE_AND_PROVEN | `searchChatsUniverse` |
+| Offline / reconnect / retry states at 320px | DEPLOY_REQUIRED | browser evidence |
+
+### G. UI / mobile / a11y / navigation
+| Item | Status | Note |
+|---|---|---|
+| Safe-area + bottom-nav token correctness | DONE_AND_PROVEN | `bottom-nav-height` fix |
+| 320–1280 sweep with real DOM measurement | DEPLOY_REQUIRED | Storybook browser project needs Chromium, unavailable here |
+
+### H. Admin / AdSense / SEO
+| Item | Status | Note |
+|---|---|---|
+| Admin surfaces wired (no fake buttons) | TEST_REQUIRED | click-through audit pending |
+| Static SEO (robots, ads.txt, sitemaps, OG) | DONE_AND_PROVEN | files present in `public/` |
+| ADSENSE_READY | DEPLOY_REQUIRED | must come from deployed evidence only |
+
+### I. Specs 001–011
+Baseline bookkeeping: 486 / 778 checked, 292 unresolved, 35 owner-gated,
+8 explicitly stale. Reconciliation is row-by-row and deliberately NOT mass-checked.
+Status: `TEST_REQUIRED` (bookkeeping), with the SQL-gate rows above now resolvable.
+
+---
+
+## Known non-code test failures in this sandbox (do not "fix" in code)
+
+- psql-seeded session suites — restricted database role.
+- specs-location gate — expects a path absent from this checkout.
+- one live-database permission check — times out against PostgREST.
+- Storybook browser project — Playwright Chromium not installed in this sandbox.
+
+---
+
+## Owner actions outstanding (max 3)
+
+1. Verify DNS for `updates.ilwirsports.app` so transactional email can send.
+2. Provide HitPay **sandbox** key + salt and configure the dashboard webhook at
+   the deployed origin, so the paid rail can be proven end-to-end.
+3. Publish a candidate so deployed browser, SEO/AdSense and competition
+   journey evidence can be collected.
