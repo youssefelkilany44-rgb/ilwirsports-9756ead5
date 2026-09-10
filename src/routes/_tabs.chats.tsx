@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { classifySessionChatLifecycle } from "@/lib/session-chat-lifecycle";
 import { FeatureGate } from "@/components/feature/FeatureGate";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
