@@ -135,7 +135,7 @@ and out of scope for this migration.
 |---|---|---|
 | Admin surfaces wired (no fake buttons) | MOSTLY_PROVEN | wave 3 sampled users/orders/products: all destructive actions confirm-gated; `unknown` health never renders green. Two dead handlers remain: `admin.ai-calls.tsx:687` (no-op) and `admin.store.settings.tsx:376` (console-only) |
 | Mobile 320px overflow / nav collision | DONE_AND_PROVEN | wave 3 measured 7 routes at 320×800: no horizontal overflow, no bottom-nav collision |
-| Tap targets ≥44px on secondary chips/toggles | GENUINELY_MISSING_CODE_TASK | wave 3 measured 28–38px on Barakah pill, language switcher, filter/category chips, icon-only back buttons; sticky CTAs are compliant |
+| Tap targets ≥44px on secondary chips/toggles | PATTERN_LANDED_SWEEP_PENDING | Wave 3 added the `.tap-44` utility (`src/styles.css`) — it grows the hit area via `::after` without changing the dense visual layout — and applied it to the header Barakah control as the reference. **Live measurement at 393px found 40+ sub-44px controls on `/chats` alone**, far beyond the sampled list, so this is an app-wide sweep, not a handful of edits. Deliberately NOT half-applied: a partial pass leaves inconsistent hit areas that are harder to audit than a uniform gap. Sticky CTAs (Join/Buy/Book) already comply. |
 | UI text ≥12px | GENUINELY_MISSING_CODE_TASK | wave 3 measured 9–11px on taglines/badges across most public routes |
 | Maps | DONE_AND_PROVEN | Leaflet, lazy-loaded, no `watchPosition`, no Mapbox token exposure; no migration warranted |
 | Static SEO (robots, ads.txt, sitemaps, OG) | DONE_AND_PROVEN | files present in `public/` |
