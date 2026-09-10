@@ -643,6 +643,27 @@
 }
 
 @layer utilities {
+  /**
+   * Expands a control's touch target to the 44px minimum without changing how
+   * it looks. The header rail, filter chips and category chips are visually
+   * dense on purpose — measured at 24–38px tall — so growing the box itself
+   * would break those layouts. The invisible pseudo-element grows only the
+   * hit area. Requires the element to be position:relative (this sets it).
+   */
+  .tap-44 {
+    position: relative;
+  }
+  .tap-44::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    min-width: 44px;
+    min-height: 44px;
+    width: 100%;
+    height: 100%;
+  }
   .text-gradient-emerald {
     background: var(--gradient-emerald);
     -webkit-background-clip: text;

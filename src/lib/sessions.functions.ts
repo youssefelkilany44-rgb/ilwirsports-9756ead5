@@ -927,6 +927,11 @@ export const leaveSession = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!row) return { ok: true, notFound: true };
     if ((row.status as string) === "left") return { ok: true, alreadyLeft: true };
+    // A kick is a moderation decision. This function writes with the service
+    // role, which bypasses guard_session_participant_update, so without this
+    // check a kicked user could "leave" (clearing the kick) and then rejoin
+    // through join_session, whose kicked-guard only sees the current status.
+    if ((row.status as string) === "kicked") return { ok: false, kicked: true as const };
 
     const wasJoined = row.status === "joined" || row.status === "attended";
 
