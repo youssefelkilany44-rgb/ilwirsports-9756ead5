@@ -6,9 +6,16 @@ Read [`RELEASE_POINTER.md`](RELEASE_POINTER.md) first. The reviewed feature
 source is `821a1432067171baf566177a45e9c04d44fd6fd6`; remote main was
 `8bc6043f6b22ed98c66a5696a962b3d1aa5736cf` before integration. After the
 fast-forward, prove canonical main by matching `git rev-parse HEAD` with
-`git ls-remote origin refs/heads/main`. The three new SQL gates remain
-`NOT_APPLIED`; deployed SHA, Lovable Publish, HitPay, device FCM, and TestSprite
-remain `NOT_PROVEN`.
+`git ls-remote origin refs/heads/main`.
+
+**Superseded (Wave 2/3):** the "three new SQL gates remain `NOT_APPLIED`" line
+below this point is stale and was the only doc still asserting it. Live truth,
+per `docs/ai/FINAL_CONVERGENCE_LEDGER.md`: `signed_action_consumptions` is
+**APPLIED**, the outcomes draft is **SUPERSEDED**, and the kicked-rejoin
+migration is **ALREADY_APPLIED in effect / STALE as a file — do not replay**.
+
+Deployed SHA, Lovable Publish, HitPay, device FCM, and TestSprite remain
+`NOT_PROVEN`.
 
 Date: 2026-09-10. Candidate branch: `codex/commerce-kernel-convergence-0910`.
 
