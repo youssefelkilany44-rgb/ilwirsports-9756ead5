@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
+import { isSessionChatActive } from "@/lib/session-chat-lifecycle";
 
 const EPOCH = "1970-01-01T00:00:00Z";
 
@@ -67,23 +68,9 @@ async function computeTotal(uid: string): Promise<number> {
   // MUST mirror per-row classifyLifecycle in _tabs.chats.tsx, otherwise old
   // locked / time-ended sessions (status='scheduled' but chat_status='locked'
   // or end_at past) inflate the tab badge with messages the UI hides.
-  const INACTIVE_STATUS = ["cancelled", "completed"];
-  const INACTIVE_CHAT = ["locked", "ended", "cancelled"];
-  const GRACE_MS = 30 * 60 * 1000;
   const isActive = (
     row: { status?: any; chat_status?: any; end_at?: any; start_at?: any } | null | undefined,
-  ) => {
-    if (!row) return false;
-    if (INACTIVE_STATUS.includes((row.status ?? "") as string)) return false;
-    if (INACTIVE_CHAT.includes((row.chat_status ?? "") as string)) return false;
-    const endMs = row.end_at
-      ? new Date(row.end_at).getTime()
-      : row.start_at
-        ? new Date(row.start_at).getTime() + 2 * 60 * 60 * 1000
-        : null;
-    if (endMs && endMs + GRACE_MS < Date.now()) return false;
-    return true;
-  };
+  ) => isSessionChatActive(row as any);
   const [hosted, joined] = await Promise.all([
     supabase
       .from("sessions")
