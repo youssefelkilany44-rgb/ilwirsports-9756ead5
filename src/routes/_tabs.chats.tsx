@@ -294,7 +294,7 @@ function ChatsPage() {
                 key={tabName}
                 onClick={() => setTab(tabName)}
                 className={cn(
-                  "relative flex-1 h-10 rounded-full text-sm font-semibold capitalize transition-colors",
+                  "tap-44 relative flex-1 h-10 rounded-full text-sm font-semibold capitalize transition-colors",
                   active
                     ? "bg-gradient-to-r from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx glow-emerald-sm"
                     : "text-mist",
@@ -355,7 +355,7 @@ function ChatsPage() {
                   onClick={() => setSegment(f)}
                   aria-pressed={active}
                   className={cn(
-                    "shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald-glow)]",
+                    "tap-44 shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--emerald-glow)]",
                     active
                       ? "border-[var(--emerald-glow)]/50 bg-[var(--emerald-core)]/15 font-semibold text-[var(--emerald-glow)]"
                       : "border-white/10 text-mist hover:text-pearl",
@@ -380,7 +380,7 @@ function ChatsPage() {
               onClick={() => setShowArchived((v) => !v)}
               aria-pressed={showArchived}
               className={cn(
-                "ms-auto shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]",
+                "tap-44 ms-auto shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]",
                 showArchived
                   ? "border-[var(--gold)]/50 bg-[var(--gold)]/10 font-semibold text-[var(--gold)]"
                   : "border-white/10 text-mist hover:text-pearl",

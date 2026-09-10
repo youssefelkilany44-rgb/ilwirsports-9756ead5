@@ -65,7 +65,7 @@ export function PeopleYouMightKnowRail() {
                 type="button"
                 aria-label="Dismiss suggestion"
                 onClick={() => setDismissed((prev) => new Set(prev).add(p.user_id))}
-                className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-black/40 text-[10px] text-mist hover:text-pearl"
+                className="tap-44 absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-black/40 text-[10px] text-mist hover:text-pearl"
               >
                 ×
               </button>
@@ -94,7 +94,7 @@ export function PeopleYouMightKnowRail() {
                 disabled={isRequested || reqMut.isPending}
                 onClick={() => reqMut.mutate(p.user_id)}
                 className={
-                  "mt-2 inline-flex h-8 w-full items-center justify-center gap-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.12em] transition " +
+                  "mt-2 inline-flex h-11 w-full items-center justify-center gap-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.12em] transition " +
                   (isRequested
                     ? "bg-emerald-core/15 text-emerald-glow"
                     : "bg-gradient-to-r from-[var(--emerald-core)] to-[var(--emerald-glow)] text-onyx hover:opacity-90 disabled:opacity-60")

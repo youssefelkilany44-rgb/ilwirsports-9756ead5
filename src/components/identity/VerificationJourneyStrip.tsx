@@ -231,7 +231,7 @@ export function VerificationJourneyStrip() {
         aria-label={confirmKill ? "Tap again to hide forever" : "Dismiss verification journey"}
         title={confirmKill ? "Tap again to hide forever" : "Dismiss (double-tap to hide forever)"}
         className={cn(
-          "grid h-7 shrink-0 place-items-center rounded-full px-2 text-mist hover:text-pearl sm:self-center",
+          "tap-44 grid h-7 shrink-0 place-items-center rounded-full px-2 text-mist hover:text-pearl sm:self-center",
           confirmKill && "bg-red-500/20 text-red-300",
         )}
       >

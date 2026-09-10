@@ -28,7 +28,7 @@ export function StaffLensToggle({ className }: { className?: string }) {
       disabled={disabled}
       title={title}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] transition",
+        "tap-44 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] transition",
         disabled
           ? "cursor-not-allowed border-gold/15 bg-black/30 text-gold"
           : enabled

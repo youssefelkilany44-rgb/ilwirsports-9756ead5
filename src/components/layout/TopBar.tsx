@@ -168,7 +168,7 @@ export function TopBar() {
             "linear-gradient(90deg, transparent, color-mix(in oklab, var(--tab-accent) 60%, transparent), transparent)",
         }}
       />
-      <Link to="/" className="flex min-w-0 items-center gap-2 shrink-0">
+      <Link to="/" className="tap-44 flex min-w-0 items-center gap-2 shrink-0">
         <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-emerald">
           <span className="font-display text-sm font-bold text-primary-foreground">I</span>
         </div>
@@ -210,7 +210,7 @@ export function TopBar() {
             aria-label={hasUnread ? `Notifications, ${unreadCount} unread` : "Notifications"}
             title={hasUnread ? `${unreadCount} unread` : "Notifications"}
             className={cn(
-              "relative grid h-9 w-9 shrink-0 place-items-center rounded-full border bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-md transition-colors",
+              "tap-44 relative grid h-9 w-9 shrink-0 place-items-center rounded-full border bg-gradient-to-b from-card/80 to-card/40 backdrop-blur-md transition-colors",
               hasUnread
                 ? "border-gold/50 text-gold shadow-[0_0_14px_-4px_rgba(212,175,55,0.6)]"
                 : "border-border/70 text-mist hover:text-pearl",

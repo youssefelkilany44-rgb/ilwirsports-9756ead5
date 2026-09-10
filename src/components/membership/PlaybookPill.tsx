@@ -63,10 +63,14 @@ export function PlaybookPill() {
       data-testid="playbook-pill"
       className="pointer-events-none fixed bottom-[var(--floating-safe-bottom)] left-3 z-[44] flex max-w-[calc(100vw-7rem)] justify-start"
     >
-      <div className="pointer-events-none flex min-w-0 items-center gap-1 rounded-full border border-gold/40 bg-onyx/95 px-2 py-1 shadow-2xl backdrop-blur-md">
+      {/* Both controls carry a real 44px height rather than the `.tap-44`
+          overlay: the link and the dismiss button sit ~4px apart, so two
+          overlapping invisible hit areas would let "hide" swallow the edge of
+          "open playbook". Growing the row is the only mis-tap-free fix here. */}
+      <div className="pointer-events-none flex min-w-0 items-center gap-1 rounded-full border border-gold/40 bg-onyx/95 px-2 shadow-2xl backdrop-blur-md">
         <Link
           to="/membership/playbook"
-          className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-1"
+          className="pointer-events-auto flex min-h-11 min-w-0 items-center gap-1.5 rounded-full px-1.5"
         >
           <DiamondIcon className="h-3.5 w-3.5 text-gold" />
           <span className="truncate font-display text-[10px] font-black uppercase tracking-[0.16em] text-pearl">
@@ -77,7 +81,7 @@ export function PlaybookPill() {
           type="button"
           aria-label="Hide playbook pill"
           onClick={dismiss}
-          className="pointer-events-auto flex h-6 w-6 items-center justify-center rounded-full text-mist hover:text-pearl"
+          className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-mist hover:text-pearl"
         >
           <X className="h-3 w-3" />
         </button>

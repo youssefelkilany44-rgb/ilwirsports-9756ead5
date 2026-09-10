@@ -174,7 +174,7 @@ export function MembershipHeaderChip({ className }: { className?: string }) {
         to="/membership/billing"
         aria-label={`${TIER_LABEL[tier]} membership — manage`}
         className={cn(
-          "group flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold transition-colors hover:bg-gold/15",
+          "tap-44 group flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold transition-colors hover:bg-gold/15",
           className,
         )}
       >
@@ -195,7 +195,7 @@ export function MembershipHeaderChip({ className }: { className?: string }) {
       to="/membership"
       aria-label="Go Pro — unlock membership"
       className={cn(
-        "group flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold transition-colors hover:bg-gold/15",
+        "tap-44 group flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold transition-colors hover:bg-gold/15",
         className,
       )}
     >
