@@ -577,6 +577,37 @@ which needs no deploy to build.
 
 ---
 
+# ROOT FINAL CONVERGENCE CHECKPOINT - 2026-09-10
+
+The final Astra review rejected two payment-boundary defects; root corrected both and reran the
+focused gate. Membership initial activation now shares `hitpay:membership-initial:<intent.id>`
+between the authenticated return path and the initial active webhook. Manual approval remains
+`manual:<intent.id>`, and renewal deliveries retain provider-event identities. Payment ledger
+status updates now compare-and-set against the status observed in the same read, so a late
+failure/pending delivery cannot overwrite a concurrently committed success.
+
+Evidence after those fixes: focused final review 126/126 tests across 11 files; disposable
+commerce migration precheck 35/35 behavior cases with replay; TypeScript no-emit PASS; earlier
+direct Vite build PASS; owner SQL static guard PASS for 516 migrations. Full unit remains 717
+passed, 19 skipped, 1 live Supabase control blocked by network EACCES. PGlite is a single-session
+fixture and does not prove full production schema, PostgREST roles, or multi-session races.
+
+Remote pre-push refs were read: feature `codex/commerce-kernel-convergence` at
+`ea6d75d9d2bfdbec2fdf7fc29fe1c5820606df46`, `main` at
+`8bc6043f6b22ed98c66a5696a962b3d1aa5736cf`. Root may push the feature ref only. Do not merge
+main, publish Lovable, apply production SQL, call HitPay, or spend TestSprite credits in this
+checkpoint. After the scoped commit, verify the remote feature SHA directly.
+
+DID: final Astra P1 defects fixed; evidence and portability docs reconciled.
+EVIDENCE: focused 126/126; migration harness 35/35; tsc PASS; direct Vite build PASS; owner SQL
+static PASS; remote refs read.
+NOT DONE: production migration/RLS/PostgREST proof, two-session concurrency, HitPay sandbox paid
+flow, receipt/deployed browser/TestSprite proof, Lovable sync/publish, remaining broad specs/lanes.
+NEXT: push the feature branch, report exact remote SHA, and hand owner the four ordered commerce
+migrations only after staged full-schema/concurrency and provider gates pass.
+
+---
+
 # Current Astra Migration Precheck - 2026-09-07
 
 ## Low-Usage Catalogue-Only Checkpoint
@@ -1295,3 +1326,17 @@ MemberFeeDiscount badge on flex join sheet payment step, and owner-appliable Sea
 idempotent, postcondition-guarded). Gates: vitest unit **3263 passed / 0 failed**, tsc
 **0 errors**, build **exit 0**. Owner: apply 20260825030000, regen types, Publish. Detail:
 worktree HANDOFF.md.
+# LUNA EXTRA-HIGH CONVERGENCE CHECKPOINT (2026-09-10)
+
+Assigned worktree: `_codex_work/conv-root-integration`; branch
+`codex/commerce-kernel-convergence-0910`; expected baseline
+`ea6d75d9d2bfdbec2fdf7fc29fe1c5820606df46`. Local patch hardens HitPay membership/store
+evidence and returned DB outcomes, signed-action GET/POST and consumed outcomes, and adds the
+portable `docs/ai` handoff plus unapplied SQL proposal under `supabase/drafts/release-0910/`.
+Focused signed-action, route-runtime, release-contract, Wave 1 webhook, guest resume, and
+idempotency tests pass locally after the patch; standalone webhook rerun is 34/34. The complete
+unit project is 717 files passed, 19 skipped, with one live Supabase control blocked by network
+EACCES. TypeScript no-emit passes; direct Vite build passes with an 8 GB Node heap, while the
+package build precheck is blocked because Bash is unavailable. Production DB apply,
+PostgreSQL/PostgREST concurrency, HitPay sandbox traffic, deployed browser/TestSprite, Lovable
+editor/Publish, and authoritative production state remain BLOCKED_EXTERNAL/NOT_PROVEN.

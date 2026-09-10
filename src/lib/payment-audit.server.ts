@@ -23,6 +23,10 @@
 export type PaymentAuditRow = {
   payment_id?: string | null;
   actor_id?: string | null;
+  /** Commerce/webhook observations belong in webhook_events, not participant-payment audit. */
+  subject_type?: "participant_payment" | "commerce_webhook";
+  provider_reference?: string | null;
+  order_id?: string | null;
   action: string;
   previous_status?: string | null;
   new_status?: string | null;
@@ -32,14 +36,32 @@ export type PaymentAuditRow = {
 export async function logPaymentAudit(row: PaymentAuditRow): Promise<void> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("payment_audit_logs").insert({
-      payment_id: row.payment_id ?? null,
-      actor_id: row.actor_id ?? null,
-      action: row.action,
-      previous_status: row.previous_status ?? null,
-      new_status: row.new_status ?? null,
-      reason: row.reason ?? null,
-    } as any);
+    const query = row.subject_type === "commerce_webhook"
+      ? supabaseAdmin.from("webhook_events").insert({
+          provider: "hitpay",
+          event_type: row.action,
+          order_id: row.order_id ?? null,
+          payment_id: null,
+          signature_valid: true,
+          http_status: 200,
+          payload: {
+            subject_type: row.subject_type,
+            provider_reference: row.provider_reference ?? null,
+            previous_status: row.previous_status ?? null,
+            new_status: row.new_status ?? null,
+          },
+          error: row.reason ?? null,
+        } as any)
+      : supabaseAdmin.from("payment_audit_logs").insert({
+          payment_id: row.payment_id ?? null,
+          actor_id: row.actor_id ?? null,
+          action: row.action,
+          previous_status: row.previous_status ?? null,
+          new_status: row.new_status ?? null,
+          reason: row.reason ?? null,
+        } as any);
+    const { error } = await query;
+    if (error) throw error;
   } catch (error) {
     console.warn("[payment-audit] insert failed", (error as Error).message);
   }
@@ -60,6 +82,8 @@ export async function reportNonFatalPaymentStep(
   console.warn(`[payment] ${step} failed`, message);
   await logPaymentAudit({
     actor_id: actorId,
+    subject_type: "commerce_webhook",
+    provider_reference: subject,
     action: `payment_step_failed:${step}`,
     reason: `${subject ?? "unknown"}: ${message}`.slice(0, 500),
   });

@@ -45,7 +45,7 @@ function makeFakeAdmin(seed: {
     sessions: new Map<string, Row>(seed.session ? [[seed.session.id as string, { ...seed.session }]] : []),
     participants: new Map<string, Row>(),
     changeLog: [] as Row[],
-    consumptions: new Set<string>(),
+    consumptions: new Map<string, Row>(),
     missingTables: new Set(seed.missingTables ?? []),
   };
   if (seed.participant !== null && seed.participant !== undefined) {
@@ -62,13 +62,16 @@ function makeFakeAdmin(seed: {
   });
 
   const from = (table: string) => {
+    let operation: "select" | "update" | "insert" | "delete" | null = null;
     interface FakeChain {
       filters: Array<{ col: string; val: unknown }>;
       row?: Row;
       patch?: Row;
+      insertRow?: Row;
+      insertError?: { message: string } | null;
       cols?: string;
       select(cols: string): FakeChain;
-      insert(row: Row): Promise<{ data: unknown; error: { message: string } | null }>;
+      insert(row: Row): FakeChain;
       update(patch: Row): FakeChain;
       eq(col: string, val: unknown): FakeChain;
       in(): FakeChain;
@@ -84,23 +87,30 @@ function makeFakeAdmin(seed: {
         return this;
       },
       insert(row: Row) {
+        operation = "insert";
+        this.insertRow = row;
+        this.insertError = null;
         if (state.missingTables.has(table)) {
-          return Promise.resolve({ data: null, error: missingErr(table) });
+          this.insertError = missingErr(table);
+          return this;
         }
         if (table === "signed_action_consumptions") {
           if (state.consumptions.has(row.nonce as string)) {
-            return Promise.resolve({ data: null, error: { message: 'duplicate key value violates unique constraint "signed_action_consumptions_pkey" (23505)' } });
+            this.insertError = { message: 'duplicate key value violates unique constraint "signed_action_consumptions_pkey" (23505)' };
+            return this;
           }
-          state.consumptions.add(row.nonce as string);
-          return Promise.resolve({ data: [row], error: null });
+          state.consumptions.set(row.nonce as string, { ...row });
+          return this;
         }
         if (table === "session_change_log") {
           state.changeLog.push({ ...row });
-          return Promise.resolve({ data: [row], error: null });
+          return this;
         }
-        return Promise.resolve({ data: null, error: { message: `unexpected insert into ${table}` } });
+        this.insertError = { message: `unexpected insert into ${table}` };
+        return this;
       },
       update(patch: Row) {
+        operation = "update";
         this.patch = patch;
         return this;
       },
@@ -125,6 +135,14 @@ function makeFakeAdmin(seed: {
         if (table === "sessions") {
           return { data: state.sessions.get(by("id") as string) ?? null, error: null };
         }
+        if (table === "session_participants" && operation === "update" && this.patch) {
+          const key = `${by("session_id")}:${by("user_id")}`;
+          const row = state.participants.get(key);
+          if (!row) return { data: null, error: { message: "row not found" } };
+          if (by("status") && row.status !== by("status")) return { data: null, error: null };
+          Object.assign(row, this.patch);
+          return { data: row, error: null };
+        }
         if (table === "session_participants") {
           if (by("status") === "waitlist") {
             const w = [...state.participants.values()].find(
@@ -134,6 +152,18 @@ function makeFakeAdmin(seed: {
           }
           const key = `${by("session_id")}:${by("user_id")}`;
           return { data: state.participants.get(key) ?? null, error: null };
+        }
+        if (table === "signed_action_consumptions" && this.patch) {
+          const row = state.consumptions.get(by("nonce") as string);
+          if (!row) return { data: null, error: { message: "row not found" } };
+          Object.assign(row, this.patch);
+          return { data: row, error: null };
+        }
+        if (table === "signed_action_consumptions") {
+          return { data: state.consumptions.get(by("nonce") as string) ?? null, error: null };
+        }
+        if (table === "session_change_log" && operation === "insert") {
+          return { data: state.changeLog.at(-1) ?? null, error: null };
         }
         return { data: null, error: { message: `unexpected select from ${table}` } };
       },
@@ -154,6 +184,21 @@ function makeFakeAdmin(seed: {
           // Conditional promote update carries an extra status=waitlist guard.
           if (by("status") && row.status !== by("status")) {
             resolve({ data: [], error: null });
+            return;
+          }
+          Object.assign(row, this.patch);
+          resolve({ data: [row], error: null });
+          return;
+        }
+        if (operation === "insert") {
+          resolve({ data: this.insertError ? null : [this.insertRow], error: this.insertError });
+          return;
+        }
+        if (table === "signed_action_consumptions" && this.patch) {
+          const by = (c: string) => this.filters.find((f) => f.col === c)?.val;
+          const row = state.consumptions.get(by("nonce") as string);
+          if (!row) {
+            resolve({ data: null, error: { message: "row not found" } });
             return;
           }
           Object.assign(row, this.patch);
@@ -378,7 +423,7 @@ describe("signed-action: public endpoint contract (confirm page, POST-only consu
     expect(s).toContain("GET:");
     expect(s).toContain("POST:");
     expect(s).toContain("consumeSignedAction");
-    expect(s).toContain("Response.redirect");
+    expect(s).toContain("redirectWithFlag");
     // No login gate: the token is the credential. No service-role leak:
     // the URL carries only `token`.
     expect(s).not.toContain("requireAuth");

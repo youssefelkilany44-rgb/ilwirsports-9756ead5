@@ -15,7 +15,7 @@ const state = vi.hoisted(() => ({
   } as Record<string, unknown> | null,
   orderLookupError: null as { code?: string; message: string } | null,
   orderUpdateError: null as { code?: string; message: string } | null,
-  payment: { id: "payment-1", status: "pending" } as Record<string, unknown> | null,
+  payment: { id: "payment-1", status: "pending", provider_ref: "33333333-3333-4333-8333-333333333333", amount_cents: 21263, currency: "MYR" } as Record<string, unknown> | null,
   paymentLookupError: null as { code?: string; message: string } | null,
   paymentUpdateError: null as { code?: string; message: string } | null,
   paymentUpdateEmpty: false,
@@ -184,7 +184,7 @@ beforeEach(() => {
   state.order = { id: ORDER_ID, total_cents: 21263, currency: "MYR", status: "pending" };
   state.orderLookupError = null;
   state.orderUpdateError = null;
-  state.payment = { id: PAYMENT_ID, status: "pending" };
+  state.payment = { id: PAYMENT_ID, status: "pending", provider_ref: PROVIDER_REF, amount_cents: 21263, currency: "MYR" };
   state.paymentLookupError = null;
   state.paymentUpdateError = null;
   state.paymentUpdateEmpty = false;
@@ -217,8 +217,8 @@ describe("Wave 1 Store HitPay webhook evidence gate", () => {
     expect(response.status).toBe(200);
     expect(body).toContain("reconciliation");
     expectNoFinancialMutation();
-    expect(state.auditRows).toEqual(expect.arrayContaining([
-      expect.objectContaining({ action }),
+    expect(state.webhookEventRows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ event_type: action }),
     ]));
   });
 
@@ -228,8 +228,8 @@ describe("Wave 1 Store HitPay webhook evidence gate", () => {
 
     await invoke(input);
 
-    expect(state.auditRows).toEqual(expect.arrayContaining([
-      expect.objectContaining({ action: "webhook_amount_unverified", reason: expect.stringContaining("no currency") }),
+    expect(state.webhookEventRows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ event_type: "webhook_amount_unverified", error: expect.stringContaining("no currency") }),
     ]));
     expectNoFinancialMutation();
   });
@@ -242,8 +242,8 @@ describe("Wave 1 Store HitPay webhook evidence gate", () => {
     expect(response.status).toBe(500);
     expectNoFinancialMutation();
     expect(state.releases).toHaveLength(1);
-    expect(state.auditRows).toEqual(expect.arrayContaining([
-      expect.objectContaining({ action: "webhook_order_lookup_failed" }),
+    expect(state.webhookEventRows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ event_type: "webhook_order_lookup_failed" }),
     ]));
   });
 
@@ -255,8 +255,8 @@ describe("Wave 1 Store HitPay webhook evidence gate", () => {
     expect(response.status).toBe(500);
     expectNoFinancialMutation();
     expect(state.releases).toHaveLength(1);
-    expect(state.auditRows).toEqual(expect.arrayContaining([
-      expect.objectContaining({ action: "webhook_order_missing" }),
+    expect(state.webhookEventRows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ event_type: "webhook_order_missing" }),
     ]));
   });
 
@@ -368,8 +368,8 @@ describe("Wave 1 Store HitPay webhook evidence gate", () => {
     expect(response.status).toBe(200);
     expect(body).toContain("reconciliation");
     expectNoFinancialMutation();
-    expect(state.auditRows).toEqual(expect.arrayContaining([
-      expect.objectContaining({ action: "webhook_paid_after_order_closed" }),
+    expect(state.webhookEventRows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ event_type: "webhook_paid_after_order_closed" }),
     ]));
   });
 

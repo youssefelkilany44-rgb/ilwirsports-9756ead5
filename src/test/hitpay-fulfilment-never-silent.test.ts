@@ -73,7 +73,7 @@ describe("HitPay fulfilment can never fail silently", () => {
   it("releases the dedupe claim on failure, or the retry it just asked for is refused", () => {
     const idx = src.indexOf("if (!fulfilled)");
     const branch = src.slice(idx, idx + 1600);
-    expect(branch).toContain("releaseHitpayWebhookEvent");
+    expect(branch).toContain("releaseDedupeClaim");
   });
 
   it("does not stamp a sandbox payment into the money ledger as live revenue", () => {
@@ -143,6 +143,6 @@ describe("the idempotency claim protects a sale, not a failure", () => {
         paymentRequestId: "pr_1",
         eventType: "completed",
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toMatchObject({ released: false, error: "delete_not_available" });
   });
 });

@@ -22,22 +22,34 @@ import { createFileRoute } from "@tanstack/react-router";
  * leaves this handler: the URL/body carry ONLY the token.
  */
 
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, private",
+  "Pragma": "no-cache",
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
+};
+
 function invalidJson() {
-  return Response.json({ ok: false, error: "INVALID" }, { status: 400 });
+  return Response.json({ ok: false, error: "INVALID" }, { status: 400, headers: NO_STORE_HEADERS });
 }
 
-function errorFlagRedirect(error: string): Response {
+function redirectWithFlag(request: Request, path: string, flag: string): Response {
+  const location = new URL(`${path}?signed=${encodeURIComponent(flag)}`, request.url).toString();
+  return new Response(null, { status: 302, headers: { ...NO_STORE_HEADERS, Location: location } });
+}
+
+function errorFlagRedirect(request: Request, error: string, sessionPath?: string): Response {
   const flag =
     error === "SESSION_CLOSED"
       ? "closed"
       : error === "NOT_PARTICIPANT" || error === "NOT_JOINED"
         ? "not_joined"
-        : error === "MODERATED"
+      : error === "MODERATED"
           ? "restricted"
+          : error === "CONSUMED_FAILED"
+            ? "consumed_failed"
           : "error";
-  // POST failures carry no verified session_id: land on / so the flag can
-  // never be misread as "your tap worked".
-  return Response.redirect(`/?signed=${flag}`, 302);
+  return redirectWithFlag(request, sessionPath ?? "/", flag);
 }
 
 function escapeHtml(s: string): string {
@@ -51,7 +63,14 @@ function confirmPage(args: { token: string; action: string; sessionLabel: string
       ? "Tap confirm to lock in your RSVP."
       : "Tap confirm to free your seat — the next waitlister is promoted.";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${actionWord} — ILWIR Sports</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f0e;color:#f2efe4;font-family:system-ui,-apple-system,sans-serif;padding:24px}main{max-width:420px;width:100%;text-align:center;border:1px solid rgba(212,175,55,.25);border-radius:20px;padding:32px 24px;background:rgba(255,255,255,.03)}h1{font-size:22px;margin:0 0 8px}p{color:#9aa39d;font-size:14px;margin:0 0 24px}button{width:100%;padding:14px;border:0;border-radius:14px;font-size:16px;font-weight:700;background:linear-gradient(135deg,#0e9f6e,#34d399);color:#04110b;cursor:pointer}button:active{transform:scale(.98)}a{color:rgba(212,175,55,.8);font-size:13px;display:inline-block;margin-top:16px}</style></head><body><main><h1>${actionWord}</h1><p>${actionCopy}</p><form method="POST" action="/api/public/signed-action"><input type="hidden" name="token" value="${escapeHtml(args.token)}"><button type="submit">${actionWord}</button></form><a href="${escapeHtml(args.sessionLabel)}">View session details instead</a></main></body></html>`;
-  return new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  return new Response(html, {
+    status: 200,
+    headers: {
+      ...NO_STORE_HEADERS,
+      "content-type": "text/html; charset=utf-8",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'",
+    },
+  });
 }
 
 async function tokenFromRequest(request: Request, method: string): Promise<string | null> {
@@ -85,7 +104,7 @@ export const Route = createFileRoute("/api/public/signed-action")({
         const pre = await verifySignedActionSignature(token);
         if (!pre.ok) {
           const status = pre.error === "EXPIRED" ? 410 : pre.error === "CONFIG" ? 503 : 400;
-          return Response.json({ ok: false, error: pre.error }, { status });
+          return Response.json({ ok: false, error: pre.error }, { status, headers: NO_STORE_HEADERS });
         }
         // Signature-verified read-only context: render the confirm page.
         // The nonce is NOT claimed here — scanners may GET freely; only the
@@ -105,7 +124,7 @@ export const Route = createFileRoute("/api/public/signed-action")({
           "@/lib/signed-action.server"
         );
         const pre = await verifySignedActionSignature(token);
-        if (!pre.ok) return errorFlagRedirect(pre.error);
+        if (!pre.ok) return errorFlagRedirect(request, pre.error);
         // session_id comes from a signature-verified payload, so it is
         // safe routing context (the mutation re-verifies everything).
         const { session_id } = pre.payload;
@@ -123,21 +142,13 @@ export const Route = createFileRoute("/api/public/signed-action")({
               : result.deduped
                 ? "already"
                 : "released";
-          return Response.redirect(`${sessionPath}?signed=${flag}`, 302);
+          return redirectWithFlag(request, sessionPath, flag);
         }
         if (result.error === "REPLAY") {
           // Already recorded — idempotent display, not an error page.
-          return Response.redirect(`${sessionPath}?signed=already`, 302);
+          return redirectWithFlag(request, sessionPath, "already");
         }
-        const flag =
-          result.error === "SESSION_CLOSED"
-            ? "closed"
-            : result.error === "NOT_PARTICIPANT" || result.error === "NOT_JOINED"
-              ? "not_joined"
-              : result.error === "MODERATED"
-                ? "restricted"
-                : "error";
-        return Response.redirect(`${sessionPath}?signed=${flag}`, 302);
+        return errorFlagRedirect(request, result.error, sessionPath);
       },
     },
   },

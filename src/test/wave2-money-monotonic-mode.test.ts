@@ -36,7 +36,7 @@ const state = vi.hoisted(() => ({
     payment_mode: null,
   } as Record<string, unknown> | null,
   orderLookupError: null as { code?: string; message: string } | null,
-  payment: { id: "payment-1", status: "pending" } as Record<string, unknown> | null,
+  payment: { id: "payment-1", status: "pending", provider_ref: "66666666-6666-4666-8666-666666666666", amount_cents: 21263, currency: "MYR" } as Record<string, unknown> | null,
   paymentLookupError: null as { code?: string; message: string } | null,
   dedupeError: null as { code?: string; message: string } | null,
   webhookEventError: null as { code?: string; message: string } | null,
@@ -76,6 +76,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           if (table === "payment_audit_logs") state.auditRows.push(row);
           if (table === "webhook_events") {
             state.webhookEventRows.push(row);
+            state.auditRows.push({ action: row.event_type, reason: row.error });
             return { error: state.webhookEventError };
           }
           return { error: null };
@@ -179,7 +180,7 @@ beforeEach(() => {
     payment_mode: null,
   };
   state.orderLookupError = null;
-  state.payment = { id: PAYMENT_ID, status: "pending" };
+  state.payment = { id: PAYMENT_ID, status: "pending", provider_ref: PROVIDER_REF, amount_cents: 21263, currency: "MYR" };
   state.paymentLookupError = null;
   state.dedupeError = null;
   state.webhookEventError = null;
@@ -283,7 +284,7 @@ describe("provider/mode binding", () => {
 
 describe("a monotonic ledger", () => {
   it("ignores a late failure for an already-succeeded payment, durably", async () => {
-    state.payment = { id: PAYMENT_ID, status: "succeeded" };
+    state.payment = { id: PAYMENT_ID, status: "succeeded", provider_ref: PROVIDER_REF, amount_cents: 21263, currency: "MYR" };
 
     const { response, body } = await invoke(payload({ status: "failed" }));
 
@@ -317,7 +318,7 @@ describe("a monotonic ledger", () => {
     // The guard blocks backwards movement only. A failure followed by a real
     // success must still move the order — otherwise a customer who retries
     // after a decline pays and stays pending.
-    state.payment = { id: PAYMENT_ID, status: "failed" };
+    state.payment = { id: PAYMENT_ID, status: "failed", provider_ref: PROVIDER_REF, amount_cents: 21263, currency: "MYR" };
 
     const { response } = await invoke(payload());
 

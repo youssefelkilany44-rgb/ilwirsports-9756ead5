@@ -1,0 +1,37 @@
+# Release State
+
+Date: 2026-09-10. Candidate branch: `codex/commerce-kernel-convergence-0910`.
+
+## Candidate
+
+- Baseline/local pre-push remote feature SHA: `ea6d75d9d2bfdbec2fdf7fc29fe1c5820606df46`.
+- Remote `main` pre-push SHA: `8bc6043f6b22ed98c66a5696a962b3d1aa5736cf`.
+- Scope: payment/membership/HitPay boundary hardening, signed-action outcomes, tests, and
+  portability documentation.
+- Feature-only run: no merge to `main`, Lovable Publish, production SQL, live provider request, or
+  customer payment.
+
+## Local evidence
+
+- Focused convergence after the final review fixes: 126 tests passed across 11 files.
+- Full unit project: 717 files passed, 19 skipped, 1 live Supabase control failed because the
+  environment returned `fetch() ... EACCES` before PostgREST could answer.
+- TypeScript no-emit: passed.
+- Direct Vite build with 8 GB Node heap: passed.
+- Owner SQL static guard: passed for 516 migrations.
+- Disposable commerce migration precheck: 35 behavior cases passed after replay; one PGlite
+  connection does not prove multi-session concurrency or production RLS.
+
+## Final review fixes
+
+- Membership initial activation now uses one idempotency key across the authenticated return page
+  and the initial active webhook; manual approval and renewal events retain distinct identities.
+- Payment status writes now compare-and-set against the status read from the ledger, preventing a
+  late failure/pending delivery from overwriting a concurrently committed success.
+
+## External state
+
+Remote feature SHA is pending the approved feature-only push. Remote `main` was read as
+`8bc6043f6b22ed98c66a5696a962b3d1aa5736cf` and will not be changed by this run. Deployed SHA,
+production DB schema, HitPay sandbox paid flow, authenticated browser, Lovable editor/Publish,
+and final-SHA TestSprite remain separate checks and are unverified until directly observed.

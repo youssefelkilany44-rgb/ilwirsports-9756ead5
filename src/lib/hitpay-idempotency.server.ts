@@ -57,15 +57,25 @@ export async function recordHitpayWebhookEvent(
 export async function releaseHitpayWebhookEvent(
   admin: HitpayAdminLike,
   args: { paymentRequestId: string; eventType: string },
-): Promise<void> {
+): Promise<{ released: boolean; error?: string }> {
   try {
     const table = admin.from("hitpay_webhook_events");
-    if (typeof table.delete !== "function") return;
-    await table
+    if (typeof table.delete !== "function") {
+      return { released: false, error: "delete_not_available" };
+    }
+    const result = await table
       .delete()
       .eq("payment_request_id", args.paymentRequestId)
       .eq("event_type", args.eventType);
+    if (result?.error) {
+      const message = (result.error as { message?: string }).message ?? "delete failed";
+      console.warn("[hitpay] idempotency release failed:", message);
+      return { released: false, error: message };
+    }
+    return { released: true };
   } catch (e) {
-    console.warn("[hitpay] idempotency release failed:", (e as Error).message);
+    const message = (e as Error).message;
+    console.warn("[hitpay] idempotency release failed:", message);
+    return { released: false, error: message };
   }
 }

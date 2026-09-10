@@ -12,6 +12,14 @@
 - A successful GitHub push is not deployment proof. Verify Lovable's reported commit separately, and verify the custom production domain separately again.
 - Never message, prompt, or invoke the Lovable agent unless Yusuf explicitly authorizes that exact action in the current request. General instructions such as "tell all agents", "continue", or "fix and push" are not authorization; use the file-based agent bus instead, and ask before any ambiguous Lovable-agent action that could spend credits.
 
+## Portable boot order
+
+For a new agent or Lovable handoff, read these in order: `AGENT_RESUME_GUIDE.md`, `HANDOFF.md`,
+`.specify/memory/constitution.md`, the relevant spec under `specs/`,
+`docs/ai/RELEASE_STATE.md`, `docs/ai/QA_RELEASE_MATRIX.md`, and
+`docs/ai/ARCHITECTURE.md`. Read `docs/ai/MARKETING_BRAIN.md` only for marketing or conversion
+work. Git/source, database, provider, deployed, and Lovable evidence are separate claims.
+
 ---
 
 <!-- BEGIN SPEC KIT LAW (owner-stated 2026-09-04, do not remove) -->

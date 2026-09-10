@@ -129,9 +129,7 @@ async function acknowledgeReconciliation(
     return new Response(message, { status: 200 });
   } catch {
     if (dedupeKey && eventType) {
-      await releaseHitpayWebhookEvent(supabaseAdmin as any, {
-        paymentRequestId: dedupeKey, eventType,
-      });
+      await releaseDedupeClaim(dedupeKey, eventType, row.order_id ?? null, row.payload ?? null);
     }
     return new Response("Reconciliation record unavailable", { status: 500 });
   }
@@ -140,7 +138,37 @@ async function acknowledgeReconciliation(
 // One recorder, shared with every other path that takes or stops money. This
 // was defined here; the membership cancel path needed the same durable trace,
 // and two recorders writing one table is how they drift apart.
-const logAudit = logPaymentAudit;
+const logAudit = (row: Parameters<typeof logPaymentAudit>[0]) =>
+  logPaymentAudit({
+    ...row,
+    subject_type: "commerce_webhook",
+    provider_reference: row.provider_reference ?? row.payment_id ?? null,
+    payment_id: null,
+  });
+
+async function releaseDedupeClaim(
+  paymentRequestId: string,
+  eventType: string,
+  orderId: string | null,
+  payload: unknown,
+) {
+  const result = await releaseHitpayWebhookEvent(supabaseAdmin as any, {
+    paymentRequestId,
+    eventType,
+  });
+  if (!result.released) {
+    await logEvent({
+      event_type: eventType,
+      order_id: orderId,
+      payment_id: paymentRequestId,
+      signature_valid: true,
+      http_status: 500,
+      payload,
+      error: `dedupe_claim_release_failed: ${result.error ?? "unknown error"}`,
+    });
+  }
+  return result;
+}
 
 /**
  * A background step failed, and the paid order must survive it — but nobody may
@@ -158,6 +186,7 @@ async function reportNonFatal(step: string, orderId: string | null, error: unkno
   console.warn(`[hitpay] ${step} failed`, message);
   await logAudit({
     payment_id: null,
+    order_id: orderId,
     action: `webhook_step_failed:${step}`,
     reason: `order ${orderId ?? "unknown"}: ${message}`.slice(0, 500),
   });
@@ -400,10 +429,23 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               .select("*")
               .order("created_at", { ascending: false })
               .limit(1);
-            const { data: intentRows } = isMembershipInitial
+            const { data: intentRows, error: intentLookupError } = isMembershipInitial
               ? await intentQuery.eq("id", orderId!.slice(4))
               : await intentQuery.eq("recurring_billing_id", recurringBillingId!);
+            if (intentLookupError) throw new Error(`membership intent lookup failed: ${intentLookupError.message}`);
             const intent = (intentRows ?? [])[0];
+
+            if (!intent) {
+              return acknowledgeReconciliation({
+                event_type: eventType,
+                order_id: orderId ?? recurringBillingId,
+                payment_id: providerRef,
+                signature_valid: true,
+                http_status: 200,
+                payload,
+                error: "membership_intent_missing: held for reconciliation",
+              }, "Membership intent not found — held for reconciliation", dedupeKey, eventType);
+            }
 
             if (intent) {
               const status =
@@ -419,9 +461,57 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                       : null;
 
               if (status) {
+                // Cancellation and past-due notifications describe a state
+                // transition, not a successful charge. Positive entitlement
+                // activation requires exact persisted intent evidence.
+                if (status === "active") {
+                  const amountVerdict = verifyProviderAmount(payload, {
+                    total_cents: Number(intent.amount_cents),
+                    currency: String(intent.currency ?? ""),
+                  });
+                  if (amountVerdict.state !== "match") {
+                    return acknowledgeReconciliation({
+                      event_type: eventType,
+                      order_id: orderId ?? recurringBillingId,
+                      payment_id: providerRef,
+                      signature_valid: true,
+                      http_status: 200,
+                      payload,
+                      error: `membership_${amountVerdict.state}: ${amountVerdict.detail}`,
+                    }, "Membership payment held for reconciliation", dedupeKey, eventType);
+                  }
+                  if (isMembershipInitial && orderId !== `mem_${intent.id}`) {
+                    return acknowledgeReconciliation({
+                      event_type: eventType,
+                      order_id: orderId,
+                      payment_id: providerRef,
+                      signature_valid: true,
+                      http_status: 200,
+                      payload,
+                      error: "membership_intention_mismatch: reference does not match intent",
+                    }, "Membership reference held for reconciliation", dedupeKey, eventType);
+                  }
+                  if (isMembershipInitial && (!intent.provider_ref || !providerRef || intent.provider_ref !== providerRef)) {
+                    return acknowledgeReconciliation({
+                      event_type: eventType,
+                      order_id: orderId,
+                      payment_id: providerRef,
+                      signature_valid: true,
+                      http_status: 200,
+                      payload,
+                      error: "membership_provider_reference_unverified: held for reconciliation",
+                    }, "Membership provider reference held for reconciliation", dedupeKey, eventType);
+                  }
+                }
                 const dedupeRef = providerRef ?? recurringBillingId ?? intent.id;
-                const eventId = `hitpay:${dedupeRef}:${eventType}`;
-                await supabaseAdmin.rpc("apply_membership_event", {
+                // The success webhook and the authenticated return page can
+                // both observe the same initial activation. Share one RPC
+                // event id for that one period; renewal charges remain keyed
+                // to their provider delivery.
+                const eventId = isMembershipInitial && status === "active"
+                  ? `hitpay:membership-initial:${intent.id}`
+                  : `hitpay:${dedupeRef}:${eventType}`;
+                const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc("apply_membership_event", {
                   _event_id: eventId,
                   _event_type: eventType ?? "unknown",
                   _user_id: intent.user_id,
@@ -432,19 +522,27 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   _provider_ref: recurringBillingId ?? providerRef ?? eventId,
                   _payload: payload as any,
                 });
+                if (rpcError || !rpcResult || (rpcResult as any).ok !== true) {
+                  throw new Error(`membership event RPC failed: ${rpcError?.message ?? "no successful result"}`);
+                }
 
                 // Keep the recurring_billing_id on the membership row so
                 // cancelMyAutoRenew can later call HitPay DELETE.
                 if (recurringBillingId && status === "active") {
-                  await supabaseAdmin
+                  const { data: membershipRow, error: membershipUpdateError } = await supabaseAdmin
                     .from("memberships")
                     .update({ recurring_billing_id: recurringBillingId })
                     .eq("user_id", intent.user_id)
-                    .eq("tier", intent.tier);
+                    .eq("tier", intent.tier)
+                    .select("id")
+                    .maybeSingle();
+                  if (membershipUpdateError || !membershipRow) {
+                    throw new Error(`membership recurring id update failed: ${membershipUpdateError?.message ?? "no row"}`);
+                  }
                 }
 
                 if (isMembershipInitial) {
-                  await supabaseAdmin
+                  const { data: intentUpdate, error: intentUpdateError } = await supabaseAdmin
                     .from("membership_billing_intents")
                     .update({
                       status:
@@ -456,13 +554,18 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                       provider_ref: providerRef ?? intent.provider_ref,
                       recurring_billing_id: recurringBillingId ?? intent.recurring_billing_id,
                     })
-                    .eq("id", intent.id);
+                    .eq("id", intent.id)
+                    .select("id")
+                    .maybeSingle();
+                  if (intentUpdateError || !intentUpdate) {
+                    throw new Error(`membership intent update failed: ${intentUpdateError?.message ?? "no row"}`);
+                  }
                 }
 
                 if (status === "active") {
                   try {
                     const { notifyUsers } = await import("@/lib/notify.server");
-                    await notifyUsers({
+                    const notificationResult = await notifyUsers({
                       userIds: [intent.user_id as string],
                       category: "general",
                       title: isMembershipRenewal ? "Membership renewed ✅" : "Membership active 🎉",
@@ -471,8 +574,13 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                       source: "webhooks.hitpay",
                       event: isMembershipRenewal ? "membership_renewed" : "membership_active",
                       dedupeKey: `membership_${isMembershipRenewal ? "renewed" : "active"}:${dedupeRef}`,
-                    });
-                  } catch {}
+                      });
+                    if (notificationResult && (notificationResult as any).ok === false) {
+                      await reportNonFatal("membership notification", intent.id, (notificationResult as any).error ?? "notification failed", eventType);
+                    }
+                  } catch (e) {
+                    await reportNonFatal("membership notification", intent.id, e, eventType);
+                  }
 
                   // Transactional receipt — idempotent (latched in DB).
                   try {
@@ -492,6 +600,19 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             }
           } catch (e) {
             console.warn("[hitpay/mem] failed", (e as Error).message);
+            await logEvent({
+              event_type: eventType,
+              order_id: orderId ?? recurringBillingId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 500,
+              payload,
+              error: `membership_fulfilment_failed: ${(e as Error).message}`,
+            });
+            if (dedupeKey && eventType) {
+              await releaseDedupeClaim(dedupeKey, eventType, orderId ?? recurringBillingId, payload);
+            }
+            return new Response("Membership event failed", { status: 500 });
           }
           await logEvent({
             event_type: eventType,
@@ -499,7 +620,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             signature_valid: true,
             http_status: 200,
             payload,
-          });
+          }, true);
           return new Response("ok");
         }
         // ---- End membership branch ----
@@ -562,10 +683,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               error: `order_lookup_failed: ${reason}`,
             });
             if (dedupeKey && eventType) {
-              await releaseHitpayWebhookEvent(supabaseAdmin as any, {
-                paymentRequestId: dedupeKey,
-                eventType,
-              });
+              await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
             }
             return new Response("Order lookup failed", { status: 500 });
           }
@@ -651,7 +769,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // Read prior status for audit
         const { data: priorPayment, error: paymentLookupError } = await supabaseAdmin
           .from("payments")
-          .select("id, status")
+          .select("id, status, provider_ref, amount_cents, currency")
           .eq("order_id", orderId)
           .eq("provider", "hitpay")
           .maybeSingle();
@@ -663,11 +781,49 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             error: `payment_ledger_unavailable: ${paymentLookupError?.message ?? "payment row missing"}`,
           });
           if (dedupeKey && eventType) {
-            await releaseHitpayWebhookEvent(supabaseAdmin as any, {
-              paymentRequestId: dedupeKey, eventType,
-            });
+            await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
           }
           return new Response("Payment ledger unavailable", { status: 500 });
+        }
+
+        if (newPaymentStatus === "succeeded") {
+          const storedProviderRef = String((priorPayment as any).provider_ref ?? "").trim();
+          if (!storedProviderRef || !providerRef || storedProviderRef !== providerRef) {
+            const reason = !storedProviderRef
+              ? `payment ${priorPayment.id} has no persisted provider reference`
+              : `provider reference ${providerRef ?? "missing"} does not match persisted reference ${storedProviderRef}`;
+            await logAudit({
+              payment_id: priorPayment.id,
+              action: "webhook_provider_reference_unverified",
+              previous_status: priorPayment.status,
+              new_status: "pending",
+              reason: `order ${orderId}: ${reason}`,
+            });
+            return acknowledgeReconciliation({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 200,
+              payload,
+              error: `provider_reference_unverified: ${reason}`,
+            }, "Payment reference held for reconciliation", dedupeKey, eventType);
+          }
+          const paymentVerdict = verifyProviderAmount(payload, {
+            total_cents: Number((priorPayment as any).amount_cents),
+            currency: String((priorPayment as any).currency ?? ""),
+          });
+          if (paymentVerdict.state !== "match") {
+            return acknowledgeReconciliation({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 200,
+              payload,
+              error: `payment_ledger_${paymentVerdict.state}: ${paymentVerdict.detail}`,
+            }, "Payment held for reconciliation", dedupeKey, eventType);
+          }
         }
 
         // Monotonic ledger: a payment already recorded `succeeded` must never
@@ -703,6 +859,10 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           .from("payments")
           .update({ status: newPaymentStatus })
           .eq("id", priorPayment.id)
+          // The prior read is only a snapshot. Requiring that snapshot's
+          // status here makes the transition compare-and-set: a late failure
+          // cannot overwrite a concurrently committed success.
+          .eq("status", priorPayment.status)
           .select("id")
           .maybeSingle();
 
@@ -720,9 +880,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             error: `payment_ledger_update_failed: ${paymentUpdateError?.message ?? "update matched no payment row"}`,
           });
           if (dedupeKey && eventType) {
-            await releaseHitpayWebhookEvent(supabaseAdmin as any, {
-              paymentRequestId: dedupeKey, eventType,
-            });
+            await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
           }
           return new Response("Payment ledger update failed", { status: 500 });
         }
@@ -783,10 +941,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             // Release the dedupe claim, or the retry we just asked for would be
             // answered "duplicate ignored" and the order could never recover.
             if (dedupeKey && eventType) {
-              await releaseHitpayWebhookEvent(supabaseAdmin as any, {
-                paymentRequestId: dedupeKey,
-                eventType,
-              });
+              await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
             }
             return new Response("Order not fulfilled", { status: 500 });
           }

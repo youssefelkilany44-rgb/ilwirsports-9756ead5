@@ -59,7 +59,8 @@ export type SignedActionErrorCode =
   | "NOT_PARTICIPANT"
   | "MODERATED"
   | "NOT_JOINED"
-  | "SESSION_CLOSED"
+ | "SESSION_CLOSED"
+  | "CONSUMED_FAILED"
   | "DB_ERROR";
 
 export type SignedConsumeResult =
@@ -282,23 +283,57 @@ export async function consumeSignedAction(
       session_id: p.session_id,
       allowed_action: p.allowed_action,
       consumed_at: nowIso,
+      outcome: "claimed",
     }),
   );
   if (claim.error) {
     const msg = claim.error.message || "";
     if (/duplicate|conflict|23505|already exists/i.test(msg)) {
+      const prior = await q<{ outcome?: string }>(
+        (admin.from("signed_action_consumptions") as any)
+          .select("outcome")
+          .eq("nonce", p.nonce)
+          .maybeSingle(),
+      );
+      if (!prior.error && prior.data?.outcome === "failed") {
+        return { ok: false, error: "CONSUMED_FAILED" };
+      }
       return { ok: false, error: "REPLAY" };
     }
     // Missing table (42P01 / "Could not find the table") => fail CLOSED.
     return { ok: false, error: /42P01|could not find the table|schema cache/i.test(msg) ? "CONFIG" : "DB_ERROR", detail: msg.slice(0, 200) };
   }
 
+  const markConsumption = async (patch: Record<string, unknown>) => {
+    const result = await q(
+      (admin.from("signed_action_consumptions") as any)
+        .update(patch)
+        .eq("nonce", p.nonce)
+        .select("nonce")
+        .maybeSingle(),
+    );
+    return !result.error && !!result.data;
+  };
+  const failAfterClaim = async (error: SignedActionErrorCode, detail?: string): Promise<SignedConsumeResult> => {
+    const marked = await markConsumption({
+      outcome: "failed",
+      failure_code: error,
+      failure_detail: detail?.slice(0, 200) ?? null,
+    });
+    if (!marked) {
+      console.warn("[signed-action] failed to persist consumed outcome", error);
+      return { ok: false, error: "CONSUMED_FAILED", detail: detail?.slice(0, 200) };
+    }
+    return { ok: false, error, detail };
+  };
+  const completeClaim = async () => markConsumption({ outcome: "completed", completed_at: nowIso });
+
   // 2. Live session state (a token cannot act on a closed/missing session).
   const sessRes = await q<{ id: string; status: string | null; capacity: number | null; title: string | null }>(
     (admin.from("sessions") as any).select("id, status, capacity, title").eq("id", p.session_id).maybeSingle(),
   );
   if (sessRes.error || !sessRes.data) {
-    return { ok: false, error: "DB_ERROR", detail: sessRes.error?.message?.slice(0, 200) };
+    return failAfterClaim("DB_ERROR", sessRes.error?.message?.slice(0, 200));
   }
   const session = sessRes.data as { status: string | null };
   const closed = session.status === "cancelled" || session.status === "completed";
@@ -315,24 +350,36 @@ export async function consumeSignedAction(
       .eq("user_id", p.user_id)
       .maybeSingle(),
   );
-  if (partRes.error) return { ok: false, error: "DB_ERROR", detail: partRes.error.message.slice(0, 200) };
+  if (partRes.error) return failAfterClaim("DB_ERROR", partRes.error.message.slice(0, 200));
   const part = partRes.data;
-  if (!part) return { ok: false, error: "NOT_PARTICIPANT" };
+  if (!part) return failAfterClaim("NOT_PARTICIPANT");
   if (part.moderation_status && part.moderation_status !== "active") {
-    return { ok: false, error: "MODERATED" };
+    return failAfterClaim("MODERATED");
   }
-  if (part.status !== "joined" && part.status !== "attended") {
-    // Already left/waitlisted: YES cannot rejoin via token; RELEASE is a no-op.
-    if (p.allowed_action === "release_spot" && (part.status === "left" || (part.rsvp_status ?? "pending") === "out")) {
-      return { ok: true, action: p.allowed_action, userId: p.user_id, sessionId: p.session_id, deduped: true };
-    }
-    return { ok: false, error: "NOT_JOINED" };
+    if (part.status !== "joined" && part.status !== "attended") {
+      // Already left/waitlisted: YES cannot rejoin via token; RELEASE is a no-op.
+      if (p.allowed_action === "release_spot" && (part.status === "left" || (part.rsvp_status ?? "pending") === "out")) {
+        if (!(await completeClaim())) return { ok: false, error: "CONSUMED_FAILED", detail: "completion marker unavailable" };
+        return { ok: true, action: p.allowed_action, userId: p.user_id, sessionId: p.session_id, deduped: true };
+      }
+    return failAfterClaim("NOT_JOINED");
   }
-  if (closed) return { ok: false, error: "SESSION_CLOSED" };
+  if (closed) return failAfterClaim("SESSION_CLOSED");
+
+  // Re-read immediately before the mutation. This closes the stale-read path
+  // where a token was authorized while a session was being closed.
+  const liveSession = await q<{ id: string; status: string | null }>(
+    (admin.from("sessions") as any).select("id, status").eq("id", p.session_id).maybeSingle(),
+  );
+  if (liveSession.error) return failAfterClaim("DB_ERROR", liveSession.error.message.slice(0, 200));
+  if (!liveSession.data || liveSession.data.status === "cancelled" || liveSession.data.status === "completed") {
+    return failAfterClaim("SESSION_CLOSED");
+  }
 
   // 4. Idempotent per-action mutation + audit.
   if (p.allowed_action === "rsvp_yes") {
     if ((part.rsvp_status ?? "pending") === "in") {
+      if (!(await completeClaim())) return { ok: false, error: "CONSUMED_FAILED", detail: "completion marker unavailable" };
       return { ok: true, action: p.allowed_action, userId: p.user_id, sessionId: p.session_id, deduped: true };
     }
     const prev = (part.rsvp_status ?? "pending") as string;
@@ -340,12 +387,16 @@ export async function consumeSignedAction(
       (admin.from("session_participants") as any)
         .update({ rsvp_status: "in", rsvp_eta_min: null, rsvp_at: nowIso })
         .eq("session_id", p.session_id)
-        .eq("user_id", p.user_id),
+        .eq("user_id", p.user_id)
+        .in("status", ["joined", "attended"])
+        .eq("moderation_status", "active")
+        .select("id")
+        .maybeSingle(),
     );
-    if (upd.error) return { ok: false, error: "DB_ERROR", detail: upd.error.message.slice(0, 200) };
-    try {
-      await q(
-        (admin.from("session_change_log") as any).insert({
+    if (upd.error || !upd.data) return failAfterClaim("DB_ERROR", upd.error?.message?.slice(0, 200) ?? "participant update matched no active row");
+    const audit = await q(
+      (admin.from("session_change_log") as any)
+        .insert({
           session_id: p.session_id,
           actor_id: p.user_id,
           field: "rsvp",
@@ -353,11 +404,14 @@ export async function consumeSignedAction(
           new_value: "in",
           summary: `RSVP confirmed via one-tap link: ${prev} → in`,
           priority: "low",
-        }),
-      );
-    } catch {
-      /* audit best-effort; the mutation already landed */
+        })
+        .select("id")
+        .maybeSingle(),
+    );
+    if (audit.error || !audit.data) {
+      return failAfterClaim("CONSUMED_FAILED", audit.error?.message?.slice(0, 200) ?? "audit insert matched no row");
     }
+    if (!(await completeClaim())) return { ok: false, error: "CONSUMED_FAILED", detail: "completion marker unavailable" };
     return { ok: true, action: p.allowed_action, userId: p.user_id, sessionId: p.session_id, deduped: false };
   }
 
@@ -365,6 +419,7 @@ export async function consumeSignedAction(
   // at this point status is joined|attended (the early return above covers
   // every other row), so the idempotency signal is the rsvp_status alone.
   if ((part.rsvp_status ?? "pending") === "out") {
+    if (!(await completeClaim())) return { ok: false, error: "CONSUMED_FAILED", detail: "completion marker unavailable" };
     return { ok: true, action: p.allowed_action, userId: p.user_id, sessionId: p.session_id, deduped: true };
   }
   const prev = (part.rsvp_status ?? "pending") as string;
@@ -372,12 +427,16 @@ export async function consumeSignedAction(
     (admin.from("session_participants") as any)
       .update({ rsvp_status: "out", rsvp_at: nowIso, status: "left" })
       .eq("session_id", p.session_id)
-      .eq("user_id", p.user_id),
+      .eq("user_id", p.user_id)
+      .in("status", ["joined", "attended"])
+      .eq("moderation_status", "active")
+      .select("id")
+      .maybeSingle(),
   );
-  if (upd.error) return { ok: false, error: "DB_ERROR", detail: upd.error.message.slice(0, 200) };
-  try {
-    await q(
-      (admin.from("session_change_log") as any).insert({
+  if (upd.error || !upd.data) return failAfterClaim("DB_ERROR", upd.error?.message?.slice(0, 200) ?? "participant update matched no active row");
+  const audit = await q(
+    (admin.from("session_change_log") as any)
+      .insert({
         session_id: p.session_id,
         actor_id: p.user_id,
         field: "rsvp",
@@ -385,10 +444,12 @@ export async function consumeSignedAction(
         new_value: "out",
         summary: `Spot released via one-tap link: ${prev} → out`,
         priority: "medium",
-      }),
-    );
-  } catch {
-    /* audit best-effort */
+      })
+      .select("id")
+      .maybeSingle(),
+  );
+  if (audit.error || !audit.data) {
+    return failAfterClaim("CONSUMED_FAILED", audit.error?.message?.slice(0, 200) ?? "audit insert matched no row");
   }
   // Promote the earliest waitlister into the freed seat through the ATOMIC
   // promote_next_waitlist_player RPC (migration 20260823190500): it
@@ -428,5 +489,6 @@ export async function consumeSignedAction(
   } catch {
     /* promotion best-effort */
   }
+  if (!(await completeClaim())) return { ok: false, error: "CONSUMED_FAILED", detail: "completion marker unavailable" };
   return { ok: true, action: p.allowed_action, userId: p.user_id, sessionId: p.session_id, deduped: false };
 }

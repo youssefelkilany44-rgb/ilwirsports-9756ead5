@@ -2204,4 +2204,42 @@ EVIDENCE: root35 SQL fixture cases,43 payment/automation targeted,22 importer no
 FAILED: previous5461f04 full gate had3 failures; Opus fixed2 automation errors, third was unavailable live RPC. No current full-suite PASS claim.
 BLOCKED/NOT DONE: unreviewed worker changes, final full gate/build, real admin persistence, sandbox HitPay, production SQL/deploy and authenticated journeys. Live browser now sees Store/PDP products/prices on oldbd2b35f2d; historical empty-store status is stale. Worker found375px compete overflow and repeated main landmarks.
 NEXT: AGENT_RESUME_GUIDE.md top has exact worktree/worker IDs, ownership and release boundaries. Do not treat worker completion as accepted. Keep canonical feature branch updated without force; no cutover while coupled gates remain red.
+
+## ROOT FINAL CONVERGENCE CHECKPOINT - 2026-09-10
+
+Final Astra review identified two real P1 defects and root fixed them. Initial membership
+activation uses one idempotency key across the authenticated return and initial active webhook;
+manual approval and renewal events remain distinct. Payment status writes use a compare-and-set
+on the previously read ledger status to prevent a late failure/pending event from overwriting a
+concurrent success.
+
+Post-fix evidence: focused final review 126/126 tests across 11 files; commerce migration harness
+35/35 behavior cases plus replay; TypeScript no-emit PASS; direct Vite build PASS; owner SQL
+static guard PASS for 516 migrations. Full unit is 717 passed, 19 skipped, 1 live Supabase
+control blocked by network EACCES. PGlite is single-session and partial-schema evidence only.
+
+Remote pre-push feature ref was `ea6d75d9d2bfdbec2fdf7fc29fe1c5820606df46`; remote `main` was
+`8bc6043f6b22ed98c66a5696a962b3d1aa5736cf`. The feature-only push is still pending at this
+checkpoint. No main merge, production SQL, Lovable Publish, HitPay request, or TestSprite run.
+
+DID: integrated and verified the final payment fixes; reconciled current handoff evidence.
+EVIDENCE: focused 126/126, migration 35/35, tsc PASS, Vite build PASS, owner SQL PASS.
+FAILED: no local focused failure; full unit has one network-blocked live Supabase control.
+BLOCKED: production DB/PostgREST/RLS, two-session concurrency, HitPay sandbox, deployed browser,
+Lovable and final-SHA TestSprite are owner/external gates.
+NOT DONE: feature-only commit/push and exact post-push SHA verification remain.
+NEXT: commit explicit scoped files, push `codex/commerce-kernel-convergence`, verify remote SHA.
 SKILLS TABLE: codex-orchestration SKILL.md loaded for exact Luna xhigh routing; code-review SKILL.md loaded for source/spec diff review. Self-score:6/10 for this partial checkpoint, not release readiness.
+# LUNA EXTRA-HIGH CONVERGENCE CHECKPOINT (2026-09-10)
+
+Candidate: `codex/commerce-kernel-convergence-0910` at baseline
+`ea6d75d9d2bfdbec2fdf7fc29fe1c5820606df46` in `_codex_work/conv-root-integration`. The local
+patch is intentionally uncommitted for root inspection. Source now fails closed for missing or
+misbound payment evidence, checks membership RPC/update outcomes, reports idempotency release
+failures, and distinguishes signed-action completed versus consumed-failed outcomes. See
+`docs/ai/RELEASE-STATUS.md`, `docs/ai/DB-APPLY-MANIFEST.md`, and
+`reports/release-convergence-0910/status-matrix.md`. Focused tests pass 60/60 with two Docker
+fixture skips; standalone webhook tests pass 34/34; the full unit run is 717 files passed, 19
+skipped, with one network-blocked live Supabase control. TypeScript passes and direct Vite build
+passes with an 8 GB Node heap; no provider, production DB, deployment, TestSprite credit, or
+Lovable Publish proof is included.

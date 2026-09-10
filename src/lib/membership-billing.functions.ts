@@ -251,24 +251,35 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       json = { message: responseText };
     }
     if (!res.ok) {
-      await supabaseAdmin
+      const { error: failedIntentError } = await supabaseAdmin
         .from("membership_billing_intents")
         .update({ status: "failed" })
-        .eq("id", intent.id);
+        .eq("id", intent.id)
+        .select("id")
+        .maybeSingle();
+      if (failedIntentError) {
+        throw new Error(`${json?.message || "Failed to start membership subscription"}; intent status update failed: ${failedIntentError.message}`);
+      }
       throw new Error(json?.message || "Failed to start membership subscription");
     }
     const checkoutUrl = resolveHitPayCheckoutUrl(json);
+    if (!json?.id || !checkoutUrl) throw new Error("HitPay recurring billing response was missing its persisted reference");
 
     // HitPay recurring billing returns { id, url, ... } where `url` is the hosted checkout.
     // Never construct this URL locally; redirect only to HitPay's returned, mode-allowed URL.
-    await supabaseAdmin
+    const { data: persistedIntent, error: persistIntentError } = await supabaseAdmin
       .from("membership_billing_intents")
       .update({
         provider_ref: json.id as string,
         recurring_billing_id: json.id as string,
         checkout_url: checkoutUrl,
       })
-      .eq("id", intent.id);
+      .eq("id", intent.id)
+      .select("id")
+      .maybeSingle();
+    if (persistIntentError || !persistedIntent) {
+      throw new Error(`membership provider reference persistence failed: ${persistIntentError?.message ?? "no intent row"}`);
+    }
 
     return {
       intent_id: intent.id as string,
@@ -357,7 +368,7 @@ export const approveMembershipIntent = createServerFn({ method: "POST" })
     if (intent.status === "completed") return { ok: true, duplicate: true };
 
     const eventId = `manual:${intent.id}`;
-    const { error: rErr } = await supabaseAdmin.rpc("apply_membership_event", {
+    const { data: rpcResult, error: rErr } = await supabaseAdmin.rpc("apply_membership_event", {
       _event_id: eventId,
       _event_type: "manual_approve",
       _user_id: intent.user_id,
@@ -368,12 +379,19 @@ export const approveMembershipIntent = createServerFn({ method: "POST" })
       _provider_ref: intent.provider_ref ?? eventId,
       _payload: { source: "admin", approver: userId },
     });
-    if (rErr) throw new Error(rErr.message);
+    if (rErr || !rpcResult || (rpcResult as any).ok !== true) {
+      throw new Error(`membership event RPC failed: ${rErr?.message ?? "no successful result"}`);
+    }
 
-    await supabaseAdmin
+    const { data: intentUpdate, error: intentUpdateError } = await supabaseAdmin
       .from("membership_billing_intents")
       .update({ status: "completed" })
-      .eq("id", intent.id);
+      .eq("id", intent.id)
+      .select("id")
+      .maybeSingle();
+    if (intentUpdateError || !intentUpdate) {
+      throw new Error(`membership intent completion update failed: ${intentUpdateError?.message ?? "no intent row"}`);
+    }
 
     try {
       const { sendMembershipReceipt } = await import("@/lib/membership-emails.server");
@@ -395,23 +413,32 @@ export type MembershipReturnAmountVerdict =
   | { state: "absent"; detail: string }
   | { state: "mismatch"; detail: string };
 
+function parseMembershipProviderAmount(raw: unknown): number | null {
+  if (typeof raw === "string") return parseMajorUnitsToCents(raw);
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0) return null;
+
+  // HitPay's recurring-billing API documents amount/price as major-unit JSON
+  // numbers. Accept at most two decimal places without trusting a float that
+  // would round a malformed value such as 29.005 into a different price.
+  const scaled = raw * 100;
+  const rounded = Math.round(scaled);
+  if (Math.abs(scaled - rounded) > 1e-8 || !Number.isSafeInteger(rounded)) return null;
+  return rounded;
+}
+
 /**
  * Fail-closed amount check for the membership checkout RETURN path.
  *
  * The return endpoint already verifies (server-side, via HitPay GET) that the
  * subscription is active AND bound to this intent's reference. This adds the
  * missing money comparison: when the provider response carries a readable
- * amount/currency AND the intent carries an expected amount, they must agree
- * or the return refuses instead of activating the tier.
+ * amount/currency and the intent carries an expected amount, they must agree;
+ * missing or malformed evidence also refuses instead of activating the tier.
  *
- * Deliberately asymmetric, and why: a MISMATCH is positive evidence of wrong
- * money, so it refuses. ABSENT (provider omits the field on this endpoint, or
- * the intent is a zero-amount record) does NOT refuse — the status+reference
- * verification above still stands, the raw provider figure is snapshotted into
- * the RPC payload for audit, and the webhook branch (which owns amount
- * reconciliation for renewals) remains the second check. Refusing on absent
- * here would brick every checkout the day HitPay renames a JSON key; refusing
- * on mismatch costs nothing when the money is right.
+ * Any ABSENT verdict (provider omits a field, or the intent lacks a non-zero
+ * expected amount) is treated as unverifiable by the caller. The webhook
+ * branch still owns amount reconciliation for renewals, but neither path may
+ * activate a tier without persisted intent and provider money evidence.
  *
  * Pure: same (billing, intent) → same verdict, no I/O.
  */
@@ -425,14 +452,18 @@ export function verifyMembershipReturnAmount(
     return { state: "absent", detail: "intent carries no comparable total" };
   }
   const b = (billing ?? {}) as Record<string, unknown>;
-  const rawAmount = b.total_charge ?? b.amount ?? b.charged_amount ?? null;
+  // `total_charge` is cumulative subscription history (and can be zero on a
+  // newly-created billing), not the configured per-cycle price. Compare the
+  // documented recurring amount first, with price as the provider's legacy
+  // alias. Keep total_charge only as a legacy fallback for older response
+  // shapes that omit both per-cycle fields.
+  const rawAmount =
+    b.amount ??
+    b.price ??
+    (typeof b.total_charge === "string" ? b.total_charge : null) ??
+    (typeof b.charged_amount === "string" ? b.charged_amount : null);
   const rawCurrency = b.currency ?? b.plan_currency ?? null;
-  // Only strict money-literal strings ("12.00") are compared. A bare JSON
-  // number is ambiguous (major vs minor units) and the provider shape here is
-  // otherwise unverified — guessing the unit risks refusing a legitimate
-  // payment, so numbers fall through to absent, never to mismatch.
-  const reportedCents =
-    typeof rawAmount === "string" ? parseMajorUnitsToCents(rawAmount) : null;
+  const reportedCents = parseMembershipProviderAmount(rawAmount);
   const reportedCurrency =
     typeof rawCurrency === "string" ? rawCurrency.trim().toUpperCase() : "";
   if (reportedCents === null || !reportedCurrency) {
@@ -494,12 +525,15 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
       amount_cents: intent.amount_cents,
       currency: intent.currency,
     });
-    if (amountVerdict.state === "mismatch") {
+    if (amountVerdict.state !== "match") {
       throw new Error(`Membership checkout amount mismatch: ${amountVerdict.detail}`);
     }
 
-    const eventId = `hitpay:return:${intent.id}:${recurringId ?? "active"}`;
-    const { error: rErr } = await supabaseAdmin.rpc("apply_membership_event", {
+    // The success webhook and authenticated return page can both observe the
+    // same initial activation. Share one idempotency key for that event; a
+    // renewal remains keyed to its provider delivery.
+    const eventId = `hitpay:membership-initial:${intent.id}`;
+    const { data: rpcResult, error: rErr } = await supabaseAdmin.rpc("apply_membership_event", {
       _event_id: eventId,
       _event_type: "return_verified",
       _user_id: intent.user_id,
@@ -516,29 +550,38 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
         total_charge: billing?.total_charge ?? null,
         payment_provider_charge_method: billing?.payment_provider_charge_method ?? null,
         amount_check: amountVerdict.state,
-        amount_check_detail:
-          amountVerdict.state === "match"
-            ? `match ${amountVerdict.currency} ${(amountVerdict.amountCents / 100).toFixed(2)}`
-            : amountVerdict.detail,
+        amount_check_detail: `match ${amountVerdict.currency} ${(amountVerdict.amountCents / 100).toFixed(2)}`,
       },
     });
-    if (rErr) throw new Error(rErr.message);
+    if (rErr || !rpcResult || (rpcResult as any).ok !== true) {
+      throw new Error(`membership return RPC failed: ${rErr?.message ?? "no successful result"}`);
+    }
 
-    await supabaseAdmin
+    const { data: intentUpdate, error: intentUpdateError } = await supabaseAdmin
       .from("membership_billing_intents")
       .update({
         status: "completed",
         provider_ref: recurringId,
         recurring_billing_id: recurringId,
       })
-      .eq("id", intent.id);
+      .eq("id", intent.id)
+      .select("id")
+      .maybeSingle();
+    if (intentUpdateError || !intentUpdate) {
+      throw new Error(`membership intent completion update failed: ${intentUpdateError?.message ?? "no intent row"}`);
+    }
 
     if (recurringId) {
-      await supabaseAdmin
+      const { data: membershipUpdate, error: membershipUpdateError } = await supabaseAdmin
         .from("memberships")
         .update({ recurring_billing_id: recurringId })
         .eq("user_id", intent.user_id)
-        .eq("tier", intent.tier);
+        .eq("tier", intent.tier)
+        .select("id")
+        .maybeSingle();
+      if (membershipUpdateError || !membershipUpdate) {
+        throw new Error(`membership recurring id update failed: ${membershipUpdateError?.message ?? "no membership row"}`);
+      }
     }
 
     try {
