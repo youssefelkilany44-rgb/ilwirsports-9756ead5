@@ -230,7 +230,20 @@ export const getClubChatMessages = createServerFn({ method: "GET" })
       Date.now() - (channel.retention_days ?? 90) * 24 * 60 * 60 * 1000
     ).toISOString();
 
-    let query = (supabaseAdmin as any)
+    // Defence in depth: the message read runs as the SIGNED-IN USER, not the
+    // service role, so `club_chat_messages_select` re-checks club membership,
+    // channel enablement and blocked senders in the database. The application
+    // membership check above stays as the friendly `restricted` surface; RLS is
+    // the security boundary. A bug here can no longer leak another club's chat.
+    //
+    // No embedded profiles relation here: `club_chat_messages.sender_id`
+    // has a foreign key to `auth.users`, NOT to `public.profiles`, so PostgREST
+    // cannot infer that relationship and rejects the whole query with
+    // "Could not find a relationship between 'club_chat_messages' and
+    // 'profiles'". That failure threw before any message was returned, which is
+    // why the room sat on its loading skeleton forever. Senders are resolved in
+    // one batched lookup below instead.
+    let query = (context.supabase as any)
       .from("club_chat_messages")
       .select(
         `
@@ -239,8 +252,7 @@ export const getClubChatMessages = createServerFn({ method: "GET" })
         sender_id,
         body,
         deleted_at,
-        created_at,
-        sender:profiles(id, display_name, avatar_url)
+        created_at
       `
       )
       .eq("channel_id", channel.id)
@@ -264,6 +276,36 @@ export const getClubChatMessages = createServerFn({ method: "GET" })
       blockedUserIds: blockedIds,
       retentionCutoff,
     });
+
+    // Resolve display identity for the senders on this page only. This uses the
+    // service role deliberately: `profiles` is readable only when `is_public` is
+    // true or the row is the caller's own, so a club-mate with a private profile
+    // would otherwise render nameless to their own club. Inside a club room
+    // members are entitled to each other's display name, so the lookup is bounded
+    // to sender ids already present in this channel and to the three display
+    // columns. Nothing else crosses this boundary.
+    // `sender_id` is null for system rows, which have no profile to resolve.
+    const senderIds = Array.from(
+      new Set(filtered.filter((m) => m.sender_id).map((m) => m.sender_id as string)),
+    );
+    if (senderIds.length > 0) {
+      const { data: senderProfiles, error: senderError } = await (supabaseAdmin as any)
+        .from("profiles")
+        .select("id, display_name, avatar_url")
+        .in("id", senderIds);
+      if (senderError) {
+        // Names are cosmetic; never fail the whole room over them.
+        console.error("[getClubChatMessages] sender lookup error", senderError);
+      }
+      const byId = new Map(
+        ((senderProfiles ?? []) as Array<NonNullable<ClubChatMessage["sender"]>>).map(
+          (p) => [p.id, p],
+        ),
+      );
+      for (const m of filtered) {
+        m.sender = m.sender_id ? (byId.get(m.sender_id) ?? null) : null;
+      }
+    }
 
     // Check mute status for current user
     const { data: muteRow } = await (supabaseAdmin as any)
@@ -367,7 +409,13 @@ export const sendClubChatMessage = createServerFn({ method: "POST" })
     }
 
     // Insert message
-    const { data: inserted, error } = await (supabaseAdmin as any)
+    // Insert as the signed-in user so `club_chat_messages_insert` re-verifies
+    // sender identity, club membership and the active-mute window in the DB.
+    // Same reason as the read path: there is no FK from `club_chat_messages`
+    // to `profiles`, so embedding the sender here made PostgREST reject the
+    // insert's RETURNING clause and every send failed. The sender is the caller,
+    // so their own profile row is readable under RLS — no service role needed.
+    const { data: inserted, error } = await (context.supabase as any)
       .from("club_chat_messages")
       .insert({
         channel_id: channel.id,
@@ -381,8 +429,7 @@ export const sendClubChatMessage = createServerFn({ method: "POST" })
         sender_id,
         body,
         deleted_at,
-        created_at,
-        sender:profiles(id, display_name, avatar_url)
+        created_at
       `
       )
       .single();
@@ -392,13 +439,22 @@ export const sendClubChatMessage = createServerFn({ method: "POST" })
       throw new Error("Failed to send message");
     }
 
+    const { data: selfProfile } = await (context.supabase as any)
+      .from("profiles")
+      .select("id, display_name, avatar_url")
+      .eq("id", userId)
+      .maybeSingle();
+
     // Record timestamp for rate limiting
     timestamps.push(now);
     userRateLimits.set(key, timestamps.filter((t) => t > now - 10_000));
 
     return {
       success: true as const,
-      message: inserted as ClubChatMessage,
+      message: {
+        ...(inserted as ClubChatMessage),
+        sender: (selfProfile as ClubChatMessage["sender"]) ?? null,
+      } as ClubChatMessage,
     };
   });
 
@@ -459,15 +515,23 @@ export const deleteClubChatMessage = createServerFn({ method: "POST" })
       throw new Error("Message does not belong to this club.");
     }
 
-    // Soft delete
-    const { error: delError } = await (supabaseAdmin as any)
+    // Soft delete as the caller: `club_chat_messages_soft_delete` permits only
+    // the sender or a club admin, so moderation authority is DB-enforced too.
+    // RLS refusals surface as ZERO affected rows, not an error, so the row
+    // count is the authorization signal — without it a denied delete would
+    // report success and still write a moderation-log entry.
+    const { data: deletedRows, error: delError } = await (context.supabase as any)
       .from("club_chat_messages")
       .update({ deleted_at: new Date().toISOString() })
       .eq("id", data.messageId)
-      .eq("channel_id", msg.channel_id);
+      .eq("channel_id", msg.channel_id)
+      .select("id");
 
     if (delError) {
       throw new Error("Failed to delete message");
+    }
+    if (!deletedRows || deletedRows.length === 0) {
+      throw new Error("Not authorized to delete this message.");
     }
 
     // Audit log

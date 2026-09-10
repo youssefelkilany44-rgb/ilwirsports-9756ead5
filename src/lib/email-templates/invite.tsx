@@ -1,16 +1,11 @@
 import * as React from 'react'
-
+import { Link, Text } from '@react-email/components'
 import {
-  Body,
-  Button,
-  Container,
-  Head,
-  Heading,
-  Html,
-  Link,
-  Preview,
-  Text,
-} from '@react-email/components'
+  AuthDivider,
+  AuthEmailShell,
+  AuthPrimaryButton,
+  authStyles as s,
+} from './_auth-shell'
 
 interface InviteEmailProps {
   siteName: string
@@ -23,66 +18,35 @@ export const InviteEmail = ({
   siteUrl,
   confirmationUrl,
 }: InviteEmailProps) => (
-  <Html lang="en" dir="ltr">
-    <Head>
-      <style>{darkModeCss}</style>
-    </Head>
-    <Preview>You've been invited to join {siteName}</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={h1}>You've been invited</Heading>
-        <Text style={text}>
-          You've been invited to join{' '}
-          <Link href={siteUrl} style={link}>
-            <strong>{siteName}</strong>
-          </Link>
-          . Click the button below to accept the invitation and create your
-          account.
-        </Text>
-        <Button className="dm-btn" style={button} href={confirmationUrl}>
-          Accept Invitation
-        </Button>
-        <Text style={footer}>
-          If you weren't expecting this invitation, you can safely ignore this
-          email.
-        </Text>
-      </Container>
-    </Body>
-  </Html>
+  <AuthEmailShell
+    preview={`You've been invited to join ${siteName}`}
+    eyebrow="Invitation"
+  >
+    <Text style={s.h1}>You&apos;ve been invited</Text>
+    <Text style={s.text}>
+      You&apos;ve been invited to join{' '}
+      <Link href={siteUrl} style={s.link}>
+        {siteName}
+      </Link>
+      . Accept below to set up your account.
+    </Text>
+
+    <AuthPrimaryButton href={confirmationUrl} label="Accept invitation" />
+
+    <AuthDivider />
+
+    <Text style={s.textMuted}>
+      Button not working? Paste this link into your browser:
+      <br />
+      <Link href={confirmationUrl} style={s.link}>
+        {confirmationUrl}
+      </Link>
+    </Text>
+    <Text style={s.textMuted}>
+      If you weren&apos;t expecting this invitation, you can safely ignore this
+      email.
+    </Text>
+  </AuthEmailShell>
 )
 
 export default InviteEmail
-
-const main = { backgroundColor: '#ffffff', fontFamily: 'Arial, sans-serif' }
-const container = { padding: '20px 25px' }
-const h1 = {
-  fontSize: '22px',
-  fontWeight: 'bold' as const,
-  color: '#000000',
-  margin: '0 0 20px',
-}
-const text = {
-  fontSize: '14px',
-  color: '#55575d',
-  lineHeight: '1.5',
-  margin: '0 0 25px',
-}
-const link = { color: 'inherit', textDecoration: 'underline' }
-const button = {
-  backgroundColor: '#000000',
-  color: '#ffffff',
-  fontSize: '14px',
-  border: '1px solid #000000',
-  borderRadius: '8px',
-  padding: '12px 20px',
-  textDecoration: 'none',
-}
-const footer = { fontSize: '12px', color: '#999999', margin: '30px 0 0' }
-// Rendered as a text child, which React may HTML-escape: keep this CSS free of >, &, and quotes.
-const darkModeCss = `
-  @media (prefers-color-scheme: dark) {
-    .dm-btn { background-color: #ffffff !important; color: #000000 !important; }
-  }
-  [data-ogsc] .dm-btn { background-color: #ffffff !important; color: #000000 !important; }
-  [data-ogsb] .dm-btn { background-color: #ffffff !important; color: #000000 !important; }
-`

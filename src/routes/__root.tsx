@@ -809,7 +809,7 @@ function SiteFooterLinks() {
           <li key={h.href}>
             <a
               href={h.href}
-              className="inline-flex items-center rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl transition hover:border-gold/40"
+              className="tap-44 inline-flex items-center rounded-full border border-gold/20 bg-card/40 px-3 py-1.5 text-pearl transition hover:border-gold/40"
             >
               {h.label}
             </a>
