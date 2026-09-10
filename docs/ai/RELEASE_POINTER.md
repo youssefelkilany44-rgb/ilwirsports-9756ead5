@@ -30,26 +30,20 @@ and `46c7ec8ed` are not ancestors; their named fixes are represented by the
 integrated `2728d7453` snapshot and its passing regression tests. Do not
 cherry-pick those older tips over the newer candidate.
 
-## SQL gates
+## SQL gates — RESOLVED 2026-09-10 (see FINAL_CONVERGENCE_LEDGER.md)
 
-No SQL was executed by this convergence. The dated read-only live audit at
-`reports/cutover-live-audit-2026-09-09.json` does not probe these three files.
-Their explicit owner-only headers and dependency chain therefore remain:
+The three gates were re-determined against the **live schema** rather than file
+headers. Do not re-open them from the filenames.
 
 | File | State | Evidence |
 |---|---|---|
-| `20260909_laneC_signed_action_consumptions_NOT_APPLIED.sql` | NOT_APPLIED | Design artifact header; no live object proof |
-| `20260910_signed_action_consumption_outcomes.DRAFT.sql` | NOT_APPLIED | Draft header; depends on the lane-C base table |
-| `20260909120000_join_session_no_kicked_reactivation_NOT_APPLIED.sql` | NOT_APPLIED | Explicit NOT-APPLIED header; no live function proof |
-
-Apply order, only after owner preflight and staging review: lane-C base table,
-signed-action outcomes draft, then the kicked-rejoin guard after the commerce
-prerequisites. Production apply remains owner-gated.
+| `20260909_laneC_signed_action_consumptions_NOT_APPLIED.sql` | APPLIED (forward migration) | `signed_action_consumptions` exists with outcome columns; RLS on, no policy, `anon`/`authenticated` SELECT false, `service_role` SELECT/INSERT/UPDATE |
+| `20260910_signed_action_consumption_outcomes.DRAFT.sql` | SUPERSEDED | folded into the same forward migration; do not apply separately |
+| `20260909120000_join_session_no_kicked_reactivation_NOT_APPLIED.sql` | ALREADY_APPLIED / file STALE | live `join_session` contains the kicked rejection; the file predates current phone/profile, `gender_restriction` and `joins_locked` behaviour and would regress it if replayed |
 
 Existing dated live evidence reports commerce steps 1-5 applied, step 6
 undetermined, the guest-directory draft applied, the membership-history draft
-not applied, and member-billing history applied. That evidence is not a
-current proof for the three files above.
+not applied, and member-billing history applied.
 
 ## Runtime readiness
 
