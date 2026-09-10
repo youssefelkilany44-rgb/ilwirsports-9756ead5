@@ -4,7 +4,43 @@ Read `docs/ai/FINAL_CONVERGENCE_LEDGER.md` first, then
 `docs/ai/RELEASE_POINTER.md`. The checkpoint records below are historical
 evidence and must not override them.
 
-## WAVE 2 (current) — owner SQL gates closed
+## WAVE 3 (current) — five parallel audits, three real defects closed
+
+Fixed (typecheck clean, 120 focused tests green, regressions pinned in
+`src/test/moderation-and-refund-invariants.test.ts`):
+
+- **Admin refund double-apply** — `updatePaymentStatus` read the payment's
+  status but wrote unconditionally, so a double-click or two staff could
+  re-run restock + commission reversal, and a successful transition left no
+  actor record. Now compare-and-set on the prior status (lost race fails
+  loudly) plus a `logPaymentAudit` row for every staff money transition.
+- **Kicked player could rejoin** — `leaveSession` writes with the service
+  role, which deliberately bypasses `guard_session_participant_update`. A
+  kicked user could "leave" (clearing the kick to `left`) and then rejoin,
+  because `join_session`'s kicked-guard only inspects the *current* status.
+  `leaveSession` now refuses to clear a `kicked` row.
+- **Double waitlist promotion on kick** — `removeParticipant` did a manual
+  select-then-update; two concurrent kicks could both fill one freed seat.
+  Now routed through the atomic `promote_next_waitlist_player` RPC that
+  `leaveSession` already used.
+
+Verified already-closed — **do not re-fix, do not apply the migrations**:
+
+- `league_team_players` anon roster exposure: zero `anon` grants live, three
+  authenticated-only policies. `20260905020150_tighten_league_roster_rls.sql`
+  is STALE.
+- Self-service participant status escalation via PostgREST: the live
+  `guard_session_participant_update` trigger already limits self-writes to
+  `joined|waitlist → left`.
+- `cancel_tournament_registration`: ownership, already-cancelled and the
+  48-hour window are all enforced in the live function body.
+
+Known remaining code gap: app-wide tap targets. The `.tap-44` utility now
+exists in `src/styles.css` as the pattern, but live measurement found 40+
+sub-44px controls on `/chats` alone — an app-wide sweep, left uniform rather
+than half-applied. See the ledger.
+
+## WAVE 2 — owner SQL gates closed
 
 - `signed_action_consumptions` **applied** (base + outcome columns in one
   additive forward migration). Server-only: RLS on with no policy,
