@@ -17,8 +17,12 @@
 For a new agent or Lovable handoff, read these in order: `AGENT_RESUME_GUIDE.md`, `HANDOFF.md`,
 `.specify/memory/constitution.md`, the relevant spec under `specs/`,
 `docs/ai/RELEASE_STATE.md`, `docs/ai/QA_RELEASE_MATRIX.md`, and
-`docs/ai/ARCHITECTURE.md`. Read `docs/ai/MARKETING_BRAIN.md` only for marketing or conversion
-work. Git/source, database, provider, deployed, and Lovable evidence are separate claims.
+`docs/ai/ARCHITECTURE.md`. Read the canonical marketing brain only for marketing or conversion
+work. For marketing, conversion, creative, brand, or content work, use
+`docs/ai/marketing/ILWIR_MARKETING_BRAIN.md`. For historical project decisions, use
+`docs/ai/memory/INDEX.md` and only the relevant curated file. ILWIR-specific reusable workflows
+are under `skills-source/`. Git/source, database, provider, deployed, and Lovable evidence are
+separate claims.
 
 ---
 
