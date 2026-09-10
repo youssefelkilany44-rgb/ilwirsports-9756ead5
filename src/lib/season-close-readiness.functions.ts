@@ -166,8 +166,10 @@ export async function executeSeasonCloseWithReadiness(args: {
   auditOverrideFn?: (vars: { data: { season_id: string; override_reason: string } }) => Promise<any>;
   topN?: number;
   promptOverrideReason?: () => string;
+  /** Confirmation for the ready path. Defaults to `window.confirm`. */
+  confirmClose?: (message: string) => boolean;
 }): Promise<{ ok: boolean; overridden: boolean; result?: any }> {
-  const { seasonId, seasonName, readiness, closeFn, auditOverrideFn, topN = 8, promptOverrideReason } = args;
+  const { seasonId, seasonName, readiness, closeFn, auditOverrideFn, topN = 8, promptOverrideReason, confirmClose } = args;
   if (readiness && !readiness.isReady) {
     let typed: string;
     if (promptOverrideReason) {
