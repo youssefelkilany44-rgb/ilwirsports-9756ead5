@@ -13,6 +13,7 @@ import {
   ClubChatMessage,
 } from "@/lib/club-chat.functions";
 import { getClubDetail } from "@/lib/clubs.functions";
+import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { ChatMessageComposer } from "@/components/clubs/chat/ChatMessageComposer";
 import { ChatMessageActions } from "@/components/clubs/chat/ChatMessageActions";
 import {
