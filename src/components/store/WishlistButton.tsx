@@ -11,6 +11,7 @@ import { Heart } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toggleWishlist, saveGuestWishlist } from "@/lib/store.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 import { useI18n } from "@/lib/i18n";
 
 const GUEST_EMAIL_KEY = "ilwir_wishlist_guest_email";
@@ -60,8 +61,8 @@ export function WishlistButton({
 
   useEffect(() => {
     setMounted(true);
-    supabase.auth.getUser().then(({ data }) => {
-      setAuthed(!!data.user);
+    void currentUserId().then((uid) => {
+      setAuthed(!!uid);
     });
     // seed guest saved state
     if (readGuestSaves().includes(productId)) setSaved(true);

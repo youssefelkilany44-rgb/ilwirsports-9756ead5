@@ -13,6 +13,7 @@ import { Trophy } from "lucide-react";
 import { CompletionScene } from "@/components/ui/ilwir/CompletionScene";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 
 type Row = {
   tournament_id: string;
@@ -60,8 +61,8 @@ export function TournamentCelebrationsHost() {
       // Guard against stale `user` after refresh_token_not_found: skip the
       // query entirely when there is no live session, otherwise the Data API
       // 401s and cascades into a reportClientError 401.
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData.session) {
+      const liveSession = await currentSession();
+      if (!liveSession) {
         timer = setTimeout(tick, 15_000);
         return;
       }

@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { Award, BadgeCheck, Check, Loader2, MessageCircle } from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 import {
   submitOrganizerApplication,
   withdrawOrganizerApplication,
@@ -48,8 +49,7 @@ type Eligibility = {
 };
 
 async function loadEligibility(): Promise<Eligibility | null> {
-  const { data: u } = await supabase.auth.getUser();
-  const userId = u.user?.id;
+  const userId = await currentUserId();
   if (!userId) return null;
 
   const [profileRes, sessionsRes, sportsRes, appRes] = await Promise.all([

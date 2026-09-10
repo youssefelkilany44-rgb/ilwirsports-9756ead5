@@ -51,6 +51,7 @@ import {
 } from "@/lib/session-manage.functions";
 import { updateSessionPrivacy, updateSessionSportSettings } from "@/lib/sessions.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserId } from "@/lib/current-user";
 import { SportSettingsPanel } from "@/components/sessions/SportSettingsPanel";
 
 import { SessionVenueField, type SessionVenueValue } from "@/components/sessions/SessionVenueField";
@@ -2189,8 +2190,7 @@ function AccessView({
     setQrBusy(true);
     setQrProgress(10);
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      const uid = userData?.user?.id;
+      const uid = await currentUserId();
       if (!uid) throw new Error("Sign in required");
       const ext = (file.name.split(".").pop() ?? "png").toLowerCase();
       const path = `${uid}/qr-${session.id}-${Date.now()}.${ext}`;

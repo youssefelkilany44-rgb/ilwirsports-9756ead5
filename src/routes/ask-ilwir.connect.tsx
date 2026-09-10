@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession, currentUserId } from "@/lib/current-user";
 import {
   getMcpConnectionStatus,
   disconnectMcp,
@@ -64,8 +65,7 @@ async function trackConnect(
   props: { platform?: Platform; ok?: boolean; error?: string; [k: string]: unknown } = {},
 ) {
   try {
-    const { data: sess } = await supabase.auth.getSession();
-    const uid = sess.session?.user?.id ?? null;
+    const uid = await currentUserId();
     await supabase.from("analytics_events").insert({
       name: `ask_ilwir_connect.${step}`,
       user_id: uid,
@@ -118,8 +118,8 @@ export function ConnectPage() {
   const loadStatus = useCallback(async () => {
     setStatusLoading(true);
     try {
-      const { data: sess } = await supabase.auth.getSession();
-      if (!sess.session) {
+      const liveSession = await currentSession();
+      if (!liveSession) {
         setAuthed(false);
         setStatus(null);
         return;
@@ -164,8 +164,7 @@ export function ConnectPage() {
     // Realtime: any new mcp_tool_call for this user proves the connector works.
     let channel: ReturnType<typeof supabase.channel> | null = null;
     void (async () => {
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user?.id;
+      const uid = await currentUserId();
       if (!uid) return;
       channel = supabase
         .channel(`mcp-connect-${uid}`)

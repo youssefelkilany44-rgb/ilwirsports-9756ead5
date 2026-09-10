@@ -7,7 +7,7 @@
  * code is lazy-imported.
  */
 import { supabase } from "@/integrations/supabase/client";
-import { currentSession } from "@/lib/current-user";
+import { currentSession, currentUserId } from "@/lib/current-user";
 import { isStandalone, isInstalledPWA } from "@/hooks/use-pwa-install";
 
 export { isStandalone, isInstalledPWA };
@@ -174,9 +174,9 @@ async function logSwFailure(
 ) {
   try {
     const { supabase } = await import("@/integrations/supabase/client");
-    const { data } = await supabase.auth.getUser();
+    const uid = await currentUserId();
     await supabase.from("fcm_sw_failures").insert({
-      user_id: data.user?.id ?? null,
+      user_id: uid,
       platform: "web",
       user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
       stage,
