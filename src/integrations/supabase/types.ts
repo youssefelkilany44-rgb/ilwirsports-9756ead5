@@ -9432,6 +9432,42 @@ export type Database = {
         }
         Relationships: []
       }
+      signed_action_consumptions: {
+        Row: {
+          allowed_action: string
+          completed_at: string | null
+          consumed_at: string
+          failure_code: string | null
+          failure_detail: string | null
+          nonce: string
+          outcome: string
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          allowed_action: string
+          completed_at?: string | null
+          consumed_at?: string
+          failure_code?: string | null
+          failure_detail?: string | null
+          nonce: string
+          outcome?: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          allowed_action?: string
+          completed_at?: string | null
+          consumed_at?: string
+          failure_code?: string | null
+          failure_detail?: string | null
+          nonce?: string
+          outcome?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       splash_config: {
         Row: {
           background_color: string
