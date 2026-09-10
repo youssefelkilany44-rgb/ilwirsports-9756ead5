@@ -1,93 +1,50 @@
-# Firebase Web Push — Registration Status Report (read-only inspection)
+# Wave 4 — Release Hardening Candidate
 
-## Direct answer
+## Phase 0 state (verified now)
 
-**The `API key not valid` error is still occurring — right now.** No fresh registration has succeeded.
+- HEAD = `43c0e51d71990208054b59cd069df6678fb93285`
+- remote `main` = same SHA — in sync, working tree clean
+- Wave 3 work is persisted in history (`7088ce5` refund race, `f5794c8` double-refund & kick gaps, `43c0e51` 4 security findings)
+- Preview and deployed revisions are not yet captured; recorded in the final report, not asserted here
 
-Evidence pulled from the connected production database and the live config endpoint:
+Nothing from Wave 3 is at risk. No force-push, no rebase.
 
-- `client_errors` where `source = 'fcm-registration'`: most recent occurrence
-  **2026-08-17 17:07:56 UTC** (minutes before this check), with
-  `errorCode: installations/request-failed` and server payload:
-  `400 INVALID_ARGUMENT — "API key not valid. Please pass a valid API key."`
-  (`requestName: Create Installation`, permission state `granted`, platform `desktop`,
-  route `/product/ilwir-home-kit`).
-- `fcm_registration_failure_metrics` (7-day view): failures bucketed at
-  15:00, 16:00 and 17:00 UTC **today**, 2,600+ total occurrences, all
-  `installations/request-failed`.
-- `fcm_tokens`: **0 rows, ever**. No device has ever completed registration.
-- `fcm_sw_failures`: 0 rows (service-worker stage is not the blocker; the
-  failure happens earlier, at Firebase Installations).
+## What I confirmed before planning
 
-## Important date discrepancy
+Two of the named P1s are real and both have a precise, small root cause.
 
-The request refers to secrets updated on **Aug 18, 2026**, but the current
-server time is **Aug 17, 2026 17:08 UTC** — that date has not happened yet.
-So one of these is true and must be resolved before drawing conclusions:
+**1. Auth email brand regression — confirmed real.**
+A complete ILWIR branded email shell already exists (`_auth-shell.tsx` + `_auth-styles.ts`: wordmark, emerald CTA, gold accents, motto, tagline footer). All six auth templates — confirm signup, reset password, magic link, invite, change email, reauth — ignore it and use their own generic Arial / black-button styling. This is why the test email looks default. The fix is wiring, not a redesign.
 
-1. The intended update date was Aug 17 (today) — in which case the update is
-   already in effect and **still failing** (errors at 16:29, 17:07 today).
-2. The update has not actually been applied yet — in which case these logs
-   simply pre-date it and prove nothing about the new key.
+**2. Club chat authorization — confirmed real, and smaller than feared.**
+`src/lib/club-chat.functions.ts` performs every read, send, delete, mute and report through the service-role client, so membership is enforced only by application code. However the database is already correct and does not need changing:
+- `club_chat_messages` has row security on with three correct policies — member-only reads with blocked-sender filtering, sender-plus-mute-checked inserts, sender-or-club-admin soft delete.
+- `authenticated` already holds select/insert/update on the chat tables; anonymous holds nothing.
 
-`FIREBASE_API_KEY` and `FIREBASE_VAPID_PUBLIC_KEY` both exist in project
-secrets (values are encrypted and not readable by me).
+So the whole fix is switching the handlers to the signed-in user's client. No migration, no policy change, no weakening.
 
-## What the config endpoint currently serves
+## What I will do
 
-`/api/public/firebase-config` returns identical values on preview and on
-`https://ilwirsports.app`: a 39-char `apiKey` (correct length/prefix shape),
-`ilwirsports*` auth domain and project id, sender id, app id, and an 87-char
-VAPID key. So the key is being delivered to the client — Google is rejecting
-it, which points at the key itself, not at plumbing.
+### P1 — Restore ILWIR branded auth emails
+Rewrite the six auth templates to render through the existing `AuthEmailShell`, keeping each one a single-action authentication email: one CTA, short copy, every auth variable and confirmation URL untouched. Verify each renders to HTML, keep the white outer body and inline styles for Gmail/Outlook/Apple Mail, and preserve the existing dark-mode CTA handling. Then review the transactional templates (receipt, membership, event, wishlist) for the same brand tokens and fix only genuine drift.
 
-Given a well-formed key that Google calls invalid, the realistic causes are:
+### P1 — Club chat defence in depth
+Move message reads, sends, soft deletes and reports onto the request-scoped user client so the database enforces membership independently of the handler. Keep the service-role client only where it is genuinely required: writing moderation logs and cross-user lookups the caller cannot see. Add a focused test file asserting member allowed; non-member, former member, different-club member and anonymous all denied; club admin limited to intended moderation. Check the realtime subscription does not carry email or phone fields.
 
-- The key has **API restrictions** that exclude the **Firebase Installations API**
-  (and/or **FCM Registration API**) — the single most common cause of this exact
-  400 with a valid-looking key.
-- The key has **HTTP referrer restrictions** not covering
-  `ilwirsports.app`, `www.ilwirsports.app`, and the `*.lovable.app` preview host.
-- The key belongs to a different Google Cloud project than `projectId`, or was
-  deleted/regenerated in Cloud Console without the secret being updated.
-- The Firebase Installations API is not enabled on the project.
+### P2 — One tap-target primitive, applied to /chats
+Wave 3 landed the `.tap-44` utility and deliberately left the sweep. Apply that single existing utility across the Chats surfaces — no per-button padding hacks, no visual resizing — then re-measure at 320 / 360 / 375 / 390 / 430 and check safe areas, bottom nav and the floating Ask ILWIR button for collisions.
 
-## Exact next verification needed (logs are conclusive for "still failing", inconclusive for "is the new key good")
+### Regression + gate
+Re-run the Wave 3 money and session regressions (refund compare-and-set with audit, kicked user cannot clear their own kick, atomic waitlist promotion), plus typecheck and the focused security suites. Re-run the Lovable security analysis at the end. Update `docs/ai/FINAL_CONVERGENCE_LEDGER.md` and `HANDOFF.md`.
 
-Run these in order; each is decisive on its own.
+## Scoped out of this wave, and why
 
-1. **Direct key probe (no app involvement).** Call the same endpoint the SDK
-   calls, with the key the site currently serves:
-   `POST https://firebaseinstallations.googleapis.com/v1/projects/<projectId>/installations?key=<apiKey>`
-   with body `{"appId":"<appId>","sdkVersion":"w:0.6.4","fid":"<22-char fid>","authVersion":"FIS_v2"}`.
-   - `200` → the key is good; the browser errors are stale/cached SDK state.
-   - `400 API key not valid` → the key in secrets is still bad; stop and fix in
-     Google Cloud Console before any code work.
-2. **Cloud Console check** (requires the project owner, I cannot do this):
-   Google Cloud Console → APIs & Services → Credentials → the Browser key used
-   for `FIREBASE_API_KEY` → confirm *Application restrictions* include
-   `ilwirsports.app`, `www.ilwirsports.app`, `*.lovable.app`, and *API restrictions*
-   include **Firebase Installations API**, **FCM Registration API**, and
-   **Firebase Cloud Messaging API**. Also confirm the key lives in project
-   `ilwirsports*`.
-3. **Confirm the new secret is actually deployed.** After any secret change the
-   app must be re-published; then re-fetch `/api/public/firebase-config` on the
-   production domain and compare the `apiKey` value against the one in Console.
-4. **Fresh-device retry.** On a signed-in device, clear site data (the Firebase
-   Installations FID is cached in IndexedDB `firebase-installations-database`,
-   so a bad FID keeps retrying), reload, grant permission, then check:
-   - `select count(*) from fcm_tokens;` → must become > 0.
-   - `select max(last_seen_at) from client_errors where source='fcm-registration';`
-     → must stop advancing.
-5. **End-to-end delivery proof.** Once a token exists, use Settings →
-   Notifications → *Send test push* (`sendTestPushToSelf`) and confirm
-   `pushed > 0` plus an actual tray notification with the tab closed.
+The request also asks for full end-to-end convergence of store, HitPay, membership billing, Flex/Team/Tournament journeys, FCM device behaviour, and an app-wide sweep of every route. Those are either already covered by Wave 3 evidence or blocked on things this environment cannot supply — HitPay sandbox credentials, verified email DNS, a published deployment, and a physical device. I will report each with its real status and evidence rather than re-auditing them, and will not mark anything green without proof.
 
-## Remaining unverified
+Publish stays your call; I will prepare the candidate and report the gate, not deploy.
 
-- Whether the Aug 18 secret update exists at all (date is in the future).
-- The actual secret values (encrypted; not inspectable from here).
-- Google Cloud key restrictions (no Console access from this environment).
-- Android PWA / iOS behaviour — all logged failures so far are `platform: desktop`.
+## Technical notes
 
-No files were changed and no code was edited during this inspection.
+- Club chat: `context.supabase` from `requireSupabaseAuth` replaces `supabaseAdmin` in the five exported server functions; `supabaseAdmin` stays lazily imported for moderation-log inserts only.
+- Email: templates keep their existing prop signatures so `src/routes/lovable/email/auth/webhook.ts` and the registry need no changes.
+- No database migration is required for either P1.
