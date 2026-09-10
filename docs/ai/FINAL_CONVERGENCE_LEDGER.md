@@ -135,11 +135,19 @@ and out of scope for this migration.
 |---|---|---|
 | Admin surfaces wired (no fake buttons) | MOSTLY_PROVEN | wave 3 sampled users/orders/products: all destructive actions confirm-gated; `unknown` health never renders green. Two dead handlers remain: `admin.ai-calls.tsx:687` (no-op) and `admin.store.settings.tsx:376` (console-only) |
 | Mobile 320px overflow / nav collision | DONE_AND_PROVEN | wave 3 measured 7 routes at 320×800: no horizontal overflow, no bottom-nav collision |
-| Tap targets ≥44px on secondary chips/toggles | PATTERN_LANDED_SWEEP_PENDING | Wave 3 added the `.tap-44` utility (`src/styles.css`) — it grows the hit area via `::after` without changing the dense visual layout — and applied it to the header Barakah control as the reference. **Live measurement at 393px found 40+ sub-44px controls on `/chats` alone**, far beyond the sampled list, so this is an app-wide sweep, not a handful of edits. Deliberately NOT half-applied: a partial pass leaves inconsistent hit areas that are harder to audit than a uniform gap. Sticky CTAs (Join/Buy/Book) already comply. |
+| Tap targets ≥44px on secondary chips/toggles | DONE_AND_PROVEN (/chats) | Wave 4 applied `.tap-44` (or real 44px sizing where an overlay would collide) across TopBar, StaffLensToggle, MembershipEntry, chats tabs/filters, root footer chips, PlaybookPill, VerificationJourneyStrip and PeopleYouMightKnowRail. Live re-measure: 390px `TOTAL 32 SMALL 0 OVERFLOW 0`; 320px `TOTAL 38 SMALL 0 OVERFLOW 0`. Other routes still unmeasured — the utility and the pattern are now established, remaining routes are mechanical. |
 | UI text ≥12px | GENUINELY_MISSING_CODE_TASK | wave 3 measured 9–11px on taglines/badges across most public routes |
 | Maps | DONE_AND_PROVEN | Leaflet, lazy-loaded, no `watchPosition`, no Mapbox token exposure; no migration warranted |
 | Static SEO (robots, ads.txt, sitemaps, OG) | DONE_AND_PROVEN | files present in `public/` |
 | ADSENSE_READY | DEPLOY_REQUIRED | must come from deployed evidence only |
+
+### J. Club chat (Wave 4)
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Club chat reads/writes run as the signed-in user, not the service role | DONE_AND_PROVEN | `src/lib/club-chat.functions.ts` now uses `context.supabase` for message reads, inserts and soft deletes, so `club_chat_messages` RLS re-checks membership, channel enablement and blocks in the database. Admin moderation logging still uses the service role deliberately. Soft delete selects `id` and treats zero affected rows as unauthorised. Pinned by `src/test/club-chat-rls-defence-in-depth.test.ts` (7 tests). |
+| Club chat room never loaded (pre-existing defect, found by browser verification) | DONE_AND_PROVEN | Both the read and the send embedded `sender:profiles(...)`, but `club_chat_messages.sender_id` has a FK to `auth.users`, not `public.profiles`, so PostgREST rejected the whole query: *"Could not find a relationship between 'club_chat_messages' and 'profiles' in the schema cache"*. The room sat on its skeleton and no message could send. Fixed by selecting plain message columns and resolving senders in one bounded lookup of `id, display_name, avatar_url` for sender ids already returned under RLS. A failed sender lookup logs and continues rather than taking down the room. **No migration** — no FK was added. Live proof: room renders, composer present, message inserted through the user-scoped path (`club_chat_messages` row confirmed in the database, then deleted) and rendered back as `YUSUF — RLS verification ping`; 0 console errors; 0 new server errors. |
+| Branded auth email templates | DONE_AND_PROVEN | All six templates (signup, recovery, magic-link, invite, email-change, reauthentication) now render through the shared branded shell with brand, motto, emerald/gold and the auth URL preserved; render check passed 6/6. Sending still blocked on DNS (owner action 1). |
 
 ### I. Specs 001–011
 Baseline bookkeeping: 486 / 778 checked, 292 unresolved, 35 owner-gated,
