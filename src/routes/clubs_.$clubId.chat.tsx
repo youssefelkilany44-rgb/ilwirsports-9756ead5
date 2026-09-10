@@ -274,17 +274,13 @@ function ClubChatPage() {
                   className="group flex items-start gap-2.5 max-w-[85%] sm:max-w-[70%]"
                   data-testid={`chat-message-${msg.id}`}
                 >
-                  <div className="h-8 w-8 rounded-full bg-pearl/10 border border-border/50 grid place-items-center overflow-hidden shrink-0 text-xs font-bold text-pearl">
-                    {msg.sender?.avatar_url ? (
-                      <img
-                        src={msg.sender.avatar_url}
-                        alt={senderName}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      senderName.charAt(0).toUpperCase()
-                    )}
-                  </div>
+                  <PlayerAvatar
+                    userId={msg.sender_id}
+                    avatarUrl={msg.sender?.avatar_url}
+                    displayName={senderName}
+                    size={32}
+                    className="shrink-0"
+                  />
 
                   <div className="flex-1 space-y-1">
                     <div className="flex items-center gap-2">
