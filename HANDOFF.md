@@ -2307,3 +2307,22 @@ fixture skips; standalone webhook tests pass 34/34; the full unit run is 717 fil
 skipped, with one network-blocked live Supabase control. TypeScript passes and direct Vite build
 passes with an 8 GB Node heap; no provider, production DB, deployment, TestSprite credit, or
 Lovable Publish proof is included.
+
+## Wave 4 — release hardening (club chat, auth emails, tap targets)
+
+- **Club chat is user-scoped, not service-role.** Message reads, inserts and
+  soft deletes in `src/lib/club-chat.functions.ts` run through
+  `context.supabase`, so `club_chat_messages` RLS is the security boundary.
+  Admin moderation logging keeps the service role on purpose.
+- **Fixed a pre-existing defect that made club chat unusable.** Read and send
+  both embedded `sender:profiles(...)`, but `sender_id` references
+  `auth.users`, not `public.profiles` — PostgREST rejected the whole query and
+  the room hung on its skeleton. Senders are now resolved by a bounded lookup
+  (`id, display_name, avatar_url`) over sender ids already authorised by RLS.
+  Do NOT "restore" the embedded join and do NOT add a FK to `profiles` to make
+  it work — no migration was applied and none is needed.
+- All six auth email templates are branded; sending still waits on DNS.
+- `.tap-44` sweep completed for `/chats` (0 undersized controls at 390px and
+  320px). Other routes remain mechanical follow-up.
+- Verified with: full typecheck, focused regressions (24 tests), and a live
+  browser round-trip. No production SQL, no commit, no push, no publish.
