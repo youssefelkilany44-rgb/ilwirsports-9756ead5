@@ -39,7 +39,7 @@ export function classifySessionChatLifecycle(
   if (!s) return "cancelled";
   if (s.status === "cancelled" || s.chat_status === "cancelled") return "cancelled";
   if (s.chat_status === "locked") return "locked";
-  if (s.chat_status === "ended") return "ended";
+  if (s.chat_status === "ended" || s.status === "completed") return "ended";
   const end = sessionEndMs(s);
   if (end && end + SESSION_CHAT_GRACE_MS < now) return "locked";
   if (s.status === "live") return "active";
