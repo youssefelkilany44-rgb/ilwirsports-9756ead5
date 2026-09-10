@@ -1,7 +1,25 @@
 ﻿# FINAL MAIN CONVERGENCE HANDOFF - 2026-09-10
 
-Read `docs/ai/RELEASE_POINTER.md` first. It is the current release pointer.
-The checkpoint records below are historical evidence and must not override it.
+Read `docs/ai/FINAL_CONVERGENCE_LEDGER.md` first, then
+`docs/ai/RELEASE_POINTER.md`. The checkpoint records below are historical
+evidence and must not override them.
+
+## WAVE 2 (current) — owner SQL gates closed
+
+- `signed_action_consumptions` **applied** (base + outcome columns in one
+  additive forward migration). Server-only: RLS on with no policy,
+  `anon`/`authenticated` SELECT false, `service_role` SELECT/INSERT/UPDATE.
+  Verified live. Shipped `consumeSignedAction()` previously failed closed.
+- `20260910_signed_action_consumption_outcomes.DRAFT.sql` — SUPERSEDED, do not
+  apply separately.
+- `20260909120000_join_session_no_kicked_reactivation_NOT_APPLIED.sql` —
+  ALREADY_APPLIED in effect; the **file is stale** and must not be replayed
+  (predates phone/profile, `gender_restriction`, `joins_locked`).
+- Focused proof: signed-action + release-db-contracts (16), money/webhook rail
+  (67) — all pass.
+- Linter delta 202 → 203 is exactly the intended `RLS Enabled No Policy` on the
+  new server-only table.
+
 
 ---
 
