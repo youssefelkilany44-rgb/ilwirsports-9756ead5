@@ -194,7 +194,7 @@ export function TopBar() {
             whileTap={tap}
             transition={transitions.spring}
             className={cn(
-              "group flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors sm:px-3 sm:py-1.5 sm:text-[11px] sm:tracking-[0.18em]",
+              "tap-44 group flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors sm:px-3 sm:py-1.5 sm:text-[11px] sm:tracking-[0.18em]",
               barakah
                 ? "border-gold/50 bg-gold/10 text-gold glow-gold-sm premium-shine"
                 : "border-transparent bg-transparent text-mist hover:text-pearl",
