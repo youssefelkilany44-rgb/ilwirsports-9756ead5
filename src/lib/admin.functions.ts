@@ -2866,15 +2866,49 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    // Read the prior status first so the write below is a compare-and-set.
+    // Without it, two staff refunding at once — or one double-click — each ran
+    // the refund side effects (restock, commission reversal) a second time.
+    const { data: priorPayment, error: priorError } = await supabaseAdmin
+      .from("payments")
+      .select("status")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (priorError) throw new Error(priorError.message);
+    if (!priorPayment) throw new Error("This payment could not be found.");
+    const previousStatus = (priorPayment as any).status as typeof data.status;
+    if (previousStatus === data.status) {
+      throw new Error(`This payment is already marked ${data.status}. No change was made.`);
+    }
     const update: any = { status: data.status };
     if (data.provider_ref !== undefined) update.provider_ref = data.provider_ref;
     const { data: payment, error } = await supabaseAdmin
       .from("payments")
       .update(update)
       .eq("id", data.id)
+      .eq("status", previousStatus)
       .select("order_id, user_id, amount_cents, currency")
       .maybeSingle();
     if (error) throw new Error(error.message);
+    // CAS lost: someone else changed this payment between the read and write.
+    if (!payment) {
+      throw new Error("This payment was changed by someone else. Reload before trying again.");
+    }
+    // Durable "who did what" record for every staff-driven money transition,
+    // matching what the HitPay webhook already writes for provider-driven ones.
+    try {
+      const { logPaymentAudit } = await import("@/lib/payment-audit.server");
+      await logPaymentAudit({
+        payment_id: data.id,
+        actor_id: userId,
+        action: "admin_payment_status_change",
+        previous_status: previousStatus,
+        new_status: data.status,
+        reason: data.restock ? "staff update (restock requested)" : "staff update",
+      });
+    } catch (e) {
+      console.warn("[updatePaymentStatus] audit write failed", (e as Error).message);
+    }
     // auto-sync order status when payment succeeds/refunds
     if (payment?.order_id) {
       if (data.status === "succeeded") {

@@ -20,6 +20,22 @@ Status vocabulary:
 |---|---|---|---|
 | 1 | 2026-09-10 | Repository truth, race-free auth reads, canonical club-chat avatar, six guardrail regressions | Landed (`e55dfd67c`) |
 | 2 | 2026-09-10 | Owner SQL gate truth, signed-action store applied, ledger created | This document |
+| 3 | 2026-09-10 | Five parallel read-only audits; refund CAS + audit, kicked-leave bypass, atomic kick promotion | This document |
+
+### Wave 3 — findings that were already closed (verified, not re-fixed)
+
+Three audit P0/P1 claims did not survive live verification. Recorded so a later
+pass does not "fix" them again:
+
+- **Anon roster UUID exposure** — `league_team_players` has zero `anon` grants
+  and three authenticated-only policies live. The proposed migration
+  `20260905020150_tighten_league_roster_rls.sql` is **STALE**; do not apply.
+- **Self-service participant status escalation via PostgREST** — the live
+  trigger `guard_session_participant_update` already restricts self-writes to
+  `joined|waitlist → left` and blocks all other transitions, so a kicked user
+  cannot write themselves back to `joined`.
+- **`cancel_tournament_registration` enforcement** — the live function body
+  enforces ownership, already-cancelled, and the 48-hour window server-side.
 
 ---
 
@@ -60,6 +76,7 @@ and out of scope for this migration.
 | Duplicate callback safety / dedupe claim + release | DONE_AND_PROVEN | `hitpay-idempotency.server.ts` |
 | paid → pending downgrade blocked (compare-and-set) | DONE_AND_PROVEN | `payments-record.server.ts`, release notes |
 | Guest checkout resume | DONE_AND_PROVEN | frozen-order/attempt tests |
+| Admin refund/status change is compare-and-set + audited | DONE_AND_PROVEN | wave 3: `updatePaymentStatus` read the status but wrote unconditionally, so a double-click or two staff re-ran restock/commission reversal and left no actor record; now CAS on prior status + `logPaymentAudit` |
 | Sandbox paid request + real dashboard webhook | SANDBOX_PROVIDER_REQUIRED | needs `HITPAY_API_KEY`/`HITPAY_SALT` sandbox pair + public origin |
 | Live cutover | OWNER_GATED | `specs/011-store-cutover/runbook.md` C1–C3, owner only |
 | Inventory reservation TTL under real concurrency | TEST_REQUIRED | PGlite fixture cannot prove multi-session Postgres |
@@ -75,7 +92,8 @@ and out of scope for this migration.
 ### C. Sessions + host operations
 | Item | Status | Note |
 |---|---|---|
-| Kicked user cannot rejoin | DONE_AND_PROVEN | live function guard verified this wave |
+| Kicked user cannot rejoin | DONE_AND_PROVEN | live `join_session` guard + `guard_session_participant_update` trigger; wave 3 also closed the **service-role bypass** in `leaveSession`, which cleared a kick and reopened rejoin |
+| Host kick promotes waitlist atomically | DONE_AND_PROVEN | wave 3: `removeParticipant` now uses `promote_next_waitlist_player`, ending a double-promote race |
 | join / waitlist / promotion / leave / capacity race | DONE_AND_PROVEN | RPC-level, existing suites |
 | Leave-then-rejoin actually releases the spot | TEST_REQUIRED | psql-seeded suites cannot run under the restricted sandbox role |
 | Signed one-tap RSVP / release-spot | DONE_AND_PROVEN | store now exists; replay-safe, single-use, scoped, audited |
@@ -115,7 +133,11 @@ and out of scope for this migration.
 ### H. Admin / AdSense / SEO
 | Item | Status | Note |
 |---|---|---|
-| Admin surfaces wired (no fake buttons) | TEST_REQUIRED | click-through audit pending |
+| Admin surfaces wired (no fake buttons) | MOSTLY_PROVEN | wave 3 sampled users/orders/products: all destructive actions confirm-gated; `unknown` health never renders green. Two dead handlers remain: `admin.ai-calls.tsx:687` (no-op) and `admin.store.settings.tsx:376` (console-only) |
+| Mobile 320px overflow / nav collision | DONE_AND_PROVEN | wave 3 measured 7 routes at 320×800: no horizontal overflow, no bottom-nav collision |
+| Tap targets ≥44px on secondary chips/toggles | PATTERN_LANDED_SWEEP_PENDING | Wave 3 added the `.tap-44` utility (`src/styles.css`) — it grows the hit area via `::after` without changing the dense visual layout — and applied it to the header Barakah control as the reference. **Live measurement at 393px found 40+ sub-44px controls on `/chats` alone**, far beyond the sampled list, so this is an app-wide sweep, not a handful of edits. Deliberately NOT half-applied: a partial pass leaves inconsistent hit areas that are harder to audit than a uniform gap. Sticky CTAs (Join/Buy/Book) already comply. |
+| UI text ≥12px | GENUINELY_MISSING_CODE_TASK | wave 3 measured 9–11px on taglines/badges across most public routes |
+| Maps | DONE_AND_PROVEN | Leaflet, lazy-loaded, no `watchPosition`, no Mapbox token exposure; no migration warranted |
 | Static SEO (robots, ads.txt, sitemaps, OG) | DONE_AND_PROVEN | files present in `public/` |
 | ADSENSE_READY | DEPLOY_REQUIRED | must come from deployed evidence only |
 

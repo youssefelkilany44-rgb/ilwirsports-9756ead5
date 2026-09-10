@@ -865,20 +865,23 @@ export const removeParticipant = createServerFn({ method: "POST" })
     // Auto-promote oldest waitlist.
     let promoted: { id: string; user_id: string } | null = null;
     if (prev === "joined" || prev === "attended") {
-      const { data: w } = await supabase
-        .from("session_participants")
-        .select("id, user_id, joined_at")
-        .eq("session_id", data.session_id)
-        .eq("status", "waitlist")
-        .order("joined_at", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-      if (w) {
-        const { error: pErr } = await supabase
+      // Promote through the same atomic RPC leaveSession uses (migration
+      // 20260823190500). It serializes on the session row, so two hosts
+      // kicking at once can't both fill the one freed seat.
+      const { data: promotedId, error: promoErr } = await supabase.rpc(
+        "promote_next_waitlist_player" as never,
+        { p_session_id: data.session_id } as never,
+      );
+      if (promoErr) {
+        console.warn("[removeParticipant] waitlist promotion failed:", promoErr.message);
+      } else if (typeof promotedId === "string") {
+        const { data: w } = await supabase
           .from("session_participants")
-          .update({ status: "joined" })
-          .eq("id", w.id);
-        if (!pErr) {
+          .select("id, user_id")
+          .eq("session_id", data.session_id)
+          .eq("user_id", promotedId)
+          .maybeSingle();
+        if (w) {
           promoted = { id: w.id, user_id: w.user_id };
           await supabase.from("attendance_audit_log").insert({
             session_id: data.session_id,
