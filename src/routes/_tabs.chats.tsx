@@ -1241,19 +1241,9 @@ async function fetchSessionDmRows(uid: string): Promise<ChatRow[]> {
   });
 }
 
-const GRACE_MS = 3 * 60 * 60 * 1000;
-
 function classifyLifecycle(s: any, partStatus: string): NonNullable<ChatRow["lifecycle"]> {
-  if (partStatus === "kicked") return "blocked";
-  if (s.status === "cancelled" || s.chat_status === "cancelled") return "cancelled";
-  if (s.chat_status === "locked") return "locked";
-  if (s.chat_status === "ended") return "ended";
-  const start = s.start_at ? new Date(s.start_at).getTime() : null;
-  const end = s.end_at ? new Date(s.end_at).getTime() : start ? start + 2 * 60 * 60 * 1000 : null;
-  if (end && end + GRACE_MS < Date.now()) return "locked";
-  if (s.status === "live") return "active";
-  if (start && start > Date.now()) return "upcoming";
-  return "active";
+  // Shared with the bottom-nav unread badge — see src/lib/session-chat-lifecycle.ts.
+  return classifySessionChatLifecycle(s, partStatus) as NonNullable<ChatRow["lifecycle"]>;
 }
 
 function sessionRow(s: any, isHost: boolean, partStatus: string): ChatRow {
