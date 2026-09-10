@@ -4908,10 +4908,10 @@ export interface RootRouteChildren {
   ApiPublicSeoCoverageRoute: typeof ApiPublicSeoCoverageRoute
   ApiPublicSeoDispatchRoute: typeof ApiPublicSeoDispatchRoute
   ApiPublicSeoJsonldCheckRoute: typeof ApiPublicSeoJsonldCheckRoute
-  ApiPublicSwErrorRoute: typeof ApiPublicSwErrorRoute
   ApiPublicSignedActionRoute: typeof ApiPublicSignedActionRoute
-  ClubsClubIdManageRoute: typeof ClubsClubIdManageRoute
+  ApiPublicSwErrorRoute: typeof ApiPublicSwErrorRoute
   ClubsClubIdChatRoute: typeof ClubsClubIdChatRoute
+  ClubsClubIdManageRoute: typeof ClubsClubIdManageRoute
   ClubsClubIdRoomRoute: typeof ClubsClubIdRoomRoute
   DeepWalkthroughIdRoute: typeof DeepWalkthroughIdRoute
   FlexmatchLeagueIdMatchIdRoute: typeof FlexmatchLeagueIdMatchIdRoute
@@ -8511,10 +8511,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSeoCoverageRoute: ApiPublicSeoCoverageRoute,
   ApiPublicSeoDispatchRoute: ApiPublicSeoDispatchRoute,
   ApiPublicSeoJsonldCheckRoute: ApiPublicSeoJsonldCheckRoute,
-  ApiPublicSwErrorRoute: ApiPublicSwErrorRoute,
   ApiPublicSignedActionRoute: ApiPublicSignedActionRoute,
-  ClubsClubIdManageRoute: ClubsClubIdManageRoute,
+  ApiPublicSwErrorRoute: ApiPublicSwErrorRoute,
   ClubsClubIdChatRoute: ClubsClubIdChatRoute,
+  ClubsClubIdManageRoute: ClubsClubIdManageRoute,
   ClubsClubIdRoomRoute: ClubsClubIdRoomRoute,
   DeepWalkthroughIdRoute: DeepWalkthroughIdRoute,
   FlexmatchLeagueIdMatchIdRoute: FlexmatchLeagueIdMatchIdRoute,
