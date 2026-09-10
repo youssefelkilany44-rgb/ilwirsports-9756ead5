@@ -172,3 +172,58 @@ Status: `TEST_REQUIRED` (bookkeeping), with the SQL-gate rows above now resolvab
    the deployed origin, so the paid rail can be proven end-to-end.
 3. Publish a candidate so deployed browser, SEO/AdSense and competition
    journey evidence can be collected.
+
+---
+
+## Wave 5 — canonical convergence, recovery, and release candidate
+
+### Phase 1 — Git archaeology (COMPLETE)
+
+Method: `git cherry HEAD <branch>` (patch-id equivalence, not commit messages)
+across all 48 remote refs.
+
+| Result | Evidence |
+|---|---|
+| 47 of 48 remote branches | zero unmerged commits — fully contained in HEAD |
+| `origin/lovable-backup-main-1787431347` | 7 commits not patch-equivalent to HEAD |
+
+Those 7 commits classified **STALE_OR_SUPERSEDED — do not integrate**. The diff
+from HEAD to that branch is a *regression* in every touched file:
+
+- `src/lib/chats-search.functions.ts` — branch predates `likeContains`
+  (`src/lib/postgrest-like.ts`); HEAD's sanitiser is the hardened one.
+- `src/lib/sessions.functions.ts` — branch lacks `assertSessionPayment`,
+  lacks the fail-closed `resolveActiveMembershipTier` gate (it fails OPEN on
+  RPC error), and lacks the club-vs-club challenge fixture validation.
+- `supabase/migrations/20260822203444_*.sql` — already present in HEAD.
+- remainder: `public/version.json`, `types.ts`, `routeTree.gen.ts` (generated).
+
+**Nothing was recovered because nothing was missing.** No cherry-pick, no
+force-push, no history rewrite.
+
+### Phase 2 — visible defects
+
+| Item | Status | Evidence |
+|---|---|---|
+| Homepage "empty blocks" | NOT_REPRODUCIBLE | Signed-in render at 390x844 shows the full hero, location card, Live Near You (counts 0/0/1), rails and footer; `animate-pulse` count 0, 2,344 chars of text, no console errors. The blank region appears only in a 390x1800 headless capture — a screenshot paint artifact of the fixed background layers, not a product defect. Screenshot: `/tmp/browser/home/home844.png`. |
+| Chat unread — single source of truth | FIXED_AND_TESTED | see below |
+| Map/discovery mobile sweep | NOT_ATTEMPTED_THIS_WAVE | queued |
+
+### Chat unread drift (real, now closed)
+
+Two independent implementations of session-chat lifecycle disagreed:
+
+- `/chats` list: 3h post-end grace, `kicked` → blocked.
+- bottom-nav badge (`use-chats-unread-total.ts`): **30 minute** grace, no
+  kicked handling.
+
+So for up to 2.5h after a session ended, the list showed an unread session chat
+the tab badge had already stopped counting. Both now call
+`src/lib/session-chat-lifecycle.ts` (`classifySessionChatLifecycle` /
+`isSessionChatActive`), which also treats `status='completed'` as ended.
+Regression: `src/test/session-chat-lifecycle-single-source.test.ts` (5 tests).
+
+Still open (recorded, not fixed): the chats list, the bottom-nav badge and
+`session-unread.ts` each open their own realtime channel over the same tables.
+Notifications already solve this with `user-realtime-hub.ts`; chats should
+adopt the same ref-counted hub. Classified `GENUINELY_MISSING_CODE_TASK`.

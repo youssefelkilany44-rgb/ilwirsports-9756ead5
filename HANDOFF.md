@@ -2326,3 +2326,18 @@ Lovable Publish proof is included.
   320px). Other routes remain mechanical follow-up.
 - Verified with: full typecheck, focused regressions (24 tests), and a live
   browser round-trip. No production SQL, no commit, no push, no publish.
+
+## Wave 5 — archaeology + chat unread convergence
+
+- **Archaeology is done; do not repeat it.** All 48 remote refs were compared
+  by patch-id. Only `origin/lovable-backup-main-1787431347` differs, and it is
+  strictly OLDER logic (no `likeContains`, no `assertSessionPayment`, fail-OPEN
+  membership gate, no club-vs-club fixture). Never merge or cherry-pick it.
+- **One session-chat lifecycle module now exists**:
+  `src/lib/session-chat-lifecycle.ts`. `/chats` and the bottom-nav unread badge
+  both use it. Do not re-inline the rules — the 30min-vs-3h grace drift is
+  exactly what caused the badge to disagree with the list.
+- Homepage "empty blocks" did not reproduce at real phone sizes; evidence in
+  the ledger. Do not "fix" it blindly.
+- Next code task: give chats one ref-counted realtime hub, mirroring
+  `user-realtime-hub.ts`.
