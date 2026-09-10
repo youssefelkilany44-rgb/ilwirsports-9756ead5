@@ -23,6 +23,8 @@ import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { DevPdpDebugPanel, useDevNow, reportPdpPerf } from "./DevPdpTools";
 import { WishlistButton } from "./WishlistButton";
 import { MemberPrice } from "@/components/membership/MemberPrice";
+import { useCommerceQuote } from "@/hooks/useCommerceQuote";
+import { formatPriceCents } from "@/lib/store-pricing";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
 import { BADGE_CLASS, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
@@ -328,6 +330,25 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     },
   });
 
+  // ONE AUTHORITATIVE PRICE. Every price the shopper reads on this page — the
+  // headline, the package cards, the inline CTA and the sticky Buy Now — must
+  // be the number the server will actually charge. The commerce quote engine
+  // (membership tier + expiry, volume tiers, bundles, promos, deterministic
+  // best-of selection) is that authority, resolved here for the exact variant
+  // and quantity in play. The browser never invents or forwards a price.
+  const quoteVariantId =
+    (product?.product_variants ?? []).find((v) => v.id === variantId)?.id ??
+    (product?.product_variants ?? [])[0]?.id ??
+    null;
+  const quoteQty = Math.min(100, Math.max(1, qty));
+  const effectiveQuote = useCommerceQuote(
+    quoteVariantId ? { items: [{ variant_id: quoteVariantId, quantity: quoteQty }] } : { items: [] },
+    user?.id ?? null,
+    source === "live" && !!quoteVariantId,
+  );
+
+
+
   // Auto pre-select the saved jersey size once extras + product are ready.
   useEffect(() => {
     const size = extras.data?.jersey_size;
@@ -547,6 +568,24 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const isFullyOutOfStock = !isPreorder && !variants.some((v) => (v.stock ?? 0) > 0);
   const price = selected?.price_cents ?? product.price_cents;
   const priceReady = Number.isFinite(price) && price > 0;
+  // Server-resolved effective money for the selected variant × quantity.
+  // `merchandise_total_cents` excludes shipping, so it is exactly what the goods
+  // cost after every entitlement the server decided to apply.
+  const quoted =
+    effectiveQuote.data &&
+    effectiveQuote.data.currency?.toUpperCase() === (product.currency ?? "MYR").toUpperCase() &&
+    // Guard against a stale quote for a different variant/quantity.
+    effectiveQuote.data.lines?.length === 1 &&
+    effectiveQuote.data.lines[0]?.variant_id === quoteVariantId &&
+    effectiveQuote.data.lines[0]?.quantity === quoteQty
+      ? effectiveQuote.data
+      : null;
+  const payableGoodsCents = quoted ? quoted.merchandise_total_cents : price * quoteQty;
+  const publicGoodsCents = quoted ? quoted.base_subtotal_cents : price * quoteQty;
+  const goodsSavedCents = Math.max(0, publicGoodsCents - payableGoodsCents);
+  const effectiveUnitCents = quoted
+    ? Math.round(quoted.merchandise_total_cents / quoteQty)
+    : price;
   const displayTitle = cleanImportedProductTitle(product.title) || product.title;
   const productCopy = parseProductCopy(product.description);
   const heroUrl = activeImage ?? images[0]?.url;
@@ -983,7 +1022,22 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
 
           <div className="mt-3 flex flex-wrap items-baseline gap-3">
             {priceReady ? (
-              <MemberPrice priceCents={price} currency={product.currency} />
+              quoted && goodsSavedCents > 0 ? (
+                <div data-testid="pdp-effective-price">
+                  <span className="font-display text-[15px] font-bold uppercase tracking-[0.18em] text-gold">
+                    {formatPriceCents(effectiveUnitCents, product.currency)}
+                  </span>
+                  <p className="mt-0.5 text-[11px] text-mist">
+                    <span className="line-through">{formatPriceCents(price, product.currency)}</span>
+                    {" · "}
+                    {t("store.pdp.youSave", {
+                      amount: formatPriceCents(Math.round(goodsSavedCents / quoteQty), product.currency),
+                    })}
+                  </p>
+                </div>
+              ) : (
+                <MemberPrice priceCents={price} currency={product.currency} />
+              )
             ) : (
               <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-amber-200">
                 {t("store.pdp.pricePending")}
@@ -1112,14 +1166,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                           <span className="mt-1 block text-[11px] leading-relaxed text-mist">
                             {pkg.included_items.join(" · ")}
                           </span>
-                          <span
+                          {/* Package cards show the same member-aware price the
+                              server will charge, so a member never reads one
+                              number here and another on the Buy button. */}
+                          <MemberPrice
                             className={`mt-1 block text-sm font-semibold ${
                               active ? "text-pearl" : "text-mist"
                             }`}
-                          >
-                            {product.currency.toUpperCase()}{" "}
-                            {((example?.price_cents ?? product.price_cents) / 100).toFixed(2)}
-                          </span>
+                            compact
+                            priceCents={example?.price_cents ?? product.price_cents}
+                            currency={product.currency}
+                          />
                         </button>
                       );
                     })}
@@ -1743,6 +1800,17 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         style={{ bottom: "calc(var(--action-bar-offset) + var(--kb-inset, 0px))" }}
       >
         {priceReady && <MobileTrustRail />}
+        {priceReady && !added && goodsSavedCents > 0 && (
+          <p className="mt-1 px-1 text-center text-[11px] font-semibold text-amber-300">
+            {t("store.pdp.memberPriceApplied")} ·{" "}
+            <span className="line-through opacity-70">
+              {formatPriceCents(publicGoodsCents, product.currency)}
+            </span>{" "}
+            {t("store.pdp.youSave", {
+              amount: formatPriceCents(goodsSavedCents, product.currency),
+            })}
+          </p>
+        )}
         {!added && (
           <p className="mt-1 px-1 text-center text-[11px] leading-snug text-amber-200/80">
             {t(psych.lineKey)}
@@ -1811,8 +1879,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 exact, speakable "Buy now"/"Add to cart" — not a compound
                 string a screen reader or QA probe has to parse. */}
             {priceReady && !added && (
-              <span className="shrink-0 font-mono text-[13px] font-bold tabular-nums opacity-80">
-                · {product.currency?.toUpperCase()} {(price / 100).toFixed(2)}
+              <span
+                data-testid="pdp-sticky-price"
+                className="shrink-0 font-mono text-[13px] font-bold tabular-nums opacity-80"
+              >
+                · {formatPriceCents(payableGoodsCents, product.currency)}
               </span>
             )}
           </button>

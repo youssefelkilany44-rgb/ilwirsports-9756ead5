@@ -5,11 +5,17 @@
  *  - reportPdpPerf() + DevPdpDebugPanel: collects hero load time, lazy
  *    gallery load times, and image decode times and renders a compact panel.
  *
- * All code is fully tree-shaken in production because it is gated by
- * `import.meta.env.DEV`. The public hooks return no-op / real-clock values
- * outside dev so callers stay identical.
+ * These diagnostics are NEVER part of a customer surface. They require BOTH a
+ * development build AND the explicit opt-in flag `VITE_ENABLE_PDP_DEV_TOOLS`,
+ * so the shared preview a shopper or tester buys from carries zero overlays,
+ * debug chips or test buttons. The public hooks return no-op / real-clock
+ * values whenever the tooling is off, so callers stay identical.
  */
 import { useEffect, useSyncExternalStore, useState } from "react";
+
+/** Explicit opt-in: dev build alone is not enough to show customer-facing UI. */
+export const PDP_DEV_TOOLS_ENABLED: boolean =
+  import.meta.env.DEV && import.meta.env['VITE_ENABLE_PDP_DEV_TOOLS'] === "true";
 
 // ---------------- Time simulation ----------------
 
@@ -28,7 +34,7 @@ function emitTime() {
 }
 
 export function getDevOffsetMs(): number {
-  return import.meta.env.DEV ? timeState.offsetMs : 0;
+  return PDP_DEV_TOOLS_ENABLED ? timeState.offsetMs : 0;
 }
 export function setDevOffsetMs(ms: number) {
   timeState = { ...timeState, offsetMs: ms };
@@ -51,7 +57,7 @@ export function useDevNow(enabled: boolean = true): number {
     const tick = () => setNow(Date.now() + getDevOffsetMs());
     tick();
     const t = window.setInterval(tick, 1_000);
-    if (!import.meta.env.DEV) return () => window.clearInterval(t);
+    if (!PDP_DEV_TOOLS_ENABLED) return () => window.clearInterval(t);
     const unsub = subscribeDevTime(tick);
     return () => {
       window.clearInterval(t);
@@ -77,7 +83,7 @@ const perfEvents: PdpPerfEvent[] = [];
 const perfListeners = new Set<() => void>();
 
 export function reportPdpPerf(e: PdpPerfEvent) {
-  if (!import.meta.env.DEV) return;
+  if (!PDP_DEV_TOOLS_ENABLED) return;
   perfEvents.push(e);
   if (perfEvents.length > 200) perfEvents.shift();
   for (const l of perfListeners) l();
@@ -98,7 +104,7 @@ function getServerPerfSnapshot(): PdpPerfEvent[] {
 // ---------------- Panel ----------------
 
 export function DevPdpDebugPanel() {
-  if (!import.meta.env.DEV) return null;
+  if (!PDP_DEV_TOOLS_ENABLED) return null;
   const events = useSyncExternalStore(subscribePerf, getPerfSnapshot, getServerPerfSnapshot);
   // Starts collapsed: expanded, this panel sat directly on top of the sticky
   // "Buy now" bar in the dev/preview build and swallowed the tap. The preview
