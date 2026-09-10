@@ -13208,6 +13208,10 @@ export type Database = {
         Args: { kind: string; raw: Json }
         Returns: Json
       }
+      store_public_product_metadata_by_id: {
+        Args: { p_id: string }
+        Returns: Json
+      }
       store_recent_aov_cents: { Args: { _days?: number }; Returns: number }
       store_suggested_gwp_threshold_cents: {
         Args: { _days?: number }
