@@ -46,6 +46,7 @@ const KNOWN_EXCEPTIONS = [
   "src/routes/admin.index.tsx", // (d) shadcn Avatar chip
   "src/test/avatar-url-audit.test.ts", // this audit script
   "src/test/player-avatar-rings.test.tsx", // ring snapshot suite
+  "src/components/leagues/Football11v11Pitch.tsx", // (e) pitch shirt-number token composition, not a chip
 ];
 
 describe("Raw avatar_url render audit", () => {

@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { currentSession } from "@/lib/current-user";
 
 type AuthOAuthNamespace = {
   getAuthorizationDetails: (id: string) => Promise<{
@@ -33,8 +34,8 @@ export const Route = createFileRoute("/.lovable/oauth/consent")({
   }),
   beforeLoad: async ({ search, location }) => {
     if (!search.authorization_id) throw new Error("Missing authorization_id");
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
+    const session = await currentSession();
+    if (!session) {
       const next = location.pathname + location.searchStr;
       throw redirect({ to: "/login", search: { redirect: next } });
     }
