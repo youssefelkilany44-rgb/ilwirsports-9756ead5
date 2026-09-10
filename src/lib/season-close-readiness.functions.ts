@@ -196,6 +196,18 @@ export async function executeSeasonCloseWithReadiness(args: {
     }
     return { ok: true, overridden: true, result };
   }
+  // Ready (or readiness unknown) still closes the season irreversibly and seeds
+  // the playoff — never do that on a single unguarded tap.
+  const confirmFn =
+    confirmClose ?? (typeof window !== "undefined" && window.confirm
+      ? (m: string) => window.confirm(m)
+      : null);
+  if (confirmFn) {
+    const ok = confirmFn(
+      `Close "${seasonName}" and seed the top ${topN} teams into the playoff? This cannot be undone.`,
+    );
+    if (!ok) throw new Error("Close cancelled");
+  }
   const result = await closeFn({ data: { season_id: seasonId, top_n: topN } });
   return { ok: true, overridden: false, result };
 }
