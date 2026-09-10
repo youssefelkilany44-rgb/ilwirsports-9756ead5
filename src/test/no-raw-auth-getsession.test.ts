@@ -34,6 +34,7 @@ const KNOWN_DEBT: string[] = [
   "src/routes/_authenticated/route.tsx", // auto-injected auth gate; refresh-check is the contract
   "src/lib/native-bridge.ts", // app-resume forced session refresh (Capacitor lifecycle)
   "src/lib/membership-lifecycle.functions.ts", // server fn — bearer in request, no storage race
+  "src/lib/profile.functions.ts", // server fn — bearer-scoped client, no storage race
   "src/routes/settings.account.connections.tsx", // false positive: calls getUserIdentities()
   // Type-annotation-only reference (no runtime call):
   "src/routes/sessions.$sessionId.qr.tsx",
