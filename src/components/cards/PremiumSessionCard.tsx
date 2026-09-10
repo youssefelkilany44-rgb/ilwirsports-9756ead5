@@ -37,6 +37,7 @@ import { PlayerChip } from "@/components/identity/PlayerChip";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { formatSessionLocation } from "@/lib/venue-display";
 import { useI18n } from "@/lib/i18n";
+import { useUserId } from "@/hooks/use-user-id";
 
 export type PremiumSession = {
   id: string;
@@ -282,6 +283,11 @@ function PremiumSessionCardImpl({
   // Realtime joined count -----------------------------------------------------
   // Track count + loading + error + subscription health so the capacity row
   // never gets stuck on a stale value and surfaces a retry path.
+  // Signed-out visitors cannot read the participants table (RLS is
+  // authenticated-only, by design). For them the server-provided
+  // `joined_count` is the only truth — querying anyway produced a
+  // "permission denied" error state on every public session card.
+  const userId = useUserId();
   const initialCount = typeof s.joined_count === "number" ? s.joined_count : null;
   const [liveCount, setLiveCount] = React.useState<number | null>(initialCount);
   const [capLoading, setCapLoading] = React.useState<boolean>(initialCount === null);
@@ -344,6 +350,13 @@ function PremiumSessionCardImpl({
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
+    if (userId === null) {
+      // Signed out: keep the server-rendered count, no live subscription.
+      setCapLoading(false);
+      setCapError(null);
+      setSubStatus("idle");
+      return;
+    }
     let cancelled = false;
     setSubStatus("joining");
     reportSub("joining", { attempt: retryAttempt });
@@ -385,7 +398,7 @@ function PremiumSessionCardImpl({
       cancelled = true;
       cleanup();
     };
-  }, [s.id, refreshNonce, fetchCount, reportSub, retryAttempt]);
+  }, [s.id, refreshNonce, fetchCount, reportSub, retryAttempt, userId]);
 
   // Backoff retry: when the channel errors, schedule another reconnect
   // attempt using `nextBackoffMs` and surface the wait time so the UI can

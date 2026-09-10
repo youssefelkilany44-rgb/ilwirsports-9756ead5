@@ -6,6 +6,7 @@ import { createSafeChannel } from "@/integrations/supabase/safe-channel";
 import { PremiumSessionCard } from "@/components/cards/PremiumSessionCard";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import { useI18n } from "@/lib/i18n";
+import { useUserId } from "@/hooks/use-user-id";
 
 /**
  * Wraps PremiumSessionCard with two Turn-3 overlays:
@@ -24,6 +25,7 @@ function SmartSessionCardImpl({
   variant?: "carousel" | "list";
 }) {
   const { reduced } = useMotionPreference();
+  const userId = useUserId();
   const { t } = useI18n();
   const [pulse, setPulse] = React.useState<number | null>(null);
   const lastCountRef = React.useRef<number | null>(initialJoined ?? null);
@@ -31,6 +33,9 @@ function SmartSessionCardImpl({
 
   React.useEffect(() => {
     if (typeof window === "undefined") return;
+    // Participants are readable to signed-in users only; a guest subscription
+    // just produced permission errors.
+    if (userId === null) return;
     let cancelled = false;
     const cleanup = createSafeChannel(`smart-sp:${session.id}:${instanceId}`, (ch) =>
       ch.on(
@@ -62,7 +67,7 @@ function SmartSessionCardImpl({
       cancelled = true;
       cleanup();
     };
-  }, [session.id, instanceId]);
+  }, [session.id, instanceId, userId]);
 
   return (
     <motion.div

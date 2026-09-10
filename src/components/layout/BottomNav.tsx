@@ -159,6 +159,14 @@ export function BottomNav() {
                         )}
                       />
                     )}
+                    {accent === "store" && status === "live" && cartCount > 0 && (
+                      <span
+                        aria-label={t("nav.cartItems", { count: cartCount })}
+                        className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-gradient-gold px-1 font-mono text-[10px] font-bold tabular-nums text-onyx ring-2 ring-background"
+                      >
+                        {cartCount > 99 ? "99+" : cartCount}
+                      </span>
+                    )}
                     {accent === "chats" && status === "live" && chatsUnread > 0 && (
                       <span
                         aria-label={t("nav.unreadMessages", { count: chatsUnread })}
