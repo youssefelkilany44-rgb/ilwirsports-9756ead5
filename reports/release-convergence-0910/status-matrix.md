@@ -33,3 +33,10 @@ the authenticated return and initial active webhook; payment status updates comp
 the read status. The disposable migration precheck now passes 35/35 behavior cases after replay.
 These are local/source proofs only. Production PostgreSQL concurrency, PostgREST roles, HitPay,
 deployment, Lovable, and final-SHA TestSprite remain external or owner-gated.
+
+## Push receipt
+
+Feature ref `codex/commerce-kernel-convergence` was verified remotely at
+`c090a7d081ee73b8ee677d1ddf78eabea37fbb33`. Remote `main` remained
+`8bc6043f6b22ed98c66a5696a962b3d1aa5736cf`. No merge, publish, production SQL, provider request,
+or TestSprite run occurred.

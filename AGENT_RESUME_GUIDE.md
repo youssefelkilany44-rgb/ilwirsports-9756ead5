@@ -603,8 +603,9 @@ EVIDENCE: focused 126/126; migration harness 35/35; tsc PASS; direct Vite build 
 static PASS; remote refs read.
 NOT DONE: production migration/RLS/PostgREST proof, two-session concurrency, HitPay sandbox paid
 flow, receipt/deployed browser/TestSprite proof, Lovable sync/publish, remaining broad specs/lanes.
-NEXT: push the feature branch, report exact remote SHA, and hand owner the four ordered commerce
-migrations only after staged full-schema/concurrency and provider gates pass.
+NEXT: feature ref was pushed and verified at `c090a7d081ee73b8ee677d1ddf78eabea37fbb33`.
+Hand owner the four ordered commerce migrations only after staged full-schema/concurrency and
+provider gates pass.
 
 ---
 

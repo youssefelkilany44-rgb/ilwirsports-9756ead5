@@ -2219,16 +2219,19 @@ static guard PASS for 516 migrations. Full unit is 717 passed, 19 skipped, 1 liv
 control blocked by network EACCES. PGlite is single-session and partial-schema evidence only.
 
 Remote pre-push feature ref was `ea6d75d9d2bfdbec2fdf7fc29fe1c5820606df46`; remote `main` was
-`8bc6043f6b22ed98c66a5696a962b3d1aa5736cf`. The feature-only push is still pending at this
-checkpoint. No main merge, production SQL, Lovable Publish, HitPay request, or TestSprite run.
+`8bc6043f6b22ed98c66a5696a962b3d1aa5736cf`. The approved feature-only push was verified at
+`c090a7d081ee73b8ee677d1ddf78eabea37fbb33`. No main merge, production SQL, Lovable Publish,
+HitPay request, or TestSprite run.
 
 DID: integrated and verified the final payment fixes; reconciled current handoff evidence.
 EVIDENCE: focused 126/126, migration 35/35, tsc PASS, Vite build PASS, owner SQL PASS.
 FAILED: no local focused failure; full unit has one network-blocked live Supabase control.
 BLOCKED: production DB/PostgREST/RLS, two-session concurrency, HitPay sandbox, deployed browser,
 Lovable and final-SHA TestSprite are owner/external gates.
-NOT DONE: feature-only commit/push and exact post-push SHA verification remain.
-NEXT: commit explicit scoped files, push `codex/commerce-kernel-convergence`, verify remote SHA.
+NOT DONE: production DB/PostgREST/RLS, two-session concurrency, HitPay sandbox, deployed browser,
+Lovable and final-SHA TestSprite proof remain.
+NEXT: owner reviews the pushed feature SHA and completes the external gates before applying the
+four ordered commerce migrations.
 SKILLS TABLE: codex-orchestration SKILL.md loaded for exact Luna xhigh routing; code-review SKILL.md loaded for source/spec diff review. Self-score:6/10 for this partial checkpoint, not release readiness.
 # LUNA EXTRA-HIGH CONVERGENCE CHECKPOINT (2026-09-10)
 

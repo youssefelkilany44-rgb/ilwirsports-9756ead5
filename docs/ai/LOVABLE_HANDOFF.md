@@ -4,7 +4,7 @@
 
 - Feature branch: `codex/commerce-kernel-convergence-0910`.
 - Remote feature ref: `codex/commerce-kernel-convergence`.
-- Candidate SHA: pending the approved feature-only commit and push.
+- Candidate SHA after the approved feature-only push: `c090a7d081ee73b8ee677d1ddf78eabea37fbb33`.
 - Remote `main` SHA before push: `8bc6043f6b22ed98c66a5696a962b3d1aa5736cf`; this run does not
   merge or push `main`.
 - Lovable/deployed SHA: unverified until Lovable reports it and the public domain is measured.

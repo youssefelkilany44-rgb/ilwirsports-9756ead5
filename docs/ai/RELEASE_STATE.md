@@ -31,7 +31,8 @@ Date: 2026-09-10. Candidate branch: `codex/commerce-kernel-convergence-0910`.
 
 ## External state
 
-Remote feature SHA is pending the approved feature-only push. Remote `main` was read as
+Remote feature SHA after the approved feature-only push is
+`c090a7d081ee73b8ee677d1ddf78eabea37fbb33`. Remote `main` was read as
 `8bc6043f6b22ed98c66a5696a962b3d1aa5736cf` and will not be changed by this run. Deployed SHA,
 production DB schema, HitPay sandbox paid flow, authenticated browser, Lovable editor/Publish,
 and final-SHA TestSprite remain separate checks and are unverified until directly observed.
