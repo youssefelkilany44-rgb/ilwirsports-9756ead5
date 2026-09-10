@@ -227,3 +227,26 @@ Still open (recorded, not fixed): the chats list, the bottom-nav badge and
 `session-unread.ts` each open their own realtime channel over the same tables.
 Notifications already solve this with `user-realtime-hub.ts`; chats should
 adopt the same ref-counted hub. Classified `GENUINELY_MISSING_CODE_TASK`.
+
+## Money run — guest store → HitPay sandbox (verified in browser)
+
+- FIXED_CODE: `src/components/store/DevPdpTools.tsx` — the dev-only PDP debug
+  panel rendered expanded at `bottom:12/z-9999` and physically covered the
+  sticky "Buy now" bar at 390px, so the CTA was untappable in the preview
+  build. Panel now starts collapsed and sits above the sticky bar
+  (`bottom: calc(env(safe-area-inset-bottom) + 168px)`, `z-index: 40`).
+  Evidence: Playwright click was intercepted by `[data-testid=dev-pdp-debug]`
+  before the fix; after the fix rects no longer overlap (panel bottom 676,
+  Buy-now top 694) and the click succeeds.
+- VERIFIED_LIVE: guest PDP `/product/ilwir-obsidian-energy` renders packages,
+  sizes and price for signed-out users; "Buy now" routes to
+  `/checkout/guest?variant=…&qty=1&slug=…`.
+- VERIFIED_LIVE: guest checkout server quote = MYR 79.00 + 10.00 delivery =
+  89.00. Submitting created order `0b28a9e9-…` (`status=pending`,
+  `total_cents=8900`, `currency=MYR`, `payment_mode=sandbox`) and opened the
+  real HitPay **sandbox** drop-in (`sandbox.hit-pay.com/hitpay-iframe.html`).
+  No console/page errors.
+- BLOCKED_EXTERNAL: paid-state transition is unproven from the sandbox
+  container — HitPay cannot POST the webhook back to `localhost:8080`. Repeat
+  the same journey on the published/preview public URL to capture the webhook
+  event and the `paid` order row.

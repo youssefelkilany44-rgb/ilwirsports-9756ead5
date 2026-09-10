@@ -100,7 +100,11 @@ function getServerPerfSnapshot(): PdpPerfEvent[] {
 export function DevPdpDebugPanel() {
   if (!import.meta.env.DEV) return null;
   const events = useSyncExternalStore(subscribePerf, getPerfSnapshot, getServerPerfSnapshot);
-  const [open, setOpen] = useState<boolean>(true);
+  // Starts collapsed: expanded, this panel sat directly on top of the sticky
+  // "Buy now" bar in the dev/preview build and swallowed the tap. The preview
+  // is the surface the owner and testers actually buy from, so the debug tool
+  // must never be the thing standing between them and checkout.
+  const [open, setOpen] = useState<boolean>(false);
   const [offsetHours, setOffsetHours] = useState<number>(0);
 
   const hero = events.find((e) => e.kind === "hero") as
@@ -135,8 +139,9 @@ export function DevPdpDebugPanel() {
       style={{
         position: "fixed",
         right: 12,
-        bottom: 12,
-        zIndex: 9999,
+        // Clear of the sticky purchase bar + bottom nav.
+        bottom: "calc(env(safe-area-inset-bottom, 0px) + 168px)",
+        zIndex: 40,
         fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
         fontSize: 11,
         color: "#e6e6e6",
