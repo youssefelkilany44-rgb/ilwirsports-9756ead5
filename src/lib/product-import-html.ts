@@ -22,22 +22,12 @@ export function decodeEntities(s: string): string {
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
 }
 
-export function extractMeta(
-  html: string,
-  key: "property" | "name",
-  val: string,
-): string | null {
+export function extractMeta(html: string, key: "property" | "name", val: string): string | null {
   const escaped = val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(
-    `<meta[^>]+${key}=["']${escaped}["'][^>]*content=["']([^"']+)["']`,
-    "i",
-  );
+  const re = new RegExp(`<meta[^>]+${key}=["']${escaped}["'][^>]*content=["']([^"']+)["']`, "i");
   const m = html.match(re);
   if (m) return decodeEntities(m[1]);
-  const re2 = new RegExp(
-    `<meta[^>]+content=["']([^"']+)["'][^>]*${key}=["']${escaped}["']`,
-    "i",
-  );
+  const re2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]*${key}=["']${escaped}["']`, "i");
   const m2 = html.match(re2);
   return m2 ? decodeEntities(m2[1]) : null;
 }
@@ -47,16 +37,36 @@ export function extractTitle(html: string): string | null {
   return m ? decodeEntities(m[1]).trim() : null;
 }
 
-export function extractJsonLd(html: string): any[] {
-  const out: any[] = [];
+export type JsonObject = Record<string, unknown>;
+
+export function asJsonObject(value: unknown): JsonObject | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as JsonObject)
+    : null;
+}
+
+export function extractJsonLd(html: string): JsonObject[] {
+  const out: JsonObject[] = [];
   const re = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html))) {
     try {
-      const parsed = JSON.parse(m[1].trim());
-      if (Array.isArray(parsed)) out.push(...parsed);
-      else if (parsed["@graph"] && Array.isArray(parsed["@graph"])) out.push(...parsed["@graph"]);
-      else out.push(parsed);
+      const parsed: unknown = JSON.parse(m[1].trim());
+      if (Array.isArray(parsed)) {
+        out.push(
+          ...parsed.map(asJsonObject).filter((value): value is JsonObject => value !== null),
+        );
+      } else {
+        const parsedObject = asJsonObject(parsed);
+        const graph = parsedObject?.["@graph"];
+        if (Array.isArray(graph)) {
+          out.push(
+            ...graph.map(asJsonObject).filter((value): value is JsonObject => value !== null),
+          );
+        } else if (parsedObject) {
+          out.push(parsedObject);
+        }
+      }
     } catch {
       /* skip malformed */
     }
@@ -64,7 +74,7 @@ export function extractJsonLd(html: string): any[] {
   return out;
 }
 
-export function findProductSchema(blocks: any[]): any | null {
+export function findProductSchema(blocks: JsonObject[]): JsonObject | null {
   for (const b of blocks) {
     const t = b?.["@type"];
     if (t === "Product" || (Array.isArray(t) && t.includes("Product"))) return b;

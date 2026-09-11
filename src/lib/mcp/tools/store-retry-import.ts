@@ -37,10 +37,11 @@ export default defineTool({
 
     if (original_request_id) {
       const prior = await importStatusFor(supabaseServiceRole(), original_request_id);
-      if (prior.found) return jsonResult({ ...prior, retried: false, reason: "draft_already_exists" });
+      if (prior.found)
+        return jsonResult({ ...prior, retried: false, reason: "draft_already_exists" });
     }
 
-    return (importMarketplaceProduct as any).handler(
+    return importMarketplaceProduct.handler(
       {
         url,
         preferred_extractor: preferred_extractor ?? "apify_actor",
