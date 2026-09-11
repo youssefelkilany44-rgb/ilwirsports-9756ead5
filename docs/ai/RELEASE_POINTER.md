@@ -107,8 +107,10 @@ against this candidate tip was not found; older converge markers are historical.
 
 ## Verification boundary
 
-The current candidate's W3 contract passed 3 tests using an isolated test config
-with runtime stubs, and `git diff --check` passed. The normal Vitest workspace
-is blocked by a missing Storybook plugin; TypeScript has no executable/package in
-this environment; no full suite, production SQL, provider request, Lovable
-Publish, or TestSprite run was performed in this checkpoint.
+The current candidate's focused contracts passed 25 tests using an isolated test
+config with runtime stubs: public catalogue 14, MCP boundary 8, and W3 overview
+3. The Store-manager lane's 2 tests were blocked by the missing local `zod`
+package, not by an assertion. The normal Vitest workspace is blocked by a
+missing Storybook plugin; TypeScript has no executable/package in this
+environment; no full suite, production SQL, provider request, Lovable Publish,
+or TestSprite run was performed in this checkpoint.
