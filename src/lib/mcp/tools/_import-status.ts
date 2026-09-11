@@ -20,10 +20,10 @@ export type ImportStatus = {
 };
 
 export async function importStatusFor(
-  admin: SupabaseClient,
+  supabaseAdmin: SupabaseClient,
   requestId: string,
 ): Promise<ImportStatus> {
-  const { data, error } = await admin
+  const { data, error } = await supabaseAdmin
     .from("products")
     .select("id, slug, status, is_active, metadata")
     .eq("id", requestId)
