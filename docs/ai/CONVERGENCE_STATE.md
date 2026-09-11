@@ -7,9 +7,8 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `189e889164729277e1e079b2e21b115e8f40bb2d` (admin
-  schema/public catalogue implementation checkpoint; docs may advance the
-  branch tip).
+- Feature source SHA: `b3fb4c84c5607343e170a31f79875f3cab9f9e3` (Store
+  hardening checkpoint; docs may advance the branch tip).
 - Feature branch tip and remote feature tip are intentionally not embedded in
   this file because this file is part of that branch. Verify both at release
   time and require `git rev-parse HEAD` to equal the direct `git ls-remote`
@@ -33,7 +32,10 @@ Snapshot: 2026-09-12
   unavailable `bash` and `true`. This is a release-script portability defect,
   distinct from the direct application build.
 - Focused Store/MCP plus public-club journey: 5 files, 32 tests passed.
-- Current bounded Store/MCP/public-catalogue suite: 10 files, 71 tests passed.
+- Previous bounded Store/MCP/public-catalogue suite: 10 files, 71 tests passed.
+- Fresh Store hardening suite: 9 files, 102 tests passed, including the
+  catalogue-client scan, product-save contract, bundle-cart write contract,
+  and fail-closed Store read contract.
 - `node scripts/verify-commerce-migrations.mjs --release-precheck`: 35 SQL
   behavior cases passed against the documented partial fixture; production
   schema and multi-session concurrency remain unverified.
@@ -55,14 +57,21 @@ Snapshot: 2026-09-12
 
 ## Current implementation checkpoint
 
-Commit `189e889164729277e1e079b2e21b115e8f40bb2d` adds two source-side
-boundaries. `admin_list_public_schema_metadata` is an admin-checked,
+Commit `b3fb4c84c5607343e170a31f79875f3cab9f9e3` retains the two source-side
+boundaries from `189e889164729277e1e079b2e21b115e8f40bb2d` and adds Store
+runtime-error hardening. `admin_list_public_schema_metadata` is an admin-checked,
 SECURITY DEFINER, fixed-shape RPC for schema discovery. The public catalogue
 reconciliation migration rebuilds the four catalogue views as explicit
 security-barrier views, keeps a database-side metadata allow-list, removes
 anon/authenticated raw-table privileges, and grants trusted service-role view
 access explicitly. Public list/PDP/SEO/feed/sitemap/bundle/offer consumers no
 longer need raw product wildcard reads.
+
+The product editor now waits for the base product and SEO draft writes before
+calling its completion callback. Bundle cart writes propagate lookup,
+update, and insert errors. Store admin staging, schedule, analytics, offers,
+and discount-code reads throw on query failure instead of rendering fabricated
+empty or zero data.
 
 Both migrations are owner gates and are `NOT_APPLIED` in production. The local
 PGlite replay is evidence that the SQL is internally executable against the

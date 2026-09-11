@@ -8,7 +8,7 @@ The current source baseline remains GitHub `main` at
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
 `git rev-parse HEAD`. The reviewed source baseline is
 `09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
-checkpoint is `189e889164729277e1e079b2e21b115e8f40bb2d`. Read
+checkpoint is `b3fb4c84c5607343e170a31f79875f3cab9f9e3`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -18,8 +18,9 @@ public-view schema-cache/access failures, product validation failures, realtime
 channel errors, and a product-status/feed-count contract mismatch. The current
 source no longer selects `paid_at`; the W3 status/feed semantics fix is present
 in the candidate, but deployed behavior is not revalidated. The fresh focused
-Store/MCP/public-club gate passed 32 tests. The current bounded boundary suite
-passes 71/71 tests, the disposable public-catalogue proof passes for anon,
+Store/MCP/public-club gate passed 32 tests. The previous bounded boundary suite
+passed 71/71 tests, and the current Store hardening suite passes 102/102 tests.
+The disposable public-catalogue proof passes for anon,
 authenticated, and service_role, and the commerce migration harness passes 35
 cases. Direct TypeScript and Vite/Nitro build passed. The full unit project ran
 6,588 passing tests, 25 failing, 172 skipped,
@@ -35,9 +36,9 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `189e889164729277e1e079b2e21b115e8f40bb2d` (admin
-  schema/public catalogue implementation checkpoint; docs may advance the
-  branch tip beyond this source commit).
+- `FEATURE_SOURCE_SHA`: `b3fb4c84c5607343e170a31f79875f3cab9f9e3` (Store
+  hardening checkpoint; docs may advance the branch tip beyond this source
+  commit).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
 - `REMOTE_FEATURE_SHA`: verify with `git ls-remote
   <repository-url> refs/heads/codex/wave0-convergence-0912`; it must equal
@@ -63,8 +64,9 @@ Date: 2026-09-12
 
 ## Current implementation checkpoint - 2026-09-12
 
-- `189e889164729277e1e079b2e21b115e8f40bb2d` closes the source-side admin
-  schema-discovery and public-catalogue boundary slices.
+- `b3fb4c84c5607343e170a31f79875f3cab9f9e3` closes the Store hardening slice
+  on top of the source-side admin schema-discovery and public-catalogue
+  boundary checkpoint `189e889164729277e1e079b2e21b115e8f40bb2d`.
 - Admin schema discovery uses the allow-listed `admin_list_public_schema_metadata`
   RPC after `requireAdmin`; it no longer queries PostgREST's
   `information_schema` endpoint or exposes raw backend errors.
@@ -72,9 +74,13 @@ Date: 2026-09-12
   use explicit public views/projections. Private importer/provenance, draft,
   archive, reservation, version, and operational fields remain outside the
   public contract. Admin/service-role raw access remains separate.
-- Evidence run locally: focused Vitest 71/71, TypeScript pass, Prettier pass,
-  diff check pass, commerce migration harness 35/35, and the disposable
-  public-catalogue role/row/grant proof pass.
+- Product SEO draft persistence is part of the visible save contract; bundle cart
+  writes propagate failures; Store admin staging, schedule, analytics, offers,
+  and discount-code reads fail closed on query errors.
+- Evidence run locally: previous boundary Vitest 71/71 and current Store
+  hardening Vitest 102/102, TypeScript pass, diff check pass, commerce
+  migration harness 35/35, and the disposable public-catalogue role/row/grant
+  proof pass.
 - This is source and disposable-fixture evidence only. No production SQL,
   Lovable Publish, deployment, TestSprite run, HitPay live cutover, AdSense
   approval, or physical-device FCM proof is claimed.

@@ -139,3 +139,17 @@ disposable PGlite role/grant/row proof pass. The migrations
 owner gates. Decision: do not claim live schema, PostgREST embed, deployed SEO,
 feed, or admin-tab proof until the owner applies them and records direct anon,
 authenticated, service-role, list, PDP, SEO, feed, and embed results.
+
+## D-013 Store operational reads and save completion
+
+The Store admin must not convert database read failures into an empty catalog,
+zero analytics, or an apparently synchronized deployment. Product SEO draft
+content is a second persistence boundary, and bundle cart writes are successful
+only when their lookup and write responses contain no error.
+
+Decision: keep the base product save and SEO draft clear/upsert inside one
+user-visible completion contract; propagate Store staging, schedule, analytics,
+offers, discount-code, banner, and cart lookup/update/insert errors. Source
+proof is the `b3fb4c84c5607343e170a31f79875f3cab9f9e3` checkpoint and its 102/102
+focused test run. This does not prove live RLS, transaction atomicity, deployed
+admin behavior, or production schema state.

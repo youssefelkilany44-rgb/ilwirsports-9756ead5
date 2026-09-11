@@ -7,18 +7,22 @@ worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
 The candidate is ahead of main and must not be merged to main or published
 without the remaining runtime gates. Current local evidence: direct TypeScript
 pass; direct Vite/Nitro build pass; focused Store/MCP/public-club gate 32/32 pass;
+fresh Store hardening gate 102/102 pass;
 unit project 6,588 pass, 25 fail, 172 skipped, 19 unhandled; browser Storybook
 blocked by Chromium ICU startup; `npm run build` blocked by the Windows
 `bash`/`true` prebuild wrapper. `WARP_EXTERNAL_REVIEW_BLOCKED` is recorded in
 `docs/ai/DECISIONS.md`; do not imply Warp returned a plan. PR #1 at
 `18bf4065c45484555907f4062766d5b68522630a` is a sibling, not integrated.
 
-The current implementation checkpoint `189e889164729277e1e079b2e21b115e8f40bb2d`
-is pushed to the feature branch and verified against the direct remote ref. It
-adds the admin schema metadata RPC and the public catalogue boundary
-reconciliation, moves public Store list/PDP/SEO/feed consumers to explicit
-views/projections, and passes the bounded 71/71 suite, TypeScript, the 35-case
-commerce migration harness, and the disposable three-role catalogue proof.
+The previous implementation checkpoint `189e889164729277e1e079b2e21b115e8f40bb2d`
+added the admin schema metadata RPC and the public catalogue boundary
+reconciliation. The current local source checkpoint `b3fb4c84c5607343e170a31f79875f3cab9f9e3`
+adds the next bounded Store hardening slice: product SEO draft saves no longer
+report success before the second write, bundle cart writes propagate
+lookup/update/insert failures, and Store admin staging, schedule, analytics,
+offers, and discount reads fail closed instead of fabricating empty or zero
+data. The fresh focused Store gate is 102/102; the full suite, browser project,
+and deployed runtime remain separate evidence classes.
 The two migrations are `NOT_APPLIED` owner gates. TestSprite `0.6.0` is present,
 but local auth is blocked by `EPERM` reading its credentials, so no deployed
 TestSprite run is claimed.

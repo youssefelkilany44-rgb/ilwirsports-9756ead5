@@ -9,7 +9,7 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 | Wave | Result | Evidence | Remaining boundary |
 | --- | --- | --- | --- |
-| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | commit `189e889164729277e1e079b2e21b115e8f40bb2d`; admin schema RPC, public catalogue boundary, focused tests, and disposable proofs | owner must apply/revalidate migrations; `main` is unchanged |
+| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | commit `b3fb4c84c5607343e170a31f79875f3cab9f9e3`; admin schema RPC, public catalogue boundary, Store fail-closed reads, product-save and cart-write contracts, focused tests, and disposable proofs | owner must apply/revalidate migrations; `main` is unchanged |
 | W1 | Landed | 292 unchecked rows have a truthful disposition; no task checkbox was changed | runtime/provider/owner proof remains external where classified |
 | W2 | Landed | read-only audit recorded five Store/MCP divergence classes | live grants, schema cache, deployment, and browser roles remain unverified |
 | W3 | Partially landed | `a29ff4bb1` clarifies admin status/feed semantics; current boundary suite 71/71; public catalogue proof and admin schema RPC are source-verified | product validation, live grants/schema cache, and Store-manager runtime proof remain open |
@@ -41,11 +41,12 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 ## Current bounded implementation checkpoint
 
-Commit `189e889164729277e1e079b2e21b115e8f40bb2d` is pushed to the feature
-branch only. It adds the admin schema metadata RPC and the final public
-catalogue boundary reconciliation, moves public Store consumers onto explicit
-views/projections, and adds the local role/grant/row proof. The two migrations
-are `NOT_APPLIED` owner gates; no production SQL or Lovable Publish was used.
+Commit `b3fb4c84c5607343e170a31f79875f3cab9f9e3` is the current source
+checkpoint; the prior `189e889164729277e1e079b2e21b115e8f40bb2d` boundary commit
+remains its parent. The current slice adds fail-closed Store admin reads and
+explicit product-save and bundle-cart write contracts, with 102 focused tests
+passing. The two migrations are `NOT_APPLIED` owner gates; no production SQL or
+Lovable Publish was used.
 
 ## Later dependency lanes
 
