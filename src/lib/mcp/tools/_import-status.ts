@@ -19,10 +19,10 @@ export type ImportStatus = {
 };
 
 export async function importStatusFor(
-  admin: { from: (table: string) => any },
+  supabaseAdmin: { from: (table: string) => any },
   requestId: string,
 ): Promise<ImportStatus> {
-  const { data, error } = await admin
+  const { data, error } = await supabaseAdmin
     .from("products")
     .select("id, slug, status, is_active, metadata")
     .eq("id", requestId)
@@ -53,7 +53,9 @@ export async function importStatusFor(
 }
 
 /** Plain-language recovery paths — an admin never reads machine jargon. */
-export function recoveryLabels(actions: RecoveryAction[]): Array<{ action: string; label: string }> {
+export function recoveryLabels(
+  actions: RecoveryAction[],
+): Array<{ action: string; label: string }> {
   const map: Record<RecoveryAction, string> = {
     retry_browser_import: "Retry with browser import",
     upload_images: "Upload product images",

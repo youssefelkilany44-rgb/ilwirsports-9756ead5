@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { storePermissionsForRoles } from "@/lib/store-admin-permissions";
+import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
 
 async function auditSafe(args: {
   actorUserId: string;
@@ -323,6 +324,10 @@ export const getStagingState = createServerFn({ method: "GET" })
         .select("id", { count: "exact", head: true })
         .eq("status", "published"),
     ]);
+    throwIfStoreReadFailed(deploymentRes, "Store deployment read failed");
+    throwIfStoreReadFailed(versionsRes, "Store versions read failed");
+    throwIfStoreReadFailed(draftCountsRes, "Store draft count read failed");
+    throwIfStoreReadFailed(publishedCountsRes, "Store published count read failed");
 
     return {
       deployment: deploymentRes.data ?? null,
@@ -447,6 +452,9 @@ export const getScheduleInfo = createServerFn({ method: "GET" })
         .not("publish_at", "is", null)
         .order("publish_at", { ascending: true }),
     ]);
+    throwIfStoreReadFailed(products, "Scheduled product read failed");
+    throwIfStoreReadFailed(collections, "Scheduled collection read failed");
+    throwIfStoreReadFailed(sections, "Scheduled homepage read failed");
     const all = [
       ...(products.data ?? []).map((r: any) => ({ entity: "product", ...r })),
       ...(collections.data ?? []).map((r: any) => ({ entity: "collection", ...r })),
@@ -706,12 +714,13 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
     }
 
     // Decisive money-path from store_events (server-emitted, deduped).
-    const { data: moneyEvents } = await supabaseAdmin
+    const { data: moneyEvents, error: moneyEventsError } = await supabaseAdmin
       .from("store_events")
       .select("event, mode, version_id, user_id, amount_cents, created_at")
       .in("event", ["checkout_start", "payment_success", "payment_failure"])
       .gte("created_at", since)
       .limit(20000);
+    throwIfStoreReadFailed({ error: moneyEventsError }, "Store money-events read failed");
     for (const n of ["checkout_start", "payment_success", "payment_failure"]) {
       buckets[n] = { live: 0, preview: 0 };
     }
@@ -763,6 +772,9 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
         .order("created_at", { ascending: false })
         .limit(20),
     ]);
+    throwIfStoreReadFailed(liveOrders, "Store live-orders read failed");
+    throwIfStoreReadFailed(previewOrders, "Store preview-orders read failed");
+    throwIfStoreReadFailed(liveVersions, "Store versions read failed");
 
     const live = {
       orders: liveOrders.data?.length ?? 0,

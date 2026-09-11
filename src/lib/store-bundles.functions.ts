@@ -13,6 +13,40 @@ export type BundleRow = {
   active: boolean;
 };
 
+export async function addBundleVariantsToCart(
+  supabase: { from: (table: string) => any },
+  cartId: string,
+  variantIds: readonly string[],
+): Promise<number> {
+  let added = 0;
+  for (const variantId of variantIds) {
+    const { data: existing, error: lookupError } = await supabase
+      .from("cart_items")
+      .select("id, quantity")
+      .eq("cart_id", cartId)
+      .eq("variant_id", variantId)
+      .maybeSingle();
+    if (lookupError) throw new Error(`Cart item lookup failed: ${lookupError.message}`);
+
+    if (existing) {
+      const { error } = await supabase
+        .from("cart_items")
+        .update({ quantity: existing.quantity + 1 })
+        .eq("id", existing.id);
+      if (error) throw new Error(`Cart item update failed: ${error.message}`);
+    } else {
+      const { error } = await supabase.from("cart_items").insert({
+        cart_id: cartId,
+        variant_id: variantId,
+        quantity: 1,
+      });
+      if (error) throw new Error(`Cart item insert failed: ${error.message}`);
+    }
+    added += 1;
+  }
+  return added;
+}
+
 /** Return the first active bundle that includes `product_id`, plus its
  *  companion products (minimal fields for a "Complete the Kit" card). */
 export const getBundleForProduct = createServerFn({ method: "GET" })
@@ -115,43 +149,25 @@ export const addBundleToCart = createServerFn({ method: "POST" })
     }
 
     // Ensure cart.
-    const { data: existingCart } = await supabase
+    const { data: existingCart, error: existingCartError } = await supabase
       .from("carts")
       .select("id")
       .eq("user_id", userId)
       .maybeSingle();
+    if (existingCartError) throw new Error(`Cart lookup failed: ${existingCartError.message}`);
     let cartId = existingCart?.id;
     if (!cartId) {
-      const { data: c } = await supabase
+      const { data: c, error: createCartError } = await supabase
         .from("carts")
         .insert({ user_id: userId })
         .select("id")
         .single();
+      if (createCartError) throw new Error(`Cart creation failed: ${createCartError.message}`);
+      if (!c?.id) throw new Error("Cart creation returned no id");
       cartId = c.id;
     }
 
-    let added = 0;
-    for (const variantId of pickByProduct.values()) {
-      const { data: existing } = await supabase
-        .from("cart_items")
-        .select("id, quantity")
-        .eq("cart_id", cartId)
-        .eq("variant_id", variantId)
-        .maybeSingle();
-      if (existing) {
-        await supabase
-          .from("cart_items")
-          .update({ quantity: existing.quantity + 1 })
-          .eq("id", existing.id);
-      } else {
-        await supabase.from("cart_items").insert({
-          cart_id: cartId,
-          variant_id: variantId,
-          quantity: 1,
-        });
-      }
-      added += 1;
-    }
+    const added = await addBundleVariantsToCart(supabase, cartId, [...pickByProduct.values()]);
     return { ok: true, added };
   });
 

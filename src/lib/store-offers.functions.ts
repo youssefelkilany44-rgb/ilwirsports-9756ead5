@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { GwpOffer, PromoBanner, VolumeTier } from "@/lib/store-offers";
 import { computeGwpState, computeVolumeDiscount, isBannerLive } from "@/lib/store-offers";
+import { throwIfStoreReadFailed } from "@/lib/store-read-errors";
 
 /**
  * Offer configuration is read with the service client, server-side.
@@ -31,7 +32,7 @@ async function serverOfferClient() {
 }
 
 async function fetchActiveGwp(sb: any): Promise<GwpOffer | null> {
-  const { data } = await sb
+  const { data, error } = await sb
     .from("store_gwp_offers")
     .select(
       "id, active, title, reward_type, threshold_cents, currency, gift_product_id, gift_variant_id, barakah_amount_cents, copy_progress, copy_unlocked",
@@ -40,6 +41,7 @@ async function fetchActiveGwp(sb: any): Promise<GwpOffer | null> {
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  throwIfStoreReadFailed({ error }, "Store GWP read failed");
   if (!data) return null;
   let gift_product: GwpOffer["gift_product"] = null;
   if (data.gift_product_id) {
@@ -76,12 +78,13 @@ async function fetchActiveTiers(sb: any, productId?: string): Promise<VolumeTier
     // Return tiers for this product OR store-wide (product_id NULL)
     q = q.or(`product_id.eq.${productId},product_id.is.null`);
   }
-  const { data } = await q;
+  const { data, error } = await q;
+  throwIfStoreReadFailed({ error }, "Store volume tiers read failed");
   return (data ?? []) as VolumeTier[];
 }
 
 async function fetchLiveBanner(sb: any): Promise<PromoBanner | null> {
-  const { data } = await sb
+  const { data, error } = await sb
     .from("store_promo_banners")
     .select(
       "id, headline, subtext, link_url, link_label, starts_at, ends_at, active, dismissible, variant",
@@ -89,6 +92,7 @@ async function fetchLiveBanner(sb: any): Promise<PromoBanner | null> {
     .eq("active", true)
     .order("starts_at", { ascending: false })
     .limit(5);
+  throwIfStoreReadFailed({ error }, "Store promo banner read failed");
   const now = Date.now();
   const live = (data ?? []).find((b: any) => isBannerLive(b, now));
   return (live as PromoBanner) ?? null;
@@ -220,6 +224,11 @@ export const getStoreOffersAdmin = createServerFn({ method: "GET" })
       supabaseAdmin.rpc("store_recent_aov_cents", { _days: 60 }),
       supabaseAdmin.rpc("store_suggested_gwp_threshold_cents", { _days: 60 }),
     ]);
+    throwIfStoreReadFailed(gwpRes, "Store GWP admin read failed");
+    throwIfStoreReadFailed(tiersRes, "Store volume tiers read failed");
+    throwIfStoreReadFailed(bannersRes, "Store promo banners read failed");
+    throwIfStoreReadFailed(aovRes, "Store AOV read failed");
+    throwIfStoreReadFailed(thresholdRes, "Store GWP threshold read failed");
     return {
       gwp_offers: gwpRes.data ?? [],
       tiers: tiersRes.data ?? [],
@@ -499,16 +508,20 @@ export const getOffersPerformance = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false }),
       supabaseAdmin.rpc("store_recent_aov_cents", { _days: 60 }),
     ]);
+    throwIfStoreReadFailed(payRes, "Store payment events read failed");
+    throwIfStoreReadFailed(ledgerRes, "Barakah ledger read failed");
+    throwIfStoreReadFailed(aovRes, "Store AOV read failed");
     const rows = (payRes.data ?? []) as any[];
     const orders = rows.length;
     const revenue = rows.reduce((a, r) => a + (Number(r.amount_cents) || 0), 0);
     const aov = Number(aovRes.data ?? 0);
     // Above-threshold rate (share of orders that hit whatever active GWP threshold currently is)
-    const { data: activeGwp } = await supabaseAdmin
+    const { data: activeGwp, error: activeGwpError } = await supabaseAdmin
       .from("store_gwp_offers")
       .select("threshold_cents")
       .eq("active", true)
       .maybeSingle();
+    throwIfStoreReadFailed({ error: activeGwpError }, "Store active GWP read failed");
     const threshold = activeGwp?.threshold_cents ?? null;
     const above = threshold
       ? rows.filter((r) => Number(r.amount_cents ?? 0) >= threshold).length
@@ -517,11 +530,12 @@ export const getOffersPerformance = createServerFn({ method: "GET" })
     const barakahRows = (ledgerRes.data ?? []) as any[];
 
     // Banner performance (windowed by each banner's own dates).
-    const { data: banners } = await supabaseAdmin
+    const { data: banners, error: bannersError } = await supabaseAdmin
       .from("store_promo_banners")
       .select("id, headline, starts_at, ends_at, active")
       .order("starts_at", { ascending: false })
       .limit(10);
+    throwIfStoreReadFailed({ error: bannersError }, "Store banner performance read failed");
     const bannerPerf: any[] = [];
     for (const b of (banners ?? []) as any[]) {
       const [impRes, clickRes, ordRes] = await Promise.all([
@@ -542,6 +556,9 @@ export const getOffersPerformance = createServerFn({ method: "GET" })
           .gte("created_at", b.starts_at)
           .lte("created_at", b.ends_at),
       ]);
+      throwIfStoreReadFailed(impRes, "Store banner impressions read failed");
+      throwIfStoreReadFailed(clickRes, "Store banner clicks read failed");
+      throwIfStoreReadFailed(ordRes, "Store banner orders read failed");
       const winRows = (ordRes.data ?? []) as any[];
       const winOrders = winRows.length;
       const winRevenue = winRows.reduce((a, r) => a + (Number(r.amount_cents) || 0), 0);
@@ -563,13 +580,14 @@ export const getOffersPerformance = createServerFn({ method: "GET" })
     }
 
     // Recent evaluation audit (last 25).
-    const { data: evals } = await supabaseAdmin
+    const { data: evals, error: evalsError } = await supabaseAdmin
       .from("store_offer_evaluations")
       .select(
         "id, created_at, source, subtotal_cents, gwp_offer_id, gwp_reached, gwp_gift_variant_id, barakah_cents, volume_discount_cents, applied_tiers, order_id, cart_id",
       )
       .order("created_at", { ascending: false })
       .limit(25);
+    throwIfStoreReadFailed({ error: evalsError }, "Store offer evaluations read failed");
 
     return {
       window_days: 60,
@@ -696,13 +714,14 @@ export const listDiscountCodes = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data } = await supabaseAdmin
+    const { data, error } = await supabaseAdmin
       .from("discount_codes")
       .select(
         "id, code, kind, value, status, starts_at, ends_at, max_uses, used_count, min_subtotal_cents, notes, created_at",
       )
       .order("created_at", { ascending: false })
       .limit(200);
+    throwIfStoreReadFailed({ error }, "Store discount codes read failed");
     return { codes: data ?? [] };
   });
 

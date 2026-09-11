@@ -99,7 +99,6 @@ function ProductsPage() {
       qc.invalidateQueries({ queryKey: ["admin-products"] });
       qc.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
       qc.invalidateQueries({ queryKey: ["staging-state"] });
-      toast.success("Product saved successfully");
     },
     onError: (e: any) => {
       toast.error(e?.message ?? "Failed to save product");
@@ -478,11 +477,8 @@ function ProductsPage() {
         <ProductDialog
           editing={editing}
           onCancel={() => setEditing(null)}
-          onSave={async (v) => {
-            const out = await save.mutateAsync(v);
-            setEditing(null);
-            return out;
-          }}
+          onSave={(v) => save.mutateAsync(v)}
+          onSaveComplete={() => setEditing(null)}
           saving={save.isPending}
           error={(save.error as any)?.message}
         />

@@ -51,17 +51,20 @@ import {
 import { SeoPreviewPanel } from "./-seo-preview-panel";
 import type { SingleImportPreview } from "./-import-sources-panel";
 import { inputCls } from "./-constants";
+import { saveProductWithContent } from "@/lib/store-product-save";
 
 export function ProductDialog({
   editing,
   onCancel,
   onSave,
+  onSaveComplete,
   saving,
   error,
 }: {
   editing: any;
   onCancel: () => void;
   onSave: (v: any) => Promise<any>;
+  onSaveComplete: () => void;
   saving: boolean;
   error?: string;
 }) {
@@ -1383,8 +1386,22 @@ export function ProductDialog({
                     return;
                   }
                 }
-                const saved: any = await onSave(payload);
-                const productId = saved?.id ?? rest.id;
+                let productId: string;
+                try {
+                  const { productId: savedProductId } = await saveProductWithContent({
+                    mode,
+                    payload,
+                    fallbackProductId: rest.id,
+                    faq: cleanFaq.length > 0 ? cleanFaq : null,
+                    pillars: hasAnyPillar ? (cleanPillars as any) : null,
+                    saveProduct: onSave,
+                    saveDraft: upsertDraft,
+                  });
+                  productId = savedProductId;
+                } catch (e: any) {
+                  toast.error(`Save failed: ${e?.message ?? "unknown"}`);
+                  return;
+                }
                 // Snapshot to draft history (best-effort, non-blocking).
                 if (productId) {
                   saveHistory({
@@ -1395,41 +1412,13 @@ export function ProductDialog({
                     },
                   }).catch(() => {});
                 }
-                if (mode === "draft" && productId) {
-                  try {
-                    await upsertDraft({
-                      data: {
-                        product_id: productId,
-                        faq: cleanFaq.length > 0 ? cleanFaq : null,
-                        pillars: hasAnyPillar ? (cleanPillars as any) : null,
-                      },
-                    });
-                    qcInner.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
-                    qcInner.invalidateQueries({ queryKey: ["product-draft", productId] });
-                  } catch (e: any) {
-                    toast.error(`Draft save failed: ${e?.message ?? "unknown"}`);
-                  }
-                } else if (mode === "publish" && productId) {
-                  // Clear any lingering draft so the pending badge disappears.
-                  await upsertDraft({
-                    data: { product_id: productId, faq: null, pillars: null },
-                  }).catch(() => {});
+                if (mode === "draft") {
+                  qcInner.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
+                  qcInner.invalidateQueries({ queryKey: ["product-draft", productId] });
+                } else {
                   qcInner.invalidateQueries({ queryKey: ["admin-product-draft-ids"] });
                 }
-                toast.success(
-                  mode === "publish"
-                    ? "Published â€” live on storefront"
-                    : "Draft saved (invisible to shoppers)",
-                );
-                if (mode === "publish" && productId) {
-                  logDraftEvent({
-                    data: {
-                      product_id: productId,
-                      action: "product_published",
-                      details: { title: v.title },
-                    },
-                  }).catch(() => {});
-                }
+                let imageFailures = 0;
                 if (productId && importedImages.length > 0) {
                   let pos = (editing.product_images?.length ?? 0) + 1;
                   let ok = 0;
@@ -1465,6 +1454,7 @@ export function ProductDialog({
                       }
                       ok++;
                     } catch (e: any) {
+                      imageFailures += 1;
                       toast.error(
                         `Couldn't rehost ${url.slice(0, 40)}â€¦ â€” ${e?.message ?? "failed"}`,
                       );
@@ -1475,6 +1465,25 @@ export function ProductDialog({
                       `Imported ${ok} image${ok === 1 ? "" : "s"} (plain + ILWIR-branded)`,
                     );
                 }
+                if (imageFailures > 0) {
+                  toast.error("Product saved, but one or more images were not persisted. Review and retry.");
+                  return;
+                }
+                toast.success(
+                  mode === "publish"
+                    ? "Published â€” live on storefront"
+                    : "Draft saved (invisible to shoppers)",
+                );
+                if (mode === "publish" && productId) {
+                  logDraftEvent({
+                    data: {
+                      product_id: productId,
+                      action: "product_published",
+                      details: { title: v.title },
+                    },
+                  }).catch(() => {});
+                }
+                onSaveComplete();
               }}
               disabled={
                 saving ||
