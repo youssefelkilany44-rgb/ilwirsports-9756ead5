@@ -14,7 +14,9 @@
  *
  * Server-only (uses `dns/promises` + `net`). Do NOT import from client code.
  */
-import { promises as dns } from "node:dns";
+// `node:dns` is imported lazily inside the resolver: a static import gets
+// rewritten to __vite-browser-external in the client build and fails there.
+
 
 // Local IP-family detection. Avoids importing `node:net`, which the client
 // build resolves to __vite-browser-external and fails on.
