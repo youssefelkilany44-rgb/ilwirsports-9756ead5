@@ -10,10 +10,10 @@
  * Safety notes:
  *  - Flex publish calls `createFlexLeague` (correct flex_singles/doubles
  *    format + seeded divisions), Team publish calls `createLeague`. Both
- *    create a DRAFT (never public, never charged). The season itself —
- *    entry fee, capacity, registration window, deadlines, level policy —
- *    is created afterwards in the league console + review queue; the wizard
- *    collects those values as DATA and this screen says so.
+ *    create a DRAFT league and a DRAFT first season. Fee, capacity, dates and
+ *    code of conduct therefore survive the wizard without becoming public or
+ *    chargeable. Registration-window fields remain review metadata because
+ *    `league_seasons` has no registration-window columns.
  *  - Tournament publish calls the existing `createTournament` behind an
  *    explicit irreversible-action confirmation (it opens immediately).
  *  - Entry fees collected here are DATA. The authoritative fee is resolved
@@ -211,8 +211,7 @@ function Page() {
         // Flex has its own creator (format flex_singles/flex_doubles +
         // seeded E/A/B/C/V divisions). Routing flex through createLeague
         // wrote format='team' — a ladder born as a team season. The season
-        // itself (fee, capacity, registration window, deadlines) is still
-        // created in the league console afterwards — see INTEGRATION NOTES.
+        // is created through the Flex-specific boundary below as a draft.
         const clubRaw = draft.club_id ? String(draft.club_id).trim() : "";
         const row = await createFlexLeagueFn({
           data: {
