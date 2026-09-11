@@ -1,19 +1,22 @@
-﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-10
+﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
 ## CURRENT LOCAL CHECKPOINT - 2026-09-12
 
 Resume from feature branch `codex/wave0-convergence-0912` in the isolated
 worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
 The candidate is ahead of main and must not be merged to main or published
-without the remaining runtime gates. Current local evidence: direct TypeScript
-pass; direct Vite/Nitro build pass; focused Store/MCP/public-club gate 32/32 pass;
-fresh Store hardening gate 102/102 pass;
-unit project 6,617 pass, 25 fail, 172 skipped, 19 unhandled across 754 files
-(723 passed, 12 failed, 19 skipped); browser Storybook
-blocked by Chromium ICU startup; `npm run build` blocked by the Windows
-`bash`/`true` prebuild wrapper. `WARP_EXTERNAL_REVIEW_BLOCKED` is recorded in
-`docs/ai/DECISIONS.md`; do not imply Warp returned a plan. PR #1 at
-`18bf4065c45484555907f4062766d5b68522630a` is a sibling, not integrated.
+without the remaining runtime gates. The current source checkpoint is
+`fb7341f50` and the current local unit evidence is 6,642 passed, 172 skipped,
+zero failed, and zero unhandled across 754 files (735 passed, 19 skipped).
+The direct TypeScript compiler, focused 18-file regression gate (143 passed,
+1 skipped), public catalogue verifier, Prettier, and `git diff --check` pass.
+The repository `npm run typecheck` wrapper remains blocked on this Windows host
+because it invokes unavailable `bash` and `true`; run `npx.cmd tsc --noEmit`
+directly for the compiler gate. Browser Storybook remains blocked by Chromium
+ICU startup. `WARP_EXTERNAL_REVIEW_BLOCKED` and the later redacted advisory
+runs are recorded in `docs/ai/DECISIONS.md`; do not treat Warp advice as source
+inspection. PR #1 at `18bf4065c45484555907f4062766d5b68522630a` is a sibling,
+not integrated.
 
 The previous implementation checkpoint `189e889164729277e1e079b2e21b115e8f40bb2d`
 added the admin schema metadata RPC and the public catalogue boundary
@@ -24,9 +27,12 @@ lookup/update/insert failures, and Store admin staging, schedule, analytics,
 offers, and discount reads fail closed instead of fabricating empty or zero
 data. The fresh focused Store gate is 102/102; the full suite, browser project,
 and deployed runtime remain separate evidence classes.
-The two migrations are `NOT_APPLIED` owner gates. TestSprite `0.6.0` is present,
-but local auth is blocked by `EPERM` reading its credentials, so no deployed
-TestSprite run is claimed.
+The source/test contract checkpoint `fb7341f50` also closes the auth-boot,
+mock-contract, stale release-assertion, and security-regression test drift
+found during the full-suite classification. The two migrations are
+`NOT_APPLIED` owner gates. TestSprite `0.6.0` is present, but local auth is
+blocked by `EPERM` reading its credentials and no deployed target is available,
+so no deployed TestSprite run is claimed.
 
 The current source hardening includes defensive defaults in
 `src/components/seo/RelatedContent.tsx`; its public-club regression passes 5/5.

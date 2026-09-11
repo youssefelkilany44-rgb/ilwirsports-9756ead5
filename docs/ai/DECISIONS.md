@@ -117,8 +117,10 @@ Host safety rejected sending repository architecture, paths, commit state, and
 unresolved security/runtime issues to the external transport. This is recorded
 as `WARP_EXTERNAL_REVIEW_BLOCKED`; no Fable result is attributed to that run.
 
-Decision: do not retry through a workaround or indirect transport. Continue with
-local evidence, the native read-only agents where available, and root review.
+Decision: do not retry the full-repository transport through a workaround or
+indirect source transfer. Continue with local evidence, the native read-only
+agents where available, and root review. Any later facts-only advisory packet
+must remain explicitly redacted and cannot be treated as source inspection.
 
 ## D-012 Current Store/MCP boundary checkpoint
 
@@ -153,3 +155,21 @@ offers, discount-code, banner, and cart lookup/update/insert errors. Source
 proof is the `b3fb4c84c5607343e170a31f79875f3cab9f9e3` checkpoint and its 102/102
 focused test run. This does not prove live RLS, transaction atomicity, deployed
 admin behavior, or production schema state.
+
+## D-014 Redacted Warp advisory boundary
+
+The full-repository Warp transport was attempted on 2026-09-12 and rejected by
+host safety as `WARP_EXTERNAL_REVIEW_BLOCKED`. A second attempt used two
+facts-only packets with no source files, secrets, credentials, customer data,
+or repository URLs. The packets completed advisory runs using the exact models
+`claude-5-1-fable-medium` and `gpt-6-astra-high`:
+
+- Fable run `01a092b1-c79a-7409-a7bf-b0eeb96325b0`, session `59162`.
+- Astra run `01a092b1-d7fa-7213-8e93-65b97ddc71fe`, session `31383`.
+
+The returned DAG and security notes were reviewed as advice only; no source,
+SQL, deployment, or release decision was delegated to Warp. Because the packet
+directory was nested below the repository ancestor, Warp's touched-file count
+was contaminated by the parent worktree and is not evidence of repository
+inspection. Keep full-source external review blocked and keep local source/test
+evidence separate from runtime and owner gates.

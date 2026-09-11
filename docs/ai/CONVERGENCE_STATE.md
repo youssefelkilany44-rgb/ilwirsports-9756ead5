@@ -7,8 +7,8 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `b3fb4c84c5607343e170a31f79875f3cab9f9e3` (Store
-  hardening checkpoint; docs may advance the branch tip).
+- Feature source SHA: `fb7341f50` (auth-boot and release-gate contract
+  checkpoint; docs may advance the branch tip).
 - Feature branch tip and remote feature tip are intentionally not embedded in
   this file because this file is part of that branch. Verify both at release
   time and require `git rev-parse HEAD` to equal the direct `git ls-remote`
@@ -44,23 +44,26 @@ Snapshot: 2026-09-12
   raw-table denial for public roles.
 - `npx.cmd tsc --noEmit --pretty false -p tsconfig.json`, Prettier, and
   `git diff --check`: passed for this checkpoint.
+- Focused post-checkpoint regression gate: 18 files, 143 passed, 1 skipped.
+- Full unit project: 754 files, 6,642 passed, 172 skipped, 0 failed, and 0
+  unhandled errors (735 files passed, 19 skipped).
+- `npm run typecheck`: blocked by the Windows `bash`/`true` wrapper; the direct
+  `npx.cmd tsc --noEmit --pretty false` compiler gate passed.
 - TestSprite `0.6.0` is installed, but `testsprite auth status` is blocked by
   `EPERM` reading `C:\Users\joo\.testsprite\credentials`; no deployed target
   was tested.
-- Unit project: 754 files, 6,617 passed, 25 failed, 172 skipped, 19 unhandled
-  errors (723 files passed, 12 failed, 19 skipped). The aggregate failures
-  include credential/network-dependent proofs and test-environment/mock failures;
-  the Storybook browser project could not launch Chromium (`Invalid file
-  descriptor to ICU data`) and executed no tests.
+- The Storybook browser project could not launch Chromium (`Invalid file
+  descriptor to ICU data`) and executed no browser tests.
 - The public `RelatedContent` boundary now defaults missing response arrays to
   empty arrays, preventing a malformed/older payload from crashing a public SEO
   page. The disposable published-club journey passes 5/5.
 
 ## Current implementation checkpoint
 
-Commit `b3fb4c84c5607343e170a31f79875f3cab9f9e3` retains the two source-side
+Commit `fb7341f50` retains the two source-side
 boundaries from `189e889164729277e1e079b2e21b115e8f40bb2d` and adds Store
-runtime-error hardening. `admin_list_public_schema_metadata` is an admin-checked,
+runtime-error hardening plus the classified auth/test contract repairs.
+`admin_list_public_schema_metadata` is an admin-checked,
 SECURITY DEFINER, fixed-shape RPC for schema discovery. The public catalogue
 reconciliation migration rebuilds the four catalogue views as explicit
 security-barrier views, keeps a database-side metadata allow-list, removes

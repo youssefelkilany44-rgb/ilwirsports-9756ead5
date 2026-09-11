@@ -8,7 +8,7 @@ The current source baseline remains GitHub `main` at
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
 `git rev-parse HEAD`. The reviewed source baseline is
 `09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
-checkpoint is `b3fb4c84c5607343e170a31f79875f3cab9f9e3`. Read
+checkpoint is `fb7341f50`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -23,10 +23,9 @@ passed 71/71 tests, and the current Store hardening suite passes 102/102 tests.
 The disposable public-catalogue proof passes for anon,
 authenticated, and service_role, and the commerce migration harness passes 35
 cases. Direct TypeScript and Vite/Nitro build passed. The full unit project ran
-6,617 passing tests, 25 failing, 172 skipped,
-across 754 files (723 passed, 12 failed, 19 skipped),
-with 19 unhandled errors; the Storybook browser project could not launch Chromium
-because of an ICU descriptor error. `npm run build` remains blocked before Vite by
+6,642 passing tests, 172 skipped, zero failed, and zero unhandled errors across
+754 files (735 passed, 19 skipped); the Storybook browser project could not
+launch Chromium because of an ICU descriptor error. `npm run build` remains blocked before Vite by
 the Windows-incompatible `bash`/`true` prebuild wrapper. No production SQL or
 Lovable Publish was performed in this wave. Revalidate this
 override after each source/deploy change and expire it on 2026-09-19.
@@ -37,9 +36,8 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `b3fb4c84c5607343e170a31f79875f3cab9f9e3` (Store
-  hardening checkpoint; docs may advance the branch tip beyond this source
-  commit).
+- `FEATURE_SOURCE_SHA`: `fb7341f50` (auth-boot and release-gate contract
+  checkpoint; docs may advance the branch tip beyond this source commit).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
 - `REMOTE_FEATURE_SHA`: verify with `git ls-remote
   <repository-url> refs/heads/codex/wave0-convergence-0912`; it must equal
@@ -59,12 +57,15 @@ the same commit as this pointer.
 - `ADSENSE_READY`: `NOT_PROVEN`.
 - `FCM_DEVICE_PROOF`: `NOT_PROVEN`.
 - Specs 001-011: `486 / 778` checked; `292` unchecked; current convergence proof
-  is not established for the full inventory.
+  is not established for the full inventory. This is bookkeeping carried from
+  the current inventory, not a claim that every unchecked task is stale.
 
 Date: 2026-09-12
 
 ## Current implementation checkpoint - 2026-09-12
 
+- `fb7341f50` closes the auth-boot and release-gate contract slice on top of
+  `b3fb4c84c5607343e170a31f79875f3cab9f9e3`.
 - `b3fb4c84c5607343e170a31f79875f3cab9f9e3` closes the Store hardening slice
   on top of the source-side admin schema-discovery and public-catalogue
   boundary checkpoint `189e889164729277e1e079b2e21b115e8f40bb2d`.
