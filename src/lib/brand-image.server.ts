@@ -7,7 +7,7 @@
  * via dynamic import from the server function handler.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { assertSafeUrl, SsrfBlockedError } from "@/server/ssrf-guard";
+import { assertSafeUrl, SsrfBlockedError } from "@/lib/ssrf-guard.server";
 import { reportServerError } from "@/lib/error-reporter.server";
 import {
   PhotonImage,
