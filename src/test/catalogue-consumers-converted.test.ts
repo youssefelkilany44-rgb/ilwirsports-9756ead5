@@ -134,7 +134,7 @@ const COVERED_ELSEWHERE: Record<
   // import-draft.ts reads/writes products through an injected `admin` param.
   // The covering test proves every production call injects supabaseAdmin and
   // rejects a caller-credential injection with an explicit negative control.
-  "src/server/import-draft.ts": {
+  "src/lib/import-draft.server.ts": {
     coveringTest: "src/test/import-draft-injection-contract.test.ts",
     requiredEvidence: [
       "persistImportDraft(supabaseAdmin",

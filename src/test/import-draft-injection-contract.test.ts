@@ -43,7 +43,7 @@ function walk(dir: string, out: string[] = []): string[] {
 function productionCallSites(): { file: string; line: number; snippet: string }[] {
   const found: { file: string; line: number; snippet: string }[] = [];
   for (const file of walk("src")) {
-    if (file === "src/server/import-draft.ts") continue;
+    if (file === "src/lib/import-draft.server.ts") continue;
     if (file.startsWith("src/test/")) continue;
     const source = readFileSync(file, "utf8");
     let cursor = 0;
@@ -88,7 +88,7 @@ describe("import-draft injection contract", () => {
   it("the helper never constructs or imports a catalogue client of its own", () => {
     // Line-comment strip only — block-comment stripping is unsafe on this file set
     // (see productionCallSites note about string-literal /* sequences).
-    const helper = readFileSync("src/server/import-draft.ts", "utf8")
+    const helper = readFileSync("src/lib/import-draft.server.ts", "utf8")
       .split("\n")
       .map((line) => (line.trim().startsWith("//") ? "" : line))
       .join("\n");

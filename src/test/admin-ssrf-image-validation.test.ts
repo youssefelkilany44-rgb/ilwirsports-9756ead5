@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { assertSafeUrl, SsrfBlockedError } from "@/server/ssrf-guard";
+import { assertSafeUrl, SsrfBlockedError } from "@/lib/ssrf-guard.server";
 
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {

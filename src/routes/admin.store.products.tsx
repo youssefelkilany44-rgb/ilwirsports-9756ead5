@@ -396,13 +396,23 @@ function ProductsPage() {
                         <span
                           onClick={(e) => {
                             e.stopPropagation();
+                            // upsertProduct validates the full product shape, so the
+                            // availability toggle must resend the identity fields.
+                            const base = {
+                              id: p.id,
+                              title: p.title,
+                              slug: p.slug,
+                              description: p.description ?? "",
+                              price_cents: p.price_cents,
+                              currency: p.currency ?? "MYR",
+                            };
                             if (p.is_active) {
                               if (confirm(`Archive ${p.title}?`)) {
-                                save.mutate({ id: p.id, is_active: false, validation_intent: "edit" });
+                                save.mutate({ ...base, is_active: false, validation_intent: "edit" });
                               }
                             } else {
                               if (confirm(`Unarchive ${p.title}?`)) {
-                                save.mutate({ id: p.id, is_active: true, validation_intent: "publish" });
+                                save.mutate({ ...base, is_active: true, validation_intent: "publish" });
                               }
                             }
                           }}

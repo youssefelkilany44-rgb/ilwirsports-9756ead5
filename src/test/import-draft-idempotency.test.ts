@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeImportedProduct } from "@/lib/product-import-normalize";
-import { persistImportDraft } from "@/server/import-draft";
+import { persistImportDraft } from "@/lib/import-draft.server";
 
 const requestId = "7ec654f2-7a86-4c54-bd5c-a9a26803f7a2";
 const facts = () => normalizeImportedProduct({ url: "https://supplier.example/product", title: "Match Jersey",

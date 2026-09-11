@@ -48,7 +48,7 @@ describe("thumbSide", () => {
 });
 
 describe("brand-image pipeline — 1:1 WebP thumbnail", () => {
-  const src = readFileSync("src/server/brand-image.ts", "utf8");
+  const src = readFileSync("src/lib/brand-image.server.ts", "utf8");
 
   it("emits WebP (not JPEG) for the thumbnail", () => {
     expect(src).toContain("get_bytes_webp()");
