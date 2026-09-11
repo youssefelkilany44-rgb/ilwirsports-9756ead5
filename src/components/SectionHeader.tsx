@@ -21,7 +21,13 @@ export function SectionHeader({
         <h2 className="font-display text-xl font-bold text-pearl">{title}</h2>
       </div>
       {action ?? (
-        <button className="flex items-center gap-0.5 text-[11px] font-medium uppercase tracking-[0.2em] text-mist hover:text-pearl">
+        // "See all" repeated down a page is meaningless to a screen reader
+        // rattling through the button list, so name it after its own section.
+        <button
+          type="button"
+          aria-label={`See all ${title}`}
+          className="flex items-center gap-0.5 text-[11px] font-medium uppercase tracking-[0.2em] text-mist hover:text-pearl"
+        >
           See all <ChevronRight className="h-3 w-3" />
         </button>
       )}
