@@ -20,7 +20,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 // SSRF guard lives under src/server/ so its `node:*` imports are stripped
 // from the client bundle. Load lazily inside handlers.
 async function assertSafeUrl(url: string): Promise<void> {
-  const mod = await import("@/server/ssrf-guard");
+  const mod = await import("@/lib/ssrf-guard.server");
   return mod.assertSafeUrl(url);
 }
 // Runtime-only equivalent of `instanceof SsrfBlockedError`. Cannot use
@@ -900,7 +900,7 @@ async function insertImportDraft(
   normalized: NormalizedImport,
   requestId: string,
 ): Promise<{ id: string; slug: string; title: string }> {
-  const { persistImportDraft } = await import("@/server/import-draft");
+  const { persistImportDraft } = await import("@/lib/import-draft.server");
   return persistImportDraft(supabaseAdmin, userId, requestId, normalized);
 }
 

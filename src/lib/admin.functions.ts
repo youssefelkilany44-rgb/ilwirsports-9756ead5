@@ -1386,7 +1386,7 @@ export const validateProductImage = createServerFn({ method: "POST" })
       contentType = "";
 
     try {
-      const { assertSafeUrl } = await import("@/server/ssrf-guard");
+      const { assertSafeUrl } = await import("@/lib/ssrf-guard.server");
       await assertSafeUrl(data.url);
     } catch (e: any) {
       errors.push(`URL blocked by SSRF security guard: ${e?.message ?? "untrusted address"}`);

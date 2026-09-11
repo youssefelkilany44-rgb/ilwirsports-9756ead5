@@ -32,7 +32,7 @@ const BrandInput = z.object({ url: z.string().url() });
  * without importing photon into their module graphs.
  */
 export async function brandImageAssetForStore(url: string) {
-  const mod = await import("@/server/brand-image");
+  const mod = await import("@/lib/brand-image.server");
   return mod.brandImageAssetForStore(url);
 }
 
@@ -41,6 +41,6 @@ export const brandImageForStore = createServerFn({ method: "POST" })
   .inputValidator((d) => BrandInput.parse(d))
   .handler(async ({ data, context }) => {
     await assertStoreStaff((context as { userId: string }).userId);
-    const mod = await import("@/server/brand-image");
+    const mod = await import("@/lib/brand-image.server");
     return mod.brandImageAssetForStore(data.url);
   });
