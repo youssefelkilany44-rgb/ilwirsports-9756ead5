@@ -94,12 +94,19 @@ export async function executeRefundOrder(
     throw new Error("INVALID_ARGUMENT: idempotencyKey is required for refund execution.");
   }
 
-  // 3. Check idempotency ledger (FR-046)
-  const { data: existing } = await (supabaseAdmin as any)
+  // 3. Check idempotency ledger (FR-046). A read failure here means the ledger
+  // is unreachable — refuse rather than call the provider unprotected.
+  const { data: existing, error: ledgerReadErr } = await (supabaseAdmin as any)
     .from("refund_requests")
     .select("*")
     .eq("idempotency_key", input.idempotencyKey)
     .maybeSingle();
+
+  if (ledgerReadErr) {
+    throw new Error(
+      `REFUND_LEDGER_UNAVAILABLE: cannot read the refund ledger (${ledgerReadErr.message}). Refusing to call the provider without exactly-once protection.`,
+    );
+  }
 
   if (existing) {
     return {
@@ -107,6 +114,29 @@ export async function executeRefundOrder(
       providerRef: existing.provider_ref,
       railId: existing.rail_id as RefundRailId,
       amount: existing.amount_cents,
+      alreadyApplied: true,
+    };
+  }
+
+  // 3b. Order-level guard: a different key must not re-refund an order that
+  // already has a settled refund.
+  const { data: settled, error: settledErr } = await (supabaseAdmin as any)
+    .from("refund_requests")
+    .select("*")
+    .eq("order_id", input.orderId)
+    .in("status", ["refunded", "processing"])
+    .limit(1)
+    .maybeSingle();
+
+  if (settledErr) {
+    throw new Error(`REFUND_LEDGER_UNAVAILABLE: ${settledErr.message}`);
+  }
+  if (settled) {
+    return {
+      status: settled.status as any,
+      providerRef: settled.provider_ref,
+      railId: settled.rail_id as RefundRailId,
+      amount: settled.amount_cents,
       alreadyApplied: true,
     };
   }
@@ -138,10 +168,16 @@ export async function executeRefundOrder(
 
   // 6. Resolve rail from payment row
   let railId: RefundRailId;
-  const method = String(paymentRow.payment_method || "").toLowerCase();
-  if (method === "duitnow" || method === "manual_duitnow") {
+  // Live rows carry `provider`; legacy/test rows carry `payment_method`.
+  const method = String(paymentRow.payment_method || paymentRow.provider || "").toLowerCase();
+  if (method === "duitnow" || method === "manual_duitnow" || method === "manual") {
     railId = "manual-duitnow";
-  } else if (paymentRow.hitpay_payment_id || method === "hitpay" || method === "card") {
+  } else if (
+    paymentRow.hitpay_payment_id ||
+    paymentRow.provider_ref ||
+    method === "hitpay" ||
+    method === "card"
+  ) {
     railId = "hitpay-online";
   } else {
     railId = "hitpay-online";
@@ -153,8 +189,10 @@ export async function executeRefundOrder(
   const refundMode =
     railId === "hitpay-online" ? await resolveOrderRefundMode(supabaseAdmin, input.orderId) : null;
 
-  // 7. Insert processing state into refund ledger
-  await (supabaseAdmin as any).from("refund_requests").insert({
+  // 7. Claim the idempotency key BEFORE contacting the provider. The UNIQUE
+  // constraint is the exactly-once guarantee; a failed insert means another
+  // request already owns this refund, so we must not call the provider.
+  const { error: claimErr } = await (supabaseAdmin as any).from("refund_requests").insert({
     order_id: input.orderId,
     idempotency_key: input.idempotencyKey,
     rail_id: railId,
@@ -162,6 +200,12 @@ export async function executeRefundOrder(
     reason: input.reason ?? null,
     status: "processing",
   });
+
+  if (claimErr) {
+    throw new Error(
+      `REFUND_ALREADY_IN_FLIGHT: could not claim refund key "${input.idempotencyKey}" (${claimErr.message}). No provider call was made.`,
+    );
+  }
 
   // 8. Dispatch to rail adapter, bound to the order's own payment environment
   const adapter =

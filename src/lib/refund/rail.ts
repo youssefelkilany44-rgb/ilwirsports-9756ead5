@@ -14,6 +14,10 @@ export interface PaymentRow {
   payment_method?: string | null;
   amount_cents: number;
   currency?: string | null;
+  /** Live schema: `payments.provider` ("hitpay" | "duitnow" | "manual" | ...). */
+  provider?: string | null;
+  /** Live schema: `payments.provider_ref` holds the HitPay payment id. */
+  provider_ref?: string | null;
   hitpay_payment_id?: string | null;
   payment_ref?: string | null;
   status: string;

@@ -7109,6 +7109,56 @@ export type Database = {
           },
         ]
       }
+      refund_requests: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          id: string
+          idempotency_key: string
+          order_id: string
+          provider_ref: string | null
+          rail_id: string
+          reason: string | null
+          response_payload: Json | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          id?: string
+          idempotency_key: string
+          order_id: string
+          provider_ref?: string | null
+          rail_id: string
+          reason?: string | null
+          response_payload?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          id?: string
+          idempotency_key?: string
+          order_id?: string
+          provider_ref?: string | null
+          rail_id?: string
+          reason?: string | null
+          response_payload?: Json | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "refund_requests_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reminder_events: {
         Row: {
           body: string | null

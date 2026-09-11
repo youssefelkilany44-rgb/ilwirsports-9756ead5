@@ -151,20 +151,18 @@ function OrderDetailPage() {
   });
 
   const refundFn = useServerFn(refundOrder);
-  const [refundAttempt, setRefundAttempt] = useState(0);
+  // The idempotency key MUST be stable for the same order. An attempt counter
+  // minted a fresh key on every click, so a double-click sent a SECOND real
+  // refund to the provider. One full refund per order = one key.
   const refundMut = useMutation({
-    mutationFn: (v: { orderId: string; reason?: string }) => {
-      const nextAttempt = refundAttempt + 1;
-      setRefundAttempt(nextAttempt);
-      const idempotencyKey = `refund:${v.orderId}:${nextAttempt}`;
-      return refundFn({
+    mutationFn: (v: { orderId: string; reason?: string }) =>
+      refundFn({
         data: {
           orderId: v.orderId,
-          idempotencyKey,
+          idempotencyKey: `refund:${v.orderId}:full`,
           reason: v.reason,
         },
-      });
-    },
+      }),
     onSuccess: (res: any) => {
       qc.invalidateQueries({ queryKey: ["admin-order-detail", id] });
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
