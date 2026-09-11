@@ -1801,8 +1801,15 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       >
         {priceReady && <MobileTrustRail />}
         {priceReady && !added && goodsSavedCents > 0 && (
-          <p className="mt-1 px-1 text-center text-[11px] font-semibold text-amber-300">
-            {t("store.pdp.memberPriceApplied")} ·{" "}
+          <p
+            className="mt-1 px-1 text-center text-[11px] font-semibold text-amber-300"
+            data-testid="pdp-applied-benefit"
+            data-benefit={appliedBenefit?.source ?? "none"}
+          >
+            {/* Name the benefit the SERVER quote actually applied. Hardcoding
+                "Member price applied" here contradicted the cart, which labels
+                the same quote row "First-purchase discount". */}
+            {t(appliedBenefitLabelKey ?? "store.pdp.memberPriceApplied")} ·{" "}
             <span className="line-through opacity-70">
               {formatPriceCents(publicGoodsCents, product.currency)}
             </span>{" "}
