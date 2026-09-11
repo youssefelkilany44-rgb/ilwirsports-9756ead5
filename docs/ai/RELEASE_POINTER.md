@@ -2,9 +2,11 @@
 
 ## CURRENT OVERRIDE - 2026-09-12
 
-The current source baseline is GitHub `main` at
+The current source baseline remains GitHub `main` at
 `b0228b4ccc8783850d535ca007089af59c9b10d4`, also reported by the Lovable project
-`30f83fcd-12f5-4c50-9ee3-df47d5332543`. Read
+`30f83fcd-12f5-4c50-9ee3-df47d5332543`. The current convergence candidate is
+branch `codex/wave0-convergence-0912` at `a29ff4bb10b429f44dd2e790ee6be22a30d73ffb`
+before this documentation checkpoint. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -12,15 +14,18 @@ The Store is not release-green. Current connector evidence reports five open
 source/runtime divergences: a stale or divergent `orders.paid_at` admin signal,
 public-view schema-cache/access failures, product validation failures, realtime
 channel errors, and a product-status/feed-count contract mismatch. The current
-source no longer selects `paid_at`; this must be revalidated against the deployed
-runtime before the signal is called fixed. No production SQL or Lovable Publish
-was performed in this wave. Revalidate this override after each source/deploy
-change and expire it on 2026-09-19.
+source no longer selects `paid_at`; the W3 status/feed semantics fix is present
+in the candidate, but deployed behavior is not revalidated. The focused W3
+contract passed 3 tests under an isolated Vitest configuration with runtime
+stubs; the repository workspace is unavailable because its Storybook plugin is
+missing. TypeScript and TestSprite remain unverified in this environment. No
+production SQL or Lovable Publish was performed in this wave. Revalidate this
+override after each source/deploy change and expire it on 2026-09-19.
 
 Evidence: `docs/ai/CONVERGENCE_STATE.md` and `docs/ai/RELEASE_EVIDENCE.md` in
 the same commit as this pointer.
 
-Date: 2026-09-10
+Date: 2026-09-12
 
 Read this file first for the release state. Older checkpoint prose in
 `AGENT_RESUME_GUIDE.md` and `HANDOFF.md` is historical and does not override
@@ -50,10 +55,11 @@ and `46c7ec8ed` are not ancestors; their named fixes are represented by the
 integrated `2728d7453` snapshot and its passing regression tests. Do not
 cherry-pick those older tips over the newer candidate.
 
-## SQL gates — RESOLVED 2026-09-10 (see FINAL_CONVERGENCE_LEDGER.md)
+## Historical SQL gate snapshot — 2026-09-10 (not reverified in this wave)
 
-The three gates were re-determined against the **live schema** rather than file
-headers. Do not re-open them from the filenames.
+The three gates below were previously reported against a live schema. This wave
+did not execute SQL or recheck the production schema; do not promote these
+historical states to current proof from filenames alone.
 
 | File | State | Evidence |
 |---|---|---|
@@ -96,7 +102,8 @@ against this candidate tip was not found; older converge markers are historical.
 
 ## Verification boundary
 
-The focused release/QA run passed 16 files and 173 tests. TypeScript no-emit
-passed with exit 0 and `git diff --check` passed. No full suite, production SQL,
-provider request, Lovable Publish, or TestSprite run was performed in this
-main-convergence checkpoint.
+The current candidate's W3 contract passed 3 tests using an isolated test config
+with runtime stubs, and `git diff --check` passed. The normal Vitest workspace
+is blocked by a missing Storybook plugin; TypeScript has no executable/package in
+this environment; no full suite, production SQL, provider request, Lovable
+Publish, or TestSprite run was performed in this checkpoint.

@@ -74,3 +74,23 @@ truthful classification of the 292 unchecked rows, an evidence-linked release
 pointer with a revalidation date, and explicit retention of the five live Store
 and MCP divergences. No source, SQL, deployment, or worker action is included in
 this checkpoint.
+
+## D-009 Astra public catalogue and MCP boundary review
+
+The Astra review on 2026-09-12 confirms the architecture direction but does not
+prove the live database state. The public Store contract must use an explicit,
+shared allow-list for anonymous and ordinary authenticated reads, with an
+intentional live/public row predicate. Private product, supplier, importer, and
+provenance metadata remains behind the authenticated server/admin boundary.
+
+Decision: keep the existing public-view model and remove wildcard projections
+from all list, PDP, SEO, feed, and embed paths where necessary. Do not broaden
+anon/auth grants or switch to an owner-executed view merely to hide a
+schema-cache or permission error. Verify effective grants, ownership, policies,
+schema cache, and deployed behavior separately. MCP schema discovery must be
+code-owned and least-privilege; `information_schema`, `pg_catalog`, arbitrary
+identifiers, and unrestricted SQL are not public contracts.
+
+Required proof remains open: direct anon/auth/admin access, list/PDP/SEO/feed and
+embed behavior, draft/private negative controls, metadata leakage checks, and
+schema-cache/deployment reconciliation.

@@ -82,3 +82,27 @@ observed.
    observed.
 4. Realtime failure is visible and bounded; retries do not create subscription or
    telemetry storms.
+
+## Astra review checkpoint (2026-09-12)
+
+The public Store boundary is a database/API contract, not a frontend projection:
+
+1. Anonymous and ordinary authenticated catalogue reads use the same explicit
+   allow-list of storefront fields. Authentication alone must not expand the
+   public column set or row set.
+2. The public row predicate is intentionally live and public only. Draft,
+   inactive, archived, non-catalog-visible, and private supplier/import rows are
+   excluded at the database boundary.
+3. Admin and importer/provenance fields remain private. A selected-column list in
+   JavaScript, a hidden UI field, or a browser-held service key is not a security
+   boundary.
+4. List, PDP, SEO, feed, and embed paths must name the same approved public
+   projection. No `select("*")` or equivalent wildcard may be used where a
+   restricted column could be returned.
+5. MCP schema discovery must use a code-owned, least-privilege contract. It must
+   not expose `information_schema`, `pg_catalog`, arbitrary identifiers, or
+   unrestricted SQL through a public PostgREST path.
+6. Release proof must exercise anon, ordinary auth, service/admin, list, PDP,
+   SEO, feeds, embeds, and negative controls for draft/private rows and
+   importer/provenance metadata. Source presence is not proof of grants,
+   policies, schema cache, deployment, or browser behavior.
