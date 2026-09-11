@@ -94,3 +94,17 @@ identifiers, and unrestricted SQL are not public contracts.
 Required proof remains open: direct anon/auth/admin access, list/PDP/SEO/feed and
 embed behavior, draft/private negative controls, metadata leakage checks, and
 schema-cache/deployment reconciliation.
+
+## D-010 Warp model and environment revalidation
+
+Revalidated on 2026-09-12 with the authenticated Warp CLI:
+
+- `oz --version`: `Oz v0.2026.09.09.08.26.stable_02`
+- `oz whoami`: Yusuf Hatem, `YUSUF's Team`
+- Fable 5.1 Medium: `claude-5-1-fable-medium`
+- Astra High: `gpt-6-astra-high`
+
+The canonical locked dependency tree was restored with `npm ci` in the isolated
+convergence worktree using a D: drive cache. Real TypeScript now passes and the
+focused Store/MCP suite passes 27/27. No production credentials, SQL, or deploy
+action were used.
