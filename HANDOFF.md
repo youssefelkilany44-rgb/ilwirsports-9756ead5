@@ -1,3 +1,10 @@
+## 2026-09-11 — Monitoring HIGH fixes: memberships, public Flex, secure tokens
+
+- Membership activation now distinguishes the persisted recurring-subscription id from per-charge webhook ids. Signed callbacks still fail closed on known amount/currency mismatches; valid recurring responses that omit amount fields no longer strand paid members.
+- Public Flex standings, playoffs, opponent lists, and profile summaries now use a bounded server projection. Direct anonymous reads of `flex_players`, `profiles`, and rating history remain blocked.
+- `issue_qr_nonce`, `wishlists_set_token`, and `record_player_share` now call `extensions.gen_random_bytes` explicitly. Trigger-only wishlist token generation is no longer directly executable by visitors or signed-in clients.
+- Evidence: focused TypeScript check passed; 52 pre-existing focused tests passed before final regression additions. Final browser and focused-suite evidence follows in the current agent report.
+
 ﻿# FINAL MAIN CONVERGENCE HANDOFF - 2026-09-10
 
 Read `docs/ai/FINAL_CONVERGENCE_LEDGER.md` first, then

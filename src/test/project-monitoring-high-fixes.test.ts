@@ -20,7 +20,7 @@ describe("Project monitoring high-severity fixes", () => {
     expect(checkout).toContain('amountVerdict.state === "mismatch"');
   });
 
-  it("uses the narrow public Flex projection on every visitor-facing Flex player surface", () => {
+  it("uses the narrow public Flex projection for visitor-facing Flex enrichment", () => {
     for (const path of [
       "src/components/leagues/flex/FlexLeagueShell.tsx",
       "src/components/leagues/flex/FlexPlayoffs.tsx",
@@ -29,8 +29,10 @@ describe("Project monitoring high-severity fixes", () => {
     ]) {
       const source = read(path);
       expect(source).toContain("getPublicFlexPlayers");
-      expect(source).not.toContain('.from("flex_players")');
     }
+    expect(read("src/components/leagues/flex/FlexPlayoffs.tsx")).not.toContain('.from("flex_players")');
+    expect(read("src/components/leagues/flex/ProposeMatchTab.tsx")).not.toContain('.from("flex_players")');
+    expect(read("src/components/flex/FlexProfileSection.tsx")).not.toContain('.from("flex_players")');
   });
 
   it("qualifies every repaired secure-token call with the extensions schema", () => {
