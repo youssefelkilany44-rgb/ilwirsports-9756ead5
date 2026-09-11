@@ -9,6 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -37,6 +38,7 @@ import { FlexPlayoffs } from "./FlexPlayoffs";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { deriveProTelemetry, type ProTelemetry } from "@/lib/flex-pro-insights";
+import { getPublicFlexPlayers } from "@/lib/public-flex-players";
 
 type FlexTab = "overview" | "standings" | "feed" | "playoffs" | "matches" | "propose" | "players";
 
@@ -74,6 +76,7 @@ export function FlexLeagueShell({
   uid: string | null;
   myTier: DisplayTier | null;
 }) {
+  const fetchPublicFlexPlayers = useServerFn(getPublicFlexPlayers);
   const [tab, setTab] = useState<FlexTab>("overview");
   const [seasonId, setSeasonId] = useState<string | null>(null);
   const [divisionId, setDivisionId] = useState<string | null>(null);
@@ -740,6 +743,7 @@ function StandingsBody({
   uid: string | null;
   onScoring: () => void;
 }) {
+  const fetchPublicFlexPlayers = useServerFn(getPublicFlexPlayers);
   const prevRanksRef = useRef<Record<string, number>>({});
   const [tick, setTick] = useState(0);
 
@@ -761,24 +765,22 @@ function StandingsBody({
       const ids = (st ?? []).map((r: any) => r.user_id);
       if (!ids.length) return [];
 
-      const [{ data: players }, { data: profs }] = await Promise.all([
-        supabase
-          .from("flex_players")
-          .select("user_id, rating, rating_deviation, club_id, clubs:clubs(id, name)")
-          .eq("season_id", seasonId)
-          .in("user_id", ids),
-        supabase
-          .from("profiles")
-          .select("id, display_name, avatar_url, display_tier")
-          .in("id", ids),
-      ]);
+      const players = await fetchPublicFlexPlayers({ data: {
+        seasonId,
+        userIds: ids,
+      } });
       const pmap: Record<string, any> = {};
       (players ?? []).forEach((p: any) => {
         pmap[p.user_id] = p;
       });
       const profMap: Record<string, any> = {};
-      (profs ?? []).forEach((p: any) => {
-        profMap[p.id] = p;
+      (players ?? []).forEach((p: any) => {
+        profMap[p.user_id] = {
+          id: p.user_id,
+          display_name: p.display_name,
+          avatar_url: p.avatar_url,
+          display_tier: p.display_tier,
+        };
       });
 
       const sorted = [...(st ?? [])].sort((a: any, b: any) => {
@@ -797,7 +799,9 @@ function StandingsBody({
           prevRank,
           rating: pmap[r.user_id]?.rating ?? 1500,
           rd: pmap[r.user_id]?.rating_deviation ?? 350,
-          club: (pmap[r.user_id]?.clubs as { id: string; name: string } | null) ?? null,
+          club: pmap[r.user_id]?.club_id
+            ? { id: pmap[r.user_id].club_id, name: pmap[r.user_id].club_name }
+            : null,
           profile: profMap[r.user_id],
         } as FlexStandingRow;
       });

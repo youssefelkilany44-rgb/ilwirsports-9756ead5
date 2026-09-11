@@ -12982,6 +12982,34 @@ export type Database = {
         Returns: Database["public"]["Enums"]["participant_status"]
       }
       league_squad_lock_window: { Args: never; Returns: string }
+      list_public_flex_players: {
+        Args: { _season_id?: string; _user_id?: string; _user_ids?: string[] }
+        Returns: {
+          avatar_url: string
+          club_id: string
+          club_listing_kind: string
+          club_logo_url: string
+          club_name: string
+          display_name: string
+          display_tier: string
+          division_id: string
+          id: string
+          joined_at: string
+          rating: number
+          rating_deviation: number
+          season_id: string
+          status: string
+          user_id: string
+        }[]
+      }
+      list_public_flex_rating_history: {
+        Args: { _limit?: number; _user_id: string }
+        Returns: {
+          computed_at: string
+          rating_after: number
+          season_id: string
+        }[]
+      }
       list_public_league_teams: {
         Args: { _season_id?: string; _team_ids?: string[] }
         Returns: {

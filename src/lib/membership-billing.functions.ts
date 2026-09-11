@@ -433,12 +433,13 @@ function parseMembershipProviderAmount(raw: unknown): number | null {
  * subscription is active AND bound to this intent's reference. This adds the
  * missing money comparison: when the provider response carries a readable
  * amount/currency and the intent carries an expected amount, they must agree;
- * missing or malformed evidence also refuses instead of activating the tier.
+ * a positive mismatch refuses activation. Some valid recurring-billing
+ * responses omit amount/currency, so absence is retained in the audit payload
+ * but does not override an active, intent-bound provider subscription.
  *
- * Any ABSENT verdict (provider omits a field, or the intent lacks a non-zero
- * expected amount) is treated as unverifiable by the caller. The webhook
- * branch still owns amount reconciliation for renewals, but neither path may
- * activate a tier without persisted intent and provider money evidence.
+ * A MISMATCH is payment evidence that contradicts the intent and must fail
+ * closed. ABSENT means the provider supplied no comparable field; the caller
+ * may proceed only after its independent provider-status/reference checks.
  *
  * Pure: same (billing, intent) → same verdict, no I/O.
  */
@@ -505,7 +506,11 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
       .maybeSingle();
     if (error || !intent) throw new Error("Membership checkout not found");
 
-    const recurringId = data.reference ?? intent.recurring_billing_id ?? intent.provider_ref;
+    // The browser's return query is not provider authority and may contain the
+    // merchant reference (`mem_<intent>`) rather than the subscription id.
+    // Checkout persisted the recurring-billing id before redirecting, so use
+    // only that server-held identifier for the provider verification request.
+    const recurringId = intent.recurring_billing_id ?? intent.provider_ref;
     if (!recurringId) throw new Error("Membership checkout is still syncing");
     const billing = await fetchHitPayRecurringBilling(recurringId);
     const billingStatus = String(billing?.status ?? "").toLowerCase();
@@ -525,7 +530,7 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
       amount_cents: intent.amount_cents,
       currency: intent.currency,
     });
-    if (amountVerdict.state !== "match") {
+    if (amountVerdict.state === "mismatch") {
       throw new Error(`Membership checkout amount mismatch: ${amountVerdict.detail}`);
     }
 
@@ -550,7 +555,10 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
         total_charge: billing?.total_charge ?? null,
         payment_provider_charge_method: billing?.payment_provider_charge_method ?? null,
         amount_check: amountVerdict.state,
-        amount_check_detail: `match ${amountVerdict.currency} ${(amountVerdict.amountCents / 100).toFixed(2)}`,
+        amount_check_detail:
+          amountVerdict.state === "match"
+            ? `match ${amountVerdict.currency} ${(amountVerdict.amountCents / 100).toFixed(2)}`
+            : amountVerdict.detail,
       },
     });
     if (rErr || !rpcResult || (rpcResult as any).ok !== true) {

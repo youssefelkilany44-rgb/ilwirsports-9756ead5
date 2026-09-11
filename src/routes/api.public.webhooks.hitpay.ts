@@ -469,7 +469,11 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                     total_cents: Number(intent.amount_cents),
                     currency: String(intent.currency ?? ""),
                   });
-                  if (amountVerdict.state !== "match") {
+                  // A positive mismatch is never safe. Some valid recurring
+                  // webhook shapes omit amount/currency, though, so absence is
+                  // not proof of underpayment when the signed callback is bound
+                  // to the exact intent and (when supplied) subscription id.
+                  if (amountVerdict.state === "mismatch") {
                     return acknowledgeReconciliation({
                       event_type: eventType,
                       order_id: orderId ?? recurringBillingId,
@@ -491,7 +495,14 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                       error: "membership_intention_mismatch: reference does not match intent",
                     }, "Membership reference held for reconciliation", dedupeKey, eventType);
                   }
-                  if (isMembershipInitial && (!intent.provider_ref || !providerRef || intent.provider_ref !== providerRef)) {
+                  const persistedRecurringId = String(
+                    intent.recurring_billing_id ?? intent.provider_ref ?? "",
+                  ).trim();
+                  if (
+                    isMembershipInitial &&
+                    recurringBillingId &&
+                    (!persistedRecurringId || persistedRecurringId !== recurringBillingId)
+                  ) {
                     return acknowledgeReconciliation({
                       event_type: eventType,
                       order_id: orderId,
@@ -499,7 +510,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                       signature_valid: true,
                       http_status: 200,
                       payload,
-                      error: "membership_provider_reference_unverified: held for reconciliation",
+                      error: "membership_recurring_reference_unverified: held for reconciliation",
                     }, "Membership provider reference held for reconciliation", dedupeKey, eventType);
                   }
                 }
@@ -519,7 +530,8 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   _cycle: intent.cycle,
                   _status: status as any,
                   _provider: "hitpay",
-                  _provider_ref: recurringBillingId ?? providerRef ?? eventId,
+                  _provider_ref:
+                    recurringBillingId ?? intent.recurring_billing_id ?? intent.provider_ref ?? providerRef ?? eventId,
                   _payload: payload as any,
                 });
                 if (rpcError || !rpcResult || (rpcResult as any).ok !== true) {
@@ -551,7 +563,9 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                           : status === "past_due"
                             ? "failed"
                             : "cancelled",
-                      provider_ref: providerRef ?? intent.provider_ref,
+                      // provider_ref was created as the recurring-subscription
+                      // id. Do not replace it with a per-charge payment id.
+                      provider_ref: intent.provider_ref,
                       recurring_billing_id: recurringBillingId ?? intent.recurring_billing_id,
                     })
                     .eq("id", intent.id)
