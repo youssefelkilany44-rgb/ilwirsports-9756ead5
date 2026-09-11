@@ -48,7 +48,35 @@ export type SingleImportPreview = {
     detail: string;
   }>;
   recovery: string[];
+  variants: Array<{
+    size: string | null;
+    color: string | null;
+    sku: string | null;
+    price_cents: number | null;
+    stock: number | null;
+    raw_options?: Record<string, string>;
+  }>;
+  confidence: number;
+  extractor: string | null;
 };
+
+/** Plain-language recovery buttons. Admins never read machine jargon. */
+const RECOVERY_LABELS: Record<string, string> = {
+  retry_browser_import: "Retry with browser import",
+  upload_images: "Upload product images",
+  import_dataset_advanced: "Import dataset (Advanced)",
+  enter_manually: "Enter manually",
+};
+
+/** What the admin sees while a marketplace import runs. */
+const IMPORT_STAGES = [
+  "Opening the listing…",
+  "Reading product details…",
+  "Reading variations…",
+  "Preparing media…",
+  "Creating a private draft…",
+];
+
 
 export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
   const apifyFn = useServerFn(importProductsFromApify);
@@ -69,6 +97,8 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
 
   const [singleUrl, setSingleUrl] = useState("");
   const [singleLoading, setSingleLoading] = useState(false);
+  const [stageIndex, setStageIndex] = useState(0);
+
   const [singleSaving, setSingleSaving] = useState(false);
   const [singlePreview, setSinglePreview] = useState<SingleImportPreview | null>(null);
 
@@ -190,12 +220,21 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
     toast.success(`Created ${ok} draft${ok === 1 ? "" : "s"}`);
   }
 
-  async function fetchSingle() {
+  async function fetchSingle(preferredExtractor?: string) {
     if (!singleUrl) return;
     setSingleLoading(true);
     setSinglePreview(null);
+    setStageIndex(0);
+    // Progress the admin can read: what we are doing, not which library does it.
+    const stageTimer = setInterval(
+      () => setStageIndex((i) => Math.min(i + 1, IMPORT_STAGES.length - 1)),
+      3500,
+    );
     try {
-      const r: any = await importUrlFn({ data: { url: singleUrl } });
+      const r: any = await importUrlFn({
+        data: { url: singleUrl, ...(preferredExtractor ? { preferredExtractor } : {}) },
+      });
+
       // Auto-polish for ILWIR voice
       let copy: any = {
         title: r.title,
@@ -237,6 +276,10 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
         provider: r.provider || "generic",
         attempts: Array.isArray(r.attempts) ? r.attempts : [],
         recovery: Array.isArray(r.recovery) ? r.recovery : [],
+        variants: Array.isArray(r.canonical?.variants) ? r.canonical.variants : [],
+        confidence: Number(r.canonical?.confidence ?? 0),
+        extractor: r.canonical?.extractor ?? null,
+
       });
       if (!r.title && !r.description && !r.images?.length) {
         toast.warning("Source checked — choose a recovery path in the import report");
@@ -246,8 +289,10 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
     } catch (e: any) {
       toast.error(e?.message || "Import failed");
     } finally {
+      clearInterval(stageTimer);
       setSingleLoading(false);
     }
+
   }
 
   async function saveSingleDraft() {
@@ -276,6 +321,11 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
             product_type: singlePreview.product_type || null,
             gtin: singlePreview.gtin || null,
             mpn: singlePreview.mpn || null,
+            // Source variation facts kept verbatim for review. Stock is a claim.
+            source_variants: singlePreview.variants,
+            import_extractor: singlePreview.extractor,
+            import_confidence: singlePreview.confidence,
+
           },
         },
       });
@@ -461,11 +511,12 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
           />
           <button
             type="button"
-            onClick={fetchSingle}
+            onClick={() => void fetchSingle()}
             disabled={singleLoading || singleSaving || !singleUrl}
             className="min-h-11 shrink-0 rounded-full bg-emerald-500/20 px-4 py-2 text-xs text-foreground ring-1 ring-emerald-400/40 hover:bg-emerald-500/30 disabled:opacity-50"
           >
-            {singleLoading ? "Building preview…" : "Fetch preview"}
+            {singleLoading ? IMPORT_STAGES[stageIndex] : "Fetch preview"}
+
           </button>
         </div>
         <p className="mt-2 text-[10px] text-muted-foreground">
@@ -497,10 +548,67 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
               </p>
             )}
 
-            {singlePreview.attempts.length > 0 && (
+            {singlePreview.variants.length > 0 && (
               <div className="mt-3 rounded-xl border border-emerald-500/15 bg-black/25 p-3">
                 <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                  Import report
+                  Variations read from the source ({singlePreview.variants.length})
+                </p>
+                <ul className="mt-2 grid gap-1 text-[10px] text-foreground/75">
+                  {singlePreview.variants.slice(0, 12).map((v, index) => (
+                    <li key={`${v.sku ?? index}`} className="truncate">
+                      {[v.size, v.color, v.sku].filter(Boolean).join(" · ") || "Unnamed variation"}
+                      {Object.entries(v.raw_options ?? {}).length > 0 && (
+                        <span className="text-muted-foreground">
+                          {" "}
+                          ·{" "}
+                          {Object.entries(v.raw_options ?? {})
+                            .map(([k, val]) => `${k}: ${val}`)
+                            .join(", ")}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-[10px] text-amber-200/80">
+                  Stock is not imported — confirm real stock for each variation before publishing.
+                </p>
+              </div>
+            )}
+
+            {singlePreview.recovery.length > 0 && (
+              <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/5 p-3">
+                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-amber-200">
+                  We couldn't fully read this listing
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {singlePreview.recovery.map((action) => (
+                    <button
+                      key={action}
+                      type="button"
+                      onClick={() => {
+                        if (action === "retry_browser_import") void fetchSingle("apify_actor");
+                        else if (action === "upload_images" || action === "enter_manually")
+                          toast.info("Fill in the fields below and attach your own photos.");
+                        else if (action === "import_dataset_advanced")
+                          toast.info("Use the dataset importer panel above (advanced).");
+                      }}
+                      className="min-h-11 rounded-full bg-amber-400/15 px-4 py-2 text-[11px] font-semibold text-amber-100 ring-1 ring-amber-300/40 hover:bg-amber-400/25"
+                    >
+                      {RECOVERY_LABELS[action] ?? action}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {singlePreview.attempts.length > 0 && (
+              <details className="mt-3 rounded-xl border border-emerald-500/15 bg-black/25 p-3">
+                <summary className="cursor-pointer text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                  Advanced diagnostics
+                </summary>
+                <p className="mt-2 text-[10px] text-muted-foreground">
+                  Source: {singlePreview.provider} · reader: {singlePreview.extractor ?? "none"} ·
+                  confidence: {Math.round(singlePreview.confidence * 100)}%
                 </p>
                 <div className="mt-2 grid gap-2">
                   {singlePreview.attempts.map((attempt, index) => (
@@ -527,24 +635,9 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                     </div>
                   ))}
                 </div>
-              </div>
+              </details>
             )}
 
-            {singlePreview.recovery.length > 0 && (
-              <div className="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/5 p-3">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-amber-200">
-                  Finish the draft
-                </p>
-                <ol className="mt-2 grid gap-1.5 text-[10px] leading-relaxed text-amber-50/75">
-                  {singlePreview.recovery.map((step, index) => (
-                    <li key={step} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-2">
-                      <span className="font-semibold text-amber-300">{index + 1}</span>
-                      <span>{step}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
 
             <div className="mt-3 grid min-w-0 gap-3">
               <label className="min-w-0 text-[10px] uppercase tracking-widest text-muted-foreground">

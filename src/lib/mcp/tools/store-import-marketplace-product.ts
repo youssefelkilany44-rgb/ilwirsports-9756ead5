@@ -1,0 +1,163 @@
+/**
+ * store_import_marketplace_product — source-aware marketplace ingestion.
+ *
+ * Creates a private DRAFT and nothing else. There is no publish path in this
+ * tool, no retail price, and no invented fact: a field the source did not prove
+ * is reported under `missing_fields`, never filled in.
+ *
+ * Idempotency: `request_id` is the draft's product id, so the same request
+ * repeated returns the same draft instead of a duplicate product.
+ */
+import { defineTool } from "@lovable.dev/mcp-js";
+import { z } from "zod";
+import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
+import { importStatusFor, recoveryLabels } from "./_import-status";
+
+export default defineTool({
+  name: "store_import_marketplace_product",
+  title: "Import a marketplace product URL as a private draft",
+  description:
+    "Admin-only. Reads a product listing (Shopee, AliExpress, Amazon or a generic public page) through the matching extractor and creates an INACTIVE ILWIR draft. Never publishes, never invents price, stock, identifiers or rights.",
+  inputSchema: {
+    url: z.string().url(),
+    preferred_extractor: z
+      .enum(["direct_html", "public_reader", "apify_actor"])
+      .optional()
+      .nullable(),
+    request_id: z.string().uuid(),
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  handler: async ({ url, preferred_extractor, request_id }, ctx) => {
+    const guard = await requireAdmin(ctx);
+    if (!guard.ok) return guardError(guard);
+    const supabaseAdmin = supabaseServiceRole();
+
+    // Same request id twice = same draft. Never a second product.
+    const existing = await importStatusFor(supabaseAdmin, request_id);
+    if (existing.found) return jsonResult({ ...existing, idempotent_replay: true });
+
+    const { extractProductImportPreview } = await import("@/lib/product-import.functions");
+    const { normalizeImportedProduct } = await import("@/lib/product-import-normalize");
+    const { persistImportDraft } = await import("@/lib/import-draft.server");
+
+    let preview: Awaited<ReturnType<typeof extractProductImportPreview>>;
+    try {
+      preview = await extractProductImportPreview(url, {
+        preferredExtractor: preferred_extractor ?? null,
+      });
+    } catch (e: any) {
+      return errorResult(
+        `The listing could not be read safely: ${String(e?.message ?? e).slice(0, 200)}`,
+        "source_unavailable",
+      );
+    }
+
+    const c = preview.canonical;
+    const missing = missingFields(c);
+
+    if (!preview.title && !preview.description && c.images.length === 0) {
+      // Fail closed: no partial product, no guessed fields.
+      return jsonResult({
+        detected_source: c.source_provider,
+        extraction_status: "failed",
+        draft_id: null,
+        extracted: {},
+        missing_fields: missing,
+        warnings: [preview.message ?? "No product facts could be read."],
+        confidence: 0,
+        attempts: preview.attempts,
+        recovery_actions: recoveryLabels(preview.recovery),
+      });
+    }
+
+    const normalized = normalizeImportedProduct({
+      url,
+      title: preview.title,
+      description: preview.description,
+      images: preview.images,
+      price_cents: preview.price_cents,
+      currency: preview.currency,
+      brand: preview.brand,
+      product_type: preview.product_type,
+      gtin: preview.gtin,
+      mpn: preview.mpn,
+      variants: c.variants.map((v) => ({
+        size: v.size,
+        color: v.color,
+        sku: v.sku,
+        price_cents: v.price_cents,
+        stock: v.stock,
+        gtin: v.gtin,
+        mpn: v.mpn,
+        raw_options: v.raw_options,
+        source_variant_id: v.source_variant_id,
+      })),
+      source_product_id: c.source_product_id,
+      stock_signal: c.stock_signal,
+      shipping_facts: c.shipping_facts,
+      confidence: c.confidence,
+      extractor: c.extractor,
+      warnings: c.warnings,
+    });
+
+    let draft: { id: string; slug: string; title: string };
+    try {
+      draft = await persistImportDraft(supabaseAdmin as any, guard.userId, request_id, normalized);
+    } catch (e: any) {
+      return errorResult(String(e?.message ?? "Draft could not be saved."), "draft_write_failed");
+    }
+
+    return jsonResult({
+      detected_source: c.source_provider,
+      extraction_status: preview.degraded ? "partial" : "success",
+      draft_id: draft.id,
+      draft_slug: draft.slug,
+      published: false,
+      extracted: {
+        title: normalized.title,
+        description: normalized.description,
+        supplier_price_cents: normalized.supplierPriceCents,
+        currency: normalized.currency,
+        images: normalized.images,
+        variants: normalized.variants,
+        source_product_id: normalized.sourceProductId,
+        stock_signal_claim: normalized.stockSignal,
+        shipping_facts_claim: normalized.shippingFacts,
+      },
+      missing_fields: missing,
+      warnings: [...c.warnings, ...normalized.publishBlockers],
+      confidence: c.confidence,
+      attempts: preview.attempts,
+      recovery_actions: recoveryLabels(preview.recovery),
+    });
+  },
+});
+
+export function missingFields(c: {
+  title: string | null;
+  description: string | null;
+  images: string[];
+  supplier_price_cents: number | null;
+  currency: string | null;
+  variants: unknown[];
+  gtin: string | null;
+  mpn: string | null;
+  stock_signal: string | null;
+}): string[] {
+  const missing: string[] = [];
+  if (!c.title) missing.push("title");
+  if (!c.description) missing.push("description");
+  if (c.images.length === 0) missing.push("images");
+  if (c.supplier_price_cents == null) missing.push("supplier_price");
+  if (!c.currency) missing.push("currency");
+  if (c.variants.length === 0) missing.push("variants");
+  if (!c.gtin) missing.push("gtin");
+  if (!c.mpn) missing.push("mpn");
+  if (!c.stock_signal) missing.push("stock");
+  return missing;
+}

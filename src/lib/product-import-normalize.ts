@@ -44,6 +44,22 @@ export function detectImportProvider(urlStr: string): ImportProvider {
   }
 }
 
+/** A source variation mapped onto the ILWIR product_variants model. */
+export type NormalizedVariant = {
+  size: string | null;
+  color: string | null;
+  sku: string | null;
+  /** Supplier cost for this variation, in cents. Never the ILWIR retail price. */
+  supplierPriceCents: number | null;
+  /** Source-claimed stock. Kept as a CLAIM only — never trusted for publish. */
+  stockClaim: number | null;
+  gtin: string | null;
+  mpn: string | null;
+  /** Option dimensions ILWIR does not model, preserved instead of discarded. */
+  rawOptions: Record<string, string>;
+  sourceVariantId: string | null;
+};
+
 /** The raw scrape result, as produced by `extractProductImportPreview`. */
 export type RawImportPayload = {
   url: string;
@@ -56,7 +72,26 @@ export type RawImportPayload = {
   product_type: string | null;
   gtin: string | null;
   mpn: string | null;
+  /** Canonical extraction extras. Optional so older callers keep working. */
+  variants?: Array<{
+    size: string | null;
+    color: string | null;
+    sku: string | null;
+    price_cents: number | null;
+    stock: number | null;
+    gtin: string | null;
+    mpn: string | null;
+    raw_options?: Record<string, string>;
+    source_variant_id?: string | null;
+  }>;
+  source_product_id?: string | null;
+  stock_signal?: "in_stock" | "out_of_stock" | null;
+  shipping_facts?: Record<string, string | number> | null;
+  confidence?: number | null;
+  extractor?: string | null;
+  warnings?: string[];
 };
+
 
 export type NormalizedImport = {
   /** Listing title with supplier brand claims removed. Never empty. */
@@ -78,7 +113,16 @@ export type NormalizedImport = {
   mpn: string | null;
   identifiersNeedReview: boolean;
   productType: string | null;
+  /** Source variations, preserved instead of flattened into one product. */
+  variants: NormalizedVariant[];
+  sourceProductId: string | null;
+  stockSignal: "in_stock" | "out_of_stock" | null;
+  shippingFacts: Record<string, string | number> | null;
+  extractionConfidence: number | null;
+  extractor: string | null;
+  extractionWarnings: string[];
   sourceUrl: string;
+
   provider: ImportProvider;
   fetchedAt: string;
   /** Per-field review flags, so the UI knows exactly what to highlight. */
@@ -206,7 +250,35 @@ export function normalizeImportedProduct(
     );
   }
 
+  // Variations are mapped, never flattened; anything ILWIR does not model is
+  // kept as raw option facts so review can see what the source actually said.
+  const variants: NormalizedVariant[] = (Array.isArray(raw.variants) ? raw.variants : [])
+    .slice(0, 60)
+    .map((v) => ({
+      size: v.size ?? null,
+      color: v.color ?? null,
+      sku: typeof v.sku === "string" && v.sku.trim() ? v.sku.trim().slice(0, 80) : null,
+      supplierPriceCents:
+        typeof v.price_cents === "number" && Number.isFinite(v.price_cents) && v.price_cents > 0
+          ? Math.round(v.price_cents)
+          : null,
+      stockClaim:
+        typeof v.stock === "number" && Number.isFinite(v.stock) && v.stock >= 0
+          ? Math.round(v.stock)
+          : null,
+      gtin: typeof v.gtin === "string" && /^\d{8,14}$/.test(v.gtin.trim()) ? v.gtin.trim() : null,
+      mpn: typeof v.mpn === "string" && v.mpn.trim() ? v.mpn.trim().slice(0, 120) : null,
+      rawOptions: v.raw_options && typeof v.raw_options === "object" ? v.raw_options : {},
+      sourceVariantId: v.source_variant_id ?? null,
+    }));
+  if (variants.length > 0) {
+    publishBlockers.push(
+      `Confirm real stock for ${variants.length} imported variation(s) — source stock is a claim, not truth.`,
+    );
+  }
+
   return {
+
     title: titleNoBrand || toDisplayTitle(null, provider, now),
     titleNeedsReview,
     description,
@@ -223,7 +295,15 @@ export function normalizeImportedProduct(
       typeof raw.product_type === "string" && raw.product_type.trim()
         ? raw.product_type.trim().slice(0, 120)
         : null,
+    variants,
+    sourceProductId: raw.source_product_id ?? null,
+    stockSignal: raw.stock_signal ?? null,
+    shippingFacts: raw.shipping_facts ?? null,
+    extractionConfidence: typeof raw.confidence === "number" ? raw.confidence : null,
+    extractor: raw.extractor ?? null,
+    extractionWarnings: Array.isArray(raw.warnings) ? raw.warnings.slice(0, 10) : [],
     sourceUrl: raw.url,
+
     provider,
     fetchedAt,
     fieldReview: {
@@ -291,6 +371,15 @@ export function buildImportDraftRow(normalized: NormalizedImport, suffix: string
         needs_review: true,
         field_review: normalized.fieldReview,
         publish_blockers: normalized.publishBlockers,
+        source_product_id: normalized.sourceProductId,
+        stock_signal_claim: normalized.stockSignal,
+        shipping_facts_claim: normalized.shippingFacts,
+        extractor: normalized.extractor,
+        extraction_confidence: normalized.extractionConfidence,
+        extraction_warnings: normalized.extractionWarnings,
+        // Raw variation facts, including option dimensions ILWIR does not model.
+        variant_claims: normalized.variants,
+
       },
     },
   };
