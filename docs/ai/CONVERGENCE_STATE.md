@@ -1,14 +1,15 @@
 # ILWIR SPORTS - Convergence State
 
-Status: WAVE 0 IN PROGRESS - LOCAL CHECKPOINT REVALIDATED
+Status: WAVE 0 IN PROGRESS - LOCAL IMPLEMENTATION CHECKPOINT REVALIDATED
 Snapshot: 2026-09-12
 
 ## Current local checkpoint
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `09bea37cd99b20355060a9bfddc8950b6bb4fac` (the
-  `RelatedContent` hardening commit; this is not the branch tip).
+- Feature source SHA: `189e889164729277e1e079b2e21b115e8f40bb2d` (admin
+  schema/public catalogue implementation checkpoint; docs may advance the
+  branch tip).
 - Feature branch tip and remote feature tip are intentionally not embedded in
   this file because this file is part of that branch. Verify both at release
   time and require `git rev-parse HEAD` to equal the direct `git ls-remote`
@@ -32,6 +33,18 @@ Snapshot: 2026-09-12
   unavailable `bash` and `true`. This is a release-script portability defect,
   distinct from the direct application build.
 - Focused Store/MCP plus public-club journey: 5 files, 32 tests passed.
+- Current bounded Store/MCP/public-catalogue suite: 10 files, 71 tests passed.
+- `node scripts/verify-commerce-migrations.mjs --release-precheck`: 35 SQL
+  behavior cases passed against the documented partial fixture; production
+  schema and multi-session concurrency remain unverified.
+- `npm run verify:public-catalogue`: passed for anon, authenticated, and
+  service_role row visibility, explicit metadata, child scope, grants, and
+  raw-table denial for public roles.
+- `npx.cmd tsc --noEmit --pretty false -p tsconfig.json`, Prettier, and
+  `git diff --check`: passed for this checkpoint.
+- TestSprite `0.6.0` is installed, but `testsprite auth status` is blocked by
+  `EPERM` reading `C:\Users\joo\.testsprite\credentials`; no deployed target
+  was tested.
 - Unit project: 748 files, 6,588 passed, 25 failed, 172 skipped, 19 unhandled
   errors. The aggregate failures include credential/network-dependent proofs and
   test-environment/mock failures; the Storybook browser project could not launch
@@ -39,6 +52,22 @@ Snapshot: 2026-09-12
 - The public `RelatedContent` boundary now defaults missing response arrays to
   empty arrays, preventing a malformed/older payload from crashing a public SEO
   page. The disposable published-club journey passes 5/5.
+
+## Current implementation checkpoint
+
+Commit `189e889164729277e1e079b2e21b115e8f40bb2d` adds two source-side
+boundaries. `admin_list_public_schema_metadata` is an admin-checked,
+SECURITY DEFINER, fixed-shape RPC for schema discovery. The public catalogue
+reconciliation migration rebuilds the four catalogue views as explicit
+security-barrier views, keeps a database-side metadata allow-list, removes
+anon/authenticated raw-table privileges, and grants trusted service-role view
+access explicitly. Public list/PDP/SEO/feed/sitemap/bundle/offer consumers no
+longer need raw product wildcard reads.
+
+Both migrations are owner gates and are `NOT_APPLIED` in production. The local
+PGlite replay is evidence that the SQL is internally executable against the
+documented partial fixture; it is not live-schema evidence. Generated Supabase
+types should be regenerated after the view columns are applied.
 
 ## Canonical source
 

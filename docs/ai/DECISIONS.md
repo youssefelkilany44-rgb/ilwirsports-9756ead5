@@ -119,3 +119,23 @@ as `WARP_EXTERNAL_REVIEW_BLOCKED`; no Fable result is attributed to that run.
 
 Decision: do not retry through a workaround or indirect transport. Continue with
 local evidence, the native read-only agents where available, and root review.
+
+## D-012 Current Store/MCP boundary checkpoint
+
+The source checkpoint commit `189e889164729277e1e079b2e21b115e8f40bb2d`
+implements two bounded contracts. Admin schema discovery is an admin-checked,
+fixed-shape SECURITY DEFINER RPC over the public schema; it does not use
+PostgREST's unsupported `information_schema` schema endpoint, arbitrary SQL, or
+the service-role browser key. The public catalogue is an owner-evaluated,
+security-barrier view boundary with explicit product, image, variant, package,
+and metadata allow-lists. Anonymous and ordinary authenticated callers receive
+only intentionally live/public rows; the trusted service role retains explicit
+view and private raw-table access.
+
+Local Vitest (71/71), TypeScript, the 35-case commerce migration harness, and a
+disposable PGlite role/grant/row proof pass. The migrations
+`20260912090000_admin_public_schema_metadata.sql` and
+`20260912100000_public_catalogue_boundary_reconcile.sql` remain `NOT_APPLIED`
+owner gates. Decision: do not claim live schema, PostgREST embed, deployed SEO,
+feed, or admin-tab proof until the owner applies them and records direct anon,
+authenticated, service-role, list, PDP, SEO, feed, and embed results.

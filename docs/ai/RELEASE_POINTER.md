@@ -6,8 +6,9 @@ The current source baseline remains GitHub `main` at
 `b0228b4ccc8783850d535ca007089af59c9b10d4`, also reported by the Lovable project
 `30f83fcd-12f5-4c50-9ee3-df47d5332543`. The current convergence candidate is the
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
-`git rev-parse HEAD`. The reviewed and remote-verified feature source SHA is
-`09bea37cd99b20355060a9bfddc8950b6bb4fac`. Read
+`git rev-parse HEAD`. The reviewed source baseline is
+`09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
+checkpoint is `189e889164729277e1e079b2e21b115e8f40bb2d`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -17,8 +18,11 @@ public-view schema-cache/access failures, product validation failures, realtime
 channel errors, and a product-status/feed-count contract mismatch. The current
 source no longer selects `paid_at`; the W3 status/feed semantics fix is present
 in the candidate, but deployed behavior is not revalidated. The fresh focused
-Store/MCP/public-club gate passed 32 tests. Direct TypeScript and Vite/Nitro build
-passed. The full unit project ran 6,588 passing tests, 25 failing, 172 skipped,
+Store/MCP/public-club gate passed 32 tests. The current bounded boundary suite
+passes 71/71 tests, the disposable public-catalogue proof passes for anon,
+authenticated, and service_role, and the commerce migration harness passes 35
+cases. Direct TypeScript and Vite/Nitro build passed. The full unit project ran
+6,588 passing tests, 25 failing, 172 skipped,
 with 19 unhandled errors; the Storybook browser project could not launch Chromium
 because of an ICU descriptor error. `npm run build` remains blocked before Vite by
 the Windows-incompatible `bash`/`true` prebuild wrapper. No production SQL or
@@ -31,8 +35,9 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `09bea37cd99b20355060a9bfddc8950b6bb4fac` (source
-  hardening commit, not the self-referential branch tip).
+- `FEATURE_SOURCE_SHA`: `189e889164729277e1e079b2e21b115e8f40bb2d` (admin
+  schema/public catalogue implementation checkpoint; docs may advance the
+  branch tip beyond this source commit).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
 - `REMOTE_FEATURE_SHA`: verify with `git ls-remote
   <repository-url> refs/heads/codex/wave0-convergence-0912`; it must equal
@@ -40,8 +45,14 @@ the same commit as this pointer.
 - `LOVABLE_EXPECTED_SHA`: `UNVERIFIED` - no Lovable Publish was performed.
 - `DEPLOYED_SHA`: `adf15f8289b68dc13a17b3dc0a9ae01e56f43cc4` historical only; not
   proven to be this candidate.
-- SQL gates: historical snapshots only; no production SQL was executed or
-  revalidated in this checkpoint.
+- SQL gates: the two new migrations below are `NOT_APPLIED` in production;
+  local disposable replay passed, but no production SQL was executed or
+  live schema revalidated in this checkpoint.
+- `20260912090000_admin_public_schema_metadata.sql`: `NOT_APPLIED` - owner must
+  apply and verify the admin-only SECURITY DEFINER RPC before MCP runtime proof.
+- `20260912100000_public_catalogue_boundary_reconcile.sql`: `NOT_APPLIED` -
+  owner must apply in order after the existing catalogue migrations, reload
+  PostgREST, and verify anon/auth/service_role list, PDP, SEO, feeds, and embeds.
 - `HITPAY_LIVE_CUTOVER_READY`: `NO` - owner/provider gate remains closed.
 - `ADSENSE_READY`: `NOT_PROVEN`.
 - `FCM_DEVICE_PROOF`: `NOT_PROVEN`.
@@ -49,6 +60,24 @@ the same commit as this pointer.
   is not established for the full inventory.
 
 Date: 2026-09-12
+
+## Current implementation checkpoint - 2026-09-12
+
+- `189e889164729277e1e079b2e21b115e8f40bb2d` closes the source-side admin
+  schema-discovery and public-catalogue boundary slices.
+- Admin schema discovery uses the allow-listed `admin_list_public_schema_metadata`
+  RPC after `requireAdmin`; it no longer queries PostgREST's
+  `information_schema` endpoint or exposes raw backend errors.
+- Public list, PDP, SEO, feed, sitemap, bundle, offer, and child-hydration paths
+  use explicit public views/projections. Private importer/provenance, draft,
+  archive, reservation, version, and operational fields remain outside the
+  public contract. Admin/service-role raw access remains separate.
+- Evidence run locally: focused Vitest 71/71, TypeScript pass, Prettier pass,
+  diff check pass, commerce migration harness 35/35, and the disposable
+  public-catalogue role/row/grant proof pass.
+- This is source and disposable-fixture evidence only. No production SQL,
+  Lovable Publish, deployment, TestSprite run, HitPay live cutover, AdSense
+  approval, or physical-device FCM proof is claimed.
 
 Read this file first for the release state. Older checkpoint prose in
 `AGENT_RESUME_GUIDE.md` and `HANDOFF.md` is historical and does not override

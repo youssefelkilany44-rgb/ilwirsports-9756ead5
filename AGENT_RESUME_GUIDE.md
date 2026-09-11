@@ -13,8 +13,22 @@ blocked by Chromium ICU startup; `npm run build` blocked by the Windows
 `docs/ai/DECISIONS.md`; do not imply Warp returned a plan. PR #1 at
 `18bf4065c45484555907f4062766d5b68522630a` is a sibling, not integrated.
 
+The current implementation checkpoint `189e889164729277e1e079b2e21b115e8f40bb2d`
+is pushed to the feature branch and verified against the direct remote ref. It
+adds the admin schema metadata RPC and the public catalogue boundary
+reconciliation, moves public Store list/PDP/SEO/feed consumers to explicit
+views/projections, and passes the bounded 71/71 suite, TypeScript, the 35-case
+commerce migration harness, and the disposable three-role catalogue proof.
+The two migrations are `NOT_APPLIED` owner gates. TestSprite `0.6.0` is present,
+but local auth is blocked by `EPERM` reading its credentials, so no deployed
+TestSprite run is claimed.
+
 The current source hardening includes defensive defaults in
 `src/components/seo/RelatedContent.tsx`; its public-club regression passes 5/5.
+The service role retains private raw-table access and now has explicit read
+access to the rebuilt public views; anon/authenticated raw catalogue access is
+removed by the owner-gated migration. No production SQL, Lovable Publish,
+HitPay live cutover, or main integration was performed.
 Keep production SQL, Lovable Publish, HitPay live cutover, and main integration
 closed until their explicit evidence exists. Read `docs/ai/RELEASE_POINTER.md`
 before taking the next lane.

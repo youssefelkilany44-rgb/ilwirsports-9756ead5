@@ -9,10 +9,10 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 | Wave | Result | Evidence | Remaining boundary |
 | --- | --- | --- | --- |
-| W0 | Landed on `codex/wave0-convergence-0912` | convergence docs, release pointer, invariants, and evidence records committed | branch is not pushed; `main` is unchanged |
+| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | commit `189e889164729277e1e079b2e21b115e8f40bb2d`; admin schema RPC, public catalogue boundary, focused tests, and disposable proofs | owner must apply/revalidate migrations; `main` is unchanged |
 | W1 | Landed | 292 unchecked rows have a truthful disposition; no task checkbox was changed | runtime/provider/owner proof remains external where classified |
 | W2 | Landed | read-only audit recorded five Store/MCP divergence classes | live grants, schema cache, deployment, and browser roles remain unverified |
-| W3 | Partially landed | `a29ff4bb1` clarifies admin status/feed semantics; focused overview 3/3; public catalogue 14/14; MCP boundary 8/8 | product validation and schema discovery still need an approved contract; Store-manager lane is blocked by missing local `zod` |
+| W3 | Partially landed | `a29ff4bb1` clarifies admin status/feed semantics; current boundary suite 71/71; public catalogue proof and admin schema RPC are source-verified | product validation, live grants/schema cache, and Store-manager runtime proof remain open |
 | W4 | Reviewed | Astra boundary advice recorded in `ARCHITECTURE_INVARIANTS.md` and `DECISIONS.md` | no migration, RLS, grant, payment, or realtime architecture change is approved by source-only evidence |
 | W5 | Open | owner/provider work is isolated in the release evidence matrix | no production SQL, Lovable Publish, live HitPay cutover, or device FCM proof |
 
@@ -38,6 +38,14 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 | MCP-002 | Review service-role access to public catalogue views | catalogue migration grant statements and MCP tests | no `USING(true)`, no raw private-table grants, no production apply | admin tool can inspect public views while anon/auth access remains the explicit allow-list |
 | IMPORT-001 | Land or close PR #1 after independent review | importer files touched by PR #1 only | no unrelated cleanup, no merge without owner review | local focused importer tests, typecheck, build, review of the exact diff |
 | QA-001 | Run TestSprite only against a reachable deployed target | `.testsprite` plan/artifacts only | no localhost claim, no production mutation, no credit spend without target and auth | preflight, run ID, failure artifacts, route-level result |
+
+## Current bounded implementation checkpoint
+
+Commit `189e889164729277e1e079b2e21b115e8f40bb2d` is pushed to the feature
+branch only. It adds the admin schema metadata RPC and the final public
+catalogue boundary reconciliation, moves public Store consumers onto explicit
+views/projections, and adds the local role/grant/row proof. The two migrations
+are `NOT_APPLIED` owner gates; no production SQL or Lovable Publish was used.
 
 ## Later dependency lanes
 
