@@ -50,9 +50,9 @@ export default defineTool({
       preview = await extractProductImportPreview(url, {
         preferredExtractor: preferred_extractor ?? null,
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       return errorResult(
-        `The listing could not be read safely: ${String(e?.message ?? e).slice(0, 200)}`,
+        `The listing could not be read safely: ${String(e instanceof Error ? e.message : e).slice(0, 200)}`,
         "source_unavailable",
       );
     }
@@ -107,9 +107,12 @@ export default defineTool({
 
     let draft: { id: string; slug: string; title: string };
     try {
-      draft = await persistImportDraft(supabaseAdmin as any, guard.userId, request_id, normalized);
-    } catch (e: any) {
-      return errorResult(String(e?.message ?? "Draft could not be saved."), "draft_write_failed");
+      draft = await persistImportDraft(supabaseAdmin, guard.userId, request_id, normalized);
+    } catch (e: unknown) {
+      return errorResult(
+        String(e instanceof Error ? e.message : "Draft could not be saved."),
+        "draft_write_failed",
+      );
     }
 
     return jsonResult({

@@ -101,7 +101,12 @@ describe("apify item → canonical", () => {
   };
 
   it("preserves variants rather than flattening to one product", () => {
-    const c = canonicalFromApifyItem(item, "https://shopee.com.my/x-i.1.2", "shopee", "apify_actor");
+    const c = canonicalFromApifyItem(
+      item,
+      "https://shopee.com.my/x-i.1.2",
+      "shopee",
+      "apify_actor",
+    );
     expect(c.variants).toHaveLength(2);
     expect(c.variants[0].size).toBe("M");
     expect(c.supplier_price_cents).toBe(3900);

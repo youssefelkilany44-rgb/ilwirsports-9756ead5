@@ -6,6 +6,7 @@
  * bookkeeping table can drift away from what actually exists in the catalog.
  */
 import type { RecoveryAction } from "@/lib/product-source-types";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ImportStatus = {
   found: boolean;
@@ -19,7 +20,7 @@ export type ImportStatus = {
 };
 
 export async function importStatusFor(
-  admin: { from: (table: string) => any },
+  admin: SupabaseClient,
   requestId: string,
 ): Promise<ImportStatus> {
   const { data, error } = await admin
@@ -39,7 +40,14 @@ export async function importStatusFor(
       publish_blockers: [],
     };
   }
-  const imported = (data.metadata as any)?.import ?? null;
+  const metadata =
+    typeof data.metadata === "object" && data.metadata !== null
+      ? (data.metadata as Record<string, unknown>)
+      : null;
+  const imported =
+    typeof metadata?.import === "object" && metadata.import !== null
+      ? (metadata.import as Record<string, unknown>)
+      : null;
   return {
     found: true,
     request_id: requestId,
@@ -48,12 +56,16 @@ export async function importStatusFor(
     status: data.status === "published" ? "published" : "draft",
     published: Boolean(data.is_active),
     extraction: imported,
-    publish_blockers: Array.isArray(imported?.publish_blockers) ? imported.publish_blockers : [],
+    publish_blockers: Array.isArray(imported?.publish_blockers)
+      ? imported.publish_blockers.filter((value): value is string => typeof value === "string")
+      : [],
   };
 }
 
 /** Plain-language recovery paths — an admin never reads machine jargon. */
-export function recoveryLabels(actions: RecoveryAction[]): Array<{ action: string; label: string }> {
+export function recoveryLabels(
+  actions: RecoveryAction[],
+): Array<{ action: string; label: string }> {
   const map: Record<RecoveryAction, string> = {
     retry_browser_import: "Retry with browser import",
     upload_images: "Upload product images",

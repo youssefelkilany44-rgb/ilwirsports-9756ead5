@@ -101,7 +101,12 @@ export function detectSourceProvider(urlStr: string): ImportSourceProvider {
 
 /** Marketplaces that serve product truth only to a real browser / anti-bot bypass. */
 export function isProtectedMarketplace(provider: ImportSourceProvider): boolean {
-  return provider === "shopee" || provider === "aliexpress" || provider === "amazon" || provider === "lazada";
+  return (
+    provider === "shopee" ||
+    provider === "aliexpress" ||
+    provider === "amazon" ||
+    provider === "lazada"
+  );
 }
 
 /** Source product id from the URL alone, when the marketplace encodes one. */

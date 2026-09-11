@@ -30,11 +30,13 @@ import {
   type ImportSourceProvider,
 } from "@/lib/product-source-types";
 import {
+  asJsonObject,
   extractFirstImgs,
   extractJsonLd,
   extractMeta,
   extractTitle,
   findProductSchema,
+  type JsonObject,
 } from "@/lib/product-import-html";
 import { parsePublicReaderProduct } from "@/lib/product-import-reader";
 
@@ -86,24 +88,30 @@ function str(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
-function pick(o: any, keys: string[]): any {
+function pick(o: unknown, keys: string[]): unknown {
+  const root = asJsonObject(o);
   for (const k of keys) {
-    const v = k.split(".").reduce((a: any, p) => (a == null ? a : a[p]), o);
+    const v = k.split(".").reduce<unknown>((value, part) => {
+      const object = asJsonObject(value);
+      return object?.[part];
+    }, root);
     if (v != null && v !== "") return v;
   }
   return null;
 }
 
-function collectImages(o: any): string[] {
+function collectImages(o: unknown): string[] {
   const out: string[] = [];
-  const push = (v: any) => {
+  const push = (v: unknown) => {
     if (!v) return;
     if (typeof v === "string") out.push(v);
-    else if (typeof v === "object") {
-      const s = v.url ?? v.src ?? v.image ?? v.imageUrl;
+    else {
+      const object = asJsonObject(v);
+      const s = object?.url ?? object?.src ?? object?.image ?? object?.imageUrl;
       if (typeof s === "string") out.push(s);
     }
   };
+  const object = asJsonObject(o);
   for (const k of [
     "images",
     "image",
@@ -116,7 +124,7 @@ function collectImages(o: any): string[] {
     "thumbnails",
     "mainImage",
   ]) {
-    const v = o?.[k];
+    const v = object?.[k];
     if (Array.isArray(v)) v.forEach(push);
     else push(v);
   }
@@ -127,14 +135,22 @@ const SIZE_KEYS = ["size", "sizes", "saiz", "shoe size", "clothing size"];
 const COLOR_KEYS = ["color", "colour", "warna"];
 
 /** Map arbitrary marketplace option objects onto the ILWIR variant model. */
-export function mapVariantOptions(raw: any): CanonicalVariant {
+export function mapVariantOptions(raw: unknown): CanonicalVariant {
+  const source = asJsonObject(raw) ?? {};
   const options: Record<string, string> = {};
-  const optionSources = [raw?.options, raw?.attributes, raw?.properties, raw?.variation, raw?.specs];
+  const optionSources = [
+    source.options,
+    source.attributes,
+    source.properties,
+    source.variation,
+    source.specs,
+  ];
   for (const src of optionSources) {
     if (Array.isArray(src)) {
       for (const entry of src) {
-        const name = str(entry?.name ?? entry?.key ?? entry?.type);
-        const value = str(entry?.value ?? entry?.option ?? entry?.val);
+        const entryObject = asJsonObject(entry);
+        const name = str(entryObject?.name ?? entryObject?.key ?? entryObject?.type);
+        const value = str(entryObject?.value ?? entryObject?.option ?? entryObject?.val);
         if (name && value) options[name.toLowerCase()] = value;
       }
     } else if (src && typeof src === "object") {
@@ -146,7 +162,7 @@ export function mapVariantOptions(raw: any): CanonicalVariant {
   }
   const direct = (keys: string[]) => {
     for (const k of keys) {
-      const v = str(raw?.[k]) ?? str(options[k]);
+      const v = str(source[k]) ?? str(options[k]);
       if (v) return v;
     }
     return null;
@@ -159,30 +175,30 @@ export function mapVariantOptions(raw: any): CanonicalVariant {
   const rawOptions: Record<string, string> = {};
   for (const [k, v] of Object.entries(options)) if (!known.has(k)) rawOptions[k] = v;
 
-  const price = num(pick(raw, ["price_cents", "priceCents"]))
-    ? Math.round(Number(pick(raw, ["price_cents", "priceCents"])))
+  const price = num(pick(source, ["price_cents", "priceCents"]))
+    ? Math.round(Number(pick(source, ["price_cents", "priceCents"])))
     : (() => {
-        const unit = num(pick(raw, ["price", "salePrice", "currentPrice", "price.value"]));
+        const unit = num(pick(source, ["price", "salePrice", "currentPrice", "price.value"]));
         return unit != null ? Math.round(unit * 100) : null;
       })();
 
-  const stockRaw = pick(raw, ["stock", "quantity", "availableQuantity", "inventory", "qty"]);
+  const stockRaw = pick(source, ["stock", "quantity", "availableQuantity", "inventory", "qty"]);
   const stockNum = typeof stockRaw === "number" ? stockRaw : num(stockRaw);
 
   return {
-    source_variant_id: str(pick(raw, ["id", "variantId", "modelId", "sku_id", "skuId"])),
+    source_variant_id: str(pick(source, ["id", "variantId", "modelId", "sku_id", "skuId"])),
     size,
     color,
-    sku: str(pick(raw, ["sku", "skuCode", "model", "modelName"])),
+    sku: str(pick(source, ["sku", "skuCode", "model", "modelName"])),
     price_cents: price,
     stock: stockNum != null && Number.isFinite(stockNum) ? Math.max(0, Math.round(stockNum)) : null,
     gtin: (() => {
-      const g = str(pick(raw, ["gtin", "gtin13", "ean", "upc"]));
+      const g = str(pick(source, ["gtin", "gtin13", "ean", "upc"]));
       return g && /^\d{8,14}$/.test(g) ? g : null;
     })(),
-    mpn: str(pick(raw, ["mpn", "partNumber"])),
+    mpn: str(pick(source, ["mpn", "partNumber"])),
     image_url: (() => {
-      const imgs = collectImages(raw);
+      const imgs = collectImages(source);
       return imgs[0] ?? null;
     })(),
     raw_options: rawOptions,
@@ -223,16 +239,24 @@ export const directHtmlAdapter: ProductSourceAdapter = {
       out.description = str(product.description);
       const img = product.image;
       if (typeof img === "string") out.images.push(img);
-      else if (Array.isArray(img)) out.images.push(...img.filter((x: any) => typeof x === "string"));
-      else if (img?.url) out.images.push(img.url);
-      const brand = typeof product.brand === "string" ? product.brand : product.brand?.name;
+      else if (Array.isArray(img))
+        out.images.push(...img.filter((x): x is string => typeof x === "string"));
+      else {
+        const imageObject = asJsonObject(img);
+        if (typeof imageObject?.url === "string") out.images.push(imageObject.url);
+      }
+      const brandObject = asJsonObject(product.brand);
+      const brand = typeof product.brand === "string" ? product.brand : brandObject?.name;
       out.brand_claim = str(brand);
       out.product_type = str(product.category);
-      const gtin = product.gtin14 || product.gtin13 || product.gtin12 || product.gtin8 || product.gtin;
+      const gtin =
+        product.gtin14 || product.gtin13 || product.gtin12 || product.gtin8 || product.gtin;
       if (typeof gtin === "string" && /^\d{8,14}$/.test(gtin)) out.gtin = gtin;
       out.mpn = str(product.mpn);
 
-      const offerList = Array.isArray(product.offers) ? product.offers : product.offers ? [product.offers] : [];
+      const offerList: JsonObject[] = Array.isArray(product.offers)
+        ? product.offers.map(asJsonObject).filter((offer): offer is JsonObject => offer !== null)
+        : [asJsonObject(product.offers)].filter((offer): offer is JsonObject => offer !== null);
       const first = offerList[0];
       if (first) {
         const price = num(first.price ?? first.lowPrice);
@@ -246,7 +270,7 @@ export const directHtmlAdapter: ProductSourceAdapter = {
       // JSON-LD offers can enumerate real variants (one offer per SKU).
       if (offerList.length > 1) {
         out.variants = dedupeVariants(
-          offerList.map((offer: any) =>
+          offerList.map((offer) =>
             mapVariantOptions({
               id: offer.sku ?? offer["@id"] ?? null,
               sku: offer.sku ?? null,
@@ -273,7 +297,8 @@ export const directHtmlAdapter: ProductSourceAdapter = {
         extractMeta(html, "name", "description");
     }
     if (out.images.length === 0) {
-      const og = extractMeta(html, "property", "og:image") || extractMeta(html, "name", "twitter:image");
+      const og =
+        extractMeta(html, "property", "og:image") || extractMeta(html, "name", "twitter:image");
       if (og) out.images.push(og);
     }
     if (out.supplier_price_cents == null) {
@@ -343,7 +368,7 @@ export const publicReaderAdapter: ProductSourceAdapter = {
 
 /** Normalize one Apify dataset item (actor run OR pasted dataset) to canonical. */
 export function canonicalFromApifyItem(
-  item: any,
+  item: unknown,
   url: string,
   provider: ImportSourceProvider,
   extractor: ExtractorKind,
@@ -353,7 +378,13 @@ export function canonicalFromApifyItem(
   out.extractor = extractor;
   out.title = str(pick(item, ["title", "name", "productName", "product_title", "product.name"]));
   out.description = str(
-    pick(item, ["description", "productDescription", "descriptionHtml", "details", "longDescription"]),
+    pick(item, [
+      "description",
+      "productDescription",
+      "descriptionHtml",
+      "details",
+      "longDescription",
+    ]),
   );
   out.images = collectImages(item);
   const unit = num(
@@ -370,7 +401,9 @@ export function canonicalFromApifyItem(
   );
   out.supplier_price_cents = unit != null ? Math.round(unit * 100) : null;
   out.currency = str(pick(item, ["currency", "currencyCode", "price.currency", "priceCurrency"]));
-  out.brand_claim = str(pick(item, ["brand", "brand.name", "manufacturer", "shop.name", "seller.name"]));
+  out.brand_claim = str(
+    pick(item, ["brand", "brand.name", "manufacturer", "shop.name", "seller.name"]),
+  );
   out.product_type = str(pick(item, ["category", "categoryName", "productType", "breadcrumb"]));
   const gtin = str(pick(item, ["gtin", "gtin13", "ean", "upc"]));
   out.gtin = gtin && /^\d{8,14}$/.test(gtin) ? gtin : null;
@@ -439,14 +472,22 @@ export const apifyActorAdapter: ProductSourceAdapter = {
     );
     if (!res.ok) {
       const body = await res.text().catch(() => "");
-      throw new Error(`Marketplace extraction service returned ${res.status}: ${body.slice(0, 200)}`);
+      throw new Error(
+        `Marketplace extraction service returned ${res.status}: ${body.slice(0, 200)}`,
+      );
     }
-    const json = await res.json().catch(() => null);
-    const items: any[] = Array.isArray(json) ? json : Array.isArray(json?.items) ? json.items : [];
+    const json: unknown = await res.json().catch(() => null);
+    const jsonObject = asJsonObject(json);
+    const items: JsonObject[] = Array.isArray(json)
+      ? json.map(asJsonObject).filter((item): item is JsonObject => item !== null)
+      : Array.isArray(jsonObject?.items)
+        ? jsonObject.items.map(asJsonObject).filter((item): item is JsonObject => item !== null)
+        : [];
     if (items.length === 0) throw new Error("The extraction Actor returned no product item.");
     const canonical = canonicalFromApifyItem(items[0], url, provider, "apify_actor", ctx.now);
     canonical.raw_source_reference = `apify:${actorId}`;
-    if (!hasProductTruth(canonical)) throw new Error("The extraction Actor returned no product truth.");
+    if (!hasProductTruth(canonical))
+      throw new Error("The extraction Actor returned no product truth.");
     return canonical;
   },
 };
@@ -458,7 +499,9 @@ export function adaptersForUrl(url: string): ProductSourceAdapter[] {
   const provider = detectSourceProvider(url);
   if (isProtectedMarketplace(provider)) {
     // A JS/anti-bot marketplace is never treated as a static HTML page first.
-    return [apifyActorAdapter, publicReaderAdapter, directHtmlAdapter].filter((a) => a.canHandle(url));
+    return [apifyActorAdapter, publicReaderAdapter, directHtmlAdapter].filter((a) =>
+      a.canHandle(url),
+    );
   }
   return [directHtmlAdapter, publicReaderAdapter];
 }
