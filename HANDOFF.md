@@ -2438,3 +2438,29 @@ Lovable Publish proof is included.
 - Verified: production build exit 0, `tsc --noEmit` clean (8GB heap),
   184 ad/SEO tests + 5 new ordering tests + 44 payment/refund tests green.
   No migration, no publish.
+
+## Atomic Task 01 — Admin Store back office (2026-09-11)
+
+- **Root cause of the dead Admin Store:** `src/lib/product-import.functions.ts`
+  dynamically imported `@/server/ssrf-guard`. Vite import-protection blocks the
+  whole `src/server/` directory from the client graph, so the server-function
+  module graph failed and every `/admin/store/*` server call died with
+  `TypeError: Failed to fetch` — the admin shell rendered the login gate even
+  with a valid staff session. Moved the three server-only helpers to
+  `src/lib/{ssrf-guard,import-draft,brand-image}.server.ts` (filename-based
+  protection) and updated all references. `src/server/` no longer exists.
+- **Availability toggle was a silent no-op.** The archive/unarchive control in
+  `admin.store.products.tsx` posted only `{id, is_active}`, but `upsertProduct`
+  parses the full `productSchema`; zod rejected it (`title`/`slug` Required)
+  and nothing surfaced. It now resends title/slug/description/price/currency.
+- **Proven end-to-end through the UI (localhost, admin `qa-admin`):** created
+  test product `82c410c3-1a86-4808-ab99-ae5687ef8bdf`
+  (`ilwir-qa-test-product-atomic01`, MYR 129.00) → added variant
+  `ILW-QA-ATOM-M` size M / Obsidian / stock 12 → uploaded image (1 row in
+  `product_images`) → published → PDP `/product/<slug>` + `/store` listing at
+  390px showed title and MYR 129.00 → edited to "…Edited" / MYR 139.00 → PDP
+  reflected the edit → archived → gone from `/store` and PDP → deleted; 0 rows
+  remain. `admin_audit_log` recorded `store.product_update` rows for each save.
+- `/admin/orders` renders the real queue (9 PAID orders), no failed state.
+- No payment created, no migration, no publish. tsgo clean, 41 focused tests
+  green, `git diff --check` clean.
