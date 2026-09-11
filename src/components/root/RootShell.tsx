@@ -48,7 +48,42 @@ export function RootShell({
       style={documentAttributes.style}
       suppressHydrationWarning
     >
-      <head>{headContent === undefined ? <HeadContent /> : headContent}</head>
+      <head>
+        {/* Google Consent Mode v2 bootstrap — the FIRST executable script.
+            Sets consent defaults, THEN appends gtag.js and adsbygoogle.js.
+
+            Both tags used to be declared as route head() scripts, but React 19
+            hoists `<script async src>` above every inline script in <head>, so
+            no "default" could ever run first — measured, not assumed. Appending
+            the tags from inside this script is the only ordering React cannot
+            reshuffle.
+
+            EEA/UK/CH default to denied; everywhere else granted;
+            setAdsConsent() in AdSenseLoader issues the consent update. */}
+        <script
+          // eslint-disable-next-line react/no-danger
+          dangerouslySetInnerHTML={{
+            __html:
+              "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}" +
+              "gtag('consent','default',{" +
+              "ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'," +
+              "analytics_storage:'denied',wait_for_update:500," +
+              "region:['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT','LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB','CH']" +
+              "});" +
+              "gtag('consent','default',{" +
+              "ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',analytics_storage:'granted'" +
+              "});" +
+              "gtag('js',new Date());gtag('config','G-275K6EML37');" +
+              "(function(){var d=document,h=d.head;" +
+              "function add(src,co){var s=d.createElement('script');s.async=true;s.src=src;" +
+              "if(co){s.crossOrigin='anonymous';}h.appendChild(s);}" +
+              "add('https://www.googletagmanager.com/gtag/js?id=G-275K6EML37',false);" +
+              "add('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373',true);" +
+              "})();",
+          }}
+        />
+        {headContent === undefined ? <HeadContent /> : headContent}
+      </head>
       <body suppressHydrationWarning>
         {children}
         {scripts === undefined ? <Scripts /> : scripts}

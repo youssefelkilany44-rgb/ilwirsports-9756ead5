@@ -2400,3 +2400,41 @@ Lovable Publish proof is included.
   the ledger. Do not "fix" it blindly.
 - Next code task: give chats one ref-counted realtime hub, mirroring
   `user-realtime-hub.ts`.
+
+## Wave 6 — AdSense consent ordering + CI heap + compete tiles
+
+- **The AdSense consent gate never worked, and the cause was React, not our
+  code.** `__root.tsx` declared `gtag.js` and `adsbygoogle.js` as head()
+  scripts. React 19 hoists `<script async src>` to the very top of `<head>` —
+  measured in SSR output at byte offsets ABOVE `<title>` and above every
+  inline script, in both orderings we tried. So no Consent Mode v2 *default*
+  could execute first, and `removeAdSenseScript()` only ever matched its own
+  `data-ilwir-adsense` tag, never the SSR one. EEA/UK/CH visitors received a
+  fully-enabled ad tag regardless of consent.
+- **Fix:** the consent bootstrap now lives in `src/components/root/RootShell.tsx`,
+  ahead of `<HeadContent />`. It declares the v2 defaults (denied for EEA/UK/CH,
+  granted elsewhere) and THEN appends both Google tags itself. Appending from
+  inside the script is the only ordering React cannot reshuffle.
+  Verified in SSR bytes: defaults @3602, gtag @4272, adsbygoogle @4378.
+  - Do NOT move either tag back into the `scripts:` array — it silently
+    re-breaks the gate. `src/test/adsense-consent-mode-ordering.test.ts` locks this.
+  - Site ownership still rides on the `google-adsense-account` meta tag, which
+    is Google's documented verification signal and does not need the loader tag
+    in raw HTML.
+  - `setAdsConsent()` now pushes a real `gtag('consent','update',...)`, and
+    `removeAdSenseScript()` matches by `src`, so it takes down the SSR tag too.
+- **Compete tiles were genuinely clipped on phones.** Measured at 360px:
+  row width 278px vs scroll width 376px — the "Tournaments" tile was 98px cut
+  off, hidden behind `.no-scrollbar`. `min-w-[120px]` needs 376px of inner
+  width. Now `min-w-0 flex-1 basis-0`; re-measured 360/390/430px with scrollW
+  == rowW and all three labels intact.
+- **CI could not typecheck this repo.** Bare `tsc --noEmit` dies with
+  `Reached heap limit`. `typecheck.yml` and `clean-ts-build.yml` now set
+  `NODE_OPTIONS=--max-old-space-size=8192` on the typecheck steps.
+- `scripts/bump-version.sh` no longer falls back to the stale committed SHA in
+  `public/version.json`; unknown build identity now reports `unknown` instead
+  of lying. Note `public/version.json` in git is still the old
+  `adf15f82...` marker until a deploy regenerates it.
+- Verified: production build exit 0, `tsc --noEmit` clean (8GB heap),
+  184 ad/SEO tests + 5 new ordering tests + 44 payment/refund tests green.
+  No migration, no publish.

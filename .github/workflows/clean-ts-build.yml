@@ -33,6 +33,12 @@ jobs:
           find . -maxdepth 4 -name '*.tsbuildinfo' -not -path './node_modules/*' -print -delete || true
 
       - name: Clean TypeScript typecheck (no incremental)
+        # tsc on this project peaks well above Node's ~3GB default heap and dies
+        # with "FATAL ERROR: Reached heap limit". Reproduced locally: bare
+        # `tsc --noEmit` OOMs; with 8GB it exits 0. The heap MUST be raised on
+        # the typecheck step itself, not only on the later build steps.
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: bunx tsc --noEmit --incremental false --pretty false
 
       - name: Verify Node heap (NODE_OPTIONS)

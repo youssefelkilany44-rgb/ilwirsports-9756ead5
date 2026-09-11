@@ -57,6 +57,10 @@ jobs:
             exit 1
           fi
       - name: TypeScript typecheck
+        # See clean-ts-build.yml: bare tsc exceeds Node's default ~3GB heap on
+        # this project and aborts with "Reached heap limit". 8GB exits 0.
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: |
           set -o pipefail
           if ! npx tsc --noEmit 2>&1 | tee /tmp/tsc.log; then

@@ -39,12 +39,11 @@ fi
 if [[ -z "$SHA" ]]; then
   SHA="$(git -C "$ROOT" log -1 --format="%H" 2>/dev/null)" || SHA=""
 fi
-if [[ -z "$SHA" && -f "$OUT_ROOT/public/version.json" ]]; then
-  EXISTING_SHA="$(grep -E '"build":' "$OUT_ROOT/public/version.json" 2>/dev/null | sed -E 's/.*"build":[[:space:]]*"([^"]+)".*/\1/')"
-  if [[ -n "$EXISTING_SHA" && "$EXISTING_SHA" != "unknown" ]]; then
-    SHA="$EXISTING_SHA"
-  fi
-fi
+# NOTE: do NOT fall back to the SHA already committed in public/version.json.
+# Deploy environments without git (the hosted build) used to inherit that stale
+# value, so production advertised an old commit while actually serving current
+# main — asset content-hash comparison proved the deploy was correct and only
+# the marker was wrong. An honest "unknown" is strictly better than a wrong SHA.
 SHA="${SHA:-unknown}"
 COMMIT_TS="$(git -C "$ROOT" log -1 --format="%ct" 2>/dev/null)" || COMMIT_TS=""
 if [[ -n "$COMMIT_TS" ]]; then
