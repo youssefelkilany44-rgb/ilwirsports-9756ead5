@@ -87,9 +87,28 @@ export function getAdsConsent(): AdsConsent {
   }
 }
 
+/**
+ * Push a Google Consent Mode v2 update. The SSR head declares `denied`
+ * defaults for EEA/UK/CH, so without this call the ad tag stays
+ * non-personalised there forever — flipping the in-app switch has to reach
+ * the tag, not just localStorage.
+ */
+function pushConsentModeUpdate(next: AdsConsent) {
+  const w = window as unknown as { gtag?: (...args: unknown[]) => void };
+  if (typeof w.gtag !== "function") return;
+  const value = next === "granted" ? "granted" : "denied";
+  w.gtag("consent", "update", {
+    ad_storage: value,
+    ad_user_data: value,
+    ad_personalization: value,
+    analytics_storage: value,
+  });
+}
+
 export function setAdsConsent(next: AdsConsent) {
   try {
     window.localStorage.setItem(CONSENT_KEY, next);
+    pushConsentModeUpdate(next);
     window.dispatchEvent(new CustomEvent("ilwir:ads-consent", { detail: next }));
     pushDebug({
       ts: Date.now(),
@@ -102,15 +121,29 @@ export function setAdsConsent(next: AdsConsent) {
   }
 }
 
-/** Remove the injected AdSense script tag (used when simulating "denied"). */
+/**
+ * Remove every AdSense script tag on the page when consent is withdrawn.
+ *
+ * This previously matched only `[data-ilwir-adsense="1"]` — the tag this
+ * module injects itself — and silently left the unconditional SSR head script
+ * running, so "denied" removed nothing on a normal page load. Match by src so
+ * both the SSR tag and the runtime tag are covered.
+ */
 export function removeAdSenseScript() {
   if (typeof document === "undefined") return;
-  const el = document.querySelector('script[data-ilwir-adsense="1"]');
-  if (el) {
-    el.parentNode?.removeChild(el);
+  const els = document.querySelectorAll(
+    'script[data-ilwir-adsense="1"], script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]',
+  );
+  if (els.length > 0) {
+    els.forEach((el) => el.parentNode?.removeChild(el));
     setStatus("denied");
-    pushDebug({ ts: Date.now(), level: "info", message: "script removed (consent denied)" });
-    track("adsense.script_removed", {});
+    pushDebug({
+      ts: Date.now(),
+      level: "info",
+      message: "script removed (consent denied)",
+      detail: { removed: els.length },
+    });
+    track("adsense.script_removed", { removed: els.length });
   }
 }
 
@@ -166,6 +199,10 @@ function injectOnce() {
 export function AdSenseLoader() {
   useEffect(() => {
     if (getAdsConsent() !== "granted") {
+      // Denied is not a no-op: the SSR head tag is already on the page, so we
+      // must both tell the tag (consent mode) and take the script down.
+      pushConsentModeUpdate("denied");
+      removeAdSenseScript();
       setStatus("denied");
       pushDebug({ ts: Date.now(), level: "info", message: "consent denied at mount" });
       return;

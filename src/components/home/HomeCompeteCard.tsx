@@ -78,9 +78,13 @@ export function HomeCompeteCard() {
           </span>
         </div>
 
-        {/* P2-320: contained horizontal scroll (repo .no-scrollbar convention)
-            instead of a 12.8px bleed. flex-1 keeps the 3-up desktop layout;
-            min-w + truncate keep 320px tiles legible inside the scroll. */}
+        {/* P2-320: the three gateway tiles must ALWAYS fit the card width.
+            They previously carried min-w-[120px], which needs 376px of inner
+            width — more than a 360/390px phone leaves after mx-5 + p-5. The
+            row fell back to horizontal scroll and, with .no-scrollbar hiding
+            the affordance, the right-most "Tournaments" tile read as clipped.
+            basis-0 + min-w-0 + truncate makes all three share the available
+            width at every width from 320px up, so nothing is ever cut off. */}
         <div className="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto border-t border-emerald-core/15 pb-1 pt-3">
           {[
             // Gateway icons resolve through sportIcon() (FR-062). Tournaments
@@ -91,7 +95,7 @@ export function HomeCompeteCard() {
           ].map(({ key, icon }) => (
             <div
               key={key}
-              className="flex min-w-[120px] flex-1 items-center gap-1.5 rounded-xl border border-emerald-core/20 bg-emerald-core/5 px-2.5 py-1.5"
+              className="flex min-w-0 flex-1 basis-0 items-center gap-1.5 rounded-xl border border-emerald-core/20 bg-emerald-core/5 px-2 py-1.5"
             >
               <span className="shrink-0 text-[13px]" aria-hidden>
                 {icon}

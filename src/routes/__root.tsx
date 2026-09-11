@@ -348,18 +348,23 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
     ],
     scripts: [
+      // NOTE: Google Consent Mode v2 defaults are NOT declared here. TanStack
+      // emits src-scripts before inline children, so anything inline in this
+      // array runs after gtag.js and adsbygoogle.js — too late to be a
+      // "default". The defaults live in RootShell, ahead of <HeadContent />.
       {
         src: "https://www.googletagmanager.com/gtag/js?id=G-275K6EML37",
         async: true,
       },
       // AdSense loader script — required in SSR head so the Google AdSense
-      // crawler can verify the site. Runtime ad rendering / consent gating
-      // is still handled by <AdSenseLoader /> in RootComponent.
+      // crawler can verify the site. Data use is governed by the Consent Mode
+      // v2 defaults declared above, and updated by setAdsConsent().
       {
         src: "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373",
         async: true,
         crossOrigin: "anonymous",
       },
+
 
       {
         children:
