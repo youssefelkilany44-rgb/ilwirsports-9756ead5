@@ -30,6 +30,9 @@ vi.mock("@tanstack/react-router", () => ({
   }),
   Link: ({ children, ...rest }: any) => React.createElement("a", rest, children),
 }));
+vi.mock("@/hooks/use-user-id", () => ({
+  useUserId: () => "00000000-0000-4000-8000-000000000001",
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: {
