@@ -130,8 +130,13 @@ export async function assertSafeUrl(urlStr: string): Promise<void> {
   // Resolve via DNS — block if ANY resolved address is private/loopback/etc.
   let addrs: { address: string; family: number }[];
   try {
-    const { promises: dns } = await import("node:dns");
+    // Opaque dynamic import: keeps the bundler from statically resolving
+    // `node:dns` (which becomes __vite-browser-external in the client build).
+    const dynamicImport = new Function("m", "return import(m)") as (m: string) => Promise<any>;
+    const dnsMod = await dynamicImport("node:dns");
+    const dns = dnsMod.promises ?? dnsMod.default?.promises;
     addrs = await dns.lookup(host, { all: true, verbatim: true });
+
 
   } catch {
     throw new SsrfBlockedError(`DNS resolution failed for ${host}`);
