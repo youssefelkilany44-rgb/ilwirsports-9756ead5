@@ -1,8 +1,8 @@
 /**
  * FlexProfileSection — public flex stats for a player on /u/$handle.
  * Lists active seasons + ratings; renders a rating history line for Pro+
- * viewers (free viewers see a teaser + upgrade nudge). Read-only client
- * queries; no server fn (data is non-sensitive per RLS).
+ * viewers (free viewers see a teaser + upgrade nudge). Public identity and
+ * ratings come through a narrow server projection; private tables stay closed.
  */
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";

@@ -743,6 +743,7 @@ function StandingsBody({
   uid: string | null;
   onScoring: () => void;
 }) {
+  const fetchPublicFlexPlayers = useServerFn(getPublicFlexPlayers);
   const prevRanksRef = useRef<Record<string, number>>({});
   const [tick, setTick] = useState(0);
 
