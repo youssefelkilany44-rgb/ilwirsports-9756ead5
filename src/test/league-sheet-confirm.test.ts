@@ -28,6 +28,7 @@ import {
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const sql = read("supabase/migrations/20260831070000_league_sheet_confirmation_and_mvp.sql");
 const fns = read("src/lib/league-sheet-confirm.functions.ts");
+const leagueFns = read("src/lib/leagues.functions.ts");
 
 const HOME_CAP = "home-captain";
 const AWAY_CAP = "away-captain";
@@ -261,6 +262,15 @@ describe("the server functions", () => {
   it("clears both signatures on resubmission — an old signature is not a new one", () => {
     expect(fns).toContain("home_sheet_confirmed_at: null");
     expect(fns).toContain("away_sheet_confirmed_at: null");
+  });
+
+  it("clears both signatures when the organizer edits the score", () => {
+    const start = leagueFns.indexOf("export const enterResult");
+    const end = leagueFns.indexOf("export const scheduleFixtureAsSession", start);
+    const enterResult = leagueFns.slice(start, end);
+    expect(enterResult).toContain('sheet_status: "draft"');
+    expect(enterResult).toContain("home_sheet_confirmed_at: null");
+    expect(enterResult).toContain("away_sheet_confirmed_at: null");
   });
 
   it("tells the second captain they are the last one holding it up", () => {

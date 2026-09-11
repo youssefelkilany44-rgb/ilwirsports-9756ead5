@@ -170,11 +170,23 @@ export const createFlexSeason = createServerFn({ method: "POST" })
         entry_fee_cents: z.number().int().min(0).default(0),
         max_teams: z.number().int().min(2).max(256).default(32),
         code_of_conduct_md: z.string().max(8000).optional().nullable(),
+        status: z.enum(["draft", "open"]).default("open"),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
+    const { data: league } = await supabase
+      .from("leagues")
+      .select("organizer_id, organizer_user_id")
+      .eq("id", data.league_id)
+      .maybeSingle();
+    if (
+      !league ||
+      (league.organizer_id !== userId && (league as any).organizer_user_id !== userId)
+    ) {
+      throw new Error("not_authorized");
+    }
     const { data: row, error } = await supabase
       .from("league_seasons")
       .insert({
@@ -185,7 +197,7 @@ export const createFlexSeason = createServerFn({ method: "POST" })
         entry_fee_cents: data.entry_fee_cents,
         max_teams: data.max_teams,
         code_of_conduct_md: data.code_of_conduct_md ?? null,
-        status: "open",
+        status: data.status,
       })
       .select("id")
       .single();
@@ -822,6 +834,15 @@ export const recordMatchAttendance = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as { supabase: any; userId: string };
+    const { data: matchState, error: matchStateError } = await supabase
+      .from("flex_matches")
+      .select("status")
+      .eq("id", data.match_id)
+      .maybeSingle();
+    if (matchStateError || !matchState) throw new Error("match_not_found");
+    if (matchState.status !== "accepted" && matchState.status !== "attended") {
+      throw new Error("match_not_accepted");
+    }
     // Self only (or organizer): RLS already enforces.
     if (data.user_id !== userId) {
       // Allow organizer fallback

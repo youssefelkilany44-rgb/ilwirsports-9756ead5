@@ -1,3 +1,12 @@
+## 2026-09-11 — Money + Competition release-train runtime blockers closed
+
+- Membership: manual DuitNow approval now rejects every non-manual billing intent before `apply_membership_event`, preventing an admin path from activating an unverified HitPay intent.
+- Flex: proposed matches now expose opponent Accept/Decline controls with 44px targets. Self-attendance is server-gated to accepted/attended matches, so a proposal cannot skip consent and advance to scoring.
+- Team: fixture generation revalidates each confirmed team's current sport-specific roster minimum before deleting or creating fixtures. Editing a score resets the sheet to draft and clears both captains' signatures and dispute state.
+- Admin creation: Flex and Team wizard publishes now persist a draft first season through the existing `createFlexSeason`/`createSeason` boundaries, including dates, integer-cent entry fee, capacity and code of conduct. Flex season creation now verifies organizer ownership and accepts an explicit draft status. The registration-window validation regression now exercises step 5, where the fields live.
+- Evidence: 164 focused tests passed across membership, Flex, Team, wizard, sheet and fixture suites. `tsgo --noEmit` and `git diff --check` passed. No migration, database mutation, provider charge, publish, or live-mode change occurred in this run.
+- Runtime limits: the previously proven sandbox order remains `2e9c4f28-40db-4910-88fd-49ba4c600d65`. No QA membership, Flex league, or Team league was created because that would mutate the production Cloud database; current changes require deployment before a browser can exercise them.
+
 ## 2026-09-11 — LANE A PROVEN: fresh HitPay sandbox purchase through callback to PAID
 
 Runtime proof on the deployed origin `https://ilwirsports.app` (signed-out guest, 420px viewport, Playwright):

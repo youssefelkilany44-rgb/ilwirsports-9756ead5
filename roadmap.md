@@ -1,5 +1,10 @@
 # Commerce + Competition Release Convergence
 
+- [x] Release train — blocked unverified HitPay intents from manual membership approval.
+- [x] Release train — mounted Flex proposal Accept/Decline and enforced accepted-state attendance server-side.
+- [x] Release train — reset Team sheet consent after score edits and revalidated roster minimums before fixtures.
+- [x] Release train — persisted Flex/Team wizard season data into draft first-season rows.
+- [x] Release train — 164 focused tests, TypeScript, and diff checks passed; deployment/runtime QA remains separate.
 - [x] Lane A — Money: local checkout/webhook/idempotency and membership lifecycle evidence collected; provider callbacks remain externally blocked.
 - [x] Lane B — Flex: direct guest-private reads removed, focused lifecycle tests passed, and signed-out browser surfaces verified.
 - [x] Lane C — Team: registration rejection, captain transfer, type-aware creation, and focused lifecycle coverage implemented.

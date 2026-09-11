@@ -589,8 +589,15 @@ export const generateFixtures = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { organizerId } = await organizerOfSeason(supabase, data.season_id);
+    const { leagueId, organizerId } = await organizerOfSeason(supabase, data.season_id);
     if (organizerId !== userId) throw new Error("Forbidden");
+    if (!leagueId) throw new Error("League not found");
+
+    const { data: league } = await supabase
+      .from("leagues")
+      .select("sport")
+      .eq("id", leagueId)
+      .maybeSingle();
 
     // The delete below is unscoped, and recompute_league_standings counts only
     // fixtures with status='played' — so wiping the schedule silently zeroes
@@ -620,6 +627,22 @@ export const generateFixtures = createServerFn({ method: "POST" })
       .order("id", { ascending: true });
     const ids = (teams ?? []).map((t: any) => t.id);
     if (ids.length < 2) throw new Error("Need at least 2 confirmed teams");
+
+    // A team can lose players after registration. Do not generate a season
+    // that includes a side which can no longer field the sport's minimum.
+    const { data: rosterRows, error: rosterError } = await (supabase as any)
+      .from("league_team_players")
+      .select("team_id")
+      .in("team_id", ids);
+    if (rosterError) throw new Error(rosterError.message);
+    const rosterCounts = new Map<string, number>();
+    for (const row of rosterRows ?? []) {
+      rosterCounts.set(row.team_id, (rosterCounts.get(row.team_id) ?? 0) + 1);
+    }
+    for (const teamId of ids) {
+      const rosterErrorMessage = validateRosterSize(league?.sport, rosterCounts.get(teamId) ?? 0);
+      if (rosterErrorMessage) throw new Error(`Team ${teamId}: ${rosterErrorMessage}`);
+    }
 
     // Circle method. Append a BYE for odd counts.
     const arr = [...ids];
@@ -695,7 +718,23 @@ export const enterResult = createServerFn({ method: "POST" })
 
     const { error } = await supabase
       .from("league_fixtures")
-      .update({ home_score: data.home_score, away_score: data.away_score, status: "played" })
+      .update({
+        home_score: data.home_score,
+        away_score: data.away_score,
+        status: "played",
+        // A captain's signature applies to one exact score sheet. Any score
+        // edit returns the sheet to draft and clears all prior consent.
+        sheet_status: "draft",
+        sheet_submitted_at: null,
+        sheet_submitted_by: null,
+        home_sheet_confirmed_at: null,
+        home_sheet_confirmed_by: null,
+        away_sheet_confirmed_at: null,
+        away_sheet_confirmed_by: null,
+        sheet_dispute_note: null,
+        sheet_disputed_by: null,
+        sheet_disputed_at: null,
+      } as any)
       .eq("id", data.fixture_id);
     if (error) throw new Error(error.message);
     return { ok: true };

@@ -69,6 +69,12 @@ describe("generateFixtures", () => {
   it("reports how many results it replaced", () => {
     expect(body).toContain("replacedResults: played");
   });
+
+  it("rechecks every confirmed team's roster before creating fixtures", () => {
+    expect(body).toContain('from("league_team_players")');
+    expect(body).toContain("validateRosterSize(league?.sport");
+    expect(body.indexOf("validateRosterSize(league?.sport")).toBeLessThan(body.indexOf(".delete()"));
+  });
 });
 
 describe("the console", () => {

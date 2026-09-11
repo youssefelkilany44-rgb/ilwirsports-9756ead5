@@ -10,10 +10,10 @@
  * Safety notes:
  *  - Flex publish calls `createFlexLeague` (correct flex_singles/doubles
  *    format + seeded divisions), Team publish calls `createLeague`. Both
- *    create a DRAFT (never public, never charged). The season itself —
- *    entry fee, capacity, registration window, deadlines, level policy —
- *    is created afterwards in the league console + review queue; the wizard
- *    collects those values as DATA and this screen says so.
+ *    create a DRAFT league and a DRAFT first season. Fee, capacity, dates and
+ *    code of conduct therefore survive the wizard without becoming public or
+ *    chargeable. Registration-window fields remain review metadata because
+ *    `league_seasons` has no registration-window columns.
  *  - Tournament publish calls the existing `createTournament` behind an
  *    explicit irreversible-action confirmation (it opens immediately).
  *  - Entry fees collected here are DATA. The authoritative fee is resolved
@@ -30,8 +30,8 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { createLeague } from "@/lib/leagues.functions";
-import { createFlexLeague } from "@/lib/flex-leagues.functions";
+import { createLeague, createSeason } from "@/lib/leagues.functions";
+import { createFlexLeague, createFlexSeason } from "@/lib/flex-leagues.functions";
 import { createTournament } from "@/lib/tournaments.functions";
 import {
   COMPETITION_KINDS,
@@ -110,6 +110,8 @@ function Page() {
   const navigate = useNavigate();
   const createLeagueFn = useServerFn(createLeague);
   const createFlexLeagueFn = useServerFn(createFlexLeague);
+  const createFlexSeasonFn = useServerFn(createFlexSeason);
+  const createTeamSeasonFn = useServerFn(createSeason);
   const createTournamentFn = useServerFn(createTournament);
   const [kind, setKind] = useState<CompetitionKind | null>(null);
   const [step, setStep] = useState<WizardStep>(1);
@@ -177,6 +179,18 @@ function Page() {
       const name = String(draft.name ?? "").trim();
       const sport = String(draft.sport ?? "").trim();
       const city = String(draft.city ?? "").trim();
+      const dateIso = (value: unknown, endOfDay = false) => {
+        if (!value) return null;
+        return new Date(`${String(value)}T${endOfDay ? "23:59:59" : "00:00:00"}+08:00`).toISOString();
+      };
+      const seasonData = {
+        name: `${name} · Season 1`,
+        starts_at: dateIso(draft.season_start),
+        ends_at: dateIso(draft.season_end, true),
+        entry_fee_cents: Math.round(Number(draft.entry_fee_cents ?? 0) * 100),
+        max_teams: Number(draft.max_teams ?? draft.capacity ?? 8),
+        code_of_conduct_md: draft.code_of_conduct ? String(draft.code_of_conduct) : null,
+      };
       if (kind === "tournament") {
         const t = await createTournamentFn({
           data: {
@@ -197,8 +211,7 @@ function Page() {
         // Flex has its own creator (format flex_singles/flex_doubles +
         // seeded E/A/B/C/V divisions). Routing flex through createLeague
         // wrote format='team' — a ladder born as a team season. The season
-        // itself (fee, capacity, registration window, deadlines) is still
-        // created in the league console afterwards — see INTEGRATION NOTES.
+        // is created through the Flex-specific boundary below as a draft.
         const clubRaw = draft.club_id ? String(draft.club_id).trim() : "";
         const row = await createFlexLeagueFn({
           data: {
@@ -210,6 +223,9 @@ function Page() {
             club_id: UUID_RE.test(clubRaw) ? clubRaw : null,
             format: draft.flex_mode === "doubles" ? "flex_doubles" : "flex_singles",
           },
+        });
+        await createFlexSeasonFn({
+          data: { league_id: row.leagueId, ...seasonData, status: "draft" },
         });
         toast.success("Flex draft created.");
         navigate({
@@ -225,6 +241,9 @@ function Page() {
             city: city || null,
             description: draft.description ? String(draft.description).trim() || null : null,
           },
+        });
+        await createTeamSeasonFn({
+          data: { league_id: row.id, ...seasonData, status: "draft" },
         });
         toast.success("Team season draft created.");
         navigate({
