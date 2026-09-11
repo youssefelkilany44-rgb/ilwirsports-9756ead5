@@ -489,14 +489,8 @@ export const listRegistrations = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ season_id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { leagueId, organizerId } = await organizerOfSeason(supabase, data.season_id);
+    const { organizerId } = await organizerOfSeason(supabase, data.season_id);
     if (organizerId !== userId) throw new Error("Forbidden");
-
-    const { data: league } = await supabase
-      .from("leagues")
-      .select("sport")
-      .eq("id", leagueId)
-      .maybeSingle();
     const { data: rows, error } = await supabase
       .from("league_teams")
       .select(
@@ -595,8 +589,15 @@ export const generateFixtures = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { organizerId } = await organizerOfSeason(supabase, data.season_id);
+    const { leagueId, organizerId } = await organizerOfSeason(supabase, data.season_id);
     if (organizerId !== userId) throw new Error("Forbidden");
+    if (!leagueId) throw new Error("League not found");
+
+    const { data: league } = await supabase
+      .from("leagues")
+      .select("sport")
+      .eq("id", leagueId)
+      .maybeSingle();
 
     // The delete below is unscoped, and recompute_league_standings counts only
     // fixtures with status='played' — so wiping the schedule silently zeroes
