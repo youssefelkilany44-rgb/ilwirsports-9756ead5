@@ -1,5 +1,25 @@
 # ILWIR SPORTS - FINAL MAIN CONVERGENCE POINTER
 
+## CURRENT OVERRIDE - 2026-09-12
+
+The current source baseline is GitHub `main` at
+`b0228b4ccc8783850d535ca007089af59c9b10d4`, also reported by the Lovable project
+`30f83fcd-12f5-4c50-9ee3-df47d5332543`. Read
+`docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
+`docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
+
+The Store is not release-green. Current connector evidence reports five open
+source/runtime divergences: a stale or divergent `orders.paid_at` admin signal,
+public-view schema-cache/access failures, product validation failures, realtime
+channel errors, and a product-status/feed-count contract mismatch. The current
+source no longer selects `paid_at`; this must be revalidated against the deployed
+runtime before the signal is called fixed. No production SQL or Lovable Publish
+was performed in this wave. Revalidate this override after each source/deploy
+change and expire it on 2026-09-19.
+
+Evidence: `docs/ai/CONVERGENCE_STATE.md` and `docs/ai/RELEASE_EVIDENCE.md` in
+the same commit as this pointer.
+
 Date: 2026-09-10
 
 Read this file first for the release state. Older checkpoint prose in

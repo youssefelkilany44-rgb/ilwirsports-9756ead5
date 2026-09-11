@@ -1,0 +1,66 @@
+# ILWIR SPORTS - Decisions
+
+Snapshot: 2026-09-12.
+
+## D-001 GitHub source of truth
+
+GitHub `main` at `b0228b4ccc8783850d535ca007089af59c9b10d4` is the current source
+baseline. Lovable reports the same latest source SHA for project
+`30f83fcd-12f5-4c50-9ee3-df47d5332543`.
+
+Decision: work from a clean branch based on this SHA. Do not treat the dirty root
+checkout or the older convergence pointer as the active implementation tree.
+
+## D-002 Runtime errors outrank source optimism
+
+The Store connector reports concrete failures in `/admin/store`, `/store`, product
+admin, and realtime subscriptions.
+
+Decision: Store runtime/source/schema reconciliation is the first implementation
+lane. A passing typecheck or a published Lovable source snapshot cannot close it.
+
+## D-003 Public catalogue remains an explicit boundary
+
+The existing source contract uses `store_public_products` and child public views.
+Private product and importer metadata must remain behind the admin/server boundary.
+
+Decision: fix or verify the existing boundary; do not add a second catalogue model,
+raw-table public wildcard, or JavaScript-only redaction.
+
+## D-004 Import remains draft-first
+
+The current importer pipeline and PR #1 preserve private drafts, provenance, and
+explicit publish behavior.
+
+Decision: review the existing pipeline and PR before extending it. No auto-publish,
+credential export, or scraper bypass is allowed.
+
+## D-005 External proof is separately labelled
+
+HitPay sandbox email evidence, GitHub workflow email evidence, connector telemetry,
+source tests, and Lovable publication are different evidence classes.
+
+Decision: release documents name the class and never promote one class into another.
+
+## D-006 Fleet release gate
+
+The configured Fable planner bridge previously failed before returning a plan. The
+read-only Warp checks now succeed after the required host-permission retry:
+
+- `oz --version`: `Oz v0.2026.09.09.08.26.stable_02`
+- `oz whoami`: Yusuf Hatem, workspace `YUSUF's Team`
+- Fable medium model: `claude-5-1-fable-medium`
+- Astra high model: `gpt-6-astra-high`
+
+Decision: use the exact model IDs above for the transport fallback. No Luna
+executor, merge, or release claim is authorized until Fable returns a plan and
+the host reviews its dependency DAG.
+
+## D-007 Fable Wave 0 verdict
+
+The native planner returned `APPROVE_WITH_NONBLOCKING_NOTES` for the existing
+Wave 0 docs on 2026-09-12. The notes require an exact seven-file doc checkpoint,
+truthful classification of the 292 unchecked rows, an evidence-linked release
+pointer with a revalidation date, and explicit retention of the five live Store
+and MCP divergences. No source, SQL, deployment, or worker action is included in
+this checkpoint.

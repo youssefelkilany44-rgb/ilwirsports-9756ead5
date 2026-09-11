@@ -1,0 +1,38 @@
+# ILWIR SPORTS - Release Evidence
+
+Snapshot: 2026-09-12. Current source: `b0228b4ccc8783850d535ca007089af59c9b10d4`.
+
+| Area | Code | Local test | Database/provider | Browser/deploy | Status | Blocker |
+| --- | --- | --- | --- | --- | --- | --- |
+| Baseline and CI | current GitHub main observed | not rerun in this wave | not applicable | GitHub workflow failures reported by email; runner cause not rechecked | YELLOW | rerun and classify current workflow execution |
+| Store catalogue | public view reader and explicit projections exist | focused tests exist in source; not rerun in this wave | live admin probe resolves the view but receives permission denied; browser-role access unknown | historical telemetry reports schema-cache miss | RED | test anon/auth list and PDP against the deployed build |
+| Store admin | role boundary and overview function exist; current source omits `paid_at` | store summary tests exist in source; not rerun in this wave | live orders projection succeeds without `paid_at` | `/admin/store` telemetry still reports the old `paid_at` query | RED | verify deployed SHA and current admin response |
+| Importer | pipeline present on main; PR #1 open | PR claims 50 focused tests; not independently rerun here | live marketplace extraction not proven | Lovable source synced to main | YELLOW | review PR and run focused gates |
+| HitPay purchase | sandbox path exists in source | historical proof is recorded, not rerun now | sandbox order evidence exists historically | current deploy SHA not independently matched | YELLOW | fresh deployed sandbox proof |
+| HitPay live cutover | owner-only runbook exists | no live test | live keys and mode untouched | no live approval proof | BLOCKED_EXTERNAL | owner authorization and provider readiness |
+| Refund | refund rail and tests exist | historical focused tests exist | live duplicate/refund inventory proof absent | not rerun | YELLOW | targeted runtime proof |
+| Membership | billing path exists | not rerun in this wave | lifecycle proof absent | not rerun | YELLOW | sandbox membership journey |
+| Flex League | existing models and functions exist | not rerun in this wave | player/match lifecycle not proven | not rerun | YELLOW | controlled lifecycle proof |
+| Team League | existing wizard and fixture code exists | not rerun in this wave | teams and fixtures not proven | not rerun | YELLOW | controlled lifecycle proof |
+| Tournament | existing engine and regression tests exist | not rerun in this wave | full progression not proven | not rerun | YELLOW | controlled lifecycle proof |
+| MCP | manifest and tools exist, but schema discovery calls `information_schema` through PostgREST | importer tests not rerun in this wave | admin service-role probe is denied on public views | live connector returns `Invalid schema: information_schema` | RED | least-privilege schema discovery and view grants need review |
+| FCM | signed-action and registration code exists | no device run | device delivery not proven | no physical-device proof | BLOCKED_EXTERNAL | device/background evidence |
+| Email | templates and server paths exist | not rerun | inbox delivery not proven | no inbox delivery proof | YELLOW | provider and inbox evidence |
+| AdSense | source checks exist | not rerun | account approval external | no account Ready proof | BLOCKED_EXTERNAL | publisher approval/CMP evidence |
+| UX and seven tabs | route/component inventory exists | no full browser sweep in this wave | not applicable | no current multi-width proof | YELLOW | independent browser QA |
+
+## Probe limitations
+
+The ilwirsports schema-list connector currently fails while reading
+`information_schema`, so its result cannot certify live columns. Direct admin
+selects can read `orders`, but the same connector is denied on the public views.
+The next Store task must use the real browser roles or an owner-run SQL probe for
+the public access matrix.
+
+## Evidence rules
+
+- Source inspection is not database or deployment proof.
+- A successful HTTP status is not a journey proof.
+- A connector summary is evidence of that connector's observation, not a substitute
+  for persistence, reload, negative-control, or provider evidence.
+- No row is GREEN in this snapshot.

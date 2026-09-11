@@ -1,0 +1,63 @@
+# ILWIR SPORTS - Work Queue
+
+Base for the next implementation wave: `b0228b4ccc8783850d535ca007089af59c9b10d4`.
+
+No executor is released until a bounded task has an approved plan, isolated
+worktree, non-overlapping ownership, and a mechanical evidence contract.
+
+## Wave 0 reconciliation
+
+| ID | Goal | Owner scope | Depends on | Acceptance |
+| --- | --- | --- | --- | --- |
+| W0-001 | Maintain current truth docs | `docs/ai/CONVERGENCE_STATE.md`, `ARCHITECTURE_INVARIANTS.md`, `TASK_LEDGER.md`, `WORK_QUEUE.md`, `DECISIONS.md`, `RELEASE_EVIDENCE.md` | current refs and connector evidence | exact SHA and evidence boundaries; `git diff --check`; no false GREEN |
+| W0-002 | Review importer PR #1 | read-only PR and importer files only | W0-001 | classify patch, merge relation, tests claimed versus locally rerun; no merge action |
+| W0-003 | Reconcile Store runtime errors to source and schema | read-only first; then the smallest owned Store files if a fix is approved | W0-001 | reproduce or falsify `paid_at`, public-view schema cache, product validation, realtime findings; no production SQL |
+| W0-004 | Inventory customer/admin journeys | read-only route/test inventory | W0-001 | route matrix for Store, sessions, clubs, competitions, membership, checkout, and all seven tabs |
+| W0-005 | Audit MCP schema discovery and public-view privileges | `src/lib/mcp/tools/admin-list-tables.ts`, current catalogue migration grants, MCP tests | no broad privilege grant and no production SQL | reproduce connector error, define least-privilege service-role/admin contract, add negative controls |
+
+## First implementation lanes after reconciliation
+
+| ID | Goal | Owned files | Forbidden changes | Required proof |
+| --- | --- | --- | --- | --- |
+| STORE-001 | Repair the Store overview data contract | `src/lib/store-admin.functions.ts`, `src/lib/store-today.ts`, focused tests | no schema guessing, no migration, no zero-on-error fallback | targeted unit test, typecheck, source query-column proof, deployed admin response |
+| STORE-002 | Resolve public catalogue boundary and schema-cache parity | catalogue server reader, public-view migrations, catalogue tests | no wildcard public select, no browser service key, no production apply | anon/auth list and PDP, draft negative control, SEO/feed, PostgREST embed checks |
+| STORE-003 | Stabilize admin product/import validation | exact importer/product dialog files identified by W0-003 | no importer redesign, no auto-publish, no provenance removal | create/edit/import invalid and valid cases, reload persistence, audit evidence |
+| STORE-004 | Reconcile product status and feed counts | read-only source/query contract first | no data edits or status relabeling | explain 4 active versus 8 archived and 33 feed-included rows |
+| MCP-001 | Repair schema discovery without PostgREST system-schema guessing | `src/lib/mcp/tools/admin-list-tables.ts`, focused MCP tests | no arbitrary SQL endpoint, no public schema disclosure | admin schema discovery works through an approved server path; ordinary users remain denied |
+| MCP-002 | Review service-role access to public catalogue views | catalogue migration grant statements and MCP tests | no `USING(true)`, no raw private-table grants, no production apply | admin tool can inspect public views while anon/auth access remains the explicit allow-list |
+| IMPORT-001 | Land or close PR #1 after independent review | importer files touched by PR #1 only | no unrelated cleanup, no merge without owner review | local focused importer tests, typecheck, build, review of the exact diff |
+| QA-001 | Run TestSprite only against a reachable deployed target | `.testsprite` plan/artifacts only | no localhost claim, no production mutation, no credit spend without target and auth | preflight, run ID, failure artifacts, route-level result |
+
+## Later dependency lanes
+
+- Membership payment and entitlement lifecycle
+- Flex player and match lifecycle, including doubles behavior
+- Team League roster, payment, fixture, and result lifecycle
+- Tournament registration and bracket progression
+- FCM and email delivery proof
+- AdSense consent, account, SEO, and layout evidence
+- Independent browser release QA across seven tabs
+
+Every later lane must reuse the existing domain models and cite the invariant file
+before changing money, auth, RLS, migrations, or state transitions.
+
+## Fable Wave 0 review
+
+The native Fable planner returned `APPROVE_WITH_NONBLOCKING_NOTES` for the current
+Wave 0 docs on 2026-09-12. Its ordered DAG is:
+
+1. `W0-LAND`: commit these seven docs only, with a clean worktree and no source or
+   SQL changes.
+2. `W1-LEDGER`: classify all 292 unchecked rows without changing their checkboxes.
+3. `W2-AUDIT`: produce a read-only divergence audit for the five Store/MCP signals.
+4. `W3-FIX-LOWRISK`: only after audit, fix the product validation, schema-discovery,
+   and overview status-contract surfaces; no migrations, RLS, auth, payment, or
+   realtime architecture changes.
+5. `W4-ASTRA`: review public-view privileges, realtime/RLS implications, and money
+   invariants before any architectural change.
+6. `W5-EXTERNAL`: owner/provider gates only: production SQL, Lovable publish, PR #1
+   merge, and HitPay/live evidence.
+
+Required notes: no `/spec-converge` proof exists for current `main`; the five live
+divergences must remain explicit; no executor or release claim is authorized by a
+checkbox snapshot alone.
