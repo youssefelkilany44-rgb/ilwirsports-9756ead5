@@ -4,9 +4,9 @@
 
 The current source baseline remains GitHub `main` at
 `b0228b4ccc8783850d535ca007089af59c9b10d4`, also reported by the Lovable project
-`30f83fcd-12f5-4c50-9ee3-df47d5332543`. The current convergence candidate is
-branch `codex/wave0-convergence-0912` at
-`8f2acdeb83e27cd1f3db742604d7535f2fa7cffc`. Read
+`30f83fcd-12f5-4c50-9ee3-df47d5332543`. The current convergence candidate is the
+feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
+`git rev-parse HEAD`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -15,11 +15,13 @@ source/runtime divergences: a stale or divergent `orders.paid_at` admin signal,
 public-view schema-cache/access failures, product validation failures, realtime
 channel errors, and a product-status/feed-count contract mismatch. The current
 source no longer selects `paid_at`; the W3 status/feed semantics fix is present
-in the candidate, but deployed behavior is not revalidated. The focused W3
-contract passed 3 tests under an isolated Vitest configuration with runtime
-stubs; the repository workspace is unavailable because its Storybook plugin is
-missing. TypeScript and TestSprite remain unverified in this environment. No
-production SQL or Lovable Publish was performed in this wave. Revalidate this
+in the candidate, but deployed behavior is not revalidated. The fresh focused
+Store/MCP/public-club gate passed 32 tests. Direct TypeScript and Vite/Nitro build
+passed. The full unit project ran 6,588 passing tests, 25 failing, 172 skipped,
+with 19 unhandled errors; the Storybook browser project could not launch Chromium
+because of an ICU descriptor error. `npm run build` remains blocked before Vite by
+the Windows-incompatible `bash`/`true` prebuild wrapper. No production SQL or
+Lovable Publish was performed in this wave. Revalidate this
 override after each source/deploy change and expire it on 2026-09-19.
 
 Evidence: `docs/ai/CONVERGENCE_STATE.md` and `docs/ai/RELEASE_EVIDENCE.md` in
@@ -107,10 +109,8 @@ against this candidate tip was not found; older converge markers are historical.
 
 ## Verification boundary
 
-The current candidate's focused contracts passed 25 tests using an isolated test
-config with runtime stubs: public catalogue 14, MCP boundary 8, and W3 overview
-3. The Store-manager lane's 2 tests were blocked by the missing local `zod`
-package, not by an assertion. The normal Vitest workspace is blocked by a
-missing Storybook plugin; TypeScript has no executable/package in this
-environment; no full suite, production SQL, provider request, Lovable Publish,
+The current candidate's focused contracts passed 32 tests using the repository
+configuration. The normal unit project is not green yet (6,588 passed, 25 failed,
+172 skipped, 19 unhandled), and the Storybook browser project is blocked by the
+host Chromium/ICU failure. No production SQL, provider request, Lovable Publish,
 or TestSprite run was performed in this checkpoint.

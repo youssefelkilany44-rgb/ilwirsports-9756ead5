@@ -1,12 +1,13 @@
 # ILWIR SPORTS - Release Evidence
 
-Snapshot: 2026-09-12. Current source: `b0228b4ccc8783850d535ca007089af59c9b10d4`.
+Snapshot: 2026-09-12. Canonical main remains `b0228b4ccc8783850d535ca007089af59c9b10d4`;
+the reviewed local candidate is `codex/wave0-convergence-0912`.
 
 | Area | Code | Local test | Database/provider | Browser/deploy | Status | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
-| Baseline and CI | current GitHub main observed; PR #1 diff reviewed read-only | `git diff --check` passed for PR #1 | not applicable | PR head has 16 failed runs; sampled Typecheck, Vite Build, and RLS jobs have zero steps; main runs not returned | YELLOW | obtain an executable CI run before merging PR #1 |
-| Store catalogue | public view reader and explicit projections exist | `public-catalogue-boundary.test.ts`: 14 passed; MCP boundary audit: 8 passed | live admin probe resolves the view but receives permission denied; browser-role access unknown | historical telemetry reports schema-cache miss | RED | test anon/auth list and PDP against the deployed build |
-| Store admin | role boundary and overview function exist; current source omits `paid_at`; W3 status/feed semantics fix is in `a29ff4bb1` | focused W3 contract: 3 passed via an isolated Vitest config with runtime stubs; repository workspace config remains unavailable | live orders projection succeeds without `paid_at` | `/admin/store` telemetry still reports the old `paid_at` query | RED | verify deployed SHA and current admin response |
+| Baseline and CI | current GitHub main observed; PR #1 diff reviewed read-only; candidate is ahead of main | direct TypeScript passed; direct Vite/Nitro build passed | not applicable | PR head has 16 failed runs; sampled Typecheck, Vite Build, and RLS jobs have zero steps | YELLOW | obtain an executable CI run before merging PR #1 |
+| Store catalogue | public view reader, explicit projections, and defensive related-content rendering exist | focused Store/MCP/public-club gate: 32 passed | live admin probe resolves the view but receives permission denied; browser-role access unknown | historical telemetry reports schema-cache miss | RED | test anon/auth list and PDP against the deployed build |
+| Store admin | role boundary and overview function exist; current source omits `paid_at`; W3 status/feed semantics fix is in `a29ff4bb1` | direct TypeScript and Vite/Nitro build passed | live orders projection succeeds without `paid_at` | `/admin/store` telemetry still reports the old `paid_at` query | RED | verify deployed SHA and current admin response |
 | Importer | pipeline present on main; PR #1 open | PR claims 50 focused tests; not independently rerun here | live marketplace extraction not proven | Lovable source synced to main | YELLOW | review PR and run focused gates |
 | HitPay purchase | sandbox path exists in source | historical proof is recorded, not rerun now | sandbox order evidence exists historically | current deploy SHA not independently matched | YELLOW | fresh deployed sandbox proof |
 | HitPay live cutover | owner-only runbook exists | no live test | live keys and mode untouched | no live approval proof | BLOCKED_EXTERNAL | owner authorization and provider readiness |
@@ -15,11 +16,11 @@ Snapshot: 2026-09-12. Current source: `b0228b4ccc8783850d535ca007089af59c9b10d4`
 | Flex League | existing models and functions exist | not rerun in this wave | player/match lifecycle not proven | not rerun | YELLOW | controlled lifecycle proof |
 | Team League | existing wizard and fixture code exists | not rerun in this wave | teams and fixtures not proven | not rerun | YELLOW | controlled lifecycle proof |
 | Tournament | existing engine and regression tests exist | not rerun in this wave | full progression not proven | not rerun | YELLOW | controlled lifecycle proof |
-| MCP | manifest and tools exist, but schema discovery calls `information_schema` through PostgREST | MCP boundary audit: 8 passed; W3 overview contract: 3 passed; store-manager lane: 2 blocked by missing local `zod` package | admin service-role probe is denied on public views | live connector returns `Invalid schema: information_schema` | RED | least-privilege schema discovery and view grants need review |
+| MCP | manifest and tools exist, but schema discovery calls `information_schema` through PostgREST | boundary, manager, overview, and catalogue contracts passed in the fresh 32-test focused gate | admin service-role probe is denied on public views | live connector returns `Invalid schema: information_schema` | RED | least-privilege schema discovery and view grants need review |
 | FCM | signed-action and registration code exists | no device run | device delivery not proven | no physical-device proof | BLOCKED_EXTERNAL | device/background evidence |
 | Email | templates and server paths exist | not rerun | inbox delivery not proven | no inbox delivery proof | YELLOW | provider and inbox evidence |
 | AdSense | source checks exist | not rerun | account approval external | no account Ready proof | BLOCKED_EXTERNAL | publisher approval/CMP evidence |
-| UX and seven tabs | route/component inventory exists | no full browser sweep in this wave | not applicable | no current multi-width proof | YELLOW | independent browser QA |
+| UX and seven tabs | route/component inventory exists | unit project: 6,588 passed, 25 failed, 172 skipped, 19 unhandled; no browser assertions executed | not applicable | Chromium Storybook project exits with ICU descriptor error | YELLOW | repair browser runner and perform independent multi-width QA |
 
 ## Probe limitations
 
@@ -27,7 +28,9 @@ The ilwirsports schema-list connector currently fails while reading
 `information_schema`, so its result cannot certify live columns. Direct admin
 selects can read `orders`, but the same connector is denied on the public views.
 The next Store task must use the real browser roles or an owner-run SQL probe for
-the public access matrix.
+the public access matrix. The normal npm `prebuild` wrapper is also not portable
+to this Windows host because it assumes `bash` and `true`; direct Vite/Nitro output
+is the currently verified build path.
 
 ## Evidence rules
 

@@ -23,21 +23,28 @@ export function RelatedContent({ type, id, title }: Props) {
     staleTime: 5 * 60 * 1000,
   });
   if (!data) return null;
+  // Server responses are additive; tolerate an older or partially mocked
+  // payload so public SEO pages never crash while rendering related links.
+  const relatedSessions = data.relatedSessions ?? [];
+  const relatedClubs = data.relatedClubs ?? [];
+  const relatedSports = data.relatedSports ?? [];
+  const nearby = data.nearby ?? [];
+  const relatedArticles = data.relatedArticles ?? [];
   const empty =
-    data.relatedSessions.length === 0 &&
-    data.relatedClubs.length === 0 &&
-    data.relatedSports.length === 0 &&
-    data.nearby.length === 0 &&
-    data.relatedArticles.length === 0;
+    relatedSessions.length === 0 &&
+    relatedClubs.length === 0 &&
+    relatedSports.length === 0 &&
+    nearby.length === 0 &&
+    relatedArticles.length === 0;
   if (empty) return null;
   return (
     <InternalLinkGraph
       title={title ?? "Related on ILWIR"}
-      sessions={data.relatedSessions}
-      clubs={data.relatedClubs}
-      athletes={data.nearby}
-      tournaments={data.relatedArticles}
-      hubs={data.relatedSports.map((s) => ({ label: s.label, href: s.href }))}
+      sessions={relatedSessions}
+      clubs={relatedClubs}
+      athletes={nearby}
+      tournaments={relatedArticles}
+      hubs={relatedSports.map((s) => ({ label: s.label, href: s.href }))}
     />
   );
 }

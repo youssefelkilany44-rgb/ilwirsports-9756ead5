@@ -1,5 +1,24 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-10
 
+## CURRENT LOCAL CHECKPOINT - 2026-09-12
+
+Resume from feature branch `codex/wave0-convergence-0912` in the isolated
+worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
+The candidate is ahead of main and must not be merged to main or published
+without the remaining runtime gates. Current local evidence: direct TypeScript
+pass; direct Vite/Nitro build pass; focused Store/MCP/public-club gate 32/32 pass;
+unit project 6,588 pass, 25 fail, 172 skipped, 19 unhandled; browser Storybook
+blocked by Chromium ICU startup; `npm run build` blocked by the Windows
+`bash`/`true` prebuild wrapper. `WARP_EXTERNAL_REVIEW_BLOCKED` is recorded in
+`docs/ai/DECISIONS.md`; do not imply Warp returned a plan. PR #1 at
+`18bf4065c45484555907f4062766d5b68522630a` is a sibling, not integrated.
+
+The current source hardening includes defensive defaults in
+`src/components/seo/RelatedContent.tsx`; its public-club regression passes 5/5.
+Keep production SQL, Lovable Publish, HitPay live cutover, and main integration
+closed until their explicit evidence exists. Read `docs/ai/RELEASE_POINTER.md`
+before taking the next lane.
+
 Read `docs/ai/RELEASE_POINTER.md` first. It is the current source-of-truth
 pointer for branch ancestry, SQL gates, runtime evidence, and the 001-011 task
 inventory. The checkpoint material below is historical context only.

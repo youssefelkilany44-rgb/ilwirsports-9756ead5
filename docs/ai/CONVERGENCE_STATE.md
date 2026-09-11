@@ -1,7 +1,38 @@
 # ILWIR SPORTS - Convergence State
 
-Status: WAVE 0 IN PROGRESS
+Status: WAVE 0 IN PROGRESS - LOCAL CHECKPOINT REVALIDATED
 Snapshot: 2026-09-12
+
+## Current local checkpoint
+
+- Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
+  exact tip with `git rev-parse HEAD`).
+- Base: `origin/main` = `b0228b4ccc8783850d535ca007089af59c9b10d4`; the candidate is
+  ahead and 0 commits behind. Recompute the exact count after each checkpoint.
+- `origin/pr-1` = `18bf4065c45484555907f4062766d5b68522630a` is a sibling of the
+  candidate, not an ancestor and not cherry-equivalent. It remains unmerged.
+- The three generated Sport Hub QA reports were restored after the full test run;
+  they are not part of this checkpoint.
+
+### Fresh local gates
+
+- `npm ci --no-audit --no-fund`: passed in the isolated worktree.
+- `node node_modules/typescript/lib/tsc.js --noEmit --pretty false -p tsconfig.json`:
+  passed.
+- Direct Vite/Nitro build (`node node_modules/vite/bin/vite.js build`): passed,
+  including client, SSR, and Cloudflare/Nitro output. Warnings remain for large
+  chunks, code-split exports, and externalized browser-incompatible modules.
+- `npm run build`: blocked before Vite on Windows because `prebuild` invokes
+  unavailable `bash` and `true`. This is a release-script portability defect,
+  distinct from the direct application build.
+- Focused Store/MCP plus public-club journey: 5 files, 32 tests passed.
+- Unit project: 748 files, 6,588 passed, 25 failed, 172 skipped, 19 unhandled
+  errors. The aggregate failures include credential/network-dependent proofs and
+  test-environment/mock failures; the Storybook browser project could not launch
+  Chromium (`Invalid file descriptor to ICU data`) and executed no tests.
+- The public `RelatedContent` boundary now defaults missing response arrays to
+  empty arrays, preventing a malformed/older payload from crashing a public SEO
+  page. The disposable published-club journey passes 5/5.
 
 ## Canonical source
 
@@ -22,8 +53,9 @@ Build, and RLS jobs each expose zero steps; those samples are classified as
 workflow runs returned by the same connector. The PR remains unmerged pending a
 real executable CI result and owner review.
 
-The GitHub connector and Lovable connector agree on the source SHA. This is source
-parity only. It does not prove production deployment parity.
+The GitHub connector and Lovable connector agree on the main source SHA. This is
+source parity only. It does not prove feature-branch integration, production
+deployment parity, or Lovable publication.
 
 ## Worktree boundaries
 

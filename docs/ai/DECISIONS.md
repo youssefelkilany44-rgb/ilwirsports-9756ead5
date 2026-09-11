@@ -108,3 +108,14 @@ The canonical locked dependency tree was restored with `npm ci` in the isolated
 convergence worktree using a D: drive cache. Real TypeScript now passes and the
 focused Store/MCP suite passes 27/27. No production credentials, SQL, or deploy
 action were used.
+
+## D-011 Warp external review boundary
+
+The requested Warp Delegate Fable transport was attempted on 2026-09-12 with
+`claude-5-1-fable-medium`, an isolated planning worktree, and a sanitized brief.
+Host safety rejected sending repository architecture, paths, commit state, and
+unresolved security/runtime issues to the external transport. This is recorded
+as `WARP_EXTERNAL_REVIEW_BLOCKED`; no Fable result is attributed to that run.
+
+Decision: do not retry through a workaround or indirect transport. Continue with
+local evidence, the native read-only agents where available, and root review.
