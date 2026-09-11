@@ -1,3 +1,10 @@
+## 2026-09-11 — Selected security findings closed
+
+- Payment scan analytics: removed the unrestricted authenticated insert policy and revoked browser-role insert grants. The existing validated server path remains the sole writer through its privileged server client.
+- Public profiles: re-applied column-scoped read grants so phone, phone verification, gender, and payout/bank fields cannot be read by anonymous or signed-in Data API clients. Existing owner-only and staff-authorized functions remain the sensitive-data paths.
+- Evidence: live catalog checks show no authenticated insert policy or grant on `payment_scan_analytics`; `service_role` retains insert. Live column privilege checks deny both browser roles access to all named sensitive profile columns while retaining public identity fields. The profile grant regression test passed (1/1).
+- Scope: only scanner findings `payment_scan_analytics_unrestricted_insert` and `profiles_sensitive_columns_public_exposure` were changed. Unrelated linter findings were not modified.
+
 ## 2026-09-11 — Money + Competition release-train runtime blockers closed
 
 - Membership: manual DuitNow approval now rejects every non-manual billing intent before `apply_membership_event`, preventing an admin path from activating an unverified HitPay intent.
