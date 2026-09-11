@@ -47,7 +47,8 @@ not applied, and member-billing history applied.
 
 ## Runtime readiness
 
-- HITPAY_LIVE_CUTOVER_READY: NO - no authorized sandbox paid request/webhook proof.
+- HITPAY_SANDBOX_RAIL: PROVEN 2026-09-11 - deployed guest purchase, signed callback, order `2e9c4f28-40db-4910-88fd-49ba4c600d65` = paid MYR 89.00.
+- HITPAY_LIVE_CUTOVER_READY: NO - live credentials/mode cutover is owner-only (runbook C1-C3).
 - ADSENSE_READY: NOT_PROVEN - source/readiness checks exist; account/live proof is absent.
 - FCM_DEVICE_PROOF: NOT_PROVEN - urgent-action contract tests pass; no device delivery proof.
 - Production DB, PostgREST roles, two-session concurrency, Lovable Publish, and
