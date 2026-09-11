@@ -284,3 +284,47 @@ adopt the same ref-counted hub. Classified `GENUINELY_MISSING_CODE_TASK`.
   container — HitPay cannot POST the webhook back to `localhost:8080`. Repeat
   the same journey on the published/preview public URL to capture the webhook
   event and the `paid` order row.
+
+## 2026-09-11 — Monetization proof wave (bounded run)
+
+### Deploy
+- Repository HEAD: `51660ab39f9583677cb025975cdda76f5e63d489`.
+- Remote `main`: `51660ab39f9583677cb025975cdda76f5e63d489` (in sync).
+- Deployed `https://ilwirsports.app/version.json` build:
+  `adf15f8289b68dc13a17b3dc0a9ae01e56f43cc4`, branch
+  `edit/edt-6633feb8-e301-49e9-9109-5b3c5edf6184`. Production is therefore NOT
+  serving canonical main. Publishing canonical main remains an owner action.
+- Production origin returns HTTP 200.
+
+### HitPay purchase (unchanged, previously proven)
+- Order `2e9c4f28-40db-4910-88fd-49ba4c600d65`, MYR 89.00, `payment_mode=sandbox`,
+  status `paid`. 23 webhook events, 6 succeeded payments recorded.
+
+### Refund — three real defects found and repaired (RED -> code-fixed, provider run still owed)
+1. `public.refund_requests` (the exactly-once refund ledger) existed only as an
+   unapplied repo migration; it was ABSENT from the live database. Every admin
+   refund would have called HitPay with no idempotency record at all.
+   Applied as a forward migration with GRANTs, RLS, admin policy and an
+   `updated_at` trigger.
+2. The admin order screen minted a NEW idempotency key on each click
+   (`refund:<order>:<attempt++>`), so a double-click sent a second real refund.
+   Key is now stable per order (`refund:<order>:full`).
+3. The refund rail read `payment_method` / `hitpay_payment_id` / `payment_ref`,
+   none of which exist on the live `payments` table (real columns: `provider`,
+   `provider_ref`). Every HitPay refund would have thrown "missing payment id".
+   Rail resolution and the adapter now read the live columns.
+- Ledger reads/claims now fail closed: an unreachable or already-claimed ledger
+  aborts BEFORE any provider call; an order with a `refunded`/`processing` row
+  returns `alreadyApplied` instead of re-refunding under a different key.
+- Verification: `tsgo --noEmit` clean; 41 focused refund/restock/closure tests pass.
+- NOT DONE: no sandbox refund was executed against HitPay in this run.
+
+### Competition data truth
+- Live counts: `flex_players` = 0, `league_teams` = 0, `league_fixtures` = 0.
+- Flex League and Team League end-to-end journeys therefore have NO real data
+  behind them and cannot be claimed green. Screens exist; journeys unproven.
+
+### Not attempted in this bounded run
+Member/membership purchase proof with a real paid account, admin store back
+office wiring sweep, Flex/Team seeded journeys, feed-latency telemetry, device
+push proof.

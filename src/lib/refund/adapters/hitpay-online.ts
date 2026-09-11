@@ -43,9 +43,14 @@ export class HitpayOnlineRefundAdapter implements RefundRailAdapter {
     amount: number,
     idempotencyKey: string,
   ): Promise<RefundAdapterResult> {
-    const paymentId = paymentRow.hitpay_payment_id || paymentRow.payment_ref;
+    // The live `payments` table stores the provider payment id in
+    // `provider_ref`; older/test rows use hitpay_payment_id / payment_ref.
+    const paymentId =
+      paymentRow.hitpay_payment_id || paymentRow.payment_ref || paymentRow.provider_ref;
     if (!paymentId) {
-      throw new Error("Cannot refund via hitpay-online: paymentRow is missing hitpay_payment_id or payment_ref");
+      throw new Error(
+        "Cannot refund via hitpay-online: paymentRow is missing hitpay_payment_id, payment_ref or provider_ref",
+      );
     }
 
     if (!this.apiKey) {
