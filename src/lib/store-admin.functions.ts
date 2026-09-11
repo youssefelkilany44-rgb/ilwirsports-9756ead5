@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { storePermissionsForRoles } from "@/lib/store-admin-permissions";
 
 async function auditSafe(args: {
   actorUserId: string;
@@ -24,30 +25,19 @@ async function auditSafe(args: {
 //   super_admin / admin : full (deploy + rollback + edit)
 //   store_manager       : edit catalog (no deploy / rollback)
 //   moderator           : read-only (audit + versions view)
-type StorePerm = "view" | "edit" | "deploy" | "rollback";
-
 async function getRoles(supabase: any, userId: string): Promise<string[]> {
   const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);
   if (error) throw new Error(error.message);
   return (data ?? []).map((r: any) => r.role);
 }
 
-function permsFor(roles: string[]): Record<StorePerm, boolean> {
-  const has = (...r: string[]) => roles.some((x) => r.includes(x));
-  const full = has("admin");
-  const manager = has("store_manager");
-  const mod = has("moderator");
-  return {
-    view: full || manager || mod,
-    edit: full || manager,
-    deploy: full,
-    rollback: full,
-  };
-}
-
-async function assertPerm(supabase: any, userId: string, perm: StorePerm) {
+async function assertPerm(
+  supabase: any,
+  userId: string,
+  perm: "view" | "edit" | "deploy" | "rollback",
+) {
   const roles = await getRoles(supabase, userId);
-  const perms = permsFor(roles);
+  const perms = storePermissionsForRoles(roles);
   if (!perms[perm]) throw new Error(`Not authorized: requires "${perm}" permission`);
   return perms;
 }
@@ -62,7 +52,7 @@ export const getMyStorePerms = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     const roles = await getRoles(supabase, userId);
-    return { roles, perms: permsFor(roles) };
+    return { roles, perms: storePermissionsForRoles(roles) };
   });
 
 /**
