@@ -5,6 +5,35 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { updatePaymentStatus } from "@/lib/admin.functions";
 import type { PaymentRow, RefundRailId } from "./rail";
 import { getRefundAdapter } from "./adapters";
+import { orderPaymentMode } from "@/lib/payment-mode";
+import type { HitpayMode } from "@/lib/hitpay-mode";
+
+/**
+ * The refund must go back through the environment the money came in on.
+ * Resolved from the ORDER row, never from ambient HITPAY_MODE and never from
+ * the caller. `unknown` (rows predating orders.payment_mode) fails closed:
+ * guessing sends either a live payment id to the sandbox API or a sandbox id
+ * with live credentials.
+ */
+export async function resolveOrderRefundMode(
+  admin: any,
+  orderId: string,
+): Promise<HitpayMode> {
+  const { data: order, error } = await admin
+    .from("orders")
+    .select("id, payment_mode")
+    .eq("id", orderId)
+    .maybeSingle();
+  if (error) throw new Error(`REFUND_ORDER_LOOKUP_FAILED: ${error.message}`);
+  if (!order) throw new Error(`REFUND_ORDER_NOT_FOUND: no order "${orderId}".`);
+  const mode = orderPaymentMode(order as { payment_mode?: string | null });
+  if (mode === "unknown") {
+    throw new Error(
+      `REFUND_MODE_UNKNOWN: order "${orderId}" has no recorded payment environment. Refund it through the provider dashboard and record it manually rather than guessing sandbox or live.`,
+    );
+  }
+  return mode;
+}
 
 export interface RefundOrderInput {
   orderId: string;
@@ -118,6 +147,12 @@ export async function executeRefundOrder(
     railId = "hitpay-online";
   }
 
+  // 6b. Resolve the payment environment BEFORE claiming the idempotency key,
+  // so an unrefundable (unknown-mode) order does not burn the key on a stuck
+  // "processing" row.
+  const refundMode =
+    railId === "hitpay-online" ? await resolveOrderRefundMode(supabaseAdmin, input.orderId) : null;
+
   // 7. Insert processing state into refund ledger
   await (supabaseAdmin as any).from("refund_requests").insert({
     order_id: input.orderId,
@@ -128,8 +163,11 @@ export async function executeRefundOrder(
     status: "processing",
   });
 
-  // 8. Dispatch to rail adapter
-  const adapter = getRefundAdapter(railId);
+  // 8. Dispatch to rail adapter, bound to the order's own payment environment
+  const adapter =
+    railId === "hitpay-online" && refundMode
+      ? getRefundAdapter(railId, { mode: refundMode })
+      : getRefundAdapter(railId);
   let adapterResult: { providerRef: string; amount: number };
   try {
     adapterResult = await adapter.refund(paymentRow as PaymentRow, refundAmount, input.idempotencyKey);

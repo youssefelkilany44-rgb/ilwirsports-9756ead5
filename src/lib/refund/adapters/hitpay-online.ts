@@ -1,7 +1,14 @@
-import { hitpayApiBase, resolveHitpayCredentials } from "@/lib/hitpay-mode";
+import { hitpayApiBase, resolveHitpayCredentials, type HitpayMode } from "@/lib/hitpay-mode";
 import type { PaymentRow, RefundAdapterResult, RefundRailAdapter } from "../rail";
 
 export interface HitpayOnlineAdapterOptions {
+  /**
+   * The environment this refund belongs to. REQUIRED in practice: it is
+   * resolved from the ORDER (orders.payment_mode), never from ambient config,
+   * so a live payment id can never be posted to the sandbox host and a sandbox
+   * payment id can never be posted with live credentials.
+   */
+  mode?: HitpayMode;
   apiKey?: string;
   baseUrl?: string;
   fetchFn?: typeof fetch;
@@ -9,22 +16,25 @@ export interface HitpayOnlineAdapterOptions {
 
 /**
  * HitPay Online Refund Adapter (FR-045, FR-049)
- * Interacts with HitPay Refund API, SANDBOX ONLY.
+ *
+ * Mode-bound: the host AND the credential come from the same resolved mode.
+ * The previous version pinned the host to sandbox forever, which meant the
+ * first live refund would either be impossible or — worse, once someone
+ * "fixed" the key — send a production payment id to the sandbox API.
  * Performs NO database writes and NO notifications.
  */
 export class HitpayOnlineRefundAdapter implements RefundRailAdapter {
   readonly railId = "hitpay-online" as const;
+  readonly mode: HitpayMode;
   private apiKey: string | undefined;
   private baseUrl: string;
   private fetch: typeof fetch;
 
   constructor(options?: HitpayOnlineAdapterOptions) {
-    // The base URL below is pinned to sandbox on purpose, so the key must be
-    // the SANDBOX key — not the shared HITPAY_API_KEY, which becomes the live
-    // key the moment the owner cuts over and would then be posted to the
-    // sandbox refund endpoint. Pair the credential with the host it is sent to.
-    this.apiKey = options?.apiKey ?? (resolveHitpayCredentials("sandbox").apiKey || undefined);
-    this.baseUrl = options?.baseUrl ?? `${hitpayApiBase("sandbox")}/v1/refund`;
+    this.mode = options?.mode ?? "sandbox";
+    // Credential and host are chosen together from this adapter's mode.
+    this.apiKey = options?.apiKey ?? (resolveHitpayCredentials(this.mode).apiKey || undefined);
+    this.baseUrl = options?.baseUrl ?? `${hitpayApiBase(this.mode)}/v1/refund`;
     this.fetch = options?.fetchFn ?? globalThis.fetch;
   }
 
@@ -39,7 +49,9 @@ export class HitpayOnlineRefundAdapter implements RefundRailAdapter {
     }
 
     if (!this.apiKey) {
-      throw new Error("Cannot refund via hitpay-online: HITPAY_API_KEY is not configured");
+      throw new Error(
+        `Cannot refund via hitpay-online: no ${this.mode} HitPay API key is configured. Refunds fail closed rather than using the other environment's credentials.`,
+      );
     }
 
     const amountDecimal = (amount / 100).toFixed(2);
