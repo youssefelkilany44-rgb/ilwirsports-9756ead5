@@ -6,7 +6,7 @@ The current source baseline remains GitHub `main` at
 `b0228b4ccc8783850d535ca007089af59c9b10d4`, also reported by the Lovable project
 `30f83fcd-12f5-4c50-9ee3-df47d5332543`. The current convergence candidate is
 branch `codex/wave0-convergence-0912` at
-`abbc59a2b049a27f04038c9580b29e1dd5ee77b`. Read
+`04a8ca2ff3d139da2075dbd075bddb86a6d9d261`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
