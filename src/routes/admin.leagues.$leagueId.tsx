@@ -14,7 +14,7 @@ import {
   adminArchiveLeague,
 } from "@/lib/admin-leagues.functions";
 import { createFlexSeason, closeFlexSeason } from "@/lib/flex-leagues.functions";
-import { closeLeagueSeason } from "@/lib/leagues.functions";
+import { closeLeagueSeason, createSeason } from "@/lib/leagues.functions";
 import {
   getSeasonCloseReadiness,
   recordSeasonCloseOverride,
@@ -152,6 +152,7 @@ function AdminLeagueDetail() {
       {showCreateSeason && (
         <CreateSeasonSheet
           leagueId={leagueId}
+          format={L.format}
           onClose={() => setShowCreateSeason(false)}
           onCreated={() => {
             setShowCreateSeason(false);
@@ -438,14 +439,18 @@ function SeasonCloseReadiness({
 
 function CreateSeasonSheet({
   leagueId,
+  format,
   onClose,
   onCreated,
 }: {
   leagueId: string;
+  format?: string;
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const create = useServerFn(createFlexSeason);
+  const createFlex = useServerFn(createFlexSeason);
+  const createTeam = useServerFn(createSeason);
+  const isFlex = leagueTier(format) === "flex";
   const [name, setName] = useState("");
   const [feeRm, setFeeRm] = useState("");
   const [maxTeams, setMaxTeams] = useState("32");
@@ -456,17 +461,18 @@ function CreateSeasonSheet({
   const m = useMutation({
     mutationFn: async () => {
       if (name.trim().length < 2) throw new Error("Season name required");
-      return create({
-        data: {
-          league_id: leagueId,
-          name: name.trim(),
-          starts_at: startsAt ? new Date(startsAt).toISOString() : null,
-          ends_at: endsAt ? new Date(endsAt).toISOString() : null,
-          entry_fee_cents: centsFromRm(feeRm),
-          max_teams: Math.max(2, Number(maxTeams) || 32),
-          code_of_conduct_md: coc.trim() || null,
-        },
-      });
+      const payload = {
+        league_id: leagueId,
+        name: name.trim(),
+        starts_at: startsAt ? new Date(startsAt).toISOString() : null,
+        ends_at: endsAt ? new Date(endsAt).toISOString() : null,
+        entry_fee_cents: centsFromRm(feeRm),
+        max_teams: Math.max(2, Number(maxTeams) || 32),
+        code_of_conduct_md: coc.trim() || null,
+      };
+      return isFlex
+        ? createFlex({ data: payload })
+        : createTeam({ data: { ...payload, status: "open" } });
     },
     onSuccess: () => {
       toast.success("Season created");
@@ -504,7 +510,7 @@ function CreateSeasonSheet({
                 placeholder="0.00 (free)"
               />
             </Field>
-            <Field label="Max players">
+            <Field label={isFlex ? "Max players" : "Max teams"}>
               <input
                 value={maxTeams}
                 onChange={(e) => setMaxTeams(e.target.value)}

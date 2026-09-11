@@ -29,6 +29,7 @@ import {
   createSeason,
   listRegistrations,
   approveRegistration,
+  rejectRegistration,
   generateFixtures,
   enterResult,
   scheduleFixtureAsSession,
@@ -397,6 +398,7 @@ function RegistrationsTab({ seasonId, leagueId }: { seasonId: string; leagueId: 
   const qc = useQueryClient();
   const listFn = useServerFn(listRegistrations);
   const approveFn = useServerFn(approveRegistration);
+  const rejectFn = useServerFn(rejectRegistration);
 
   const { data, isLoading } = useQuery({
     queryKey: ["league-regs", seasonId],
@@ -407,6 +409,18 @@ function RegistrationsTab({ seasonId, leagueId }: { seasonId: string; leagueId: 
     try {
       await approveFn({ data: { team_id: teamId } });
       toast.success("Team confirmed");
+      qc.invalidateQueries({ queryKey: ["league-regs", seasonId] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  async function reject(teamId: string, teamName: string) {
+    const reason = window.prompt(`Why is ${teamName} not being accepted?`);
+    if (!reason?.trim()) return;
+    try {
+      await rejectFn({ data: { team_id: teamId, reason: reason.trim() } });
+      toast.success("Registration declined");
       qc.invalidateQueries({ queryKey: ["league-regs", seasonId] });
     } catch (e) {
       toast.error((e as Error).message);
@@ -448,12 +462,20 @@ function RegistrationsTab({ seasonId, leagueId }: { seasonId: string; leagueId: 
               Squad
             </Link>
             {t.status === "pending_payment" && (
-              <button
-                onClick={() => approve(t.id)}
-                className="rounded-full bg-primary text-primary-foreground px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1"
-              >
-                <Check className="size-3.5" /> Approve
-              </button>
+              <>
+                <button
+                  onClick={() => reject(t.id, t.name)}
+                  className="min-h-11 rounded-full border border-destructive/40 px-3 py-2 text-xs font-semibold text-destructive"
+                >
+                  Decline
+                </button>
+                <button
+                  onClick={() => approve(t.id)}
+                  className="min-h-11 rounded-full bg-primary text-primary-foreground px-3 py-2 text-xs font-semibold inline-flex items-center gap-1"
+                >
+                  <Check className="size-3.5" /> Approve
+                </button>
+              </>
             )}
           </div>
         </div>

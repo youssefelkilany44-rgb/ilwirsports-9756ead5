@@ -23,7 +23,10 @@ import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
 import { getSportMeta } from "@/lib/allowed-sports";
 import { supabase } from "@/integrations/supabase/client";
-import { createSafeChannel } from "@/integrations/supabase/safe-channel";
+import {
+  reconnectSessionCapacity,
+  subscribeSessionCapacity,
+} from "@/integrations/supabase/session-capacity-hub";
 import { computeCapacity, nextBackoffMs } from "@/lib/capacity";
 import { track } from "@/lib/analytics";
 import { formatDistance, useDistanceStore } from "@/lib/distance";
@@ -265,7 +268,6 @@ function PremiumSessionCardImpl({
   const sportVariants = SPORT_MOTION[sportName];
   const persona: Personality = SPORT_PERSONALITY[sportName] ?? { glow: 1, pulseDur: 1.8 };
   const [swipeProgress, setSwipeProgress] = React.useState(0);
-  const instanceId = React.useId();
 
   // Distance preferences + GPS area for the right-aligned distance pill.
   const distUnit = useDistanceStore((s) => s.unit);
@@ -364,33 +366,25 @@ function PremiumSessionCardImpl({
     // Always fetch a fresh count on mount/refresh — don't trust stale props.
     fetchCount();
 
-    const cleanup = createSafeChannel(
-      `sp:${s.id}:${instanceId}:${refreshNonce}`,
-      (ch) =>
-        ch.on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "session_participants",
-            filter: `session_id=eq.${s.id}`,
-          },
-          () => {
-            if (!cancelled) fetchCount();
-          },
-        ),
+    const cleanup = subscribeSessionCapacity(
+      s.id,
+      () => {
+        if (!cancelled) fetchCount();
+      },
       (status) => {
         if (cancelled) return;
-        if (status === "SUBSCRIBED") {
+        if (status === "live") {
           setSubStatus("live");
           setCapError(null);
           setRetryAttempt(0);
           setNextRetryAt(null);
           reportSub("live");
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        } else if (status === "error") {
           setSubStatus("error");
           setCapError("Live updates disconnected");
           reportSub("error", { reason: status });
+        } else {
+          setSubStatus("joining");
         }
       },
     );
@@ -437,7 +431,8 @@ function PremiumSessionCardImpl({
       setRetryAttempt(0);
       setNextRetryAt(null);
       track("session_card.capacity_manual_refresh", { session_id: s.id });
-      // Bump nonce to also re-establish the realtime channel and re-fetch.
+      reconnectSessionCapacity(s.id);
+      // Bump nonce so this card also performs its authoritative count fetch.
       setRefreshNonce((n) => n + 1);
     },
     [liveCount, s.id],
