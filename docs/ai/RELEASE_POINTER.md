@@ -18,7 +18,7 @@ this pointer.
   self-embed a commit hash.
 - Lovable expected SHA: the final candidate SHA returned by the remote feature
   ref and then fast-forwarded to `main`; no Publish or deployment is claimed.
-- Deployed SHA: NOT_PROVEN.
+- Deployed SHA: `adf15f8289b68dc13a17b3dc0a9ae01e56f43cc4` (branch `edit/edt-6633feb8`), measured 2026-09-11 from `https://ilwirsports.app/version.json`. This is NOT canonical main `51660ab39`.
 
 The reviewed implementation snapshot `2728d7453` contains the named onboarding,
 admin-session, consent, membership-state, signup, mobile PDP/Home, chat,
