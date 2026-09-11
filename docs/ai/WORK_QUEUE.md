@@ -5,6 +5,17 @@ Base for the next implementation wave: `b0228b4ccc8783850d535ca007089af59c9b10d4
 No executor is released until a bounded task has an approved plan, isolated
 worktree, non-overlapping ownership, and a mechanical evidence contract.
 
+## Current checkpoint status (2026-09-12)
+
+| Wave | Result | Evidence | Remaining boundary |
+| --- | --- | --- | --- |
+| W0 | Landed on `codex/wave0-convergence-0912` | convergence docs, release pointer, invariants, and evidence records committed | branch is not pushed; `main` is unchanged |
+| W1 | Landed | 292 unchecked rows have a truthful disposition; no task checkbox was changed | runtime/provider/owner proof remains external where classified |
+| W2 | Landed | read-only audit recorded five Store/MCP divergence classes | live grants, schema cache, deployment, and browser roles remain unverified |
+| W3 | Partially landed | `a29ff4bb1` clarifies admin status/feed semantics; focused overview 3/3; public catalogue 14/14; MCP boundary 8/8 | product validation and schema discovery still need an approved contract; Store-manager lane is blocked by missing local `zod` |
+| W4 | Reviewed | Astra boundary advice recorded in `ARCHITECTURE_INVARIANTS.md` and `DECISIONS.md` | no migration, RLS, grant, payment, or realtime architecture change is approved by source-only evidence |
+| W5 | Open | owner/provider work is isolated in the release evidence matrix | no production SQL, Lovable Publish, live HitPay cutover, or device FCM proof |
+
 ## Wave 0 reconciliation
 
 | ID | Goal | Owner scope | Depends on | Acceptance |
