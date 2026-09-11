@@ -14,6 +14,7 @@ import {
   listTeamRoster,
   removeRosterPlayer,
   searchRosterCandidates,
+  transferTeamCaptain,
   updateRosterPlayer,
 } from "@/lib/league-roster.functions";
 import { SQUAD_POSITIONS, type SquadPosition } from "@/lib/league-roster";
@@ -34,6 +35,7 @@ export function RosterBoard({ teamId }: { teamId: string }) {
   const updateFn = useServerFn(updateRosterPlayer);
   const removeFn = useServerFn(removeRosterPlayer);
   const searchFn = useServerFn(searchRosterCandidates);
+  const transferFn = useServerFn(transferTeamCaptain);
 
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -76,6 +78,16 @@ export function RosterBoard({ teamId }: { teamId: string }) {
       toast.success("Removed from the roster");
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not remove that player"),
+  });
+
+  const transfer = useMutation({
+    mutationFn: (userId: string) =>
+      transferFn({ data: { team_id: teamId, new_captain_user_id: userId } }),
+    onSuccess: () => {
+      invalidate();
+      toast.success("Captaincy transferred");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Could not transfer captaincy"),
   });
 
   async function runSearch() {
@@ -237,17 +249,31 @@ export function RosterBoard({ teamId }: { teamId: string }) {
                     <Shirt className="size-3.5" />
                   </button>
                   {p.user_id !== captainId && (
-                    <button
-                      type="button"
-                      aria-label="Remove from roster"
-                      onClick={() => {
-                        if (window.confirm(`Remove ${p.profiles?.display_name ?? "this player"} from the roster?`))
-                          remove.mutate(p.user_id);
-                      }}
-                      className="grid size-8 place-items-center rounded-lg border border-border text-destructive"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        aria-label="Make team captain"
+                        title="Make team captain"
+                        onClick={() => {
+                          if (window.confirm(`Make ${p.profiles?.display_name ?? "this player"} the team captain?`))
+                            transfer.mutate(p.user_id);
+                        }}
+                        className="grid size-11 place-items-center rounded-lg border border-gold/40 text-gold"
+                      >
+                        <Crown className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Remove from roster"
+                        onClick={() => {
+                          if (window.confirm(`Remove ${p.profiles?.display_name ?? "this player"} from the roster?`))
+                            remove.mutate(p.user_id);
+                        }}
+                        className="grid size-11 place-items-center rounded-lg border border-border text-destructive"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </>
                   )}
                 </div>
               )}

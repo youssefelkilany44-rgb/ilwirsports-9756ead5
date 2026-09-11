@@ -19,6 +19,15 @@ export type PublicFlexPlayerRow = {
   club_listing_kind: string | null;
 };
 
+export type PublicFlexDivisionRow = {
+  id: string;
+  code: string;
+  name: string;
+  sort: number;
+  min_rating: number | null;
+  max_rating: number | null;
+};
+
 const playerArgs = z.object({
   seasonId: z.string().uuid().optional(),
   userId: z.string().uuid().optional(),
@@ -48,4 +57,24 @@ export const getPublicFlexRatingHistory = createServerFn({ method: "GET" })
     );
     if (error) throw new Error(error.message);
     return (rows ?? []) as Array<{ rating_after: number; computed_at: string; season_id: string }>;
+  });
+
+export const getPublicFlexDivisions = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ leagueId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }): Promise<PublicFlexDivisionRow[]> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: league } = await supabaseAdmin
+      .from("leagues")
+      .select("id, status, review_status, format")
+      .eq("id", data.leagueId)
+      .maybeSingle();
+    if (!league || league.status === "draft" || league.review_status !== "approved") return [];
+    if (league.format !== "flex_singles" && league.format !== "flex_doubles") return [];
+    const { data: rows, error } = await supabaseAdmin
+      .from("league_divisions")
+      .select("id, code, name, sort, min_rating, max_rating")
+      .eq("league_id", data.leagueId)
+      .order("sort", { ascending: true });
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as PublicFlexDivisionRow[];
   });

@@ -38,7 +38,7 @@ import { FlexPlayoffs } from "./FlexPlayoffs";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { deriveProTelemetry, type ProTelemetry } from "@/lib/flex-pro-insights";
-import { getPublicFlexPlayers } from "@/lib/public-flex-players";
+import { getPublicFlexDivisions, getPublicFlexPlayers } from "@/lib/public-flex-players";
 
 type FlexTab = "overview" | "standings" | "feed" | "playoffs" | "matches" | "propose" | "players";
 
@@ -77,6 +77,7 @@ export function FlexLeagueShell({
   myTier: DisplayTier | null;
 }) {
   const fetchPublicFlexPlayers = useServerFn(getPublicFlexPlayers);
+  const fetchPublicFlexDivisions = useServerFn(getPublicFlexDivisions);
   const [tab, setTab] = useState<FlexTab>("overview");
   const [seasonId, setSeasonId] = useState<string | null>(null);
   const [divisionId, setDivisionId] = useState<string | null>(null);
@@ -100,14 +101,7 @@ export function FlexLeagueShell({
 
   const { data: divisions = [] } = useQuery({
     queryKey: ["flex-divisions", leagueId],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("league_divisions")
-        .select("id, code, name, sort, min_rating, max_rating")
-        .eq("league_id", leagueId)
-        .order("sort", { ascending: true });
-      return data ?? [];
-    },
+    queryFn: () => fetchPublicFlexDivisions({ data: { leagueId } }),
   });
   const activeDivisionId = divisionId ?? divisions[0]?.id ?? null;
 

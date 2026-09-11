@@ -3,8 +3,8 @@
  *
  * Mounts multiple cards for the same session id, then unmounts them and
  * swaps session ids, asserting:
- *  1. Each card creates its own uniquely-named channel (no collision).
- *  2. Every created channel is `removeChannel`d on unmount.
+ *  1. Cards for the same session share one channel.
+ *  2. The shared channel remains until its final consumer unmounts.
  *  3. Changing the session id tears down the old channel and creates a new one.
  *  4. No throws or unhandled rejections during the lifecycle.
  */
@@ -29,6 +29,9 @@ vi.mock("@tanstack/react-router", () => ({
     invalidate: vi.fn(),
   }),
   Link: ({ children, ...rest }: any) => React.createElement("a", rest, children),
+}));
+vi.mock("@/hooks/use-user-id", () => ({
+  useUserId: () => "00000000-0000-4000-8000-000000000001",
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -81,6 +84,7 @@ vi.mock("framer-motion", () => {
 });
 
 import { PremiumSessionCard, type PremiumSession } from "@/components/cards/PremiumSessionCard";
+import { __resetSessionCapacityHubForTests } from "@/integrations/supabase/session-capacity-hub";
 
 const makeSession = (id: string): PremiumSession => ({
   id,
@@ -103,11 +107,12 @@ const flush = async () => {
 
 afterEach(() => {
   cleanup();
+  __resetSessionCapacityHubForTests();
   channels.length = 0;
 });
 
 describe("PremiumSessionCard › realtime channel hygiene", () => {
-  it("mounts multiple cards for the same session without channel collisions or throws", async () => {
+  it("shares one channel across multiple cards for the same session", async () => {
     const s = makeSession("s-multi");
     const { unmount } = render(
       <>
@@ -118,11 +123,8 @@ describe("PremiumSessionCard › realtime channel hygiene", () => {
     );
     await flush();
 
-    // Three distinct channels for the same session id.
-    const sChans = channels.filter((c) => c.name.startsWith("sp:s-multi:"));
-    expect(sChans.length).toBe(3);
-    const unique = new Set(sChans.map((c) => c.name));
-    expect(unique.size).toBe(3);
+    const sChans = channels.filter((c) => c.name === "session-capacity:s-multi");
+    expect(sChans.length).toBe(1);
 
     unmount();
     await flush();
@@ -136,7 +138,7 @@ describe("PremiumSessionCard › realtime channel hygiene", () => {
     const { rerender, unmount } = render(<Wrapper id="s-a" />);
     await flush();
 
-    const firstA = channels.find((c) => c.name.startsWith("sp:s-a:"));
+    const firstA = channels.find((c) => c.name === "session-capacity:s-a");
     expect(firstA).toBeTruthy();
     expect(firstA!.removed).toBe(false);
 
@@ -145,7 +147,7 @@ describe("PremiumSessionCard › realtime channel hygiene", () => {
 
     // Old channel is removed, new one created for the new session id.
     expect(firstA!.removed).toBe(true);
-    const firstB = channels.find((c) => c.name.startsWith("sp:s-b:"));
+    const firstB = channels.find((c) => c.name === "session-capacity:s-b");
     expect(firstB).toBeTruthy();
     expect(firstB!.removed).toBe(false);
 

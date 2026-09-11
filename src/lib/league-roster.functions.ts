@@ -231,6 +231,34 @@ export const removeRosterPlayer = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const transferTeamCaptain = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ team_id: z.string().uuid(), new_captain_user_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const ctx = await loadTeamContext(supabase, data.team_id);
+    await assertRosterManager(supabase, userId, ctx);
+    if (ctx.captainUserId === data.new_captain_user_id) return { ok: true, changed: false };
+
+    const { data: rostered } = await ((supabase as any).from("league_team_players"))
+      .select("user_id")
+      .eq("team_id", data.team_id)
+      .eq("user_id", data.new_captain_user_id)
+      .maybeSingle();
+    if (!rostered) throw new Error("The new captain must be on this team roster first.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("league_teams")
+      .update({ captain_user_id: data.new_captain_user_id })
+      .eq("id", data.team_id)
+      .eq("captain_user_id", ctx.captainUserId);
+    if (error) throw new Error(error.message);
+    return { ok: true, changed: true };
+  });
+
 // ─── Matchday squad ─────────────────────────────────────────────────────────
 
 export const getFixtureSquad = createServerFn({ method: "POST" })

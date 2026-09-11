@@ -1,0 +1,102 @@
+/** One realtime subscription per session, shared by every mounted session card. */
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { supabase } from "./client";
+
+export type SessionCapacityStatus = "joining" | "live" | "error";
+type ChangeListener = () => void;
+type StatusListener = (status: SessionCapacityStatus) => void;
+
+type Entry = {
+  channel: RealtimeChannel;
+  refs: number;
+  changes: Set<ChangeListener>;
+  statuses: Set<StatusListener>;
+};
+
+const entries = new Map<string, Entry>();
+
+function createEntry(sessionId: string): Entry {
+  const changes = new Set<ChangeListener>();
+  const statuses = new Set<StatusListener>();
+  const channel = supabase
+    .channel(`session-capacity:${sessionId}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "session_participants",
+        filter: `session_id=eq.${sessionId}`,
+      },
+      () => changes.forEach((listener) => listener()),
+    );
+
+  const entry = { channel, refs: 0, changes, statuses };
+  try {
+    channel.subscribe((status) => {
+      const next: SessionCapacityStatus =
+        status === "SUBSCRIBED" ? "live" : status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED" ? "error" : "joining";
+      statuses.forEach((listener) => listener(next));
+    });
+  } catch {
+    queueMicrotask(() => statuses.forEach((listener) => listener("error")));
+  }
+  return entry;
+}
+
+export function subscribeSessionCapacity(
+  sessionId: string,
+  onChange: ChangeListener,
+  onStatus: StatusListener,
+): () => void {
+  let entry = entries.get(sessionId);
+  if (!entry) {
+    entry = createEntry(sessionId);
+    entries.set(sessionId, entry);
+  }
+  entry.refs += 1;
+  entry.changes.add(onChange);
+  entry.statuses.add(onStatus);
+
+  return () => {
+    const current = entries.get(sessionId);
+    if (!current) return;
+    current.changes.delete(onChange);
+    current.statuses.delete(onStatus);
+    current.refs -= 1;
+    if (current.refs > 0) return;
+    entries.delete(sessionId);
+    try {
+      void Promise.resolve(supabase.removeChannel(current.channel)).catch(() => {});
+    } catch {}
+  };
+}
+
+export function reconnectSessionCapacity(sessionId: string) {
+  const current = entries.get(sessionId);
+  if (!current) return;
+  const changes = current.changes;
+  const statuses = current.statuses;
+  const refs = current.refs;
+  try {
+    void Promise.resolve(supabase.removeChannel(current.channel)).catch(() => {});
+  } catch {}
+  const replacement = createEntry(sessionId);
+  replacement.refs = refs;
+  replacement.changes = changes;
+  replacement.statuses = statuses;
+  entries.set(sessionId, replacement);
+}
+
+export function __sessionCapacityHubForTests() {
+  return { size: entries.size, refs: (sessionId: string) => entries.get(sessionId)?.refs ?? 0 };
+}
+
+export function __resetSessionCapacityHubForTests() {
+  for (const entry of entries.values()) {
+    try {
+      void Promise.resolve(supabase.removeChannel(entry.channel)).catch(() => {});
+    } catch {}
+  }
+  entries.clear();
+}

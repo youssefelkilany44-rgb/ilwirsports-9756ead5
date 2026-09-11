@@ -3,7 +3,7 @@
  *
  * Stops the maze: the first staff/admin screen asks WHAT ARE YOU CREATING?
  * (FLEX LEAGUE / TEAM LEAGUE / TOURNAMENT), then guided steps
- * 1.TYPE 2.BASICS 3.FORMAT 4.REGISTRATION 5.REVIEW 6.PUBLISH —
+ * 1.TYPE 2.BASICS 3.FORMAT 4.SCHEDULE 5.REGISTRATION 6.REVIEW 7.PUBLISH —
  * only revealing fields relevant to the chosen format.
  *
  * Field visibility is data, not branching UI code: `visibleFieldsFor(kind)`
@@ -36,15 +36,16 @@ export const KIND_BLURB: Record<CompetitionKind, string> = {
   tournament: "Bracket or round robin. Seeds, rounds, one champion.",
 };
 
-export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6;
+export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export const WIZARD_STEPS: readonly { n: WizardStep; key: string; label: string }[] = [
   { n: 1, key: "type", label: "Type" },
   { n: 2, key: "basics", label: "Basics" },
   { n: 3, key: "format", label: "Format" },
-  { n: 4, key: "registration", label: "Registration" },
-  { n: 5, key: "review", label: "Review" },
-  { n: 6, key: "publish", label: "Publish" },
+  { n: 4, key: "schedule", label: "Schedule" },
+  { n: 5, key: "registration", label: "Registration" },
+  { n: 6, key: "review", label: "Review" },
+  { n: 7, key: "publish", label: "Publish" },
 ] as const;
 
 export function isCompetitionKind(value: unknown): value is CompetitionKind {
@@ -88,9 +89,9 @@ export const FIELD_STEP: Record<WizardField, WizardStep> = {
   flex_mode: 3,
   level_policy: 3,
   division_count: 3,
-  season_start: 3,
-  season_end: 3,
-  match_deadline_days: 3,
+  season_start: 4,
+  season_end: 4,
+  match_deadline_days: 4,
   roster_min: 3,
   roster_max: 3,
   max_teams: 3,
@@ -100,11 +101,11 @@ export const FIELD_STEP: Record<WizardField, WizardStep> = {
   seed_policy: 3,
   max_entrants: 3,
   third_place_playoff: 3,
-  entry_fee_cents: 4,
-  registration_open: 4,
-  registration_close: 4,
-  capacity: 4,
-  code_of_conduct: 4,
+  entry_fee_cents: 5,
+  registration_open: 5,
+  registration_close: 5,
+  capacity: 5,
+  code_of_conduct: 5,
 };
 
 /** The single visibility table: only these fields render for each kind. */
@@ -179,20 +180,23 @@ const REQUIRED: Record<CompetitionKind, Partial<Record<WizardStep, readonly Wiza
   flex: {
     1: [],
     2: ["name", "sport", "city"],
-    3: ["flex_mode", "season_start", "season_end"],
-    4: ["registration_open", "registration_close"],
+    3: ["flex_mode"],
+    4: ["season_start", "season_end"],
+    5: ["registration_open", "registration_close"],
   },
   team: {
     1: [],
     2: ["name", "sport", "city"],
-    3: ["roster_min", "roster_max", "max_teams", "season_start", "season_end"],
-    4: ["registration_open", "registration_close"],
+    3: ["roster_min", "roster_max", "max_teams"],
+    4: ["season_start", "season_end"],
+    5: ["registration_open", "registration_close"],
   },
   tournament: {
     1: [],
     2: ["name", "sport", "city"],
     3: ["tournament_format", "seed_policy", "max_entrants"],
-    4: ["registration_open", "registration_close"],
+    4: [],
+    5: ["registration_open", "registration_close"],
   },
 };
 
@@ -220,7 +224,7 @@ export function validateStep(
     }
   }
   // Registration window must be ordered (step 4, all kinds).
-  if (step === 4 && draft.registration_open && draft.registration_close) {
+  if (step === 5 && draft.registration_open && draft.registration_close) {
     const open = new Date(String(draft.registration_open)).getTime();
     const close = new Date(String(draft.registration_close)).getTime();
     if (Number.isFinite(open) && Number.isFinite(close) && open >= close) {
@@ -230,13 +234,13 @@ export function validateStep(
   return { ok: missing.length === 0, missing };
 }
 
-/** Review completeness: every required field across steps 2–4 present. */
+/** Review completeness: every required field across steps 2–5 present. */
 export function reviewReady(
   kind: CompetitionKind,
   draft: Partial<Record<WizardField, unknown>>,
 ): StepCheck {
   const missing: WizardField[] = [];
-  for (const step of [2, 3, 4] as WizardStep[]) {
+  for (const step of [2, 3, 4, 5] as WizardStep[]) {
     const check = validateStep(kind, step, draft);
     for (const f of check.missing) if (!missing.includes(f)) missing.push(f);
   }

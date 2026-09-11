@@ -538,6 +538,42 @@ export const approveRegistration = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+// ─── rejectRegistration ─────────────────────────────────────────────────────
+export const rejectRegistration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ team_id: z.string().uuid(), reason: z.string().trim().min(3).max(300) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: team } = await supabase
+      .from("league_teams")
+      .select("id, season_id, captain_user_id, status")
+      .eq("id", data.team_id)
+      .single();
+    if (!team) throw new Error("Team not found");
+    const { leagueId, organizerId } = await organizerOfSeason(supabase, team.season_id);
+    if (organizerId !== userId) throw new Error("Forbidden");
+    if (team.status === "confirmed") throw new Error("A confirmed team must be withdrawn through the refund process.");
+
+    const { error, count } = await supabase
+      .from("league_teams")
+      .update({ status: "withdrawn" }, { count: "exact" })
+      .eq("id", data.team_id)
+      .eq("status", "pending_payment");
+    if (error) throw new Error(error.message);
+    if (count !== 1) throw new Error("This registration is no longer awaiting a decision.");
+
+    await supabase.from("notifications").insert({
+      user_id: team.captain_user_id,
+      type: "league_team_rejected",
+      title: "Team registration not accepted",
+      body: data.reason,
+      link: `/leagues/${leagueId}`,
+    });
+    return { ok: true };
+  });
+
 // ─── generateFixtures (double round-robin) ──────────────────────────────────
 export const generateFixtures = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

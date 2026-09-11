@@ -3,7 +3,7 @@
  *
  * Stops the maze: the FIRST screen asks WHAT ARE YOU CREATING?
  * (FLEX LEAGUE / TEAM LEAGUE / TOURNAMENT), then guided steps
- * 1.TYPE 2.BASICS 3.FORMAT 4.REGISTRATION 5.REVIEW 6.PUBLISH —
+ * 1.TYPE 2.BASICS 3.FORMAT 4.SCHEDULE 5.REGISTRATION 6.REVIEW 7.PUBLISH —
  * only revealing fields relevant to the chosen format (visibility table in
  * `@/lib/competition-wizard`, the single source of truth).
  *
@@ -131,7 +131,7 @@ function Page() {
   function goNext() {
     if (!kind) return;
     const target = (step + 1) as WizardStep;
-    if (step >= 1 && step <= 4) {
+    if (step >= 1 && step <= 5) {
       const check = validateStep(kind, step, draft);
       if (!check.ok) {
         setErrors(check.missing);
@@ -139,7 +139,7 @@ function Page() {
         return;
       }
     }
-    if (step === 5) {
+    if (step === 6) {
       const check = reviewReady(kind, draft);
       if (!check.ok) {
         setErrors(check.missing);
@@ -148,7 +148,7 @@ function Page() {
       }
     }
     setErrors([]);
-    setStep(target > 6 ? 6 : target);
+    setStep(target > 7 ? 7 : target);
   }
 
   function goBack() {
@@ -248,7 +248,7 @@ function Page() {
         <BackButton fallbackTo="/admin/competitions" />
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-emerald-glow">
-            Admin · step {step} of 6 · {stepMeta.label}
+             Admin · step {step} of 7 · {stepMeta.label}
           </p>
           <h1
             ref={headingRef}
@@ -274,7 +274,7 @@ function Page() {
       </ol>
 
       <div aria-live="polite" className="sr-only">
-        Step {step} of 6: {stepMeta.label}
+         Step {step} of 7: {stepMeta.label}
       </div>
 
       {step === 1 ? (
@@ -327,11 +327,11 @@ function Page() {
         </fieldset>
       ) : kind ? (
         <div className="mt-6">
-          {step >= 2 && step <= 4 ? (
+           {step >= 2 && step <= 5 ? (
             <StepFields kind={kind} step={step} draft={draft} errors={errors} set={set} />
           ) : null}
-          {step === 5 ? <Review kind={kind} draft={draft} /> : null}
-          {step === 6 ? (
+           {step === 6 ? <Review kind={kind} draft={draft} /> : null}
+           {step === 7 ? (
             <Publish
               kind={kind}
               draft={draft}
