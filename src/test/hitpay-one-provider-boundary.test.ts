@@ -60,8 +60,8 @@ describe("one HitPay credential resolver, not six", () => {
     // Its base URL is hitpayApiBase("sandbox") on purpose. A live key posted
     // there is rejected, so the credential has to name the same mode.
     const source = code(SOURCES["refund adapter"]);
-    expect(source).toMatch(/resolveHitpayCredentials\("sandbox"\)/);
-    expect(source).toMatch(/hitpayApiBase\("sandbox"\)/);
+    expect(source).toMatch(/resolveHitpayCredentials\(this\.mode\)/);
+    expect(source).toMatch(/hitpayApiBase\(this\.mode\)/);
   });
 });
 
@@ -156,9 +156,7 @@ describe("one recorder for money-adjacent failures", () => {
     expect(webhook).toMatch(/logPaymentAudit/);
     // The route must no longer own a second copy of the insert.
     expect(webhook).not.toMatch(/from\("payment_audit_logs"\)\.insert/);
-    expect(code("src/lib/payment-audit.server.ts")).toMatch(
-      /from\("payment_audit_logs"\)\.insert/,
-    );
+    expect(code("src/lib/payment-audit.server.ts")).toMatch(/from\("payment_audit_logs"\)\.insert/);
   });
 
   it("recording a failure never becomes the failure", () => {

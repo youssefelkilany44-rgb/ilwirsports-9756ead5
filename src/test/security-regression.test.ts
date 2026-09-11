@@ -42,12 +42,18 @@ describe("security regression", () => {
 
   it("internal pgmq queue helpers are not EXECUTE-able by anon/authenticated", () => {
     const fns = ["move_to_dlq", "enqueue_email", "read_email_batch", "delete_email"];
+    const revokeStatements = allSql
+      .split(/;/)
+      .map((s) => s.trim())
+      .filter((s) => /^REVOKE\b/i.test(s));
     for (const fn of fns) {
-      const re = new RegExp(
-        `REVOKE[\\s\\S]*EXECUTE[\\s\\S]*ON\\s+FUNCTION[\\s\\S]*${fn}[\\s\\S]*FROM[\\s\\S]*(PUBLIC|anon|authenticated)`,
-        "i",
+      const found = revokeStatements.some((statement) =>
+        new RegExp(
+          `^REVOKE\\s+EXECUTE\\s+ON\\s+FUNCTION\\s+public\\.${fn}\\b[\\s\\S]*\\bFROM\\s+(PUBLIC|anon|authenticated)`,
+          "i",
+        ).test(statement),
       );
-      expect(allSql, `expected REVOKE EXECUTE on ${fn}`).toMatch(re);
+      expect(found, `expected REVOKE EXECUTE on ${fn}`).toBe(true);
     }
   });
 

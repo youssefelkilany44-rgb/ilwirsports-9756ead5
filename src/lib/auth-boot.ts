@@ -159,6 +159,17 @@ function setState(patch: Partial<AuthBootState>) {
 
 let readyPromise: Promise<void> | null = null;
 
+function getInitialSession() {
+  try {
+    if (typeof supabase.auth?.getSession !== "function") {
+      return Promise.reject(new Error("AUTH_CLIENT_UNAVAILABLE:getSession"));
+    }
+    return supabase.auth.getSession();
+  } catch (error) {
+    return Promise.reject(error);
+  }
+}
+
 function startBoot(): Promise<void> {
   if (typeof window === "undefined") {
     // SSR — never block, never claim ready (the client takes over on hydrate).
@@ -178,7 +189,7 @@ function startBoot(): Promise<void> {
     // Hard timeout — UI must never be blocked > BOOT_TIMEOUT_MS.
     const timer = window.setTimeout(finish, BOOT_TIMEOUT_MS);
 
-    withTimeout(supabase.auth.getSession(), BOOT_TIMEOUT_MS, "auth boot")
+    withTimeout(getInitialSession(), BOOT_TIMEOUT_MS, "auth boot")
       .then(({ data }) => {
         const session = data.session ?? null;
         const user = session?.user ?? null;
@@ -209,20 +220,22 @@ function startBoot(): Promise<void> {
     // Keep state in sync with subsequent auth changes.
     // Single source of truth for ALL auth side-effects:
     // session/user state, snapshot persistence, lapse marker, deeplink replay.
-    supabase.auth.onAuthStateChange((event, session) => {
-      const user = session?.user ?? null;
-      setState({ session: session ?? null, user });
-      writeSnapshot(user);
-      navLog("auth", `event=${event}`, { hasUser: !!user });
-      if (user) {
-        clearAuthLapse();
-        if (event === "SIGNED_IN") setTimeout(() => replayDeferredDeepLinkOnAuth(), 0);
-      } else if (event === "SIGNED_OUT") {
-        markAuthLapse();
-      }
-      // Any auth event also implies "we know the answer now".
-      if (!state.ready) finish();
-    });
+    if (typeof supabase.auth?.onAuthStateChange === "function") {
+      supabase.auth.onAuthStateChange((event, session) => {
+        const user = session?.user ?? null;
+        setState({ session: session ?? null, user });
+        writeSnapshot(user);
+        navLog("auth", `event=${event}`, { hasUser: !!user });
+        if (user) {
+          clearAuthLapse();
+          if (event === "SIGNED_IN") setTimeout(() => replayDeferredDeepLinkOnAuth(), 0);
+        } else if (event === "SIGNED_OUT") {
+          markAuthLapse();
+        }
+        // Any auth event also implies "we know the answer now".
+        if (!state.ready) finish();
+      });
+    }
   });
 
   return readyPromise;

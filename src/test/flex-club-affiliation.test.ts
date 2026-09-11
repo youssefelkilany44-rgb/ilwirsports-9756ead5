@@ -61,7 +61,9 @@ describe("the two rules, in the database", () => {
   });
 
   it("counts a doubles partner's matches too, not just the two side players", () => {
-    expect(sql).toMatch(/m\.side_a_player_id, m\.side_b_player_id,\s+m\.partner_a_id, m\.partner_b_id/);
+    expect(sql).toMatch(
+      /m\.side_a_player_id, m\.side_b_player_id,\s+m\.partner_a_id, m\.partner_b_id/,
+    );
   });
 
   it("lets an independent player stay independent without a membership check", () => {
@@ -80,7 +82,9 @@ describe("the two rules, in the database", () => {
 
 describe("a settled Flex result credits the player's club", () => {
   it("writes club_rankings, which until now only a tournament fixture ever did", () => {
-    expect(sql).toContain("INSERT INTO public.club_rankings (club_id, user_id, points, wins, losses)");
+    expect(sql).toContain(
+      "INSERT INTO public.club_rankings (club_id, user_id, points, wins, losses)",
+    );
   });
 
   it("uses the same 3-for-a-win scale as tournament_match_settle", () => {
@@ -161,7 +165,10 @@ describe("the screens", () => {
   });
 
   it("show the affiliation on the standings table", () => {
-    expect(shell).toContain("clubs:clubs(id, name)");
+    // Public standings use the server-side allow-list projection, which
+    // carries club_name without exposing the private clubs embed.
+    expect(shell).toContain("fetchPublicFlexPlayers");
+    expect(shell).toContain("club_name");
     expect(shell).toContain('{r.club?.name ?? "Independent"}');
   });
 });

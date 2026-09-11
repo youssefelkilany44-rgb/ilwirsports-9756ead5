@@ -10,8 +10,10 @@ const ROUTE = readFileSync("src/routes/admin.competitions.new.tsx", "utf8");
 
 describe("wizard publish routing", () => {
   it("imports the flex creator alongside the team/tournament creators", () => {
-    expect(ROUTE).toMatch(/import \{ createFlexLeague \} from "@\/lib\/flex-leagues\.functions"/);
-    expect(ROUTE).toMatch(/import \{ createLeague \} from "@\/lib\/leagues\.functions"/);
+    expect(ROUTE).toMatch(
+      /import \{[^}]*createFlexLeague[^}]*\} from "@\/lib\/flex-leagues\.functions"/,
+    );
+    expect(ROUTE).toMatch(/import \{[^}]*createLeague[^}]*\} from "@\/lib\/leagues\.functions"/);
   });
   it("flex publish maps flex_mode to the flex format enum", () => {
     expect(ROUTE).toMatch(/draft\.flex_mode === "doubles" \? "flex_doubles" : "flex_singles"/);

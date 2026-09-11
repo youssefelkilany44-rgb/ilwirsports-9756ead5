@@ -84,7 +84,10 @@ describe("the /compete listing shows every season", () => {
   it("counts teams for a team season and players for a ladder", () => {
     // Two products, two tables. Counting only flex_players would render every
     // team season as "0 players", which reads as nobody signed up.
-    expect(compete).toContain('.from("flex_players")');
+    // Player rows now come through the server-side public projection rather
+    // than a browser read of the private flex_players table.
+    expect(compete).toContain('import { getPublicFlexPlayers } from "@/lib/public-flex-players"');
+    expect(compete).toContain("fetchPublicFlexPlayers({ data: { seasonId } })");
     expect(compete).toContain('leagueTier(s.league?.format) === "team"');
   });
 

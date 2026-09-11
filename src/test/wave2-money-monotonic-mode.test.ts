@@ -36,7 +36,13 @@ const state = vi.hoisted(() => ({
     payment_mode: null,
   } as Record<string, unknown> | null,
   orderLookupError: null as { code?: string; message: string } | null,
-  payment: { id: "payment-1", status: "pending", provider_ref: "66666666-6666-4666-8666-666666666666", amount_cents: 21263, currency: "MYR" } as Record<string, unknown> | null,
+  payment: {
+    id: "payment-1",
+    status: "pending",
+    provider_ref: "66666666-6666-4666-8666-666666666666",
+    amount_cents: 21263,
+    currency: "MYR",
+  } as Record<string, unknown> | null,
   paymentLookupError: null as { code?: string; message: string } | null,
   dedupeError: null as { code?: string; message: string } | null,
   webhookEventError: null as { code?: string; message: string } | null,
@@ -124,6 +130,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 vi.mock("@/lib/hitpay-mode", () => ({
   resolveHitpayMode: () => "sandbox",
   resolveWebhookSalts: () => [{ name: state.saltName, value: state.salt }],
+  webhookDeliveryMode: (saltName: string | null) =>
+    saltName === "HITPAY_LIVE_SALT"
+      ? "live"
+      : saltName === "HITPAY_SANDBOX_SALT"
+        ? "sandbox"
+        : "sandbox",
 }));
 
 vi.mock("@/lib/entry-checkout.server", () => ({
@@ -180,7 +192,13 @@ beforeEach(() => {
     payment_mode: null,
   };
   state.orderLookupError = null;
-  state.payment = { id: PAYMENT_ID, status: "pending", provider_ref: PROVIDER_REF, amount_cents: 21263, currency: "MYR" };
+  state.payment = {
+    id: PAYMENT_ID,
+    status: "pending",
+    provider_ref: PROVIDER_REF,
+    amount_cents: 21263,
+    currency: "MYR",
+  };
   state.paymentLookupError = null;
   state.dedupeError = null;
   state.webhookEventError = null;
@@ -212,8 +230,9 @@ describe("provider/mode binding", () => {
         }),
       ]),
     );
-    // Settled as reconciliation: nothing to recover, the claim stays.
-    expect(state.releases).toEqual([]);
+    // Reconciliation is not fulfilment: release the claim so a later
+    // operator-approved delivery is not buried as a duplicate.
+    expect(state.releases).toHaveLength(1);
   });
 
   it("refuses a sandbox-signed delivery against a live-stamped order", async () => {
@@ -284,7 +303,13 @@ describe("provider/mode binding", () => {
 
 describe("a monotonic ledger", () => {
   it("ignores a late failure for an already-succeeded payment, durably", async () => {
-    state.payment = { id: PAYMENT_ID, status: "succeeded", provider_ref: PROVIDER_REF, amount_cents: 21263, currency: "MYR" };
+    state.payment = {
+      id: PAYMENT_ID,
+      status: "succeeded",
+      provider_ref: PROVIDER_REF,
+      amount_cents: 21263,
+      currency: "MYR",
+    };
 
     const { response, body } = await invoke(payload({ status: "failed" }));
 
@@ -302,7 +327,9 @@ describe("a monotonic ledger", () => {
         }),
       ]),
     );
-    expect(state.releases).toEqual([]);
+    // The stale delivery was acknowledged, not fulfilled; release its claim
+    // so the ledger remains retryable without holding a false duplicate.
+    expect(state.releases).toHaveLength(1);
   });
 
   it("ignores a late pending topic for an already-succeeded payment", async () => {
@@ -318,7 +345,13 @@ describe("a monotonic ledger", () => {
     // The guard blocks backwards movement only. A failure followed by a real
     // success must still move the order — otherwise a customer who retries
     // after a decline pays and stays pending.
-    state.payment = { id: PAYMENT_ID, status: "failed", provider_ref: PROVIDER_REF, amount_cents: 21263, currency: "MYR" };
+    state.payment = {
+      id: PAYMENT_ID,
+      status: "failed",
+      provider_ref: PROVIDER_REF,
+      amount_cents: 21263,
+      currency: "MYR",
+    };
 
     const { response } = await invoke(payload());
 

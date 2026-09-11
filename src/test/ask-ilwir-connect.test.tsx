@@ -11,14 +11,19 @@ import { render, screen, cleanup, fireEvent, act, waitFor } from "@testing-libra
 
 // --- Mocks ------------------------------------------------------------------
 
-const getSessionMock = vi.fn(async () => ({ data: { session: { user: { id: "u1" } } } }));
-const channelMock = {
-  on: vi.fn().mockReturnThis(),
-  subscribe: vi.fn().mockReturnThis(),
-};
+const { getSessionMock, channelMock } = vi.hoisted(() => ({
+  getSessionMock: vi.fn(async () => ({ data: { session: { user: { id: "u1" } } } })),
+  channelMock: {
+    on: vi.fn().mockReturnThis(),
+    subscribe: vi.fn().mockReturnThis(),
+  },
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    auth: { getSession: () => getSessionMock() },
+    auth: {
+      getSession: () => getSessionMock(),
+      onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+    },
     from: () => ({ insert: vi.fn(async () => ({ error: null })) }),
     channel: vi.fn(() => channelMock),
     removeChannel: vi.fn(),

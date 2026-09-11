@@ -27,6 +27,19 @@ vi.mock("@tanstack/react-router", () => ({
   }),
   Link: ({ children }: { children: React.ReactNode }) => children,
 }));
+// This suite exercises the authenticated realtime path. Public cards keep
+// their server-provided count and intentionally do not query the protected
+// participants table, so the auth state must be explicit here.
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({
+    user: { id: "user-capacity-test" },
+    loading: false,
+    session: null,
+    isAuthenticated: true,
+    isConfirmedAuthenticated: true,
+    signOut: vi.fn(),
+  }),
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: {

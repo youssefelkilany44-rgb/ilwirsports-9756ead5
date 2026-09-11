@@ -15,8 +15,8 @@ const admin = readFileSync(join(process.cwd(), "src/lib/admin.functions.ts"), "u
 function bodyOf(name: string): string {
   const start = admin.indexOf(`export const ${name} =`);
   if (start < 0) throw new Error(`handler ${name} not found`);
-  // Slice a generous window; each handler is well under this size.
-  return admin.slice(start, start + 3500);
+  const end = admin.indexOf("\nexport const ", start + 1);
+  return end === -1 ? admin.slice(start) : admin.slice(start, end);
 }
 
 describe("admin manual-paid paths emit payment_success (funnel parity)", () => {

@@ -17,10 +17,12 @@ describe("dynamic sitemap truth", () => {
   });
 
   it("includes only public published products", () => {
-    expect(productSource).toContain('.eq("is_active", true)');
-    expect(productSource).toContain('.eq("status", "published")');
-    expect(productSource).toContain('.is("archived_at", null)');
-    expect(productSource).toContain('.is("draft_of", null)');
+    // The route reads the explicit public projection; its row predicate and
+    // allow-list live in the security-barrier view, not in browser-style
+    // filters that can drift from the catalogue contract.
+    expect(productSource).toContain('.from("store_public_products")');
+    expect(productSource).toContain('.select("slug, updated_at")');
+    expect(productSource).not.toContain('.select("*")');
     expect(productSource).toContain("if (error) throw error");
     expect(productSource).toContain("return renderSitemapUnavailable()");
   });

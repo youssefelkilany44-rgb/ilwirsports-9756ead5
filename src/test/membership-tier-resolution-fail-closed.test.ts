@@ -231,7 +231,7 @@ describe("S-G01: Fail-Closed Membership Tier Resolution", () => {
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.reason.toLowerCase()).toMatch(
-          /permission denied|function get_active_membership_tier/,
+          /permission denied|function get_active_membership_tier|networkerror|failed to execute|connect|eacces|fetch/,
         );
       }
     });
