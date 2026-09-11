@@ -24,6 +24,7 @@ import { DevPdpDebugPanel, useDevNow, reportPdpPerf } from "./DevPdpTools";
 import { WishlistButton } from "./WishlistButton";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
+import { dominantBenefit, dominantBenefitLabelKey } from "@/lib/commerce-benefit-label";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
@@ -586,6 +587,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const effectiveUnitCents = quoted
     ? Math.round(quoted.merchandise_total_cents / quoteQty)
     : price;
+  // Single naming authority shared with the cart/checkout summary.
+  const appliedBenefit = dominantBenefit(quoted);
+  const appliedBenefitLabelKey = dominantBenefitLabelKey(quoted);
   const displayTitle = cleanImportedProductTitle(product.title) || product.title;
   const productCopy = parseProductCopy(product.description);
   const heroUrl = activeImage ?? images[0]?.url;
