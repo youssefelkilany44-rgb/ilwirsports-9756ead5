@@ -6,7 +6,8 @@ The current source baseline remains GitHub `main` at
 `b0228b4ccc8783850d535ca007089af59c9b10d4`, also reported by the Lovable project
 `30f83fcd-12f5-4c50-9ee3-df47d5332543`. The current convergence candidate is the
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
-`git rev-parse HEAD`. Read
+`git rev-parse HEAD`. The reviewed and remote-verified feature source SHA is
+`09bea37cd99b20355060a9bfddc8950b6bb4fac`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -26,6 +27,22 @@ override after each source/deploy change and expire it on 2026-09-19.
 
 Evidence: `docs/ai/CONVERGENCE_STATE.md` and `docs/ai/RELEASE_EVIDENCE.md` in
 the same commit as this pointer.
+
+### Current release pointer fields
+
+- `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
+- `FEATURE_SOURCE_SHA`: `09bea37cd99b20355060a9bfddc8950b6bb4fac`
+- `REMOTE_FEATURE_SHA`: `09bea37cd99b20355060a9bfddc8950b6bb4fac`
+- `LOVABLE_EXPECTED_SHA`: `UNVERIFIED` - no Lovable Publish was performed.
+- `DEPLOYED_SHA`: `adf15f8289b68dc13a17b3dc0a9ae01e56f43cc4` historical only; not
+  proven to be this candidate.
+- SQL gates: historical snapshots only; no production SQL was executed or
+  revalidated in this checkpoint.
+- `HITPAY_LIVE_CUTOVER_READY`: `NO` - owner/provider gate remains closed.
+- `ADSENSE_READY`: `NOT_PROVEN`.
+- `FCM_DEVICE_PROOF`: `NOT_PROVEN`.
+- Specs 001-011: `486 / 778` checked; `292` unchecked; current convergence proof
+  is not established for the full inventory.
 
 Date: 2026-09-12
 
