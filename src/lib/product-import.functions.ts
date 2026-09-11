@@ -513,7 +513,9 @@ const PolishOutput = z.object({
   description: clamped(1200).pipe(z.string().min(1)),
   seo_title: clamped(60),
   seo_description: clamped(160),
-  benefits: z.array(clamped(40).pipe(z.string().min(1))).max(6),
+  benefits: z
+    .array(clamped(40))
+    .transform((arr) => arr.filter((s) => s.length > 0).slice(0, 6)),
 });
 
 
