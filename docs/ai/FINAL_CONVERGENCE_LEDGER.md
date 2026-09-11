@@ -14,6 +14,35 @@ Status vocabulary:
 
 ---
 
+## 2026-09-11 — LANE A PROVEN: fresh HitPay sandbox purchase through callback to PAID
+
+Runtime proof on the deployed origin `https://ilwirsports.app` (signed-out guest, 420px viewport, Playwright):
+
+- PDP `/product/ilwir-obsidian-energy` → size M → Buy now → `/checkout/guest`.
+- Server-authoritative quote rendered: subtotal MYR 79.00 + delivery MYR 10.00 + tax MYR 0.00 = MYR 89.00.
+- HitPay **sandbox** drop-in opened showing MYR 89.00; paid with test card 4111 1111 1111 1111.
+- Return landed on `/checkout/success?order_id=2e9c4f28-40db-4910-88fd-49ba4c600d65`, showing the sandbox test-order banner.
+
+Database transitions (production Cloud DB):
+
+| Evidence | Value |
+|---|---|
+| Order | `2e9c4f28-40db-4910-88fd-49ba4c600d65` — `status=paid`, `total_cents=8900`, `currency=MYR`, `payment_mode=sandbox`, updated `03:21:18.958Z` |
+| Payment | `1d3d9e19-8b69-423d-9292-3a8ae51a2bbd` — `provider=hitpay`, `status=succeeded`, `amount_cents=8900`, `provider_ref=a2b7a83c-9403-497c-abb2-1c38850e9746` |
+| Webhook | `hitpay_webhook_events` row `event_type=completed`, `payment_request_id=a2b7a83c-…`, `reference_number` = the order id, `amount=89.00`, received `03:21:15.929Z` — i.e. the callback arrived BEFORE the paid transition, so PAID was webhook-driven, not client-asserted |
+| Endpoint | `POST https://ilwirsports.app/api/public/webhooks/hitpay` with an unsigned body returns `401 Invalid signature` (negative control) |
+
+Callback source file is the flat route `src/routes/api.public.webhooks.hitpay.ts` (not a `webhooks/` folder).
+Replay/idempotency is enforced by the UNIQUE `(payment_request_id, event_type)` constraint plus existing
+`hitpay-webhook-idempotency-sandbox` tests; a signed replay was NOT re-fired here because `HITPAY_SALT`
+is runtime-secret-only. Live-mode cutover remains untouched and owner-gated.
+
+Deployment note: `https://ilwirsports.app/version.json` reports build `b16833e86cefa09cc3cf83be6ec0dbb06667ea94`
+on branch `edit/edt-17ecdc3f…`, while canonical local/remote `main` is `84c5814e9c1550e7d72b79faac3fda8b3d0dd65d`.
+The deployed origin is therefore NOT the canonical main SHA.
+
+---
+
 ## Wave log
 
 | Wave | Date | Scope | Outcome |
