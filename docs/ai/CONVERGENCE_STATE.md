@@ -47,10 +47,11 @@ Snapshot: 2026-09-12
 - TestSprite `0.6.0` is installed, but `testsprite auth status` is blocked by
   `EPERM` reading `C:\Users\joo\.testsprite\credentials`; no deployed target
   was tested.
-- Unit project: 748 files, 6,588 passed, 25 failed, 172 skipped, 19 unhandled
-  errors. The aggregate failures include credential/network-dependent proofs and
-  test-environment/mock failures; the Storybook browser project could not launch
-  Chromium (`Invalid file descriptor to ICU data`) and executed no tests.
+- Unit project: 754 files, 6,617 passed, 25 failed, 172 skipped, 19 unhandled
+  errors (723 files passed, 12 failed, 19 skipped). The aggregate failures
+  include credential/network-dependent proofs and test-environment/mock failures;
+  the Storybook browser project could not launch Chromium (`Invalid file
+  descriptor to ICU data`) and executed no tests.
 - The public `RelatedContent` boundary now defaults missing response arrays to
   empty arrays, preventing a malformed/older payload from crashing a public SEO
   page. The disposable published-club journey passes 5/5.

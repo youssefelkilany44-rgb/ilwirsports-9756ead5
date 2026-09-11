@@ -23,7 +23,8 @@ passed 71/71 tests, and the current Store hardening suite passes 102/102 tests.
 The disposable public-catalogue proof passes for anon,
 authenticated, and service_role, and the commerce migration harness passes 35
 cases. Direct TypeScript and Vite/Nitro build passed. The full unit project ran
-6,588 passing tests, 25 failing, 172 skipped,
+6,617 passing tests, 25 failing, 172 skipped,
+across 754 files (723 passed, 12 failed, 19 skipped),
 with 19 unhandled errors; the Storybook browser project could not launch Chromium
 because of an ICU descriptor error. `npm run build` remains blocked before Vite by
 the Windows-incompatible `bash`/`true` prebuild wrapper. No production SQL or
@@ -166,7 +167,7 @@ against this candidate tip was not found; older converge markers are historical.
 ## Verification boundary
 
 The current candidate's focused contracts passed 32 tests using the repository
-configuration. The normal unit project is not green yet (6,588 passed, 25 failed,
-172 skipped, 19 unhandled), and the Storybook browser project is blocked by the
+configuration. The normal unit project is not green yet (6,617 passed, 25 failed,
+172 skipped, 19 unhandled across 754 files), and the Storybook browser project is blocked by the
 host Chromium/ICU failure. No production SQL, provider request, Lovable Publish,
 or TestSprite run was performed in this checkpoint.

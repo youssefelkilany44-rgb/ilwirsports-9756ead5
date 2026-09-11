@@ -20,7 +20,7 @@ the reviewed local candidate is `codex/wave0-convergence-0912`.
 | FCM | signed-action and registration code exists | no device run | device delivery not proven | no physical-device proof | BLOCKED_EXTERNAL | device/background evidence |
 | Email | templates and server paths exist | not rerun | inbox delivery not proven | no inbox delivery proof | YELLOW | provider and inbox evidence |
 | AdSense | source checks exist | not rerun | account approval external | no account Ready proof | BLOCKED_EXTERNAL | publisher approval/CMP evidence |
-| UX and seven tabs | route/component inventory exists | unit project: 6,588 passed, 25 failed, 172 skipped, 19 unhandled; no browser assertions executed | not applicable | Chromium Storybook project exits with ICU descriptor error | YELLOW | repair browser runner and perform independent multi-width QA |
+| UX and seven tabs | route/component inventory exists | unit project: 6,617 passed, 25 failed, 172 skipped, 19 unhandled across 754 files; no browser assertions executed | not applicable | Chromium Storybook project exits with ICU descriptor error | YELLOW | repair browser runner and perform independent multi-width QA |
 
 ## Probe limitations
 

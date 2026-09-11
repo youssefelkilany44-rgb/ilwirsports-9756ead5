@@ -8,7 +8,8 @@ The candidate is ahead of main and must not be merged to main or published
 without the remaining runtime gates. Current local evidence: direct TypeScript
 pass; direct Vite/Nitro build pass; focused Store/MCP/public-club gate 32/32 pass;
 fresh Store hardening gate 102/102 pass;
-unit project 6,588 pass, 25 fail, 172 skipped, 19 unhandled; browser Storybook
+unit project 6,617 pass, 25 fail, 172 skipped, 19 unhandled across 754 files
+(723 passed, 12 failed, 19 skipped); browser Storybook
 blocked by Chromium ICU startup; `npm run build` blocked by the Windows
 `bash`/`true` prebuild wrapper. `WARP_EXTERNAL_REVIEW_BLOCKED` is recorded in
 `docs/ai/DECISIONS.md`; do not imply Warp returned a plan. PR #1 at
