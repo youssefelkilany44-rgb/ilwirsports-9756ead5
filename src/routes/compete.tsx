@@ -14,6 +14,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Trophy, Users, ArrowRight, Plus, RefreshCw, Shield, Swords } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyOrganizerCapability } from "@/lib/organizer.functions";
+import { getPublicFlexPlayers } from "@/lib/public-flex-players";
 import { getMyCompeteSnapshot } from "@/lib/flex-leagues.functions";
 import { CreateCompetitionDialog } from "@/components/organizer/CreateCompetitionDialog";
 import { CompeteGuide } from "@/components/compete/CompeteGuide";
@@ -79,6 +80,8 @@ type Row = {
 
 function CompetePage() {
   const { t } = useI18n();
+  const { user } = useAuth();
+  const fetchPublicFlexPlayers = useServerFn(getPublicFlexPlayers);
   const { data, isLoading } = useQuery({
     queryKey: ["compete-hub-v2"],
     queryFn: async (): Promise<Row[]> => {
@@ -115,11 +118,8 @@ function CompetePage() {
       };
       await Promise.all([
         flexIds.length
-          ? supabase
-              .from("flex_players")
-              .select("season_id")
-              .in("season_id", flexIds)
-              .then(({ data }) => tally(data as any))
+          ? Promise.all(flexIds.map((seasonId) => fetchPublicFlexPlayers({ data: { seasonId } })))
+              .then((groups) => tally(groups.flat()))
           : Promise.resolve(),
         // Deliberately not a direct read of the teams table. Since
         // 20260720170000 its only SELECT policy is
@@ -186,12 +186,12 @@ function CompetePage() {
         isAdmin: false,
         reason: "anon",
       })),
+    enabled: !!user,
     staleTime: 60_000,
   });
   const canOrganize = !!(cap as any)?.canOrganize;
   const [createKind, setCreateKind] = useState<"league" | "tournament" | null>(null);
 
-  const { user } = useAuth();
   // The club a player calls home, shown as one rail on the gateway. Read
   // straight from RLS ("club_members read" = authenticated), first membership
   // wins — a player with several clubs still has one card to tap.
