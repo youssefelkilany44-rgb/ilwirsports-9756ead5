@@ -4,7 +4,7 @@ Snapshot: 2026-09-12. Current source: `b0228b4ccc8783850d535ca007089af59c9b10d4`
 
 | Area | Code | Local test | Database/provider | Browser/deploy | Status | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |
-| Baseline and CI | current GitHub main observed | not rerun in this wave | not applicable | GitHub workflow failures reported by email; runner cause not rechecked | YELLOW | rerun and classify current workflow execution |
+| Baseline and CI | current GitHub main observed; PR #1 diff reviewed read-only | `git diff --check` passed for PR #1 | not applicable | PR head has 16 failed runs; sampled Typecheck, Vite Build, and RLS jobs have zero steps; main runs not returned | YELLOW | obtain an executable CI run before merging PR #1 |
 | Store catalogue | public view reader and explicit projections exist | focused tests exist in source; not rerun in this wave | live admin probe resolves the view but receives permission denied; browser-role access unknown | historical telemetry reports schema-cache miss | RED | test anon/auth list and PDP against the deployed build |
 | Store admin | role boundary and overview function exist; current source omits `paid_at` | store summary tests exist in source; not rerun in this wave | live orders projection succeeds without `paid_at` | `/admin/store` telemetry still reports the old `paid_at` query | RED | verify deployed SHA and current admin response |
 | Importer | pipeline present on main; PR #1 open | PR claims 50 focused tests; not independently rerun here | live marketplace extraction not proven | Lovable source synced to main | YELLOW | review PR and run focused gates |

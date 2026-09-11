@@ -42,6 +42,16 @@ source tests, and Lovable publication are different evidence classes.
 
 Decision: release documents name the class and never promote one class into another.
 
+## D-008 PR #1 review boundary
+
+PR #1 (`18bf4065c45484555907f4062766d5b68522630a`) is an importer/MCP type
+narrowing and formatting patch across seven files. Its claimed focused tests,
+typecheck, and build were not independently rerun in this environment. The
+connector reports 16 failed PR workflow runs; three sampled jobs have zero
+steps, so they are classified as external CI startup failures rather than code
+failures. Decision: keep the PR open and do not merge until an executable CI
+run and owner review exist.
+
 ## D-006 Fleet release gate
 
 The configured Fable planner bridge previously failed before returning a plan. The

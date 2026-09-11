@@ -13,6 +13,15 @@ Snapshot: 2026-09-12
 - Lovable project status: published, public, ready
 - Open PR: `#1 ci/fix-importer-lint`, head `18bf4065c45484555907f4062766d5b68522630a`, open and mergeable
 
+PR #1 was reviewed read-only against current `origin/main`: it changes seven
+importer/MCP files only (148 additions, 69 deletions), preserves draft-first
+behavior, and passes the local PR diff whitespace gate. The PR head has 16
+completed failed workflow runs in the connector, but sampled Typecheck, Vite
+Build, and RLS jobs each expose zero steps; those samples are classified as
+`EXTERNAL_CI_STARTUP_FAILURE`, not application failures. Main currently has no
+workflow runs returned by the same connector. The PR remains unmerged pending a
+real executable CI result and owner review.
+
 The GitHub connector and Lovable connector agree on the source SHA. This is source
 parity only. It does not prove production deployment parity.
 
