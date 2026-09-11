@@ -5,8 +5,8 @@
 The current source baseline remains GitHub `main` at
 `b0228b4ccc8783850d535ca007089af59c9b10d4`, also reported by the Lovable project
 `30f83fcd-12f5-4c50-9ee3-df47d5332543`. The current convergence candidate is
-branch `codex/wave0-convergence-0912` at `a29ff4bb10b429f44dd2e790ee6be22a30d73ffb`
-before this documentation checkpoint. Read
+branch `codex/wave0-convergence-0912` at
+`abbc59a2b049a27f04038c9580b29e1dd5ee77b`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -30,6 +30,11 @@ Date: 2026-09-12
 Read this file first for the release state. Older checkpoint prose in
 `AGENT_RESUME_GUIDE.md` and `HANDOFF.md` is historical and does not override
 this pointer.
+
+## Historical commerce checkpoint
+
+The commerce checkpoint below is retained for lineage and is not a current
+deployment or database proof.
 
 ## Git source of truth
 
