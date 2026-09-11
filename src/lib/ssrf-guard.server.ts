@@ -14,7 +14,9 @@
  *
  * Server-only (uses `dns/promises` + `net`). Do NOT import from client code.
  */
-import { promises as dns } from "node:dns";
+// `node:dns` is imported lazily inside the resolver: a static import gets
+// rewritten to __vite-browser-external in the client build and fails there.
+
 
 // Local IP-family detection. Avoids importing `node:net`, which the client
 // build resolves to __vite-browser-external and fails on.
@@ -128,7 +130,9 @@ export async function assertSafeUrl(urlStr: string): Promise<void> {
   // Resolve via DNS — block if ANY resolved address is private/loopback/etc.
   let addrs: { address: string; family: number }[];
   try {
+    const { promises: dns } = await import("node:dns");
     addrs = await dns.lookup(host, { all: true, verbatim: true });
+
   } catch {
     throw new SsrfBlockedError(`DNS resolution failed for ${host}`);
   }

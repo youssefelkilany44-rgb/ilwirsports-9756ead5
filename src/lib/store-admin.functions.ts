@@ -88,7 +88,7 @@ export const getStoreToday = createServerFn({ method: "GET" })
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const { data, error } = await supabaseAdmin
       .from("orders")
-      .select("id, status, total_cents, currency, created_at, paid_at, updated_at")
+      .select("id, status, total_cents, currency, created_at, updated_at")
       .or(`created_at.gte.${since},status.in.(pending,paid,packed,failed,refund_requested)`)
       .order("created_at", { ascending: false })
       .limit(2000);
