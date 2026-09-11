@@ -117,12 +117,21 @@ describe("import-draft injection contract", () => {
     expect(offenders.map((o) => o.snippet)).toEqual([bad]);
   });
 
-  it("the only production call site is the staff-gated importer entry", () => {
+  it("the only production call sites are the staff-gated importer entries", () => {
     const sites = productionCallSites();
-    expect(sites.map((s) => s.file)).toEqual(["src/lib/product-import.functions.ts"]);
+    // Admin server fn + the admin-guarded marketplace MCP tool. Nothing else.
+    expect([...new Set(sites.map((s) => s.file))].sort()).toEqual([
+      "src/lib/mcp/tools/store-import-marketplace-product.ts",
+      "src/lib/product-import.functions.ts",
+    ]);
     const importer = readFileSync("src/lib/product-import.functions.ts", "utf8");
     // Staff gate remains on both save paths that reach the helper.
     expect(importer).toContain("await assertStoreStaff(userId)");
     expect(importer).toContain("persistImportDraft(supabaseAdmin, userId, requestId, normalized)");
+    // The MCP path is admin-gated before it ever reaches the service client.
+    const tool = readFileSync("src/lib/mcp/tools/store-import-marketplace-product.ts", "utf8");
+    expect(tool).toContain("const guard = await requireAdmin(ctx)");
+    expect(tool.indexOf("requireAdmin(ctx)")).toBeLessThan(tool.indexOf("supabaseServiceRole()"));
   });
+
 });
