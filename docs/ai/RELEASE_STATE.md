@@ -53,3 +53,18 @@ Remote feature SHA after the approved feature-only push is
 `8bc6043f6b22ed98c66a5696a962b3d1aa5736cf` and will not be changed by this run. Deployed SHA,
 production DB schema, HitPay sandbox paid flow, authenticated browser, Lovable editor/Publish,
 and final-SHA TestSprite remain separate checks and are unverified until directly observed.
+
+## 2026-09-11 — Monetization proof wave
+
+Repository HEAD and remote `main` are both `51660ab39f9583677cb025975cdda76f5e63d489`.
+Deployed production build is `adf15f8289b68dc13a17b3dc0a9ae01e56f43cc4` — production
+is NOT on canonical main; Publish of canonical main is an owner action.
+
+Refund rail moved from "implemented" to "repaired but unproven": the live refund
+ledger table was missing, the admin idempotency key was per-click, and the rail read
+columns that do not exist on the live `payments` table. All three are fixed and
+covered by passing focused tests. A sandbox refund against HitPay has still not been
+executed. See `FINAL_CONVERGENCE_LEDGER.md` for the full record.
+
+Flex League and Team League have zero live players, teams, and fixtures. Their
+end-to-end journeys remain unproven.
