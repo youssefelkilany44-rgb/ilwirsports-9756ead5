@@ -49,14 +49,17 @@ export function RootShell({
       suppressHydrationWarning
     >
       <head>
-        {/* Google Consent Mode v2 defaults.
-            MUST be the first executable script in <head>, before gtag.js and
-            before adsbygoogle.js. It cannot live in the route head() scripts
-            array: TanStack emits src-scripts ahead of inline children, so the
-            defaults rendered AFTER both tags and were useless. Rendering it
-            here, ahead of <HeadContent />, is the only placement that
-            guarantees the ordering Google requires.
-            EEA/UK/CH default to denied; setAdsConsent() issues the update. */}
+        {/* Google Consent Mode v2 bootstrap — the FIRST executable script.
+            Sets consent defaults, THEN appends gtag.js and adsbygoogle.js.
+
+            Both tags used to be declared as route head() scripts, but React 19
+            hoists `<script async src>` above every inline script in <head>, so
+            no "default" could ever run first — measured, not assumed. Appending
+            the tags from inside this script is the only ordering React cannot
+            reshuffle.
+
+            EEA/UK/CH default to denied; everywhere else granted;
+            setAdsConsent() in AdSenseLoader issues the consent update. */}
         <script
           // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{
@@ -69,7 +72,14 @@ export function RootShell({
               "});" +
               "gtag('consent','default',{" +
               "ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',analytics_storage:'granted'" +
-              "});",
+              "});" +
+              "gtag('js',new Date());gtag('config','G-275K6EML37');" +
+              "(function(){var d=document,h=d.head;" +
+              "function add(src,co){var s=d.createElement('script');s.async=true;s.src=src;" +
+              "if(co){s.crossOrigin='anonymous';}h.appendChild(s);}" +
+              "add('https://www.googletagmanager.com/gtag/js?id=G-275K6EML37',false);" +
+              "add('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373',true);" +
+              "})();",
           }}
         />
         {headContent === undefined ? <HeadContent /> : headContent}
