@@ -6,7 +6,7 @@ Resume from feature branch `codex/wave0-convergence-0912` in the isolated
 worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
 The candidate is ahead of main and must not be merged to main or published
 without the remaining runtime gates. The current source checkpoint is
-`fb7341f50` and the current local unit evidence is 6,642 passed, 172 skipped,
+`1bfd04f5c` and the current local unit evidence is 6,642 passed, 172 skipped,
 zero failed, and zero unhandled across 754 files (735 passed, 19 skipped).
 The direct TypeScript compiler, focused 18-file regression gate (143 passed,
 1 skipped), public catalogue verifier, Prettier, and `git diff --check` pass.
@@ -15,8 +15,8 @@ because it invokes unavailable `bash` and `true`; run `npx.cmd tsc --noEmit`
 directly for the compiler gate. Browser Storybook remains blocked by Chromium
 ICU startup. `WARP_EXTERNAL_REVIEW_BLOCKED` and the later redacted advisory
 runs are recorded in `docs/ai/DECISIONS.md`; do not treat Warp advice as source
-inspection. PR #1 at `18bf4065c45484555907f4062766d5b68522630a` is a sibling,
-not integrated.
+inspection. PR #1 at `18bf4065c45484555907f4062766d5b68522630a` is integrated
+on this feature branch, not merged to `main`.
 
 The previous implementation checkpoint `189e889164729277e1e079b2e21b115e8f40bb2d`
 added the admin schema metadata RPC and the public catalogue boundary
@@ -33,6 +33,13 @@ found during the full-suite classification. The two migrations are
 `NOT_APPLIED` owner gates. TestSprite `0.6.0` is present, but local auth is
 blocked by `EPERM` reading its credentials and no deployed target is available,
 so no deployed TestSprite run is claimed.
+
+Importer PR #1 (`18bf4065c`) was independently reviewed and integrated into
+the feature branch as `b94810e01`, with `1bfd04f5c` preserving the explicit
+`supabaseAdmin` service binding required by the revoked-catalogue scanner. The
+importer/MCP focused gate passed 11 files and 80 tests; the post-resolution
+negative-control batch passed 5 files and 44 tests; the full unit gate remained
+green after integration. PR #1 is not merged to `main`.
 
 The current source hardening includes defensive defaults in
 `src/components/seo/RelatedContent.tsx`; its public-club regression passes 5/5.

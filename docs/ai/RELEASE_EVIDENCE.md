@@ -2,7 +2,7 @@
 
 Snapshot: 2026-09-12. Canonical main remains `b0228b4ccc8783850d535ca007089af59c9b10d4`;
 the reviewed local candidate is `codex/wave0-convergence-0912` at source
-checkpoint `fb7341f50`. The latest local unit gate is 6,642 passed, 172 skipped,
+checkpoint `1bfd04f5c`. The latest local unit gate is 6,642 passed, 172 skipped,
 zero failed, and zero unhandled across 754 files; this is source/test evidence,
 not deployed or live-schema proof.
 
@@ -11,7 +11,7 @@ not deployed or live-schema proof.
 | Baseline and CI | current GitHub main observed; PR #1 diff reviewed read-only; candidate is ahead of main | direct TypeScript passed; direct Vite/Nitro build passed | not applicable | PR head has 16 failed runs; sampled Typecheck, Vite Build, and RLS jobs have zero steps | YELLOW | obtain an executable CI run before merging PR #1 |
 | Store catalogue | public view reader, explicit projections, and defensive related-content rendering exist | focused Store/MCP/public-club gate: 32 passed | live admin probe resolves the view but receives permission denied; browser-role access unknown | historical telemetry reports schema-cache miss | RED | test anon/auth list and PDP against the deployed build |
 | Store admin | role boundary and overview function exist; current source omits `paid_at`; Store staging/schedule/analytics/offers reads now fail closed; product SEO draft and bundle cart writes propagate failures | Store hardening gate: 102 passed; direct TypeScript and Vite/Nitro build passed | live orders projection succeeds without `paid_at` | `/admin/store` telemetry still reports the old `paid_at` query | RED | verify deployed SHA and current admin response |
-| Importer | pipeline present on main; PR #1 open | PR claims 50 focused tests; not independently rerun here | live marketplace extraction not proven | Lovable source synced to main | YELLOW | review PR and run focused gates |
+| Importer | pipeline present; PR #1 reviewed and integrated on the feature branch (`b94810e01` + `1bfd04f5c`) | importer/MCP gate: 11 files, 80 passed; negative-control batch: 5 files, 44 passed; full unit gate green | live marketplace extraction not proven | Lovable source remains on main; feature not published | YELLOW | owner/runtime proof for real marketplace extraction and draft persistence |
 | HitPay purchase | sandbox path exists in source | historical proof is recorded, not rerun now | sandbox order evidence exists historically | current deploy SHA not independently matched | YELLOW | fresh deployed sandbox proof |
 | HitPay live cutover | owner-only runbook exists | no live test | live keys and mode untouched | no live approval proof | BLOCKED_EXTERNAL | owner authorization and provider readiness |
 | Refund | refund rail and tests exist | historical focused tests exist | live duplicate/refund inventory proof absent | not rerun | YELLOW | targeted runtime proof |

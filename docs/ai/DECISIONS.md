@@ -173,3 +173,15 @@ directory was nested below the repository ancestor, Warp's touched-file count
 was contaminated by the parent worktree and is not evidence of repository
 inspection. Keep full-source external review blocked and keep local source/test
 evidence separate from runtime and owner gates.
+
+## D-015 Importer PR #1 reconciliation
+
+PR #1 (`18bf4065c45484555907f4062766d5b68522630a`) was reviewed against the
+current convergence branch rather than trusted from its CI label. Its typed
+MCP/importer and JSON-shape hardening was integrated as `b94810e01`. The
+follow-up `1bfd04f5c` retains the explicit `supabaseAdmin` service binding so
+the revoked-catalogue scanner does not mistake the server-only import-status
+reader for an ordinary customer-credential catalogue read. Importer/MCP
+focused tests, direct TypeScript, and the full unit gate pass. The PR remains
+unmerged to `main`, and live marketplace extraction and draft persistence are
+still runtime evidence gaps.

@@ -9,7 +9,7 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 | Wave | Result | Evidence | Remaining boundary |
 | --- | --- | --- | --- |
-| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | commit `b3fb4c84c5607343e170a31f79875f3cab9f9e3`; admin schema RPC, public catalogue boundary, Store fail-closed reads, product-save and cart-write contracts, focused tests, and disposable proofs | owner must apply/revalidate migrations; `main` is unchanged |
+| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `1bfd04f5c`; admin schema RPC, public catalogue boundary, Store fail-closed reads, product-save and cart-write contracts, auth/test drift repairs, and importer PR #1 type hardening; full unit 6,642 passed / 172 skipped / 0 failed / 0 unhandled | owner must apply/revalidate migrations; `main` is unchanged |
 | W1 | Landed | 292 unchecked rows have a truthful disposition; no task checkbox was changed | runtime/provider/owner proof remains external where classified |
 | W2 | Landed | read-only audit recorded five Store/MCP divergence classes | live grants, schema cache, deployment, and browser roles remain unverified |
 | W3 | Partially landed | `a29ff4bb1` clarifies admin status/feed semantics; current boundary suite 71/71; public catalogue proof and admin schema RPC are source-verified | product validation, live grants/schema cache, and Store-manager runtime proof remain open |
@@ -41,12 +41,27 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 ## Current bounded implementation checkpoint
 
-Commit `b3fb4c84c5607343e170a31f79875f3cab9f9e3` is the current source
-checkpoint; the prior `189e889164729277e1e079b2e21b115e8f40bb2d` boundary commit
+Commit `1bfd04f5c` is the current source checkpoint; it includes importer PR #1
+(`b94810e01`) and the prior `fb7341f50` auth/test contract repairs. The earlier
+`b3fb4c84c5607343e170a31f79875f3cab9f9e3` Store hardening commit and
+`189e889164729277e1e079b2e21b115e8f40bb2d` boundary commit
 remains its parent. The current slice adds fail-closed Store admin reads and
 explicit product-save and bundle-cart write contracts, with 102 focused tests
 passing. The two migrations are `NOT_APPLIED` owner gates; no production SQL or
 Lovable Publish was used.
+
+## W0-002 importer PR reconciliation
+
+PR #1 head `18bf4065c45484555907f4062766d5b68522630a` was fetched read-only and
+compared against the convergence branch. Its seven-file change tightens
+importer/MCP types and runtime JSON shape handling without changing the draft-only
+or provenance-private boundary. It was integrated as `b94810e01`; the follow-up
+`1bfd04f5c` retained the explicit `supabaseAdmin` binding required by the
+revoked-catalogue source scanner. Focused importer/MCP tests passed 11/11 files
+and 80/80 tests, the post-resolution negative-control batch passed 5/5 files
+and 44/44 tests, direct TypeScript passed, and the full unit gate remained
+6,642 passed, 172 skipped, with zero failed or unhandled. PR #1 remains
+unmerged to `main` and unpublished to Lovable.
 
 ## Later dependency lanes
 

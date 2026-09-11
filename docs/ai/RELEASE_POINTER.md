@@ -8,7 +8,7 @@ The current source baseline remains GitHub `main` at
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
 `git rev-parse HEAD`. The reviewed source baseline is
 `09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
-checkpoint is `fb7341f50`. Read
+checkpoint is `1bfd04f5c`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -36,8 +36,9 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `fb7341f50` (auth-boot and release-gate contract
-  checkpoint; docs may advance the branch tip beyond this source commit).
+- `FEATURE_SOURCE_SHA`: `1bfd04f5c` (importer PR reconciliation on top of the
+  auth-boot and release-gate contract checkpoint; docs may advance the branch
+  tip beyond this source commit).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
 - `REMOTE_FEATURE_SHA`: verify with `git ls-remote
   <repository-url> refs/heads/codex/wave0-convergence-0912`; it must equal
@@ -64,6 +65,7 @@ Date: 2026-09-12
 
 ## Current implementation checkpoint - 2026-09-12
 
+- `1bfd04f5c` closes the importer PR reconciliation on top of `fb7341f50`.
 - `fb7341f50` closes the auth-boot and release-gate contract slice on top of
   `b3fb4c84c5607343e170a31f79875f3cab9f9e3`.
 - `b3fb4c84c5607343e170a31f79875f3cab9f9e3` closes the Store hardening slice
