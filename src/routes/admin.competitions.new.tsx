@@ -30,8 +30,8 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { createLeague } from "@/lib/leagues.functions";
-import { createFlexLeague } from "@/lib/flex-leagues.functions";
+import { createLeague, createSeason } from "@/lib/leagues.functions";
+import { createFlexLeague, createFlexSeason } from "@/lib/flex-leagues.functions";
 import { createTournament } from "@/lib/tournaments.functions";
 import {
   COMPETITION_KINDS,
@@ -110,6 +110,8 @@ function Page() {
   const navigate = useNavigate();
   const createLeagueFn = useServerFn(createLeague);
   const createFlexLeagueFn = useServerFn(createFlexLeague);
+  const createFlexSeasonFn = useServerFn(createFlexSeason);
+  const createTeamSeasonFn = useServerFn(createSeason);
   const createTournamentFn = useServerFn(createTournament);
   const [kind, setKind] = useState<CompetitionKind | null>(null);
   const [step, setStep] = useState<WizardStep>(1);
@@ -177,6 +179,18 @@ function Page() {
       const name = String(draft.name ?? "").trim();
       const sport = String(draft.sport ?? "").trim();
       const city = String(draft.city ?? "").trim();
+      const dateIso = (value: unknown, endOfDay = false) => {
+        if (!value) return null;
+        return new Date(`${String(value)}T${endOfDay ? "23:59:59" : "00:00:00"}+08:00`).toISOString();
+      };
+      const seasonData = {
+        name: `${name} · Season 1`,
+        starts_at: dateIso(draft.season_start),
+        ends_at: dateIso(draft.season_end, true),
+        entry_fee_cents: Math.round(Number(draft.entry_fee_cents ?? 0) * 100),
+        max_teams: Number(draft.max_teams ?? draft.capacity ?? 8),
+        code_of_conduct_md: draft.code_of_conduct ? String(draft.code_of_conduct) : null,
+      };
       if (kind === "tournament") {
         const t = await createTournamentFn({
           data: {
@@ -211,6 +225,9 @@ function Page() {
             format: draft.flex_mode === "doubles" ? "flex_doubles" : "flex_singles",
           },
         });
+        await createFlexSeasonFn({
+          data: { league_id: row.leagueId, ...seasonData, status: "draft" },
+        });
         toast.success("Flex draft created.");
         navigate({
           to: "/leagues/$leagueId/console",
@@ -225,6 +242,9 @@ function Page() {
             city: city || null,
             description: draft.description ? String(draft.description).trim() || null : null,
           },
+        });
+        await createTeamSeasonFn({
+          data: { league_id: row.id, ...seasonData, status: "draft" },
         });
         toast.success("Team season draft created.");
         navigate({

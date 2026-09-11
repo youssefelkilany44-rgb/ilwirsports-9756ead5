@@ -26,6 +26,8 @@ import { AvatarTier, asDisplayTier, type DisplayTier } from "@/components/identi
 import { useUserId } from "@/hooks/use-user-id";
 import {
   recordMatchAttendance,
+  acceptFlexMatch,
+  declineFlexMatch,
   reportFlexResult,
   confirmFlexResult,
   disputeFlexResult,
@@ -199,6 +201,14 @@ function FlexMatchDetail() {
       </div>
       <StaffFlexMatchChip matchId={matchId} />
 
+      {match.status === "proposed" && isParticipant ? (
+        <FlexProposalActions
+          matchId={matchId}
+          canRespond={mySide === "b"}
+          onDone={refresh}
+        />
+      ) : null}
+
       {/* Opponent header */}
       <div className="px-4 mt-4">
         <PremiumCard
@@ -307,7 +317,7 @@ function FlexMatchDetail() {
                   <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider text-emerald-glow font-semibold">
                     <CheckCircle2 className="size-3" /> Here
                   </span>
-                ) : isMe ? (
+                ) : isMe && (match.status === "accepted" || match.status === "attended") ? (
                   <MarkAttendedButton matchId={matchId} userId={p.user_id} onDone={refresh} />
                 ) : (
                   <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -382,6 +392,62 @@ function FlexMatchDetail() {
   );
 }
 
+function FlexProposalActions({
+  matchId,
+  canRespond,
+  onDone,
+}: {
+  matchId: string;
+  canRespond: boolean;
+  onDone: () => void;
+}) {
+  const accept = useServerFn(acceptFlexMatch);
+  const decline = useServerFn(declineFlexMatch);
+  const [busy, setBusy] = useState<"accept" | "decline" | null>(null);
+  if (!canRespond) {
+    return (
+      <SectionCard title="Proposal sent" subtitle="Your opponent must accept before attendance opens.">
+        <p className="text-sm text-muted-foreground">Waiting for your opponent’s response.</p>
+      </SectionCard>
+    );
+  }
+  const respond = async (action: "accept" | "decline") => {
+    setBusy(action);
+    try {
+      const fn = action === "accept" ? accept : decline;
+      await fn({ data: { match_id: matchId } });
+      toast.success(action === "accept" ? "Match accepted" : "Match declined");
+      onDone();
+    } catch (error) {
+      toast.error("Couldn’t update proposal", { description: (error as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <SectionCard title="Match proposal" subtitle="Accept to unlock coordination and attendance.">
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => respond("decline")}
+          disabled={busy !== null}
+          className="min-h-11 rounded-xl border border-border px-4 text-sm font-semibold disabled:opacity-50"
+        >
+          {busy === "decline" ? <Loader2 className="mx-auto size-4 animate-spin" /> : "Decline"}
+        </button>
+        <button
+          type="button"
+          onClick={() => respond("accept")}
+          disabled={busy !== null}
+          className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+        >
+          {busy === "accept" ? <Loader2 className="mx-auto size-4 animate-spin" /> : "Accept"}
+        </button>
+      </div>
+    </SectionCard>
+  );
+}
+
 function Meta({ icon: Icon, label, value }: { icon: any; label: string; value: React.ReactNode }) {
   return (
     <div className="rounded-xl border border-border bg-card/40 p-3">
@@ -439,7 +505,7 @@ function MarkAttendedButton({
         }
       }}
       disabled={busy}
-      className="inline-flex items-center gap-1 rounded-full bg-primary text-primary-foreground px-3 py-1 text-[11px] font-semibold disabled:opacity-50"
+      className="inline-flex min-h-11 items-center gap-1 rounded-full bg-primary text-primary-foreground px-3 py-2 text-[11px] font-semibold disabled:opacity-50"
     >
       {busy ? <Loader2 className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} I'm
       here

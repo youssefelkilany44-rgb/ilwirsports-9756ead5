@@ -366,6 +366,13 @@ export const approveMembershipIntent = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error || !intent) throw new Error("Intent not found");
     if (intent.status === "completed") return { ok: true, duplicate: true };
+    // This action is the manual DuitNow approval rail. A HitPay intent must
+    // only become active after the signed provider webhook verifies the money;
+    // approving it here would bypass amount verification and create a second,
+    // differently-keyed membership event for the same purchase.
+    if (intent.provider !== "manual") {
+      throw new Error("Only manual DuitNow membership intents can be approved here.");
+    }
 
     const eventId = `manual:${intent.id}`;
     const { data: rpcResult, error: rErr } = await supabaseAdmin.rpc("apply_membership_event", {

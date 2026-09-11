@@ -87,8 +87,8 @@ describe("per-step validation is fail-closed", () => {
     });
     expect(c.ok).toBe(false);
   });
-  it("step 4 refuses a backwards registration window", () => {
-    const c = validateStep("flex", 4, {
+  it("step 5 refuses a backwards registration window", () => {
+    const c = validateStep("flex", 5, {
       registration_open: "2026-12-01",
       registration_close: "2026-10-01",
     });
