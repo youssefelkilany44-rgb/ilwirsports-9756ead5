@@ -24,6 +24,7 @@ import { DevPdpDebugPanel, useDevNow, reportPdpPerf } from "./DevPdpTools";
 import { WishlistButton } from "./WishlistButton";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
+import { dominantBenefit, dominantBenefitLabelKey } from "@/lib/commerce-benefit-label";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
@@ -586,6 +587,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const effectiveUnitCents = quoted
     ? Math.round(quoted.merchandise_total_cents / quoteQty)
     : price;
+  // Single naming authority shared with the cart/checkout summary.
+  const appliedBenefit = dominantBenefit(quoted);
+  const appliedBenefitLabelKey = dominantBenefitLabelKey(quoted);
   const displayTitle = cleanImportedProductTitle(product.title) || product.title;
   const productCopy = parseProductCopy(product.description);
   const heroUrl = activeImage ?? images[0]?.url;
@@ -1801,8 +1805,15 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       >
         {priceReady && <MobileTrustRail />}
         {priceReady && !added && goodsSavedCents > 0 && (
-          <p className="mt-1 px-1 text-center text-[11px] font-semibold text-amber-300">
-            {t("store.pdp.memberPriceApplied")} ·{" "}
+          <p
+            className="mt-1 px-1 text-center text-[11px] font-semibold text-amber-300"
+            data-testid="pdp-applied-benefit"
+            data-benefit={appliedBenefit?.source ?? "none"}
+          >
+            {/* Name the benefit the SERVER quote actually applied. Hardcoding
+                "Member price applied" here contradicted the cart, which labels
+                the same quote row "First-purchase discount". */}
+            {t(appliedBenefitLabelKey ?? "store.pdp.memberPriceApplied")} ·{" "}
             <span className="line-through opacity-70">
               {formatPriceCents(publicGoodsCents, product.currency)}
             </span>{" "}

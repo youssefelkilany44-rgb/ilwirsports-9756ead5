@@ -1,11 +1,7 @@
-import type { HashedCommerceQuote, QuoteDiscount } from "@/lib/commerce-quote";
+import type { HashedCommerceQuote } from "@/lib/commerce-quote";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { useI18n } from "@/lib/i18n";
-
-const labels: Record<QuoteDiscount["source"], string> = {
-  volume: "commerce.quote.volume", bundle: "checkout.bundleDiscount", member: "commerce.quote.member",
-  welcome: "commerce.quote.welcome", promo: "commerce.quote.promo", threshold: "checkout.freeShipping",
-};
+import { BENEFIT_LABEL_KEYS as labels } from "@/lib/commerce-benefit-label";
 
 /** Presentation only: every displayed amount comes from the server quote. */
 export function CommerceQuoteSummary({ quote }: { quote: HashedCommerceQuote }) {
