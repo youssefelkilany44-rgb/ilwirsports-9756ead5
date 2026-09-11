@@ -15,7 +15,18 @@
  * Server-only (uses `dns/promises` + `net`). Do NOT import from client code.
  */
 import { promises as dns } from "node:dns";
-import { isIP } from "node:net";
+
+// Local IP-family detection. Avoids importing `node:net`, which the client
+// build resolves to __vite-browser-external and fails on.
+const IPV4_RE = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+function isIP(value: string): 0 | 4 | 6 {
+  if (IPV4_RE.test(value)) return 4;
+  // Loose IPv6 check: hex groups / "::" compression, optional zone id.
+  const v6 = value.replace(/%.*$/, "");
+  if (/^[0-9a-fA-F:]+$/.test(v6) && v6.includes(":")) return 6;
+  return 0;
+}
+
 
 export class SsrfBlockedError extends Error {
   constructor(msg: string) {
