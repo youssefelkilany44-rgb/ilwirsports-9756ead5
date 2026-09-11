@@ -3,7 +3,7 @@
 - Membership activation now distinguishes the persisted recurring-subscription id from per-charge webhook ids. Signed callbacks still fail closed on known amount/currency mismatches; valid recurring responses that omit amount fields no longer strand paid members.
 - Public Flex standings, playoffs, opponent lists, and profile summaries now use a bounded server projection. Direct anonymous reads of `flex_players`, `profiles`, and rating history remain blocked.
 - `issue_qr_nonce`, `wishlists_set_token`, and `record_player_share` now call `extensions.gen_random_bytes` explicitly. Trigger-only wishlist token generation is no longer directly executable by visitors or signed-in clients.
-- Evidence: focused TypeScript check passed; 52 pre-existing focused tests passed before final regression additions. Final browser and focused-suite evidence follows in the current agent report.
+- Evidence: focused TypeScript check and 56 focused tests passed. Live guest-page verification remains blocked by pre-existing public `leagues` read failures (HTTP 400/406 before the Flex projection runs); this was not widened because doing so would exceed the three requested findings.
 
 ﻿# FINAL MAIN CONVERGENCE HANDOFF - 2026-09-10
 
