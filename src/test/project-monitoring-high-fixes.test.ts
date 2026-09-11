@@ -28,7 +28,7 @@ describe("Project monitoring high-severity fixes", () => {
       "src/components/flex/FlexProfileSection.tsx",
     ]) {
       const source = read(path);
-      expect(source).toContain("listPublicFlexPlayers");
+      expect(source).toContain("getPublicFlexPlayers");
       expect(source).not.toContain('.from("flex_players")');
     }
   });

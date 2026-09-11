@@ -6,11 +6,12 @@
  */
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { Lock, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useMembership } from "@/hooks/use-membership";
-import { listPublicFlexPlayers, listPublicFlexRatingHistory } from "@/lib/public-flex-players";
+import { getPublicFlexPlayers, getPublicFlexRatingHistory } from "@/lib/public-flex-players";
 
 type FlexPlayerRow = {
   id: string;
@@ -22,12 +23,14 @@ type FlexPlayerRow = {
 };
 
 export function FlexProfileSection({ userId }: { userId: string }) {
+  const fetchPublicFlexPlayers = useServerFn(getPublicFlexPlayers);
+  const fetchPublicFlexRatingHistory = useServerFn(getPublicFlexRatingHistory);
   const membership = useMembership();
 
   const { data, isLoading } = useQuery({
     queryKey: ["flex-profile", userId],
     queryFn: async () => {
-      const players = await listPublicFlexPlayers(supabase, { _user_id: userId });
+      const players = await fetchPublicFlexPlayers({ data: { userId } });
       const list = [...players]
         .sort((a, b) => Date.parse(b.joined_at) - Date.parse(a.joined_at)) as FlexPlayerRow[];
       if (list.length === 0)
@@ -41,7 +44,7 @@ export function FlexProfileSection({ userId }: { userId: string }) {
           ? supabase.from("league_divisions").select("id, code, name").in("id", divisionIds)
           : Promise.resolve({ data: [] as any[] }),
         membership.tier === "pro" || membership.tier === "elite"
-          ? listPublicFlexRatingHistory(supabase, userId)
+          ? fetchPublicFlexRatingHistory({ data: { userId } })
           : Promise.resolve([]),
       ]);
       const leagueIds = Array.from(new Set((seasons ?? []).map((s: any) => s.league_id)));

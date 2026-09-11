@@ -1,3 +1,6 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
 export type PublicFlexPlayerRow = {
   id: string;
   season_id: string;
@@ -16,49 +19,33 @@ export type PublicFlexPlayerRow = {
   club_listing_kind: string | null;
 };
 
-type PublicFlexPlayerArgs = {
-  _season_id?: string;
-  _user_id?: string;
-  _user_ids?: string[];
-};
+const playerArgs = z.object({
+  seasonId: z.string().uuid().optional(),
+  userId: z.string().uuid().optional(),
+  userIds: z.array(z.string().uuid()).max(200).optional(),
+});
 
-type PublicFlexPlayerRpcClient = {
-  rpc: (
-    name: "list_public_flex_players",
-    args: PublicFlexPlayerArgs,
-  ) => PromiseLike<{
-    data: PublicFlexPlayerRow[] | null;
-    error: { message: string } | null;
-  }>;
-};
+export const getPublicFlexPlayers = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => playerArgs.parse(input))
+  .handler(async ({ data }): Promise<PublicFlexPlayerRow[]> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin.rpc("list_public_flex_players" as never, {
+      _season_id: data.seasonId,
+      _user_id: data.userId,
+      _user_ids: data.userIds,
+    } as never);
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as PublicFlexPlayerRow[];
+  });
 
-export async function listPublicFlexPlayers(
-  client: unknown,
-  args: PublicFlexPlayerArgs,
-): Promise<PublicFlexPlayerRow[]> {
-  const { data, error } = await (client as PublicFlexPlayerRpcClient).rpc(
-    "list_public_flex_players",
-    args,
-  );
-  if (error) throw new Error(error.message);
-  return data ?? [];
-}
-
-type PublicFlexHistoryRpcClient = {
-  rpc: (
-    name: "list_public_flex_rating_history",
-    args: { _user_id: string; _limit: number },
-  ) => PromiseLike<{
-    data: Array<{ rating_after: number; computed_at: string; season_id: string }> | null;
-    error: { message: string } | null;
-  }>;
-};
-
-export async function listPublicFlexRatingHistory(client: unknown, userId: string) {
-  const { data, error } = await (client as PublicFlexHistoryRpcClient).rpc(
-    "list_public_flex_rating_history",
-    { _user_id: userId, _limit: 200 },
-  );
-  if (error) throw new Error(error.message);
-  return data ?? [];
-}
+export const getPublicFlexRatingHistory = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ userId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin.rpc(
+      "list_public_flex_rating_history" as never,
+      { _user_id: data.userId, _limit: 200 } as never,
+    );
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as Array<{ rating_after: number; computed_at: string; season_id: string }>;
+  });

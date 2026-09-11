@@ -12,11 +12,12 @@ import { SubTabSkeleton } from "./FlexLeagueShell";
  * fabricating outcomes.
  */
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
-import { listPublicFlexPlayers } from "@/lib/public-flex-players";
+import { getPublicFlexPlayers } from "@/lib/public-flex-players";
 
 type Seed = {
   user_id: string;
@@ -50,6 +51,7 @@ export function FlexPlayoffs({
   seasonStatus: string | null;
   divisionId: string | null;
 }) {
+  const fetchPublicFlexPlayers = useServerFn(getPublicFlexPlayers);
   const { data, isLoading } = useQuery({
     queryKey: ["flex-playoffs", seasonId, divisionId],
     enabled: !!seasonId,
@@ -76,10 +78,7 @@ export function FlexPlayoffs({
       // flex_players.club_id (migration 20260901040000, live) says who each
       // seed represents. One clubs read fills every badge; the badge itself
       // filters directory hubs and spells Independent for NULL.
-      const players = await listPublicFlexPlayers(supabase, {
-        _season_id: seasonId,
-        _user_ids: ids,
-      });
+      const players = await fetchPublicFlexPlayers({ data: { seasonId, userIds: ids } });
       const pmap: Record<string, number> = {};
       const pclub: Record<string, string | null> = {};
       (players ?? []).forEach((p: any) => {

@@ -9,6 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
@@ -37,7 +38,7 @@ import { FlexPlayoffs } from "./FlexPlayoffs";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { deriveProTelemetry, type ProTelemetry } from "@/lib/flex-pro-insights";
-import { listPublicFlexPlayers } from "@/lib/public-flex-players";
+import { getPublicFlexPlayers } from "@/lib/public-flex-players";
 
 type FlexTab = "overview" | "standings" | "feed" | "playoffs" | "matches" | "propose" | "players";
 
@@ -75,6 +76,7 @@ export function FlexLeagueShell({
   uid: string | null;
   myTier: DisplayTier | null;
 }) {
+  const fetchPublicFlexPlayers = useServerFn(getPublicFlexPlayers);
   const [tab, setTab] = useState<FlexTab>("overview");
   const [seasonId, setSeasonId] = useState<string | null>(null);
   const [divisionId, setDivisionId] = useState<string | null>(null);
@@ -762,10 +764,10 @@ function StandingsBody({
       const ids = (st ?? []).map((r: any) => r.user_id);
       if (!ids.length) return [];
 
-      const players = await listPublicFlexPlayers(supabase, {
-        _season_id: seasonId,
-        _user_ids: ids,
-      });
+      const players = await fetchPublicFlexPlayers({ data: {
+        seasonId,
+        userIds: ids,
+      } });
       const pmap: Record<string, any> = {};
       (players ?? []).forEach((p: any) => {
         pmap[p.user_id] = p;

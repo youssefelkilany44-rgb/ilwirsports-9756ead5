@@ -15,7 +15,7 @@ import { PlayerChip } from "@/components/identity/PlayerChip";
 import { proposeFlexMatch } from "@/lib/flex-leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { toast } from "sonner";
-import { listPublicFlexPlayers } from "@/lib/public-flex-players";
+import { getPublicFlexPlayers } from "@/lib/public-flex-players";
 
 type Player = {
   user_id: string;
@@ -41,6 +41,7 @@ export function ProposeMatchTab({
   const me = useUserId();
   const navigate = useNavigate();
   const proposeFn = useServerFn(proposeFlexMatch);
+  const fetchPublicFlexPlayers = useServerFn(getPublicFlexPlayers);
 
   const [opponent, setOpponent] = useState<Player | null>(null);
   const [scheduledAt, setScheduledAt] = useState<string>("");
@@ -52,7 +53,7 @@ export function ProposeMatchTab({
     enabled: !!seasonId,
     queryFn: async (): Promise<Player[]> => {
       if (!seasonId) return [];
-      const publicPlayers = await listPublicFlexPlayers(supabase, { _season_id: seasonId });
+      const publicPlayers = await fetchPublicFlexPlayers({ data: { seasonId } });
       const rows = publicPlayers.filter(
         (row) => row.status === "active" && (!divisionId || row.division_id === divisionId),
       );
