@@ -530,7 +530,8 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   _cycle: intent.cycle,
                   _status: status as any,
                   _provider: "hitpay",
-                  _provider_ref: recurringBillingId ?? providerRef ?? eventId,
+                  _provider_ref:
+                    recurringBillingId ?? intent.recurring_billing_id ?? intent.provider_ref ?? providerRef ?? eventId,
                   _payload: payload as any,
                 });
                 if (rpcError || !rpcResult || (rpcResult as any).ok !== true) {
@@ -562,7 +563,9 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                           : status === "past_due"
                             ? "failed"
                             : "cancelled",
-                      provider_ref: providerRef ?? intent.provider_ref,
+                      // provider_ref was created as the recurring-subscription
+                      // id. Do not replace it with a per-charge payment id.
+                      provider_ref: intent.provider_ref,
                       recurring_billing_id: recurringBillingId ?? intent.recurring_billing_id,
                     })
                     .eq("id", intent.id)

@@ -15,6 +15,7 @@ import { PlayerChip } from "@/components/identity/PlayerChip";
 import { proposeFlexMatch } from "@/lib/flex-leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { toast } from "sonner";
+import { listPublicFlexPlayers } from "@/lib/public-flex-players";
 
 type Player = {
   user_id: string;
@@ -51,22 +52,19 @@ export function ProposeMatchTab({
     enabled: !!seasonId,
     queryFn: async (): Promise<Player[]> => {
       if (!seasonId) return [];
-      let q = supabase
-        .from("flex_players")
-        .select("user_id, rating, division_id")
-        .eq("season_id", seasonId)
-        .eq("status", "active");
-      if (divisionId) q = q.eq("division_id", divisionId);
-      const { data: rows } = await q;
+      const publicPlayers = await listPublicFlexPlayers(supabase, { _season_id: seasonId });
+      const rows = publicPlayers.filter(
+        (row) => row.status === "active" && (!divisionId || row.division_id === divisionId),
+      );
       const ids = (rows ?? []).map((r: any) => r.user_id).filter((id: string) => id !== me);
       if (!ids.length) return [];
-      const { data: profs } = await supabase
-        .from("profiles")
-        .select("id, display_name, avatar_url, display_tier")
-        .in("id", ids);
       const pm: Record<string, any> = {};
-      (profs ?? []).forEach((p: any) => {
-        pm[p.id] = p;
+      rows.forEach((p) => {
+        pm[p.user_id] = {
+          display_name: p.display_name,
+          avatar_url: p.avatar_url,
+          display_tier: p.display_tier,
+        };
       });
       return (rows ?? [])
         .filter((r: any) => r.user_id !== me)

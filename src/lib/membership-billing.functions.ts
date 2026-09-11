@@ -506,7 +506,11 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
       .maybeSingle();
     if (error || !intent) throw new Error("Membership checkout not found");
 
-    const recurringId = data.reference ?? intent.recurring_billing_id ?? intent.provider_ref;
+    // The browser's return query is not provider authority and may contain the
+    // merchant reference (`mem_<intent>`) rather than the subscription id.
+    // Checkout persisted the recurring-billing id before redirecting, so use
+    // only that server-held identifier for the provider verification request.
+    const recurringId = intent.recurring_billing_id ?? intent.provider_ref;
     if (!recurringId) throw new Error("Membership checkout is still syncing");
     const billing = await fetchHitPayRecurringBilling(recurringId);
     const billingStatus = String(billing?.status ?? "").toLowerCase();
