@@ -1,13 +1,18 @@
 /**
  * Public product-catalog feed builder for Google Merchant, Meta Catalog,
- * and TikTok Catalog. Server-only; reads via supabaseAdmin but projects
- * only the public product fields already surfaced on /product/$slug.
+ * and TikTok Catalog. Server-only; reads the live public catalogue views with
+ * the publishable-key client and projects only fields surfaced on /product/$slug.
  *
- * Filters: is_active = true, status = 'active', not archived, not a draft,
- * publish_at is null or in the past. Variants → child rows with size/color;
- * availability derived from real stock only.
+ * Release filters live in store_public_products. Variants are hydrated from
+ * the public child views with size/color; availability comes from real stock.
  */
 import { productUrl } from "@/lib/product-urls";
+import { getPublicStoreClient } from "@/lib/store-public-client.server";
+import {
+  hydratePublicProductChildren,
+  PUBLIC_PRODUCT_COLUMNS,
+  PUBLIC_PRODUCTS_VIEW,
+} from "@/lib/store-public-catalogue.server";
 
 export type FeedItem = {
   id: string;
@@ -71,15 +76,10 @@ export type LoadFeedResult = {
 };
 
 export async function loadFeedItems(): Promise<LoadFeedResult> {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
-    .from("products")
-    .select(
-      "id, slug, title, description, price_cents, currency, status, is_active, preorder, publish_at, archived_at, draft_of, updated_at, video_poster_url, metadata, product_images(url, position), product_variants(id, sku, gtin, mpn, size, color, stock, price_cents, product_packages:package_id(code, title))",
-    )
-    .eq("is_active", true)
-    .is("archived_at", null)
-    .is("draft_of", null)
+  const publicClient = getPublicStoreClient();
+  const { data, error } = await publicClient
+    .from(PUBLIC_PRODUCTS_VIEW)
+    .select(PUBLIC_PRODUCT_COLUMNS)
     .order("updated_at", { ascending: false })
     .limit(5000);
 
@@ -95,8 +95,20 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
     };
   }
 
+  let products: any[];
+  try {
+    products = (await hydratePublicProductChildren(publicClient, data as any[])) as any[];
+  } catch (childError) {
+    return {
+      items,
+      skipped,
+      error: true,
+      errorMessage: childError instanceof Error ? childError.message : String(childError),
+    };
+  }
+
   const now = Date.now();
-  for (const p of data) {
+  for (const p of products) {
     if (!p.slug || !p.title) {
       skipped.push({
         id: p.id,
@@ -104,18 +116,6 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
         title: p.title ?? null,
         reason: "missing slug/title",
       });
-      continue;
-    }
-    // Align with public storefront truth: storefront lists on is_active=true only.
-    // Accept null / "active" / "published" so admins don't have to guess a magic
-    // status name. Explicit draft/archived/hidden statuses stay excluded.
-    const HIDDEN_STATUSES = new Set(["draft", "archived", "hidden", "inactive", "deleted"]);
-    if (p.status && HIDDEN_STATUSES.has(String(p.status).toLowerCase())) {
-      skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: `status=${p.status}` });
-      continue;
-    }
-    if (p.publish_at && new Date(p.publish_at).getTime() > now) {
-      skipped.push({ id: p.id, slug: p.slug, title: p.title, reason: "not yet published" });
       continue;
     }
     const catalog = jsonRecord(p.metadata);
@@ -132,9 +132,7 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
       const PREORDER_DEFAULT_LEAD_DAYS = 14;
       preorderAvailabilityDate =
         validDate ??
-        new Date(now + PREORDER_DEFAULT_LEAD_DAYS * 24 * 60 * 60 * 1000)
-          .toISOString()
-          .slice(0, 10);
+        new Date(now + PREORDER_DEFAULT_LEAD_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     }
     const images = ((p.product_images ?? []) as Array<{ url: string; position: number }>)
       .slice()
@@ -171,7 +169,6 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
       typeof catalog.identifier_exists === "boolean" ? catalog.identifier_exists : undefined;
     const variants = (p.product_variants ?? []) as unknown as Array<{
       id: string;
-      sku: string | null;
       gtin: string | null;
       mpn: string | null;
       size: string | null;

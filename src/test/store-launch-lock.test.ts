@@ -8,7 +8,9 @@ const read = (file: string) => fs.readFileSync(path.join(root, file), "utf8");
 describe("ILWIR catalog visibility lock", () => {
   it("limits public catalog and PDP access to catalog_visible products", () => {
     const source = read("src/lib/store.functions.ts");
-    const boundary = read("supabase/migrations/20260907040000_products_public_read_anon.sql");
+    const boundary = read(
+      "supabase/migrations/20260912100000_public_catalogue_boundary_reconcile.sql",
+    );
     // The single-hub invariant lives in the catalog_visible column (migration
     // 20260822010000). It used to be re-stated as a .or() filter in the server
     // query; it is now enforced by the public catalogue view, so an archived,
@@ -20,10 +22,12 @@ describe("ILWIR catalog visibility lock", () => {
     // sitemap-products.xml. A hidden PHYSICAL product still 404s because the
     // view never returns it.
     expect(source).not.toContain('.eq("catalog_visible" as any, true)');
-    // ...and the sitemap now applies the same rule, so a product taken off the
-    // grid is not advertised to Google either.
+    // ...and the sitemap reads the same live view, so a product taken off the
+    // grid is not advertised to Google either. The predicate is deliberately
+    // not duplicated in the route.
     const productSitemap = read("src/routes/sitemap-products[.]xml.ts");
-    expect(productSitemap).toContain('.or("catalog_visible.eq.true,product_kind.eq.power_up")');
+    expect(productSitemap).toContain('.from("store_public_products")');
+    expect(productSitemap).toContain('.select("slug, updated_at")');
     // The old hardcoded slug launch-lock must be gone.
     expect(source).not.toContain('.or("slug.eq.ilwir-home-kit');
     expect(source).not.toContain('if (data.slug !== "ilwir-home-kit")');

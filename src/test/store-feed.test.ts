@@ -16,6 +16,21 @@ const mockSupabase = vi.hoisted(() => ({
   from: vi.fn(),
 }));
 
+vi.mock("@/lib/store-public-client.server", () => ({
+  getPublicStoreClient: () => ({ from: mockSupabase.from }),
+}));
+
+vi.mock("@/lib/store-public-catalogue.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/store-public-catalogue.server")>();
+  return {
+    ...actual,
+    // The feed tests already provide the hydrated child shape. Keep these
+    // tests focused on feed mapping while the public-boundary tests cover the
+    // real child-view hydration contract.
+    hydratePublicProductChildren: vi.fn(async (_client: unknown, products: unknown[]) => products),
+  };
+});
+
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from: mockSupabase.from,
@@ -185,8 +200,8 @@ describe("Merchant feed hardening", () => {
     const item: FeedItem = {
       id: "p1:v1",
       itemGroupId: "p1",
-      title: 'Jerseys & "Kits" <Pro> \'Gold\'',
-      description: 'High performance & breathable <dri-fit> "special" \'edition\'',
+      title: "Jerseys & \"Kits\" <Pro> 'Gold'",
+      description: "High performance & breathable <dri-fit> \"special\" 'edition'",
       link: "https://ilwirsports.app/product/test",
       imageLink: "https://example.com/img.jpg",
       additionalImages: [],

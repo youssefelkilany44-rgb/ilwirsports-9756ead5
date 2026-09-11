@@ -20,49 +20,58 @@ export const getBundleForProduct = createServerFn({ method: "GET" })
     z.object({ product_id: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: rows } = await supabaseAdmin
-        .from("product_bundles")
-        .select("id, name, product_ids, discount_pct, active")
-        .eq("active", true)
-        .limit(20);
-      const match = (rows ?? []).find((r: any) => {
-        const ids = Array.isArray(r.product_ids) ? r.product_ids : [];
-        return ids.includes(data.product_id);
-      }) as any;
-      if (!match) return null;
-      const ids = (match.product_ids as string[]).filter(Boolean);
-      const { data: prods } = await supabaseAdmin
-        .from("products")
-        .select(
-          "id, slug, title, price_cents, currency, product_images(url, position), product_variants(id, size, color, stock)",
-        )
-        .in("id", ids)
-        .eq("is_active", true);
-      return {
-        id: match.id as string,
-        name: match.name as string,
-        discount_pct: Number(match.discount_pct),
-        products: (prods ?? []).map((p: any) => ({
-          id: p.id,
-          slug: p.slug,
-          title: p.title,
-          price_cents: p.price_cents,
-          currency: p.currency,
-          image_url:
-            (p.product_images ?? [])
-              .slice()
-              .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null,
-          default_variant_id:
-            (p.product_variants ?? []).find((v: any) => (v.stock ?? 0) > 0)?.id ??
-            (p.product_variants ?? [])[0]?.id ??
-            null,
-        })),
-      };
-    } catch {
-      return null;
-    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error: bundlesError } = await supabaseAdmin
+      .from("product_bundles")
+      .select("id, name, product_ids, discount_pct, active")
+      .eq("active", true)
+      .limit(20);
+    if (bundlesError) throw new Error(bundlesError.message);
+    const match = (rows ?? []).find((r: any) => {
+      const ids = Array.isArray(r.product_ids) ? r.product_ids : [];
+      return ids.includes(data.product_id);
+    }) as any;
+    if (!match) return null;
+
+    // Bundle configuration stays server-side; companion products come only from
+    // the same live public catalogue as the storefront.
+    const ids = (Array.isArray(match.product_ids) ? match.product_ids : []).filter(
+      (id: unknown): id is string => typeof id === "string" && id.length > 0,
+    );
+    const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+    const { PUBLIC_PRODUCTS_VIEW, PUBLIC_PRODUCT_COLUMNS, hydratePublicProductChildren } =
+      await import("@/lib/store-public-catalogue.server");
+    const publicClient = getPublicStoreClient();
+    const { data: prods, error: productsError } = await publicClient
+      .from(PUBLIC_PRODUCTS_VIEW)
+      .select(PUBLIC_PRODUCT_COLUMNS)
+      .in("id", ids);
+    if (productsError) throw new Error(productsError.message);
+    const products = (await hydratePublicProductChildren(
+      publicClient,
+      (prods ?? []) as any[],
+    )) as any[];
+
+    return {
+      id: match.id as string,
+      name: match.name as string,
+      discount_pct: Number(match.discount_pct),
+      products: products.map((p: any) => ({
+        id: p.id,
+        slug: p.slug,
+        title: p.title,
+        price_cents: p.price_cents,
+        currency: p.currency,
+        image_url:
+          (p.product_images ?? [])
+            .slice()
+            .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null,
+        default_variant_id:
+          (p.product_variants ?? []).find((v: any) => (v.stock ?? 0) > 0)?.id ??
+          (p.product_variants ?? [])[0]?.id ??
+          null,
+      })),
+    };
   });
 
 /** Add every in-stock variant from a bundle to the signed-in user's cart. */
@@ -82,18 +91,24 @@ export const addBundleToCart = createServerFn({ method: "POST" })
     const ids = (Array.isArray(bundle.product_ids) ? bundle.product_ids : []) as string[];
     if (ids.length === 0) throw new Error("Empty bundle");
 
-    // Get first in-stock variant per product. Service client: the catalogue is
-    // not readable by `authenticated` after migration 20260907040000, and a
-    // stock check that can be defeated by a grant is not a stock check.
-    const { supabaseAdmin: catalogue } = await import("@/integrations/supabase/client.server");
-    const { data: variants, error: variantsError } = await catalogue
-      .from("product_variants")
-      .select("id, product_id, stock")
+    // Get the first in-stock variant per product from the public variant view.
+    // The view's parent predicate keeps hidden and draft products out.
+    const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+    const { PUBLIC_PRODUCT_VARIANTS_VIEW, PUBLIC_VARIANT_COLUMNS } =
+      await import("@/lib/store-public-catalogue.server");
+    // The checked-in generated Database type predates the append-only view
+    // columns for feed-safe GTIN/MPN. Keep this narrow until types are
+    // regenerated from the applied schema; the query itself remains explicit.
+    const publicClient = getPublicStoreClient() as any;
+    const { data: variants, error: variantsError } = await publicClient
+      .from(PUBLIC_PRODUCT_VARIANTS_VIEW)
+      .select(PUBLIC_VARIANT_COLUMNS)
       .in("product_id", ids);
     if (variantsError) throw new Error(variantsError.message);
 
     const pickByProduct = new Map<string, string>();
     for (const v of variants ?? []) {
+      if (!v.product_id || !v.id) continue;
       if ((v.stock ?? 0) > 0 && !pickByProduct.has(v.product_id)) {
         pickByProduct.set(v.product_id, v.id);
       }

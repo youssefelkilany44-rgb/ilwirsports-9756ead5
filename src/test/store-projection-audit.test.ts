@@ -2,15 +2,13 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import {
+  PUBLIC_IMAGE_COLUMNS,
   PUBLIC_PRODUCT_COLUMNS,
   PUBLIC_VARIANT_COLUMNS,
 } from "@/lib/store-public-catalogue.server";
 
 describe("Store query-projection audit", () => {
-  const storeFunctionsSrc = readFileSync(
-    resolve(__dirname, "../lib/store.functions.ts"),
-    "utf-8",
-  );
+  const storeFunctionsSrc = readFileSync(resolve(__dirname, "../lib/store.functions.ts"), "utf-8");
   const storePreviewFunctionsSrc = readFileSync(
     resolve(__dirname, "../lib/store-preview.functions.ts"),
     "utf-8",
@@ -19,10 +17,7 @@ describe("Store query-projection audit", () => {
     resolve(__dirname, "../lib/store-public.functions.ts"),
     "utf-8",
   );
-  const cartFunctionsSrc = readFileSync(
-    resolve(__dirname, "../lib/cart.functions.ts"),
-    "utf-8",
-  );
+  const cartFunctionsSrc = readFileSync(resolve(__dirname, "../lib/cart.functions.ts"), "utf-8");
 
   it("listProducts projects all required product-level fields for StorefrontProduct", () => {
     // Public reads share one projection constant since the catalogue boundary
@@ -55,7 +50,15 @@ describe("Store query-projection audit", () => {
   });
 
   it("listProducts projects all required variant-level fields for QuickAddSheet & Cart", () => {
-    const requiredVariantFields = ["id", "size", "color", "sku", "stock", "price_cents", "package_id"];
+    const requiredVariantFields = [
+      "id",
+      "size",
+      "color",
+      "sku",
+      "stock",
+      "price_cents",
+      "package_id",
+    ];
     for (const field of requiredVariantFields) {
       expect(PUBLIC_VARIANT_COLUMNS).toContain(field);
     }
@@ -72,7 +75,9 @@ describe("Store query-projection audit", () => {
   });
 
   it("getPreviewStorefront projects all required product & variant fields matching live storefront", () => {
-    const match = storePreviewFunctionsSrc.match(/export const getPreviewStorefront[\s\S]*?supabaseAdmin[\s\S]*?\.from\("products"\)[\s\S]*?\.select\(\s*["'`]([\s\S]*?)["'`]\s*\)/);
+    const match = storePreviewFunctionsSrc.match(
+      /export const getPreviewStorefront[\s\S]*?supabaseAdmin[\s\S]*?\.from\("products"\)[\s\S]*?\.select\(\s*["'`]([\s\S]*?)["'`]\s*\)/,
+    );
     expect(match).toBeTruthy();
     const selectStr = match![1];
 
@@ -115,7 +120,9 @@ describe("Store query-projection audit", () => {
   });
 
   it("getPreviewCart projects product_kind so digital items handle shipping correctly in sandbox", () => {
-    const match = storePreviewFunctionsSrc.match(/export const getPreviewCart[\s\S]*?\.from\("preview_cart_items"\)[\s\S]*?\.select\(\s*["'`]([\s\S]*?)["'`]\s*\)/);
+    const match = storePreviewFunctionsSrc.match(
+      /export const getPreviewCart[\s\S]*?\.from\("preview_cart_items"\)[\s\S]*?\.select\(\s*["'`]([\s\S]*?)["'`]\s*\)/,
+    );
     expect(match).toBeTruthy();
     const selectStr = match![1];
 
@@ -123,7 +130,9 @@ describe("Store query-projection audit", () => {
   });
 
   it("getCart projects product_kind for shipping logic", () => {
-    const match = cartFunctionsSrc.match(/export const getCart[\s\S]*?\.from\("cart_items"\)[\s\S]*?\.select\(\s*["'`]([\s\S]*?)["'`]\s*\)/);
+    const match = cartFunctionsSrc.match(
+      /export const getCart[\s\S]*?\.from\("cart_items"\)[\s\S]*?\.select\(\s*["'`]([\s\S]*?)["'`]\s*\)/,
+    );
     expect(match).toBeTruthy();
     const selectStr = match![1];
 
@@ -131,9 +140,12 @@ describe("Store query-projection audit", () => {
   });
 
   it("getProductSeo projects all fields required for Product/Offer schema and social cards", () => {
-    const match = storePublicFunctionsSrc.match(/export const getProductSeo[\s\S]*?\.from\("products"\)[\s\S]*?\.select\(\s*["'`]([\s\S]*?)["'`]\s*\)/);
+    const match = storePublicFunctionsSrc.match(
+      /export const getProductSeo[\s\S]*?\.from\(PUBLIC_PRODUCTS_VIEW\)[\s\S]*?\.select\(PUBLIC_PRODUCT_COLUMNS\)/,
+    );
     expect(match).toBeTruthy();
-    const selectStr = match![1];
+    expect(storePublicFunctionsSrc).toContain("hydratePublicProductChildren");
+    expect(storePublicFunctionsSrc).not.toContain('.from("products")');
 
     const requiredSeoFields = [
       "id",
@@ -152,12 +164,14 @@ describe("Store query-projection audit", () => {
       "video_width",
       "video_height",
       "primary_media",
-      "product_images(url, position)",
-      "product_variants(price_cents, stock)",
     ];
 
     for (const field of requiredSeoFields) {
-      expect(selectStr).toContain(field);
+      expect(PUBLIC_PRODUCT_COLUMNS).toContain(field);
     }
+    expect(PUBLIC_IMAGE_COLUMNS).toContain("url");
+    expect(PUBLIC_IMAGE_COLUMNS).toContain("position");
+    expect(PUBLIC_VARIANT_COLUMNS).toContain("price_cents");
+    expect(PUBLIC_VARIANT_COLUMNS).toContain("stock");
   });
 });

@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
-import { isProtectedStoreTable, STORE_CATALOG_GUARD_MESSAGE } from "@/lib/mcp/tools/_store-catalog-guard";
+import {
+  isProtectedStoreTable,
+  STORE_CATALOG_GUARD_MESSAGE,
+} from "@/lib/mcp/tools/_store-catalog-guard";
 
 describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   const indexSrc = readFileSync("src/lib/mcp/index.ts", "utf8");
   const publishSrc = readFileSync("src/lib/mcp/tools/publish-product-with-confirmation.ts", "utf8");
-  const attachSrc = readFileSync("src/lib/mcp/tools/attach-product-media-with-confirmation.ts", "utf8");
+  const attachSrc = readFileSync(
+    "src/lib/mcp/tools/attach-product-media-with-confirmation.ts",
+    "utf8",
+  );
   const adminInsertSrc = readFileSync("src/lib/mcp/tools/admin-insert.ts", "utf8");
   const adminUpdateSrc = readFileSync("src/lib/mcp/tools/admin-update.ts", "utf8");
   const adminDeleteSrc = readFileSync("src/lib/mcp/tools/admin-delete.ts", "utf8");
@@ -30,6 +36,7 @@ describe("MCP Boundary Audit — Spec 006 S-M01…S-M05", () => {
   const ALLOWED_READ_RPCS = new Set([
     "get_my_profile_sensitive_fields",
     "get_active_membership_tier",
+    "admin_list_public_schema_metadata",
   ]);
 
   function verifyReadOnlyTool(src: string): { ok: boolean; violations: string[] } {

@@ -29,6 +29,10 @@ const migration = readFileSync(
   "supabase/migrations/20260907040000_products_public_read_anon.sql",
   "utf8",
 );
+const reconciliationMigration = readFileSync(
+  "supabase/migrations/20260912100000_public_catalogue_boundary_reconcile.sql",
+  "utf8",
+);
 /**
  * Statements only. The header comment explains why security_invoker is wrong
  * and why subtraction is wrong, so an assertion against the whole file matches
@@ -92,9 +96,10 @@ describe("the public read path goes through the contract, not the table", () => 
         // stay: the private model is exactly what an admin path should read.
         if (!/supabaseAdmin/.test(source.slice(Math.max(0, at - 240), at))) publicReads += 1;
       }
-      expect(publicReads, `${file} still reads the raw products table with a public credential`).toBe(
-        0,
-      );
+      expect(
+        publicReads,
+        `${file} still reads the raw products table with a public credential`,
+      ).toBe(0);
     }
   });
 
@@ -220,5 +225,29 @@ describe("the migration publishes a contract and closes the table", () => {
     expect(statements).not.toMatch(/drop column/i);
     expect(statements).not.toMatch(/delete from/i);
     expect(statements).not.toMatch(/truncate\s+(table\s+)?public\./i);
+  });
+});
+
+describe("the final reconciliation keeps one explicit public boundary", () => {
+  it("restores owner-evaluated security-barrier views and removes raw grants", () => {
+    const statements = reconciliationMigration
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("--"))
+      .join("\n");
+
+    expect(statements).not.toMatch(/security_invoker/i);
+    expect(statements).toMatch(
+      /create view public\.store_public_products\s+with \(security_barrier = true\)/i,
+    );
+    expect(statements).toMatch(
+      /revoke all privileges on public\.products,[\s\S]*from public, anon, authenticated;/i,
+    );
+    expect(statements).toMatch(
+      /grant select on public\.store_public_products,[\s\S]*to service_role;/i,
+    );
+    expect(statements).not.toMatch(/grant select(?:\s*\([^)]*\))? on public\.products\s+to/i);
+    expect(statements).toContain("v.gtin, v.mpn");
+    expect(statements).toContain("google_product_category");
+    expect(statements).toContain("availability_date");
   });
 });

@@ -29,7 +29,9 @@ export const PUBLIC_PRODUCT_COLUMNS =
 
 export const PUBLIC_IMAGE_COLUMNS = "id, product_id, url, alt, position";
 export const PUBLIC_VARIANT_COLUMNS =
-  "id, product_id, package_id, sku, size, color, price_cents, stock, sort";
+  // GTIN/MPN are manufacturer-facing commerce identifiers used by public
+  // merchant feeds; reserved and other inventory-operation columns stay out.
+  "id, product_id, package_id, sku, size, color, price_cents, stock, sort, gtin, mpn";
 export const PUBLIC_PACKAGE_COLUMNS =
   "id, product_id, code, title, included_items, price_cents, campaign_eligible, sort";
 
@@ -90,7 +92,10 @@ export async function hydratePublicProductChildren<T extends AnyRow>(
   for (const row of variants.data ?? []) {
     const bucket = variantsByProduct.get(row.product_id) ?? [];
     // `product_packages` is the shape the PDP and cart already read.
-    bucket.push({ ...row, product_packages: row.package_id ? (packageById.get(row.package_id) ?? null) : null });
+    bucket.push({
+      ...row,
+      product_packages: row.package_id ? (packageById.get(row.package_id) ?? null) : null,
+    });
     variantsByProduct.set(row.product_id, bucket);
   }
 

@@ -43,17 +43,24 @@ async function fetchActiveGwp(sb: any): Promise<GwpOffer | null> {
   if (!data) return null;
   let gift_product: GwpOffer["gift_product"] = null;
   if (data.gift_product_id) {
-    const { data: p } = await sb
-      .from("products")
-      .select("slug, title, product_images(url, position)")
+    const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+    const { PUBLIC_PRODUCTS_VIEW, PUBLIC_PRODUCT_COLUMNS, hydratePublicProductChildren } =
+      await import("@/lib/store-public-catalogue.server");
+    const publicClient = getPublicStoreClient();
+    const { data: p, error: productError } = await publicClient
+      .from(PUBLIC_PRODUCTS_VIEW)
+      .select(PUBLIC_PRODUCT_COLUMNS)
       .eq("id", data.gift_product_id)
       .maybeSingle();
+    if (productError) throw new Error(productError.message);
     if (p) {
+      const [product] = await hydratePublicProductChildren(publicClient, [p as any]);
+      const publicProduct = product as any;
       const img =
-        (p.product_images ?? [])
+        (publicProduct.product_images ?? [])
           .slice()
           .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null;
-      gift_product = { slug: p.slug, title: p.title, image_url: img };
+      gift_product = { slug: publicProduct.slug, title: publicProduct.title, image_url: img };
     }
   }
   return { ...(data as any), gift_product };
@@ -76,7 +83,9 @@ async function fetchActiveTiers(sb: any, productId?: string): Promise<VolumeTier
 async function fetchLiveBanner(sb: any): Promise<PromoBanner | null> {
   const { data } = await sb
     .from("store_promo_banners")
-    .select("*")
+    .select(
+      "id, headline, subtext, link_url, link_label, starts_at, ends_at, active, dismissible, variant",
+    )
     .eq("active", true)
     .order("starts_at", { ascending: false })
     .limit(5);
@@ -749,9 +758,12 @@ export const upsertDiscountCode = createServerFn({ method: "POST" })
     // free_shipping carries no numeric value; store 0 so it can never be
     // misread as a percent/amount at redemption.
     const value = kind === "free_shipping" ? 0 : data.value;
-    const notesWithCurrency = data.currency && data.currency.trim().toUpperCase() !== "MYR"
-      ? (data.notes ? `${data.notes} currency:${data.currency.trim().toUpperCase()}` : `currency:${data.currency.trim().toUpperCase()}`)
-      : (data.notes ?? null);
+    const notesWithCurrency =
+      data.currency && data.currency.trim().toUpperCase() !== "MYR"
+        ? data.notes
+          ? `${data.notes} currency:${data.currency.trim().toUpperCase()}`
+          : `currency:${data.currency.trim().toUpperCase()}`
+        : (data.notes ?? null);
     const row = {
       ...(data.id ? { id: data.id } : {}),
       code: data.code.trim().toUpperCase(),
