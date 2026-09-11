@@ -7,8 +7,12 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `09bea37cd99b20355060a9bfddc8950b6bb4fac`.
-- Remote feature SHA verified at the same value after push.
+- Feature source SHA: `09bea37cd99b20355060a9bfddc8950b6bb4fac` (the
+  `RelatedContent` hardening commit; this is not the branch tip).
+- Feature branch tip and remote feature tip are intentionally not embedded in
+  this file because this file is part of that branch. Verify both at release
+  time and require `git rev-parse HEAD` to equal the direct `git ls-remote`
+  result for `refs/heads/codex/wave0-convergence-0912`.
 - Base: `origin/main` = `b0228b4ccc8783850d535ca007089af59c9b10d4`; the candidate is
   ahead and 0 commits behind. Recompute the exact count after each checkpoint.
 - `origin/pr-1` = `18bf4065c45484555907f4062766d5b68522630a` is a sibling of the

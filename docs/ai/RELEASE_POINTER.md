@@ -31,8 +31,12 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `09bea37cd99b20355060a9bfddc8950b6bb4fac`
-- `REMOTE_FEATURE_SHA`: `09bea37cd99b20355060a9bfddc8950b6bb4fac`
+- `FEATURE_SOURCE_SHA`: `09bea37cd99b20355060a9bfddc8950b6bb4fac` (source
+  hardening commit, not the self-referential branch tip).
+- `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
+- `REMOTE_FEATURE_SHA`: verify with `git ls-remote
+  <repository-url> refs/heads/codex/wave0-convergence-0912`; it must equal
+  `FEATURE_TIP_SHA`.
 - `LOVABLE_EXPECTED_SHA`: `UNVERIFIED` - no Lovable Publish was performed.
 - `DEPLOYED_SHA`: `adf15f8289b68dc13a17b3dc0a9ae01e56f43cc4` historical only; not
   proven to be this candidate.
