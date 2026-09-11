@@ -21,6 +21,7 @@ Status vocabulary:
 | 1 | 2026-09-10 | Repository truth, race-free auth reads, canonical club-chat avatar, six guardrail regressions | Landed (`e55dfd67c`) |
 | 2 | 2026-09-10 | Owner SQL gate truth, signed-action store applied, ledger created | This document |
 | 3 | 2026-09-10 | Five parallel read-only audits; refund CAS + audit, kicked-leave bypass, atomic kick promotion | This document |
+| 4 | 2026-09-11 | Commerce + competition convergence: public Flex projections, Team controls, type-aware creation, shared session-capacity realtime | Local implementation and focused evidence complete; external provider/device/deploy proof pending |
 
 ### Wave 3 — findings that were already closed (verified, not re-fixed)
 
@@ -106,11 +107,15 @@ and out of scope for this migration.
 | Captain self-approval blocked | DONE_AND_PROVEN | league team triggers |
 | Roster eligibility schema issue | STALE_OR_SUPERSEDED | superseded by `league_team_players` authenticated-only policy |
 | Full screen-by-screen competition journeys | DEPLOY_REQUIRED | needs a published candidate + authenticated browser |
+| Signed-out Flex discovery/divisions | DONE_AND_PROVEN | `/compete` and Flex league browser checks produced no direct private-table or signed-out capability failures |
+| Team registration rejection + captain transfer | DONE_AND_PROVEN | server-authorized controls and focused Team/roster suites |
+| Type-aware admin creation | DONE_AND_PROVEN | seven-step wizard; Team dispatches to `createSeason`, Flex to `createFlexSeason` |
 
 ### E. FCM / realtime / email
 | Item | Status | Note |
 |---|---|---|
 | Single per-user realtime hub, no channel proliferation | DONE_AND_PROVEN | `9a3741e89` |
+| Session-card capacity subscriptions shared per session | DONE_AND_PROVEN | reference-counted hub; realtime cleanup tests pass |
 | Token registration / refresh / dedupe / invalid cleanup | DONE_AND_PROVEN | contract tests |
 | Managed email send, idempotency, suppression, unsubscribe | DONE_AND_PROVEN | `src/lib/email/send.server.ts`, events receiver |
 | Email actually delivering | OWNER_GATED | `updates.ilwirsports.app` awaiting DNS verification |

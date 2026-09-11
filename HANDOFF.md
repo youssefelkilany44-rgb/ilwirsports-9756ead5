@@ -1,3 +1,11 @@
+## 2026-09-11 — Commerce + Competition release convergence implementation
+
+- Money: local HitPay/membership contract evidence is green: 68 tests passed; 7 database/provider tests skipped because Docker/provider evidence was unavailable. No live-mode change and no publish.
+- Flex: guest competition counts and division navigation now use bounded server projections instead of direct private-table reads. Signed-out browser checks of `/compete` and a Flex league produced no targeted `flex_players`, `league_divisions`, or organizer-capability failures. Flex journey suites passed 72 tests.
+- Team/admin: added organizer registration rejection with reason/CAS semantics, captain transfer to an existing roster member, a seven-step type-aware competition wizard, and Team-vs-Flex season creation dispatch. Team/wizard/roster suites passed 80 tests.
+- Delivery: session cards now share one reference-counted realtime channel per session. FCM/notification/realtime suites passed 51 tests; 2 service-worker tests remain skipped and real-device delivery is unverified.
+- TypeScript and `git diff --check` passed. No migrations or database changes were made. Email provider delivery, paid HitPay sandbox callbacks, physical-device FCM, deployed browser/SEO/AdSense, and publication remain external evidence gaps.
+
 ## 2026-09-11 — Monitoring HIGH fixes: memberships, public Flex, secure tokens
 
 - Membership activation now distinguishes the persisted recurring-subscription id from per-charge webhook ids. Signed callbacks still fail closed on known amount/currency mismatches; valid recurring responses that omit amount fields no longer strand paid members.

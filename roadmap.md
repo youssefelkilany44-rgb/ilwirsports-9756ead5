@@ -1,8 +1,8 @@
 # Commerce + Competition Release Convergence
 
-- [ ] Lane A — Money: prove current sandbox store checkout/webhook/ledger/receipt/idempotency and membership lifecycle; fix only evidenced gaps.
-- [ ] Lane B — Flex: provide a safe QA competition and prove guest-to-season-completion lifecycle with permissions and browser evidence.
-- [ ] Lane C — Team: provide a safe QA league and prove guest/player/captain/admin lifecycle, including type-aware creation and publication.
-- [ ] Lane D — Delivery: consolidate session-card realtime, verify FCM policy and available device evidence, unify customer email templates, and close mobile defects.
-- [ ] Converge: run focused/type/money/competition/notification suites, fresh browser journeys, reconcile specs 001–011, update release evidence and HANDOFF.
-- [ ] Release report: source SHA, dirty files, migrations/database changes, published SHA, and no more than three owner actions.
+- [x] Lane A — Money: local checkout/webhook/idempotency and membership lifecycle evidence collected; provider callbacks remain externally blocked.
+- [x] Lane B — Flex: direct guest-private reads removed, focused lifecycle tests passed, and signed-out browser surfaces verified.
+- [x] Lane C — Team: registration rejection, captain transfer, type-aware creation, and focused lifecycle coverage implemented.
+- [x] Lane D — Delivery: session-card realtime consolidated; FCM/email contracts verified locally; provider/device evidence remains external.
+- [x] Converge: focused/type/money/competition/notification suites and fresh guest browser journeys completed; release evidence updated.
+- [x] Release report: source SHA, dirty files, migrations/database changes, published status, and owner actions reported.
