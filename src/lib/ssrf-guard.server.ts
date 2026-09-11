@@ -130,7 +130,9 @@ export async function assertSafeUrl(urlStr: string): Promise<void> {
   // Resolve via DNS — block if ANY resolved address is private/loopback/etc.
   let addrs: { address: string; family: number }[];
   try {
+    const { promises: dns } = await import("node:dns");
     addrs = await dns.lookup(host, { all: true, verbatim: true });
+
   } catch {
     throw new SsrfBlockedError(`DNS resolution failed for ${host}`);
   }
