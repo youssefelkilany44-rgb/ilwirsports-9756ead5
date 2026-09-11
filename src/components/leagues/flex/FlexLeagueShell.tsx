@@ -37,6 +37,7 @@ import { FlexPlayoffs } from "./FlexPlayoffs";
 import { PremiumCard } from "@/components/competitive/PremiumSurfaceKit";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { deriveProTelemetry, type ProTelemetry } from "@/lib/flex-pro-insights";
+import { listPublicFlexPlayers } from "@/lib/public-flex-players";
 
 type FlexTab = "overview" | "standings" | "feed" | "playoffs" | "matches" | "propose" | "players";
 
@@ -761,24 +762,22 @@ function StandingsBody({
       const ids = (st ?? []).map((r: any) => r.user_id);
       if (!ids.length) return [];
 
-      const [{ data: players }, { data: profs }] = await Promise.all([
-        supabase
-          .from("flex_players")
-          .select("user_id, rating, rating_deviation, club_id, clubs:clubs(id, name)")
-          .eq("season_id", seasonId)
-          .in("user_id", ids),
-        supabase
-          .from("profiles")
-          .select("id, display_name, avatar_url, display_tier")
-          .in("id", ids),
-      ]);
+      const players = await listPublicFlexPlayers(supabase, {
+        _season_id: seasonId,
+        _user_ids: ids,
+      });
       const pmap: Record<string, any> = {};
       (players ?? []).forEach((p: any) => {
         pmap[p.user_id] = p;
       });
       const profMap: Record<string, any> = {};
-      (profs ?? []).forEach((p: any) => {
-        profMap[p.id] = p;
+      (players ?? []).forEach((p: any) => {
+        profMap[p.user_id] = {
+          id: p.user_id,
+          display_name: p.display_name,
+          avatar_url: p.avatar_url,
+          display_tier: p.display_tier,
+        };
       });
 
       const sorted = [...(st ?? [])].sort((a: any, b: any) => {
@@ -797,7 +796,9 @@ function StandingsBody({
           prevRank,
           rating: pmap[r.user_id]?.rating ?? 1500,
           rd: pmap[r.user_id]?.rating_deviation ?? 350,
-          club: (pmap[r.user_id]?.clubs as { id: string; name: string } | null) ?? null,
+          club: pmap[r.user_id]?.club_id
+            ? { id: pmap[r.user_id].club_id, name: pmap[r.user_id].club_name }
+            : null,
           profile: profMap[r.user_id],
         } as FlexStandingRow;
       });

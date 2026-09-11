@@ -16,6 +16,7 @@ import { Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { ClubAffiliationBadge } from "@/components/clubs/ClubAffiliationBadge";
+import { listPublicFlexPlayers } from "@/lib/public-flex-players";
 
 type Seed = {
   user_id: string;
@@ -75,39 +76,33 @@ export function FlexPlayoffs({
       // flex_players.club_id (migration 20260901040000, live) says who each
       // seed represents. One clubs read fills every badge; the badge itself
       // filters directory hubs and spells Independent for NULL.
-      const [{ data: players }, { data: profs }] = await Promise.all([
-        supabase
-          .from("flex_players")
-          .select("user_id, rating, club_id")
-          .eq("season_id", seasonId)
-          .in("user_id", ids),
-        supabase
-          .from("profiles")
-          .select("id, display_name, avatar_url, display_tier")
-          .in("id", ids),
-      ]);
+      const players = await listPublicFlexPlayers(supabase, {
+        _season_id: seasonId,
+        _user_ids: ids,
+      });
       const pmap: Record<string, number> = {};
       const pclub: Record<string, string | null> = {};
       (players ?? []).forEach((p: any) => {
         pmap[p.user_id] = Number(p.rating ?? 1500);
         pclub[p.user_id] = p.club_id ?? null;
       });
-      const clubIds = [...new Set(Object.values(pclub).filter(Boolean))] as string[];
       const clubById: Record<string, { id: string; name: string; logo_url: string | null; listing_kind: string | null }> = {};
-      if (clubIds.length) {
-        const { data: clubRows } = await (supabase.from("clubs") as any)
-          .select("id, name, logo_url, listing_kind")
-          .in("id", clubIds);
-        (clubRows ?? []).forEach((c: any) => {
-          clubById[c.id] = c;
-        });
-      }
+      (players ?? []).forEach((p: any) => {
+        if (p.club_id && p.club_name) {
+          clubById[p.club_id] = {
+            id: p.club_id,
+            name: p.club_name,
+            logo_url: p.club_logo_url,
+            listing_kind: p.club_listing_kind,
+          };
+        }
+      });
       const profMap: Record<
         string,
         { name: string | null; avatar: string | null; tier: string | null }
       > = {};
-      (profs ?? []).forEach((p: any) => {
-        profMap[p.id] = { name: p.display_name, avatar: p.avatar_url, tier: p.display_tier };
+      (players ?? []).forEach((p: any) => {
+        profMap[p.user_id] = { name: p.display_name, avatar: p.avatar_url, tier: p.display_tier };
       });
 
       const seeds: Seed[] = top.map((r: any, i: number) => ({

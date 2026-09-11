@@ -10,6 +10,7 @@ import { Lock, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useMembership } from "@/hooks/use-membership";
+import { listPublicFlexPlayers, listPublicFlexRatingHistory } from "@/lib/public-flex-players";
 
 type FlexPlayerRow = {
   id: string;
@@ -26,28 +27,22 @@ export function FlexProfileSection({ userId }: { userId: string }) {
   const { data, isLoading } = useQuery({
     queryKey: ["flex-profile", userId],
     queryFn: async () => {
-      const { data: players } = await supabase
-        .from("flex_players")
-        .select("id, season_id, rating, rating_deviation, status, division_id")
-        .eq("user_id", userId)
-        .order("joined_at", { ascending: false });
-      const list = (players ?? []) as FlexPlayerRow[];
+      const players = await listPublicFlexPlayers(supabase, { _user_id: userId });
+      const list = [...players]
+        .sort((a, b) => Date.parse(b.joined_at) - Date.parse(a.joined_at)) as FlexPlayerRow[];
       if (list.length === 0)
         return { players: [], seasons: [], leagues: [], divisions: [], history: [] };
 
       const seasonIds = list.map((p) => p.season_id);
       const divisionIds = list.map((p) => p.division_id).filter(Boolean) as string[];
-      const [{ data: seasons }, { data: divisions }, { data: history }] = await Promise.all([
+      const [{ data: seasons }, { data: divisions }, history] = await Promise.all([
         supabase.from("league_seasons").select("id, name, league_id, status").in("id", seasonIds),
         divisionIds.length
           ? supabase.from("league_divisions").select("id, code, name").in("id", divisionIds)
           : Promise.resolve({ data: [] as any[] }),
-        supabase
-          .from("flex_rating_history")
-          .select("rating_after, computed_at, season_id")
-          .eq("user_id", userId)
-          .order("computed_at", { ascending: true })
-          .limit(200),
+        membership.tier === "pro" || membership.tier === "elite"
+          ? listPublicFlexRatingHistory(supabase, userId)
+          : Promise.resolve([]),
       ]);
       const leagueIds = Array.from(new Set((seasons ?? []).map((s: any) => s.league_id)));
       const { data: leagues } = leagueIds.length
