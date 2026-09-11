@@ -110,6 +110,39 @@ function freezeGuestOrderAttempt(
   return cloneAndFreeze({ order, input, quote }) as GuestOrderAttempt;
 }
 
+/**
+ * A payment response that is missing its provider reference, points at another
+ * order, or changes environment between attempts must stop the checkout — not
+ * open a payment page anyway.
+ *
+ * Both the embedded HitPay drawer and the full-page redirect fallback read
+ * `url`, `id` (the payment_request_id) and `mode` from this object. On mobile
+ * the redirect leaves the app entirely and comes back through
+ * /checkout/success?order_id=…&token=…, so a half-formed response here becomes
+ * a customer who paid against something we cannot match on return.
+ */
+export function assertGuestPaymentResponse(
+  payment: Omit<GuestPaymentResult, "guest_token">,
+  expected: { orderId: string; previousMode?: "sandbox" | "live" | null },
+): Omit<GuestPaymentResult, "guest_token"> {
+  const paymentRequestId = String(payment?.id ?? "").trim();
+  const url = String(payment?.url ?? "").trim();
+  if (!paymentRequestId) throw new Error("PAYMENT_REQUEST_ID_MISSING");
+  if (!url) throw new Error("PAYMENT_URL_MISSING");
+  if (payment.mode !== "sandbox" && payment.mode !== "live") {
+    throw new Error("PAYMENT_MODE_INVALID");
+  }
+  if (payment.order_id !== expected.orderId) {
+    throw new Error("PAYMENT_ORDER_MISMATCH");
+  }
+  if (expected.previousMode && expected.previousMode !== payment.mode) {
+    // The environment changed underneath a resumed order. One of the two
+    // attempts is real money and the other is a test; never guess.
+    throw new Error("PAYMENT_MODE_CHANGED");
+  }
+  return { ...payment, id: paymentRequestId, url };
+}
+
 export async function createOrResumeGuestPayment({
   attempt,
   input,
@@ -117,6 +150,7 @@ export async function createOrResumeGuestPayment({
   createOrder,
   startPayment,
   onOrderCreated,
+  previousMode = null,
 }: {
   attempt: GuestOrderAttempt | null;
   input: GuestOrderInput;
@@ -124,6 +158,7 @@ export async function createOrResumeGuestPayment({
   createOrder: GuestOrderCreator;
   startPayment: GuestPaymentStarter;
   onOrderCreated?: (attempt: GuestOrderAttempt) => void;
+  previousMode?: "sandbox" | "live" | null;
 }): Promise<{ attempt: GuestOrderAttempt; payment: GuestPaymentResult }> {
   let current = attempt;
   if (!current) {
@@ -132,9 +167,12 @@ export async function createOrResumeGuestPayment({
     onOrderCreated?.(current);
   }
 
-  const payment = await startPayment({
-    data: { order_id: current.order.id, guest_token: current.order.guest_token },
-  });
+  const payment = assertGuestPaymentResponse(
+    await startPayment({
+      data: { order_id: current.order.id, guest_token: current.order.guest_token },
+    }),
+    { orderId: current.order.id, previousMode },
+  );
   return {
     attempt: current,
     payment: { ...payment, guest_token: current.order.guest_token },
@@ -291,6 +329,9 @@ function GuestCheckoutPage() {
           orderAttemptRef.current = attempt;
           setOrderAttempt(attempt);
         },
+        // A resumed attempt must come back in the same environment it started
+        // in; a switch is stopped rather than silently charged.
+        previousMode: pay?.mode ?? null,
       });
     },
     onMutate: () => {

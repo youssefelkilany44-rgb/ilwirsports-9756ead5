@@ -109,6 +109,14 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 vi.mock("@/lib/hitpay-mode", () => ({
   resolveHitpayMode: () => "sandbox",
   resolveWebhookSalts: () => [{ name: "HITPAY_SALT", value: state.salt }],
+  // The shared salt now binds to the configured mode (sandbox here) rather
+  // than reporting "unknown" and disabling the environment check.
+  webhookDeliveryMode: (saltName: string | null) =>
+    saltName === "HITPAY_LIVE_SALT"
+      ? "live"
+      : saltName === "HITPAY_SANDBOX_SALT" || saltName === "HITPAY_SALT"
+        ? "sandbox"
+        : "unknown",
 }));
 
 vi.mock("@/lib/entry-checkout.server", () => ({

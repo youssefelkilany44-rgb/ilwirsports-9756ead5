@@ -7,7 +7,7 @@ import {
   recordHitpayWebhookEvent,
   releaseHitpayWebhookEvent,
 } from "@/lib/hitpay-idempotency.server";
-import { resolveHitpayMode, resolveWebhookSalts } from "@/lib/hitpay-mode";
+import { resolveHitpayMode, resolveWebhookSalts, webhookDeliveryMode } from "@/lib/hitpay-mode";
 import { orderPaymentMode } from "@/lib/payment-mode";
 import { parseEntryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 
@@ -57,11 +57,10 @@ const CLOSED_ORDER_STATUSES = new Set(["cancelled", "abandoned", "failed", "refu
  * "unknown" and skips the mode check: single-pair deployments behave exactly
  * as before, and only an unambiguous cross-mode delivery is ever refused.
  */
-function deliveryModeFromSalt(saltName: string | null): "live" | "sandbox" | "unknown" {
-  if (saltName === "HITPAY_LIVE_SALT") return "live";
-  if (saltName === "HITPAY_SANDBOX_SALT") return "sandbox";
-  return "unknown";
-}
+// Mode binding lives in hitpay-mode.ts so checkout, refunds and this handler
+// all read the shared HITPAY_SALT the same way: as the current mode's salt,
+// never as "unknown" (which used to switch the mode check off entirely).
+const deliveryModeFromSalt = (saltName: string | null) => webhookDeliveryMode(saltName);
 
 const RECOGNIZED_STORE_TOPICS = new Set([
   "completed",
@@ -124,13 +123,24 @@ async function acknowledgeReconciliation(
   dedupeKey: string | null,
   eventType: string | null,
 ) {
-  try {
-    await logEvent(row, true);
-    return new Response(message, { status: 200 });
-  } catch {
+  // The dedupe claim protects a COMPLETED fulfilment. This path completed
+  // nothing: the delivery was parked for a human because of an amount
+  // mismatch, a closed order or an environment mismatch. Holding the claim
+  // would make every later redelivery — including the legitimate one that
+  // arrives after the operator fixes the order — answer "duplicate ignored"
+  // and vanish. So the claim is always released here; the durable
+  // reconciliation row, not the claim, is what records that this happened.
+  const release = async () => {
     if (dedupeKey && eventType) {
       await releaseDedupeClaim(dedupeKey, eventType, row.order_id ?? null, row.payload ?? null);
     }
+  };
+  try {
+    await logEvent(row, true);
+    await release();
+    return new Response(message, { status: 200 });
+  } catch {
+    await release();
     return new Response("Reconciliation record unavailable", { status: 500 });
   }
 }

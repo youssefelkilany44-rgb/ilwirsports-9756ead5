@@ -273,3 +273,27 @@ export function checkHitpayBootStatus(
   };
 }
 
+
+/**
+ * Which environment did a verified webhook come from?
+ *
+ * A signature verified against HITPAY_LIVE_SALT / HITPAY_SANDBOX_SALT is
+ * unambiguous. The shared HITPAY_SALT used to answer "unknown", and unknown
+ * disabled the mode check entirely — a live-signed delivery could then settle
+ * a sandbox-stamped order (or the reverse) with no human ever seeing it.
+ *
+ * The shared salt belongs to whichever environment the runtime is configured
+ * for: the runbook requires mode and credentials to be set together, so the
+ * only salt present is the one for the current mode. Binding it that way makes
+ * the mode check fail closed (reconciliation, never auto-fulfilment) instead of
+ * silently switching itself off. "unknown" now means only "no salt at all".
+ */
+export function webhookDeliveryMode(
+  saltName: string | null,
+  mode: HitpayMode = resolveHitpayMode(),
+): HitpayMode | "unknown" {
+  if (saltName === "HITPAY_LIVE_SALT") return "live";
+  if (saltName === "HITPAY_SANDBOX_SALT") return "sandbox";
+  if (saltName === "HITPAY_SALT") return mode;
+  return "unknown";
+}

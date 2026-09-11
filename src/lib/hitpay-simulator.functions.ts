@@ -15,6 +15,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertSimulatorAllowed } from "@/lib/simulator-gate";
+import { orderPaymentMode } from "@/lib/payment-mode";
 
 export const simulateOrderStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -27,6 +29,9 @@ export const simulateOrderStatus = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    // Environment gate FIRST: admin is not a licence to fake a payment. In
+    // production (or any live-mode runtime) the simulator does not exist.
+    assertSimulatorAllowed();
     const { supabase, userId } = context as any;
     const { data: isAdmin } = await supabase.rpc("has_role", {
       _user_id: userId,
@@ -36,6 +41,20 @@ export const simulateOrderStatus = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { notifyUsers } = await import("@/lib/notify.server");
+
+    // Second, independent guard: even on a preview box the database is shared
+    // with real money. A live-stamped order is never simulator-movable.
+    const { data: target } = await supabaseAdmin
+      .from("orders")
+      .select("id, payment_mode")
+      .eq("id", data.orderId)
+      .maybeSingle();
+    if (!target) throw new Error("Order not found");
+    if (orderPaymentMode(target as { payment_mode?: string | null }) === "live") {
+      throw new Error(
+        "SIMULATOR_REFUSED_LIVE_ORDER: this order was created with live payments and can only be moved by a verified HitPay webhook.",
+      );
+    }
 
     const { data: order, error } = await supabaseAdmin
       .from("orders")
