@@ -500,13 +500,22 @@ const PolishInput = z.object({
   brand: z.string().max(200).optional().default(""),
 });
 
+// The model occasionally overshoots length limits. Clamp instead of failing
+// the whole polish call — the admin still reviews every field before saving.
+const clamped = (max: number) =>
+  z
+    .string()
+    .transform((s) => s.trim().slice(0, max))
+    .pipe(z.string().max(max));
+
 const PolishOutput = z.object({
-  title: z.string().min(1).max(120),
-  description: z.string().min(1).max(1200),
-  seo_title: z.string().max(60),
-  seo_description: z.string().max(160),
-  benefits: z.array(z.string().min(1).max(40)).max(6),
+  title: clamped(120).pipe(z.string().min(1)),
+  description: clamped(1200).pipe(z.string().min(1)),
+  seo_title: clamped(60),
+  seo_description: clamped(160),
+  benefits: z.array(clamped(40).pipe(z.string().min(1))).max(6),
 });
+
 
 export const polishProductCopy = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
