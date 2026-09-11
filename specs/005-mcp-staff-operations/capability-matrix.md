@@ -88,6 +88,10 @@ makes it a test rather than a review habit.
 | `ilwir_generate_product_page_draft` | `ilwir-generate-product-page-draft.ts` | admin | service (RLS bypassed) | read |
 | `ilwir_generate_video_prompt` | `ilwir-generate-video-prompt.ts` | admin | service (RLS bypassed) | read |
 | `import_product_url_as_draft` | `import-product-url-as-draft.ts` | admin | service (RLS bypassed) | write |
+| `store_import_marketplace_product` | `store-import-marketplace-product.ts` | admin | service (RLS bypassed) | write (draft only, never publishes) |
+| `store_get_import_status` | `store-get-import-status.ts` | admin | service (RLS bypassed) | read |
+| `store_retry_import` | `store-retry-import.ts` | admin | service (RLS bypassed) | write (new draft attempt only) |
+
 | `join_session_with_confirmation` | `join-session-with-confirmation.ts` | signed-in | user (RLS applies) | write |
 | `leave_session_with_confirmation` | `leave-session-with-confirmation.ts` | signed-in | user (RLS applies) | write |
 | `list_my_orders` | `list-my-orders.ts` | signed-in | user (RLS applies) | read |

@@ -35,11 +35,21 @@ const SsrfBlockedError = {
   new (...args: unknown[]): Error;
 };
 import { cleanImportedProductTitle } from "@/lib/store-product-copy";
-import { parsePublicReaderProduct } from "@/lib/product-import-reader";
 import {
   normalizeImportedProduct,
   type NormalizedImport,
 } from "@/lib/product-import-normalize";
+import {
+  detectSourceProvider,
+  emptyCanonical,
+  hasProductTruth,
+  isProtectedMarketplace,
+  scoreConfidence,
+  type CanonicalProduct,
+  type ImportAttempt,
+  type RecoveryAction,
+} from "@/lib/product-source-types";
+
 
 const STAFF = ["admin", "store_manager"] as const;
 
@@ -59,11 +69,8 @@ const FETCH_TIMEOUT_MS = 8000;
 const UA = "Mozilla/5.0 (compatible; ILWIRBot/1.0; +https://ilwirsports.app)";
 
 type MarketplaceProvider = "aliexpress" | "shopee" | "amazon" | "tiktok" | "generic";
-type ImportAttempt = {
-  stage: "normalize" | "direct" | "public_reader";
-  status: "success" | "skipped" | "failed";
-  detail: string;
-};
+// ImportAttempt now lives in product-source-types.ts (shared with the UI + MCP).
+
 
 function marketplaceProvider(urlStr: string): MarketplaceProvider {
   const host = new URL(urlStr).hostname.toLowerCase().replace(/^www\./, "");
@@ -142,300 +149,191 @@ async function fetchWithTimeout(url: string, init?: RequestInit, ms = FETCH_TIME
   }
 }
 
-// ---- Tiny HTML helpers (no DOM) ----------------------------------------
+// ---- Source-aware extraction -------------------------------------------
+// HTML/JSON-LD parsing lives in product-import-html.ts and the extractors in
+// product-source-adapters.server.ts, so the admin path, the MCP tools and the
+// tests all read a source through exactly one implementation.
 
-function decodeEntities(s: string) {
-  return s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
-}
+export type ProductImportPreview = {
+  degraded: boolean;
+  message: string | null;
+  title: string | null;
+  description: string | null;
+  images: string[];
+  price_cents: number | null;
+  currency: string | null;
+  brand: string | null;
+  product_type: string | null;
+  gtin: string | null;
+  mpn: string | null;
+  source_url: string;
+  provider: ReturnType<typeof marketplaceProvider>;
+  attempts: ImportAttempt[];
+  recovery: RecoveryAction[];
+  canonical: CanonicalProduct;
+};
 
-function extractMeta(html: string, key: "property" | "name", val: string): string | null {
-  const re = new RegExp(
-    `<meta[^>]+${key}=["']${val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'][^>]*content=["']([^"']+)["']`,
-    "i",
-  );
-  const m = html.match(re);
-  if (m) return decodeEntities(m[1]);
-  // Reverse order: content before property
-  const re2 = new RegExp(
-    `<meta[^>]+content=["']([^"']+)["'][^>]*${key}=["']${val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']`,
-    "i",
-  );
-  const m2 = html.match(re2);
-  return m2 ? decodeEntities(m2[1]) : null;
-}
-
-function extractTitle(html: string): string | null {
-  const m = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-  return m ? decodeEntities(m[1]).trim() : null;
-}
-
-function extractJsonLd(html: string): any[] {
-  const out: any[] = [];
-  const re = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html))) {
-    try {
-      const parsed = JSON.parse(m[1].trim());
-      if (Array.isArray(parsed)) out.push(...parsed);
-      else if (parsed["@graph"] && Array.isArray(parsed["@graph"])) out.push(...parsed["@graph"]);
-      else out.push(parsed);
-    } catch {
-      /* skip malformed */
-    }
-  }
-  return out;
-}
-
-function findProductSchema(blocks: any[]): any | null {
-  for (const b of blocks) {
-    const t = b?.["@type"];
-    if (t === "Product" || (Array.isArray(t) && t.includes("Product"))) return b;
-  }
-  return null;
-}
-
-function extractFirstImgs(html: string, baseUrl: string, max = 6): string[] {
-  const urls: string[] = [];
-  const re = /<img[^>]+src=["']([^"']+)["']/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html)) && urls.length < max) {
-    try {
-      const abs = new URL(m[1], baseUrl).toString();
-      if (/^https?:/.test(abs) && !urls.includes(abs)) urls.push(abs);
-    } catch {
-      /* skip */
-    }
-  }
-  return urls;
-}
-
-async function readPublicPageFallback(sourceUrl: string) {
-  const readerUrl = `https://r.jina.ai/${sourceUrl}`;
-  const response = await fetchWithTimeout(
-    readerUrl,
-    { headers: { Accept: "text/plain", "X-Return-Format": "markdown" } },
-    22_000,
-  );
-  if (!response.ok) throw new Error(`Public reader returned ${response.status}`);
-  const markdown = (await response.text()).slice(0, 250_000);
-  return parsePublicReaderProduct(markdown);
-}
-
-async function readFirstPublicFallback(candidates: string[], attempts: ImportAttempt[]) {
-  const reads = candidates.map(async (candidate) => {
-    const value = await readPublicPageFallback(candidate);
-    if (!value.title && !value.description && value.images.length === 0) {
-      throw new Error("Reader returned no product fields");
-    }
-    return { candidate, value };
-  });
-  try {
-    const found = await Promise.any(reads);
-    attempts.push({
-      stage: "public_reader",
-      status: "success",
-      detail: `Public product data recovered from ${new URL(found.candidate).hostname}.`,
-    });
-    return found.value;
-  } catch {
-    attempts.push({
-      stage: "public_reader",
-      status: "failed",
-      detail: "Public readers returned no usable product data.",
-    });
-    return null;
-  }
-}
-
-// ---- importProductFromUrl ----------------------------------------------
-
-export async function extractProductImportPreview(url: string) {
-  const result = {
-    degraded: false as boolean,
-    message: null as string | null,
-    title: null as string | null,
-    description: null as string | null,
-    images: [] as string[],
-    price_cents: null as number | null,
-    currency: null as string | null,
-    brand: null as string | null,
-    product_type: null as string | null,
-    gtin: null as string | null,
-    mpn: null as string | null,
+function previewFromCanonical(
+  canonical: CanonicalProduct,
+  attempts: ImportAttempt[],
+  url: string,
+): ProductImportPreview {
+  const title = canonical.title ? cleanImportedProductTitle(canonical.title).slice(0, 160) : null;
+  return {
+    degraded: canonical.confidence < 0.6,
+    message: null,
+    title,
+    description: canonical.description,
+    images: canonical.images,
+    price_cents: canonical.supplier_price_cents,
+    currency: canonical.currency,
+    brand: canonical.brand_claim,
+    product_type: canonical.product_type,
+    gtin: canonical.gtin,
+    mpn: canonical.mpn,
     source_url: url,
     provider: marketplaceProvider(url),
-    attempts: [] as ImportAttempt[],
-    recovery: [] as string[],
+    attempts,
+    recovery: [],
+    canonical: { ...canonical, title },
   };
+}
 
+export async function extractProductImportPreview(
+  url: string,
+  opts: { preferredExtractor?: string | null } = {},
+): Promise<ProductImportPreview> {
+  const provider = detectSourceProvider(url);
+  const attempts: ImportAttempt[] = [];
   const candidates = importCandidates(url);
-  result.attempts.push({
+  const target = candidates[0] ?? url;
+
+  attempts.push({
+    stage: "detect",
+    status: "success",
+    detail:
+      provider === "generic"
+        ? "Detected a standard public product page."
+        : `Detected a ${provider} listing${isProtectedMarketplace(provider) ? " (protected marketplace)" : ""}.`,
+  });
+  attempts.push({
     stage: "normalize",
     status: "success",
     detail:
-      candidates[0] === url
-        ? "Source URL validated."
-        : `Tracking removed and ${result.provider} product URL normalized.`,
+      target === url ? "Source link validated." : "Tracking parameters removed from the link.",
   });
 
-  let html = "";
-  let directIssue: string | null = null;
   if (isInputItselfPrivate(url)) {
-    directIssue = "That URL is private, local, or uses an unsupported scheme.";
-    result.attempts.push({ stage: "direct", status: "failed", detail: directIssue });
-  } else if (result.provider !== "generic") {
-    directIssue = `${result.provider} commonly protects product pages from server crawlers.`;
-    result.attempts.push({
-      stage: "direct",
-      status: "skipped",
-      detail: "Skipped the slow direct request and used the public-reader path first.",
+    attempts.push({
+      stage: "detect",
+      status: "failed",
+      detail: "That link is private, local, or uses an unsupported scheme.",
     });
-  } else {
-    try {
-      const res = await fetchWithTimeout(candidates[0]);
-      if (!res.ok) directIssue = `The source returned HTTP ${res.status}.`;
-      else html = await res.text();
-      result.attempts.push({
-        stage: "direct",
-        status: html ? "success" : "failed",
-        detail: html ? "Public HTML fetched." : directIssue || "No HTML returned.",
+    return failedPreview(url, attempts, "That link is private or local, so it can't be imported.");
+  }
+
+  const { adaptersForUrl } = await import("@/lib/product-source-adapters.server");
+  let ordered = adaptersForUrl(target);
+  if (opts.preferredExtractor) {
+    const preferred = ordered.filter((a) => a.extractor === opts.preferredExtractor);
+    ordered = [...preferred, ...ordered.filter((a) => a.extractor !== opts.preferredExtractor)];
+  }
+
+  const ctx = { fetchSafe: fetchWithTimeout };
+  for (const adapter of ordered) {
+    if (!adapter.canHandle(target)) {
+      attempts.push({
+        stage: adapter.extractor === "apify_actor" ? "apify_actor" : "direct",
+        status: "skipped",
+        detail: "Not available for this source.",
       });
-    } catch (e: any) {
-      const sourceIsPrivate = e instanceof SsrfBlockedError && isInputItselfPrivate(url);
-      directIssue = sourceIsPrivate
-        ? "That URL is private or local and cannot be imported."
-        : e?.name === "AbortError"
-          ? "The source timed out."
-          : "Direct fetch was unavailable from this hosting region.";
-      result.attempts.push({ stage: "direct", status: "failed", detail: directIssue });
+      continue;
     }
-  }
-
-  if (!html) {
-    const fallback = await readFirstPublicFallback(candidates, result.attempts);
-    if (fallback) {
-      result.title = fallback.title;
-      result.description = fallback.description;
-      result.images = fallback.images;
-      result.price_cents = fallback.price_cents;
-      result.currency = fallback.currency;
-      if (result.title || result.description || result.images.length) {
-        result.degraded = true;
-        result.message =
-          "Public product data recovered. Review price, photo rights, variants, shipping, and identifiers before saving the draft.";
-        return result;
+    try {
+      const canonical = await adapter.extract(target, ctx);
+      canonical.confidence = scoreConfidence(canonical);
+      attempts.push({
+        stage:
+          adapter.extractor === "apify_actor"
+            ? "apify_actor"
+            : adapter.extractor === "public_reader"
+              ? "public_reader"
+              : "direct",
+        status: "success",
+        detail: `Read ${canonical.title ? "the product page" : "partial product data"}.`,
+      });
+      attempts.push({
+        stage: "variants",
+        status: canonical.variants.length > 0 ? "success" : "skipped",
+        detail:
+          canonical.variants.length > 0
+            ? `${canonical.variants.length} variation(s) read from the source.`
+            : "The source did not expose variations.",
+      });
+      const preview = previewFromCanonical(canonical, attempts, url);
+      if (preview.degraded) {
+        preview.message =
+          "Partial product data recovered. Review price, photo rights, stock and identifiers before saving.";
+        preview.recovery = ["retry_browser_import", "upload_images", "enter_manually"];
       }
-    }
-    result.degraded = true;
-    result.recovery = [
-      "Paste an Apify dataset JSON URL in the dataset importer.",
-      "Upload real product photos and paste the supplier facts into the editor.",
-      "Use a public supplier page that does not require login or CAPTCHA.",
-    ];
-    result.message = `${directIssue ?? "The source could not be read."} No product facts were invented. Choose one recovery path below.`;
-    return result;
-  }
-
-  // 1. JSON-LD Product
-  const product = findProductSchema(extractJsonLd(html));
-  if (product) {
-    if (typeof product.name === "string") result.title = product.name;
-    if (typeof product.description === "string") result.description = product.description;
-    const img = product.image;
-    if (typeof img === "string") result.images.push(img);
-    else if (Array.isArray(img))
-      result.images.push(...img.filter((x: any) => typeof x === "string"));
-    else if (img?.url) result.images.push(img.url);
-    const brand = typeof product.brand === "string" ? product.brand : product.brand?.name;
-    if (brand) result.brand = String(brand);
-    if (typeof product.category === "string") result.product_type = product.category;
-    const gtin =
-      product.gtin14 || product.gtin13 || product.gtin12 || product.gtin8 || product.gtin;
-    if (typeof gtin === "string" && /^\d{8,14}$/.test(gtin)) result.gtin = gtin;
-    if (typeof product.mpn === "string" && product.mpn.trim()) result.mpn = product.mpn.trim();
-    const offers = Array.isArray(product.offers) ? product.offers[0] : product.offers;
-    if (offers) {
-      const price = Number(offers.price ?? offers.lowPrice);
-      if (Number.isFinite(price) && price > 0) result.price_cents = Math.round(price * 100);
-      if (typeof offers.priceCurrency === "string") result.currency = offers.priceCurrency;
+      return preview;
+    } catch (e: any) {
+      const isPrivate = e instanceof SsrfBlockedError;
+      attempts.push({
+        stage:
+          adapter.extractor === "apify_actor"
+            ? "apify_actor"
+            : adapter.extractor === "public_reader"
+              ? "public_reader"
+              : "direct",
+        status: "failed",
+        detail: isPrivate
+          ? "The source resolved to a private address and was blocked."
+          : e?.name === "AbortError"
+            ? "The source timed out."
+            : String(e?.message ?? "Extraction failed.").slice(0, 240),
+      });
     }
   }
 
-  // 2. OG / Twitter fallback
-  if (!result.title) {
-    result.title =
-      extractMeta(html, "property", "og:title") ||
-      extractMeta(html, "name", "twitter:title") ||
-      extractTitle(html);
-  }
-  if (!result.description) {
-    result.description =
-      extractMeta(html, "property", "og:description") ||
-      extractMeta(html, "name", "twitter:description") ||
-      extractMeta(html, "name", "description");
-  }
-  if (result.images.length === 0) {
-    const og =
-      extractMeta(html, "property", "og:image") || extractMeta(html, "name", "twitter:image");
-    if (og) result.images.push(og);
-  }
-  if (result.price_cents == null) {
-    const p = extractMeta(html, "property", "product:price:amount");
-    const c = extractMeta(html, "property", "product:price:currency");
-    const n = p ? Number(p) : NaN;
-    if (Number.isFinite(n) && n > 0) result.price_cents = Math.round(n * 100);
-    if (c) result.currency = c;
-  }
-
-  // 3. Body <img> fallback
-  if (result.images.length === 0) {
-    result.images.push(...extractFirstImgs(html, url, 4));
-  }
-
-  // Absolutise + dedupe
-  result.images = Array.from(
-    new Set(
-      result.images
-        .map((u) => {
-          try {
-            return new URL(u, url).toString();
-          } catch {
-            return null;
-          }
-        })
-        .filter((u): u is string => !!u),
-    ),
-  ).slice(0, 8);
-
-  if (result.title) result.title = cleanImportedProductTitle(result.title).slice(0, 160);
-
-  const hasSomething = !!(result.title || result.description || result.images.length);
-  if (!hasSomething) {
-    result.degraded = true;
-    result.message = "Couldn't auto-import from this site — fill in manually.";
-  }
-
-  return result;
+  return failedPreview(
+    url,
+    attempts,
+    "We couldn't safely read this marketplace listing. Nothing was guessed or saved.",
+  );
 }
 
-const ImportInput = z.object({ url: z.string().url() });
+function failedPreview(
+  url: string,
+  attempts: ImportAttempt[],
+  message: string,
+): ProductImportPreview {
+  const canonical = emptyCanonical(url, detectSourceProvider(url));
+  return {
+    ...previewFromCanonical(canonical, attempts, url),
+    degraded: true,
+    message,
+    recovery: ["retry_browser_import", "upload_images", "import_dataset_advanced", "enter_manually"],
+  };
+}
+
+
+const ImportInput = z.object({
+  url: z.string().url(),
+  // Lets the admin "Retry with browser import" force the marketplace extractor.
+  preferredExtractor: z.enum(["direct_html", "public_reader", "apify_actor"]).optional(),
+});
 
 export const importProductFromUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => ImportInput.parse(d))
   .handler(async ({ data, context }) => {
     await assertStoreStaff((context as any).userId);
-    return extractProductImportPreview(data.url);
+    return extractProductImportPreview(data.url, {
+      preferredExtractor: data.preferredExtractor ?? null,
+    });
   });
+
 
 // ---- rehostImageToStore -------------------------------------------------
 
@@ -927,7 +825,30 @@ const SaveImportDraftInput = z.object({
   productType: z.string().max(120).nullable().optional(),
   gtin: z.string().max(20).nullable().optional(),
   mpn: z.string().max(120).nullable().optional(),
+  // Reviewed variation facts from the preview. Optional: a source that proved
+  // no variations must not be forced to invent one.
+  variants: z
+    .array(
+      z.object({
+        size: z.string().max(60).nullable().default(null),
+        color: z.string().max(60).nullable().default(null),
+        sku: z.string().max(80).nullable().default(null),
+        price_cents: z.number().int().min(0).nullable().default(null),
+        stock: z.number().int().min(0).nullable().default(null),
+        gtin: z.string().max(20).nullable().default(null),
+        mpn: z.string().max(120).nullable().default(null),
+        raw_options: z.record(z.string()).optional().default({}),
+        source_variant_id: z.string().max(120).nullable().default(null),
+      }),
+    )
+    .max(60)
+    .optional()
+    .default([]),
+  sourceProductId: z.string().max(120).nullable().optional(),
+  confidence: z.number().min(0).max(1).nullable().optional(),
+  extractor: z.string().max(40).nullable().optional(),
 });
+
 
 /**
  * Persist an already-reviewed normalized payload as an ADMIN DRAFT.
@@ -952,6 +873,11 @@ export const saveImportDraft = createServerFn({ method: "POST" })
       product_type: data.productType ?? null,
       gtin: data.gtin ?? null,
       mpn: data.mpn ?? null,
+      variants: data.variants ?? [],
+      source_product_id: data.sourceProductId ?? null,
+      confidence: data.confidence ?? null,
+      extractor: data.extractor ?? null,
+
     });
     const draft = await insertImportDraft(userId, normalized, data.requestId);
     await auditImportDraft({
@@ -990,6 +916,24 @@ export const importUrlToDraft = createServerFn({ method: "POST" })
       product_type: preview.product_type,
       gtin: preview.gtin,
       mpn: preview.mpn,
+      variants: preview.canonical.variants.map((v) => ({
+        size: v.size,
+        color: v.color,
+        sku: v.sku,
+        price_cents: v.price_cents,
+        stock: v.stock,
+        gtin: v.gtin,
+        mpn: v.mpn,
+        raw_options: v.raw_options,
+        source_variant_id: v.source_variant_id,
+      })),
+      source_product_id: preview.canonical.source_product_id,
+      stock_signal: preview.canonical.stock_signal,
+      shipping_facts: preview.canonical.shipping_facts,
+      confidence: preview.canonical.confidence,
+      extractor: preview.canonical.extractor,
+      warnings: preview.canonical.warnings,
+
     });
     const draft = await insertImportDraft(userId, normalized, data.requestId);
     await auditImportDraft({

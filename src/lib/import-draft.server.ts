@@ -4,6 +4,36 @@ import { productSchema } from "@/lib/store-product-schema";
 
 type SavedDraft = { id: string; slug: string; title: string };
 
+/**
+ * Persist imported variations onto the draft.
+ *
+ * Source stock is a CLAIM, so every row lands at stock 0 and the claim stays in
+ * product metadata. A publish blocker forces a human to confirm real stock —
+ * an import must never make the store sell inventory nobody counted.
+ * Best effort: a variant write failure must not lose the reviewed draft.
+ */
+async function insertDraftVariants(
+  admin: { from: (table: string) => any },
+  productId: string,
+  normalized: NormalizedImport,
+): Promise<void> {
+  if (!normalized.variants?.length) return;
+  const rows = normalized.variants.map((v, index) => ({
+    product_id: productId,
+    size: v.size,
+    color: v.color,
+    sku: v.sku,
+    price_cents: null,
+    stock: 0,
+    sort: index,
+    gtin: v.gtin,
+    mpn: v.mpn,
+  }));
+  const { error } = await admin.from("product_variants").insert(rows);
+  if (error) console.error("[import-draft] variant insert failed", error.message);
+}
+
+
 /** Caller must authorize Store staff before entering this server-only write. */
 export async function persistImportDraft(
   admin: { from: (table: string) => any },
@@ -26,7 +56,11 @@ export async function persistImportDraft(
       metadata: { ...productData.metadata,
         import_request: { version: 1, actor_id: userId, payload_hash: payloadHash } },
     }).select("id, slug, title").single();
-    if (!error && data) return data;
+    if (!error && data) {
+      await insertDraftVariants(admin, data.id, normalized);
+      return data;
+    }
+
     if (error?.code !== "23505") throw new Error(error?.message ?? "Draft save could not be confirmed");
 
     // A concurrent/previous request can have committed despite a lost response.

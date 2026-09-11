@@ -525,6 +525,156 @@
         "outputSchema": null
       },
       {
+        "name": "store_import_marketplace_product",
+        "title": "Import a marketplace product URL as a private draft",
+        "description": "Admin-only. Reads a product listing (Shopee, AliExpress, Amazon or a generic public page) through the matching extractor and creates an INACTIVE ILWIR draft. Never publishes, never invents price, stock, identifiers or rights.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "preferred_extractor": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "direct_html",
+                        "public_reader",
+                        "apify_actor"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "request_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "url",
+            "request_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_get_import_status",
+        "title": "Check the status of a product import",
+        "description": "Admin-only, read-only. Reports whether an import request produced a private draft, and what still blocks publishing.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "request_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "store_retry_import",
+        "title": "Retry a failed product import",
+        "description": "Admin-only. Retries reading a product listing, optionally with a different extractor, and creates a private draft. Existing drafts are returned unchanged; nothing is published.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": true
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "original_request_id": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "retry_request_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "preferred_extractor": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "direct_html",
+                        "public_reader",
+                        "apify_actor"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "url",
+            "retry_request_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
         "name": "attach_product_media_with_confirmation",
         "title": "Attach approved media to a product draft",
         "description": "Admin-only. Preview, then confirm attachment of an owned/licensed public image to an inactive product draft. Rehosts the asset in ILWIR storage, optionally applies the catalog frame, and never publishes the product.",

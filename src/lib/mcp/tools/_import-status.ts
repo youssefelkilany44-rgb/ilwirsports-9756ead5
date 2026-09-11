@@ -1,0 +1,64 @@
+/**
+ * Shared import-status lookup for the store import MCP tools.
+ *
+ * An import "run" is identified by its request id, which is also the draft
+ * product's id — so status is read from the product row itself. No second
+ * bookkeeping table can drift away from what actually exists in the catalog.
+ */
+import type { RecoveryAction } from "@/lib/product-source-types";
+
+export type ImportStatus = {
+  found: boolean;
+  request_id: string;
+  draft_id: string | null;
+  draft_slug: string | null;
+  status: "draft" | "published" | "not_found";
+  published: boolean;
+  extraction: Record<string, unknown> | null;
+  publish_blockers: string[];
+};
+
+export async function importStatusFor(
+  admin: { from: (table: string) => any },
+  requestId: string,
+): Promise<ImportStatus> {
+  const { data, error } = await admin
+    .from("products")
+    .select("id, slug, status, is_active, metadata")
+    .eq("id", requestId)
+    .maybeSingle();
+  if (error || !data) {
+    return {
+      found: false,
+      request_id: requestId,
+      draft_id: null,
+      draft_slug: null,
+      status: "not_found",
+      published: false,
+      extraction: null,
+      publish_blockers: [],
+    };
+  }
+  const imported = (data.metadata as any)?.import ?? null;
+  return {
+    found: true,
+    request_id: requestId,
+    draft_id: data.id,
+    draft_slug: data.slug,
+    status: data.status === "published" ? "published" : "draft",
+    published: Boolean(data.is_active),
+    extraction: imported,
+    publish_blockers: Array.isArray(imported?.publish_blockers) ? imported.publish_blockers : [],
+  };
+}
+
+/** Plain-language recovery paths — an admin never reads machine jargon. */
+export function recoveryLabels(actions: RecoveryAction[]): Array<{ action: string; label: string }> {
+  const map: Record<RecoveryAction, string> = {
+    retry_browser_import: "Retry with browser import",
+    upload_images: "Upload product images",
+    import_dataset_advanced: "Import dataset (Advanced)",
+    enter_manually: "Enter manually",
+  };
+  return actions.map((action) => ({ action, label: map[action] }));
+}

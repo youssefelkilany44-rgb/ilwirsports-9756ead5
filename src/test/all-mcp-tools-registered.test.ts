@@ -3,7 +3,7 @@
  * must be registered in src/lib/mcp/index.ts.
  *
  * Modelled on src/test/all-routes-mounted.test.ts including its controls.
- * Registering the six _-prefixed helpers would introduce a bug / security hole.
+ * Registering the seven _-prefixed helpers would introduce a bug / security hole.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -36,17 +36,17 @@ describe("MCP tool registration guard (Spec 005 Reconciliation)", () => {
   });
 
   it("control: helper modules exist and are explicitly isolated", () => {
-    // 6 internal helpers with _ prefix must exist
-    expect(helperFiles.length).toBe(6);
+    // 7 internal helpers with _ prefix must exist
+    expect(helperFiles.length).toBe(7);
     expect(helperFiles).toContain("_admin.ts");
     expect(helperFiles).toContain("_staff.ts");
   });
 
-  it("file count minus _-prefixed helpers strictly equals the registered tools count (62)", () => {
+  it("file count minus _-prefixed helpers strictly equals the registered tools count (65)", () => {
     const netToolCount = allEntries.length - helperFiles.length;
-    expect(toolFiles.length).toBe(62);
-    expect(netToolCount).toBe(62);
-    expect(registeredIdentifiers.length).toBe(62);
+    expect(toolFiles.length).toBe(65);
+    expect(netToolCount).toBe(65);
+    expect(registeredIdentifiers.length).toBe(65);
   });
 
   it("every non-helper tool file is imported and registered in src/lib/mcp/index.ts", () => {

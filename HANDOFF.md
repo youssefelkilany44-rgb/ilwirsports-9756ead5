@@ -1,3 +1,14 @@
+## 2026-09-11 — ATOMIC STORE TASK 02: source-aware product ingestion
+
+- Build first: clean production build passed at HEAD before any importer edit, and again after.
+- Routing: `src/lib/product-source-types.ts` (client-safe contracts, provider detection, confidence, truth checks) and `src/lib/product-source-adapters.server.ts` (direct HTML/JSON-LD, public reader, Apify actor). Protected marketplaces (Shopee, AliExpress, Amazon, Lazada) are never routed to direct HTML first; generic pages still use direct HTML first. `r.jina.ai` is a fallback only.
+- Canonical payload keeps source URL/provider/product id, images, currency, supplier cost, brand/type, GTIN/MPN, variants with raw option dimensions, stock and shipping CLAIMS, extraction time, extractor, confidence and warnings.
+- Drafts only: imported variants persist with `stock = 0` and `price_cents = null`; source stock/price stay metadata claims. No import path publishes.
+- MCP: `store_import_marketplace_product`, `store_get_import_status`, `store_retry_import` added (admin-gated, idempotent by request id). Registry guards moved 62 -> 65 tools, 6 -> 7 helpers; capability matrix rows added.
+- Admin UI: staged plain-language progress, plain-language recovery buttons (browser retry, upload images, dataset advanced, manual), variant preview with an explicit "stock not imported" warning, and machine detail moved behind Advanced diagnostics.
+- Evidence: 85 focused tests passed (importer, normalization, draft idempotency/injection contract, MCP registry/guards/matrix, SSRF). `tsc --noEmit` (8GB heap) passed. Production build passed.
+- BLOCKED: no Apify connection exists in this workspace (`No connections for connector "apify" are available to you here`). Live Shopee/AliExpress extraction is therefore UNPROVEN; marketplace routing is code- and test-proven only. No publish, migration or database mutation in this run.
+
 ## 2026-09-11 — Selected security findings closed
 
 - Payment scan analytics: removed the unrestricted authenticated insert policy and revoked browser-role insert grants. The existing validated server path remains the sole writer through its privileged server client.
