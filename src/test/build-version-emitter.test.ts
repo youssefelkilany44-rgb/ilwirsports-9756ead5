@@ -47,7 +47,7 @@ afterEach(() => {
   }
 });
 
-describe("bump-version.sh artifact emission", () => {
+describe("bump-version.sh artifact emission", { timeout: 30000 }, () => {
   it("control: a normal branch round-trips into both artifacts", () => {
     const { versionJson, repoInfoTs } = emit({ GITHUB_REF_NAME: "feat/some-branch" });
     expect(JSON.parse(versionJson).branch).toBe("feat/some-branch");

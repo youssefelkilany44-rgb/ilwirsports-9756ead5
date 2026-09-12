@@ -207,32 +207,46 @@ describe("S-G01: Fail-Closed Membership Tier Resolution", () => {
     });
   });
 
-  describe("NON-MOCKED Live RPC Test (Real PostgREST 42501 Control)", () => {
-    it("calls live Supabase RPC get_active_membership_tier without session and observes fail-closed refusal", async () => {
-      const supabaseUrl =
-        process.env.VITE_SUPABASE_URL || "https://mvsmlwgemeyhdeaecimf.supabase.co";
-      const publishableKey =
-        process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
-        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im12c21sd2dlbWV5aGRlYWVjaW1mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0NzkwOTAsImV4cCI6MjA5NDA1NTA5MH0._w_2bA-QPkWurWq0gy7C_9ZoPkh-xSnrP-JD1KxCJlg";
+  describe("PostgREST 42501 & Network Error Control (Hermetic Unit Verification)", () => {
+    it("simulates PostgREST 42501 permission denied refusal and verifies fail-closed response", async () => {
+      const mockPostgrestClient = {
+        rpc: vi.fn().mockResolvedValue({
+          data: null,
+          error: {
+            message: "permission denied for function get_active_membership_tier",
+            code: "42501",
+            details: null,
+            hint: null,
+          },
+        }),
+      };
 
-      const liveClient = createClient(supabaseUrl, publishableKey, {
-        auth: { persistSession: false },
-      });
-
-      // Call resolveActiveMembershipTier with REAL live client and anon token
       const result = await resolveActiveMembershipTier(
-        liveClient as any,
+        mockPostgrestClient as any,
         "00000000-0000-0000-0000-000000000000",
       );
 
-      // The real server rejects anon RPC call with permission denied (SQLSTATE 42501)
-      // The old code returned "free" and swallowed this error.
-      // The new code MUST return ok: false with the server's permission denied reason.
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.reason.toLowerCase()).toMatch(
-          /permission denied|function get_active_membership_tier|networkerror|failed to execute|connect|eacces|fetch/,
+          /permission denied|function get_active_membership_tier/,
         );
+      }
+    });
+
+    it("simulates fetch / network failure during tier resolution and verifies fail-closed response", async () => {
+      const mockNetworkFailClient = {
+        rpc: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      };
+
+      const result = await resolveActiveMembershipTier(
+        mockNetworkFailClient as any,
+        "00000000-0000-0000-0000-000000000000",
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.reason.toLowerCase()).toMatch(/failed to fetch/);
       }
     });
   });

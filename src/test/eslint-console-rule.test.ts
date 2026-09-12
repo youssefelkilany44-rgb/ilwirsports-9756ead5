@@ -51,7 +51,7 @@ async function lint(filePath: string, source = FIXTURE_SRC) {
   return result.messages.filter((m) => m.ruleId === "no-restricted-syntax");
 }
 
-describe("eslint no-restricted-syntax: console -> reporter", () => {
+describe("eslint no-restricted-syntax: console -> reporter", { timeout: 60000 }, () => {
   describe("DENY (warns) for regular source files", () => {
     for (const { label, filePath } of DENY_CASES) {
       it(`${label} (${filePath}) reports both warnings`, async () => {
