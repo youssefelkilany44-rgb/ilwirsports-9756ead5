@@ -55,6 +55,16 @@ const CreateFirstArticleInput = z.object({
   retryOfAttemptId: z.string().uuid().nullable().optional(),
 });
 
+const ArticleStatusTransitionInput = z.object({
+  id: z.string().uuid(),
+  status: z.enum(["draft", "scheduled", "published"]),
+});
+
+// Keep the list-level status action server-owned: the browser only supplies an
+// id and desired status, while readiness is evaluated against the current row.
+const ARTICLE_STATUS_READ_SELECT =
+  "id, slug, title, body_md, hero_url, author_name, faq, sport_slug, country_code, city, status, published_at, featured, updated_at";
+
 function serializeError(error: unknown) {
   const e = error as any;
   return {
@@ -296,6 +306,88 @@ export const getArticle = createServerFn({ method: "GET" })
       .eq("id", data.id)
       .maybeSingle();
     if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const transitionArticleStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => ArticleStatusTransitionInput.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin((context as any).userId);
+
+    const { data: current, error: readError } = await supabaseAdmin
+      .from("articles")
+      .select(ARTICLE_STATUS_READ_SELECT)
+      .eq("id", data.id)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!current) throw new Error("Article not found");
+
+    const nextPublishedAt =
+      data.status === "published" ? (current.published_at ?? new Date().toISOString()) : current.published_at;
+    if (data.status === "published" || data.status === "scheduled") {
+      const report = await buildReadinessReport({
+        id: current.id,
+        slug: current.slug,
+        title: current.title,
+        body_md: current.body_md,
+        hero_url: current.hero_url,
+        author_name: current.author_name,
+        faq: Array.isArray(current.faq)
+          ? current.faq.filter(
+              (item): item is { q: string; a: string } =>
+                typeof item === "object" &&
+                item !== null &&
+                typeof (item as any).q === "string" &&
+                typeof (item as any).a === "string",
+            )
+          : [],
+        sport_slug: current.sport_slug,
+        country_code: current.country_code,
+        city: current.city,
+      });
+      if (report.verdict === "block") {
+        const verb = data.status === "scheduled" ? "schedule" : "publish";
+        const detail = report.blockers.map((b) => `• ${b.label}: ${b.reason}`).join("\n");
+        const err: any = new Error(
+          `Cannot ${verb} — SEO Readiness score ${report.score}/100 (need ≥ 60):\n${detail}`,
+        );
+        err.readinessReport = report;
+        throw err;
+      }
+    }
+
+    let update = supabaseAdmin
+      .from("articles")
+      .update({ status: data.status, published_at: nextPublishedAt })
+      .eq("id", data.id);
+    if (current.updated_at) update = update.eq("updated_at", current.updated_at);
+    const { data: row, error: updateError } = await update
+      .select(ARTICLE_STATUS_READ_SELECT)
+      .maybeSingle();
+    if (updateError) throw new Error(updateError.message);
+    if (!row) throw new Error("Article changed while you were viewing it; reload and retry");
+
+    try {
+      const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+      await writeAdminAudit({
+        actorUserId: (context as any).userId,
+        actorEmail: (context as any).claims?.email ?? null,
+        action:
+          current.status !== "published" && row.status === "published"
+            ? "article.publish"
+            : current.status === "published" && row.status !== "published"
+              ? "article.unpublish"
+              : `article.${row.status}`,
+        targetTable: "articles",
+        targetId: row.id,
+        before: current,
+        after: row,
+        metadata: { slug: row.slug, status: row.status, published_at: row.published_at ?? null },
+      });
+    } catch (e) {
+      console.warn("[admin-articles.audit] failed", e);
+    }
     return row;
   });
 

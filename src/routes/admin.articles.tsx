@@ -7,7 +7,7 @@ import {
   createFirstArticle,
   listArticles,
   logCreateFirstArticleAuthFailure,
-  upsertArticle,
+  transitionArticleStatus,
 } from "@/lib/admin-articles.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { AdminTabDiagnostics } from "@/components/admin/AdminTabDiagnostics";
@@ -62,7 +62,7 @@ type CreateDiagnostic = {
 
 function ArticlesList() {
   const fn = useServerFn(listArticles);
-  const saveFn = useServerFn(upsertArticle);
+  const transitionFn = useServerFn(transitionArticleStatus);
   const createFirstFn = useServerFn(createFirstArticle);
   const logAuthFailFn = useServerFn(logCreateFirstArticleAuthFailure);
   const navigate = useNavigate();
@@ -74,6 +74,7 @@ function ArticlesList() {
   const [filter, setFilter] = useState<Status>("all");
   const [createDiagnostic, setCreateDiagnostic] = useState<CreateDiagnostic | null>(null);
   const [createBusy, setCreateBusy] = useState(false);
+  const [transitioningId, setTransitioningId] = useState<string | null>(null);
   const createBusyRef = useRef(false);
   // Stable idempotency key across retries of the same logical attempt.
   const attemptIdRef = useRef<string | null>(null);
@@ -89,24 +90,15 @@ function ArticlesList() {
   }, [data]);
 
   async function transition(row: any, status: "draft" | "scheduled" | "published") {
+    setTransitioningId(row.id);
     try {
-      await saveFn({
-        data: {
-          id: row.id,
-          slug: row.slug,
-          title: row.title,
-          body_md: row.body_md ?? "",
-          status,
-          published_at:
-            status === "published" ? new Date().toISOString() : (row.published_at ?? null),
-          featured: !!row.featured,
-          faq: [],
-        } as any,
-      });
+      await transitionFn({ data: { id: row.id, status } });
       toast.success(`Article ${status}`);
       qc.invalidateQueries({ queryKey: ["admin-articles-list"] });
     } catch (e: any) {
       toast.error(e.message ?? "Failed");
+    } finally {
+      setTransitioningId(null);
     }
   }
 
@@ -452,6 +444,8 @@ function ArticlesList() {
                       {a.status !== "published" && (
                         <button
                           onClick={() => transition(a, "published")}
+                          disabled={transitioningId === a.id}
+                          aria-busy={transitioningId === a.id}
                           className="rounded border border-border px-2 py-1 text-xs hover:border-primary"
                         >
                           Publish
@@ -460,6 +454,8 @@ function ArticlesList() {
                       {a.status === "published" && (
                         <button
                           onClick={() => transition(a, "draft")}
+                          disabled={transitioningId === a.id}
+                          aria-busy={transitioningId === a.id}
                           className="rounded border border-border px-2 py-1 text-xs hover:border-primary"
                         >
                           Unpublish
