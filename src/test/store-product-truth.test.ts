@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CANONICAL_PILLAR_KEYS,
+  requireExistingProductRead,
   shouldValidateProductCatalogTruth,
   validateProductCatalogTruth,
 } from "@/lib/store-product-truth";
@@ -22,6 +23,23 @@ const validProduct = {
 };
 
 describe("store product catalog truth", () => {
+  it("fails closed when an existing-product pre-read errors", () => {
+    expect(() =>
+      requireExistingProductRead({ error: { message: "schema cache unavailable" }, data: null }),
+    ).toThrow("Product read failed: schema cache unavailable");
+  });
+
+  it("fails closed when an existing product disappeared before save", () => {
+    expect(() => requireExistingProductRead({ error: null, data: null })).toThrow(
+      "Product not found",
+    );
+  });
+
+  it("returns the row only after a successful existing-product read", () => {
+    const row = { id: "product-1", is_active: true };
+    expect(requireExistingProductRead({ error: null, data: row })).toBe(row);
+  });
+
   it("does not apply publish-only checks to an ordinary edit of a live product", () => {
     expect(
       shouldValidateProductCatalogTruth({

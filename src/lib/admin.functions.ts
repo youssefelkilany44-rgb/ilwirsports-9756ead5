@@ -9,6 +9,7 @@ import { sanitizeLikeValue } from "@/lib/postgrest-like";
 import { classifyGrantOutcome } from "@/lib/role-grant";
 import {
   CANONICAL_PILLAR_KEYS,
+  requireExistingProductRead,
   shouldValidateProductCatalogTruth,
   validateProductCatalogTruth,
 } from "@/lib/store-product-truth";
@@ -1086,13 +1087,15 @@ export const upsertProduct = createServerFn({ method: "POST" })
     const payload: any = { ...productData };
     if (!payload.id) delete payload.id;
     const beforeId = payload.id as string | undefined;
-    const { data: before } = beforeId
-      ? await supabaseAdmin
-          .from("products")
-          .select("*, product_images(url), product_variants(size, color)")
-          .eq("id", beforeId)
-          .maybeSingle()
-      : { data: null as any };
+    const before = beforeId
+      ? requireExistingProductRead<any>(
+          await supabaseAdmin
+            .from("products")
+            .select("*, product_images(url), product_variants(size, color)")
+            .eq("id", beforeId)
+            .maybeSingle(),
+        )
+      : null;
 
     // ── Poster guard + server-side fallback ────────────────────────────────
     // When publishing a product whose cover is a video, the OG/Twitter share
@@ -3806,4 +3809,3 @@ export const updateClubListingKind = createServerFn({ method: "POST" })
 
     return { ok: true, clubId: data.clubId, listingKind: data.listingKind };
   });
-

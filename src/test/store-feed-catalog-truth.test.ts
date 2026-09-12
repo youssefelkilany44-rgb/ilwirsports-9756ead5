@@ -1,6 +1,66 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { type FeedItem, toGoogleXml, toMetaCsv, toTikTokCsv } from "@/lib/store-feed.server";
+import {
+  loadFeedItems,
+  type FeedItem,
+  toGoogleXml,
+  toMetaCsv,
+  toTikTokCsv,
+} from "@/lib/store-feed.server";
+import { PUBLIC_PRODUCT_COLUMNS, PUBLIC_PRODUCTS_VIEW } from "@/lib/store-public-catalogue.server";
+
+const mocks = vi.hoisted(() => ({
+  from: vi.fn(),
+  hydratePublicProductChildren: vi.fn(),
+}));
+
+vi.mock("@/lib/store-public-client.server", () => ({
+  getPublicStoreClient: () => ({ from: mocks.from }),
+}));
+
+vi.mock("@/lib/store-public-catalogue.server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/store-public-catalogue.server")>();
+  return {
+    ...actual,
+    hydratePublicProductChildren: mocks.hydratePublicProductChildren,
+  };
+});
+
+function createQueryMock(result: { data: unknown[] | null; error: Error | null }) {
+  return {
+    select: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockResolvedValue(result),
+  };
+}
+
+function publicProduct(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "product-valid",
+    slug: "valid-product",
+    title: "Valid Product",
+    description: "A real product description.",
+    price_cents: 9999,
+    currency: "MYR",
+    metadata: {},
+    preorder: false,
+    video_poster_url: null,
+    product_images: [{ url: "https://cdn.example.com/valid.jpg", position: 0 }],
+    product_variants: [
+      {
+        id: "variant-valid",
+        gtin: null,
+        mpn: null,
+        size: "M",
+        color: "Obsidian",
+        stock: 2,
+        price_cents: 12345,
+        product_packages: null,
+      },
+    ],
+    ...overrides,
+  };
+}
 
 const base: FeedItem = {
   id: "product:variant",
@@ -24,6 +84,126 @@ const base: FeedItem = {
 };
 
 describe("Store feed catalog truth", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.hydratePublicProductChildren.mockImplementation(
+      async (_client: unknown, products: unknown[]) => products,
+    );
+  });
+
+  it("reads products through the explicit public catalogue projection", async () => {
+    const query = createQueryMock({ data: [], error: null });
+    mocks.from.mockReturnValue(query);
+
+    await loadFeedItems();
+
+    expect(mocks.from).toHaveBeenCalledWith(PUBLIC_PRODUCTS_VIEW);
+    expect(query.select).toHaveBeenCalledWith(PUBLIC_PRODUCT_COLUMNS);
+  });
+
+  it("skips products missing slug, title, primary image, or verified variants", async () => {
+    const products = [
+      publicProduct({ id: "missing-slug", slug: null }),
+      publicProduct({ id: "missing-title", title: null }),
+      publicProduct({
+        id: "missing-image",
+        product_images: [],
+        video_poster_url: null,
+      }),
+      publicProduct({ id: "missing-variants", product_variants: [] }),
+      publicProduct({ id: "kept-product", slug: "kept-product", title: "Kept Product" }),
+    ];
+    mocks.from.mockReturnValue(createQueryMock({ data: products, error: null }));
+
+    const result = await loadFeedItems();
+
+    expect(result.error).toBe(false);
+    expect(result.items.map((item) => item.id)).toEqual(["kept-product:variant-valid"]);
+    expect(result.skipped).toEqual(
+      expect.arrayContaining([
+        { id: "missing-slug", slug: null, title: "Valid Product", reason: "missing slug/title" },
+        { id: "missing-title", slug: "valid-product", title: null, reason: "missing slug/title" },
+        { id: "missing-image", slug: "valid-product", title: "Valid Product", reason: "no image" },
+        {
+          id: "missing-variants",
+          slug: "valid-product",
+          title: "Valid Product",
+          reason: "no variants with verified stock",
+        },
+      ]),
+    );
+
+    const xml = toGoogleXml(result.items);
+    expect(xml).toContain("<g:id>kept-product:variant-valid</g:id>");
+    expect(xml).not.toContain("missing-slug");
+    expect(xml).not.toContain("missing-title");
+    expect(xml).not.toContain("missing-image");
+    expect(xml).not.toContain("missing-variants");
+  });
+
+  it("uses variant price and stock for exported price and availability", async () => {
+    const product = publicProduct({
+      price_cents: 999,
+      product_variants: [
+        {
+          id: "variant-stocked",
+          gtin: null,
+          mpn: null,
+          size: "M",
+          color: "Obsidian",
+          stock: 4,
+          price_cents: 1250,
+          product_packages: null,
+        },
+        {
+          id: "variant-sold-out",
+          gtin: null,
+          mpn: null,
+          size: "L",
+          color: "Obsidian",
+          stock: 0,
+          price_cents: 1575,
+          product_packages: null,
+        },
+      ],
+    });
+    mocks.from.mockReturnValue(createQueryMock({ data: [product], error: null }));
+
+    const result = await loadFeedItems();
+
+    expect(result.error).toBe(false);
+    expect(result.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: "product-valid:variant-stocked",
+          price: "12.50 MYR",
+          availability: "in_stock",
+        }),
+        expect.objectContaining({
+          id: "product-valid:variant-sold-out",
+          price: "15.75 MYR",
+          availability: "out_of_stock",
+        }),
+      ]),
+    );
+  });
+
+  it("surfaces public child hydration errors instead of returning an empty success", async () => {
+    mocks.from.mockReturnValue(createQueryMock({ data: [publicProduct()], error: null }));
+    mocks.hydratePublicProductChildren.mockRejectedValueOnce(
+      new Error("product variants read failed"),
+    );
+
+    const result = await loadFeedItems();
+
+    expect(result).toEqual({
+      items: [],
+      skipped: [],
+      error: true,
+      errorMessage: "product variants read failed",
+    });
+  });
+
   it("never claims identifiers are absent unless an admin confirmed it", () => {
     const unknown = toGoogleXml([base]);
     expect(unknown).not.toContain("<g:identifier_exists>");

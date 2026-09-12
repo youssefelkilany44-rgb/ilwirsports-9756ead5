@@ -244,6 +244,38 @@ export const getFoundingPlayerCampaignStatus = createServerFn({ method: "GET" })
   },
 );
 
+/**
+ * Wishlist rows are private, but their product payload is still customer
+ * data. Resolve it through the public catalogue contract so a hidden product
+ * cannot be recovered by guessing a UUID through a server-side join.
+ */
+async function loadPublicWishlistProducts(productIds: string[]) {
+  if (productIds.length === 0) return new Map<string, any>();
+  const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+  const { PUBLIC_PRODUCTS_VIEW, PUBLIC_PRODUCT_COLUMNS, hydratePublicProductChildren } =
+    await import("@/lib/store-public-catalogue.server");
+  const publicClient = getPublicStoreClient();
+  const { data, error } = await publicClient
+    .from(PUBLIC_PRODUCTS_VIEW)
+    .select(PUBLIC_PRODUCT_COLUMNS)
+    .in("id", productIds);
+  if (error) throw new Error(`Public catalogue unavailable: ${error.message}`);
+  const products = await hydratePublicProductChildren(publicClient, (data ?? []) as any[]);
+  return new Map(products.map((product: any) => [String(product.id), product]));
+}
+
+async function assertPublicWishlistProduct(productId: string) {
+  const { getPublicStoreClient } = await import("@/lib/store-public-client.server");
+  const { PUBLIC_PRODUCTS_VIEW } = await import("@/lib/store-public-catalogue.server");
+  const { data, error } = await getPublicStoreClient()
+    .from(PUBLIC_PRODUCTS_VIEW)
+    .select("id")
+    .eq("id", productId)
+    .maybeSingle();
+  if (error) throw new Error(`Public catalogue unavailable: ${error.message}`);
+  if (!data) throw new Error("Product is no longer available.");
+}
+
 export const submitReview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { product_id: string; rating: number; body?: string }) =>
@@ -257,15 +289,33 @@ export const submitReview = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    // Verify the user has a paid order containing this product
-    const { data: orders } = await supabase
+    // Verify the user has a paid order containing this product. The public
+    // catalogue boundary revokes raw variant reads from authenticated callers,
+    // so resolve the product id server-side only after the caller-scoped order
+    // read has established the set of variant ids the user actually bought.
+    const { data: orders, error: ordersError } = await supabase
       .from("orders")
-      .select("id, status, order_items!inner(variant_id, product_variants!inner(product_id))")
+      .select("id, status, order_items(variant_id)")
       .eq("user_id", userId)
       .in("status", ["paid", "shipped", "delivered"]);
-    const owned = (orders ?? []).some((o: any) =>
-      (o.order_items ?? []).some((it: any) => it.product_variants?.product_id === data.product_id),
+    if (ordersError) throw new Error(`Review eligibility unavailable: ${ordersError.message}`);
+    const variantIds: string[] = Array.from(
+      new Set(
+        (orders ?? [])
+          .flatMap((order: any) => order.order_items ?? [])
+          .map((item: any) => item?.variant_id)
+          .filter((id: unknown): id is string => typeof id === "string" && id.length > 0),
+      ),
     );
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: variants, error: variantsError } = variantIds.length
+      ? await supabaseAdmin
+          .from("product_variants")
+          .select("id, product_id")
+          .in("id", variantIds)
+      : { data: [], error: null };
+    if (variantsError) throw new Error(`Review eligibility unavailable: ${variantsError.message}`);
+    const owned = (variants ?? []).some((variant: any) => variant.product_id === data.product_id);
     if (!owned) throw new Error("You can only review products you have purchased.");
 
     const { data: row, error } = await supabase
@@ -292,16 +342,19 @@ export const toggleWishlist = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: existing } = await supabase
+    const { data: existing, error: existingError } = await supabase
       .from("wishlists")
       .select("id")
       .eq("user_id", userId)
       .eq("product_id", data.product_id)
       .maybeSingle();
+    if (existingError) throw new Error(existingError.message);
     if (existing) {
-      await supabase.from("wishlists").delete().eq("id", existing.id);
+      const { error } = await supabase.from("wishlists").delete().eq("id", existing.id);
+      if (error) throw new Error(error.message);
       return { wished: false };
     }
+    await assertPublicWishlistProduct(data.product_id);
     const { error } = await supabase
       .from("wishlists")
       .insert({ user_id: userId, product_id: data.product_id });
@@ -313,21 +366,20 @@ export const listWishlist = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { userId } = context as any;
-    // Scoped by the VERIFIED userId, read with the service client: the
-    // catalogue is no longer readable by `authenticated` (migration
-    // 20260907040000), and a saved item must still render after the product
-    // leaves the storefront — otherwise a wishlist quietly loses rows and the
-    // customer is never told why.
+    // Scope the private wishlist with the service client, then resolve product
+    // data through the same public catalogue boundary as every other customer
+    // surface. A removed item remains as a visible unavailable row, but its
+    // private title, price, images and provenance are not recovered.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("wishlists")
-      .select(
-        "id, product_id, created_at, alert_prefs, unsubscribe_token, products:product_id(id, slug, title, price_cents, currency, product_images(url, position), product_variants(stock, price_cents))",
-      )
+      .select("id, product_id, created_at, alert_prefs")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return data ?? [];
+    const rows = data ?? [];
+    const products = await loadPublicWishlistProducts(rows.map((row: any) => row.product_id));
+    return rows.map((row: any) => ({ ...row, products: products.get(row.product_id) ?? null }));
   });
 
 // PUBLIC: guests can save an item + capture their email for autonomous alerts.
@@ -351,6 +403,7 @@ export const saveGuestWishlist = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const email = data.guest_email.trim().toLowerCase();
+    await assertPublicWishlistProduct(data.product_id);
     // Suppression check
     const { data: sup } = await supabaseAdmin
       .from("suppressed_emails")
@@ -397,11 +450,12 @@ export const getWishlistByToken = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("wishlists")
-      .select("id, product_id, guest_email, alert_prefs, products:product_id(title, slug)")
+      .select("id, product_id, guest_email, alert_prefs")
       .eq("unsubscribe_token", data.token)
       .maybeSingle();
     if (!row) throw new Error("Invalid or expired link");
-    return row;
+    const products = await loadPublicWishlistProducts([(row as any).product_id]);
+    return { ...row, products: products.get((row as any).product_id) ?? null };
   });
 
 export const updateWishlistPrefsByToken = createServerFn({ method: "POST" })

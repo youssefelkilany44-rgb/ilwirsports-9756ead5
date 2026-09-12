@@ -54,7 +54,24 @@ function WishlistView() {
       <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {(data ?? []).map((row: any) => {
           const p = row.products;
-          if (!p) return null;
+          if (!p) {
+            return (
+              <li key={row.id} className="rounded-xl border border-border bg-card/60 p-4">
+                <p className="font-medium text-pearl">Item no longer available</p>
+                <p className="mt-1 text-sm text-mist">
+                  This product is no longer in the public catalogue. Your wishlist entry is still
+                  here until you remove it.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => remove.mutate(row.product_id)}
+                  className="mt-3 rounded-full border border-border px-3 py-1.5 text-xs text-mist hover:text-red-300"
+                >
+                  Remove
+                </button>
+              </li>
+            );
+          }
           const totalStock = (p.product_variants ?? []).reduce(
             (n: number, v: any) => n + (v?.stock ?? 0),
             0,

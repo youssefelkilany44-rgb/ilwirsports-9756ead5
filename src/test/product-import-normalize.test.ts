@@ -82,6 +82,7 @@ describe("normalizeImportedProduct", () => {
     const n = normalizeImportedProduct(raw(), NOW);
     const row = buildImportDraftRow(n, "abc123");
     expect(row.price_cents).toBe(0);
+    expect(row.price_cents).not.toBe(n.supplierPriceCents);
     expect(row.is_active).toBe(false);
     expect("stock" in row).toBe(false);
     expect(n.publishBlockers.length).toBeGreaterThan(0);
@@ -114,9 +115,12 @@ describe("normalizeImportedProduct", () => {
       NOW,
     );
     expect(n.title).toContain("Untitled import");
+    expect(n.titleNeedsReview).toBe(true);
+    expect(n.fieldReview.title).toBe(true);
     expect(n.description).toBeNull();
     expect(n.supplierPriceCents).toBeNull();
-    expect(n.publishBlockers.length).toBeGreaterThan(0);
+    expect(n.publishBlockers.some((b) => /image/i.test(b))).toBe(true);
+    expect(n.publishBlockers.some((b) => /variant/i.test(b))).toBe(true);
   });
 
   it("rejects non-positive supplier prices instead of trusting them", () => {

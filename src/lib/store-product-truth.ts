@@ -32,6 +32,22 @@ export type ProductCatalogTruthResult = {
 
 export type ProductMutationIntent = "edit" | "publish";
 
+/**
+ * Existing-product mutations must never continue after an uncertain pre-read.
+ * An upsert with a stale client id can otherwise recreate a deleted product or
+ * validate a publish against incomplete state.
+ */
+export function requireExistingProductRead<T>(result: {
+  data: T | null;
+  error?: { message?: string } | null;
+}): T {
+  if (result.error) {
+    throw new Error(`Product read failed: ${result.error.message ?? "unknown error"}`);
+  }
+  if (!result.data) throw new Error("Product not found");
+  return result.data;
+}
+
 /** Run paid-catalog checks only for a real publish operation or activation. */
 export function shouldValidateProductCatalogTruth(input: {
   intent?: ProductMutationIntent;
