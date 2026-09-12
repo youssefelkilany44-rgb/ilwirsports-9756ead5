@@ -126,11 +126,11 @@ function chain(table: string) {
           .map(([c, v]) => `${c} = ${lit(v)}`)
           .join(", ");
         const where = st._filters.map(([c, v]) => (v === null ? `${c} IS NULL` : `${c} = ${lit(v)}`)).join(" AND ");
-        psqlExec(`UPDATE public.${st._table} SET ${set}${where ? ` WHERE ${where}` : ""};`);
         const row = psqlQuery(
-          `SELECT row_to_json(t) FROM public.${st._table} AS t${where ? ` WHERE ${where}` : ""} LIMIT 1;`,
+          `UPDATE public.${st._table} SET ${set}${where ? ` WHERE ${where}` : ""} RETURNING row_to_json(${st._table});`,
         );
-        return { data: row ? JSON.parse(row) : null, error: null };
+        const first = row.split("\n").filter(Boolean)[0] ?? "";
+        return { data: first ? JSON.parse(first) : null, error: null };
       }
       const where = st._filters.map(([c, v]) => (v === null ? `${c} IS NULL` : `${c} = ${lit(v)}`)).join(" AND ");
       const row = psqlQuery(
@@ -225,7 +225,7 @@ describePg("A3 money test: signed completed webhook moves a seeded order to paid
         `CREATE TABLE public.orders (id text PRIMARY KEY, status text NOT NULL, user_id text, total_cents integer, currency text, notes text, guest_email text, guest_token text, shipping_name text);`,
       );
       psqlExec(
-        `CREATE TABLE public.payments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id text NOT NULL, provider text NOT NULL, status text NOT NULL);`,
+        `CREATE TABLE public.payments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), order_id text NOT NULL, provider text NOT NULL, status text NOT NULL, provider_ref text, amount_cents integer, currency text);`,
       );
       psqlExec(
         `CREATE TABLE public.hitpay_webhook_events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), payment_request_id text NOT NULL, event_type text NOT NULL, raw_payload jsonb, received_at timestamptz NOT NULL DEFAULT now(), CONSTRAINT hitpay_webhook_events_uniq UNIQUE (payment_request_id, event_type));`,
@@ -258,7 +258,7 @@ describePg("A3 money test: signed completed webhook moves a seeded order to paid
     psqlExec(
       `INSERT INTO public.orders (id, status, user_id, total_cents, currency, shipping_name) VALUES ('${ORDER_ID}', 'pending', '${USER_ID}', 4990, 'MYR', 'Money Test');`,
     );
-    psqlExec(`INSERT INTO public.payments (order_id, provider, status) VALUES ('${ORDER_ID}', 'hitpay', 'pending');`);
+    psqlExec(`INSERT INTO public.payments (order_id, provider, status, provider_ref, amount_cents, currency) VALUES ('${ORDER_ID}', 'hitpay', 'pending', 'pr_money_1', 4990, 'MYR');`);
   });
 
   afterEach(() => {

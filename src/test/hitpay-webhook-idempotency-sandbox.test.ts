@@ -131,10 +131,11 @@ const pgState = vi.hoisted(() => ({
    * come back `paid`, so the fake has to behave like the real thing.
    */
   orderStatus: "pending" as string,
+  currentPaymentRef: null as string | null,
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => {
-  const createBuilder = () => {
+  const createBuilder = (table?: string) => {
     const b: any = {
       select: () => b,
       eq: () => b,
@@ -143,32 +144,49 @@ vi.mock("@/integrations/supabase/client.server", () => {
       order: () => b,
       limit: () => b,
       single: async () => ({
-        data: {
-          id: "ord_sandbox_123",
-          user_id: "usr_sandbox_456",
-          status: pgState.orderStatus,
-          currency: "MYR",
-          amount: 5000,
-          // Production shape: orders.total_cents is NOT NULL (see migrations
-          // 20260510100008 / 20260514061054). The handler verifies the provider
-          // amount against total_cents; a row without it is refused into
-          // reconciliation, so the mock must carry it like every real order.
-          total_cents: 5000,
-          payment_intent_id: "pi_sandbox_789",
-        },
+        data:
+          table === "payments"
+            ? {
+                id: "pay_sandbox_123",
+                order_id: "ord_sandbox_123",
+                status: "pending",
+                currency: "MYR",
+                amount_cents: 5000,
+                provider: "hitpay",
+                provider_ref: pgState.currentPaymentRef ?? "pr_sandbox_789",
+              }
+            : {
+                id: "ord_sandbox_123",
+                user_id: "usr_sandbox_456",
+                status: pgState.orderStatus,
+                currency: "MYR",
+                amount: 5000,
+                total_cents: 5000,
+                payment_intent_id: "pi_sandbox_789",
+              },
         error: null,
       }),
       maybeSingle: async () => ({
-        data: {
-          id: "ord_sandbox_123",
-          user_id: "usr_sandbox_456",
-          status: pgState.orderStatus,
-          currency: "MYR",
-          amount: 5000,
-          // Production shape (see above): every real order carries total_cents.
-          total_cents: 5000,
-          payment_intent_id: "pi_sandbox_789",
-        },
+        data:
+          table === "payments"
+            ? {
+                id: "pay_sandbox_123",
+                order_id: "ord_sandbox_123",
+                status: "pending",
+                currency: "MYR",
+                amount_cents: 5000,
+                provider: "hitpay",
+                provider_ref: pgState.currentPaymentRef ?? "pr_sandbox_789",
+              }
+            : {
+                id: "ord_sandbox_123",
+                user_id: "usr_sandbox_456",
+                status: pgState.orderStatus,
+                currency: "MYR",
+                amount: 5000,
+                total_cents: 5000,
+                payment_intent_id: "pi_sandbox_789",
+              },
         error: null,
       }),
       update: (patch: any) => {
@@ -234,7 +252,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
           },
         };
       }
-      return createBuilder();
+      return createBuilder(table);
     },
     rpc: async () => ({ data: null, error: null }),
   };
@@ -327,6 +345,7 @@ describePg("B7 / S-X02 / T033+T034: HitPay idempotency against self-provisioned 
     pgState.ordersUpdates = 0;
     pgState.passesInserts = 0;
     pgState.orderStatus = "pending";
+    pgState.currentPaymentRef = null;
     psqlExec(`DELETE FROM public.hitpay_webhook_events;`);
   });
 
@@ -341,6 +360,7 @@ describePg("B7 / S-X02 / T033+T034: HitPay idempotency against self-provisioned 
     expect(handler).toBeDefined();
 
     const paymentRequestId = `pr_sandbox_${Date.now()}`;
+    pgState.currentPaymentRef = paymentRequestId;
     const basePayload: Record<string, string> = {
       payment_id: paymentRequestId,
       reference_number: "ord_sandbox_123",
