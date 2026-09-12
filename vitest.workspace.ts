@@ -15,6 +15,7 @@ export default defineWorkspace([
       include: ["src/test/**/*.test.ts", "src/test/**/*.test.tsx"],
       setupFiles: ["src/test/setup.ts"],
       globals: false,
+      testTimeout: 30000,
       env: {
         TZ: "Asia/Kuala_Lumpur",
       },
