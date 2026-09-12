@@ -23,8 +23,8 @@ passed 71/71 tests, and the current Store hardening suite passes 102/102 tests.
 The disposable public-catalogue proof passes for anon,
 authenticated, and service_role, and the commerce migration harness passes 35
 cases. Direct TypeScript and Vite/Nitro build passed. The full unit project ran
-6,642 passing tests, 172 skipped, zero failed, and zero unhandled errors across
-754 files (735 passed, 19 skipped); the Storybook browser project could not
+6,643 passing tests, 172 skipped, zero failed, and zero unhandled errors across
+755 files (736 passed, 19 skipped); the Storybook browser project could not
 launch Chromium because of an ICU descriptor error. `npm run build` remains blocked before Vite by
 the Windows-incompatible `bash`/`true` prebuild wrapper. No production SQL or
 Lovable Publish was performed in this wave. Revalidate this
@@ -36,9 +36,9 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `1bfd04f5c` (importer PR reconciliation on top of the
-  auth-boot and release-gate contract checkpoint; docs may advance the branch
-  tip beyond this source commit).
+- `FEATURE_SOURCE_SHA`: `74f085e7a` (admin-shell customer-overlay fix on top of
+  the importer reconciliation; docs may advance the branch tip beyond this
+  source commit).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
 - `REMOTE_FEATURE_SHA`: verify with `git ls-remote
   <repository-url> refs/heads/codex/wave0-convergence-0912`; it must equal
@@ -65,6 +65,8 @@ Date: 2026-09-12
 
 ## Current implementation checkpoint - 2026-09-12
 
+- `74f085e7a` closes the admin-shell customer-overlay fix on top of
+  `1bfd04f5c`.
 - `1bfd04f5c` closes the importer PR reconciliation on top of `fb7341f50`.
 - `fb7341f50` closes the auth-boot and release-gate contract slice on top of
   `b3fb4c84c5607343e170a31f79875f3cab9f9e3`.

@@ -7,9 +7,8 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `1bfd04f5c` (importer PR reconciliation on top of the
-  auth-boot and release-gate contract checkpoint; docs may advance the branch
-  tip).
+- Feature source SHA: `74f085e7a` (admin-shell customer-overlay fix on top of
+  the importer reconciliation; docs may advance the branch tip).
 - Feature branch tip and remote feature tip are intentionally not embedded in
   this file because this file is part of that branch. Verify both at release
   time and require `git rev-parse HEAD` to equal the direct `git ls-remote`
@@ -46,14 +45,16 @@ Snapshot: 2026-09-12
 - `npx.cmd tsc --noEmit --pretty false -p tsconfig.json`, Prettier, and
   `git diff --check`: passed for this checkpoint.
 - Focused post-checkpoint regression gate: 18 files, 143 passed, 1 skipped.
-- Full unit project: 754 files, 6,642 passed, 172 skipped, 0 failed, and 0
-  unhandled errors (735 files passed, 19 skipped).
+- Full unit project: 755 files, 6,643 passed, 172 skipped, 0 failed, and 0
+  unhandled errors (736 files passed, 19 skipped).
 - `npm run typecheck`: blocked by the Windows `bash`/`true` wrapper; the direct
   `npx.cmd tsc --noEmit --pretty false` compiler gate passed.
 - Importer PR #1 was reviewed and integrated as `b94810e01`; the service-binding
   scanner compatibility follow-up is `1bfd04f5c`. The importer/MCP focused gate
   passed 11 files and 80 tests, and the post-resolution negative-control batch
   passed 5 files and 44 tests.
+- Admin-shell/root-hydration gate: 3 files, 10 passed; it proves `/admin/*`
+  cannot render the customer Playbook pill.
 - TestSprite `0.6.0` is installed, but `testsprite auth status` is blocked by
   `EPERM` reading `C:\Users\joo\.testsprite\credentials`; no deployed target
   was tested.
@@ -65,7 +66,7 @@ Snapshot: 2026-09-12
 
 ## Current implementation checkpoint
 
-Commit `1bfd04f5c` retains the two source-side
+Commit `74f085e7a` retains the two source-side
 boundaries from `189e889164729277e1e079b2e21b115e8f40bb2d` and adds Store
 runtime-error hardening plus the classified auth/test contract repairs.
 `admin_list_public_schema_metadata` is an admin-checked,

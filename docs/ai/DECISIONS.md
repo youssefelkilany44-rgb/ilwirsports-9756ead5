@@ -185,3 +185,14 @@ reader for an ordinary customer-credential catalogue read. Importer/MCP
 focused tests, direct TypeScript, and the full unit gate pass. The PR remains
 unmerged to `main`, and live marketplace extraction and draft persistence are
 still runtime evidence gaps.
+
+## D-016 Admin/customer shell boundary
+
+The deployed Store snapshot showed the customer verification journey and a
+Playbook state. Source inspection found the root shell hid the Playbook pill
+only for Store/product paths, while `/admin/*` hid bottom navigation but still
+rendered the customer overlay. Decision: treat admin as an operational shell
+boundary and suppress the Playbook pill there. `74f085e7a` implements that
+condition and adds a source regression contract; the admin-shell/root-hydration
+gate passed 10/10 and the full unit gate remained green. This does not claim
+deployed proof until the feature is published.

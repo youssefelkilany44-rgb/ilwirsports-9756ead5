@@ -9,7 +9,7 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 | Wave | Result | Evidence | Remaining boundary |
 | --- | --- | --- | --- |
-| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `1bfd04f5c`; admin schema RPC, public catalogue boundary, Store fail-closed reads, product-save and cart-write contracts, auth/test drift repairs, and importer PR #1 type hardening; full unit 6,642 passed / 172 skipped / 0 failed / 0 unhandled | owner must apply/revalidate migrations; `main` is unchanged |
+| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `74f085e7a`; admin schema RPC, public catalogue boundary, Store fail-closed reads, product-save and cart-write contracts, auth/test drift repairs, importer PR #1 type hardening, and admin-shell overlay fix; full unit 6,643 passed / 172 skipped / 0 failed / 0 unhandled | owner must apply/revalidate migrations; `main` is unchanged |
 | W1 | Landed | 292 unchecked rows have a truthful disposition; no task checkbox was changed | runtime/provider/owner proof remains external where classified |
 | W2 | Landed | read-only audit recorded five Store/MCP divergence classes | live grants, schema cache, deployment, and browser roles remain unverified |
 | W3 | Partially landed | `a29ff4bb1` clarifies admin status/feed semantics; current boundary suite 71/71; public catalogue proof and admin schema RPC are source-verified | product validation, live grants/schema cache, and Store-manager runtime proof remain open |
@@ -41,7 +41,8 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 ## Current bounded implementation checkpoint
 
-Commit `1bfd04f5c` is the current source checkpoint; it includes importer PR #1
+Commit `74f085e7a` is the current source checkpoint; it includes the admin-shell
+overlay fix on top of importer PR #1. Commit `1bfd04f5c` includes importer PR #1
 (`b94810e01`) and the prior `fb7341f50` auth/test contract repairs. The earlier
 `b3fb4c84c5607343e170a31f79875f3cab9f9e3` Store hardening commit and
 `189e889164729277e1e079b2e21b115e8f40bb2d` boundary commit
@@ -62,6 +63,15 @@ and 80/80 tests, the post-resolution negative-control batch passed 5/5 files
 and 44/44 tests, direct TypeScript passed, and the full unit gate remained
 6,642 passed, 172 skipped, with zero failed or unhandled. PR #1 remains
 unmerged to `main` and unpublished to Lovable.
+
+## W0-003 admin/customer shell boundary
+
+The deployed Store observation showed `Step 6 of 7` and a live Playbook state,
+then source review confirmed that the global pill condition excluded Store
+surfaces but not admin surfaces. `74f085e7a` adds `isAdminSurface` to the root
+chrome boundary. The focused admin-shell/root-hydration gate passed 3/3 files
+and 10/10 tests, and the full unit gate passed with zero failures. No admin
+data mutation or deployment was performed.
 
 ## Later dependency lanes
 
