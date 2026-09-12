@@ -6,8 +6,8 @@ Resume from feature branch `codex/wave0-convergence-0912` in the isolated
 worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
 The candidate is ahead of main and must not be merged to main or published
 without the remaining runtime gates. The current source checkpoint is
-`30fc16c03` and the current local unit evidence is 6,644 passed, 172 skipped,
-zero failed, and zero unhandled across 756 files (737 passed, 19 skipped).
+`56051318d` and the current local unit evidence is 6,646 passed, 172 skipped,
+zero failed, and zero unhandled across 757 files (738 passed, 19 skipped).
 The direct TypeScript compiler, focused 18-file regression gate (143 passed,
 1 skipped), public catalogue verifier, Prettier, and `git diff --check` pass.
 The repository `npm run typecheck` wrapper remains blocked on this Windows host
@@ -56,6 +56,12 @@ from SSR. `30fc16c03` defers that read to an effect and adds a regression
 contract; the focused gate passed 3 files and 7 tests, and the full unit gate
 passed 6,644 tests. The fix is not deployed, so the live profile proof remains
 open.
+
+`56051318d` also closes a low-risk importer truth defect: the legacy Apify
+dataset mapper no longer invents `Untitled #N` for a missing source title, and
+the bulk admin action excludes title-less rows before draft creation. The
+focused importer batch including this negative control passed 17 tests; no
+live marketplace extraction or draft write was attempted.
 
 The current source hardening includes defensive defaults in
 `src/components/seo/RelatedContent.tsx`; its public-club regression passes 5/5.

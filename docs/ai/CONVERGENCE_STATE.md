@@ -7,8 +7,8 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `30fc16c03` (profile hydration fix on top of the
-  admin-shell customer-overlay fix; docs may advance the branch tip).
+- Feature source SHA: `56051318d` (Apify importer truth fix on top of the
+  profile hydration and admin-shell fixes; docs may advance the branch tip).
 - Feature branch tip and remote feature tip are intentionally not embedded in
   this file because this file is part of that branch. Verify both at release
   time and require `git rev-parse HEAD` to equal the direct `git ls-remote`
@@ -45,11 +45,14 @@ Snapshot: 2026-09-12
 - `npx.cmd tsc --noEmit --pretty false -p tsconfig.json`, Prettier, and
   `git diff --check`: passed for this checkpoint.
 - Focused post-checkpoint regression gate: 18 files, 143 passed, 1 skipped.
-- Full unit project: 756 files, 6,644 passed, 172 skipped, 0 failed, and 0
-  unhandled errors (737 files passed, 19 skipped).
+- Full unit project: 757 files, 6,646 passed, 172 skipped, 0 failed, and 0
+  unhandled errors (738 files passed, 19 skipped).
 - Profile hydration regression gate: 3 files, 7 passed. It covers the
   `XpGuidanceCard` deferred `localStorage` read that addresses the deployed
   `/profile` React 418 observation; the branch is not deployed.
+- Apify importer truth gate: 4 files, 17 passed. It proves a missing source
+  title remains absent and title-less rows are excluded before bulk draft
+  creation; no live marketplace or database write was attempted.
 - `npm run typecheck`: blocked by the Windows `bash`/`true` wrapper; the direct
   `npx.cmd tsc --noEmit --pretty false` compiler gate passed.
 - Importer PR #1 was reviewed and integrated as `b94810e01`; the service-binding
@@ -69,7 +72,7 @@ Snapshot: 2026-09-12
 
 ## Current implementation checkpoint
 
-Commit `30fc16c03` retains the two source-side
+Commit `56051318d` retains the two source-side
 boundaries from `189e889164729277e1e079b2e21b115e8f40bb2d` and adds Store
 runtime-error hardening plus the classified auth/test contract repairs.
 `admin_list_public_schema_metadata` is an admin-checked,
@@ -94,6 +97,10 @@ types should be regenerated after the view columns are applied.
 The checkpoint also defers the XP guidance dismissal read until after the first
 client render. This preserves SSR/client tree identity for `/profile`; the
 focused regression and full unit gates pass, but no deployed re-proof exists.
+
+The Apify bulk dataset path also preserves missing source titles as missing and
+does not offer title-less rows to the bulk draft action. This is source/test
+evidence only; real marketplace extraction and persistence remain unproven.
 
 ## Canonical source
 
