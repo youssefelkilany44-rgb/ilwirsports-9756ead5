@@ -11,7 +11,7 @@
  * luxurious locked tiles (code hidden). The lock decoration scales in
  * ornateness with tier level (Lv3 simple → Lv30 most ornate).
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Info, X, Trophy, Moon } from "lucide-react";
 import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
 import { useMyTotalXp } from "@/hooks/use-my-total-xp";
@@ -78,9 +78,19 @@ type Props = {
 
 export function XpGuidanceCard({ storageId, variant = "card" }: Props) {
   const key = STORAGE_PREFIX + storageId;
-  const initial = typeof window !== "undefined" && window.localStorage.getItem(key) === "1";
-  const [dismissed, setDismissed] = useState(initial);
+  // Keep SSR and the first client render identical. Reading localStorage
+  // during render makes a previously dismissed card disappear before
+  // hydration, which triggers React 19's hydration recovery on profile.
+  const [dismissed, setDismissed] = useState(false);
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      setDismissed(window.localStorage.getItem(key) === "1");
+    } catch {
+      // Storage can be unavailable in private/webview contexts; keep visible.
+    }
+  }, [key]);
 
   const { totalXp } = useMyTotalXp();
   const myLevel = totalXp == null ? null : levelFromXp(totalXp).level;
