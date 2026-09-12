@@ -408,6 +408,9 @@ export const previewRollbackVersion = createServerFn({ method: "POST" })
       supabaseAdmin.from("store_collections").select("id", { count: "exact", head: true }),
       supabaseAdmin.from("store_homepage_sections").select("id", { count: "exact", head: true }),
     ]);
+    throwIfStoreReadFailed(liveP, "Store live product count read failed");
+    throwIfStoreReadFailed(liveC, "Store live collection count read failed");
+    throwIfStoreReadFailed(liveH, "Store live homepage count read failed");
     return {
       version: { id: row.id, label: (row as any).label, created_at: (row as any).created_at },
       restore: {
@@ -976,7 +979,8 @@ export const getStoreHealth = createServerFn({ method: "GET" })
       push({
         key: "webhook",
         name: "Webhook signature verification",
-        state: invalid > 0 ? "fail" : rows.length === 0 || verified !== rows.length ? "unknown" : "pass",
+        state:
+          invalid > 0 ? "fail" : rows.length === 0 || verified !== rows.length ? "unknown" : "pass",
         expected: "Every observed delivery has a recorded valid signature",
         actual:
           rows.length === 0
@@ -989,7 +993,12 @@ export const getStoreHealth = createServerFn({ method: "GET" })
       push({
         key: "automation",
         name: "Webhook delivery outcomes",
-        state: summary.failed > 0 ? "fail" : rows.length === 0 || summary.unknown > 0 ? "unknown" : "pass",
+        state:
+          summary.failed > 0
+            ? "fail"
+            : rows.length === 0 || summary.unknown > 0
+              ? "unknown"
+              : "pass",
         expected: "Observed deliveries have recorded outcomes",
         actual:
           rows.length === 0
@@ -1062,7 +1071,7 @@ export const getStoreHealth = createServerFn({ method: "GET" })
         state: sane ? "pass" : "fail",
         expected: "The shared quote helper reconciles a reference basket to the cent",
         actual: sane
-            ? "Kernel canary: Pro jersey basket RM 212.63; mixed physical/digital basket RM 287.68. Live campaign configuration is checked separately."
+          ? "Kernel canary: Pro jersey basket RM 212.63; mixed physical/digital basket RM 287.68. Live campaign configuration is checked separately."
           : `Kernel canary failed: physical ${quote.physicalCents}c, mixed ${quote.mixedCents}c.`,
         link: "/admin/store/feed-diff",
       });
@@ -1190,7 +1199,9 @@ export const getStoreHealth = createServerFn({ method: "GET" })
         .from("webhook_events")
         .select("id, error, order_id, created_at")
         .eq("provider", "hitpay")
-        .or("error.like.amount_mismatch:%,error.like.amount_unverified:%,error.like.paid_after_order_closed:%,error.like.fulfilment_failed:%,error.like.payment_ledger_unavailable:%,error.like.payment_ledger_update_failed:%,error.like.mode_mismatch:%")
+        .or(
+          "error.like.amount_mismatch:%,error.like.amount_unverified:%,error.like.paid_after_order_closed:%,error.like.fulfilment_failed:%,error.like.payment_ledger_unavailable:%,error.like.payment_ledger_update_failed:%,error.like.mode_mismatch:%",
+        )
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(100);
