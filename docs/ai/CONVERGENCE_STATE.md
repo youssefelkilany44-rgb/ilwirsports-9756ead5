@@ -7,7 +7,7 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `56051318d` (Apify importer truth fix on top of the
+- Feature source SHA: `107b6ef32` (admin Articles status transition fix on top of the
   profile hydration and admin-shell fixes; docs may advance the branch tip).
 - Feature branch tip and remote feature tip are intentionally not embedded in
   this file because this file is part of that branch. Verify both at release
@@ -45,8 +45,8 @@ Snapshot: 2026-09-12
 - `npx.cmd tsc --noEmit --pretty false -p tsconfig.json`, Prettier, and
   `git diff --check`: passed for this checkpoint.
 - Focused post-checkpoint regression gate: 18 files, 143 passed, 1 skipped.
-- Full unit project: 757 files, 6,646 passed, 172 skipped, 0 failed, and 0
-  unhandled errors (738 files passed, 19 skipped).
+- Full unit project: 758 files, 6,648 passed, 172 skipped, 0 failed, and 0
+  unhandled errors (739 files passed, 19 skipped).
 - Profile hydration regression gate: 3 files, 7 passed. It covers the
   `XpGuidanceCard` deferred `localStorage` read that addresses the deployed
   `/profile` React 418 observation; the branch is not deployed.
@@ -72,7 +72,7 @@ Snapshot: 2026-09-12
 
 ## Current implementation checkpoint
 
-Commit `56051318d` retains the two source-side
+Commit `107b6ef32` retains the two source-side
 boundaries from `189e889164729277e1e079b2e21b115e8f40bb2d` and adds Store
 runtime-error hardening plus the classified auth/test contract repairs.
 `admin_list_public_schema_metadata` is an admin-checked,
@@ -101,6 +101,12 @@ focused regression and full unit gates pass, but no deployed re-proof exists.
 The Apify bulk dataset path also preserves missing source titles as missing and
 does not offer title-less rows to the bulk draft action. This is source/test
 evidence only; real marketplace extraction and persistence remain unproven.
+
+The admin Articles list no longer reconstructs a publish payload from summary
+rows. `transitionArticleStatus` reads the current article with an explicit
+readiness projection, validates publish/schedule against stored content, uses an
+`updated_at` optimistic-concurrency predicate, and updates only status fields.
+The focused transition gate passed 3 tests; no deployed admin proof exists.
 
 ## Canonical source
 

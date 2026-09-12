@@ -8,7 +8,7 @@ The current source baseline remains GitHub `main` at
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
 `git rev-parse HEAD`. The reviewed source baseline is
 `09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
-checkpoint is `56051318d`. Read
+checkpoint is `107b6ef32`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -23,8 +23,8 @@ passed 71/71 tests, and the current Store hardening suite passes 102/102 tests.
 The disposable public-catalogue proof passes for anon,
 authenticated, and service_role, and the commerce migration harness passes 35
 cases. Direct TypeScript and Vite/Nitro build passed. The full unit project ran
-6,646 passing tests, 172 skipped, zero failed, and zero unhandled errors across
-757 files (738 passed, 19 skipped); the Storybook browser project could not
+6,648 passing tests, 172 skipped, zero failed, and zero unhandled errors across
+758 files (739 passed, 19 skipped); the Storybook browser project could not
 launch Chromium because of an ICU descriptor error. `npm run build` remains blocked before Vite by
 the Windows-incompatible `bash`/`true` prebuild wrapper. No production SQL or
 Lovable Publish was performed in this wave. Revalidate this
@@ -36,7 +36,7 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `56051318d` (Apify importer truth fix on top of the
+- `FEATURE_SOURCE_SHA`: `107b6ef32` (admin Articles status transition fix on top of the
   profile hydration and admin-shell fixes; docs may advance the branch tip beyond this
   source commit).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
@@ -62,6 +62,11 @@ the same commit as this pointer.
   the current inventory, not a claim that every unchecked task is stale.
 
 Date: 2026-09-12
+
+The admin Articles list transition is now server-owned at `107b6ef32`; its
+focused 3-test gate proves the current-row readiness read and narrow status
+write. The branch remains unpublished and the live `/admin/articles` proof is
+open.
 
 ## Current implementation checkpoint - 2026-09-12
 
