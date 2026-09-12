@@ -497,9 +497,8 @@ export function PremiumSessionMap(props: Props) {
           dragging: true,
           doubleClickZoom: true,
         }).setView([lat, lng], 14);
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 19,
-          subdomains: "abcd",
         }).addTo(mapRef.current);
 
         const icon = L.divIcon({
@@ -1076,6 +1075,7 @@ export function PremiumSessionMap(props: Props) {
       >
         <div
           ref={ref}
+          className="ilwir-dark-map"
           style={{ height: "100%", width: "100%" }}
           role="region"
           aria-label={`Live map for ${title}`}

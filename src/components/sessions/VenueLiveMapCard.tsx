@@ -167,14 +167,8 @@ export function VenueLiveMapCard({
         // for vertical page scroll, but we still allow drag for desktop.
         L.control.zoom({ position: "bottomright" }).addTo(mapRef.current);
 
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png", {
-          maxZoom: 20,
-          subdomains: "abcd",
-        }).addTo(mapRef.current);
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png", {
-          maxZoom: 20,
-          subdomains: "abcd",
-          opacity: 0.85,
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 19,
         }).addTo(mapRef.current);
       }
 
@@ -379,7 +373,7 @@ export function VenueLiveMapCard({
           role="img"
           animate={{ height: expanded ? 460 : 280 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="relative w-full"
+          className="relative w-full ilwir-dark-map"
           style={{ perspective: "1200px" }}
         />
 

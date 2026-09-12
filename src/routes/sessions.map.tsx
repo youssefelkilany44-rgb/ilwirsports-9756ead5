@@ -637,13 +637,13 @@ function DarkLeafletMap({
       if (!mapRef.current) {
         mapRef.current = L.map(ref.current, {
           zoomControl: false,
+          attributionControl: false,
           // Cheaper compositor — Leaflet uses transform-only panning when on.
           preferCanvas: true,
         }).setView([center.lat, center.lng], 13);
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-          attribution: "© OpenStreetMap, © CARTO",
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OpenStreetMap",
           maxZoom: 19,
-          subdomains: "abcd",
         }).addTo(mapRef.current);
       } else {
         mapRef.current.setView([center.lat, center.lng], mapRef.current.getZoom());
@@ -716,12 +716,20 @@ function DarkLeafletMap({
   }, [center.lat, center.lng, JSON.stringify(markers)]);
 
   return (
-    <div
-      ref={ref}
-      role="region"
-      aria-label="Session discovery map"
-      className="absolute inset-0 h-full w-full"
-    />
+    <>
+      <div
+        ref={ref}
+        role="region"
+        aria-label="Session discovery map"
+        className="absolute inset-0 h-full w-full ilwir-dark-map"
+      />
+      <div
+        className="pointer-events-none absolute bottom-1 right-2 z-[400] text-[9px] text-pearl/40 select-none"
+        aria-hidden="true"
+      >
+        © OpenStreetMap
+      </div>
+    </>
   );
 }
 
