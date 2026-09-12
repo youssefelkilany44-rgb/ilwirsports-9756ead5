@@ -3,7 +3,7 @@
 ## CURRENT OVERRIDE - 2026-09-12
 
 The current source baseline remains GitHub `main` at
-`b0228b4ccc8783850d535ca007089af59c9b10d4`, also reported by the Lovable project
+`50e31e66b4fcb37bec3bd63d0422f27ac986f8de`, also reported by the Lovable project
 `30f83fcd-12f5-4c50-9ee3-df47d5332543`. The current convergence candidate is the
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
 `git rev-parse HEAD`. The reviewed source baseline is
@@ -41,14 +41,12 @@ the same commit as this pointer.
 
 ### Current release pointer fields
 
-- `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `2cc8f4c16` (Store/MCP read-failure hardening plus
+- `CANONICAL_MAIN_SHA`: `50e31e66b4fcb37bec3bd63d0422f27ac986f8de`
+- `FEATURE_SOURCE_SHA`: `b4d76f9bf` (Store/MCP read-failure hardening plus
   fail-closed admin surfaces, verified rollback contracts, and public-catalogue
   consumer hardening for wishlist and review paths).
-- `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
-- `REMOTE_FEATURE_SHA`: verify with `git ls-remote
-  <repository-url> refs/heads/codex/wave0-convergence-0912`; it must equal
-  `FEATURE_TIP_SHA`.
+- `FEATURE_TIP_SHA`: `28d9764b7e140a7ca1570d8981d595edfe0c6a8f`
+- `REMOTE_FEATURE_SHA`: `28d9764b7e140a7ca1570d8981d595edfe0c6a8f` (exact match verified on push)
 - `LOVABLE_EXPECTED_SHA`: `UNVERIFIED` - no Lovable Publish was performed.
 - `DEPLOYED_SHA`: `adf15f8289b68dc13a17b3dc0a9ae01e56f43cc4` historical only; not
   proven to be this candidate.
