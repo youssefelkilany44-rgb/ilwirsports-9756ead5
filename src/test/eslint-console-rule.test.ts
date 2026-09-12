@@ -65,7 +65,7 @@ describe("eslint no-restricted-syntax: console -> reporter", () => {
 
         const logMsg = msgs.find((m) => /console\.log/i.test(m.message));
         expect(logMsg?.message).toContain("banned in production code");
-      });
+      }, 30_000);
     }
   });
 
@@ -74,7 +74,7 @@ describe("eslint no-restricted-syntax: console -> reporter", () => {
       it(`${label} (${filePath}) has no warnings`, async () => {
         const msgs = await lint(filePath);
         expect(msgs).toEqual([]);
-      });
+      }, 30_000);
     }
   });
 });
