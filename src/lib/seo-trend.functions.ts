@@ -5,6 +5,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertAdmin } from "@/lib/require-admin.server";
 
 export interface TrendPoint {
   day: string;
@@ -22,10 +24,12 @@ export interface TrendSummary {
 }
 
 export const getGscTrend = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
     z.object({ range: z.union([z.literal(7), z.literal(28), z.literal(90)]) }).parse(d),
   )
-  .handler(async ({ data }): Promise<TrendSummary> => {
+  .handler(async ({ data, context }): Promise<TrendSummary> => {
+    await assertAdmin((context as { userId: string }).userId);
     const start = new Date(Date.now() - data.range * 86400000).toISOString().slice(0, 10);
     const { data: rows } = await supabaseAdmin
       .from("gsc_snapshots" as never)
