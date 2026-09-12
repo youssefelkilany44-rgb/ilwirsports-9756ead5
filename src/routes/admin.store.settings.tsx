@@ -9,10 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { getStoreWhatsappNumber, setStoreWhatsappNumber } from "@/lib/store-settings.functions";
-import {
-  DUITNOW_FLAG_KEY,
-  usePaymentSettings,
-} from "@/lib/store-payment-settings";
+import { DUITNOW_FLAG_KEY, usePaymentSettings } from "@/lib/store-payment-settings";
 import { BADGE_TYPES, BADGE_FLAG_KEY, useBadgeSettings } from "@/lib/store-badge-settings";
 import { BADGE_LABEL } from "@/lib/store-badges";
 import { getStoreFeedPreview } from "@/lib/store-feed.functions";
@@ -28,7 +25,7 @@ function StoreSettingsPage() {
   const setFn = useServerFn(setStoreWhatsappNumber);
   const qc = useQueryClient();
 
-  const { data } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["store-whatsapp"],
     queryFn: () => getFn(),
   });
@@ -48,6 +45,8 @@ function StoreSettingsPage() {
     onError: (e: any) => toast.error(e?.message ?? "Could not save"),
   });
 
+  const canEditWhatsapp = !isLoading && !error && data !== undefined;
+
   return (
     <div className="mx-auto max-w-2xl p-6">
       <h1 className="font-display text-2xl font-bold text-foreground">Store settings</h1>
@@ -55,24 +54,44 @@ function StoreSettingsPage() {
         Public contact details surfaced on checkout & orders.
       </p>
 
-      <div className="mt-6 rounded-2xl border border-border bg-card p-5">
-        <Label htmlFor="wa">WhatsApp order number</Label>
-        <Input
-          id="wa"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="+60179242617"
-          inputMode="tel"
-          className="mt-2"
-        />
-        <p className="mt-2 text-xs text-foreground/50">
-          E.164 format only (e.g. <code>+60179242617</code>). Leave blank to hide the WhatsApp
-          button.
-        </p>
-        <Button className="mt-4" onClick={() => save.mutate()} disabled={save.isPending}>
-          {save.isPending ? "Saving…" : "Save"}
-        </Button>
-      </div>
+      {isLoading ? (
+        <div className="mt-6 rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
+          Loading WhatsApp settings…
+        </div>
+      ) : error ? (
+        <div role="alert" className="mt-6 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5">
+          <p className="font-semibold text-rose-200">Couldn&apos;t load WhatsApp settings</p>
+          <p className="mt-1 text-xs text-rose-200/80">
+            The current value is unknown, so saving is disabled to avoid overwriting it.
+          </p>
+          <Button className="mt-4" variant="outline" onClick={() => refetch()}>
+            Retry
+          </Button>
+        </div>
+      ) : (
+        <div className="mt-6 rounded-2xl border border-border bg-card p-5">
+          <Label htmlFor="wa">WhatsApp order number</Label>
+          <Input
+            id="wa"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="+60179242617"
+            inputMode="tel"
+            className="mt-2"
+          />
+          <p className="mt-2 text-xs text-foreground/50">
+            E.164 format only (e.g. <code>+60179242617</code>). Leave blank to hide the WhatsApp
+            button.
+          </p>
+          <Button
+            className="mt-4"
+            onClick={() => save.mutate()}
+            disabled={save.isPending || !canEditWhatsapp}
+          >
+            {save.isPending ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      )}
 
       <PaymentMethodsPanel />
       <BadgeSettingsPanel />
@@ -113,9 +132,9 @@ function PaymentMethodsPanel() {
     <div className="mt-6 rounded-2xl border border-border bg-card p-5">
       <h2 className="font-display text-lg font-bold text-foreground">Payment methods</h2>
       <p className="mt-1 text-xs text-foreground/60">
-        Card / FPX / e-wallet (HitPay) is always on — it also carries buy-now-pay-later where
-        HitPay enables it. DuitNow is a <b>manual</b> QR transfer that needs you to review an
-        uploaded receipt, so it is off by default. Changes apply within seconds via realtime, and
+        Card / FPX / e-wallet (HitPay) is always on — it also carries buy-now-pay-later where HitPay
+        enables it. DuitNow is a <b>manual</b> QR transfer that needs you to review an uploaded
+        receipt, so it is off by default. Changes apply within seconds via realtime, and
         digital-only orders never show DuitNow regardless of this switch.
       </p>
       <div className="mt-4 space-y-3">
@@ -132,7 +151,9 @@ function PaymentMethodsPanel() {
         </div>
         <div className="flex items-center justify-between rounded-lg border border-emerald-900/20 bg-card px-3 py-2">
           <div>
-            <div className="text-sm font-semibold text-foreground">DuitNow QR · manual transfer</div>
+            <div className="text-sm font-semibold text-foreground">
+              DuitNow QR · manual transfer
+            </div>
             <div className="text-[11px] text-foreground/50">
               Buyer uploads a receipt · you verify in Admin → Payments
             </div>

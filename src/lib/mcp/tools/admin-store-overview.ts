@@ -13,9 +13,7 @@ export function summariseOverviewProducts(products: OverviewProduct[]) {
     (p) => Boolean(p.archived_at) || String(p.status ?? "").toLowerCase() === "archived",
   ).length;
   const published = products.filter(
-    (p) =>
-      String(p.status ?? "").toLowerCase() === "published" &&
-      !p.archived_at,
+    (p) => String(p.status ?? "").toLowerCase() === "published" && !p.archived_at,
   ).length;
   const live = products.filter(
     (p) =>
@@ -24,9 +22,7 @@ export function summariseOverviewProducts(products: OverviewProduct[]) {
       !p.archived_at,
   ).length;
   const draft = products.filter(
-    (p) =>
-      String(p.status ?? "").toLowerCase() === "draft" &&
-      !p.archived_at,
+    (p) => String(p.status ?? "").toLowerCase() === "draft" && !p.archived_at,
   ).length;
 
   return { total: products.length, live, published, draft, archived };
@@ -76,9 +72,18 @@ export default defineTool({
       }
       const products = (prod.data ?? []) as any[];
       const orders = (ord.data ?? []) as any[];
+      if (typeof ord.count === "number" && ord.count > orders.length) {
+        return errorResult(
+          "Could not compute overview from a truncated order result",
+          "overview_failed",
+        );
+      }
       return jsonResult(
         {
-          products: { ...summariseOverviewProducts(products), total: prod.count ?? products.length },
+          products: {
+            ...summariseOverviewProducts(products),
+            total: prod.count ?? products.length,
+          },
           feed: labelFeedCounts(feed),
           orders: {
             total: ord.count ?? orders.length,

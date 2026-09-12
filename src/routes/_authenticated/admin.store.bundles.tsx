@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 
 import {
   listAllBundles,
@@ -11,6 +12,7 @@ import {
 } from "@/lib/store-bundles.functions";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2, Save } from "lucide-react";
+import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
 export const Route = createFileRoute("/_authenticated/admin/store/bundles" as any)({
   component: BundlesAdmin,
@@ -47,10 +49,12 @@ function BundlesAdmin() {
   const save = useMutation({
     mutationFn: (row: Partial<Row>) => upsert({ data: row as any }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-bundles"] }),
+    onError: (error: any) => toast.error(error?.message ?? "Could not save bundle"),
   });
   const remove = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-bundles"] }),
+    onError: (error: any) => toast.error(error?.message ?? "Could not delete bundle"),
   });
 
   const [draft, setDraft] = useState<Partial<Row>>({
@@ -59,6 +63,12 @@ function BundlesAdmin() {
     discount_pct: 10,
     active: true,
   });
+
+  const loadError = bundles.error ?? products.error;
+  const retry = () => {
+    void bundles.refetch();
+    void products.refetch();
+  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6 text-pearl">
@@ -70,36 +80,54 @@ function BundlesAdmin() {
         </p>
       </header>
 
-      <section className="rounded-2xl border border-border bg-card p-4">
-        <h2 className="mb-3 font-semibold">New bundle</h2>
-        <BundleEditor value={draft} products={products.data ?? []} onChange={setDraft} />
-        <Button
-          className="mt-3"
-          disabled={save.isPending || !(draft.name && (draft.product_ids?.length ?? 0) >= 2)}
-          onClick={() =>
-            save.mutate(draft, {
-              onSuccess: () =>
-                setDraft({ name: "", product_ids: [], discount_pct: 10, active: true }),
-            })
-          }
-        >
-          <Plus className="mr-2 h-4 w-4" /> Create bundle
-        </Button>
-      </section>
+      <StoreAdminSurfaceState
+        surfaceId="admin-store-bundles"
+        surfaceName="bundles"
+        isLoading={bundles.isLoading || products.isLoading}
+        error={loadError}
+        onRetry={retry}
+      >
+        <section className="rounded-2xl border border-border bg-card p-4">
+          <h2 className="mb-3 font-semibold">New bundle</h2>
+          <BundleEditor value={draft} products={products.data ?? []} onChange={setDraft} />
+          <Button
+            className="mt-3"
+            disabled={
+              save.isPending ||
+              products.data?.length === 0 ||
+              !(draft.name && (draft.product_ids?.length ?? 0) >= 2)
+            }
+            onClick={() =>
+              save.mutate(draft, {
+                onSuccess: () =>
+                  setDraft({ name: "", product_ids: [], discount_pct: 10, active: true }),
+              })
+            }
+          >
+            <Plus className="mr-2 h-4 w-4" /> Create bundle
+          </Button>
+        </section>
 
-      <section className="space-y-3">
-        <h2 className="font-semibold">Existing bundles</h2>
-        {(bundles.data ?? []).map((b: any) => (
-          <BundleRow
-            key={b.id}
-            row={b}
-            products={products.data ?? []}
-            onSave={(next) => save.mutate({ ...next, id: b.id })}
-            onDelete={() => remove.mutate(b.id)}
-            saving={save.isPending}
-          />
-        ))}
-      </section>
+        <section className="space-y-3">
+          <h2 className="font-semibold">Existing bundles</h2>
+          {(bundles.data ?? []).length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-4 text-sm text-mist">
+              No bundles yet. Create one when at least two products are available.
+            </p>
+          ) : (
+            (bundles.data ?? []).map((b: any) => (
+              <BundleRow
+                key={b.id}
+                row={b}
+                products={products.data ?? []}
+                onSave={(next) => save.mutate({ ...next, id: b.id })}
+                onDelete={() => remove.mutate(b.id)}
+                saving={save.isPending}
+              />
+            ))
+          )}
+        </section>
+      </StoreAdminSurfaceState>
     </div>
   );
 }

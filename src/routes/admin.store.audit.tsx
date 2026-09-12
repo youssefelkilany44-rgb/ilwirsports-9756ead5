@@ -109,7 +109,7 @@ function AuditPage() {
     [page, pageSize, search, action, entity, from, to],
   );
 
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["store-audit-log", params],
     queryFn: () => fetchLog({ data: params }),
     refetchInterval: 15000,
@@ -300,92 +300,113 @@ function AuditPage() {
 
       {isLoading && <div className="text-sm text-muted-foreground">Loading…</div>}
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-card text-[11px] uppercase tracking-widest text-muted-foreground">
-            <tr>
-              <th className="px-4 py-3">When</th>
-              <th className="px-4 py-3">Action</th>
-              <th className="px-4 py-3">Entity</th>
-              <th className="px-4 py-3">Actor</th>
-              <th className="px-4 py-3">Details</th>
-              <th className="px-4 py-3"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row: any) => {
-              const Icon = ICONS[row.action] ?? Pencil;
-              const color = COLORS[row.action] ?? "text-muted-foreground";
-              const isFailed = row.action === "scheduled_publish_failed";
-              const errorMsg = isFailed ? row.after?.error : null;
-              const label =
-                errorMsg ??
-                row.after?.label ??
-                row.after?.title ??
-                row.after?.slug ??
-                row.before?.label ??
-                row.before?.title ??
-                "—";
-              const isVersionLink =
-                (row.action === "deploy" || row.action === "rollback") && row.entity_id;
-              return (
-                <tr
-                  key={row.id}
-                  className={`border-t border-border hover:bg-emerald-500/5 ${isFailed ? "bg-rose-950/20" : ""}`}
-                >
-                  <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
-                    {new Date(row.created_at).toLocaleString()}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={`inline-flex items-center gap-1.5 ${color}`}>
-                      <Icon className="h-3.5 w-3.5" />
-                      <span className="text-xs uppercase tracking-wider">{row.action}</span>
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-xs text-foreground/80">{row.entity}</td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
-                    {row.actor ? row.actor.slice(0, 8) : "system"}
-                  </td>
-                  <td
-                    className={`px-4 py-3 text-xs ${isFailed ? "text-rose-200" : "text-foreground/70"}`}
+      {error ? (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-sm text-rose-100"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-300" />
+          <div>
+            <p className="font-semibold text-rose-200">Couldn&apos;t load the audit log</p>
+            <p className="mt-1 text-xs text-rose-200/80">
+              The activity result is unavailable. Nothing here is being treated as an empty log.
+            </p>
+            <button
+              onClick={() => refetch()}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/20 px-3 py-1 text-xs font-semibold text-rose-100 hover:bg-rose-500/30"
+            >
+              <RefreshCw className="h-3 w-3" /> Retry
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-2xl border border-border bg-card">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-card text-[11px] uppercase tracking-widest text-muted-foreground">
+              <tr>
+                <th className="px-4 py-3">When</th>
+                <th className="px-4 py-3">Action</th>
+                <th className="px-4 py-3">Entity</th>
+                <th className="px-4 py-3">Actor</th>
+                <th className="px-4 py-3">Details</th>
+                <th className="px-4 py-3"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row: any) => {
+                const Icon = ICONS[row.action] ?? Pencil;
+                const color = COLORS[row.action] ?? "text-muted-foreground";
+                const isFailed = row.action === "scheduled_publish_failed";
+                const errorMsg = isFailed ? row.after?.error : null;
+                const label =
+                  errorMsg ??
+                  row.after?.label ??
+                  row.after?.title ??
+                  row.after?.slug ??
+                  row.before?.label ??
+                  row.before?.title ??
+                  "—";
+                const isVersionLink =
+                  (row.action === "deploy" || row.action === "rollback") && row.entity_id;
+                return (
+                  <tr
+                    key={row.id}
+                    className={`border-t border-border hover:bg-emerald-500/5 ${isFailed ? "bg-rose-950/20" : ""}`}
                   >
-                    {label}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      {isFailed && canDeploy && (
-                        <button
-                          onClick={() => retryMut.mutate()}
-                          disabled={retryMut.isPending}
-                          className="inline-flex items-center gap-1 rounded-full border border-rose-900/40 bg-rose-950/30 px-2.5 py-1 text-[11px] text-rose-200 hover:bg-rose-500/10 disabled:opacity-40"
-                        >
-                          <RefreshCw className="h-3 w-3" />
-                          {retryMut.isPending ? "Retrying…" : "Retry"}
-                        </button>
-                      )}
-                      {(isVersionLink || isFailed) && (
-                        <button
-                          onClick={() => setDiffEntry(row)}
-                          className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-foreground hover:bg-emerald-500/10"
-                        >
-                          <GitCompare className="h-3 w-3" /> Details
-                        </button>
-                      )}
-                    </div>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
+                      {new Date(row.created_at).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex items-center gap-1.5 ${color}`}>
+                        <Icon className="h-3.5 w-3.5" />
+                        <span className="text-xs uppercase tracking-wider">{row.action}</span>
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-foreground/80">{row.entity}</td>
+                    <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
+                      {row.actor ? row.actor.slice(0, 8) : "system"}
+                    </td>
+                    <td
+                      className={`px-4 py-3 text-xs ${isFailed ? "text-rose-200" : "text-foreground/70"}`}
+                    >
+                      {label}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        {isFailed && canDeploy && (
+                          <button
+                            onClick={() => retryMut.mutate()}
+                            disabled={retryMut.isPending}
+                            className="inline-flex items-center gap-1 rounded-full border border-rose-900/40 bg-rose-950/30 px-2.5 py-1 text-[11px] text-rose-200 hover:bg-rose-500/10 disabled:opacity-40"
+                          >
+                            <RefreshCw className="h-3 w-3" />
+                            {retryMut.isPending ? "Retrying…" : "Retry"}
+                          </button>
+                        )}
+                        {(isVersionLink || isFailed) && (
+                          <button
+                            onClick={() => setDiffEntry(row)}
+                            className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-foreground hover:bg-emerald-500/10"
+                          >
+                            <GitCompare className="h-3 w-3" /> Details
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {!isLoading && rows.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-xs text-muted-foreground">
+                    No matching activity.
                   </td>
                 </tr>
-              );
-            })}
-            {!isLoading && rows.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-xs text-muted-foreground">
-                  No matching activity.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
         <span>
@@ -513,7 +534,9 @@ function DiffPeek({ entry, onClose }: { entry: any; onClose: () => void }) {
             </pre>
           </div>
           <div>
-            <h3 className="mb-2 text-[11px] uppercase tracking-wider text-muted-foreground">After</h3>
+            <h3 className="mb-2 text-[11px] uppercase tracking-wider text-muted-foreground">
+              After
+            </h3>
             <pre className="max-h-72 overflow-auto rounded-lg border border-border bg-card p-3 text-[11px] text-foreground/80">
               {entry.after ? JSON.stringify(entry.after, null, 2) : "—"}
             </pre>

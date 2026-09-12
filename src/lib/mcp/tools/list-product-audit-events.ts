@@ -19,12 +19,21 @@ export default defineTool({
     const { data, error } = await supabaseAdmin
       .from("store_audit_log")
       .select("id, created_at, actor, action, entity, entity_id, after")
-      .eq("entity", "product")
+      .in("entity", ["product", "products"])
       .eq("entity_id", product_id)
-      .in("action", ["draft_restored", "product_published", "store.product_content_publish"])
+      .in("action", [
+        "draft_restored",
+        "product_published",
+        "store.product_publish",
+        "store.product_content_publish",
+        "draft_edit_fields",
+        "save_product_draft",
+        "draft.product_imported_from_url",
+        "draft.product_media_attached",
+      ])
       .order("created_at", { ascending: false })
       .limit(limit ?? 100);
-    if (error) return errorResult(error.message);
+    if (error) return errorResult(error.message, "read_failed");
     return jsonResult({ product_id, events: data ?? [], count: (data ?? []).length }, "events");
   },
 });

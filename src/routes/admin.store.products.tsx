@@ -16,7 +16,16 @@ import {
   listPendingDraftProductIds,
   auditProductSeo,
 } from "@/lib/admin.functions";
-import { Plus, Trash2, Archive, ArchiveRestore, ChevronDown, ChevronRight, Loader2, Sparkles } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Archive,
+  ArchiveRestore,
+  ChevronDown,
+  ChevronRight,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
 import { generateProductArticleDraft } from "@/lib/product-article.functions";
 import { upsertArticle } from "@/lib/admin-articles.functions";
 import { ProductDialog } from "./admin.store.products/-product-dialog";
@@ -79,8 +88,16 @@ function ProductsPage() {
   const getDraft = useServerFn(getProductDraftContent);
   const qc = useQueryClient();
 
-  const { data, isLoading, error, refetch } = useQuery({ queryKey: ["admin-products"], queryFn: () => list() });
-  const { data: draftIds } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ["admin-products"],
+    queryFn: () => list(),
+  });
+  const {
+    data: draftIds,
+    isLoading: draftsLoading,
+    error: draftsError,
+    refetch: refetchDrafts,
+  } = useQuery({
     queryKey: ["admin-product-draft-ids"],
     queryFn: () => listDrafts(),
   });
@@ -236,7 +253,9 @@ function ProductsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold text-foreground">Products</h1>
-          <p className="text-xs text-muted-foreground">Drafts stay private until you deploy live.</p>
+          <p className="text-xs text-muted-foreground">
+            Drafts stay private until you deploy live.
+          </p>
         </div>
         <button
           onClick={() =>
@@ -266,7 +285,11 @@ function ProductsPage() {
             onClick={() => setFilter(f)}
             className={`rounded-full px-3 py-1.5 text-xs ring-1 ${filter === f ? "bg-emerald-500/25 text-foreground ring-emerald-400/50" : "bg-card text-muted-foreground ring-emerald-900/50 hover:bg-emerald-500/10"}`}
           >
-            {f === "all" ? `All (${rawProducts.length})` : `Pending drafts (${draftSet.size})`}
+            {f === "all"
+              ? `All (${rawProducts.length})`
+              : draftsError
+                ? "Pending drafts (unavailable)"
+                : `Pending drafts (${draftSet.size})`}
           </button>
         ))}
         <div className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground">
@@ -301,7 +324,23 @@ function ProductsPage() {
           emptyMessage="Create your first product to start building your store catalog."
           onRetry={() => refetch()}
         >
-          {filter === "pending" && filtered.length === 0 ? (
+          {filter === "pending" && draftsError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-5 text-sm text-rose-100"
+            >
+              <p className="flex-1">
+                Couldn&apos;t load pending draft status. The list is not being treated as caught up.
+              </p>
+              <button
+                onClick={() => refetchDrafts()}
+                disabled={draftsLoading}
+                className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/20 px-3 py-1 text-xs font-semibold text-rose-100 hover:bg-rose-500/30 disabled:opacity-50"
+              >
+                Retry
+              </button>
+            </div>
+          ) : filter === "pending" && filtered.length === 0 ? (
             <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
               You're all caught up — every product's SEO draft is already live. Nothing to review
               here.
@@ -407,11 +446,19 @@ function ProductsPage() {
                             };
                             if (p.is_active) {
                               if (confirm(`Archive ${p.title}?`)) {
-                                save.mutate({ ...base, is_active: false, validation_intent: "edit" });
+                                save.mutate({
+                                  ...base,
+                                  is_active: false,
+                                  validation_intent: "edit",
+                                });
                               }
                             } else {
                               if (confirm(`Unarchive ${p.title}?`)) {
-                                save.mutate({ ...base, is_active: true, validation_intent: "publish" });
+                                save.mutate({
+                                  ...base,
+                                  is_active: true,
+                                  validation_intent: "publish",
+                                });
                               }
                             }
                           }}
@@ -422,7 +469,11 @@ function ProductsPage() {
                           }`}
                           title={p.is_active ? `Archive ${p.title}` : `Unarchive ${p.title}`}
                         >
-                          {p.is_active ? <Archive className="h-4 w-4" /> : <ArchiveRestore className="h-4 w-4" />}
+                          {p.is_active ? (
+                            <Archive className="h-4 w-4" />
+                          ) : (
+                            <ArchiveRestore className="h-4 w-4" />
+                          )}
                         </span>
                         <span
                           onClick={(e) => {

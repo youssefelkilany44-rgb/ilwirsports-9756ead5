@@ -18,8 +18,8 @@ export default defineTool({
       .select("id, product_id, created_at, note, snapshot")
       .eq("id", id)
       .maybeSingle();
-    if (error) return errorResult(error.message);
-    if (!data) return errorResult("Draft not found");
+    if (error) return errorResult(error.message, "read_failed");
+    if (!data) return errorResult("Draft not found", "not_found");
     return jsonResult(data, "draft");
   },
 });

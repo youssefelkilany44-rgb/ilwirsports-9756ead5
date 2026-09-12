@@ -31,7 +31,8 @@ export default defineTool({
       })
       .select("id, created_at")
       .single();
-    if (error) return errorResult(error.message);
+    if (error || !data)
+      return errorResult(error?.message ?? "Draft could not be saved", "draft_write_failed");
 
     // Wire audit logging (T022 / US5)
     try {
@@ -42,25 +43,45 @@ export default defineTool({
         extra: { draft_id: data.id, product_id, note: note ?? null },
       });
     } catch (auditErr: any) {
+      const { data: rolledBack, error: rollbackError } = await sb
+        .from("product_ai_drafts")
+        .delete()
+        .eq("id", data.id)
+        .select("id")
+        .maybeSingle();
+      if (rollbackError || rolledBack?.id !== data.id) {
+        return errorResult(
+          `Audit failed and draft rollback could not be verified${rollbackError ? `: ${rollbackError.message}` : "."}`,
+          "rollback_failed",
+        );
+      }
       return errorResult(`Audit write failed: ${auditErr.message}`, "audit_failed");
     }
 
-    const { data: extra } = await sb
+    const { data: extra, error: retentionReadError } = await sb
       .from("product_ai_drafts")
       .select("id")
       .eq("product_id", product_id)
       .order("created_at", { ascending: false })
       .range(20, 999);
+    if (retentionReadError) {
+      return errorResult(
+        "Draft saved, but retention cleanup could not be verified",
+        "retention_failed",
+      );
+    }
     if (extra && extra.length) {
-      await sb
+      const { error: retentionDeleteError } = await sb
         .from("product_ai_drafts")
         .delete()
         .in(
           "id",
           extra.map((r: any) => r.id),
         );
+      if (retentionDeleteError) {
+        return errorResult("Draft saved, but retention cleanup failed", "retention_failed");
+      }
     }
     return jsonResult(data, "draft");
   },
 });
-

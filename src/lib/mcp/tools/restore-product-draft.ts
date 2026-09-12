@@ -20,8 +20,8 @@ export default defineTool({
       .select("id, product_id, snapshot, note")
       .eq("id", id)
       .maybeSingle();
-    if (srcErr) return errorResult(srcErr.message);
-    if (!source) return errorResult("Draft not found");
+    if (srcErr) return errorResult(srcErr.message, "read_failed");
+    if (!source) return errorResult("Draft not found", "not_found");
     const { data: inserted, error: insErr } = await sb
       .from("product_ai_drafts")
       .insert({
@@ -53,4 +53,3 @@ export default defineTool({
     return jsonResult({ restored: inserted, source_id: id }, "result");
   },
 });
-

@@ -98,10 +98,23 @@ export default defineTool({
       after: { ...updated, via: "mcp", trace_id: trace_id ?? null },
     });
     if (auditError) {
-      await sb
+      const { data: rolledBack, error: rollbackError } = await sb
         .from("products")
         .update({ is_active: before.is_active, status: before.status })
-        .eq("id", product_id);
+        .eq("id", product_id)
+        .select("id, is_active, status")
+        .maybeSingle();
+      if (
+        rollbackError ||
+        !rolledBack ||
+        rolledBack.is_active !== before.is_active ||
+        rolledBack.status !== before.status
+      ) {
+        return errorResult(
+          "Audit failed and publication rollback could not be verified; the product state is unknown.",
+          "rollback_failed",
+        );
+      }
       return errorResult("Audit failed, so publication was rolled back", "audit_failed");
     }
 

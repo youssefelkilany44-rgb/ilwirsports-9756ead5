@@ -19,7 +19,7 @@ export default defineTool({
       .eq("product_id", product_id)
       .order("created_at", { ascending: false })
       .limit(20);
-    if (error) return errorResult(error.message);
+    if (error) return errorResult(error.message, "read_failed");
     return jsonResult(data ?? [], "drafts");
   },
 });

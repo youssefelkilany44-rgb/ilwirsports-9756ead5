@@ -26,15 +26,24 @@ export default defineTool({
     let q = supabaseAdmin
       .from("store_audit_log")
       .select("id, created_at, actor, action, entity_id, after")
-      .eq("entity", "product")
+      .in("entity", ["product", "products"])
       .eq("entity_id", product_id)
-      .in("action", ["draft_restored", "product_published", "store.product_content_publish"])
+      .in("action", [
+        "draft_restored",
+        "product_published",
+        "store.product_publish",
+        "store.product_content_publish",
+        "draft_edit_fields",
+        "save_product_draft",
+        "draft.product_imported_from_url",
+        "draft.product_media_attached",
+      ])
       .order("created_at", { ascending: false })
       .limit(limit ?? 1000);
     if (from) q = q.gte("created_at", from);
     if (to) q = q.lte("created_at", to);
     const { data, error } = await q;
-    if (error) return errorResult(error.message);
+    if (error) return errorResult(error.message, "read_failed");
     const header = ["timestamp", "action", "product_id", "actor", "details"];
     const body = (data ?? []).map((r: any) => [
       r.created_at,
