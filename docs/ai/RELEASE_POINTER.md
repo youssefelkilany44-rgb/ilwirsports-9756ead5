@@ -25,8 +25,8 @@ The focused MCP read-failure gate passes 7/7.
 The disposable public-catalogue proof passes for anon,
 authenticated, and service_role, and the commerce migration harness passes 35
 cases. Direct TypeScript and Vite/Nitro build passed. The full unit project ran
-6,650 passing tests, 172 skipped, zero failed, and zero unhandled errors across
-758 files (739 passed, 19 skipped); the Storybook browser project could not
+6,654 passing tests, 172 skipped, zero failed, and zero unhandled errors across
+759 files (740 passed, 19 skipped); the Storybook browser project could not
 launch Chromium because of an ICU descriptor error. `npm run build` remains blocked before Vite by
 the Windows-incompatible `bash`/`true` prebuild wrapper. No production SQL or
 Lovable Publish was performed in this wave. Revalidate this

@@ -6,9 +6,9 @@ Resume from feature branch `codex/wave0-convergence-0912` in the isolated
 worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
 The candidate is ahead of main and must not be merged to main or published
 without the remaining runtime gates. The current source checkpoint is
-`13e07be4e` and the full local unit evidence before the latest focused MCP
-patch is 6,650 passed, 172 skipped,
-zero failed, and zero unhandled across 758 files (739 passed, 19 skipped).
+`13e07be4e` and the latest full local unit evidence is 6,654 passed, 172
+skipped, zero failed, and zero unhandled across 759 files (740 passed, 19
+skipped).
 The direct TypeScript compiler, focused 18-file regression gate (143 passed,
 1 skipped), public catalogue verifier, Prettier, and `git diff --check` pass.
 The repository `npm run typecheck` wrapper remains blocked on this Windows host

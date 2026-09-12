@@ -46,8 +46,8 @@ Snapshot: 2026-09-12
 - `npx.cmd tsc --noEmit --pretty false -p tsconfig.json`, Prettier, and
   `git diff --check`: passed for this checkpoint.
 - Focused post-checkpoint regression gate: 18 files, 143 passed, 1 skipped.
-- Full unit project: 758 files, 6,650 passed, 172 skipped, 0 failed, and 0
-  unhandled errors (739 files passed, 19 skipped).
+- Full unit project after the current MCP checkpoint: 759 files, 6,654 passed,
+  172 skipped, 0 failed, and 0 unhandled errors (740 files passed, 19 skipped).
 - Profile hydration regression gate: 3 files, 7 passed. It covers the
   `XpGuidanceCard` deferred `localStorage` read that addresses the deployed
   `/profile` React 418 observation; the branch is not deployed.
