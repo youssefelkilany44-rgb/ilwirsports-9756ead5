@@ -182,6 +182,23 @@ function SessionsPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/sessions" });
   const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = search;
+
+  // The compact sessions FAB occupies the standard action zone. Lift the
+  // global Ask pill above that FAB only while this route is mounted.
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const rootStyle = document.documentElement.style;
+    const previous = rootStyle.getPropertyValue("--floating-safe-bottom");
+    rootStyle.setProperty(
+      "--floating-safe-bottom",
+      "calc(var(--fab-offset) + 3.5rem + 0.75rem)",
+    );
+    return () => {
+      if (previous) rootStyle.setProperty("--floating-safe-bottom", previous);
+      else rootStyle.removeProperty("--floating-safe-bottom");
+    };
+  }, []);
+
   // Unified mode model: nearby | trending | mine
   const primaryTab: PrimaryTab = search.tab === "mine" ? "mine" : "nearby";
   const isMineTab = primaryTab === "mine";
@@ -785,12 +802,13 @@ function SessionsPage() {
           </Link>
         </div>
 
-        {/* S-U05: Single unified filter row at 375px — modes + sports snap-strip */}
+        {/* S-U05: keep session modes and sports filters in distinct horizons. */}
         <LayoutGroup id="sessions-unified-filters">
           <div
-            className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [scroll-snap-type:x_mandatory]"
+            data-testid="sessions-mode-tabs"
+            className="mt-3 flex w-full items-center gap-1.5 rounded-2xl border border-border/40 bg-card/60 p-1"
             role="tablist"
-            aria-label={t("sessions.filterBySport")}
+            aria-label={t("sessions.title")}
           >
             <button
               role="tab"
@@ -798,21 +816,21 @@ function SessionsPage() {
               onClick={() => handleSelectMode("nearby")}
               type="button"
               className={cn(
-                "relative shrink-0 snap-center min-h-[38px] inline-flex items-center justify-center overflow-hidden rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow",
+                "relative flex min-h-[44px] flex-1 items-center justify-center overflow-hidden rounded-xl px-1 text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow sm:text-[11px]",
                 !isMineTab && subTab === "nearby"
                   ? "text-onyx"
-                  : "text-mist hover:text-pearl bg-card/60 border border-border/40",
+                  : "text-mist hover:text-pearl",
               )}
             >
               {!isMineTab && subTab === "nearby" && (
                 <motion.span
                   layoutId="mode-pill-active"
                   transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                  className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
+                  className="absolute inset-0 z-0 rounded-xl bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
                   aria-hidden
                 />
               )}
-              <span className="relative">{t("sessions.tab.nearby")}</span>
+              <span className="relative z-10 text-center leading-tight">{t("sessions.tab.nearby")}</span>
             </button>
 
             <button
@@ -821,21 +839,21 @@ function SessionsPage() {
               onClick={() => handleSelectMode("trending")}
               type="button"
               className={cn(
-                "relative shrink-0 snap-center min-h-[38px] inline-flex items-center justify-center overflow-hidden rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow",
+                "relative flex min-h-[44px] flex-1 items-center justify-center overflow-hidden rounded-xl px-1 text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow sm:text-[11px]",
                 !isMineTab && subTab === "trending"
                   ? "text-onyx"
-                  : "text-mist hover:text-pearl bg-card/60 border border-border/40",
+                  : "text-mist hover:text-pearl",
               )}
             >
               {!isMineTab && subTab === "trending" && (
                 <motion.span
                   layoutId="mode-pill-active"
                   transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                  className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
+                  className="absolute inset-0 z-0 rounded-xl bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
                   aria-hidden
                 />
               )}
-              <span className="relative">{t("sessions.sub.trending")}</span>
+              <span className="relative z-10 text-center leading-tight">{t("sessions.sub.trending")}</span>
             </button>
 
             <button
@@ -844,21 +862,21 @@ function SessionsPage() {
               onClick={() => handleSelectMode("mine")}
               type="button"
               className={cn(
-                "relative shrink-0 snap-center min-h-[38px] inline-flex items-center justify-center overflow-hidden rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow",
+                "relative flex min-h-[44px] flex-1 items-center justify-center overflow-hidden rounded-xl px-1 text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow sm:text-[11px]",
                 isMineTab
                   ? "text-onyx"
-                  : "text-mist hover:text-pearl bg-card/60 border border-border/40",
+                  : "text-mist hover:text-pearl",
               )}
             >
               {isMineTab && (
                 <motion.span
                   layoutId="mode-pill-active"
                   transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                  className="absolute inset-0 -z-10 rounded-full bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
+                  className="absolute inset-0 z-0 rounded-xl bg-gradient-to-r from-[var(--tab-accent)] to-[var(--tab-accent-glow)] glow-emerald-sm"
                   aria-hidden
                 />
               )}
-              <span className="relative">
+              <span className="relative z-10 text-center leading-tight">
                 {t("sessions.tab.mine")}
                 {typeof mineCounts?.active === "number" && mineCounts.active > 0 && (
                   <span className={cn("ml-1.5", isMineTab ? "text-onyx/70" : "text-mist")}>
@@ -867,22 +885,32 @@ function SessionsPage() {
                 )}
               </span>
             </button>
+          </div>
 
-            <div className="h-4 w-px shrink-0 bg-pearl/20" aria-hidden="true" />
-
-            <SportChip
-              active={!sportId}
-              onClick={() => setSportId(null)}
-              label={t("sessions.sportAll")}
-            />
-            {sports?.map((s: any) => (
+          <div className="relative">
+            <div
+              data-testid="sessions-sport-rail"
+              className="mt-2.5 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden scroll-px-2 [scroll-snap-type:x_mandatory]"
+              aria-label={t("sessions.filterBySport")}
+            >
               <SportChip
-                key={s.id}
-                active={sportId === s.id}
-                onClick={() => setSportId(s.id)}
-                label={s.name}
+                active={!sportId}
+                onClick={() => setSportId(null)}
+                label={t("sessions.sportAll")}
               />
-            ))}
+              {sports?.map((s: any) => (
+                <SportChip
+                  key={s.id}
+                  active={sportId === s.id}
+                  onClick={() => setSportId(s.id)}
+                  label={s.name}
+                />
+              ))}
+            </div>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background via-background/80 to-transparent"
+            />
           </div>
         </LayoutGroup>
 
@@ -1049,10 +1077,11 @@ function SportChip({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       aria-pressed={!!active}
       className={cn(
-        "relative shrink-0 snap-center overflow-hidden rounded-full px-4 py-2 text-[12px] font-semibold tracking-wide transition-colors active:scale-[0.96]",
+        "relative min-h-[44px] shrink-0 snap-center overflow-hidden rounded-full px-4 py-2 text-[12px] font-semibold tracking-wide transition-colors active:scale-[0.96]",
         active ? "text-onyx" : "text-mist hover:text-pearl",
       )}
     >

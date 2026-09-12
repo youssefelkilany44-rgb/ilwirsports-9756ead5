@@ -2,7 +2,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-describe("S-U05: sessions page single filter row & 375px mobile fit", () => {
+describe("S-U05: sessions page two-row filter horizon & 375px mobile fit", () => {
   const sessionsRoutePath = path.resolve(__dirname, "../routes/_tabs.sessions.tsx");
   const sessionsContent = fs.readFileSync(sessionsRoutePath, "utf-8");
 
@@ -15,11 +15,49 @@ describe("S-U05: sessions page single filter row & 375px mobile fit", () => {
     expect(sessionsContent).not.toContain("NEARBY_SUBS.map");
   });
 
-  it("unifies modes into a single row with sports snap-strip", () => {
-    // Look for unified layout group or single filter container
+  it("keeps the three primary modes in a full-width segmented row", () => {
     expect(sessionsContent).toContain("sessions-unified-filters");
-    // Assert single filter container has overflow-x-auto for snap scrolling
-    expect(sessionsContent).toContain("overflow-x-auto pb-1 [scrollbar-width:none]");
+    const modeStart = sessionsContent.indexOf('data-testid="sessions-mode-tabs"');
+    const sportStart = sessionsContent.indexOf('data-testid="sessions-sport-rail"');
+    expect(modeStart).toBeGreaterThan(0);
+    expect(sportStart).toBeGreaterThan(modeStart);
+
+    const modeRow = sessionsContent.slice(modeStart, sportStart);
+    expect(modeRow).toContain("role=\"tablist\"");
+    expect(modeRow).toContain("flex w-full items-center gap-1.5");
+    expect(modeRow).toContain("rounded-2xl border border-border/40 bg-card/60 p-1");
+    expect(modeRow).toContain("flex-1");
+    expect(modeRow).not.toContain("overflow-x-auto");
+    expect(modeRow).toContain('t("sessions.tab.nearby")');
+    expect(modeRow).toContain('t("sessions.sub.trending")');
+    expect(modeRow).toContain('t("sessions.tab.mine")');
+  });
+
+  it("keeps the sport rail separate, starts with All, and exposes a scroll affordance", () => {
+    const sportStart = sessionsContent.indexOf('data-testid="sessions-sport-rail"');
+    const subTabStart = sessionsContent.indexOf('id="sessions-sub"');
+    expect(sportStart).toBeGreaterThan(0);
+    expect(subTabStart).toBeGreaterThan(sportStart);
+
+    const sportRail = sessionsContent.slice(sportStart, subTabStart);
+    expect(sportRail).toContain(
+      "mt-2.5 flex items-center gap-1.5 overflow-x-auto px-1 pb-1",
+    );
+    expect(sportRail).toContain("scroll-px-2");
+    expect(sportRail).toContain('label={t("sessions.sportAll")}');
+    expect(sportRail).toContain("sports?.map");
+    expect(sportRail).toContain("pointer-events-none absolute inset-y-0 right-0");
+  });
+
+  it("NEGATIVE CONTROL: does not auto-scroll the rail away from its All starting position", () => {
+    const sportStart = sessionsContent.indexOf('data-testid="sessions-sport-rail"');
+    const firstChip = sessionsContent.indexOf("<SportChip", sportStart);
+    const sportMap = sessionsContent.indexOf("sports?.map", sportStart);
+
+    expect(firstChip).toBeGreaterThan(sportStart);
+    expect(firstChip).toBeLessThan(sportMap);
+    expect(sessionsContent).not.toContain("scrollLeft");
+    expect(sessionsContent).not.toContain("scrollTo(");
   });
 
   it("provides an accessible FilterSheet trigger button with badge", () => {

@@ -448,9 +448,10 @@ function MembershipLanding() {
           {(["monthly", "yearly"] as Cycle[]).map((c) => (
             <button
               key={c}
+              type="button"
               onClick={() => setCycle(c)}
               className={cn(
-                "relative px-5 py-2 text-sm rounded-full transition-colors",
+                "relative inline-flex items-center gap-2 px-4 py-2 text-sm rounded-full transition-colors",
                 cycle === c
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:text-foreground",
@@ -458,7 +459,7 @@ function MembershipLanding() {
             >
               {c === "monthly" ? "Monthly" : "Yearly"}
               {c === "yearly" && (
-                <span className="ml-2 text-[10px] font-semibold text-emerald-400">
+                <span className="inline-flex items-center rounded-full bg-emerald-500/20 border border-emerald-500/30 px-2 py-0.5 text-[9px] font-bold tracking-wider text-emerald-300 uppercase whitespace-nowrap">
                   2 MONTHS FREE
                 </span>
               )}

@@ -128,7 +128,7 @@ export function BottomNav() {
                       : (ariaLabel ?? label)
                   }
                   className={cn(
-                    "group relative flex w-full min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9px] font-semibold uppercase tracking-[0.02em] transition-colors",
+                    "group relative flex w-full min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-0 py-1 text-[9px] font-semibold uppercase tracking-normal transition-colors",
                     active ? "text-pearl" : "text-mist hover:text-pearl",
                     disabled && "opacity-70",
                   )}
@@ -204,7 +204,7 @@ export function BottomNav() {
               aria-haspopup="dialog"
               aria-label={t("nav.more")}
               className={cn(
-                "group relative flex w-full min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9px] font-semibold uppercase tracking-[0.02em] transition-colors",
+                "group relative flex w-full min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-0 py-1 text-[9px] font-semibold uppercase tracking-normal transition-colors",
                 isMoreActive ? "text-pearl" : "text-mist hover:text-pearl",
               )}
             >

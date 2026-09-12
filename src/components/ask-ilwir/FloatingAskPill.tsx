@@ -391,6 +391,9 @@ function FloatingAskPillInner() {
   const [expanded, setExpanded] = React.useState(false);
   const [showLangMenu, setShowLangMenu] = React.useState(false);
   const recRef = React.useRef<any>(null);
+  const dialogRef = React.useRef<HTMLDivElement | null>(null);
+  const restoreFocusRef = React.useRef<HTMLElement | null>(null);
+  const [footerLinkVisible, setFooterLinkVisible] = React.useState(false);
 
   const RecognitionCtor = React.useMemo(
     () => (hydrated ? detectSpeechRecognition() : null),
@@ -406,6 +409,20 @@ function FloatingAskPillInner() {
   // Effective locale for voice/recognizer: chat override wins, else app locale.
 
   const effectiveLocale: Locale = (chatLocale ?? locale) as Locale;
+
+  const openSheet = React.useCallback(() => {
+    if (isBrowser()) {
+      const active = document.activeElement;
+      restoreFocusRef.current =
+        active instanceof HTMLElement && active !== document.body ? active : null;
+    }
+    setOpen(true);
+  }, []);
+
+  const dismissSheet = React.useCallback(() => {
+    setShowLangMenu(false);
+    setOpen(false);
+  }, []);
 
   const setChatLocale = React.useCallback(
     (next: Locale | null) => {
@@ -491,18 +508,82 @@ function FloatingAskPillInner() {
     });
   }, [hydrated, RecognitionCtor, synthesisAvailable, prefersReducedMotion]);
 
-  // ESC closes the sheet when open (mobile companion / a11y).
+  // ESC closes the language menu first, then the sheet. Tab stays inside the
+  // open dialog, and the trigger regains focus after the sheet is dismissed.
   React.useEffect(() => {
     if (!hydrated || !open) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const focusableSelector =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const focusable = () =>
+      Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+        (element) => element.getClientRects().length > 0,
+      );
+    const focusFrame = window.requestAnimationFrame(() => {
+      if (!dialog.contains(document.activeElement)) focusable()[0]?.focus();
+    });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setOpen(false);
-        logCompanion("sheet_closed_via_esc");
+        e.preventDefault();
+        if (showLangMenu) {
+          setShowLangMenu(false);
+          logCompanion("language_menu_closed_via_esc");
+        } else {
+          dismissSheet();
+          logCompanion("sheet_closed_via_esc");
+        }
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const elements = focusable();
+      if (elements.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = elements[0];
+      const last = elements[elements.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [hydrated, open]);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [dismissSheet, hydrated, open, showLangMenu]);
+
+  React.useEffect(() => {
+    if (open || !restoreFocusRef.current || !isBrowser()) return;
+    const previous = restoreFocusRef.current;
+    restoreFocusRef.current = null;
+    if (document.contains(previous)) previous.focus();
+  }, [open]);
+
+  // The site footer is always present for crawlable location links. Hide the
+  // fixed pill while its Mont Kiara link is visible so the link never sits
+  // beneath the pill at the end of a page.
+  React.useEffect(() => {
+    if (!hydrated || typeof IntersectionObserver === "undefined") return;
+    const footerLink = document.querySelector<HTMLAnchorElement>(
+      'a[href="/padel-mont-kiara"]',
+    );
+    if (!footerLink) {
+      setFooterLinkVisible(false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setFooterLinkVisible(entry?.isIntersecting ?? false),
+      { threshold: 0.01 },
+    );
+    observer.observe(footerLink);
+    return () => observer.disconnect();
+  }, [hydrated, path]);
 
   const speak = React.useCallback(
     (text: string) => {
@@ -743,12 +824,13 @@ function FloatingAskPillInner() {
 
   return (
     <>
-      {!open && (
+      {!open && !footerLinkVisible && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={openSheet}
           aria-label={t("ask.pill.label")}
           data-testid="floating-ask-pill"
+          data-ask-pill
           className={cn(
             "fixed z-[45] flex min-h-[44px] items-center gap-1.5 rounded-full border border-emerald-400/40 bg-neutral-900/85 px-3 py-2 text-[13px] font-semibold text-white shadow-lg shadow-emerald-950/40 backdrop-blur-md transition active:scale-95 hover:border-emerald-300/60",
             pulseOnce && !prefersReducedMotion && "animate-[pulse_1.2s_ease-in-out_2]",
@@ -769,10 +851,12 @@ function FloatingAskPillInner() {
       {open && (
         <div
           className="fixed inset-0 z-[var(--z-dialog,110)] flex items-end justify-center bg-black/50 backdrop-blur-sm"
-          onClick={() => setOpen(false)}
+          onClick={dismissSheet}
         >
           <div
+            ref={dialogRef}
             role="dialog"
+            aria-modal="true"
             aria-label={t("ask.pill.companion")}
             className="pointer-events-auto flex w-full max-w-md flex-col rounded-t-3xl border border-emerald-400/25 bg-neutral-950/95 text-white shadow-2xl"
             style={{
@@ -793,7 +877,7 @@ function FloatingAskPillInner() {
                 logCompanion("sheet_toggle_expanded", { expanded: next });
               }}
               onDismiss={() => {
-                setOpen(false);
+                dismissSheet();
                 logCompanion("sheet_closed_via_swipe");
               }}
             />
@@ -876,7 +960,7 @@ function FloatingAskPillInner() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOpen(false)}
+                  onClick={dismissSheet}
                   aria-label={t("common.close")}
                   className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full p-2 text-white/70 hover:bg-white/10"
                 >
@@ -931,7 +1015,7 @@ function FloatingAskPillInner() {
             )}
 
             {/* Mode chips */}
-            <div className="flex gap-1.5 overflow-x-auto px-4 pt-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex gap-1.5 overflow-x-auto px-4 pr-8 scroll-px-4 pt-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {MODES.map((m) => (
                 <button
                   key={m.id}
@@ -1110,7 +1194,7 @@ function FloatingAskPillInner() {
                   onClick={() => {
                     writeSession(DISMISS_KEY, true);
                     setDismissed(true);
-                    setOpen(false);
+                    dismissSheet();
                     logCompanion("pill_dismissed_for_session");
                   }}
                   className="text-[11px] text-white/50 hover:text-white/80"

@@ -90,6 +90,6 @@ describe("bottom nav: seven primary tabs", () => {
     const src = readFileSync(NAV, "utf8");
     // 0.12em tracking on an uppercase label is what widened each item past its box.
     expect(src).not.toMatch(/tracking-\[0\.12em\][^"]*transition-colors/);
-    expect(src).toMatch(/tracking-\[0\.02em\]/);
+    expect(src).toMatch(/px-0[^\"]*text-\[9px\][^\"]*tracking-normal/);
   });
 });
