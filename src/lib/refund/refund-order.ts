@@ -40,6 +40,7 @@ export interface RefundOrderInput {
   amount?: number;
   idempotencyKey: string;
   reason?: string;
+  restock?: boolean;
   rail?: never; // Negative control: rail passed by caller must be rejected
   [key: string]: unknown;
 }
@@ -71,8 +72,12 @@ export async function assertRefundAdmin(supabase: any, userId: string): Promise<
 
 /**
  * Core refund execution logic.
- * Resolves rail from the order's payment row, checks idempotency ledger,
- * dispatches to adapter, persists providerRef, and delegates effects to updatePaymentStatus.
+ * Resolves rail from the order's payment row, checks idempotency ledger
+ * (with key-to-payload binding), enforces the cumulative refund cap across
+ * partial refunds, dispatches to adapter, persists providerRef, and settles:
+ * full cumulative refunds delegate effects to updatePaymentStatus, while
+ * partial refunds leave payment status and inventory untouched and write a
+ * durable admin_partial_refund audit row instead.
  */
 export async function executeRefundOrder(
   input: RefundOrderInput,
@@ -108,37 +113,17 @@ export async function executeRefundOrder(
     );
   }
 
-  if (existing) {
-    return {
-      status: existing.status as any,
-      providerRef: existing.provider_ref,
-      railId: existing.rail_id as RefundRailId,
-      amount: existing.amount_cents,
-      alreadyApplied: true,
-    };
-  }
-
-  // 3b. Order-level guard: a different key must not re-refund an order that
-  // already has a settled refund.
-  const { data: settled, error: settledErr } = await (supabaseAdmin as any)
+  // 3b. Cumulative refund ledger: all non-failed refund attempts for this
+  // order. A single settled row must NOT block later partial refunds; the
+  // cap is enforced on the cumulative refunded total instead (see step 5).
+  const { data: pastRefunds, error: pastErr } = await (supabaseAdmin as any)
     .from("refund_requests")
-    .select("*")
+    .select("id, idempotency_key, amount_cents, status")
     .eq("order_id", input.orderId)
-    .in("status", ["refunded", "processing"])
-    .limit(1)
-    .maybeSingle();
+    .in("status", ["refunded", "processing"]);
 
-  if (settledErr) {
-    throw new Error(`REFUND_LEDGER_UNAVAILABLE: ${settledErr.message}`);
-  }
-  if (settled) {
-    return {
-      status: settled.status as any,
-      providerRef: settled.provider_ref,
-      railId: settled.rail_id as RefundRailId,
-      amount: settled.amount_cents,
-      alreadyApplied: true,
-    };
+  if (pastErr) {
+    throw new Error(`REFUND_LEDGER_UNAVAILABLE: ${pastErr.message}`);
   }
 
   // 4. Resolve payment row from orderId (never from caller)
@@ -157,6 +142,40 @@ export async function executeRefundOrder(
   const totalCaptured = paymentRow.amount_cents ?? 0;
   const refundAmount = input.amount !== undefined ? input.amount : totalCaptured;
 
+  if (existing) {
+    // Idempotency key parameter binding: a replay must describe the exact
+    // same (order, amount) that was previously executed. A key reused with
+    // different parameters is rejected, never silently absorbed.
+    if (existing.order_id !== input.orderId || existing.amount_cents !== refundAmount) {
+      throw new Error(
+        "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD: The idempotency key has already been used with different order or amount parameters.",
+      );
+    }
+    return {
+      status: existing.status as any,
+      providerRef: existing.provider_ref,
+      railId: existing.rail_id as RefundRailId,
+      amount: existing.amount_cents,
+      alreadyApplied: true,
+    };
+  }
+
+  // Concurrency guard: another refund for this order is still in flight.
+  // (A row carrying this request's own key already returned above, so any
+  // processing row here belongs to a different key.)
+  const inFlight = (pastRefunds ?? []).find(
+    (r: any) => r.status === "processing" && r.idempotency_key !== input.idempotencyKey,
+  );
+  if (inFlight) {
+    throw new Error(
+      "REFUND_ALREADY_IN_FLIGHT: Another refund for this order is currently processing. Retry shortly.",
+    );
+  }
+
+  const totalRefundedSoFar = (pastRefunds ?? [])
+    .filter((r: any) => r.status === "refunded")
+    .reduce((sum: number, r: any) => sum + (r.amount_cents || 0), 0);
+
   if (refundAmount <= 0) {
     throw new Error("INVALID_AMOUNT: Refund amount must be greater than zero.");
   }
@@ -165,6 +184,12 @@ export async function executeRefundOrder(
       `INVALID_AMOUNT: Refund amount (${refundAmount}) exceeds total captured amount (${totalCaptured}).`,
     );
   }
+  if (totalRefundedSoFar + refundAmount > totalCaptured) {
+    throw new Error(
+      `INVALID_AMOUNT: Cumulative refund amount (${totalRefundedSoFar + refundAmount}) exceeds total captured amount (${totalCaptured}). Available to refund: ${Math.max(0, totalCaptured - totalRefundedSoFar)} cents.`,
+    );
+  }
+  const isFullyRefunded = totalRefundedSoFar + refundAmount >= totalCaptured;
 
   // 6. Resolve rail from payment row
   let railId: RefundRailId;
@@ -227,9 +252,15 @@ export async function executeRefundOrder(
     throw err;
   }
 
-  // 9. Status verification: no providerRef means UNVERIFIED, never refunded (FR-047, S-R12)
+  // 9. Status verification: no providerRef means UNVERIFIED, never refunded (FR-047, S-R12).
+  // The provider must also confirm the exact requested amount: a missing,
+  // non-positive, or mismatched amount is UNVERIFIED, never refunded.
   const hasProviderRef = Boolean(adapterResult.providerRef && adapterResult.providerRef.trim().length > 0);
-  const finalStatus = hasProviderRef ? "refunded" : "UNVERIFIED";
+  const amountVerified =
+    typeof adapterResult.amount === "number" &&
+    adapterResult.amount > 0 &&
+    adapterResult.amount === refundAmount;
+  const finalStatus = hasProviderRef && amountVerified ? "refunded" : "UNVERIFIED";
 
   // 10. Persist provider reference in ledger
   await (supabaseAdmin as any)
@@ -241,17 +272,32 @@ export async function executeRefundOrder(
     })
     .eq("idempotency_key", input.idempotencyKey);
 
-  // 11. Delegate the four effects to updatePaymentStatus (S-R04)
+  // 11. Settlement policy: only a FULL cumulative refund flips the payment
+  // and order to "refunded" (with opt-in restock). A partial refund must NOT
+  // touch the payment status and must NOT auto-restock; it is recorded as a
+  // durable audit row instead.
   if (finalStatus === "refunded") {
-    await (updatePaymentStatus as any).handler({
-      data: {
-        id: paymentRow.id,
-        status: "refunded",
-        provider_ref: adapterResult.providerRef,
-        restock: true,
-      },
-      context: { supabase, userId },
-    });
+    if (isFullyRefunded) {
+      await (updatePaymentStatus as any).handler({
+        data: {
+          id: paymentRow.id,
+          status: "refunded",
+          provider_ref: adapterResult.providerRef,
+          restock: input.restock === true,
+        },
+        context: { supabase, userId },
+      });
+    } else {
+      const { logPaymentAudit } = await import("@/lib/payment-audit.server");
+      await logPaymentAudit({
+        payment_id: paymentRow.id,
+        actor_id: userId,
+        action: "admin_partial_refund",
+        previous_status: paymentRow.status,
+        new_status: paymentRow.status,
+        reason: `Partial refund of ${refundAmount} cents processed (cumulative: ${totalRefundedSoFar + refundAmount}/${totalCaptured}). Provider ref: ${adapterResult.providerRef}`,
+      });
+    }
   }
 
   return {
@@ -275,6 +321,7 @@ export const refundOrder = createServerFn({ method: "POST" })
         amount: z.number().int().positive().optional(),
         idempotencyKey: z.string().min(3).max(120),
         reason: z.string().max(300).optional(),
+        restock: z.boolean().optional(),
       })
       .passthrough()
       .parse(d),
