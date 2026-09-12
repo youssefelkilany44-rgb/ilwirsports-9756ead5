@@ -989,7 +989,7 @@ function PaymentRow({
               }}
             />
           ) : (
-            <span aria-label={profileMissing ? "Profile missing" : undefined}>{initial}</span>
+            <span role={profileMissing ? "img" : undefined} aria-label={profileMissing ? "Profile missing" : undefined}>{initial}</span>
           )}
         </button>
         <div className="min-w-0 flex-1">

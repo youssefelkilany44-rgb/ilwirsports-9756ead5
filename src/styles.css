@@ -1022,6 +1022,14 @@
   isolation: isolate;
 }
 
+/* Luxury dark basemap styling for OSM tiles across discovery and venue maps */
+.ilwir-dark-map .leaflet-tile {
+  filter: brightness(0.55) contrast(1.15) saturate(0.75) hue-rotate(170deg) invert(0.92);
+}
+.ilwir-dark-map .leaflet-container {
+  background: #05070A;
+}
+
 /* While any PremiumSheet/dialog is open, freeze BACKGROUND Leaflet maps so
    they don't intercept taps, drags, or wheel-scroll under the overlay.
    Foreground maps inside a nested-over-PremiumSheet flow (VenuePicker's

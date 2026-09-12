@@ -805,8 +805,7 @@ function LeagueCard({ r }: { r: Row }) {
           <div className="mt-2 flex items-center gap-3 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <Users className="size-3" />
-              {r.entrant_count} {entrantNoun}
-              {r.entrant_count === 1 ? "" : "s"}
+              <span>{r.entrant_count} {r.entrant_count === 1 ? entrantNoun : `${entrantNoun}s`}</span>
             </span>
             <span>·</span>
             <span className={r.entry_fee_cents ? "text-amber-300" : "text-emerald-glow"}>

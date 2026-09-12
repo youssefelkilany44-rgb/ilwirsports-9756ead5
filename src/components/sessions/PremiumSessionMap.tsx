@@ -497,9 +497,9 @@ export function PremiumSessionMap(props: Props) {
           dragging: true,
           doubleClickZoom: true,
         }).setView([lat, lng], 14);
-        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OpenStreetMap contributors",
           maxZoom: 19,
-          subdomains: "abcd",
         }).addTo(mapRef.current);
 
         const icon = L.divIcon({
@@ -1076,11 +1076,26 @@ export function PremiumSessionMap(props: Props) {
       >
         <div
           ref={ref}
+          className="ilwir-dark-map"
           style={{ height: "100%", width: "100%" }}
           role="region"
           aria-label={`Live map for ${title}`}
         />
         <div className="psm-ambient" aria-hidden />
+
+        {/* OSM legal attribution — visible linked badge; clicks never reach the map. */}
+        <div className="pointer-events-none absolute left-3 top-3 z-[500] select-none rounded bg-onyx/80 px-2 py-0.5 text-[9px] backdrop-blur-sm">
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="pointer-events-auto underline text-pearl/80 hover:text-pearl"
+          >
+            © OpenStreetMap contributors
+          </a>
+        </div>
 
         {/* Loading pill — appears while nearby mosques are being fetched */}
         {hasVenueCoords && mosquesLoading && (

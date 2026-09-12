@@ -78,6 +78,14 @@ export function BottomNav() {
     };
   }, []);
 
+  // DEF-06: suppress BottomNav on PDP where the sticky buy bar already exists,
+  // avoiding the dual-bar 26%-viewport squeeze on mobile.
+  // NOTE: this early return MUST stay after every hook above (useRouterState,
+  // useFeatureFlags, useChatsUnreadTotal, useCartCount, useHydrated, useI18n,
+  // useState, useEffect, useRef). Returning before them throws "Rendered fewer
+  // hooks than expected" when navigating between /product/* and other routes.
+  if (path.startsWith("/product/")) return null;
+
   // Is any item inside "More" currently active?
   const isMoreActive = MORE_NAV_ITEMS.some((item) =>
     item.exact ? path === item.to : path === item.to || path.startsWith(`${item.to}/`),
@@ -128,7 +136,7 @@ export function BottomNav() {
                       : (ariaLabel ?? label)
                   }
                   className={cn(
-                    "group relative flex w-full min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9px] font-semibold uppercase tracking-[0.02em] transition-colors",
+                    "group relative flex w-full min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-0 py-1 text-[9px] font-semibold uppercase tracking-normal transition-colors",
                     active ? "text-pearl" : "text-mist hover:text-pearl",
                     disabled && "opacity-70",
                   )}
@@ -204,7 +212,7 @@ export function BottomNav() {
               aria-haspopup="dialog"
               aria-label={t("nav.more")}
               className={cn(
-                "group relative flex w-full min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9px] font-semibold uppercase tracking-[0.02em] transition-colors",
+                "group relative flex w-full min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-0 py-1 text-[9px] font-semibold uppercase tracking-normal transition-colors",
                 isMoreActive ? "text-pearl" : "text-mist hover:text-pearl",
               )}
             >
