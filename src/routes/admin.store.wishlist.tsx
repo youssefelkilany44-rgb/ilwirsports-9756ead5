@@ -92,7 +92,7 @@ function WishlistAdmin() {
       <div className="mt-6 rounded-xl border border-border bg-card/60 p-4">
         <h2 className="mb-3 text-sm font-semibold text-mist">Recent alert events (queue)</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full min-w-[560px] text-xs">
             <thead className="text-mist">
               <tr className="text-left">
                 <th className="py-1 pr-3">Time</th>
@@ -146,13 +146,14 @@ function WishlistAdmin() {
             </tbody>
           </table>
         </div>
+        <p className="mt-1 text-right text-[10px] text-mist/80 sm:hidden">Swipe sideways →</p>
       </div>
 
       {/* Troubleshooting: recent alert log (send attempts) */}
       <div className="mt-6 rounded-xl border border-border bg-card/60 p-4">
         <h2 className="mb-3 text-sm font-semibold text-mist">Recent send attempts</h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full min-w-[560px] text-xs">
             <thead className="text-mist">
               <tr className="text-left">
                 <th className="py-1 pr-3">Time</th>
@@ -206,6 +207,7 @@ function WishlistAdmin() {
             </tbody>
           </table>
         </div>
+        <p className="mt-1 text-right text-[10px] text-mist/80 sm:hidden">Swipe sideways →</p>
         <p className="mt-3 text-xs text-mist">
           Failed rows are retried on the next dispatcher tick (idempotency via{" "}
           <code>event_key</code> prevents duplicates).
