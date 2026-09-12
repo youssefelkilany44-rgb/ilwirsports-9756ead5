@@ -7,17 +7,16 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `2cc8f4c16` (Store/MCP read-failure hardening plus
-  fail-closed admin Audit, Products, Settings, and Bundles surfaces; verified
-  publish/draft rollback; complete product-audit event coverage; the
-  truncated-order overview guard; and public-catalogue consumer hardening for
-  wishlist and review paths).
+- Feature source SHA: `b4d76f9bf` (reconciles Lovable 4 security issues merge
+  `50e31e66b` via `1d498bbe1`, adds independent 4-finding security authorization
+  test suite `security-four-findings-authorization.test.ts` (10/10 passing), and
+  hardens HitPay mock test fixtures to align with PostgREST RETURNING / provider_ref requirements).
 - Feature branch tip and remote feature tip are intentionally not embedded in
   this file because this file is part of that branch. Verify both at release
   time and require `git rev-parse HEAD` to equal the direct `git ls-remote`
   result for `refs/heads/codex/wave0-convergence-0912`.
-- Base: `origin/main` = `b0228b4ccc8783850d535ca007089af59c9b10d4`; the candidate is
-  ahead and 0 commits behind. Recompute the exact count after each checkpoint.
+- Base: `origin/main` = `50e31e66b4fcb37bec3bd63d0422f27ac986f8de`; candidate is
+  cleanly merged and ahead. Recompute the exact count after each checkpoint.
 - `origin/pr-1` = `18bf4065c45484555907f4062766d5b68522630a` is a sibling of the
   candidate, not an ancestor and not cherry-equivalent. It remains unmerged.
 - The three generated Sport Hub QA reports were restored after the full test run;
@@ -28,6 +27,12 @@ Snapshot: 2026-09-12
 - `npm ci --no-audit --no-fund`: passed in the isolated worktree.
 - `node node_modules/typescript/lib/tsc.js --noEmit --pretty false -p tsconfig.json`:
   passed.
+- Independent security authorization gate (`src/test/security-four-findings-authorization.test.ts`):
+  10/10 passed covering SEO insights admin auth, organizer applications self-approval
+  refusal, flex player rating lock, and club join request staff-only guard.
+- HitPay mock fixture reconciliation: `hitpay-webhook-paid-order.test.ts` and
+  `hitpay-webhook-idempotency-sandbox.test.ts` mock contracts aligned with PostgREST
+  RETURNING and provider_ref requirements.
 - Direct Vite/Nitro build (`node node_modules/vite/bin/vite.js build`): passed,
   including client, SSR, and Cloudflare/Nitro output. Warnings remain for large
   chunks, code-split exports, and externalized browser-incompatible modules.

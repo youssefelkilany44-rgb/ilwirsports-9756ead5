@@ -1,8 +1,8 @@
 # ILWIR SPORTS - Release Evidence
 
-Snapshot: 2026-09-12. Canonical main remains `b0228b4ccc8783850d535ca007089af59c9b10d4`;
+Snapshot: 2026-09-12. Canonical main is `50e31e66b4fcb37bec3bd63d0422f27ac986f8de` (Lovable 4 security fixes);
 the reviewed local candidate is `codex/wave0-convergence-0912` at source
-checkpoint `2cc8f4c16`. The latest full local
+checkpoint `b4d76f9bf` (merged `50e31e66b`, 10/10 security authorization tests, HitPay mock fixtures aligned). The latest full local
 unit run reached 6,694 passed and 172 skipped across 748 passed and 19 skipped
 files, with one existing build-version-emitter timeout under suite load; its
 isolated rerun passed 7/7. This is source/test evidence, not deployed or
