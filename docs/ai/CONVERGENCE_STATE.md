@@ -7,7 +7,7 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `107b6ef32` (admin Articles status transition fix on top of the
+- Feature source SHA: `44d230aec` (Store paid-at projection fix on top of the
   profile hydration and admin-shell fixes; docs may advance the branch tip).
 - Feature branch tip and remote feature tip are intentionally not embedded in
   this file because this file is part of that branch. Verify both at release
@@ -72,7 +72,7 @@ Snapshot: 2026-09-12
 
 ## Current implementation checkpoint
 
-Commit `107b6ef32` retains the two source-side
+Commit `44d230aec` retains the two source-side
 boundaries from `189e889164729277e1e079b2e21b115e8f40bb2d` and adds Store
 runtime-error hardening plus the classified auth/test contract repairs.
 `admin_list_public_schema_metadata` is an admin-checked,
@@ -165,9 +165,10 @@ Recent sanitized store errors include:
 
 Additional direct connector probes changed the classification:
 
-- The current source `getStoreToday` projection selects `created_at` and
-  `updated_at`, not `paid_at`; the observed `paid_at` error is therefore not
-  reproduced in the current source tree and may be stale deployment telemetry.
+- The current source `getStoreToday` projection now selects `paid_at` alongside
+  `created_at` and `updated_at`, matching the revenue and fulfilment summary
+  contract. The observed deployed `paid_at` error remains stale deployment
+  telemetry until the candidate is published and re-probed.
 - The live admin product list returns 12 rows, including 4 published active rows
   and 8 archived inactive rows. This differs from the overview label of 8 drafts
   and needs a status-contract review.

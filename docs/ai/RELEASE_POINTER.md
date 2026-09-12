@@ -8,7 +8,7 @@ The current source baseline remains GitHub `main` at
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
 `git rev-parse HEAD`. The reviewed source baseline is
 `09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
-checkpoint is `107b6ef32`. Read
+checkpoint is `44d230aec`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -16,7 +16,7 @@ The Store is not release-green. Current connector evidence reports five open
 source/runtime divergences: a stale or divergent `orders.paid_at` admin signal,
 public-view schema-cache/access failures, product validation failures, realtime
 channel errors, and a product-status/feed-count contract mismatch. The current
-source no longer selects `paid_at`; the W3 status/feed semantics fix is present
+source now selects `paid_at` for the Store briefing; the W3 status/feed semantics fix is present
 in the candidate, but deployed behavior is not revalidated. The fresh focused
 Store/MCP/public-club gate passed 32 tests. The previous bounded boundary suite
 passed 71/71 tests, and the current Store hardening suite passes 102/102 tests.
@@ -36,7 +36,7 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `107b6ef32` (admin Articles status transition fix on top of the
+- `FEATURE_SOURCE_SHA`: `44d230aec` (Store `paid_at` projection fix on top of the
   profile hydration and admin-shell fixes; docs may advance the branch tip beyond this
   source commit).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
@@ -63,7 +63,9 @@ the same commit as this pointer.
 
 Date: 2026-09-12
 
-The admin Articles list transition is now server-owned at `107b6ef32`; its
+The Store briefing now projects `orders.paid_at` at `44d230aec`; its focused
+projection gate passes 14/14. The admin Articles list transition remains
+server-owned at `107b6ef32`; its
 focused 3-test gate proves the current-row readiness read and narrow status
 write. The branch remains unpublished and the live `/admin/articles` proof is
 open.

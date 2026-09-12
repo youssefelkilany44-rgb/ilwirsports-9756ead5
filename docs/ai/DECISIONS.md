@@ -122,6 +122,33 @@ indirect source transfer. Continue with local evidence, the native read-only
 agents where available, and root review. Any later facts-only advisory packet
 must remain explicitly redacted and cannot be treated as source inspection.
 
+## D-017 Store briefing payment-time projection
+
+Source review found that `getStoreToday` passed order rows to
+`summariseStoreToday` without selecting `orders.paid_at`, even though the
+summary uses that field to date revenue and evaluate dispatch urgency. The
+fallback to `updated_at` could misattribute cash to the wrong local day.
+
+Decision: keep the existing aggregation and service-role/admin boundary, add
+`paid_at` to the explicit order projection, and lock the projection with a
+focused contract. Commit `44d230aec` passes the focused 14-test gate. This is
+not deployed proof; the old `/admin/store` telemetry remains open until a
+candidate deployment is re-probed.
+
+## D-018 Warp transport retry boundary
+
+The required sanitized Fable packet was attempted again on 2026-09-12 after
+the authenticated CLI preflight. The installed relay timed out its fixed
+10-second `oz --version` preflight, and the host safety boundary rejected a
+direct `oz agent run` fallback because that transport has unrestricted local
+and network access. No Warp agent was dispatched by the failed retry, and no
+source mutation or provider action resulted.
+
+Decision: do not bypass host safety or treat the failed retry as planner or
+advisor output. Continue with local evidence and the already recorded
+redacted Warp advisory runs until the relay can execute within the approved
+boundary.
+
 ## D-012 Current Store/MCP boundary checkpoint
 
 The source checkpoint commit `189e889164729277e1e079b2e21b115e8f40bb2d`

@@ -6,7 +6,8 @@ Resume from feature branch `codex/wave0-convergence-0912` in the isolated
 worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
 The candidate is ahead of main and must not be merged to main or published
 without the remaining runtime gates. The current source checkpoint is
-`107b6ef32` and the current local unit evidence is 6,648 passed, 172 skipped,
+`44d230aec` and the last full local unit evidence before this projection-only
+fix is 6,648 passed, 172 skipped,
 zero failed, and zero unhandled across 758 files (739 passed, 19 skipped).
 The direct TypeScript compiler, focused 18-file regression gate (143 passed,
 1 skipped), public catalogue verifier, Prettier, and `git diff --check` pass.
@@ -63,7 +64,9 @@ the bulk admin action excludes title-less rows before draft creation. The
 focused importer batch including this negative control passed 17 tests; no
 live marketplace extraction or draft write was attempted.
 
-`107b6ef32` fixes the admin Articles list Publish/Unpublish path. The browser
+`44d230aec` adds the missing `orders.paid_at` projection to the Store admin
+morning briefing and a regression contract; its focused gate is 14/14. The
+previous `107b6ef32` checkpoint fixes the admin Articles list Publish/Unpublish path. The browser
 now sends only `{id, status}`; the server loads the current article explicitly,
 runs the SEO gate against stored content, applies a narrow optimistic-
 concurrency status update, and audits the result. The focused transition gate

@@ -9,7 +9,7 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 | Wave | Result | Evidence | Remaining boundary |
 | --- | --- | --- | --- |
-| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `107b6ef32`; admin schema RPC, public catalogue boundary, Store fail-closed reads, product-save and cart-write contracts, auth/test drift repairs, importer PR #1 type hardening, admin-shell overlay fix, profile hydration repair, Apify title truth fix, and server-owned Articles status transitions; full unit 6,648 passed / 172 skipped / 0 failed / 0 unhandled | owner must apply/revalidate migrations and re-prove the deployed profile/importer/Articles admin flow; `main` is unchanged |
+| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `44d230aec`; previous full unit 6,648 passed / 172 skipped / 0 failed / 0 unhandled; current Store projection gate 14/14 | owner must apply/revalidate migrations and re-prove the deployed profile/importer/Articles/Store flow; `main` is unchanged |
 | W1 | Landed | 292 unchecked rows have a truthful disposition; no task checkbox was changed | runtime/provider/owner proof remains external where classified |
 | W2 | Landed | read-only audit recorded five Store/MCP divergence classes | live grants, schema cache, deployment, and browser roles remain unverified |
 | W3 | Partially landed | `a29ff4bb1` clarifies admin status/feed semantics; current boundary suite 71/71; public catalogue proof and admin schema RPC are source-verified | product validation, live grants/schema cache, and Store-manager runtime proof remain open |
@@ -41,7 +41,9 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 ## Current bounded implementation checkpoint
 
-Commit `107b6ef32` is the current source checkpoint; it preserves missing Apify
+Commit `44d230aec` is the current source checkpoint; it adds the missing
+`orders.paid_at` projection to `getStoreToday` and its 14-test contract. The
+previous `107b6ef32` checkpoint preserves the missing Apify
 source titles as missing and excludes title-less rows from the bulk draft action.
 The focused importer batch passed 17 tests; live extraction and persistence are
 not proven. The Articles list Publish/Unpublish action now calls a server-owned
