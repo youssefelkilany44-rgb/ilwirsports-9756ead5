@@ -555,10 +555,17 @@ function pickImgs(o: any): string[] {
   return Array.from(new Set(out.filter((s) => /^https?:/i.test(s)))).slice(0, 10);
 }
 
-function normalizeApifyItem(raw: any, idx: number) {
-  const title =
-    pickStr(raw, ["title", "name", "productName", "product_title", "product.name", "data.title"]) ??
-    `Untitled #${idx + 1}`;
+export function normalizeApifyItem(raw: any) {
+  // Preserve missing source facts. The bulk importer must not manufacture a
+  // title that later looks like an extracted product fact.
+  const title = pickStr(raw, [
+    "title",
+    "name",
+    "productName",
+    "product_title",
+    "product.name",
+    "data.title",
+  ]);
   const description = pickStr(raw, [
     "description",
     "productDescription",

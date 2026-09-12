@@ -121,10 +121,17 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
     setPicked(new Set());
     try {
       const r: any = await apifyFn({ data: { url: apifyUrl, limit: 60 } });
-      setItems(r.items ?? []);
-      setPicked(new Set((r.items ?? []).map((_: any, i: number) => i)));
-      if (!r.items?.length) toast.warning(r.message || "No items in dataset");
-      else toast.success(`Fetched ${r.items.length} items`);
+      const nextItems = Array.isArray(r.items) ? r.items : [];
+      setItems(nextItems);
+      setPicked(
+        new Set(
+          nextItems.flatMap((item: any, i: number) =>
+            typeof item?.title === "string" && item.title.trim() ? [i] : [],
+          ),
+        ),
+      );
+      if (!nextItems.length) toast.warning(r.message || "No items in dataset");
+      else toast.success(`Fetched ${nextItems.length} items`);
     } catch (e: any) {
       toast.error(e?.message || "Apify import failed");
     } finally {
@@ -134,10 +141,20 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
 
   async function createSelected() {
     if (!items || picked.size === 0) return;
-    setCreating(true);
-    const chosen = Array.from(picked)
+    const selected = Array.from(picked)
       .map((i) => items[i])
       .filter(Boolean);
+    const chosen = selected.filter(
+      (item: any) => typeof item.title === "string" && item.title.trim().length > 0,
+    );
+    if (chosen.length === 0) {
+      toast.error("Select at least one imported row with a verified title");
+      return;
+    }
+    if (chosen.length < selected.length) {
+      toast.warning("Rows without a verified title were skipped");
+    }
+    setCreating(true);
     setProgress({ done: 0, total: chosen.length });
     let ok = 0;
     for (const it of chosen) {
@@ -437,7 +454,7 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs text-amber-50">
-                    {it.title || <span className="text-amber-300">Untitled</span>}
+                    {it.title || <span className="text-amber-300">Missing title</span>}
                   </p>
                   <p className="text-[10px] text-amber-200/50">
                     {it.currency} {((it.price_cents ?? 0) / 100).toFixed(2)} ·{" "}
@@ -840,4 +857,3 @@ export function ImportSourcesPanel({ onCreated }: { onCreated: () => void }) {
     </div>
   );
 }
-
