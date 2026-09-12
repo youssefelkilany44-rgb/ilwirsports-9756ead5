@@ -13,6 +13,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { STATIC_PAGE_ENTRIES, STATIC_BLOG_ENTRIES, SITEMAP_BASE_URL } from "@/lib/sitemap-shared";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertAdmin } from "@/lib/require-admin.server";
 import { getGscTrend } from "@/lib/seo-trend.functions";
 import { inspectUrl, type UrlInspectionResult } from "@/lib/seo-url-inspection.functions";
 import { useState } from "react";
@@ -165,7 +167,10 @@ async function scanThinPages(paths: string[]): Promise<ThinPage[]> {
   return out;
 }
 
-export const getSeoInsights = createServerFn({ method: "GET" }).handler(async () => {
+export const getSeoInsights = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+  await assertAdmin((context as { userId: string }).userId);
   const [clubs, sessions] = await Promise.all([
     supabaseAdmin
       .from("clubs")
