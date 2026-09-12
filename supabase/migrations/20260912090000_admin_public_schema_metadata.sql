@@ -19,7 +19,8 @@ SET search_path = pg_catalog, public
 AS $$
 BEGIN
   IF auth.uid() IS NULL
-     OR public.has_role(auth.uid(), 'admin'::public.app_role) IS NOT TRUE THEN
+     OR (public.has_role(auth.uid(), 'admin'::public.app_role) IS NOT TRUE
+         AND public.has_role(auth.uid(), 'super_admin'::public.app_role) IS NOT TRUE) THEN
     RAISE EXCEPTION 'Admin access required' USING ERRCODE = '42501';
   END IF;
 

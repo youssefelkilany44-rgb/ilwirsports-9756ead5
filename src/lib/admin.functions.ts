@@ -81,6 +81,46 @@ async function assertAdmin(supabase: any, userId: string) {
   return assertStaff(supabase, userId, ["admin"]);
 }
 
+/**
+ * Mark an order paid, tolerating a pre-migration schema without `paid_at`.
+ *
+ * Migration `20260912120000_orders_paid_at.sql` adds `orders.paid_at`. If the
+ * column is not yet present (or PostgREST reports it missing), fall back to a
+ * status-only update so the payment and order never silently diverge.
+ */
+export async function markOrderPaidWithFallback(
+  orderId: string,
+  paidAtIso: string = new Date().toISOString(),
+): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from("orders")
+    .update({ status: "paid", paid_at: paidAtIso } as any)
+    .eq("id", orderId);
+  if (!error) return;
+  const code = String((error as any)?.code ?? "");
+  const message = String((error as any)?.message ?? "").toLowerCase();
+  const isMissingPaidAt =
+    code === "42703" ||
+    code === "PGRST204" ||
+    message.includes("paid_at") ||
+    message.includes("column");
+  if (isMissingPaidAt) {
+    console.warn(
+      "[markOrderPaidWithFallback] 'paid_at' column unavailable, falling back to status update without paid_at:",
+      (error as any)?.message,
+    );
+    const { error: fallbackError } = await supabaseAdmin
+      .from("orders")
+      .update({ status: "paid" } as any)
+      .eq("id", orderId);
+    if (fallbackError) {
+      throw new Error("Failed to update order status to paid: " + fallbackError.message);
+    }
+    return;
+  }
+  throw new Error("Failed to update order status to paid: " + (error as any)?.message);
+}
+
 // ============ STAFF / SESSION ============
 
 export const getStaffRole = createServerFn({ method: "GET" })
@@ -468,7 +508,7 @@ export const approveManualPayment = createServerFn({ method: "POST" })
     if (!payment) throw new Error("Payment not found");
 
     await supabaseAdmin.from("payments").update({ status: "succeeded" }).eq("id", payment.id);
-    await supabaseAdmin.from("orders").update({ status: "paid", paid_at: new Date().toISOString() } as any).eq("id", payment.order_id!);
+    await markOrderPaidWithFallback(payment.order_id!);
 
     // Money-funnel parity with the HitPay webhook: a manually-approved DuitNow
     // payment is real revenue and MUST land in store_events, or the store
@@ -2915,7 +2955,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
     // auto-sync order status when payment succeeds/refunds
     if (payment?.order_id) {
       if (data.status === "succeeded") {
-        await supabaseAdmin.from("orders").update({ status: "paid", paid_at: new Date().toISOString() } as any).eq("id", payment.order_id);
+        await markOrderPaidWithFallback(payment.order_id);
         // Money-funnel parity with the HitPay webhook (deduped by order_id) so
         // an admin marking a payment succeeded still counts as revenue.
         try {
