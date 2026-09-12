@@ -9,7 +9,7 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 | Wave | Result | Evidence | Remaining boundary |
 | --- | --- | --- | --- |
-| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `bbc672d1e`; Store/MCP/UI focused gate 62 passed / 27 skipped; MCP integrity/read gate 9/9; full unit 6,694 passed / 172 skipped with one existing suite-load timeout, isolated 7/7; Store projection gate 14/14; rollback-preview read gate 24/24 | owner must apply/revalidate migrations and re-prove the deployed profile/importer/Articles/Store flow; full-suite timeout needs a clean-load rerun or test harness fix before claiming a green full gate; `main` is unchanged |
+| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `2cc8f4c16`; Store/MCP selection 396 passed / 27 skipped; migration precheck 35/35; public-catalogue verifier passed; direct TypeScript and diff check passed | owner must apply/revalidate migrations and re-prove the deployed profile/importer/Articles/Store flow; public wishlist/review access, actual migration upgrade replay, Home/SEO child-error behavior, and live grants remain open; `main` is unchanged |
 | W1 | Landed | 292 unchecked rows have a truthful disposition; no task checkbox was changed | runtime/provider/owner proof remains external where classified |
 | W2 | Landed | read-only audit recorded five Store/MCP divergence classes | live grants, schema cache, deployment, and browser roles remain unverified |
 | W3 | Partially landed | `a29ff4bb1` clarifies admin status/feed semantics; current boundary suite 71/71; public catalogue proof and admin schema RPC are source-verified | product validation, live grants/schema cache, and Store-manager runtime proof remain open |
@@ -135,3 +135,21 @@ Wave 0 docs on 2026-09-12. Its ordered DAG is:
 Required notes: no `/spec-converge` proof exists for current `main`; the five live
 divergences must remain explicit; no executor or release claim is authorized by a
 checkbox snapshot alone.
+
+## Current bounded Store wave
+
+`2cc8f4c16` is source-only. Existing-product mutations now stop on an uncertain
+pre-read. Customer wishlist reads and writes resolve product data through the
+public catalogue views, and review eligibility uses caller-owned order item IDs
+plus a server-only variant mapping instead of the revoked raw embed. Unavailable
+wishlist rows remain visible without private title, price, image, inventory, or
+provenance data. Importer and feed negative controls cover missing titles,
+missing images, missing variants, variant price/stock, and child hydration
+failures.
+
+The source gates are green for this wave, but the release remains blocked on the
+owner-run anon/auth/service-role access matrix after applying the migrations,
+actual replay of the intervening invoker/grant changes, and deployment proof.
+Home/SEO child-query error propagation is an identified follow-up and is not
+claimed fixed here. Fable planner bridge attempts failed without advice, and the
+Warp external review was stopped by the safety gate; neither is source evidence.

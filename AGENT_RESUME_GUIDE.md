@@ -6,10 +6,11 @@ Resume from feature branch `codex/wave0-convergence-0912` in the isolated
 worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
 The candidate is ahead of main and must not be merged to main or published
 without the remaining runtime gates. The current source checkpoint is
-`bbc672d1ea1b6db920bc38f97be24316b8462b6d`. It extends the Store/MCP
-read-failure wave with fail-closed admin Audit, Products, Settings, and Bundle
-surfaces; complete product-audit event coverage; verified publish/draft rollback;
-retention failure reporting; and a truncated-order guard for the admin overview.
+`2cc8f4c16`. It extends the Store/MCP read-failure wave with fail-closed admin
+Audit, Products, Settings, and Bundle surfaces; complete product-audit event
+coverage; verified publish/draft rollback; retention failure reporting; a
+truncated-order guard for the admin overview; and public-catalogue consumer
+hardening for wishlist and review paths.
 The focused Store/MCP/UI gate is 12 files, 62 passed, and 27 skipped; the
 post-checkpoint MCP integrity/read gate is 2 files and 9 passed.
 The latest full local unit run reached 748 passed and 19 skipped files, with
@@ -33,6 +34,15 @@ production SQL, Lovable Publish, live HitPay cutover, deployed TestSprite run,
 or browser deployment proof was performed in this wave. TestSprite `0.6.0` is
 present, but local auth is blocked by `EPERM` reading its credentials and no
 deployed target is available.
+
+The current Store boundary wave (`2cc8f4c16`) makes existing-product admin
+mutations fail closed on an uncertain pre-read; resolves wishlist product data
+through the public catalogue contract; prevents review eligibility from using a
+revoked caller-scoped raw embed; preserves unavailable wishlist rows without
+private product metadata; and adds negative-control tests for importer truth and
+feed filtering. Astra's source review still requests owner/runtime proof for
+wishlist and review access, the intervening migration replay, and the remaining
+Home/SEO child-error paths. These are not release-green from source tests alone.
 
 The previous implementation checkpoint `189e889164729277e1e079b2e21b115e8f40bb2d`
 added the admin schema metadata RPC and the public catalogue boundary

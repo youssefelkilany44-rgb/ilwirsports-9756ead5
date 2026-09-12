@@ -308,3 +308,21 @@ passed and 172 skipped but timed out one existing build-version-emitter case
 under suite load; the same file passed 7/7 in isolation. This is source/test
 evidence only. No production SQL, Lovable Publish, deployed browser proof,
 TestSprite run, or live provider proof was performed.
+
+## D-025 Customer catalogue consumers use the public contract
+
+Source checkpoint `2cc8f4c16` closes three consumer-side boundary defects. A
+customer wishlist product must be resolved through the released public catalogue
+views, never a service-role raw product join that can disclose a hidden UUID.
+Review eligibility must first establish caller-owned order item IDs and may use a
+server-only variant-to-product lookup only after that ownership check. A failed
+existing-product pre-read must stop an admin mutation rather than allow a stale
+client ID to recreate or validate against uncertain state. Unavailable wishlist
+rows remain visible without private title, price, image, inventory, or provenance
+data.
+
+The focused source gate passed 47 files, 396 tests, and 27 intentional skips;
+`verify-commerce-migrations.mjs --release-precheck` passed 35 behavior cases and
+the disposable public-catalogue verifier passed. This decision does not certify
+live RLS/grants, deployed behavior, the actual migration upgrade replay, or the
+Home/SEO child-query error follow-up.

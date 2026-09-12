@@ -2,11 +2,18 @@
 
 Snapshot: 2026-09-12. Canonical main remains `b0228b4ccc8783850d535ca007089af59c9b10d4`;
 the reviewed local candidate is `codex/wave0-convergence-0912` at source
-checkpoint `bbc672d1ea1b6db920bc38f97be24316b8462b6d`. The latest full local
+checkpoint `2cc8f4c16`. The latest full local
 unit run reached 6,694 passed and 172 skipped across 748 passed and 19 skipped
 files, with one existing build-version-emitter timeout under suite load; its
 isolated rerun passed 7/7. This is source/test evidence, not deployed or
 live-schema proof.
+
+The current bounded Store wave adds fail-closed existing-product pre-reads,
+public-catalogue-only wishlist product resolution, caller-owned review
+eligibility, unavailable wishlist rendering, and importer/feed negative controls.
+Its targeted Store/MCP selection passed 396 tests with 27 intentional skips.
+The migration and catalogue harnesses passed locally against disposable/partial
+fixtures only; no production SQL, deploy, or live role probe was performed.
 
 | Area | Code | Local test | Database/provider | Browser/deploy | Status | Blocker |
 | --- | --- | --- | --- | --- | --- | --- |

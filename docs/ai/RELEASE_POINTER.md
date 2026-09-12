@@ -8,7 +8,7 @@ The current source baseline remains GitHub `main` at
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
 `git rev-parse HEAD`. The reviewed source baseline is
 `09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
-checkpoint is `bbc672d1ea1b6db920bc38f97be24316b8462b6d`. Read
+checkpoint is `2cc8f4c16`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -42,9 +42,9 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `bbc672d1ea1b6db920bc38f97be24316b8462b6d` (Store/MCP
-  read-failure hardening plus fail-closed admin surfaces and verified rollback
-  contracts).
+- `FEATURE_SOURCE_SHA`: `2cc8f4c16` (Store/MCP read-failure hardening plus
+  fail-closed admin surfaces, verified rollback contracts, and public-catalogue
+  consumer hardening for wishlist and review paths).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
 - `REMOTE_FEATURE_SHA`: verify with `git ls-remote
   <repository-url> refs/heads/codex/wave0-convergence-0912`; it must equal
@@ -66,6 +66,24 @@ the same commit as this pointer.
 - Specs 001-011: `486 / 778` checked; `292` unchecked; current convergence proof
   is not established for the full inventory. This is bookkeeping carried from
   the current inventory, not a claim that every unchecked task is stale.
+
+### Current source-wave evidence
+
+- Store/MCP selection: 47 files passed, 396 passed, 27 intentionally skipped.
+- `node scripts/verify-commerce-migrations.mjs --release-precheck`: 35 behavior
+  cases passed against the documented partial fixture; production schema and
+  multi-session concurrency remain `UNVERIFIED`.
+- `node scripts/verify-public-catalogue-boundary.mjs`: passed for anon,
+  authenticated, and service-role view access, live-row filters, child scope,
+  metadata allow-list, and raw-table denial in the disposable proof.
+- `npx.cmd tsc --noEmit --pretty false -p tsconfig.json` and `git diff --check`:
+  passed. `npm run typecheck` remains blocked by the Windows `bash`/`true`
+  wrapper.
+- Astra source review remains `REQUEST CHANGES`: the live wishlist/review
+  access matrix, actual upgrade replay of both 2026-09-12 migrations, and
+  owner-run role/policy evidence are open. Home/SEO child-query errors remain
+  explicitly tracked as a source follow-up, not silently treated as empty
+  success.
 
 Date: 2026-09-12
 

@@ -7,10 +7,11 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `bbc672d1ea1b6db920bc38f97be24316b8462b6d` (Store/MCP
-  read-failure hardening plus fail-closed admin Audit, Products, Settings, and
-  Bundles surfaces; verified publish/draft rollback; complete product-audit
-  event coverage; and the truncated-order overview guard).
+- Feature source SHA: `2cc8f4c16` (Store/MCP read-failure hardening plus
+  fail-closed admin Audit, Products, Settings, and Bundles surfaces; verified
+  publish/draft rollback; complete product-audit event coverage; the
+  truncated-order overview guard; and public-catalogue consumer hardening for
+  wishlist and review paths).
 - Feature branch tip and remote feature tip are intentionally not embedded in
   this file because this file is part of that branch. Verify both at release
   time and require `git rev-parse HEAD` to equal the direct `git ls-remote`
@@ -51,6 +52,15 @@ Snapshot: 2026-09-12
   post-checkpoint MCP integrity/read gate is 2 files, 9 passed.
 - Store/MCP/UI focused gate after the current source checkpoint: 12 files, 62
   passed, 27 skipped (11 files completed, 1 skipped).
+- Current bounded Store/MCP selection: 47 files, 396 passed, 27 intentionally
+  skipped. It includes the public wishlist/review consumer contracts and the
+  importer/feed negative controls.
+- `node scripts/verify-commerce-migrations.mjs --release-precheck`: 35/35
+  behavior cases passed against the documented partial fixture. Production
+  schema, actual migration upgrade replay, and multi-session concurrency remain
+  `UNVERIFIED`.
+- `node scripts/verify-public-catalogue-boundary.mjs`: passed for the disposable
+  anon/auth/service-role access and raw-table denial checks.
 - Full unit project after the current Store/MCP checkpoint: 748 files passed,
   19 skipped; 6,694 tests passed and 172 skipped. One existing
   `build-version-emitter.test.ts` case timed out under suite load; its isolated
@@ -77,6 +87,12 @@ Snapshot: 2026-09-12
 - The public `RelatedContent` boundary now defaults missing response arrays to
   empty arrays, preventing a malformed/older payload from crashing a public SEO
   page. The disposable published-club journey passes 5/5.
+
+The current source wave also prevents existing-product upserts after an uncertain
+pre-read; keeps private wishlist rows separate from public product resolution;
+and avoids a revoked caller-scoped product-variant embed for review eligibility.
+Live wishlist/review access, migration upgrade ordering against the production
+schema, and Astra's identified Home/SEO child-error follow-up remain open.
 
 ## Current implementation checkpoint
 
