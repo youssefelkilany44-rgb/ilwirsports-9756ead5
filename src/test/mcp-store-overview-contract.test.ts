@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { feedFilterReadFailed } from "@/lib/mcp/tools/admin-list-products";
 import {
   labelFeedCounts,
   overviewReadFailed,
@@ -28,7 +29,9 @@ describe("admin store overview contract", () => {
   });
 
   it("labels included feed rows as feed items or variants, not products", () => {
-    expect(labelFeedCounts({ items: [{ id: "p:v1" }, { id: "p:v2" }], skipped: [{ id: "p2" }] })).toEqual({
+    expect(
+      labelFeedCounts({ items: [{ id: "p:v1" }, { id: "p:v2" }], skipped: [{ id: "p2" }] }),
+    ).toEqual({
       included: 2,
       included_unit: "feed_items_variants",
       skipped: 1,
@@ -40,5 +43,10 @@ describe("admin store overview contract", () => {
     expect(overviewReadFailed([{ error: null }, { error: null }], false)).toBe(false);
     expect(overviewReadFailed([{ error: new Error("orders unavailable") }], false)).toBe(true);
     expect(overviewReadFailed([{ error: null }], true)).toBe(true);
+  });
+
+  it("fails closed when the filtered product feed cannot be read", () => {
+    expect(feedFilterReadFailed({ error: null })).toBe(false);
+    expect(feedFilterReadFailed({ error: new Error("catalogue unavailable") })).toBe(true);
   });
 });

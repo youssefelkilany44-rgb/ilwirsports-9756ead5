@@ -12,7 +12,11 @@ export default defineTool({
     if (!ctx.isAuthenticated()) return errorResult("Please sign in first.", "unauthenticated");
     const sb = supabaseForUser(ctx);
     const nowIso = new Date().toISOString();
-    const [{ data: orders }, { data: boosts }, { data: ledger }] = await Promise.all([
+    const [
+      { data: orders, error: ordersError },
+      { data: boosts, error: boostsError },
+      { data: ledger, error: ledgerError },
+    ] = await Promise.all([
       sb
         .from("orders")
         .select("id, status, total_cents, currency, created_at, tracking_number")
@@ -24,6 +28,9 @@ export default defineTool({
         .gt("expires_at", nowIso),
       sb.from("reward_points_ledger").select("delta").limit(1000),
     ]);
+    if (ordersError || boostsError || ledgerError) {
+      return errorResult("Could not load your store activity.", "store_read_failed");
+    }
     const balance = (ledger ?? []).reduce((s: number, r: any) => s + (r.delta ?? 0), 0);
     return jsonResult({
       orders: orders ?? [],

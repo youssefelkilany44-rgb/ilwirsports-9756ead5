@@ -3,6 +3,10 @@ import { z } from "zod";
 import { requireAdmin, guardError, supabaseServiceRole, jsonResult, errorResult } from "./_admin";
 import { requireStaff, guardStaffError, STORE_ROLES } from "./_staff";
 
+export function feedFilterReadFailed(feed: { error?: unknown | null }): boolean {
+  return Boolean(feed.error);
+}
+
 export default defineTool({
   name: "admin_list_products",
   title: "Admin: list products",
@@ -39,6 +43,8 @@ export default defineTool({
       if (input.skipped_from_feed) {
         const { loadFeedItems } = await import("@/lib/store-feed.server");
         const feed = await loadFeedItems();
+        if (feedFilterReadFailed(feed))
+          return errorResult("Could not load product feed", "feed_failed");
         const skippedIds = new Set((feed.skipped ?? []).map((s: any) => s.id ?? s.productId));
         rows = rows.filter((r) => skippedIds.has(r.id));
       }
