@@ -142,6 +142,11 @@ describe("the surface behind it", () => {
     expect(fn).not.toMatch(/if \(error\) return \{/);
   });
 
+  it("projects the payment timestamp used by revenue and fulfilment summaries", () => {
+    const fn = server.slice(server.indexOf("export const getStoreToday"), server.indexOf("export const getStoreToday") + 1600);
+    expect(fn).toContain('select("id, status, total_cents, currency, created_at, paid_at, updated_at")');
+  });
+
   it("leads the overview, before stock counts and before the tile menu", () => {
     expect(shell).toContain("<StoreTodayStrip />");
     expect(shell.indexOf("<StoreTodayStrip />")).toBeLessThan(shell.indexOf("<InventoryMatrix />"));
