@@ -78,8 +78,10 @@ export function HomeCompeteCard() {
           </span>
         </div>
 
-        {/* Keep all three competition gateways visible at phone widths. */}
-        <div className="mt-4 grid grid-cols-3 gap-2 border-t border-emerald-core/15 pb-1 pt-3">
+        {/* P2-320: contained scroll strip (no-scrollbar, overflow-x-auto).
+            Replaced rigid min-w-[120px] and single-line truncate with a
+            responsive 3-column grid with shrink-0 icons so labels wrap cleanly without ellipsis truncation. */}
+        <div className="no-scrollbar mt-4 grid grid-cols-3 gap-2 overflow-x-auto border-t border-emerald-core/15 pb-1 pt-3">
           {[
             // Gateway icons resolve through sportIcon() (FR-062). Tournaments
             // keeps a trophy literal — sport-icons.ts has no tournament key.
@@ -91,7 +93,7 @@ export function HomeCompeteCard() {
               key={key}
               className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-emerald-core/20 bg-emerald-core/5 px-1 py-2 text-center min-h-[58px]"
             >
-              <span className="text-[13px]" aria-hidden>
+              <span className="shrink-0 text-[13px]" aria-hidden>
                 {icon}
               </span>
               <span className="text-[10px] sm:text-[11px] font-semibold text-pearl/80 leading-tight text-center break-words">

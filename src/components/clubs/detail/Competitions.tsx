@@ -123,22 +123,10 @@ export function Competitions({
 
       {/* Group 1: Leagues the Club Runs */}
       <div>
-        <div className="flex items-center justify-between mb-2">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist flex items-center gap-1.5">
-            <Trophy className="h-3.5 w-3.5 text-gold/80" />
-            Leagues organized by club
-          </p>
-          {isAdmin && (
-            <Link
-              to="/leagues/new"
-              search={{ clubId, clubIdInvalid: false }}
-              data-testid="club-header-create-league-link"
-              className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:underline inline-flex items-center gap-1"
-            >
-              + Launch league
-            </Link>
-          )}
-        </div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist flex items-center gap-1.5 mb-2">
+          <Trophy className="h-3.5 w-3.5 text-gold/80" />
+          Leagues organized by club
+        </p>
 
         {leaguesState === "unavailable" ? (
           <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-4 text-center text-xs text-mist">
@@ -193,22 +181,10 @@ export function Competitions({
 
       {/* Group 2: Tournaments and Playoffs */}
       <div>
-        <div className="flex items-center justify-between mb-2">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist flex items-center gap-1.5">
-            <Swords className="h-3.5 w-3.5 text-gold/80" />
-            Tournaments & Playoffs
-          </p>
-          {isAdmin && (
-            <Link
-              to="/tournaments/new"
-              search={{ clubId, clubIdInvalid: false }}
-              data-testid="club-header-create-tournament-link"
-              className="text-[10px] font-bold uppercase tracking-[0.18em] text-gold hover:underline inline-flex items-center gap-1"
-            >
-              + Run tournament
-            </Link>
-          )}
-        </div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-mist flex items-center gap-1.5 mb-2">
+          <Swords className="h-3.5 w-3.5 text-gold/80" />
+          Tournaments & Playoffs
+        </p>
 
         {tournamentsState === "unavailable" ? (
           <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-4 text-center text-xs text-mist">

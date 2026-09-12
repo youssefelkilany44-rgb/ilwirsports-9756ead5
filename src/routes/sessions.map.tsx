@@ -724,7 +724,7 @@ function DarkLeafletMap({
         className="absolute inset-0 h-full w-full ilwir-dark-map"
       />
       <div
-        className="pointer-events-none absolute bottom-1 right-2 z-[400] text-[9px] text-pearl/40 select-none"
+        className="pointer-events-none absolute bottom-1 right-2 z-[400] text-[9px] text-pearl/60 select-none"
         aria-hidden="true"
       >
         © OpenStreetMap
