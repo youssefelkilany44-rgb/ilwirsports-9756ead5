@@ -70,6 +70,24 @@ describe("Club Competition Journey: 1-Tap Creation & Affordances", () => {
       expect(tournamentLink).toBeInTheDocument();
       expect(tournamentLink.getAttribute("href")).toBe("/tournaments/new");
 
+      // Inline empty state creation buttons
+      const inlineLeagueLink = screen.getByTestId("club-empty-create-league-inline");
+      expect(inlineLeagueLink).toBeInTheDocument();
+      expect(inlineLeagueLink.getAttribute("href")).toBe("/leagues/new");
+
+      const inlineTournamentLink = screen.getByTestId("club-empty-create-tournament-inline");
+      expect(inlineTournamentLink).toBeInTheDocument();
+      expect(inlineTournamentLink.getAttribute("href")).toBe("/tournaments/new");
+
+      // Header creation links
+      const headerLeagueLink = screen.getByTestId("club-header-create-league-link");
+      expect(headerLeagueLink).toBeInTheDocument();
+      expect(headerLeagueLink.getAttribute("href")).toBe("/leagues/new");
+
+      const headerTournamentLink = screen.getByTestId("club-header-create-tournament-link");
+      expect(headerTournamentLink).toBeInTheDocument();
+      expect(headerTournamentLink.getAttribute("href")).toBe("/tournaments/new");
+
       // Organiser controls section also carries creation CTA
       const organiserControls = screen.getByTestId("club-organiser-controls");
       expect(organiserControls).toBeInTheDocument();
@@ -99,6 +117,10 @@ describe("Club Competition Journey: 1-Tap Creation & Affordances", () => {
       expect(screen.queryByTestId("club-empty-competition-admin-cta")).toBeNull();
       expect(screen.queryByTestId("club-organiser-controls")).toBeNull();
       expect(screen.queryByTestId("club-create-competition-cta")).toBeNull();
+      expect(screen.queryByTestId("club-header-create-league-link")).toBeNull();
+      expect(screen.queryByTestId("club-header-create-tournament-link")).toBeNull();
+      expect(screen.queryByTestId("club-empty-create-league-inline")).toBeNull();
+      expect(screen.queryByTestId("club-empty-create-tournament-inline")).toBeNull();
     });
 
     it("Negative control: visitor sees participation links but CANNOT create competition from club page", () => {
@@ -118,6 +140,10 @@ describe("Club Competition Journey: 1-Tap Creation & Affordances", () => {
       expect(screen.getByTestId("club-league-join-affordance")).toBeInTheDocument();
       expect(screen.queryByTestId("club-empty-competition-admin-cta")).toBeNull();
       expect(screen.queryByTestId("club-organiser-controls")).toBeNull();
+      expect(screen.queryByTestId("club-header-create-league-link")).toBeNull();
+      expect(screen.queryByTestId("club-header-create-tournament-link")).toBeNull();
+      expect(screen.queryByTestId("club-empty-create-league-inline")).toBeNull();
+      expect(screen.queryByTestId("club-empty-create-tournament-inline")).toBeNull();
     });
   });
 });

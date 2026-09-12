@@ -128,6 +128,16 @@ export function Competitions({
             <Trophy className="h-3.5 w-3.5 text-gold/80" />
             Leagues organized by club
           </p>
+          {isAdmin && (
+            <Link
+              to="/leagues/new"
+              search={{ clubId, clubIdInvalid: false }}
+              data-testid="club-header-create-league-link"
+              className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-glow hover:underline inline-flex items-center gap-1"
+            >
+              + Launch league
+            </Link>
+          )}
         </div>
 
         {leaguesState === "unavailable" ? (
@@ -142,7 +152,17 @@ export function Competitions({
           </div>
         ) : leagues.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-card/30 p-4 text-center text-xs text-mist">
-            No club leagues yet.
+            <p>No club leagues yet.</p>
+            {isAdmin && (
+              <Link
+                to="/leagues/new"
+                search={{ clubId, clubIdInvalid: false }}
+                data-testid="club-empty-create-league-inline"
+                className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-glow/40 bg-emerald-glow/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-glow/20 transition-colors"
+              >
+                <Trophy className="h-3 w-3" /> Launch a league
+              </Link>
+            )}
           </div>
         ) : (
           <ul className="space-y-2">
@@ -178,6 +198,16 @@ export function Competitions({
             <Swords className="h-3.5 w-3.5 text-gold/80" />
             Tournaments & Playoffs
           </p>
+          {isAdmin && (
+            <Link
+              to="/tournaments/new"
+              search={{ clubId, clubIdInvalid: false }}
+              data-testid="club-header-create-tournament-link"
+              className="text-[10px] font-bold uppercase tracking-[0.18em] text-gold hover:underline inline-flex items-center gap-1"
+            >
+              + Run tournament
+            </Link>
+          )}
         </div>
 
         {tournamentsState === "unavailable" ? (
@@ -192,7 +222,17 @@ export function Competitions({
           </div>
         ) : tournaments.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-card/30 p-4 text-center text-xs text-mist">
-            No tournaments organized yet.
+            <p>No tournaments organized yet.</p>
+            {isAdmin && (
+              <Link
+                to="/tournaments/new"
+                search={{ clubId, clubIdInvalid: false }}
+                data-testid="club-empty-create-tournament-inline"
+                className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.2em] text-gold hover:bg-gold/20 transition-colors"
+              >
+                <Swords className="h-3 w-3" /> Run a tournament
+              </Link>
+            )}
           </div>
         ) : (
           <ul className="space-y-2">
