@@ -3,7 +3,7 @@
 Snapshot: 2026-09-12 19:10 UTC+8
 Canonical Main: `50e31e66b4fcb37bec3bd63d0422f27ac986f8de`
 Convergence Branch: `codex/wave0-convergence-0912`
-Current Tip: `2478b2941cca8a703db791b132ff43e2aff6eb20`
+Current Tip: `b1de3401d4a84f645bd0af081dc9ca7a631c9f1a`
 
 ---
 
