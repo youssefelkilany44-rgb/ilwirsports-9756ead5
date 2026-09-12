@@ -234,3 +234,16 @@ boundary and suppress the Playbook pill there. `74f085e7a` implements that
 condition and adds a source regression contract; the admin-shell/root-hydration
 gate passed 10/10 and the full unit gate remained green. This does not claim
 deployed proof until the feature is published.
+
+## D-020 MCP Store overview fail-closed contract
+
+The MCP `admin_store_overview` handler previously continued with partial query
+results and could present empty or zero KPIs when a Supabase read failed. It
+also ignored the feed loader's explicit error flag. Decision: treat any KPI or
+feed read error as a tool failure with code `overview_failed`; do not fabricate
+an apparently healthy admin overview.
+
+Source commit `16d62f592` adds the shared predicate and a 4/4 focused contract
+test. This is source/test evidence only. The deployed admin response, live
+RLS/grants, and production schema remain unverified; no SQL or publish action
+was taken.

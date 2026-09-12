@@ -9,7 +9,7 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 | Wave | Result | Evidence | Remaining boundary |
 | --- | --- | --- | --- |
-| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `e860515b9`; full unit 6,650 passed / 172 skipped / 0 failed / 0 unhandled; current Store projection gate 14/14 | owner must apply/revalidate migrations and re-prove the deployed profile/importer/Articles/Store flow; `main` is unchanged |
+| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `16d62f592`; full unit 6,650 passed / 172 skipped / 0 failed / 0 unhandled before the focused MCP patch; Store projection gate 14/14; MCP overview failure contract 4/4 | owner must apply/revalidate migrations and re-prove the deployed profile/importer/Articles/Store flow; `main` is unchanged |
 | W1 | Landed | 292 unchecked rows have a truthful disposition; no task checkbox was changed | runtime/provider/owner proof remains external where classified |
 | W2 | Landed | read-only audit recorded five Store/MCP divergence classes | live grants, schema cache, deployment, and browser roles remain unverified |
 | W3 | Partially landed | `a29ff4bb1` clarifies admin status/feed semantics; current boundary suite 71/71; public catalogue proof and admin schema RPC are source-verified | product validation, live grants/schema cache, and Store-manager runtime proof remain open |
@@ -41,7 +41,8 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 ## Current bounded implementation checkpoint
 
-Commit `e860515b9` is the current source checkpoint; it hardens the full-suite
+Commit `16d62f592` is the current source checkpoint; it hardens the MCP Store
+overview failure contract on top of the full-suite
 ESLint contract timeout after the Store projection fix. Commit `44d230aec`
 adds the missing
 `orders.paid_at` projection to `getStoreToday` and its 14-test contract. The

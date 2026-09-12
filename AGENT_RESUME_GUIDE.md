@@ -6,7 +6,8 @@ Resume from feature branch `codex/wave0-convergence-0912` in the isolated
 worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
 The candidate is ahead of main and must not be merged to main or published
 without the remaining runtime gates. The current source checkpoint is
-`e860515b9` and the full local unit evidence is 6,650 passed, 172 skipped,
+`16d62f592` and the full local unit evidence before the latest focused MCP
+patch is 6,650 passed, 172 skipped,
 zero failed, and zero unhandled across 758 files (739 passed, 19 skipped).
 The direct TypeScript compiler, focused 18-file regression gate (143 passed,
 1 skipped), public catalogue verifier, Prettier, and `git diff --check` pass.
@@ -72,6 +73,11 @@ now sends only `{id, status}`; the server loads the current article explicitly,
 runs the SEO gate against stored content, applies a narrow optimistic-
 concurrency status update, and audits the result. The focused transition gate
 passed 3 tests; the current full unit gate passed 6,650 tests.
+
+`16d62f592` makes the MCP `admin_store_overview` tool fail closed when any KPI
+query or its feed read reports an error, instead of returning partial zero or
+empty data. Its focused contract gate passes 4/4. This is source/test evidence
+only; the deployed admin response and live grants remain unverified.
 
 The current source hardening includes defensive defaults in
 `src/components/seo/RelatedContent.tsx`; its public-club regression passes 5/5.

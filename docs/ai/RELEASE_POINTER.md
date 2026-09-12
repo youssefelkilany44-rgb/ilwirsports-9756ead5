@@ -8,7 +8,7 @@ The current source baseline remains GitHub `main` at
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
 `git rev-parse HEAD`. The reviewed source baseline is
 `09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
-checkpoint is `e860515b9`. Read
+checkpoint is `16d62f592`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -16,14 +16,15 @@ The Store is not release-green. Current connector evidence reports five open
 source/runtime divergences: a stale or divergent `orders.paid_at` admin signal,
 public-view schema-cache/access failures, product validation failures, realtime
 channel errors, and a product-status/feed-count contract mismatch. The current
-source now selects `paid_at` for the Store briefing; the W3 status/feed semantics fix is present
+source now selects `paid_at` for the Store briefing and the MCP Store overview
+fails closed on incomplete reads; the W3 status/feed semantics fix is present
 in the candidate, but deployed behavior is not revalidated. The fresh focused
 Store/MCP/public-club gate passed 32 tests. The previous bounded boundary suite
 passed 71/71 tests, and the current Store hardening suite passes 102/102 tests.
 The disposable public-catalogue proof passes for anon,
 authenticated, and service_role, and the commerce migration harness passes 35
 cases. Direct TypeScript and Vite/Nitro build passed. The full unit project ran
-6,648 passing tests, 172 skipped, zero failed, and zero unhandled errors across
+6,650 passing tests, 172 skipped, zero failed, and zero unhandled errors across
 758 files (739 passed, 19 skipped); the Storybook browser project could not
 launch Chromium because of an ICU descriptor error. `npm run build` remains blocked before Vite by
 the Windows-incompatible `bash`/`true` prebuild wrapper. No production SQL or
@@ -36,9 +37,9 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `e860515b9` (full-suite ESLint contract hardening on top of the
-  profile hydration and admin-shell fixes; docs may advance the branch tip beyond this
-  source commit).
+- `FEATURE_SOURCE_SHA`: `16d62f592` (MCP Store overview fail-closed hardening on top of
+  the full-suite ESLint, profile hydration, and admin-shell fixes; docs may advance the
+  branch tip beyond this source commit).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
 - `REMOTE_FEATURE_SHA`: verify with `git ls-remote
   <repository-url> refs/heads/codex/wave0-convergence-0912`; it must equal

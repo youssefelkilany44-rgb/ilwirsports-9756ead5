@@ -7,8 +7,9 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `e860515b9` (full-suite ESLint contract hardening on top of the
-  profile hydration and admin-shell fixes; docs may advance the branch tip).
+- Feature source SHA: `16d62f592` (MCP Store overview fail-closed hardening on top of
+  the full-suite ESLint, profile hydration, and admin-shell fixes; docs may advance
+  the branch tip).
 - Feature branch tip and remote feature tip are intentionally not embedded in
   this file because this file is part of that branch. Verify both at release
   time and require `git rev-parse HEAD` to equal the direct `git ls-remote`
@@ -72,7 +73,7 @@ Snapshot: 2026-09-12
 
 ## Current implementation checkpoint
 
-Commit `e860515b9` retains the two source-side
+Commit `16d62f592` retains the two source-side
 boundaries from `189e889164729277e1e079b2e21b115e8f40bb2d` and adds Store
 runtime-error hardening plus the classified auth/test contract repairs.
 `admin_list_public_schema_metadata` is an admin-checked,
@@ -87,7 +88,9 @@ The product editor now waits for the base product and SEO draft writes before
 calling its completion callback. Bundle cart writes propagate lookup,
 update, and insert errors. Store admin staging, schedule, analytics, offers,
 and discount-code reads throw on query failure instead of rendering fabricated
-empty or zero data.
+empty or zero data. The MCP `admin_store_overview` tool also returns an explicit
+`overview_failed` error when any KPI or feed read fails; its focused contract
+passes 4/4.
 
 Both migrations are owner gates and are `NOT_APPLIED` in production. The local
 PGlite replay is evidence that the SQL is internally executable against the
