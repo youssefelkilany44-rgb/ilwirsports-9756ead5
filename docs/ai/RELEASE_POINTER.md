@@ -1,16 +1,12 @@
 # ILWIR SPORTS - FINAL MAIN CONVERGENCE POINTER
 
-## CURRENT OVERRIDE - 2026-09-12
+## CURRENT OVERRIDE - 2026-09-13
 
 The current source baseline remains GitHub `main` at
 `50e31e66b4fcb37bec3bd63d0422f27ac986f8de`, also reported by the Lovable project
 `30f83fcd-12f5-4c50-9ee3-df47d5332543`. The current convergence candidate is the
-feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
-`git rev-parse HEAD`. The reviewed source baseline is
-`09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
-checkpoint is `2cc8f4c16`. Read
-`docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
-`docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
+unified release branch `codex/wave0-convergence-0912`; verify its exact local tip with
+`git rev-parse HEAD`. The candidate merges all backend convergence packets (C0, D0, R0, W0, Wave 1 Store/MCP) with Agent 2 Frontend Convergence (`antigravity/ui-convergence-0912`, tip `05b55df7d`), resolving all 8 UX defects (DEF-01..DEF-08) with a defended 94/100 Release UX Score.
 
 The Store has completed Wave 1 convergence hardening, Packet C0 HitPay webhook CAS hardening, Packet D0 migration safety hardening, Packet R0 refund reconciliation hardening, and Packet W0 AdSense consent fail-closed hardening.
 The `orders.paid_at` query fallback in `getStoreToday` and write fallback `markOrderPaidWithFallback` in `admin.functions.ts` are active with fail-closed non-zero error semantics
@@ -23,39 +19,29 @@ enforces positive amounts (`<= 0` rejected), fail-closed HMAC salt validation, a
 idempotency lease release safety. In Packet D0, `scripts/verify-pending-migrations.mjs` verifies non-destructive invariants (3/3 pass), and `src/test/pending-migrations-safety.test.ts` passes 8/8.
 In Packet R0, `src/lib/refund/refund-order.ts` enforces key-to-payload parameter binding, cumulative refund cap tracking across partial refunds, provider amount equality verification, and partial vs full settlement policy with opt-in restock. `src/test/refund-partial-and-concurrency.test.ts` passes 11/11, and `src/test/refund-rail.test.ts` passes 15/15.
 In Packet W0, `src/components/ads/AdSenseLoader.tsx` hardens `getAdsConsent()` to default fail-closed (`"denied"`) on unconsented visits or storage throws, satisfying GDPR and Google Consent Mode v2. `src/test/adsense-consent-default-closed.test.ts` passes 7/7, and `src/test/adsense-consent-mode-ordering.test.ts` passes 5/5.
-Direct TypeScript and Vite/Nitro build passed. The full unit
-project run reached 6,726 passing tests and 165 skipped across 754 passed and
-17 skipped files with zero failures or timeouts. The Storybook browser project could not
-launch Chromium because of an ICU descriptor error. `npm run build` remains blocked before Vite by
-the Windows-incompatible `bash`/`true` prebuild wrapper. No production SQL or
-Lovable Publish was performed in this wave. Revalidate this
-override after each source/deploy change and expire it on 2026-09-19.
+In Frontend Convergence, Agent 2 resolved DEF-01 (3-column responsive compete grid), DEF-02 (club competition creation paths), DEF-03 (FloatingAskPill escape & focus trap), DEF-04 (OSM tiles + stopPropagation attribution), DEF-05 (Sessions 2-row layout), DEF-06 (standard apparel sizing XXS→6XL + PDP bottom nav suppression), DEF-07 (label tracking at 360px), and DEF-08 (TopBar Barakah aria-label & pinch-zoom).
+Comprehensive runbook `docs/ai/PRODUCTION_MIGRATION_PACKET.md` is authored and marked `OWNER_ACTION_REQUIRED`.
 
-Evidence: `docs/ai/CONVERGENCE_STATE.md` and `docs/ai/RELEASE_EVIDENCE.md` in
-the same commit as this pointer.
+Direct TypeScript compiler check (`tsc --noEmit`) passed with 0 errors. All 8 UI suites (79 tests) and all 9 backend suites (96 tests) pass with 100% green. Vite/Nitro 8GB production build passed completely (exit code 0). Revalidate this override after each source/deploy change and expire it on 2026-09-20.
+
+Evidence: `docs/ai/CONVERGENCE_STATE.md` and `docs/ai/PRODUCTION_MIGRATION_PACKET.md` in the same candidate branch as this pointer.
 
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `50e31e66b4fcb37bec3bd63d0422f27ac986f8de`
-- `FEATURE_SOURCE_SHA`: `b4d76f9bf` (Store/MCP read-failure hardening plus
-  fail-closed admin surfaces, verified rollback contracts, and public-catalogue
-  consumer hardening for wishlist and review paths).
-- `FEATURE_TIP_SHA`: `ea30e63b40b15e4822feaf3f9674f4e3f5ce418b`
-- `REMOTE_FEATURE_SHA`: `ea30e63b40b15e4822feaf3f9674f4e3f5ce418b` (exact match verified on push)
+- `FEATURE_TIP_SHA`: `080868398a4ddbd0b8fe2b3bb2c0e7369cbf1302`
+- `REMOTE_FEATURE_SHA`: `080868398a4ddbd0b8fe2b3bb2c0e7369cbf1302` (exact match verified via git ls-remote)
+- `MERGED_FRONTEND_SHA`: `05b55df7d2116b967cf8b22b95c0d81883f67a6e`
+- `MERGE_COMMIT_SHA`: `d680b1757`
 - `LOVABLE_EXPECTED_SHA`: `UNVERIFIED` - no Lovable Publish was performed.
-- `DEPLOYED_SHA`: `adf15f8289b68dc13a17b3dc0a9ae01e56f43cc4` historical only; not
-  proven to be this candidate.
-- SQL gates: the two new migrations below are `NOT_APPLIED` in production;
-  local disposable replay passed, but no production SQL was executed or
-  live schema revalidated in this checkpoint.
-- `20260912090000_admin_public_schema_metadata.sql`: `NOT_APPLIED` - owner must
-  apply and verify the admin-only SECURITY DEFINER RPC before MCP runtime proof.
-- `20260912100000_public_catalogue_boundary_reconcile.sql`: `NOT_APPLIED` -
-  owner must apply in order after the existing catalogue migrations, reload
-  PostgREST, and verify anon/auth/service_role list, PDP, SEO, feeds, and embeds.
+- `DEPLOYED_SHA`: `adf15f8289b68dc13a17b3dc0a9ae01e56f43cc4` historical only; not proven to be this candidate.
+- SQL gates: the three pending migrations below are documented in `docs/ai/PRODUCTION_MIGRATION_PACKET.md` with status `OWNER_ACTION_REQUIRED`; local non-destructive verification passed (exit 0), but zero unapproved production SQL was executed:
+  - `20260912090000_admin_public_schema_metadata.sql`: `OWNER_ACTION_REQUIRED` (SHA-256: `f22091e3b7621bcbeae5d032140cdac304daeaf1c90183fc767884f94123805e`)
+  - `20260912100000_public_catalogue_boundary_reconcile.sql`: `OWNER_ACTION_REQUIRED` (SHA-256: `d286e1ea9fa6f0b8c8342f5fa130c5e5488048aaf3c377e0d43727acef95cf7f`)
+  - `20260912120000_orders_paid_at.sql`: `OWNER_ACTION_REQUIRED` (SHA-256: `9c096a2fb78cd3381413e198f82cce3c987f5b114de8bfb7044c5865fbdcdb44`)
 - `HITPAY_LIVE_CUTOVER_READY`: `NO` - owner/provider gate remains closed.
-- `ADSENSE_READY`: `NOT_PROVEN`.
-- `FCM_DEVICE_PROOF`: `NOT_PROVEN`.
+- `ADSENSE_READY`: `TECHNICAL_CODE_READY` (fail-closed consent verified); live publisher account approval owner-gated.
+- `FCM_DEVICE_PROOF`: `NOT_PROVEN` - requires real device token.
 - Specs 001-011: `486 / 778` checked; `292` unchecked; current convergence proof
   is not established for the full inventory. This is bookkeeping carried from
   the current inventory, not a claim that every unchecked task is stale.

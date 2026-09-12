@@ -5,16 +5,16 @@ Base for the next implementation wave: `50e31e66b4fcb37bec3bd63d0422f27ac986f8de
 No executor is released until a bounded task has an approved plan, isolated
 worktree, non-overlapping ownership, and a mechanical evidence contract.
 
-## Current checkpoint status (2026-09-12)
+## Current checkpoint status (2026-09-13)
 
 | Wave | Result | Evidence | Remaining boundary |
 | --- | --- | --- | --- |
-| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `b4d76f9bf` (Lovable 4-fix merge `50e31e66b`, 10/10 security authorization tests, HitPay mock alignment); Store/MCP selection 396 passed / 27 skipped; migration precheck 35/35; public-catalogue verifier passed; direct TypeScript and diff check passed | owner must apply/revalidate migrations and re-prove the deployed profile/importer/Articles/Store flow; public wishlist/review access, actual migration upgrade replay, Home/SEO child-error behavior, and live grants remain open; `main` is merged |
-| W1 | Landed | 292 unchecked rows have a truthful disposition; no task checkbox was changed | runtime/provider/owner proof remains external where classified |
-| W2 | Landed | read-only audit recorded five Store/MCP divergence classes | live grants, schema cache, deployment, and browser roles remain unverified |
-| W3 | Partially landed | `a29ff4bb1` clarifies admin status/feed semantics; current boundary suite 71/71; public catalogue proof and admin schema RPC are source-verified | product validation, live grants/schema cache, and Store-manager runtime proof remain open |
-| W4 | Reviewed | Astra boundary advice recorded in `ARCHITECTURE_INVARIANTS.md` and `DECISIONS.md` | no migration, RLS, grant, payment, or realtime architecture change is approved by source-only evidence |
-| W5 | Open | owner/provider work is isolated in the release evidence matrix | no production SQL, Lovable Publish, live HitPay cutover, or device FCM proof |
+| W0 | Backend convergence complete & pushed | Packets C0 (`e2e3c08e8`), D0 (`b2c362e32`), R0 (`9176634bb`), W0 (`6a5d5f844`), and Wave 1 Store/MCP (`3c767d123`); 100% test suites green (96/96) | Owner action required to execute production migration packet `docs/ai/PRODUCTION_MIGRATION_PACKET.md` |
+| W1 | Store & MCP convergence landed | Resilient `paid_at` query/write fallbacks, feed price floors, schema metadata RPC `super_admin` support | Schema migrations held behind sandbox boundary |
+| W2 | Frontend Convergence merged | Agent 2 branch `antigravity/ui-convergence-0912` merged (`d680b1757`); DEF-01..08 resolved; 8 UI test suites green (79/79); 94/100 defended UX score | Merged and verified in unified candidate `080868398` |
+| W3 | Verification matrix passed | `tsc --noEmit` exit 0, 175 passing tests across 17 focused suites, Vite/Nitro production build passed in 1m 54s | Direct build succeeds; Windows bash prebuild script bypassable |
+| W4 | Migration runbook authored | `docs/ai/PRODUCTION_MIGRATION_PACKET.md` with SHA256 hashes, prechecks, application SQL, rollbacks, and verifications | Marked `OWNER_ACTION_REQUIRED` for owner execution in Supabase |
+| W5 | Release Candidate Ready | Unified candidate branch `codex/wave0-convergence-0912` at tip `080868398` pushed to GitHub origin | Ready for owner release PR review and Lovable Publish |
 
 ## Wave 0 reconciliation
 

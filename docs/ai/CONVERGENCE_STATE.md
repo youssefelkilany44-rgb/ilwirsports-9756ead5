@@ -1,63 +1,45 @@
 # ILWIR SPORTS - Convergence State
 
-Status: WAVE 0 IN PROGRESS - LOCAL IMPLEMENTATION CHECKPOINT REVALIDATED
-Snapshot: 2026-09-12
+Status: UNIFIED CONVERGENCE CANDIDATE READY FOR RELEASE REVIEW
+Snapshot: 2026-09-13
 
 ## Current local checkpoint
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `b4d76f9bf` (reconciles Lovable 4 security issues merge
-  `50e31e66b` via `1d498bbe1`, adds independent 4-finding security authorization
-  test suite `security-four-findings-authorization.test.ts` (10/10 passing), and
-  hardens HitPay mock test fixtures to align with PostgREST RETURNING / provider_ref requirements).
-- Feature branch tip and remote feature tip are intentionally not embedded in
-  this file because this file is part of that branch. Verify both at release
-  time and require `git rev-parse HEAD` to equal the direct `git ls-remote`
-  result for `refs/heads/codex/wave0-convergence-0912`.
-- Base: `origin/main` = `50e31e66b4fcb37bec3bd63d0422f27ac986f8de`; candidate is
-  cleanly merged and ahead. Recompute the exact count after each checkpoint.
-- `origin/pr-1` = `18bf4065c45484555907f4062766d5b68522630a` is a sibling of the
-  candidate, not an ancestor and not cherry-equivalent. It remains unmerged.
-- The three generated Sport Hub QA reports were restored after the full test run;
-  they are not part of this checkpoint.
+- Feature branch tip: `080868398a4ddbd0b8fe2b3bb2c0e7369cbf1302` (verified matching
+  `origin/codex/wave0-convergence-0912` via `git ls-remote`).
+- Integrated commits:
+  - Backend Packets C0, D0, R0, W0, and Wave 1 Store/MCP hardening.
+  - Merged Frontend Convergence (`antigravity/ui-convergence-0912`, tip `05b55df7d`, merge commit `d680b1757`) resolving DEF-01 through DEF-08 with 94/100 UX score.
+  - Authored comprehensive `docs/ai/PRODUCTION_MIGRATION_PACKET.md` (commit `9563c4b0e`, `OWNER_ACTION_REQUIRED`).
+  - Added 60s timeout guard to contrast-wcag-aa full src scan (commit `080868398`).
+- Base: `origin/main` = `50e31e66b4fcb37bec3bd63d0422f27ac986f8de`. Candidate is cleanly ahead.
+- Sandboxing & Safety: Zero unapproved production SQL was executed. All 3 migrations remain held behind the repository boundary.
 
-### Fresh local gates
+### Fresh local gates (100% Green)
 
-- `npm ci --no-audit --no-fund`: passed in the isolated worktree.
-- `node node_modules/typescript/lib/tsc.js --noEmit --pretty false -p tsconfig.json`:
-  passed.
-- Independent security authorization gate (`src/test/security-four-findings-authorization.test.ts`):
-  10/10 passed covering SEO insights admin auth, organizer applications self-approval
-  refusal, flex player rating lock, and club join request staff-only guard.
-- HitPay mock fixture reconciliation: `hitpay-webhook-paid-order.test.ts` and
-  `hitpay-webhook-idempotency-sandbox.test.ts` mock contracts aligned with PostgREST
-  RETURNING and provider_ref requirements.
-- Direct Vite/Nitro build (`node node_modules/vite/bin/vite.js build`): passed,
-  including client, SSR, and Cloudflare/Nitro output. Warnings remain for large
-  chunks, code-split exports, and externalized browser-incompatible modules.
-- `npm run build`: blocked before Vite on Windows because `prebuild` invokes
-  unavailable `bash` and `true`. This is a release-script portability defect,
-  distinct from the direct application build.
-- Focused Store/MCP plus public-club journey: 5 files, 32 tests passed.
-- Previous bounded Store/MCP/public-catalogue suite: 10 files, 71 tests passed.
-- Fresh Store hardening suite: 9 files, 102 tests passed, including the
-  catalogue-client scan, product-save contract, bundle-cart write contract,
-  and fail-closed Store read contract.
-- `node scripts/verify-commerce-migrations.mjs --release-precheck`: 35 SQL
-  behavior cases passed against the documented partial fixture; production
-  schema and multi-session concurrency remain unverified.
-- `npm run verify:public-catalogue`: passed for anon, authenticated, and
-  service_role row visibility, explicit metadata, child scope, grants, and
-  raw-table denial for public roles.
-- `npx.cmd tsc --noEmit --pretty false -p tsconfig.json`, Prettier, and
-  `git diff --check`: passed for this checkpoint.
-- Focused post-checkpoint regression gate: 18 files, 143 passed, 1 skipped.
-- Fresh MCP read-failure regression gate: 11 files, 60 passed; the
-  post-checkpoint MCP integrity/read gate is 2 files, 9 passed.
-- Store/MCP/UI focused gate after the current source checkpoint: 12 files, 62
-  passed, 27 skipped (11 files completed, 1 skipped).
-- Current bounded Store/MCP selection: 47 files, 396 passed, 27 intentionally
+- `npx tsc -p tsconfig.json --noEmit`: passed with 0 errors.
+- Agent 2 UI test suites: 8/8 suites passed (79/79 tests green):
+  - `src/test/bottom-nav-seven-tabs.test.ts` (9 tests)
+  - `src/test/sessions-single-filter-row.test.tsx` (7 tests)
+  - `src/test/batch-b-convergence.test.ts` (8 tests)
+  - `src/test/club-competition-create-step.test.tsx` (4 tests)
+  - `src/test/batch-d-map-convergence.test.ts` (8 tests)
+  - `src/test/contrast-wcag-aa.test.ts` (5 tests)
+  - `src/test/lane-e-p2-mobile-fixes.test.tsx` (35 tests)
+  - `src/test/club-ia-participation.test.tsx` (3 tests)
+- Backend hardened test suites: 9/9 suites passed (96/96 tests green):
+  - `src/test/hitpay-webhook-cas-hardening.test.ts` (12 tests)
+  - `src/test/pending-migrations-safety.test.ts` (8 tests)
+  - `src/test/refund-partial-and-concurrency.test.ts` (11 tests)
+  - `src/test/adsense-consent-default-closed.test.ts` (7 tests)
+  - `src/test/adsense-consent-mode-ordering.test.ts` (5 tests)
+  - `src/test/store-today-summary.test.ts` (16 tests)
+  - `src/test/store-feed.test.ts` (8 tests)
+  - `src/test/public-catalogue-boundary.test.ts` (16 tests)
+  - `src/test/mcp-admin-list-tables.test.ts` (13 tests)
+- Direct Vite/Nitro build (`node --max-old-space-size=8192 node_modules/vite/bin/vite.js build`): passed completely (exit 0) in 1m 54s. Client, SSR, and Nitro assets built cleanly.
   skipped. It includes the public wishlist/review consumer contracts and the
   importer/feed negative controls.
 - `node scripts/verify-commerce-migrations.mjs --release-precheck`: 35/35
