@@ -7,7 +7,7 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `16d62f592` (MCP Store overview fail-closed hardening on top of
+- Feature source SHA: `13e07be4e` (MCP Store read-failure hardening on top of
   the full-suite ESLint, profile hydration, and admin-shell fixes; docs may advance
   the branch tip).
 - Feature branch tip and remote feature tip are intentionally not embedded in
@@ -73,7 +73,7 @@ Snapshot: 2026-09-12
 
 ## Current implementation checkpoint
 
-Commit `16d62f592` retains the two source-side
+Commit `13e07be4e` retains the two source-side
 boundaries from `189e889164729277e1e079b2e21b115e8f40bb2d` and adds Store
 runtime-error hardening plus the classified auth/test contract repairs.
 `admin_list_public_schema_metadata` is an admin-checked,
@@ -91,6 +91,9 @@ and discount-code reads throw on query failure instead of rendering fabricated
 empty or zero data. The MCP `admin_store_overview` tool also returns an explicit
 `overview_failed` error when any KPI or feed read fails; its focused contract
 passes 4/4.
+The filtered admin product feed and customer orders/boosts and rewards reads
+also return explicit errors on failed queries; the combined focused MCP gate is
+7/7.
 
 Both migrations are owner gates and are `NOT_APPLIED` in production. The local
 PGlite replay is evidence that the SQL is internally executable against the

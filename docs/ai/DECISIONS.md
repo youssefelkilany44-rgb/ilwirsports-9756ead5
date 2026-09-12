@@ -247,3 +247,14 @@ Source commit `16d62f592` adds the shared predicate and a 4/4 focused contract
 test. This is source/test evidence only. The deployed admin response, live
 RLS/grants, and production schema remain unverified; no SQL or publish action
 was taken.
+
+## D-021 MCP customer and filtered product read contracts
+
+The same partial-success defect existed in customer store activity reads and in
+the filtered admin product feed path. Decision: propagate orders, boosts,
+reward-ledger, and feed-load errors as explicit MCP failures rather than
+returning empty arrays, a zero balance, or an empty skipped-product result.
+
+Source commit `13e07be4e` covers these paths with a combined 7/7 focused gate.
+This remains source/test evidence only; no deployment, SQL, or provider action
+was taken.
