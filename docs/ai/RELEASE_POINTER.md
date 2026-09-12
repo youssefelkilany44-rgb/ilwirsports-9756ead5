@@ -12,16 +12,16 @@ checkpoint is `2cc8f4c16`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
-The Store has completed Wave 1 convergence hardening. The `orders.paid_at`
-query fallback in `getStoreToday` is active with fail-closed non-zero error semantics
+The Store has completed Wave 1 convergence hardening and Packet C0 HitPay webhook CAS hardening.
+The `orders.paid_at` query fallback in `getStoreToday` is active with fail-closed non-zero error semantics
 and forward-only migration `20260912120000_orders_paid_at.sql` authored; `feed_preview_diff`
 variant title matching is harmonized with `product-feed-diff`; `loadFeedItems` enforces
 a strict price floor preventing zero/null price feed leakage; and MCP `requireAdmin`
-now supports `super_admin` with complete test coverage. The focused Store/MCP gate
-passed 62 tests across 6 files (100% green). Direct TypeScript and Vite/Nitro build passed.
-The disposable public-catalogue proof passes for anon,
-authenticated, and service_role, and the commerce migration harness passes 35
-cases. Direct TypeScript and Vite/Nitro build passed. The full unit
+now supports `super_admin` with complete test coverage. In Packet C0, `api.public.webhooks.hitpay.ts`
+implements order-status CAS preventing late/failed events from downgrading fulfilled orders,
+enforces positive amounts (`<= 0` rejected), fail-closed HMAC salt validation, and transport-level
+idempotency lease release safety. Focused HitPay unit tests passed 12/12 (100% green).
+Direct TypeScript and Vite/Nitro build passed. The full unit
 project run reached 6,726 passing tests and 165 skipped across 754 passed and
 17 skipped files with zero failures or timeouts. The Storybook browser project could not
 launch Chromium because of an ICU descriptor error. `npm run build` remains blocked before Vite by

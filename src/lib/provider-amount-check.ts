@@ -64,6 +64,18 @@ export function verifyProviderAmount(
     };
   }
 
+  // Zero or negative takings are never payment authority, even against a
+  // zero-total order: fulfilling on 0.00 ships goods nobody paid for. A
+  // negative literal cannot reach here today (the money regex rejects the
+  // sign, so it reports absent above), but the fulfilment rule must not
+  // depend on a parser detail — refuse non-positive sums explicitly.
+  if (reportedCents <= 0) {
+    return {
+      state: "mismatch",
+      detail: `provider amount must be greater than zero (got "${payload.amount}")`,
+    };
+  }
+
   const expectedCents = order.total_cents;
   const expectedCurrency = (order.currency ?? "").trim().toUpperCase();
 

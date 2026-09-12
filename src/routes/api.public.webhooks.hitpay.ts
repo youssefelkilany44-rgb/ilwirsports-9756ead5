@@ -12,7 +12,12 @@ import { orderPaymentMode } from "@/lib/payment-mode";
 import { parseEntryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 
 // HitPay HMAC: SHA256 over key=value sorted alphabetically (excluding hmac field), key = salt
-function verifyHmac(payload: Record<string, string>, salt: string): boolean {
+export function verifyHmac(payload: Record<string, string>, salt: string | null | undefined): boolean {
+  // Fail closed: an empty, missing, or non-string salt must never verify.
+  // resolveWebhookSalts already drops empty values, so reaching here with one
+  // means misconfiguration — and createHmac with an empty key still computes
+  // a deterministic digest, which must be refused outright, never compared.
+  if (typeof salt !== "string" || salt.length === 0) return false;
   const sig = payload.hmac;
   if (!sig) return false;
   const keys = Object.keys(payload)
@@ -30,7 +35,9 @@ function verifyHmac(payload: Record<string, string>, salt: string): boolean {
 }
 
 // HitPay Header HMAC: SHA256 over raw request body, key = salt (for JSON event webhooks)
-function verifyHeaderHmac(rawBody: string, headerSig: string | null | undefined, salt: string): boolean {
+export function verifyHeaderHmac(rawBody: string, headerSig: string | null | undefined, salt: string | null | undefined): boolean {
+  // Fail closed on the salt before anything else: see verifyHmac.
+  if (typeof salt !== "string" || salt.length === 0) return false;
   if (!headerSig) return false;
   const cleanSig = headerSig.trim().toLowerCase();
   const expected = createHmac("sha256", salt).update(rawBody).digest("hex").toLowerCase();
@@ -49,6 +56,18 @@ function verifyHeaderHmac(rawBody: string, headerSig: string | null | undefined,
  * needs a human decision, not a retry.
  */
 const CLOSED_ORDER_STATUSES = new Set(["cancelled", "abandoned", "failed", "refunded"]);
+
+/**
+ * Orders that already hold the customer's money (or moved past it into
+ * fulfilment) must never be overwritten by a late or out-of-order delivery. A
+ * `failed` event arriving after fulfilment — or a retried `completed` after
+ * shipping — describes an older event, not the current truth. Both guards
+ * below compare-and-swap on a fresh status read: an already-settled order
+ * answers 200 without a single write.
+ */
+const FULFILLED_ORDER_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
+/** Fulfilled states plus refunded: nothing may move these back to pending/failed. */
+const DOWNGRADE_PROTECTED_STATUSES = new Set([...FULFILLED_ORDER_STATUSES, "refunded"]);
 
 /**
  * Which environment a verified delivery was signed in, read off the NAME of
@@ -760,6 +779,30 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             }, "Order already closed — payment recorded for reconciliation", dedupeKey, eventType);
           }
 
+          // Compare-and-swap: the order already holds this money (or moved
+          // past it into fulfilment). A redelivered success must not rewrite
+          // `shipped` back to `paid`, and a concurrent fulfilment must win.
+          // Same redelivery shape as every other park: durable row, 200.
+          const currentStatus = String((orderForCheck as any).status ?? "");
+          if (FULFILLED_ORDER_STATUSES.has(currentStatus)) {
+            await logAudit({
+              payment_id: providerRef,
+              action: "webhook_already_fulfilled_ignored",
+              previous_status: currentStatus,
+              new_status: currentStatus,
+              reason: `order ${orderId}: '${eventType}' arrived after the order was already '${currentStatus}'. Order left untouched.`,
+            });
+            return acknowledgeReconciliation({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 200,
+              payload,
+              error: `already_fulfilled_ignored: status '${currentStatus}'`,
+            }, "Order already fulfilled — delivery ignored", dedupeKey, eventType);
+          }
+
           // Provider-reference/mode binding. A signature valid under either of
           // the merchant's own salts is authentic, but a live-signed delivery
           // against a sandbox-stamped order (or the reverse) must never
@@ -879,6 +922,40 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // sent to HitPay without one, so there is nothing here to mark succeeded.
         // Record it rather than letting an UPDATE that matched zero rows pass for
         // success. Measured 2026-09-05: the 2026-09-02/03 orders had no row at all.
+        //
+        // Order-level compare-and-swap for failure deliveries. The monotonic
+        // guard above only stops a `succeeded` payment row moving backwards; a
+        // settled order with a lagging payment row needs the order-level read
+        // to stop the downgrade. A failure topic for an already-settled order
+        // is stale by definition — the money moved and the order moved with
+        // it — so it is parked before ANY write, ledger included, and answers
+        // 200 without touching a row.
+        if (newPaymentStatus === "failed") {
+          const { data: failedGuard } = await supabaseAdmin
+            .from("orders")
+            .select("status")
+            .eq("id", orderId)
+            .maybeSingle();
+          const guardStatus = String((failedGuard as any)?.status ?? "");
+          if (DOWNGRADE_PROTECTED_STATUSES.has(guardStatus)) {
+            await logAudit({
+              payment_id: priorPayment.id,
+              action: "webhook_stale_failure_ignored",
+              previous_status: guardStatus,
+              new_status: guardStatus,
+              reason: `order ${orderId}: '${eventType}' arrived after the order was already '${guardStatus}'. Order left untouched.`,
+            });
+            return acknowledgeReconciliation({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 200,
+              payload,
+              error: `stale_failure_ignored: '${eventType}' after '${guardStatus}'`,
+            }, "Order already settled — failure event ignored", dedupeKey, eventType);
+          }
+        }
         const { data: updatedPayment, error: paymentUpdateError } = await supabaseAdmin
           .from("payments")
           .update({ status: newPaymentStatus })
@@ -1175,6 +1252,9 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             }
           }
         } else if (newPaymentStatus === "failed") {
+          // The stale-failure CAS above already parked settled orders before
+          // any write, so reaching here means the order is still open and this
+          // failure may land.
           const { data: failedOrder } = await supabaseAdmin
             .from("orders")
             .update({ status: "failed" as any })

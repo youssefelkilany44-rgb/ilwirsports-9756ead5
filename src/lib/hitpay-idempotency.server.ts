@@ -32,11 +32,30 @@ export async function recordHitpayWebhookEvent(
   admin: HitpayAdminLike,
   args: { paymentRequestId: string; eventType: string; payload: unknown },
 ): Promise<{ duplicate: boolean }> {
-  const { error } = await admin.from("hitpay_webhook_events").insert({
-    payment_request_id: args.paymentRequestId,
-    event_type: args.eventType,
-    raw_payload: args.payload as any,
-  });
+  // Fail closed on caller error too: an empty key would claim one shared row
+  // for every keyless delivery and turn the dedupe gate into a global latch
+  // that answers "duplicate" to unrelated events.
+  if (!args.paymentRequestId || !args.eventType) {
+    throw new Error(
+      "HITPAY_DEDUPE_UNAVAILABLE: refusing to claim a webhook event without a dedupe key",
+    );
+  }
+  let result: { error: { code?: string; message?: string } | null };
+  try {
+    result = await admin.from("hitpay_webhook_events").insert({
+      payment_request_id: args.paymentRequestId,
+      event_type: args.eventType,
+      raw_payload: args.payload as any,
+    });
+  } catch (e) {
+    // The transport threw instead of returning `{ error }`: a dropped
+    // connection, a timeout, a rejecting client. That is the same unavailable
+    // gate, not a new case — same named error and same fail-closed handling
+    // upstream, never a raw exception the caller did not plan for.
+    const message = e instanceof Error ? e.message : String(e);
+    throw new Error(`HITPAY_DEDUPE_UNAVAILABLE: ${message || "webhook event could not be recorded"}`);
+  }
+  const { error } = result;
   if (!error) return { duplicate: false };
   if (error.code === "23505") return { duplicate: true };
   throw new Error(`HITPAY_DEDUPE_UNAVAILABLE: ${error.message ?? "webhook event could not be recorded"}`);
@@ -74,7 +93,10 @@ export async function releaseHitpayWebhookEvent(
     }
     return { released: true };
   } catch (e) {
-    const message = (e as Error).message;
+    // A release must never throw: fulfilment already succeeded or the caller
+    // already decided to retry, and an exception here would mask that outcome.
+    // Non-Error throws (a string, a timeout object) still get a message.
+    const message = e instanceof Error ? e.message : String(e);
     console.warn("[hitpay] idempotency release failed:", message);
     return { released: false, error: message };
   }
