@@ -181,6 +181,16 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
     if (variants.length > 0) {
       let any = false;
       for (const v of variants) {
+        const rawPrice = v.price_cents ?? p.price_cents;
+        if (rawPrice == null || Number(rawPrice) <= 0) {
+          skipped.push({
+            id: `${p.id}:${v.id}`,
+            slug: p.slug,
+            title: p.title,
+            reason: "zero or missing price",
+          });
+          continue;
+        }
         const stock = Number(v.stock ?? 0);
         any = true;
         items.push({
@@ -193,7 +203,7 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
           additionalImages: images.slice(1, 11),
           availability: p.preorder === true ? "preorder" : stock > 0 ? "in_stock" : "out_of_stock",
           availabilityDate: preorderAvailabilityDate,
-          price: money(v.price_cents ?? p.price_cents, p.currency),
+          price: money(rawPrice, p.currency),
           condition: "new",
           brand: BRAND,
           productType,

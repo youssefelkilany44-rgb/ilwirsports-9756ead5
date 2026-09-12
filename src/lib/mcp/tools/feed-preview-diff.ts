@@ -39,7 +39,11 @@ export default defineTool({
         : null;
       const warnings: string[] = [];
       if (storefront) {
-        if (storefront.title !== it.title) warnings.push("Title differs from storefront");
+        const hasVariants = (p.product_variants ?? []).length > 0;
+        const titleMatches = hasVariants
+          ? it.title === storefront.title || it.title.startsWith(`${storefront.title} · `)
+          : storefront.title === it.title;
+        if (!titleMatches) warnings.push("Title differs from storefront");
         if (storefront.price !== it.price) warnings.push("Price differs from storefront");
         const feedInStock = it.availability === "in_stock";
         const storeInStock = (storefront.stock ?? 0) > 0;

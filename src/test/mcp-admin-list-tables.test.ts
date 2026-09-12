@@ -97,6 +97,74 @@ describe("admin_list_tables adapter contract", () => {
     expect(rpcMock).not.toHaveBeenCalled();
   });
 
+  it("grants access to super_admin when the admin role check is false", async () => {
+    rpcMock.mockImplementation(async (name: string, args?: { _role?: string }) => {
+      if (name === "has_role") {
+        if (args?._role === "admin") return { data: false, error: null };
+        if (args?._role === "super_admin") return { data: true, error: null };
+      }
+      return {
+        data: [
+          {
+            table_name: "alpha",
+            column_name: null,
+            data_type: null,
+            is_nullable: null,
+            ordinal_position: null,
+          },
+        ],
+        error: null,
+      };
+    });
+
+    const result = asToolResult(
+      await adminListTablesTool.handler(
+        { include_columns: false, table: undefined },
+        authenticatedContext,
+      ),
+    );
+
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ result: { tables: ["alpha"] } });
+    expect(rpcMock).toHaveBeenNthCalledWith(1, "has_role", {
+      _user_id: "admin-user",
+      _role: "admin",
+    });
+    expect(rpcMock).toHaveBeenNthCalledWith(2, "has_role", {
+      _user_id: "admin-user",
+      _role: "super_admin",
+    });
+    expect(rpcMock).toHaveBeenLastCalledWith("admin_list_public_schema_metadata", {
+      _table_names: [],
+      _include_columns: false,
+    });
+  });
+
+  it("returns forbidden for an authenticated caller with neither admin role", async () => {
+    rpcMock.mockImplementation(async (name: string) => {
+      if (name === "has_role") return { data: false, error: null };
+      return { data: [], error: null };
+    });
+
+    const result = asToolResult(
+      await adminListTablesTool.handler(
+        { include_columns: false, table: undefined },
+        authenticatedContext,
+      ),
+    );
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent?.error?.code).toBe("forbidden");
+    expect(rpcMock).toHaveBeenCalledWith("has_role", {
+      _user_id: "admin-user",
+      _role: "super_admin",
+    });
+    expect(rpcMock).not.toHaveBeenCalledWith(
+      "admin_list_public_schema_metadata",
+      expect.anything(),
+    );
+  });
+
   it("uses the user-scoped reviewed RPC and preserves the table-list shape", async () => {
     const rpc = configureRpc({
       data: [

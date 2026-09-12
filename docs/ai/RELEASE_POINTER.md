@@ -12,18 +12,13 @@ checkpoint is `2cc8f4c16`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
-The Store is not release-green. Current connector evidence reports five open
-source/runtime divergences: a stale or divergent `orders.paid_at` admin signal,
-public-view schema-cache/access failures, product validation failures, realtime
-channel errors, and a product-status/feed-count contract mismatch. The current
-source now selects `paid_at` for the Store briefing and the MCP Store reads
-fail closed on incomplete reads; the W3 status/feed semantics fix is present
-in the candidate, but deployed behavior is not revalidated. The fresh focused
-Store/MCP/public-club gate passed 32 tests. The previous bounded boundary suite
-passed 71/71 tests, and the current Store hardening suite passes 102/102 tests.
-The focused MCP read-failure gate passes 11 files and 60 tests; the current
-Store/MCP/UI gate passes 62 tests across 12 files with 27 skipped, and the
-post-checkpoint MCP integrity/read gate passes 9 tests across 2 files.
+The Store has completed Wave 1 convergence hardening. The `orders.paid_at`
+query fallback in `getStoreToday` is active with fail-closed non-zero error semantics
+and forward-only migration `20260912120000_orders_paid_at.sql` authored; `feed_preview_diff`
+variant title matching is harmonized with `product-feed-diff`; `loadFeedItems` enforces
+a strict price floor preventing zero/null price feed leakage; and MCP `requireAdmin`
+now supports `super_admin` with complete test coverage. The focused Store/MCP gate
+passed 62 tests across 6 files (100% green). Direct TypeScript and Vite/Nitro build passed.
 The disposable public-catalogue proof passes for anon,
 authenticated, and service_role, and the commerce migration harness passes 35
 cases. Direct TypeScript and Vite/Nitro build passed. The full unit

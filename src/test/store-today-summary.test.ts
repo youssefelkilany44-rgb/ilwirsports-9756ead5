@@ -166,4 +166,21 @@ describe("the surface behind it", () => {
     expect(strip).toContain("urgent={today.refundRequests > 0}");
     expect(strip).toContain("urgent={today.failedPayments > 0}");
   });
+
+  it("falls back when paid_at is missing but fails loudly otherwise", () => {
+    const fn = server.slice(server.indexOf("export const getStoreToday"), server.indexOf("export const getStoreToday") + 1600);
+    expect(fn).toContain("PGRST204");
+    expect(fn).toContain("42703");
+    expect(fn).toContain('select("id, status, total_cents, currency, created_at, updated_at")');
+  });
+});
+
+describe("paid_at forward migration", () => {
+  it("exists and adds paid_at to public.orders", () => {
+    const sql = readFileSync(
+      "supabase/migrations/20260912120000_orders_paid_at.sql",
+      "utf8",
+    );
+    expect(sql).toContain("ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS paid_at");
+  });
 });

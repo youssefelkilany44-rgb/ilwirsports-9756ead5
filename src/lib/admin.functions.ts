@@ -468,7 +468,7 @@ export const approveManualPayment = createServerFn({ method: "POST" })
     if (!payment) throw new Error("Payment not found");
 
     await supabaseAdmin.from("payments").update({ status: "succeeded" }).eq("id", payment.id);
-    await supabaseAdmin.from("orders").update({ status: "paid" }).eq("id", payment.order_id!);
+    await supabaseAdmin.from("orders").update({ status: "paid", paid_at: new Date().toISOString() } as any).eq("id", payment.order_id!);
 
     // Money-funnel parity with the HitPay webhook: a manually-approved DuitNow
     // payment is real revenue and MUST land in store_events, or the store
@@ -2915,7 +2915,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
     // auto-sync order status when payment succeeds/refunds
     if (payment?.order_id) {
       if (data.status === "succeeded") {
-        await supabaseAdmin.from("orders").update({ status: "paid" }).eq("id", payment.order_id);
+        await supabaseAdmin.from("orders").update({ status: "paid", paid_at: new Date().toISOString() } as any).eq("id", payment.order_id);
         // Money-funnel parity with the HitPay webhook (deduped by order_id) so
         // an admin marking a payment succeeded still counts as revenue.
         try {

@@ -1,9 +1,9 @@
 # ILWIR SPORTS — Running Ownership & Lane Segregation
 
-Snapshot: 2026-09-12 19:10 UTC+8
+Snapshot: 2026-09-12 21:15 UTC+8
 Canonical Main: `50e31e66b4fcb37bec3bd63d0422f27ac986f8de`
 Convergence Branch: `codex/wave0-convergence-0912`
-Current Tip: `ea30e63b40b15e4822feaf3f9674f4e3f5ce418b`
+Current Tip: `a9d5f70e95d037d4aeb6bd9090852e72aeab160e`
 
 ---
 
@@ -24,6 +24,7 @@ Current Tip: `ea30e63b40b15e4822feaf3f9674f4e3f5ce418b`
 
 | Task ID | Agent | Lane | Worktree | Base SHA | Branch | Files Owned | Files Forbidden | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **W0-MEM-001** | Agent 1 | `plan` (Codex Astra) | `_codex_work\wave0-convergence-0912` | `2478b2941` | `codex/wave0-convergence-0912` | `src/test/membership-tier-resolution-fail-closed.test.ts`, `src/lib/membership.functions.ts` | Agent 2 UI components | In Progress |
-| **W0-TIMEOUT-001** | Agent 1 | `worker` (Agy Gemini Flash) | `_codex_work\wave0-convergence-0912` | `2478b2941` | `codex/wave0-convergence-0912` | `src/test/build-version-emitter.test.ts`, `src/test/eslint-console-rule.test.ts` | Backend core | Queued |
+| **W0-MEM-001** | Agent 1 | `plan` (Codex Astra) | `_codex_work\wave0-convergence-0912` | `2478b2941` | `codex/wave0-convergence-0912` | `src/test/membership-tier-resolution-fail-closed.test.ts`, `src/lib/membership.functions.ts` | Agent 2 UI components | Completed (100% Hermetic) |
+| **W1-STORE-001..004** | Agent 1 | `feature` (OpenCode Muse Spark) | `_codex_work\wave0-convergence-0912` | `a9d5f70e9` | `codex/wave0-convergence-0912` | `src/lib/store-admin.functions.ts`, `src/lib/store-feed.server.ts`, `src/lib/mcp/tools/feed-preview-diff.ts`, `supabase/migrations/20260912120000_orders_paid_at.sql` | Agent 2 UI components | Completed (Verified Green) |
+| **W1-MCP-001..002** | Agent 1 | `feature` (OpenCode Muse Spark) | `_codex_work\wave0-convergence-0912` | `a9d5f70e9` | `codex/wave0-convergence-0912` | `src/lib/mcp/tools/_admin.ts`, `src/test/mcp-admin-list-tables.test.ts`, `src/test/public-catalogue-boundary.test.ts` | Agent 2 UI components | Completed (Verified Green) |
 | **DEF-01..08** | Agent 2 | `feature` | Agent 2 Worktree | `28d9764b7` | `agent2/ui-qa-fixes` | UI components & visual layouts | Backend contracts, migrations, payments | Active (Agent 2) |

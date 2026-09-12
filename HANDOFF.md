@@ -1,3 +1,19 @@
+## 2026-09-12 — FEATURE PACKET 2, 3, 4: MCP-001, STORE-002, STORE-003
+
+- MCP-001: `requireAdmin` (`src/lib/mcp/tools/_admin.ts`) now falls back to a `has_role(..., "super_admin")` check when the `admin` check is false; `super_admin` RPC error maps to `role_check_failed`, neither role maps to `forbidden`. `src/test/mcp-admin-list-tables.test.ts`: added super_admin-grant + authenticated-non-admin-forbidden tests. Evidence: `npx vitest run src/test/mcp-admin-list-tables.test.ts` → 13/13 passed.
+- STORE-003: `loadFeedItems` (`src/lib/store-feed.server.ts`) enforces a price floor — variant with `v.price_cents ?? p.price_cents` null or <= 0 is pushed to `skipped` with reason "zero or missing price" instead of exporting "0.00 MYR". `src/test/store-feed.test.ts`: added (c2) test (zero skipped, null-with-null-product skipped, null-inheriting-valid-product exports at product price). Evidence: `npx vitest run src/test/store-feed.test.ts` → 8/8 passed.
+- STORE-002 / MCP-002: `src/test/public-catalogue-boundary.test.ts`: added ACL test asserting the reconcile migration grants execute on `store_public_product_metadata(jsonb, text)` to anon/authenticated/service_role and revokes all on `store_public_product_metadata_by_id(uuid)` from public/anon/authenticated. Evidence: `npx vitest run src/test/public-catalogue-boundary.test.ts` → 16/16 passed. Neighbor MCP guard suites (registry-count, staff-guard, capability-matrix, boundary-audit) → 20/20 passed. No commit (orchestrator commits). No UI files touched.
+- NOT DONE: full suite / typecheck / build; `mcp-registry-count.test.ts` header prose still describes requireAdmin as refusing pure super_admin (assertions unaffected, still green) — needs a prose refresh by the matrix owner.
+
+## 2026-09-12 — FEATURE PACKET 1: STORE-001 & STORE-004 (paid_at + feed-preview-diff)
+
+- `getStoreToday` (`src/lib/store-admin.functions.ts`) now falls back to a `paid_at`-less select when PostgREST reports a missing `paid_at` column (PGRST204 / 42703 / message contains `paid_at`); all other errors still throw `STORE_TODAY_UNAVAILABLE:*`. Primary query literal `select("id, status, total_cents, currency, created_at, paid_at, updated_at")` preserved for source-inspection tests.
+- New forward-only migration `supabase/migrations/20260912120000_orders_paid_at.sql` adds `public.orders.paid_at timestamptz` + partial index + comment.
+- `approveManualPayment` and `updatePaymentStatus` (`src/lib/admin.functions.ts`) now write `paid_at: new Date().toISOString()` alongside `status: "paid"`.
+- `feed_preview_diff` MCP tool (`src/lib/mcp/tools/feed-preview-diff.ts`) harmonized with `product-feed-diff.functions.ts`: variant products accept `${storefront.title} · ${variant.title}` prefix.
+- `src/test/store-today-summary.test.ts`: added paid_at fallback assertions + migration existence test. Evidence: `npx vitest run src/test/store-today-summary.test.ts` → 16/16 passed. No commit (orchestrator commits). No UI files touched.
+- NOT DONE: production migration apply, live DB verification, full suite / typecheck / build.
+
 ## 2026-09-11 — ATOMIC STORE TASK 02: source-aware product ingestion
 
 - Build first: clean production build passed at HEAD before any importer edit, and again after.

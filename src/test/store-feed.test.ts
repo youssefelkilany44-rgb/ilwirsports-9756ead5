@@ -196,6 +196,120 @@ describe("Merchant feed hardening", () => {
     expect(googleXml).toContain("<g:availability>out_of_stock</g:availability>");
   });
 
+  it("(c2) price floor: variant with zero or null price is skipped, never exported as 0.00", async () => {
+    const products = [
+      {
+        id: "prod-price-floor",
+        slug: "price-floor-tee",
+        title: "Price Floor Tee",
+        description: "Price floor check",
+        price_cents: 15000,
+        currency: "MYR",
+        status: "active",
+        is_active: true,
+        preorder: false,
+        publish_at: null,
+        archived_at: null,
+        draft_of: null,
+        updated_at: "2026-08-01T10:00:00Z",
+        video_poster_url: null,
+        metadata: {},
+        product_images: [{ url: "https://example.com/img1.jpg", position: 0 }],
+        product_variants: [
+          {
+            id: "var-zero",
+            sku: "SKU-ZERO",
+            gtin: null,
+            mpn: null,
+            size: "S",
+            color: "Gold",
+            stock: 5,
+            price_cents: 0,
+            product_packages: null,
+          },
+          {
+            id: "var-null-inherits",
+            sku: "SKU-INHERITS",
+            gtin: null,
+            mpn: null,
+            size: "M",
+            color: "Gold",
+            stock: 5,
+            price_cents: null,
+            product_packages: null,
+          },
+          {
+            id: "var-ok",
+            sku: "SKU-OK",
+            gtin: null,
+            mpn: null,
+            size: "L",
+            color: "Gold",
+            stock: 5,
+            price_cents: 15000,
+            product_packages: null,
+          },
+        ],
+      },
+      {
+        id: "prod-null-product-price",
+        slug: "null-product-price",
+        title: "Null Product Price",
+        description: "Variant null + product null",
+        price_cents: null,
+        currency: "MYR",
+        status: "active",
+        is_active: true,
+        preorder: false,
+        publish_at: null,
+        archived_at: null,
+        draft_of: null,
+        updated_at: "2026-08-01T10:00:00Z",
+        video_poster_url: null,
+        metadata: {},
+        product_images: [{ url: "https://example.com/img1.jpg", position: 0 }],
+        product_variants: [
+          {
+            id: "var-both-null",
+            sku: "SKU-BOTH-NULL",
+            gtin: null,
+            mpn: null,
+            size: "S",
+            color: "Black",
+            stock: 5,
+            price_cents: null,
+            product_packages: null,
+          },
+        ],
+      },
+    ];
+
+    mockSupabase.from.mockReturnValue(
+      createQueryMock({
+        data: products,
+        error: null,
+      }),
+    );
+
+    const { items, skipped, error } = await loadFeedItems();
+    expect(error).toBe(false);
+
+    // The zero-price variant is skipped; the null variant inherits the valid
+    // product price (150.00 MYR) and exports; nothing exports as "0.00 MYR".
+    expect(items.map((i) => i.id).sort()).toEqual(
+      ["prod-price-floor:var-null-inherits", "prod-price-floor:var-ok"].sort(),
+    );
+    expect(items.some((i) => i.price.startsWith("0.00"))).toBe(false);
+    expect(
+      items.find((i) => i.id === "prod-price-floor:var-null-inherits")?.price,
+    ).toBe("150.00 MYR");
+
+    const skippedById = Object.fromEntries(skipped.map((s) => [s.id, s]));
+    for (const id of ["prod-price-floor:var-zero", "prod-null-product-price:var-both-null"]) {
+      expect(skippedById[id]).toMatchObject({ reason: "zero or missing price" });
+    }
+  });
+
   it('(d) price format "129.00 MYR"; XML escaping of a title with & < > " \'', () => {
     const item: FeedItem = {
       id: "p1:v1",

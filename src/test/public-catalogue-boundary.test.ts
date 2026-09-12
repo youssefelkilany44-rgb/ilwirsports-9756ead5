@@ -250,4 +250,13 @@ describe("the final reconciliation keeps one explicit public boundary", () => {
     expect(statements).toContain("google_product_category");
     expect(statements).toContain("availability_date");
   });
+
+  it("exposes the metadata helper as a public RPC but keeps the by-id helper server-only", () => {
+    expect(reconciliationMigration).toContain(
+      "grant execute on function public.store_public_product_metadata(jsonb, text)\n  to anon, authenticated, service_role;",
+    );
+    expect(reconciliationMigration).toContain(
+      "revoke all on function public.store_public_product_metadata_by_id(uuid)\n  from public, anon, authenticated;",
+    );
+  });
 });

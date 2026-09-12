@@ -50,11 +50,24 @@ export async function requireAdmin(ctx: ToolContext): Promise<AdminGuard> {
     };
   }
   if (!data) {
-    return {
-      ok: false,
-      code: "forbidden",
-      error: "Admin access required — this tool is restricted to store admins.",
-    };
+    const { data: isSuper, error: superErr } = await sb.rpc("has_role", {
+      _user_id: userId,
+      _role: "super_admin",
+    });
+    if (superErr) {
+      return {
+        ok: false,
+        code: "role_check_failed",
+        error: `Could not verify admin role: ${superErr.message}`,
+      };
+    }
+    if (!isSuper) {
+      return {
+        ok: false,
+        code: "forbidden",
+        error: "Admin access required — this tool is restricted to store admins.",
+      };
+    }
   }
   return { ok: true, userId };
 }
