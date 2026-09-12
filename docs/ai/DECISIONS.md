@@ -289,3 +289,22 @@ browser/provider proof remain open. The Fable relay used
 Astra attempt used `gpt-6-astra-high` but ended with Warp's out-of-AI-credits
 error before returning advice. No Warp external run changed files; the bounded
 Luna edits were reviewed in the shared feature worktree before commit.
+
+## D-024 Store admin surfaces and MCP write integrity
+
+Source commit `bbc672d1ea1b6db920bc38f97be24316b8462b6d` closes the next
+bounded Store integrity slice. Admin Audit, Products, Settings, and Bundles
+must distinguish loading, failed, empty, and success states; a failed read must
+not be rendered as an empty log, an all-clear draft queue, or a writable
+unknown setting. MCP audit readers include both `product` and `products` entity
+names plus the current draft/import/media actions used by writers. Publish and
+draft audit failures now verify their rollback result; draft retention read and
+delete failures return `retention_failed`; overview refuses to sum a truncated
+order result.
+
+The focused Store/MCP/UI gate passed 62 tests with 27 skipped, and the
+post-checkpoint integrity/read gate passed 9/9. The full unit run reached 6,694
+passed and 172 skipped but timed out one existing build-version-emitter case
+under suite load; the same file passed 7/7 in isolation. This is source/test
+evidence only. No production SQL, Lovable Publish, deployed browser proof,
+TestSprite run, or live provider proof was performed.

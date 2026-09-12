@@ -9,7 +9,7 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 | Wave | Result | Evidence | Remaining boundary |
 | --- | --- | --- | --- |
-| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `9c2083806`; full unit 6,687 passed / 172 skipped / 0 failed / 0 unhandled; MCP read-failure gate 11 files / 60; Store projection gate 14/14; rollback-preview read gate 24/24 | owner must apply/revalidate migrations and re-prove the deployed profile/importer/Articles/Store flow; next bounded source lane is runtime/admin proof, not another read-failure patch; `main` is unchanged |
+| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `bbc672d1e`; Store/MCP/UI focused gate 62 passed / 27 skipped; MCP integrity/read gate 9/9; full unit 6,694 passed / 172 skipped with one existing suite-load timeout, isolated 7/7; Store projection gate 14/14; rollback-preview read gate 24/24 | owner must apply/revalidate migrations and re-prove the deployed profile/importer/Articles/Store flow; full-suite timeout needs a clean-load rerun or test harness fix before claiming a green full gate; `main` is unchanged |
 | W1 | Landed | 292 unchecked rows have a truthful disposition; no task checkbox was changed | runtime/provider/owner proof remains external where classified |
 | W2 | Landed | read-only audit recorded five Store/MCP divergence classes | live grants, schema cache, deployment, and browser roles remain unverified |
 | W3 | Partially landed | `a29ff4bb1` clarifies admin status/feed semantics; current boundary suite 71/71; public catalogue proof and admin schema RPC are source-verified | product validation, live grants/schema cache, and Store-manager runtime proof remain open |
@@ -41,7 +41,12 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 ## Current bounded implementation checkpoint
 
-Commit `9c2083806` is the current source checkpoint; it hardens the Store/MCP
+Commit `bbc672d1ea1b6db920bc38f97be24316b8462b6d` is the current source checkpoint;
+it hardens Store admin failure states, audit coverage, rollback verification,
+retention error reporting, and overview truncation handling on top of the
+previous MCP Store read-failure wave. The focused current slice is 62 passed / 27
+skipped across 12 files, with a 9/9 post-checkpoint integrity/read gate.
+Commit `9c2083806` remains the preceding source checkpoint; it hardens the Store/MCP
 read-failure boundary for import status and confirmed URL import, media
 attachment, product publish and diagnostics, feed status/diff, generated
 Canva/video briefs, and media plans. Failed reads now return explicit errors

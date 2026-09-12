@@ -7,10 +7,10 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `9c2083806` (Store/MCP read-failure hardening across import
-  status and URL import, media attachment, product publish, product diagnostics,
-  feed status, generated briefs, and media plans; docs may advance the branch
-  tip).
+- Feature source SHA: `bbc672d1ea1b6db920bc38f97be24316b8462b6d` (Store/MCP
+  read-failure hardening plus fail-closed admin Audit, Products, Settings, and
+  Bundles surfaces; verified publish/draft rollback; complete product-audit
+  event coverage; and the truncated-order overview guard).
 - Feature branch tip and remote feature tip are intentionally not embedded in
   this file because this file is part of that branch. Verify both at release
   time and require `git rev-parse HEAD` to equal the direct `git ls-remote`
@@ -47,10 +47,14 @@ Snapshot: 2026-09-12
 - `npx.cmd tsc --noEmit --pretty false -p tsconfig.json`, Prettier, and
   `git diff --check`: passed for this checkpoint.
 - Focused post-checkpoint regression gate: 18 files, 143 passed, 1 skipped.
-- Fresh MCP read-failure regression gate: 11 files, 60 passed.
-- Full unit project after the current Store/MCP checkpoint: 766 files, 6,687
-  passed, 172 skipped, 0 failed, and 0 unhandled errors (747 files passed, 19
-  skipped).
+- Fresh MCP read-failure regression gate: 11 files, 60 passed; the
+  post-checkpoint MCP integrity/read gate is 2 files, 9 passed.
+- Store/MCP/UI focused gate after the current source checkpoint: 12 files, 62
+  passed, 27 skipped (11 files completed, 1 skipped).
+- Full unit project after the current Store/MCP checkpoint: 748 files passed,
+  19 skipped; 6,694 tests passed and 172 skipped. One existing
+  `build-version-emitter.test.ts` case timed out under suite load; its isolated
+  rerun passed 7/7, so the full command exited non-green on test timeout.
 - Profile hydration regression gate: 3 files, 7 passed. It covers the
   `XpGuidanceCard` deferred `localStorage` read that addresses the deployed
   `/profile` React 418 observation; the branch is not deployed.
@@ -76,7 +80,7 @@ Snapshot: 2026-09-12
 
 ## Current implementation checkpoint
 
-Commit `9c2083806` retains the source-side
+Commit `bbc672d1ea1b6db920bc38f97be24316b8462b6d` retains the source-side
 boundaries from `189e889164729277e1e079b2e21b115e8f40bb2d` and adds Store
 runtime-error hardening plus the classified auth/test contract repairs. It also
 makes Store admin rollback-preview product, collection, and homepage-section
@@ -106,7 +110,9 @@ also return explicit errors on failed queries; the combined focused MCP gate is
 A read-only MCP audit identified the bounded absence/empty-success translations
 in product detail, product-page/media generators, publish, importer
 idempotency, media attachment, and channel-feed diagnostic paths. This
-checkpoint closes those listed paths with explicit read-failure tests; live
+checkpoint closes those listed paths with explicit read-failure tests and
+hardens the Store admin surfaces and write rollback contracts described above;
+live
 connector, RLS, deployment, and provider proof remain separate gates.
 
 Both migrations are owner gates and are `NOT_APPLIED` in production. The local

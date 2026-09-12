@@ -8,7 +8,7 @@ The current source baseline remains GitHub `main` at
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
 `git rev-parse HEAD`. The reviewed source baseline is
 `09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
-checkpoint is `9c2083806`. Read
+checkpoint is `bbc672d1ea1b6db920bc38f97be24316b8462b6d`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -21,12 +21,16 @@ fail closed on incomplete reads; the W3 status/feed semantics fix is present
 in the candidate, but deployed behavior is not revalidated. The fresh focused
 Store/MCP/public-club gate passed 32 tests. The previous bounded boundary suite
 passed 71/71 tests, and the current Store hardening suite passes 102/102 tests.
-The focused MCP read-failure gate passes 11 files and 60 tests.
+The focused MCP read-failure gate passes 11 files and 60 tests; the current
+Store/MCP/UI gate passes 62 tests across 12 files with 27 skipped, and the
+post-checkpoint MCP integrity/read gate passes 9 tests across 2 files.
 The disposable public-catalogue proof passes for anon,
 authenticated, and service_role, and the commerce migration harness passes 35
-cases. Direct TypeScript and Vite/Nitro build passed. The full unit project ran
-6,687 passing tests, 172 skipped, zero failed, and zero unhandled errors across
-766 files (747 passed, 19 skipped); the Storybook browser project could not
+cases. Direct TypeScript and Vite/Nitro build passed. The latest full unit
+project run reached 6,694 passing tests and 172 skipped across 748 passed and
+19 skipped files, but one existing build-version-emitter case timed out under
+suite load. Its isolated rerun passed 7/7; the full command therefore remains
+non-green. The Storybook browser project could not
 launch Chromium because of an ICU descriptor error. `npm run build` remains blocked before Vite by
 the Windows-incompatible `bash`/`true` prebuild wrapper. No production SQL or
 Lovable Publish was performed in this wave. Revalidate this
@@ -38,9 +42,9 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `9c2083806` (Store/MCP read-failure hardening across the
-  bounded importer, media, product, feed, and generated-output paths; docs may
-  advance the branch tip beyond this source commit).
+- `FEATURE_SOURCE_SHA`: `bbc672d1ea1b6db920bc38f97be24316b8462b6d` (Store/MCP
+  read-failure hardening plus fail-closed admin surfaces and verified rollback
+  contracts).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
 - `REMOTE_FEATURE_SHA`: verify with `git ls-remote
   <repository-url> refs/heads/codex/wave0-convergence-0912`; it must equal

@@ -6,13 +6,16 @@ Resume from feature branch `codex/wave0-convergence-0912` in the isolated
 worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
 The candidate is ahead of main and must not be merged to main or published
 without the remaining runtime gates. The current source checkpoint is
-`9c2083806`, which adds the Store/MCP read-failure wave: import status and URL
-import, media attachment, product publish, product diagnostics, feed status,
-generated brief, and media-plan readers now distinguish read failures from
-true absence and fail closed before writes or fabricated empty output. The new
-focused gate is 11 files and 60 tests. The latest full local unit evidence is
-6,687 passed, 172 skipped, zero failed, and zero unhandled across 766 files
-(747 passed, 19 skipped).
+`bbc672d1ea1b6db920bc38f97be24316b8462b6d`. It extends the Store/MCP
+read-failure wave with fail-closed admin Audit, Products, Settings, and Bundle
+surfaces; complete product-audit event coverage; verified publish/draft rollback;
+retention failure reporting; and a truncated-order guard for the admin overview.
+The focused Store/MCP/UI gate is 12 files, 62 passed, and 27 skipped; the
+post-checkpoint MCP integrity/read gate is 2 files and 9 passed.
+The latest full local unit run reached 748 passed and 19 skipped files, with
+6,694 passed and 172 skipped tests; one existing build-version-emitter test
+timed out under full-suite load but passed 7/7 in isolation. Treat that as a
+suite-load classification, not a green full-suite gate.
 The direct TypeScript compiler, focused regression gates, public catalogue
 verifier, Prettier, and `git diff --check` pass.
 The repository `npm run typecheck` wrapper remains blocked on this Windows host
@@ -33,7 +36,7 @@ deployed target is available.
 
 The previous implementation checkpoint `189e889164729277e1e079b2e21b115e8f40bb2d`
 added the admin schema metadata RPC and the public catalogue boundary
-reconciliation. The current local source checkpoint `b3fb4c84c5607343e170a31f79875f3cab9f9e3`
+reconciliation. The previous local source checkpoint `b3fb4c84c5607343e170a31f79875f3cab9f9e3`
 adds the next bounded Store hardening slice: product SEO draft saves no longer
 report success before the second write, bundle cart writes propagate
 lookup/update/insert failures, and Store admin staging, schedule, analytics,
