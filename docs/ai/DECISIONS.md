@@ -268,6 +268,24 @@ error; zero is valid only when the count query itself succeeds.
 
 Source commit `ff1912015` adds the three explicit error checks. The focused
 Store/MCP gate passes 4 files and 24 tests; the full unit gate passes 6,655
-tests with 172 skipped. This is source/test evidence only. A separate
-read-only MCP audit found additional unpatched product/import diagnostic
-fallbacks; those remain a next bounded lane.
+tests with 172 skipped. This is source/test evidence only. The separate
+read-only MCP audit was the input to the bounded follow-up recorded in D-023.
+
+## D-023 MCP Store read failures must fail closed
+
+Source commit `9c2083806` closes the next bounded MCP lane. Import status,
+confirmed URL import, media attachment, product publish, product detail and
+diagnostics, feed status/diff, generated Canva/video briefs, and media-plan
+reads now preserve the distinction between a failed read and a successful
+absence. A failed lookup returns `read_failed` or `feed_failed` and stops
+before persistence or generated output; valid absence keeps its existing
+`not_found`, `no_draft`, or feature-subject fallback semantics.
+
+The focused gate is 11 files and 60 tests. The full unit project passes 6,687
+tests with 172 skipped across 766 files. This is source/test evidence only:
+live RLS, deployed MCP responses, production SQL, marketplace extraction, and
+browser/provider proof remain open. The Fable relay used
+`claude-5-1-fable-medium` (run `01a09412-c01b-7839-b89f-9cda2d882768`); the
+Astra attempt used `gpt-6-astra-high` but ended with Warp's out-of-AI-credits
+error before returning advice. No Warp external run changed files; the bounded
+Luna edits were reviewed in the shared feature worktree before commit.

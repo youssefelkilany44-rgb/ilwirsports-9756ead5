@@ -9,7 +9,7 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 | Wave | Result | Evidence | Remaining boundary |
 | --- | --- | --- | --- |
-| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `ff1912015`; full unit 6,655 passed / 172 skipped / 0 failed / 0 unhandled; Store projection gate 14/14; combined MCP read-failure contract 7/7; rollback-preview read gate 24/24 | owner must apply/revalidate migrations and re-prove the deployed profile/importer/Articles/Store flow; next bounded source lane is the remaining MCP product/import read-failure audit; `main` is unchanged |
+| W0 | Implementation checkpoint pushed on `codex/wave0-convergence-0912` | source checkpoint `9c2083806`; full unit 6,687 passed / 172 skipped / 0 failed / 0 unhandled; MCP read-failure gate 11 files / 60; Store projection gate 14/14; rollback-preview read gate 24/24 | owner must apply/revalidate migrations and re-prove the deployed profile/importer/Articles/Store flow; next bounded source lane is runtime/admin proof, not another read-failure patch; `main` is unchanged |
 | W1 | Landed | 292 unchecked rows have a truthful disposition; no task checkbox was changed | runtime/provider/owner proof remains external where classified |
 | W2 | Landed | read-only audit recorded five Store/MCP divergence classes | live grants, schema cache, deployment, and browser roles remain unverified |
 | W3 | Partially landed | `a29ff4bb1` clarifies admin status/feed semantics; current boundary suite 71/71; public catalogue proof and admin schema RPC are source-verified | product validation, live grants/schema cache, and Store-manager runtime proof remain open |
@@ -41,7 +41,14 @@ worktree, non-overlapping ownership, and a mechanical evidence contract.
 
 ## Current bounded implementation checkpoint
 
-Commit `ff1912015` is the current source checkpoint; it hardens the Store
+Commit `9c2083806` is the current source checkpoint; it hardens the Store/MCP
+read-failure boundary for import status and confirmed URL import, media
+attachment, product publish and diagnostics, feed status/diff, generated
+Canva/video briefs, and media plans. Failed reads now return explicit errors
+before persistence or generated output; successful absence keeps its existing
+meaning. The focused gate is 11 files and 60 tests, and the full unit gate is
+6,687 passed / 172 skipped with zero failures or unhandled errors. It also
+makes the Store
 rollback-preview count reads so live product, collection, and homepage-section
 count errors fail closed. The MCP Store
 read-failure contracts on top of the full-suite

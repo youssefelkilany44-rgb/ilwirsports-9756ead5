@@ -7,9 +7,10 @@ Snapshot: 2026-09-12
 
 - Working branch: `codex/wave0-convergence-0912` (feature branch only; verify its
   exact tip with `git rev-parse HEAD`).
-- Feature source SHA: `ff1912015` (Store rollback-preview read-failure hardening
-  on top of the MCP Store read-failure, full-suite ESLint, profile hydration,
-  and admin-shell fixes; docs may advance the branch tip).
+- Feature source SHA: `9c2083806` (Store/MCP read-failure hardening across import
+  status and URL import, media attachment, product publish, product diagnostics,
+  feed status, generated briefs, and media plans; docs may advance the branch
+  tip).
 - Feature branch tip and remote feature tip are intentionally not embedded in
   this file because this file is part of that branch. Verify both at release
   time and require `git rev-parse HEAD` to equal the direct `git ls-remote`
@@ -46,8 +47,10 @@ Snapshot: 2026-09-12
 - `npx.cmd tsc --noEmit --pretty false -p tsconfig.json`, Prettier, and
   `git diff --check`: passed for this checkpoint.
 - Focused post-checkpoint regression gate: 18 files, 143 passed, 1 skipped.
-- Full unit project after the current Store checkpoint: 759 files, 6,655 passed,
-  172 skipped, 0 failed, and 0 unhandled errors (740 files passed, 19 skipped).
+- Fresh MCP read-failure regression gate: 11 files, 60 passed.
+- Full unit project after the current Store/MCP checkpoint: 766 files, 6,687
+  passed, 172 skipped, 0 failed, and 0 unhandled errors (747 files passed, 19
+  skipped).
 - Profile hydration regression gate: 3 files, 7 passed. It covers the
   `XpGuidanceCard` deferred `localStorage` read that addresses the deployed
   `/profile` React 418 observation; the branch is not deployed.
@@ -73,11 +76,14 @@ Snapshot: 2026-09-12
 
 ## Current implementation checkpoint
 
-Commit `ff1912015` retains the source-side
+Commit `9c2083806` retains the source-side
 boundaries from `189e889164729277e1e079b2e21b115e8f40bb2d` and adds Store
 runtime-error hardening plus the classified auth/test contract repairs. It also
 makes Store admin rollback-preview product, collection, and homepage-section
-count reads fail closed when Supabase returns an error.
+count reads fail closed when Supabase returns an error. The new MCP wave keeps
+successful absence semantics (`not_found`, `no_draft`, and the existing brief
+fallback) while returning explicit `read_failed` or `feed_failed` errors for
+failed reads, before writes or generated output.
 `admin_list_public_schema_metadata` is an admin-checked,
 SECURITY DEFINER, fixed-shape RPC for schema discovery. The public catalogue
 reconciliation migration rebuilds the four catalogue views as explicit
@@ -97,11 +103,11 @@ The filtered admin product feed and customer orders/boosts and rewards reads
 also return explicit errors on failed queries; the combined focused MCP gate is
 7/7.
 
-A read-only MCP audit after this checkpoint identified further unpatched
-absence/empty-success translations in product detail, product-page/media
-generators, publish, importer idempotency, media attachment, and channel-feed
-diagnostic paths. No fixes were applied from that audit; it is a bounded next
-lane, not evidence that those paths are safe.
+A read-only MCP audit identified the bounded absence/empty-success translations
+in product detail, product-page/media generators, publish, importer
+idempotency, media attachment, and channel-feed diagnostic paths. This
+checkpoint closes those listed paths with explicit read-failure tests; live
+connector, RLS, deployment, and provider proof remain separate gates.
 
 Both migrations are owner gates and are `NOT_APPLIED` in production. The local
 PGlite replay is evidence that the SQL is internally executable against the

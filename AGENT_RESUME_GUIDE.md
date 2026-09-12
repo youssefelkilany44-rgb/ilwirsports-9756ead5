@@ -6,11 +6,15 @@ Resume from feature branch `codex/wave0-convergence-0912` in the isolated
 worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
 The candidate is ahead of main and must not be merged to main or published
 without the remaining runtime gates. The current source checkpoint is
-`ff1912015` and the latest full local unit evidence is 6,655 passed, 172
-skipped, zero failed, and zero unhandled across 759 files (740 passed, 19
-skipped).
-The direct TypeScript compiler, focused 18-file regression gate (143 passed,
-1 skipped), public catalogue verifier, Prettier, and `git diff --check` pass.
+`9c2083806`, which adds the Store/MCP read-failure wave: import status and URL
+import, media attachment, product publish, product diagnostics, feed status,
+generated brief, and media-plan readers now distinguish read failures from
+true absence and fail closed before writes or fabricated empty output. The new
+focused gate is 11 files and 60 tests. The latest full local unit evidence is
+6,687 passed, 172 skipped, zero failed, and zero unhandled across 766 files
+(747 passed, 19 skipped).
+The direct TypeScript compiler, focused regression gates, public catalogue
+verifier, Prettier, and `git diff --check` pass.
 The repository `npm run typecheck` wrapper remains blocked on this Windows host
 because it invokes unavailable `bash` and `true`; run `npx.cmd tsc --noEmit`
 directly for the compiler gate. Browser Storybook remains blocked by Chromium
@@ -18,6 +22,14 @@ ICU startup. `WARP_EXTERNAL_REVIEW_BLOCKED` and the later redacted advisory
 runs are recorded in `docs/ai/DECISIONS.md`; do not treat Warp advice as source
 inspection. PR #1 at `18bf4065c45484555907f4062766d5b68522630a` is integrated
 on this feature branch, not merged to `main`.
+
+The Fable relay was run with `claude-5-1-fable-medium`; Astra was attempted
+with `gpt-6-astra-high` but Warp reported exhausted AI credits before returning
+an advisory. Neither external run changed files or authorizes a release. No
+production SQL, Lovable Publish, live HitPay cutover, deployed TestSprite run,
+or browser deployment proof was performed in this wave. TestSprite `0.6.0` is
+present, but local auth is blocked by `EPERM` reading its credentials and no
+deployed target is available.
 
 The previous implementation checkpoint `189e889164729277e1e079b2e21b115e8f40bb2d`
 added the admin schema metadata RPC and the public catalogue boundary
@@ -84,14 +96,13 @@ customer orders/boosts and rewards MCP reads. Query failures now return an
 explicit `store_read_failed` or `feed_failed` result instead of empty rows or a
 zero balance. The combined focused MCP gate passes 7/7.
 
-`ff1912015` closes the remaining Store admin rollback-preview count fallback:
+`ff1912015` closed the remaining Store admin rollback-preview count fallback:
 the live product, collection, and homepage-section count reads now propagate
 Supabase errors instead of displaying fabricated zero counts. The focused
 Store/MCP read gate passes 4 files and 24 tests, and the full unit gate passes
-6,655 tests. A read-only Peirce audit found additional MCP product/import
-diagnostic paths that still translate database failures into absence or empty
-success; those are recorded as the next bounded audit and were not changed in
-this checkpoint.
+6,655 tests. The subsequent `9c2083806` checkpoint closes the additional MCP
+product/import diagnostic paths identified by the read-only audit; see the
+current checkpoint above for the 11-file, 60-test proof.
 
 The current source hardening includes defensive defaults in
 `src/components/seo/RelatedContent.tsx`; its public-club regression passes 5/5.
