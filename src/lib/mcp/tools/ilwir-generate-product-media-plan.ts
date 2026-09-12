@@ -19,20 +19,23 @@ export default defineTool({
     if (!guard.ok) return guardError(guard);
     try {
       const sb = supabaseServiceRole();
-      const [{ data: product, error }, { data: images }] = await Promise.all([
-        sb
-          .from("products")
-          .select("id, title, description, metadata, updated_at")
-          .eq("id", product_id)
-          .maybeSingle(),
-        sb
-          .from("product_images")
-          .select("url, position")
-          .eq("product_id", product_id)
-          .order("position", { ascending: true })
-          .limit(8),
-      ]);
-      if (error || !product) return errorResult("Product not found", "not_found");
+      const [{ data: product, error: productError }, { data: images, error: imagesError }] =
+        await Promise.all([
+          sb
+            .from("products")
+            .select("id, title, description, metadata, updated_at")
+            .eq("id", product_id)
+            .maybeSingle(),
+          sb
+            .from("product_images")
+            .select("url, position")
+            .eq("product_id", product_id)
+            .order("position", { ascending: true })
+            .limit(8),
+        ]);
+      if (productError) return errorResult("Could not load product", "read_failed");
+      if (imagesError) return errorResult("Could not load product images", "read_failed");
+      if (!product) return errorResult("Product not found", "not_found");
       const metadata = (product as any).metadata ?? {};
       const plan = buildIlwirStoreMediaPlan(
         {

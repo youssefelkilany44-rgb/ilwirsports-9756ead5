@@ -21,7 +21,8 @@ export default defineTool({
         .select("*, product_variants(*), product_images(*)")
         .eq("id", product_id)
         .maybeSingle();
-      if (error || !prod) return errorResult("Product not found", "not_found");
+      if (error) return errorResult("Could not load product", "read_failed");
+      if (!prod) return errorResult("Product not found", "not_found");
       const p: any = prod;
       const stock = (p.product_variants ?? []).reduce((s: number, v: any) => s + (v.stock ?? 0), 0);
       const meta = p.metadata ?? {};

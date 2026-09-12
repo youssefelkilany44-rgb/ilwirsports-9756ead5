@@ -23,7 +23,8 @@ export default defineTool({
         .select("*")
         .eq("id", product_id)
         .maybeSingle();
-      if (error || !p) return errorResult("Product not found", "not_found");
+      if (error) return errorResult("Could not load product", "read_failed");
+      if (!p) return errorResult("Product not found", "not_found");
       const prod: any = p;
       const meta = prod.metadata ?? {};
       const title = prod.title ?? "Untitled";

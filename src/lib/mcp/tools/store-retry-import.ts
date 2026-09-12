@@ -7,7 +7,7 @@
  */
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
+import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { importStatusFor } from "./_import-status";
 import importMarketplaceProduct from "./store-import-marketplace-product";
 
@@ -37,8 +37,9 @@ export default defineTool({
 
     if (original_request_id) {
       const prior = await importStatusFor(supabaseServiceRole(), original_request_id);
-      if (prior.found)
-        return jsonResult({ ...prior, retried: false, reason: "draft_already_exists" });
+      if (!prior.ok) return errorResult(prior.error.message, prior.error.code);
+      if (prior.value.found)
+        return jsonResult({ ...prior.value, retried: false, reason: "draft_already_exists" });
     }
 
     return importMarketplaceProduct.handler(

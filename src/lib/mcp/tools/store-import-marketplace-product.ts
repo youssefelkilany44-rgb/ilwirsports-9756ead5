@@ -39,7 +39,8 @@ export default defineTool({
 
     // Same request id twice = same draft. Never a second product.
     const existing = await importStatusFor(supabaseAdmin, request_id);
-    if (existing.found) return jsonResult({ ...existing, idempotent_replay: true });
+    if (!existing.ok) return errorResult(existing.error.message, existing.error.code);
+    if (existing.value.found) return jsonResult({ ...existing.value, idempotent_replay: true });
 
     const { extractProductImportPreview } = await import("@/lib/product-import.functions");
     const { normalizeImportedProduct } = await import("@/lib/product-import-normalize");

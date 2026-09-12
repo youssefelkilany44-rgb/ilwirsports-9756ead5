@@ -76,12 +76,15 @@ export default defineTool({
       const stored = await brandImageAssetForStore(image_url);
       const selectedUrl =
         use_ilwir_frame && stored.brandedUrl ? stored.brandedUrl : stored.plainUrl;
-      const { data: duplicate } = await sb
+      const { data: duplicate, error: duplicateReadError } = await sb
         .from("product_images")
         .select("id, url, alt, position")
         .eq("product_id", product_id)
         .eq("url", selectedUrl)
         .maybeSingle();
+      if (duplicateReadError) {
+        return errorResult("Could not read existing product media", "read_failed");
+      }
       if (duplicate) {
         return jsonResult(
           {
@@ -94,13 +97,16 @@ export default defineTool({
           "media_attachment",
         );
       }
-      const { data: last } = await sb
+      const { data: last, error: lastReadError } = await sb
         .from("product_images")
         .select("position")
         .eq("product_id", product_id)
         .order("position", { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (lastReadError) {
+        return errorResult("Could not read existing product media positions", "read_failed");
+      }
       const position = Number.isFinite(Number(last?.position)) ? Number(last?.position) + 1 : 0;
       const { data: attached, error: insertError } = await sb
         .from("product_images")

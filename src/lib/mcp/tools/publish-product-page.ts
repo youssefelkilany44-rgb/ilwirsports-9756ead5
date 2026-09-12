@@ -14,18 +14,20 @@ export default defineTool({
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: product } = await supabaseAdmin
+    const { data: product, error: productError } = await supabaseAdmin
       .from("products")
       .select("id")
       .eq("id", product_id)
       .maybeSingle();
-    if (!product) return errorResult("Product not found");
-    const { data: draft } = await supabaseAdmin
+    if (productError) return errorResult(productError.message, "read_failed");
+    if (!product) return errorResult("Product not found", "not_found");
+    const { data: draft, error: draftError } = await supabaseAdmin
       .from("product_seo_drafts")
       .select("*")
       .eq("product_id", product_id)
       .maybeSingle();
-    if (!draft) return errorResult("No draft to publish");
+    if (draftError) return errorResult(draftError.message, "read_failed");
+    if (!draft) return errorResult("No draft to publish", "no_draft");
     const faq = Array.isArray((draft as any).faq) ? (draft as any).faq : null;
     const rawPillars = (draft as any).pillars;
     let pillars: Record<string, string | null> | null = null;

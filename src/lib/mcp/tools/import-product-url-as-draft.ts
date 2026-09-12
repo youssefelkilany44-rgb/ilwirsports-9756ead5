@@ -31,6 +31,27 @@ export default defineTool({
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
 
+    const sb = supabaseServiceRole();
+    let existing: {
+      id: string;
+      slug: string;
+      title: string;
+      status: string;
+      is_active: boolean;
+    } | null = null;
+    if (confirm) {
+      const existingRead = await sb
+        .from("products")
+        .select("id, slug, title, status, is_active")
+        .eq("is_active", false)
+        .contains("metadata", { imported_from: source_url })
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (existingRead.error) return errorResult(existingRead.error.message, "read_failed");
+      existing = existingRead.data;
+    }
+
     let extracted: Awaited<
       ReturnType<(typeof import("@/lib/product-import.functions"))["extractProductImportPreview"]>
     >;
@@ -109,15 +130,6 @@ export default defineTool({
       );
     }
 
-    const sb = supabaseServiceRole();
-    const { data: existing } = await sb
-      .from("products")
-      .select("id, slug, title, status, is_active")
-      .eq("is_active", false)
-      .contains("metadata", { imported_from: source_url })
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
     if (existing) {
       return jsonResult(
         {
@@ -132,13 +144,19 @@ export default defineTool({
       );
     }
 
-    const slug = await uniqueSlugFrom(extracted.title, async (candidate) => {
-      const { count } = await sb
-        .from("products")
-        .select("id", { count: "exact", head: true })
-        .eq("slug", candidate);
-      return (count ?? 0) > 0;
-    });
+    let slug: string;
+    try {
+      slug = await uniqueSlugFrom(extracted.title, async (candidate) => {
+        const { count, error: slugCountError } = await sb
+          .from("products")
+          .select("id", { count: "exact", head: true })
+          .eq("slug", candidate);
+        if (slugCountError) throw slugCountError;
+        return (count ?? 0) > 0;
+      });
+    } catch {
+      return errorResult("Could not check product slug availability.", "read_failed");
+    }
     const metadata = {
       imported_from: source_url,
       import_provider: extracted.provider,

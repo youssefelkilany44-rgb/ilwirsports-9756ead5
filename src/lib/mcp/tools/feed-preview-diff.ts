@@ -16,12 +16,15 @@ export default defineTool({
     if (!guard.ok) return guardError(guard);
     const { loadFeedItems } = await import("@/lib/store-feed.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { items, skipped } = await loadFeedItems();
+    const feed = await loadFeedItems();
+    if (feed.error) return errorResult("Could not load product feed", "feed_failed");
+    const { items, skipped } = feed;
     const ids = items.map((i) => i.itemGroupId);
-    const { data: products } = await supabaseAdmin
+    const { data: products, error: productsError } = await supabaseAdmin
       .from("products")
       .select("id, slug, title, price_cents, currency, product_variants(stock)")
       .in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+    if (productsError) return errorResult("Could not read products", "read_failed");
     const byId = new Map<string, any>();
     for (const p of products ?? []) byId.set((p as any).id, p);
 

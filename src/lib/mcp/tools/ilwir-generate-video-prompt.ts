@@ -32,13 +32,16 @@ export default defineTool({
     if (product_id) {
       try {
         const sb = supabaseServiceRole();
-        const { data: p } = await sb
+        const { data: p, error } = await sb
           .from("products")
           .select("title")
           .eq("id", product_id)
           .maybeSingle();
+        if (error) return errorResult(error.message, "read_failed");
         if (p?.title) subject = p.title;
-      } catch {}
+      } catch (error) {
+        return errorResult(error instanceof Error ? error.message : String(error), "read_failed");
+      }
     }
     const scenes = [
       { t: "0-2s", beat: `Close-up: ${subject} — matte texture, gold thread catches light` },

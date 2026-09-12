@@ -16,6 +16,7 @@ export default defineTool({
     try {
       const { loadFeedItems } = await import("@/lib/store-feed.server");
       const feed = await loadFeedItems();
+      if (feed.error) return errorResult("Could not load feed status", "feed_failed");
       const reasons: Record<string, number> = {};
       for (const s of (feed.skipped ?? []) as any[]) {
         const r = s.reason ?? "unknown";

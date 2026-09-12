@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
+import { errorResult, guardError, jsonResult, requireAdmin, supabaseServiceRole } from "./_admin";
 import { importStatusFor } from "./_import-status";
 
 export default defineTool({
@@ -18,6 +18,8 @@ export default defineTool({
   handler: async ({ request_id }, ctx) => {
     const guard = await requireAdmin(ctx);
     if (!guard.ok) return guardError(guard);
-    return jsonResult(await importStatusFor(supabaseServiceRole(), request_id));
+    const result = await importStatusFor(supabaseServiceRole(), request_id);
+    if (!result.ok) return errorResult(result.error.message, result.error.code);
+    return jsonResult(result.value);
   },
 });

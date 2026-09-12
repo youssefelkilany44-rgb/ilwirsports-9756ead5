@@ -23,7 +23,8 @@ export default defineTool({
         .select("*, product_variants(stock), product_images(id)")
         .eq("id", product_id)
         .maybeSingle();
-      if (error || !p) return errorResult("Product not found", "not_found");
+      if (error) return errorResult("Could not load product", "read_failed");
+      if (!p) return errorResult("Product not found", "not_found");
       const prod: any = p;
       const stock = (prod.product_variants ?? []).reduce(
         (s: number, v: any) => s + (v.stock ?? 0),
@@ -68,6 +69,7 @@ export default defineTool({
       try {
         const { loadFeedItems } = await import("@/lib/store-feed.server");
         const feed = await loadFeedItems();
+        if (feed.error) return errorResult("Could not load product feed", "feed_failed");
         feed_included = feed.items.some((i: any) => i.itemGroupId === product_id);
         if (!feed_included) {
           const s = (feed.skipped ?? []).find((x: any) => (x.id ?? x.productId) === product_id);

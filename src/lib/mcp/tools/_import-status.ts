@@ -19,25 +19,41 @@ export type ImportStatus = {
   publish_blockers: string[];
 };
 
+export type ImportStatusResult =
+  | { ok: true; value: ImportStatus }
+  | { ok: false; error: { code: "read_failed"; message: string } };
+
 export async function importStatusFor(
   supabaseAdmin: SupabaseClient,
   requestId: string,
-): Promise<ImportStatus> {
+): Promise<ImportStatusResult> {
   const { data, error } = await supabaseAdmin
     .from("products")
     .select("id, slug, status, is_active, metadata")
     .eq("id", requestId)
     .maybeSingle();
-  if (error || !data) {
+  if (error) {
     return {
-      found: false,
-      request_id: requestId,
-      draft_id: null,
-      draft_slug: null,
-      status: "not_found",
-      published: false,
-      extraction: null,
-      publish_blockers: [],
+      ok: false,
+      error: {
+        code: "read_failed",
+        message: error.message || "Could not read import status.",
+      },
+    };
+  }
+  if (data === null) {
+    return {
+      ok: true,
+      value: {
+        found: false,
+        request_id: requestId,
+        draft_id: null,
+        draft_slug: null,
+        status: "not_found",
+        published: false,
+        extraction: null,
+        publish_blockers: [],
+      },
     };
   }
   const metadata =
@@ -49,16 +65,19 @@ export async function importStatusFor(
       ? (metadata.import as Record<string, unknown>)
       : null;
   return {
-    found: true,
-    request_id: requestId,
-    draft_id: data.id,
-    draft_slug: data.slug,
-    status: data.status === "published" ? "published" : "draft",
-    published: Boolean(data.is_active),
-    extraction: imported,
-    publish_blockers: Array.isArray(imported?.publish_blockers)
-      ? imported.publish_blockers.filter((value): value is string => typeof value === "string")
-      : [],
+    ok: true,
+    value: {
+      found: true,
+      request_id: requestId,
+      draft_id: data.id,
+      draft_slug: data.slug,
+      status: data.status === "published" ? "published" : "draft",
+      published: Boolean(data.is_active),
+      extraction: imported,
+      publish_blockers: Array.isArray(imported?.publish_blockers)
+        ? imported.publish_blockers.filter((value): value is string => typeof value === "string")
+        : [],
+    },
   };
 }
 
