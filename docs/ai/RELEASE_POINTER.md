@@ -45,8 +45,8 @@ the same commit as this pointer.
 - `FEATURE_SOURCE_SHA`: `b4d76f9bf` (Store/MCP read-failure hardening plus
   fail-closed admin surfaces, verified rollback contracts, and public-catalogue
   consumer hardening for wishlist and review paths).
-- `FEATURE_TIP_SHA`: `b1de3401d4a84f645bd0af081dc9ca7a631c9f1a`
-- `REMOTE_FEATURE_SHA`: `b1de3401d4a84f645bd0af081dc9ca7a631c9f1a` (exact match verified on push)
+- `FEATURE_TIP_SHA`: `ea30e63b40b15e4822feaf3f9674f4e3f5ce418b`
+- `REMOTE_FEATURE_SHA`: `ea30e63b40b15e4822feaf3f9674f4e3f5ce418b` (exact match verified on push)
 - `LOVABLE_EXPECTED_SHA`: `UNVERIFIED` - no Lovable Publish was performed.
 - `DEPLOYED_SHA`: `adf15f8289b68dc13a17b3dc0a9ae01e56f43cc4` historical only; not
   proven to be this candidate.
