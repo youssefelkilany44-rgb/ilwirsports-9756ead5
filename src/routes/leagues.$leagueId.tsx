@@ -620,7 +620,7 @@ function StandingsTab({
 
 function AdvancedStandingsPanel({ seasonId }: { seasonId: string }) {
   const fetchFn = useServerFn(getAdvancedStandings);
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["league-advanced-standings", seasonId],
     queryFn: () => fetchFn({ data: { seasonId } }),
     staleTime: 30_000,
@@ -633,10 +633,35 @@ function AdvancedStandingsPanel({ seasonId }: { seasonId: string }) {
       </div>
     );
   }
-  if (isError || !data?.rows?.length) {
+  if (isError) {
     return (
-      <div className="rounded-2xl border border-gold/25 bg-card/40 p-4 text-center text-xs text-mist">
-        No analytics yet — play some fixtures first.
+      <div
+        role="alert"
+        data-testid="advanced-standings-error"
+        className="rounded-2xl border border-red-400/30 bg-red-500/[0.06] p-4 text-center"
+      >
+        <p className="text-xs font-semibold text-pearl">Couldn't load standings analytics</p>
+        <p className="mx-auto mt-1 max-w-xs text-[11px] leading-relaxed text-mist">
+          The numbers failed to load — this doesn't mean no matches exist. Check your connection and try again.
+        </p>
+        <button
+          type="button"
+          onClick={() => refetch()}
+          disabled={isFetching}
+          className="mt-3 inline-flex min-h-[44px] items-center rounded-full border border-red-400/40 bg-red-500/10 px-5 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-red-100 hover:bg-red-500/20 disabled:opacity-60"
+        >
+          {isFetching ? "Retrying…" : "Try again"}
+        </button>
+      </div>
+    );
+  }
+  if (!data?.rows?.length) {
+    return (
+      <div
+        data-testid="advanced-standings-empty"
+        className="rounded-2xl border border-gold/25 bg-card/40 p-4 text-center text-xs text-mist"
+      >
+        No matches recorded yet — analytics appear once fixtures have results.
       </div>
     );
   }

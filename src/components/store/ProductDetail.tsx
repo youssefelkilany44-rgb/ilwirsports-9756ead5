@@ -28,15 +28,13 @@ import { dominantBenefit, dominantBenefitLabelKey } from "@/lib/commerce-benefit
 import { formatPriceCents } from "@/lib/store-pricing";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
-import { BADGE_CLASS, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
+import { BADGE_CLASS, LOW_STOCK_THRESHOLD, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { cleanImportedProductTitle, parseProductCopy } from "@/lib/store-product-copy";
 import { useI18n } from "@/lib/i18n";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useAddToCartFlow } from "./useAddToCartFlow";
 import { SizeGuideDialog, SizeGuideTrigger } from "./SizeGuideDialog";
-
-const LOW_STOCK_THRESHOLD = 10;
 
 function firstDescriptionSentence(description?: string | null): string {
   const cleaned = String(description ?? "").replace(/\s+/g, " ").trim();
