@@ -8,7 +8,7 @@ The current source baseline remains GitHub `main` at
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
 `git rev-parse HEAD`. The reviewed source baseline is
 `09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
-checkpoint is `1bfd04f5c`. Read
+checkpoint is `30fc16c03`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -23,8 +23,8 @@ passed 71/71 tests, and the current Store hardening suite passes 102/102 tests.
 The disposable public-catalogue proof passes for anon,
 authenticated, and service_role, and the commerce migration harness passes 35
 cases. Direct TypeScript and Vite/Nitro build passed. The full unit project ran
-6,643 passing tests, 172 skipped, zero failed, and zero unhandled errors across
-755 files (736 passed, 19 skipped); the Storybook browser project could not
+6,644 passing tests, 172 skipped, zero failed, and zero unhandled errors across
+756 files (737 passed, 19 skipped); the Storybook browser project could not
 launch Chromium because of an ICU descriptor error. `npm run build` remains blocked before Vite by
 the Windows-incompatible `bash`/`true` prebuild wrapper. No production SQL or
 Lovable Publish was performed in this wave. Revalidate this
@@ -36,8 +36,8 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `74f085e7a` (admin-shell customer-overlay fix on top of
-  the importer reconciliation; docs may advance the branch tip beyond this
+- `FEATURE_SOURCE_SHA`: `30fc16c03` (profile hydration fix on top of the
+  admin-shell customer-overlay fix; docs may advance the branch tip beyond this
   source commit).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
 - `REMOTE_FEATURE_SHA`: verify with `git ls-remote
@@ -65,6 +65,12 @@ Date: 2026-09-12
 
 ## Current implementation checkpoint - 2026-09-12
 
+- `30fc16c03` closes the profile hydration fix on top of
+  `74f085e7a`. `XpGuidanceCard` now defers its `localStorage` dismissal read
+  until after the first client render, covering the deployed `/profile` React
+  418 observation. The focused gate passed 3 files and 7 tests; the full unit
+  gate passed 6,644 tests with zero failures or unhandled errors. The feature
+  branch is not deployed, so live re-proof remains open.
 - `74f085e7a` closes the admin-shell customer-overlay fix on top of
   `1bfd04f5c`.
 - `1bfd04f5c` closes the importer PR reconciliation on top of `fb7341f50`.

@@ -2,8 +2,8 @@
 
 Snapshot: 2026-09-12. Canonical main remains `b0228b4ccc8783850d535ca007089af59c9b10d4`;
 the reviewed local candidate is `codex/wave0-convergence-0912` at source
-checkpoint `74f085e7a`. The latest local unit gate is 6,643 passed, 172 skipped,
-zero failed, and zero unhandled across 755 files; this is source/test evidence,
+checkpoint `30fc16c03`. The latest local unit gate is 6,644 passed, 172 skipped,
+zero failed, and zero unhandled across 756 files; this is source/test evidence,
 not deployed or live-schema proof.
 
 | Area | Code | Local test | Database/provider | Browser/deploy | Status | Blocker |
@@ -23,7 +23,7 @@ not deployed or live-schema proof.
 | FCM | signed-action and registration code exists | no device run | device delivery not proven | no physical-device proof | BLOCKED_EXTERNAL | device/background evidence |
 | Email | templates and server paths exist | not rerun | inbox delivery not proven | no inbox delivery proof | YELLOW | provider and inbox evidence |
 | AdSense | source checks exist | not rerun | account approval external | no account Ready proof | BLOCKED_EXTERNAL | publisher approval/CMP evidence |
-| UX and seven tabs | route/component inventory exists; admin shell now excludes customer Playbook overlay | unit project: 6,643 passed, 172 skipped, 0 failed, 0 unhandled across 755 files; focused regression gate: 143 passed, 1 skipped; admin shell/root gate: 10 passed | not applicable | Chromium Storybook project exits with ICU descriptor error; deployed Store observation showed the pre-fix overlay defect | YELLOW | publish a candidate and perform independent multi-width admin/customer QA |
+| UX and seven tabs | route/component inventory exists; admin shell now excludes customer Playbook overlay; profile hydration read is deferred | unit project: 6,644 passed, 172 skipped, 0 failed, 0 unhandled across 756 files; focused regression gate: 143 passed, 1 skipped; admin shell/root gate: 10 passed; profile hydration gate: 7 passed | not applicable | Chromium Storybook project exits with ICU descriptor error; deployed Store observation showed the pre-fix overlay defect and profile React 418 | YELLOW | publish a candidate and perform independent multi-width admin/customer QA |
 
 ## Probe limitations
 

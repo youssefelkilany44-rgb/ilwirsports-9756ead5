@@ -6,8 +6,8 @@ Resume from feature branch `codex/wave0-convergence-0912` in the isolated
 worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
 The candidate is ahead of main and must not be merged to main or published
 without the remaining runtime gates. The current source checkpoint is
-`74f085e7a` and the current local unit evidence is 6,643 passed, 172 skipped,
-zero failed, and zero unhandled across 755 files (736 passed, 19 skipped).
+`30fc16c03` and the current local unit evidence is 6,644 passed, 172 skipped,
+zero failed, and zero unhandled across 756 files (737 passed, 19 skipped).
 The direct TypeScript compiler, focused 18-file regression gate (143 passed,
 1 skipped), public catalogue verifier, Prettier, and `git diff --check` pass.
 The repository `npm run typecheck` wrapper remains blocked on this Windows host
@@ -48,6 +48,14 @@ could float over `/admin/*` even while admin bottom navigation was hidden.
 contract. The admin-shell/root-hydration gate passed 3 files and 10 tests; the
 full unit gate remained green. This is source plus deployed-observation
 evidence; the feature branch is not published.
+
+The same deployed browser audit exposed React hydration error #418 on
+`/profile`. Source review identified `XpGuidanceCard` reading a dismissal key
+from `localStorage` during render, which could make the first client tree differ
+from SSR. `30fc16c03` defers that read to an effect and adds a regression
+contract; the focused gate passed 3 files and 7 tests, and the full unit gate
+passed 6,644 tests. The fix is not deployed, so the live profile proof remains
+open.
 
 The current source hardening includes defensive defaults in
 `src/components/seo/RelatedContent.tsx`; its public-club regression passes 5/5.
