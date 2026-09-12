@@ -46,10 +46,6 @@ export function BottomNav() {
   const { t } = useI18n();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
 
-  // DEF-06: suppress BottomNav on PDP where the sticky buy bar already exists,
-  // avoiding the dual-bar 26%-viewport squeeze on mobile.
-  if (path.startsWith("/product/")) return null;
-
   // Close more drawer on navigation
   useEffect(() => {
     setIsMoreOpen(false);
@@ -81,6 +77,14 @@ export function BottomNav() {
       releaseBottomNavHeight(root);
     };
   }, []);
+
+  // DEF-06: suppress BottomNav on PDP where the sticky buy bar already exists,
+  // avoiding the dual-bar 26%-viewport squeeze on mobile.
+  // NOTE: this early return MUST stay after every hook above (useRouterState,
+  // useFeatureFlags, useChatsUnreadTotal, useCartCount, useHydrated, useI18n,
+  // useState, useEffect, useRef). Returning before them throws "Rendered fewer
+  // hooks than expected" when navigating between /product/* and other routes.
+  if (path.startsWith("/product/")) return null;
 
   // Is any item inside "More" currently active?
   const isMoreActive = MORE_NAV_ITEMS.some((item) =>

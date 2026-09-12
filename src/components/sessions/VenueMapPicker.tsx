@@ -167,8 +167,8 @@ export function VenueMapPicker({
             ? [current.lat, current.lng]
             : [3.139, 101.6869];
         const map = L.map(el, { preferCanvas: true }).setView(start, 12);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: "© OSM",
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OpenStreetMap contributors",
           maxZoom: 19,
         }).addTo(map);
         mapRef.current = map;

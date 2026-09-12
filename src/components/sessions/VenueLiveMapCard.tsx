@@ -167,7 +167,8 @@ export function VenueLiveMapCard({
         // for vertical page scroll, but we still allow drag for desktop.
         L.control.zoom({ position: "bottomright" }).addTo(mapRef.current);
 
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OpenStreetMap contributors",
           maxZoom: 19,
         }).addTo(mapRef.current);
       }
@@ -384,6 +385,20 @@ export function VenueLiveMapCard({
           <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-card/70 to-transparent" />
           {/* drifting light reflection */}
           <div className="absolute inset-0 ilwir-scan opacity-40 mix-blend-screen" />
+        </div>
+
+        {/* OSM legal attribution — visible linked badge; clicks never reach the map. */}
+        <div className="pointer-events-none absolute left-3 top-3 z-[400] select-none rounded bg-onyx/80 px-2 py-0.5 text-[9px] backdrop-blur-sm">
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="pointer-events-auto underline text-pearl/80 hover:text-pearl"
+          >
+            © OpenStreetMap contributors
+          </a>
         </div>
 
         {/* right-side floating controls */}

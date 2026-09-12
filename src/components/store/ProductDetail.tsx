@@ -1,6 +1,6 @@
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork. ST-2: spin viewer + obsidian/gold/emerald luxury layout.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -221,6 +221,16 @@ const TIER_STYLE: Record<string, TierStyle> = {
   },
 };
 
+// DEF-06 single source of truth: canonical apparel size progression.
+// Both the quoted variant (server price authority) and the selected variant
+// (UI) must fall back to the SAME first variant, so this order lives once at
+// module scope and every derivation sorts through it.
+const APPAREL_ORDER: Record<string, number> = {
+  XXS: 0, XS: 1, S: 2, M: 3, L: 4, XL: 5,
+  "2XL": 6, XXL: 6, "3XL": 7, XXXL: 7,
+  "4XL": 8, "5XL": 9, "6XL": 10,
+};
+
 export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const { t } = useI18n();
   const { data, isLoading, isError, error, refetch, isFetching } = useStorefrontProduct(source, slug);
@@ -337,9 +347,23 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   // (membership tier + expiry, volume tiers, bundles, promos, deterministic
   // best-of selection) is that authority, resolved here for the exact variant
   // and quantity in play. The browser never invents or forwards a price.
+  //
+  // DEF-06 single source of truth: `variants` is sorted ONCE here (above every
+  // early return, via useMemo) into canonical apparel order. Both the quoted
+  // variant fallback AND the `selected` fallback below derive from this same
+  // array, so the initial quote can never disagree with the initial selection
+  // (e.g. quoted XL vs selected S) before explicit user choice.
+  const variants = useMemo(() => {
+    const raw = data?.product?.product_variants ?? [];
+    return raw.slice().sort((a, b) => {
+      const ai = APPAREL_ORDER[(a.size ?? "").toUpperCase()] ?? 99;
+      const bi = APPAREL_ORDER[(b.size ?? "").toUpperCase()] ?? 99;
+      return ai - bi;
+    });
+  }, [data?.product?.product_variants]);
   const quoteVariantId =
-    (product?.product_variants ?? []).find((v) => v.id === variantId)?.id ??
-    (product?.product_variants ?? [])[0]?.id ??
+    variants.find((v) => v.id === variantId)?.id ??
+    variants[0]?.id ??
     null;
   const quoteQty = Math.min(100, Math.max(1, qty));
   const effectiveQuote = useCommerceQuote(
@@ -542,19 +566,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   }
 
   const images = (product.product_images ?? []).slice().sort((a, b) => a.position - b.position);
-  const variants = (() => {
-    const APPAREL_ORDER: Record<string, number> = {
-      XXS: 0, XS: 1, S: 2, M: 3, L: 4, XL: 5,
-      "2XL": 6, XXL: 6, "3XL": 7, XXXL: 7,
-      "4XL": 8, "5XL": 9, "6XL": 10,
-    };
-    const raw = product.product_variants ?? [];
-    return raw.slice().sort((a, b) => {
-      const ai = APPAREL_ORDER[(a.size ?? "").toUpperCase()] ?? 99;
-      const bi = APPAREL_ORDER[(b.size ?? "").toUpperCase()] ?? 99;
-      return ai - bi;
-    });
-  })();
+  // Single source of truth: `variants` is the sorted useMemo declared above the
+  // early returns. `selected` shares its fallback (variants[0]) with
+  // `quoteVariantId`, so quote and UI start on the same variant.
   const selected = variants.find((v) => v.id === variantId) ?? variants[0];
   // Only proceed to cart/checkout once a size is explicitly chosen (when the
   // product actually has multiple sizes). Otherwise flash the size picker and
@@ -804,6 +818,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     <div
       data-testid="pdp-success"
       className="relative min-h-screen bg-onyx pb-[calc(var(--action-bar-offset)+9rem)] text-pearl md:pb-32"
+      // BottomNav is suppressed on /product/*, so the global
+      // --action-bar-offset (nav height + gap) would double-reserve 68px+
+      // of empty space under the sticky buy bar. Re-scope it here to just
+      // the home-indicator safe area + 16px breathing room; the sticky bar
+      // below keeps reading var(--action-bar-offset) unchanged.
+      style={{ "--action-bar-offset": "calc(env(safe-area-inset-bottom, 0px) + 16px)" } as CSSProperties}
     >
       {/* gold ambient — static, no animation */}
       <div

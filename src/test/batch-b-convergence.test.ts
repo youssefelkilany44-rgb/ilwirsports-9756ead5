@@ -48,6 +48,48 @@ describe("Batch B UI Convergence (DEF-06, DEF-08)", () => {
       const content = readFileSync(file, "utf8");
       expect(content).toContain('if (path.startsWith("/product/")) return null;');
     });
+
+    it("verifies BottomNav early return occurs AFTER all hooks (no conditional hooks)", () => {
+      const file = resolve(process.cwd(), "src/components/layout/BottomNav.tsx");
+      const content = readFileSync(file, "utf8");
+      const returnIdx = content.indexOf('if (path.startsWith("/product/")) return null;');
+      expect(returnIdx).toBeGreaterThan(-1);
+      // Every hook call must precede the early return so hook order is stable
+      // across /product/* <-> other route navigations.
+      const lastUseEffectIdx = content.lastIndexOf("useEffect(", returnIdx);
+      const lastUseRefIdx = content.lastIndexOf("useRef", returnIdx);
+      const lastUseStateIdx = content.lastIndexOf("useState(", returnIdx);
+      expect(lastUseEffectIdx).toBeGreaterThan(-1);
+      expect(lastUseRefIdx).toBeGreaterThan(-1);
+      expect(lastUseStateIdx).toBeGreaterThan(-1);
+      // The suppression must come after the LAST hook declaration in the
+      // component body — i.e. no useEffect/useRef/useState may appear between
+      // the early return and the end of the hooks block. Concretely: the
+      // early return index must be greater than every hook index before it,
+      // and no hook may be declared after it except inside nested callbacks.
+      // Simplest robust check: the early return sits after both the final
+      // useEffect and the final useRef that precede the isMoreActive block.
+      const isMoreActiveIdx = content.indexOf("const isMoreActive");
+      expect(isMoreActiveIdx).toBeGreaterThan(returnIdx);
+      // No hook declarations between return null and isMoreActive (hooks block end).
+      const between = content.slice(returnIdx, isMoreActiveIdx);
+      expect(between).not.toMatch(/use(Effect|Ref|State|Memo|Callback|Query|Mutation)\s*\(/);
+    });
+
+    it("verifies ProductDetail quote + selection share one sorted variants source", () => {
+      const file = resolve(process.cwd(), "src/components/store/ProductDetail.tsx");
+      const content = readFileSync(file, "utf8");
+      // Sorted variants memo must exist above the quote derivation.
+      const variantsIdx = content.indexOf("const variants = useMemo(");
+      const quoteIdx = content.indexOf("const quoteVariantId");
+      const selectedIdx = content.indexOf("const selected = variants.find");
+      expect(variantsIdx).toBeGreaterThan(-1);
+      expect(quoteIdx).toBeGreaterThan(variantsIdx);
+      expect(selectedIdx).toBeGreaterThan(quoteIdx);
+      // Both fallbacks must read from the same sorted array.
+      expect(content).toMatch(/variants\.find\(.*variantId.*\)\s*\?\.\s*id\s*\?\?\s*variants\[0\]\?\.id/);
+      expect(content).toContain("const selected = variants.find((v) => v.id === variantId) ?? variants[0];");
+    });
   });
 
   describe("DEF-08: Accessibility improvements", () => {

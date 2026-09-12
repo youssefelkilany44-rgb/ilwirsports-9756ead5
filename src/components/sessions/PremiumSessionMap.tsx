@@ -497,7 +497,8 @@ export function PremiumSessionMap(props: Props) {
           dragging: true,
           doubleClickZoom: true,
         }).setView([lat, lng], 14);
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "© OpenStreetMap contributors",
           maxZoom: 19,
         }).addTo(mapRef.current);
 
@@ -1081,6 +1082,20 @@ export function PremiumSessionMap(props: Props) {
           aria-label={`Live map for ${title}`}
         />
         <div className="psm-ambient" aria-hidden />
+
+        {/* OSM legal attribution — visible linked badge; clicks never reach the map. */}
+        <div className="pointer-events-none absolute left-3 top-3 z-[500] select-none rounded bg-onyx/80 px-2 py-0.5 text-[9px] backdrop-blur-sm">
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="pointer-events-auto underline text-pearl/80 hover:text-pearl"
+          >
+            © OpenStreetMap contributors
+          </a>
+        </div>
 
         {/* Loading pill — appears while nearby mosques are being fetched */}
         {hasVenueCoords && mosquesLoading && (

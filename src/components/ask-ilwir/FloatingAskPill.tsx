@@ -422,6 +422,25 @@ function FloatingAskPillInner() {
   const dismissSheet = React.useCallback(() => {
     setShowLangMenu(false);
     setOpen(false);
+    // Restore focus cleanly so it is not lost to the page root.
+    // The pill re-mounts after `open` flips to false, so schedule the
+    // lookup on the next frame; fall back to #main-content, then body.
+    if (isBrowser()) {
+      window.requestAnimationFrame(() => {
+        const pill = document.querySelector<HTMLElement>("[data-ask-pill]");
+        if (pill) {
+          pill.focus();
+          return;
+        }
+        const main = document.querySelector<HTMLElement>("#main-content");
+        if (main) {
+          if (!main.hasAttribute("tabindex")) main.setAttribute("tabindex", "-1");
+          main.focus();
+          return;
+        }
+        (document.body as unknown as HTMLElement | null)?.focus?.();
+      });
+    }
   }, []);
 
   const setChatLocale = React.useCallback(
@@ -559,10 +578,31 @@ function FloatingAskPillInner() {
   }, [dismissSheet, hydrated, open, showLangMenu]);
 
   React.useEffect(() => {
-    if (open || !restoreFocusRef.current || !isBrowser()) return;
+    if (open || !isBrowser()) return;
     const previous = restoreFocusRef.current;
     restoreFocusRef.current = null;
-    if (document.contains(previous)) previous.focus();
+    // Post-close focus restore: prefer the element that opened the sheet,
+    // otherwise re-focus the pill trigger; never leave focus on the page root.
+    const frameId = window.requestAnimationFrame(() => {
+      if (typeof document === "undefined" || !document) return;
+      if (previous && document.contains?.(previous)) {
+        previous.focus?.();
+        return;
+      }
+      const pill = document.querySelector<HTMLElement>("[data-ask-pill]");
+      if (pill) {
+        pill.focus?.();
+        return;
+      }
+      const main = document.querySelector<HTMLElement>("#main-content");
+      if (main) {
+        if (!main.hasAttribute("tabindex")) main.setAttribute("tabindex", "-1");
+        main.focus?.();
+        return;
+      }
+      (document.body as unknown as HTMLElement | null)?.focus?.();
+    });
+    return () => window.cancelAnimationFrame(frameId);
   }, [open]);
 
   // The site footer is always present for crawlable location links. Hide the
