@@ -41,6 +41,14 @@ export function labelFeedCounts(feed: { items?: unknown[]; skipped?: unknown[] }
   } as const;
 }
 
+/** A partial KPI response is more dangerous than an explicit tool failure. */
+export function overviewReadFailed(
+  reads: Array<{ error?: unknown | null }>,
+  feedFailed: boolean,
+): boolean {
+  return feedFailed || reads.some((read) => Boolean(read.error));
+}
+
 export default defineTool({
   name: "admin_store_overview",
   title: "Admin: store overview",
@@ -63,6 +71,9 @@ export default defineTool({
         sb.from("store_gwp_offers").select("id", { count: "exact" }).eq("active", true),
         loadFeedItems(),
       ]);
+      if (overviewReadFailed([prod, ord, boosts, offers], feed.error)) {
+        return errorResult("Could not compute overview", "overview_failed");
+      }
       const products = (prod.data ?? []) as any[];
       const orders = (ord.data ?? []) as any[];
       return jsonResult(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   labelFeedCounts,
+  overviewReadFailed,
   summariseOverviewProducts,
 } from "@/lib/mcp/tools/admin-store-overview";
 
@@ -33,5 +34,11 @@ describe("admin store overview contract", () => {
       skipped: 1,
       skipped_unit: "products",
     });
+  });
+
+  it("fails closed when any KPI read or the feed read fails", () => {
+    expect(overviewReadFailed([{ error: null }, { error: null }], false)).toBe(false);
+    expect(overviewReadFailed([{ error: new Error("orders unavailable") }], false)).toBe(true);
+    expect(overviewReadFailed([{ error: null }], true)).toBe(true);
   });
 });
