@@ -628,10 +628,11 @@ function RootComponent() {
   // BottomNav, and future chrome all agree.
   const isArena = isArenaRoute(pathname);
 
-  // Shopping funnel (store landing + product pages): keep it distraction-free.
-  // The Playbook onboarding chip and Ask pill compete with the sticky buy bar,
-  // so both are suppressed here to protect purchase focus.
+  // Operational and shopping surfaces own their own chrome. The Playbook
+  // onboarding chip and Ask pill must never float over admin controls or a
+  // sticky buy bar.
   const isStoreSurface = pathname.startsWith("/store") || pathname.startsWith("/product");
+  const isAdminSurface = pathname.startsWith("/admin");
 
   // Hide the bottom nav on routes where the nav links would be irrelevant or
   // unauthenticated (auth, onboarding, admin console).
@@ -742,7 +743,7 @@ function RootComponent() {
             </ReportingErrorBoundary>
             {!hideBottomNav && <BottomNav />}
             <Toaster theme="dark" position="top-center" richColors />
-            {!isStoreSurface && <PlaybookPill />}
+            {!isStoreSurface && !isAdminSurface && <PlaybookPill />}
             <PlaybookCelebrationBridge />
             <NetworkStatusIndicator />
             <AnalyticsDebugOverlay />
