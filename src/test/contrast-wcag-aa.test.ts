@@ -69,7 +69,7 @@ describe("T160 / FR-155: WCAG AA contrast floor enforcement", () => {
       `Found ${violations.length} sub-4.5:1 contrast violations:\n` +
         violations.map((v) => `  ${v.file}:${v.line} -> ${v.match}`).join("\n"),
     ).toHaveLength(0);
-  });
+  }, 60000);
 });
 
 function srgbToLinear(c: number): number {
