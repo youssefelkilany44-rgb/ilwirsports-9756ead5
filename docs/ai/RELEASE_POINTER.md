@@ -8,7 +8,7 @@ The current source baseline remains GitHub `main` at
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
 `git rev-parse HEAD`. The reviewed source baseline is
 `09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
-checkpoint is `44d230aec`. Read
+checkpoint is `e860515b9`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -36,7 +36,7 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `44d230aec` (Store `paid_at` projection fix on top of the
+- `FEATURE_SOURCE_SHA`: `e860515b9` (full-suite ESLint contract hardening on top of the
   profile hydration and admin-shell fixes; docs may advance the branch tip beyond this
   source commit).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
@@ -64,7 +64,9 @@ the same commit as this pointer.
 Date: 2026-09-12
 
 The Store briefing now projects `orders.paid_at` at `44d230aec`; its focused
-projection gate passes 14/14. The admin Articles list transition remains
+projection gate passes 14/14. The full unit gate then passed 6,650 tests with
+172 skipped after the ESLint contract timeout was hardened at `e860515b9`. The
+admin Articles list transition remains
 server-owned at `107b6ef32`; its
 focused 3-test gate proves the current-row readiness read and narrow status
 write. The branch remains unpublished and the live `/admin/articles` proof is

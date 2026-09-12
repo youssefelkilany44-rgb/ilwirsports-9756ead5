@@ -149,6 +149,17 @@ advisor output. Continue with local evidence and the already recorded
 redacted Warp advisory runs until the relay can execute within the approved
 boundary.
 
+## D-019 Full-suite ESLint contract timeout
+
+The full unit run initially exposed one timeout in the first ESLint contract
+case under 758-file parallel load; the same test passed in isolation. The
+assertions and rule coverage were retained, and the generated QA reports were
+restored after the run.
+
+Decision: give the contract cases an explicit 30-second test timeout so the
+suite measures the ESLint rule rather than host scheduling contention. Commit
+`e860515b9` now passes the full unit gate at 6,650 passed and 172 skipped.
+
 ## D-012 Current Store/MCP boundary checkpoint
 
 The source checkpoint commit `189e889164729277e1e079b2e21b115e8f40bb2d`

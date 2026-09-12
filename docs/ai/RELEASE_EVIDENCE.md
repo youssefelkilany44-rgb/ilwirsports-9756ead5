@@ -2,8 +2,7 @@
 
 Snapshot: 2026-09-12. Canonical main remains `b0228b4ccc8783850d535ca007089af59c9b10d4`;
 the reviewed local candidate is `codex/wave0-convergence-0912` at source
-checkpoint `44d230aec`. The last full local unit gate before this projection-only
-fix is 6,648 passed, 172 skipped,
+checkpoint `e860515b9`. The full local unit gate is 6,650 passed, 172 skipped,
 zero failed, and zero unhandled across 757 files; this is source/test evidence,
 not deployed or live-schema proof.
 
@@ -24,7 +23,7 @@ not deployed or live-schema proof.
 | FCM | signed-action and registration code exists | no device run | device delivery not proven | no physical-device proof | BLOCKED_EXTERNAL | device/background evidence |
 | Email | templates and server paths exist | not rerun | inbox delivery not proven | no inbox delivery proof | YELLOW | provider and inbox evidence |
 | AdSense | source checks exist | not rerun | account approval external | no account Ready proof | BLOCKED_EXTERNAL | publisher approval/CMP evidence |
-| UX and seven tabs | route/component inventory exists; admin shell now excludes customer Playbook overlay; profile hydration read is deferred; Articles list status transition is server-owned | unit project: 6,648 passed, 172 skipped, 0 failed, 0 unhandled across 758 files; focused regression gate: 143 passed, 1 skipped; admin shell/root gate: 10 passed; profile hydration gate: 7 passed; Apify truth gate: 17 passed; Articles transition gate: 3 passed | not applicable | Chromium Storybook project exits with ICU descriptor error; deployed Store observation showed the pre-fix overlay defect, profile React 418, and Articles publish failure; candidate is not deployed | YELLOW | publish a candidate and perform independent multi-width admin/customer QA |
+| UX and seven tabs | route/component inventory exists; admin shell now excludes customer Playbook overlay; profile hydration read is deferred; Articles list status transition is server-owned | unit project: 6,650 passed, 172 skipped, 0 failed, 0 unhandled across 758 files; focused regression gate: 143 passed, 1 skipped; admin shell/root gate: 10 passed; profile hydration gate: 7 passed; Apify truth gate: 17 passed; Articles transition gate: 3 passed | not applicable | Chromium Storybook project exits with ICU descriptor error; deployed Store observation showed the pre-fix overlay defect, profile React 418, and Articles publish failure; candidate is not deployed | YELLOW | publish a candidate and perform independent multi-width admin/customer QA |
 
 ## Probe limitations
 
