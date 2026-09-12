@@ -542,7 +542,19 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   }
 
   const images = (product.product_images ?? []).slice().sort((a, b) => a.position - b.position);
-  const variants = product.product_variants ?? [];
+  const variants = (() => {
+    const APPAREL_ORDER: Record<string, number> = {
+      XXS: 0, XS: 1, S: 2, M: 3, L: 4, XL: 5,
+      "2XL": 6, XXL: 6, "3XL": 7, XXXL: 7,
+      "4XL": 8, "5XL": 9, "6XL": 10,
+    };
+    const raw = product.product_variants ?? [];
+    return raw.slice().sort((a, b) => {
+      const ai = APPAREL_ORDER[(a.size ?? "").toUpperCase()] ?? 99;
+      const bi = APPAREL_ORDER[(b.size ?? "").toUpperCase()] ?? 99;
+      return ai - bi;
+    });
+  })();
   const selected = variants.find((v) => v.id === variantId) ?? variants[0];
   // Only proceed to cart/checkout once a size is explicitly chosen (when the
   // product actually has multiple sizes). Otherwise flash the size picker and

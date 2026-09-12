@@ -191,6 +191,7 @@ export function TopBar() {
           <motion.button
             onClick={toggleBarakah}
             aria-pressed={barakah}
+            aria-label={barakah ? "Barakah mode on" : "Toggle Barakah mode"}
             whileTap={tap}
             transition={transitions.spring}
             className={cn(

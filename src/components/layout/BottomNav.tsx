@@ -46,6 +46,10 @@ export function BottomNav() {
   const { t } = useI18n();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
 
+  // DEF-06: suppress BottomNav on PDP where the sticky buy bar already exists,
+  // avoiding the dual-bar 26%-viewport squeeze on mobile.
+  if (path.startsWith("/product/")) return null;
+
   // Close more drawer on navigation
   useEffect(() => {
     setIsMoreOpen(false);
