@@ -8,7 +8,7 @@ The current source baseline remains GitHub `main` at
 feature branch `codex/wave0-convergence-0912`; verify its exact local tip with
 `git rev-parse HEAD`. The reviewed source baseline is
 `09bea37cd99b20355060a9bfddc8950b6bb4fac`; the current implementation
-checkpoint is `13e07be4e`. Read
+checkpoint is `ff1912015`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
@@ -25,7 +25,7 @@ The focused MCP read-failure gate passes 7/7.
 The disposable public-catalogue proof passes for anon,
 authenticated, and service_role, and the commerce migration harness passes 35
 cases. Direct TypeScript and Vite/Nitro build passed. The full unit project ran
-6,654 passing tests, 172 skipped, zero failed, and zero unhandled errors across
+6,655 passing tests, 172 skipped, zero failed, and zero unhandled errors across
 759 files (740 passed, 19 skipped); the Storybook browser project could not
 launch Chromium because of an ICU descriptor error. `npm run build` remains blocked before Vite by
 the Windows-incompatible `bash`/`true` prebuild wrapper. No production SQL or
@@ -38,9 +38,9 @@ the same commit as this pointer.
 ### Current release pointer fields
 
 - `CANONICAL_MAIN_SHA`: `b0228b4ccc8783850d535ca007089af59c9b10d4`
-- `FEATURE_SOURCE_SHA`: `13e07be4e` (MCP Store read-failure hardening on top of
-  the full-suite ESLint, profile hydration, and admin-shell fixes; docs may advance the
-  branch tip beyond this source commit).
+- `FEATURE_SOURCE_SHA`: `ff1912015` (Store rollback-preview count reads now fail
+  closed on Supabase errors; docs may advance the branch tip beyond this source
+  commit).
 - `FEATURE_TIP_SHA`: verify with `git rev-parse HEAD`.
 - `REMOTE_FEATURE_SHA`: verify with `git ls-remote
   <repository-url> refs/heads/codex/wave0-convergence-0912`; it must equal

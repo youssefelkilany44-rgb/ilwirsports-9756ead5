@@ -258,3 +258,16 @@ returning empty arrays, a zero balance, or an empty skipped-product result.
 Source commit `13e07be4e` covers these paths with a combined 7/7 focused gate.
 This remains source/test evidence only; no deployment, SQL, or provider action
 was taken.
+
+## D-022 Store rollback-preview read contract
+
+The Store admin rollback preview previously converted live product, collection,
+and homepage-section count query errors into zero counts. Decision: treat each
+count query as a required read and fail the preview when Supabase returns an
+error; zero is valid only when the count query itself succeeds.
+
+Source commit `ff1912015` adds the three explicit error checks. The focused
+Store/MCP gate passes 4 files and 24 tests; the full unit gate passes 6,655
+tests with 172 skipped. This is source/test evidence only. A separate
+read-only MCP audit found additional unpatched product/import diagnostic
+fallbacks; those remain a next bounded lane.

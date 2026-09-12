@@ -6,7 +6,7 @@ Resume from feature branch `codex/wave0-convergence-0912` in the isolated
 worktree, with `origin/main` at `b0228b4ccc8783850d535ca007089af59c9b10d4`.
 The candidate is ahead of main and must not be merged to main or published
 without the remaining runtime gates. The current source checkpoint is
-`13e07be4e` and the latest full local unit evidence is 6,654 passed, 172
+`ff1912015` and the latest full local unit evidence is 6,655 passed, 172
 skipped, zero failed, and zero unhandled across 759 files (740 passed, 19
 skipped).
 The direct TypeScript compiler, focused 18-file regression gate (143 passed,
@@ -83,6 +83,15 @@ only; the deployed admin response and live grants remain unverified.
 customer orders/boosts and rewards MCP reads. Query failures now return an
 explicit `store_read_failed` or `feed_failed` result instead of empty rows or a
 zero balance. The combined focused MCP gate passes 7/7.
+
+`ff1912015` closes the remaining Store admin rollback-preview count fallback:
+the live product, collection, and homepage-section count reads now propagate
+Supabase errors instead of displaying fabricated zero counts. The focused
+Store/MCP read gate passes 4 files and 24 tests, and the full unit gate passes
+6,655 tests. A read-only Peirce audit found additional MCP product/import
+diagnostic paths that still translate database failures into absence or empty
+success; those are recorded as the next bounded audit and were not changed in
+this checkpoint.
 
 The current source hardening includes defensive defaults in
 `src/components/seo/RelatedContent.tsx`; its public-club regression passes 5/5.
