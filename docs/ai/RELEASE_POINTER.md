@@ -12,7 +12,7 @@ checkpoint is `2cc8f4c16`. Read
 `docs/ai/CONVERGENCE_STATE.md`, `docs/ai/RELEASE_EVIDENCE.md`, and
 `docs/ai/WORK_QUEUE.md` before using the historical checkpoint below.
 
-The Store has completed Wave 1 convergence hardening, Packet C0 HitPay webhook CAS hardening, Packet D0 migration safety hardening, and Packet R0 refund reconciliation hardening.
+The Store has completed Wave 1 convergence hardening, Packet C0 HitPay webhook CAS hardening, Packet D0 migration safety hardening, Packet R0 refund reconciliation hardening, and Packet W0 AdSense consent fail-closed hardening.
 The `orders.paid_at` query fallback in `getStoreToday` and write fallback `markOrderPaidWithFallback` in `admin.functions.ts` are active with fail-closed non-zero error semantics
 and forward-only migration `20260912120000_orders_paid_at.sql` authored; `feed_preview_diff`
 variant title matching is harmonized with `product-feed-diff`; `loadFeedItems` enforces
@@ -22,6 +22,7 @@ implements order-status CAS preventing late/failed events from downgrading fulfi
 enforces positive amounts (`<= 0` rejected), fail-closed HMAC salt validation, and transport-level
 idempotency lease release safety. In Packet D0, `scripts/verify-pending-migrations.mjs` verifies non-destructive invariants (3/3 pass), and `src/test/pending-migrations-safety.test.ts` passes 8/8.
 In Packet R0, `src/lib/refund/refund-order.ts` enforces key-to-payload parameter binding, cumulative refund cap tracking across partial refunds, provider amount equality verification, and partial vs full settlement policy with opt-in restock. `src/test/refund-partial-and-concurrency.test.ts` passes 11/11, and `src/test/refund-rail.test.ts` passes 15/15.
+In Packet W0, `src/components/ads/AdSenseLoader.tsx` hardens `getAdsConsent()` to default fail-closed (`"denied"`) on unconsented visits or storage throws, satisfying GDPR and Google Consent Mode v2. `src/test/adsense-consent-default-closed.test.ts` passes 7/7, and `src/test/adsense-consent-mode-ordering.test.ts` passes 5/5.
 Direct TypeScript and Vite/Nitro build passed. The full unit
 project run reached 6,726 passing tests and 165 skipped across 754 passed and
 17 skipped files with zero failures or timeouts. The Storybook browser project could not

@@ -3,9 +3,10 @@
  *
  * - Never runs on the server (no SSR head injection → no hydration mismatch).
  * - Waits for hydration (mount effect) before touching the DOM.
- * - Gated by `ilwir.ads_consent` in localStorage. Default = "granted" unless
- *   the user has explicitly set it to "denied" via Settings. Other surfaces
- *   can flip it with `setAdsConsent(...)`.
+ * - Gated by `ilwir.ads_consent` in localStorage. Default = "denied" (opt-in):
+ *   only an explicit "granted" value yields consent. Missing, corrupted, or
+ *   unreadable storage fails closed to "denied" per GDPR / Consent Mode v2.
+ *   Other surfaces can flip it with `setAdsConsent(...)`.
  * - On script load failure (network block, ad-blocker, CSP), sets a global
  *   `window.__ilwirAdsBlocked = true` and dispatches `ilwir:ads-failed` so
  *   ad slot components can render a tiny in-app fallback instead of crashing.
@@ -81,9 +82,9 @@ export function getAdsConsent(): AdsConsent {
   if (typeof window === "undefined") return "denied";
   try {
     const v = window.localStorage.getItem(CONSENT_KEY);
-    return v === "denied" ? "denied" : "granted";
+    return v === "granted" ? "granted" : "denied";
   } catch {
-    return "granted";
+    return "denied";
   }
 }
 
