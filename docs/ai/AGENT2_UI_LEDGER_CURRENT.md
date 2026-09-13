@@ -79,10 +79,23 @@ The following packets represent all actionable frontend work:
 
 ---
 
-## 4. Frontend Delegation Pipeline (Plan Approved)
+## 4. Frontend Delegation Pipeline (Plan Approved & Executed)
 
-1. **PLAN Lane** (`opencode` / `opencode/muse-spark-1.3-contributor-free`, variant `xhigh`, readOnly: true) audits architecture & components.
-2. **ADVISOR Lane** (`cline` / `cline-free/muse-spark-1.3-contributor`, readOnly/plan mode) reviews interaction details and edge cases.
-3. **IMPLEMENTER / FEATURE Lane** (`cline` / `cline-free/muse-spark-1.3-contributor`) writes component code.
-4. **WORKER Lane** (`cline` / `cline-free/muse-spark-1.3-contributor`) audits output.
-5. **Orchestrator (Gemini)**: Reads full diff, runs Vitest, runs TypeScript (`tsc --noEmit`), checks whitespace, commits, and pushes.
+1. **PLAN Lane** (`opencode` / `opencode/muse-spark-1.3-contributor-free`, variant `xhigh`, readOnly: true) audited architecture & approved ordered DAG (P3-A -> P3-B -> P3-C).
+2. **ADVISOR Lane** (`cline` / `cline-free/muse-spark-1.3-contributor`, readOnly/plan mode) established interaction mechanics, sibling drawer/dialog architecture, z-layering (50/70), and negative controls.
+3. **IMPLEMENTER Lane** (`opencode` / `opencode/muse-spark-1.3-contributor-free`) implemented all three packets cleanly.
+4. **WORKER Lane** (`opencode` / `opencode/muse-spark-1.3-contributor-free`) verified touch targets >=44px, focus restoration, negative controls, and test suites.
+5. **Orchestrator (Gemini)**: Verified full TypeScript compilation (0 errors across entire workspace), ran Vitest suites, audited git diffs, committed packets atomically, and pushed to `origin/antigravity/ui-phase3-0913`.
+
+---
+
+## 5. Phase 3 Landing Record
+
+| Packet | Scope | Commits | Tests Passing | Quality Gates |
+|---|---|---|---|---|
+| **Packet P3-A** | `ParticipantActionSheet` extraction, Vaul Drawer (`z-[50]`) + Radix AlertDialog (`z-[70]`), touch targets >=44px, zero `window.confirm` | `e8c5d71f0` | `host-participant-actions.test.ts` (22/22) | `tsc --noEmit` exit 0, zero whitespace errors |
+| **Packet P3-B** | Club Detail Sections 15 & 17 (`ClubHistorySection`, `ClubAboutMembershipSection`), 7-locale i18n, `about_membership` live | `a8b8a953e` | `club-section-shell-states.test.tsx` (12/12), `club-section-order.test.ts` (16/16) | `tsc --noEmit` exit 0, zero fabricated honours |
+| **Packet P3-C** | First-sale return copy, status-gated receipts, zero-flicker checkout skeleton | `22be136ff` | `checkout-discounts-order-summary.test.ts` (5/5), `guest-checkout-payment-resume.test.tsx` (3/3) | `tsc --noEmit` exit 0, no premature "Paid" claims |
+
+**All 3 Phase 3 packets landed and pushed to `origin/antigravity/ui-phase3-0913` (tip `22be136ff`).**
+
