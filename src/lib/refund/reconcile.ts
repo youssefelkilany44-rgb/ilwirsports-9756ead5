@@ -83,6 +83,21 @@ export async function reconcileRefundState(
   const drifts: RefundDriftItem[] = [];
   const now = new Date().toISOString();
 
+  // R1: cumulative settled totals per order. A legitimate partial refund
+  // leaves the payment row in its paid state by design, so one refunded
+  // ledger row must NOT drift while the cumulative settled total is still
+  // strictly below capture. Equality (full refund not yet flipped) and
+  // over-capture remain true drift.
+  const refundedTotalByOrder = new Map<string, number>();
+  for (const r of (refundRows as any[]) || []) {
+    if (r.status === "refunded" && r.order_id) {
+      refundedTotalByOrder.set(
+        r.order_id,
+        (refundedTotalByOrder.get(r.order_id) ?? 0) + (r.amount_cents ?? 0),
+      );
+    }
+  }
+
   // Audit each refund request against payment row
   for (const r of (refundRows as any[]) || []) {
     const payment = paymentsByOrder.get(r.order_id);
@@ -119,20 +134,46 @@ export async function reconcileRefundState(
       });
     }
 
-    // Check for status mismatch between ledger and payments table
+    // Check for status mismatch between ledger and payments table.
+    // R1 partial-refund guard: a refunded ledger row against a paid-like
+    // payment row is expected while the cumulative settled total stays
+    // strictly below the captured amount — not drift.
     if (r.status === "refunded" && payment.status !== "refunded") {
-      drifts.push({
-        orderId: r.order_id,
-        paymentId: payment.id,
-        railId: r.rail_id,
-        providerRef: r.provider_ref,
-        paymentStatus: payment.status,
-        refundLedgerStatus: r.status,
-        amountCents: r.amount_cents,
-        driftType: "ledger_mismatch",
-        message: `Ledger reports refunded for order ${r.order_id}, but payments row status is "${payment.status}".`,
-        detectedAt: now,
-      });
+      const cumulative = refundedTotalByOrder.get(r.order_id) ?? r.amount_cents ?? 0;
+      const captured = payment.amount_cents ?? 0;
+      const paidLike =
+        payment.status === "paid" ||
+        payment.status === "partially_refunded" ||
+        payment.status === "succeeded";
+      if (paidLike && cumulative < captured) {
+        // Legitimate partial refund: payment correctly remains paid-like.
+      } else if (cumulative > captured) {
+        drifts.push({
+          orderId: r.order_id,
+          paymentId: payment.id,
+          railId: r.rail_id,
+          providerRef: r.provider_ref,
+          paymentStatus: payment.status,
+          refundLedgerStatus: r.status,
+          amountCents: r.amount_cents,
+          driftType: "amount_mismatch",
+          message: `Cumulative refunded total (${cumulative}) exceeds captured payment amount (${captured}) for order ${r.order_id}.`,
+          detectedAt: now,
+        });
+      } else {
+        drifts.push({
+          orderId: r.order_id,
+          paymentId: payment.id,
+          railId: r.rail_id,
+          providerRef: r.provider_ref,
+          paymentStatus: payment.status,
+          refundLedgerStatus: r.status,
+          amountCents: r.amount_cents,
+          driftType: "ledger_mismatch",
+          message: `Ledger reports refunded for order ${r.order_id}, but payments row status is "${payment.status}".`,
+          detectedAt: now,
+        });
+      }
     }
   }
 

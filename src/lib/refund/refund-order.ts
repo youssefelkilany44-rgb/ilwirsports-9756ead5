@@ -160,9 +160,13 @@ export async function executeRefundOrder(
     };
   }
 
-  // Concurrency guard: another refund for this order is still in flight.
-  // (A row carrying this request's own key already returned above, so any
-  // processing row here belongs to a different key.)
+  // Concurrency guard (pre-claim fail-fast): another refund for this order
+  // is still in flight. (A row carrying this request's own key already
+  // returned above, so any processing row here belongs to a different key.)
+  // This check is intentionally repeated AFTER the atomic claim below: the
+  // pre-claim read can race a parallel distinct-key request, so the
+  // post-claim re-query is authoritative and the provider is never called
+  // until it passes.
   const inFlight = (pastRefunds ?? []).find(
     (r: any) => r.status === "processing" && r.idempotency_key !== input.idempotencyKey,
   );
@@ -181,15 +185,15 @@ export async function executeRefundOrder(
   }
   if (refundAmount > totalCaptured) {
     throw new Error(
-      `INVALID_AMOUNT: Refund amount (${refundAmount}) exceeds total captured amount (${totalCaptured}).`,
+      `EXCEEDS_CAPTURED_AMOUNT / INVALID_AMOUNT: Refund amount (${refundAmount}) exceeds total captured amount (${totalCaptured}).`,
     );
   }
   if (totalRefundedSoFar + refundAmount > totalCaptured) {
     throw new Error(
-      `INVALID_AMOUNT: Cumulative refund amount (${totalRefundedSoFar + refundAmount}) exceeds total captured amount (${totalCaptured}). Available to refund: ${Math.max(0, totalCaptured - totalRefundedSoFar)} cents.`,
+      `EXCEEDS_CAPTURED_AMOUNT / INVALID_AMOUNT: Cumulative refund amount (${totalRefundedSoFar + refundAmount}) exceeds total captured amount (${totalCaptured}). Available to refund: ${Math.max(0, totalCaptured - totalRefundedSoFar)} cents.`,
     );
   }
-  const isFullyRefunded = totalRefundedSoFar + refundAmount >= totalCaptured;
+  let isFullyRefunded = totalRefundedSoFar + refundAmount >= totalCaptured;
 
   // 6. Resolve rail from payment row
   let railId: RefundRailId;
@@ -217,6 +221,10 @@ export async function executeRefundOrder(
   // 7. Claim the idempotency key BEFORE contacting the provider. The UNIQUE
   // constraint is the exactly-once guarantee; a failed insert means another
   // request already owns this refund, so we must not call the provider.
+  // R1: the claim is the serialization point. The cumulative cap is
+  // re-evaluated AFTER the claim (authoritative post-claim re-query below),
+  // so two parallel distinct-key requests cannot both observe a stale total
+  // and both call the provider.
   const { error: claimErr } = await (supabaseAdmin as any).from("refund_requests").insert({
     order_id: input.orderId,
     idempotency_key: input.idempotencyKey,
@@ -224,6 +232,7 @@ export async function executeRefundOrder(
     amount_cents: refundAmount,
     reason: input.reason ?? null,
     status: "processing",
+    created_at: new Date().toISOString(),
   });
 
   if (claimErr) {
@@ -231,6 +240,102 @@ export async function executeRefundOrder(
       `REFUND_ALREADY_IN_FLIGHT: could not claim refund key "${input.idempotencyKey}" (${claimErr.message}). No provider call was made.`,
     );
   }
+
+  // 7b. Authoritative post-claim cap re-check (R1 concurrency serialization).
+  // Re-read the ledger AFTER owning our processing row, counting settled
+  // refunds plus OTHER in-flight rows. On violation the owned row is marked
+  // failed (key stays burned for audit) and the provider is never called.
+  const { data: postRefunds, error: postErr } = await (supabaseAdmin as any)
+    .from("refund_requests")
+    .select("id, idempotency_key, amount_cents, status, created_at")
+    .eq("order_id", input.orderId)
+    .in("status", ["refunded", "processing"]);
+
+  if (postErr) {
+    await (supabaseAdmin as any)
+      .from("refund_requests")
+      .update({
+        status: "failed",
+        response_payload: { error: `post-claim ledger re-read failed: ${postErr.message}` },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("idempotency_key", input.idempotencyKey);
+    throw new Error(
+      `REFUND_LEDGER_UNAVAILABLE: post-claim ledger re-read failed (${postErr.message}). No provider call was made.`,
+    );
+  }
+
+  const postRefundedTotal = (postRefunds ?? [])
+    .filter((r: any) => r.status === "refunded")
+    .reduce((sum: number, r: any) => sum + (r.amount_cents || 0), 0);
+  const othersProcessing = (postRefunds ?? []).filter(
+    (r: any) => r.status === "processing" && r.idempotency_key !== input.idempotencyKey,
+  );
+  const othersProcessingTotal = othersProcessing.reduce(
+    (sum: number, r: any) => sum + (r.amount_cents || 0),
+    0,
+  );
+
+  async function failOwnedClaim(reason: string): Promise<void> {
+    try {
+      await (supabaseAdmin as any)
+        .from("refund_requests")
+        .update({
+          status: "failed",
+          response_payload: { error: reason },
+          updated_at: new Date().toISOString(),
+        })
+        .eq("idempotency_key", input.idempotencyKey);
+    } catch {
+      // Cleanup is best-effort; the original cap violation remains the error.
+    }
+  }
+
+  // Pure overdraft: settled refunds plus this request already exceed capture,
+  // regardless of any concurrent in-flight rows.
+  if (postRefundedTotal + refundAmount > totalCaptured) {
+    const reason =
+      `EXCEEDS_CAPTURED_AMOUNT / INVALID_AMOUNT: Cumulative refund amount (${postRefundedTotal + refundAmount}) exceeds total captured amount (${totalCaptured}). Available to refund: ${Math.max(0, totalCaptured - postRefundedTotal)} cents.`;
+    await failOwnedClaim(reason);
+    throw new Error(reason);
+  }
+
+  // Concurrent over-cap: settled + other in-flight + this request exceeds
+  // capture. Earliest processing claim wins so one request can still succeed;
+  // later claims fail closed without calling the provider.
+  if (postRefundedTotal + othersProcessingTotal + refundAmount > totalCaptured) {
+    const processingForOrder = (postRefunds ?? [])
+      .filter((r: any) => r.status === "processing")
+      .slice()
+      .sort((a: any, b: any) => {
+        const ca = String(a.created_at ?? "");
+        const cb = String(b.created_at ?? "");
+        if (ca && cb && ca !== cb) return ca < cb ? -1 : 1;
+        return String(a.id ?? "") < String(b.id ?? "") ? -1 : String(a.id ?? "") > String(b.id ?? "") ? 1 : 0;
+      });
+    const earliest = processingForOrder[0];
+    const ownIsEarliest =
+      !earliest || earliest.idempotency_key === input.idempotencyKey;
+    if (!ownIsEarliest) {
+      const reason =
+        `EXCEEDS_CAPTURED_AMOUNT / INVALID_AMOUNT: Cumulative refund amount (${postRefundedTotal + othersProcessingTotal + refundAmount}) exceeds total captured amount (${totalCaptured}) including ${othersProcessing.length} in-flight refund(s). Available to refund: ${Math.max(0, totalCaptured - postRefundedTotal - othersProcessingTotal)} cents.`;
+      await failOwnedClaim(reason);
+      throw new Error(reason);
+    }
+    // Own claim is earliest: proceed; the later in-flight rows will fail
+    // their own post-claim checks and never reach the provider.
+  } else if (othersProcessing.length > 0) {
+    // Within cap but another refund is in flight: preserve strict
+    // serialization (R0 REFUND_ALREADY_IN_FLIGHT). Fail the owned claim so no
+    // orphan processing row blocks future retries, and never call the provider.
+    const reason =
+      "REFUND_ALREADY_IN_FLIGHT: Another refund for this order is currently processing. Retry shortly.";
+    await failOwnedClaim(reason);
+    throw new Error(reason);
+  }
+
+  // Fresh authoritative totals for settlement decisions below.
+  isFullyRefunded = postRefundedTotal + refundAmount >= totalCaptured;
 
   // 8. Dispatch to rail adapter, bound to the order's own payment environment
   const adapter =
@@ -262,8 +367,11 @@ export async function executeRefundOrder(
     adapterResult.amount === refundAmount;
   const finalStatus = hasProviderRef && amountVerified ? "refunded" : "UNVERIFIED";
 
-  // 10. Persist provider reference in ledger
-  await (supabaseAdmin as any)
+  // 10. Persist provider reference in ledger (R1 fail-closed). A failed
+  // processing->refunded/UNVERIFIED write must NEVER be reported as success:
+  // the caller would believe money moved while the ledger still says
+  // processing. Throw so settlement is skipped and reconciliation can see it.
+  const { error: ledgerPersistErr } = await (supabaseAdmin as any)
     .from("refund_requests")
     .update({
       status: finalStatus,
@@ -271,6 +379,12 @@ export async function executeRefundOrder(
       updated_at: new Date().toISOString(),
     })
     .eq("idempotency_key", input.idempotencyKey);
+
+  if (ledgerPersistErr) {
+    throw new Error(
+      `REFUND_LEDGER_PERSIST_FAILED: provider ${railId} returned ${finalStatus} with ref "${adapterResult.providerRef || ""}" but the refund ledger update failed (${ledgerPersistErr.message}). Settlement skipped; reconciliation required. Refund is NOT confirmed.`,
+    );
+  }
 
   // 11. Settlement policy: only a FULL cumulative refund flips the payment
   // and order to "refunded" (with opt-in restock). A partial refund must NOT
@@ -295,7 +409,7 @@ export async function executeRefundOrder(
         action: "admin_partial_refund",
         previous_status: paymentRow.status,
         new_status: paymentRow.status,
-        reason: `Partial refund of ${refundAmount} cents processed (cumulative: ${totalRefundedSoFar + refundAmount}/${totalCaptured}). Provider ref: ${adapterResult.providerRef}`,
+        reason: `Partial refund of ${refundAmount} cents processed (cumulative: ${postRefundedTotal + refundAmount}/${totalCaptured}). Provider ref: ${adapterResult.providerRef}`,
       });
     }
   }
