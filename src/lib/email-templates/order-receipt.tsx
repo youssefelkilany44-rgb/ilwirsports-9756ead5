@@ -25,6 +25,10 @@ export interface OrderReceiptProps {
   shippingName?: string;
   magicLink?: string;
   isGuest?: boolean;
+  subtotalFormatted?: string;
+  discountFormatted?: string;
+  shippingFormatted?: string;
+  taxFormatted?: string;
 }
 
 const OrderReceipt: React.FC<OrderReceiptProps> = ({
@@ -35,6 +39,10 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
   shippingName = "there",
   magicLink,
   isGuest = false,
+  subtotalFormatted,
+  discountFormatted,
+  shippingFormatted,
+  taxFormatted,
 }) => {
   const trackHref = magicLink ?? deepLink("/orders");
   const shortRef = orderId.slice(0, 8).toUpperCase();
@@ -66,6 +74,18 @@ const OrderReceipt: React.FC<OrderReceiptProps> = ({
           <Section style={s.card}>
             <Text style={s.eyebrow}>Summary</Text>
             <Text style={s.text}>{itemsSummary}</Text>
+            {subtotalFormatted ? (
+              <Text style={s.text}>Subtotal · {subtotalFormatted}</Text>
+            ) : null}
+            {discountFormatted ? (
+              <Text style={s.text}>Discount · {discountFormatted}</Text>
+            ) : null}
+            {shippingFormatted ? (
+              <Text style={s.text}>Shipping · {shippingFormatted}</Text>
+            ) : null}
+            {taxFormatted ? (
+              <Text style={s.text}>Tax / SST · {taxFormatted}</Text>
+            ) : null}
             <Text style={s.emphasis}>
               Total · {displayTotal}
             </Text>
@@ -114,6 +134,10 @@ export const template = {
     shippingName: "Yusuf",
     isGuest: true,
     magicLink: "https://ilwirsports.app/auth/callback",
+    subtotalFormatted: "MYR 129.00",
+    discountFormatted: "-MYR 10.00",
+    shippingFormatted: "MYR 10.00",
+    taxFormatted: "MYR 6.00",
   },
 } satisfies TemplateEntry;
 

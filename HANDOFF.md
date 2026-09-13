@@ -1,3 +1,14 @@
+## 2026-09-13 — PACKET-E1: Email Receipt Itemized Breakdown & Cart Abandonment Concurrency Serialization (Worker, uncommitted)
+
+- DID:
+  1. `src/lib/email-templates/order-receipt.tsx`: extended `OrderReceiptProps` with optional `subtotalFormatted` / `discountFormatted` / `shippingFormatted` / `taxFormatted`; Summary card keeps `itemsSummary` + `Total · displayTotal` intact and conditionally renders Subtotal / Discount / Shipping / Tax / SST rows only when provided (backward compatible); `template.previewData` carries sample itemized fields.
+  2. `src/routes/api/public/hooks/cart-abandonment.ts`: claim-first serialization via exported `processCartAbandonmentCore(db, { cart, touch, ... })` — guards converted/purchased markers (`isConvertedCart`: `converted_at` / `is_converted` / `converted` / converted-ish `status`) and empty carts (`cart_items` count 0) before claiming; claims the touch with a guarded update (`.is("recovery_push_sent_at", null)` / `.is("recovery_email_sent_at", null)` + `.select("id").maybeSingle()`) BEFORE dispatching `enqueueNotification` (Touch 1) or `sendTransactionalEmailServer` (Touch 2); race losers skip without sending; email touch resolves the recipient address before claiming so missing-email carts don't burn the one-shot claim; cron `handler` delegates per-cart to the core (never both touches in one run).
+  3. `src/test/email-receipt-and-cart-abandonment.test.ts` (NEW): 4 hermetic mocked-client tests (itemized render, backward-compat defaults + previewData pin, two-worker race → exactly 1 `enqueueNotification` call with `race_lost` loser, empty-cart + converted-cart skips with zero dispatches).
+- EVIDENCE: `npx vitest run src/test/email-receipt-and-cart-abandonment.test.ts` → 4/4 passed; neighbor `cart-recovery-email.test.tsx` 5/5 passed; `npx tsc -p tsconfig.json --noEmit` exit 0; `git diff --check` clean.
+- FAILED: None. BLOCKED: None.
+- NOT DONE: commit/push (per packet: orchestrator commits); live-DB / cron / email-delivery verification (no live run; `carts` has no converted column — guard is defensive against optional markers).
+- NEXT: orchestrator review + commit.
+
 ## 2026-09-13 — PACKET S1: Session Co-Host Management & Attendance Check-in Authority (Worker, uncommitted)
 
 - DID:
