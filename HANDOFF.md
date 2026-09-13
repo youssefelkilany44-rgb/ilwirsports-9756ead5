@@ -1,3 +1,13 @@
+## 2026-09-13 — TEST MOCK REPAIR: store-badges LOW_STOCK_THRESHOLD + commerce-events consent
+
+- DID: set `ilwir.ads_consent=granted` in `commerce-events.test.ts` beforeEach; added `LOW_STOCK_THRESHOLD: 10` to the `@/lib/store-badges` mocks in `lane-e-p2-mobile-fixes`, `store-pdp-buy-now`, `store-resilience`, `store-shipping`, `pdp-restock-notify`, `store-quick-add`.
+- EVIDENCE: `npx vitest run` on the 5 required suites → 5 files / 65 tests passed; extra `pdp-restock-notify` + `store-quick-add` → 2 files / 15 tests passed.
+- FAILED: None.
+- BLOCKED: None.
+- NOT DONE: full suite / typecheck / build (out of scope for this task).
+- NEXT: continue release flow per ledger.
+- Note: the denied-consent negative control (`trackViewItem`/`trackPurchase` suppressed when consent is "denied") already existed in `commerce-events.test.ts` (lines 61-71, covering all 4 helpers) — no new test was needed.
+
 ## 2026-09-13 — AGENT 2 FRONTEND CONVERGENCE FINAL VERIFICATION & PACKET G1 COMPLETE (Score: 95/100, Ready for Merge)
 
 - DID:

@@ -119,6 +119,7 @@ vi.mock("@/components/ui/ilwir/DiamondIcon", () => ({
 
 vi.mock("@/lib/store-badges", () => ({
   BADGE_CLASS: {},
+  LOW_STOCK_THRESHOLD: 10,
   BADGE_LABEL: { best_seller: "Popular this month" },
   badgeLabel: (b: string) =>
     ({ best_seller: "Popular this month", low_stock: "Low Stock" }[b] ?? b),
