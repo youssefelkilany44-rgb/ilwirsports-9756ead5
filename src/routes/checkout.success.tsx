@@ -161,17 +161,28 @@ function SuccessPage() {
       : null;
 
   // Signed-in view (existing behaviour).
+  // Honest first-sale copy: only a webhook-confirmed paid/succeeded order may
+  // claim "Payment confirmed". Pending warns against double payment; failed
+  // offers retry + support with the reference. Unknown/loading reads as pending.
+  const signedInStatus = String(
+    purchaseOrder?.payment_status ?? purchaseOrder?.status ?? "",
+  ).toLowerCase();
+  const isPaid = signedInStatus === "paid" || signedInStatus === "succeeded";
+  const isFailed = signedInStatus === "failed" || signedInStatus === "cancelled";
+  const successSubtitle = !order_id
+    ? "We've recorded your payment. We'll notify you once it's confirmed."
+    : isPaid
+      ? `Payment confirmed · Reference ${ref}. Your order is on its way.`
+      : isFailed
+        ? `Payment could not be completed. You can retry payment or contact support with reference ${ref}.`
+        : "We're confirming your payment with your provider. Please do not submit payment twice. You can monitor progress here or in your order history.";
   return (
     <CompletionScene
       open
       tone="gold"
       eyebrow="Order received"
       title="Bismillah — your order is in."
-      subtitle={
-        order_id
-          ? `Reference · ${ref}. We'll notify you once it's confirmed.`
-          : "We've recorded your payment. We'll notify you once it's confirmed."
-      }
+      subtitle={successSubtitle}
       icon={DiamondIcon}
     >
       <div className="flex flex-col gap-3">
@@ -213,6 +224,19 @@ function GuestReceiptView({
   onStore: () => void;
 }) {
   const o: any = guestOrder.data;
+  // Honest first-sale copy mirrors the signed-in view: only paid/succeeded may
+  // claim "Payment confirmed". Pending warns against double payment and
+  // confirms the receipt is recorded; failed offers retry + support reference.
+  const guestStatus = String(o?.status ?? o?.payment_status ?? "").toLowerCase();
+  const isGuestPaid = guestStatus === "paid" || guestStatus === "succeeded";
+  const isGuestFailed = guestStatus === "failed" || guestStatus === "cancelled";
+  const guestStatusLine = !o
+    ? null
+    : isGuestPaid
+      ? `Payment confirmed · Reference ${ref_}. Your order is on its way.`
+      : isGuestFailed
+        ? `Payment could not be completed. You can retry payment or contact support with reference ${ref_}.`
+        : "We're confirming your payment — please do not pay twice. Your receipt is recorded and you can follow its progress here.";
   const resend = useServerFn(resendGuestSignInLink);
   const [cooldown, setCooldown] = useState(0);
   const qc = useQueryClient();
@@ -241,7 +265,7 @@ function GuestReceiptView({
       title={o ? `Bismillah — order #${ref_} is in.` : "Order received"}
       subtitle={
         o
-          ? `${formatPriceCents(o.total_cents ?? 0, o.currency ?? "MYR")} · shipping to ${o.shipping_city ?? "you"}. Check your email for the magic-link sign-in and full receipt.`
+          ? `${formatPriceCents(o.total_cents ?? 0, o.currency ?? "MYR")} · shipping to ${o.shipping_city ?? "you"}. ${guestStatusLine} Check your email for the magic-link sign-in and full receipt.`
           : guestOrder.isError
             ? "We couldn't load this receipt. Retry below, or use the link from your email."
             : "Loading your receipt…"
