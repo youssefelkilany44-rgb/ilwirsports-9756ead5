@@ -30,6 +30,8 @@ import { Roster } from "@/components/clubs/detail/Roster";
 import { Rankings } from "@/components/clubs/detail/Rankings";
 import { ClubFeeJoinSheet } from "@/components/clubs/ClubFeeJoinSheet";
 import { ClubChatSection } from "@/components/clubs/detail/ClubChatSection";
+import { ClubHistorySection } from "@/components/clubs/detail/ClubHistorySection";
+import { ClubAboutMembershipSection } from "@/components/clubs/detail/ClubAboutMembershipSection";
 import { mergeSponsors, sponsorTierLabel, sponsorTierPillClass } from "@/lib/sponsor-tier";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Shimmer } from "@/components/ui/Shimmer";
@@ -403,6 +405,12 @@ export function ClubDetailPage() {
     id: string,
   ): { state: SectionState | "hidden"; reason: UnavailableReason | null } => {
     if (!data) return { state: "hidden", reason: null };
+    if (id === "about_membership") {
+      return { state: "ready", reason: null };
+    }
+    if (id === "history_achievements") {
+      return { state: "unavailable", reason: "unshipped" };
+    }
     if (id === "social") {
       // Socials load in their own query; keep their state, honest per read.
       if (sections.sponsors) {
@@ -554,6 +562,28 @@ export function ClubDetailPage() {
             onRetry={() => refetch()}
           />
         );
+      case "history_achievements":
+        return (
+          <ClubHistorySection
+            key={id}
+            honours={[]}
+            state={(slotState("history_achievements").state as SectionState) || "unavailable"}
+            reason={slotState("history_achievements").reason ?? "unshipped"}
+            onRetry={() => refetch()}
+          />
+        );
+      case "about_membership":
+        return (
+          <ClubAboutMembershipSection
+            key={id}
+            plans={data.plans ?? []}
+            joinPolicy={joinPolicy}
+            memberCount={(data as any).memberCount ?? c.member_count ?? null}
+            state={(slotState("about_membership").state as SectionState) || "ready"}
+            reason={slotState("about_membership").reason ?? undefined}
+            onRetry={() => refetch()}
+          />
+        );
       // identity (1), primary_action (2) and sport_location (3) are the
       // ClubHeader hero; summary_stats (4) and upcoming_sessions (9) fold into
       // NextSession/Competitions until their dedicated components exist.
@@ -564,8 +594,7 @@ export function ClubDetailPage() {
       case "upcoming_sessions":
         return null;
       default:
-        // crew_leadership (12), history_achievements (15),
-        // about_membership (17) — no component yet; their slot state is
+        // crew_leadership (12) — no component yet; its slot state is
         // unavailable/unshipped and renders null here rather than a fabricated
         // placeholder (FR-017). SectionStateView renders the honest states for
         // the slots that do mount.
