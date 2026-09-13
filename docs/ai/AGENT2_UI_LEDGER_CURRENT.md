@@ -96,6 +96,8 @@ The following packets represent all actionable frontend work:
 | **Packet P3-A** | `ParticipantActionSheet` extraction, Vaul Drawer (`z-[50]`) + Radix AlertDialog (`z-[70]`), touch targets >=44px, zero `window.confirm` | `e8c5d71f0` | `host-participant-actions.test.ts` (22/22) | `tsc --noEmit` exit 0, zero whitespace errors |
 | **Packet P3-B** | Club Detail Sections 15 & 17 (`ClubHistorySection`, `ClubAboutMembershipSection`), 7-locale i18n, `about_membership` live | `a8b8a953e` | `club-section-shell-states.test.tsx` (12/12), `club-section-order.test.ts` (16/16) | `tsc --noEmit` exit 0, zero fabricated honours |
 | **Packet P3-C** | First-sale return copy, status-gated receipts, zero-flicker checkout skeleton | `22be136ff` | `checkout-discounts-order-summary.test.ts` (5/5), `guest-checkout-payment-resume.test.tsx` (3/3) | `tsc --noEmit` exit 0, no premature "Paid" claims |
+| **Packet P3-D** | Localized club action tier accessible landmark names (`club.tier.explore`, `club.tier.organize`, `club.tier.manage`) across 7 locales (S-C11f) | `3a6fb0e8d` | `club-action-tiers.test.tsx` (1/1) | `tsc --noEmit` exit 0, zero whitespace errors |
 
-**All 3 Phase 3 packets landed and pushed to `origin/antigravity/ui-phase3-0913` (tip `22be136ff`).**
+**All 4 Phase 3 packets landed and pushed to `origin/antigravity/ui-phase3-0913` (tip `3a6fb0e8d`).**
+
 
