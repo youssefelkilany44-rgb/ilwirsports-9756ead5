@@ -1912,62 +1912,108 @@ export const updateOrderStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     await assertStaff(supabase, userId, ["admin", "super_admin", "store_manager"]);
-
-    const { data: prev } = await supabaseAdmin
-      .from("orders")
-      .select("status, tracking_number")
-      .eq("id", data.id)
-      .maybeSingle();
-    if (!prev) throw new Error("Order not found");
-
-    // The state machine is enforced HERE, not in the admin screen. Until now
-    // this handler took any value the Postgres enum accepted, so cancelled ->
-    // paid, refunded -> paid and pending -> delivered all wrote through. The UI
-    // never offered those, which is precisely why it was not a boundary: a
-    // stale tab, a retry, a script or two admins on the same order all arrive
-    // straight here.
-    const transition = checkOrderTransition((prev as any).status, data.status);
-    if (!transition.ok) throw new Error(transition.reason);
-
-    const update: any = { status: data.status };
-    if (data.notes !== undefined) update.notes = data.notes;
-    if (data.tracking_number !== undefined && data.tracking_number !== "") {
-      update.tracking_number = data.tracking_number;
-    }
-    const { data: order, error } = await supabaseAdmin
-      .from("orders")
-      .update(update)
-      .eq("id", data.id)
-      .select("user_id, status, tracking_number")
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-
-    // A bare tracking number is not actionable: the customer cannot tell which
-    // courier it belongs to. Recorded separately so a missing column degrades
-    // to "no carrier recorded" rather than failing the whole transition.
-    if (data.carrier !== undefined || data.tracking_url !== undefined) {
-      await stampOrderShipment(supabaseAdmin as any, data.id, {
-        carrier: data.carrier,
-        tracking_url: data.tracking_url,
-      });
-    }
-    if (order) {
-      // Audit + customer notify live in order-status-side-effects.ts so the
-      // S-A02 chain is unit-provable without a database. Behaviour unchanged.
-      const { recordOrderStatusSideEffects } = await import("@/lib/order-status-side-effects");
-      const sideEffects = await recordOrderStatusSideEffects(supabaseAdmin as any, {
-        orderId: data.id,
-        actorId: userId,
-        prevStatus: (prev as any)?.status ?? null,
-        prevTrackingNumber: (prev as any)?.tracking_number ?? null,
-        nextStatus: data.status,
-        trackingNumber: update.tracking_number,
-        userId: (order.user_id as string | null) ?? null,
-      });
-      void sideEffects;
-    }
-    return { ok: true };
+    return updateOrderStatusCore(supabaseAdmin, data, { userId, supabase });
   });
+
+/**
+ * Hermetic core of `updateOrderStatus` (PACKET-A1).
+ *
+ * All database access goes through the injected `adminClient` so unit tests
+ * can supply a mocked client without a live database. In production the
+ * handler passes the real `supabaseAdmin`, so behaviour is identical to the
+ * previous inline implementation plus the optimistic-concurrency CAS guard.
+ *
+ * CAS: the `orders.update` filters by BOTH `.eq("id", ...)` AND
+ * `.eq("status", prevStatus)`. If a concurrent writer changed the status
+ * between the pre-read and the update, 0 rows match and we throw
+ * ORDER_STATUS_CONFLICT instead of blindly overwriting the state machine.
+ */
+export async function updateOrderStatusCore(
+  adminClient: any,
+  data: { id: string; status: string; notes?: string; tracking_number?: string; carrier?: string; tracking_url?: string },
+  context: { userId: string; supabase?: any },
+): Promise<{ ok: true }> {
+  const { userId } = context;
+
+  // Staff check via the INJECTED client (mirrors assertStaff with the same
+  // allowed roles, including the admin -> super_admin expansion). assertStaff
+  // itself reads via the global supabaseAdmin and is kept intact for the
+  // handler path above; the core must not touch the global so tests stay
+  // hermetic.
+  const allowed = ["admin", "super_admin", "store_manager"] as const;
+  const { data: roleRows, error: roleErr } = await adminClient
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId);
+  if (roleErr) throw new Error(roleErr.message);
+  const roles = ((roleRows ?? []) as any[]).map((r: any) => r.role);
+  const effectiveAllowed = new Set<string>(allowed as unknown as string[]);
+  if (effectiveAllowed.has("admin")) {
+    effectiveAllowed.add("super_admin");
+  }
+  if (!roles.some((r: string) => effectiveAllowed.has(r))) {
+    throw new Error("Staff access required");
+  }
+
+  const { data: prev } = await adminClient
+    .from("orders")
+    .select("status, tracking_number")
+    .eq("id", data.id)
+    .maybeSingle();
+  if (!prev) throw new Error("Order not found");
+
+  // The state machine is enforced HERE, not in the admin screen. Until now
+  // this handler took any value the Postgres enum accepted, so cancelled ->
+  // paid, refunded -> paid and pending -> delivered all wrote through. The UI
+  // never offered those, which is precisely why it was not a boundary: a
+  // stale tab, a retry, a script or two admins on the same order all arrive
+  // straight here.
+  const transition = checkOrderTransition((prev as any).status, data.status);
+  if (!transition.ok) throw new Error(transition.reason);
+
+  const update: any = { status: data.status };
+  if (data.notes !== undefined) update.notes = data.notes;
+  if (data.tracking_number !== undefined && data.tracking_number !== "") {
+    update.tracking_number = data.tracking_number;
+  }
+  const { data: order, error } = await adminClient
+    .from("orders")
+    .update(update)
+    .eq("id", data.id)
+    .eq("status", (prev as any).status)
+    .select("user_id, status, tracking_number")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!order && !error) {
+    throw new Error("ORDER_STATUS_CONFLICT: Order status was modified concurrently. Please refresh.");
+  }
+
+  // A bare tracking number is not actionable: the customer cannot tell which
+  // courier it belongs to. Recorded separately so a missing column degrades
+  // to "no carrier recorded" rather than failing the whole transition.
+  if (data.carrier !== undefined || data.tracking_url !== undefined) {
+    await stampOrderShipment(adminClient as any, data.id, {
+      carrier: data.carrier,
+      tracking_url: data.tracking_url,
+    });
+  }
+  if (order) {
+    // Audit + customer notify live in order-status-side-effects.ts so the
+    // S-A02 chain is unit-provable without a database. Behaviour unchanged.
+    const { recordOrderStatusSideEffects } = await import("@/lib/order-status-side-effects");
+    const sideEffects = await recordOrderStatusSideEffects(adminClient as any, {
+      orderId: data.id,
+      actorId: userId,
+      prevStatus: (prev as any)?.status ?? null,
+      prevTrackingNumber: (prev as any)?.tracking_number ?? null,
+      nextStatus: data.status,
+      trackingNumber: update.tracking_number,
+      userId: (order.user_id as string | null) ?? null,
+    });
+    void sideEffects;
+  }
+  return { ok: true };
+}
 
 export const getMyOrderTimeline = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
