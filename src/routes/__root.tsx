@@ -448,6 +448,7 @@ function RootComponent() {
   useEffect(() => {
     applyThemeMode(themeMode);
   }, [themeMode]);
+  const toasterTheme = themeMode === "day" ? "light" : "dark";
 
   // Stability policy: the ONLY service worker we keep registered is the
   // Firebase Cloud Messaging worker (`/firebase-messaging-sw.js`). Any other
@@ -742,7 +743,7 @@ function RootComponent() {
               </QueryErrorBoundary>
             </ReportingErrorBoundary>
             {!hideBottomNav && <BottomNav />}
-            <Toaster theme="dark" position="top-center" richColors />
+            <Toaster theme={toasterTheme} position="top-center" richColors />
             {!isStoreSurface && !isAdminSurface && <PlaybookPill />}
             <PlaybookCelebrationBridge />
             <NetworkStatusIndicator />
