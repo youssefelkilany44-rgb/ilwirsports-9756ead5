@@ -661,6 +661,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
       plansRowsRes,
       teamsRes,
       clubChatRes,
+      honoursRes,
     ] = await Promise.all([
       supabase
         .from("club_members")
@@ -778,6 +779,12 @@ export const getClubDetail = createServerFn({ method: "GET" })
         .select("id, enabled")
         .eq("club_id", clubUuid)
         .maybeSingle() as Promise<{ data: { id: string; enabled: boolean } | null; error: unknown }>),
+      supabase
+        .from("club_honours")
+        .select("*")
+        .eq("club_id", clubUuid)
+        .order("awarded_at", { ascending: false })
+        .limit(20),
     ]);
 
     const members = membersRes.data;
@@ -832,6 +839,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
       leagues: leagues ?? [],
       whatsapp: whatsappRows ?? [],
       plans: plansRows ?? [],
+      honours: honoursRes.data ?? [],
       teams: ((teamsRows ?? []) as any[]).map((t) => ({
         id: t.id,
         name: t.name,
@@ -860,6 +868,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
         plans: sectionState(plansRowsRes),
         teams: sectionState(teamsRes),
         club_chat: clubChatState,
+        honours: sectionState(honoursRes),
       },
       sectionReasons: {
         members: sectionReason(membersRes),
@@ -873,6 +882,7 @@ export const getClubDetail = createServerFn({ method: "GET" })
         plans: sectionReason(plansRowsRes),
         teams: sectionReason(teamsRes),
         club_chat: clubChatReason,
+        honours: sectionReason(honoursRes),
       },
     };
   });

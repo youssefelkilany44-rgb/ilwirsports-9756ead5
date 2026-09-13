@@ -409,6 +409,11 @@ export function ClubDetailPage() {
       return { state: "ready", reason: null };
     }
     if (id === "history_achievements") {
+      // Honours now load in the club detail fan-out. Keep the unshipped
+      // fallback only when the read is genuinely absent, so a failed read
+      // still reports itself as failed rather than as "not shipped".
+      const st = sections.honours;
+      if (st) return { state: st, reason: reasons.honours ?? null };
       return { state: "unavailable", reason: "unshipped" };
     }
     if (id === "social") {
@@ -566,9 +571,9 @@ export function ClubDetailPage() {
         return (
           <ClubHistorySection
             key={id}
-            honours={[]}
-            state={(slotState("history_achievements").state as SectionState) || "unavailable"}
-            reason={slotState("history_achievements").reason ?? "unshipped"}
+            honours={(data as any).honours ?? []}
+            state={(sections.honours ?? slotState("history_achievements").state) as SectionState}
+            reason={reasons.honours ?? slotState("history_achievements").reason ?? "unshipped"}
             onRetry={() => refetch()}
           />
         );
