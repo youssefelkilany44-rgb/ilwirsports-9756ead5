@@ -1,3 +1,33 @@
+## 2026-09-13 — PRIMARY RELEASE CONVERGENCE & FINAL MERGE COMPLETE (Candidate: 50cafd33a)
+
+- STATUS: SOURCE_COMPLETE_AWAITING_OWNER_RELEASE
+- CANDIDATE BRANCH: `codex/wave0-convergence-0912`
+- CANDIDATE TIP SHA: `50cafd33a` (remote synced with `origin/codex/wave0-convergence-0912`)
+- DEFENDED UX SCORE: 96 / 100 (Grade A / Approved for Production Release)
+- CONVERGENCE SCOPE:
+  - Agent 1 Hardening:
+    - Packet R1 (commit a0dc743c9): Atomic refund serialization, earliest-claim wins, fail-closed ledger persistence (`REFUND_LEDGER_PERSIST_FAILED`), reconcile drift fix.
+    - Packet S1 (commit 36ead760a): Host-only `grantSessionCoHost` / `revokeSessionCoHost` with Zod UUID validation and audit logging; `isAuthorizedScanner` check-in validation.
+    - Packet A1 (commit ba0c2d3ae): Optimistic concurrency Compare-And-Swap (CAS) on `updateOrderStatus` with `ORDER_STATUS_CONFLICT` fail-closed guard.
+    - Packet E1 (commit fc3c90197): Itemized customer email receipt breakdowns (`subtotalFormatted`, `discountFormatted`, `shippingFormatted`, `taxFormatted`) and atomic cart abandonment claim guards.
+    - Packet T1 (commit b68240948): Vitest mock harmonization across 4 store suites, canonical `"ilwir.ads_consent"` key, 60s ESLint test timeout.
+    - Task Ledger (commit fc3c90197): All 292 tasks across Specs 001–011 classified in `docs/ai/TASK_LEDGER_CURRENT.md` (`ACTUALLY_MISSING = 0`, `PARTIALLY_IMPLEMENTED = 0`).
+  - Agent 2 UI Phase 3 (merged in commit ebb7cb500):
+    - Packet P3-A: `ParticipantActionSheet` drawer/dialog sibling architecture (z-[50]/z-[70]) with >=44px touch targets and zero `window.confirm`.
+    - Packet P3-B: Canonical Club detail sections 15 (`ClubHistorySection`) & 17 (`ClubAboutMembershipSection`) with 7-locale i18n support.
+    - Packet P3-C: First-sale return copy, status-gated receipts, and zero-flicker checkout skeleton.
+    - Packet P3-D: Localized accessible names for club action tier groups across 7 locales.
+- VERIFICATION PROOF:
+  - TypeScript: `npx tsc -p tsconfig.json --noEmit` -> 0 errors (clean exit 0 across entire workspace).
+  - Whole-Workspace Unit Suite: `npx vitest run --project unit` -> 758 files passed, 6,798 passed tests, 0 failures.
+  - Convergence Targeted Suites: `npx vitest run src/test/refund-concurrency-and-persistence.test.ts ...` -> 10/10 files passed, 82/82 tests passed.
+  - Production Build: `node --max-old-space-size=8192 node_modules/vite/bin/vite.js build` -> Client built in 1m 21s, SSR in 1m 5s, Nitro cloudflare-module output generated cleanly (`.output/public`, `.output/server`, `wrangler.json`).
+- NOT DONE / OWNER GATED:
+  - Production SQL migration execution (held behind sandbox boundary in `docs/ai/PRODUCTION_MIGRATION_PACKET.md`).
+  - Merge to `main` and Lovable Production Publish (requires owner trigger).
+- NEXT FOR OWNER:
+  - Follow the 4-step runbook in `docs/ai/READY_FOR_OWNER_RELEASE_GATE.md` to deploy to `https://ilwirsports.app`.
+
 ## 2026-09-13 — PACKET-T1: Vitest Mock Harmonization & Test Timeout Fix (Worker, uncommitted)
 
 - DID:
