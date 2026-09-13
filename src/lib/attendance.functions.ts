@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { coHostCan } from "@/lib/sessions/co-host-authority";
 import { fetchProfilesByIds } from "@/lib/profile-cache.server";
 
 /**
@@ -48,6 +49,36 @@ async function attachProfile(supabase: any, part: any) {
   if (!part?.user_id) return part;
   const map = await fetchProfilesByIds(supabase, [part.user_id]);
   return { ...part, profiles: map.get(part.user_id) ?? null };
+}
+
+/**
+ * Scan/check-in authority (Packet S1): the session host, or an ACTIVE
+ * co-host (`session_co_hosts` row with `revoked_at IS NULL`) while the
+ * read-only allowlist still permits the `check_in` action.
+ *
+ * Fail-closed: unknown sessions/users, a revoked/expired co-host row, a
+ * lookup error, or a missing client all deny. Non-attendance powers (issue
+ * refund, delete session, transfer ownership) are NOT covered here and stay
+ * strictly host-only at their own call sites.
+ */
+export async function isAuthorizedScanner(
+  session: { id: string; host_id: string } | null | undefined,
+  userId: string | null | undefined,
+  supabase?: any,
+): Promise<boolean> {
+  if (!session?.id || !userId) return false;
+  if (session.host_id === userId) return true;
+  if (!coHostCan("check_in")) return false;
+  if (!supabase) return false;
+  const { data, error } = await supabase
+    .from("session_co_hosts")
+    .select("user_id")
+    .eq("session_id", session.id)
+    .eq("user_id", userId)
+    .is("revoked_at", null)
+    .maybeSingle();
+  if (error) return false;
+  return !!data;
 }
 
 /**
@@ -189,9 +220,12 @@ async function runScan(
     };
   }
 
-  const sess = await readSessionForAuthz(sessionId, "host_id, title, start_at, end_at, status");
+  const sess = await readSessionForAuthz(
+    sessionId,
+    "id, host_id, title, start_at, end_at, status",
+  );
 
-  if (!sess || sess.host_id !== userId) {
+  if (!sess || !(await isAuthorizedScanner(sess, userId, supabase))) {
     return {
       ok: false,
       reason: "not_host",
@@ -477,9 +511,9 @@ export const lookupParticipantForScan = createServerFn({ method: "POST" })
       };
     }
 
-    const sess = await readSessionForAuthz(data.session_id, "host_id, status, end_at");
+    const sess = await readSessionForAuthz(data.session_id, "id, host_id, status, end_at");
 
-    if (!sess || sess.host_id !== userId) {
+    if (!sess || !(await isAuthorizedScanner(sess, userId, supabase))) {
       return {
         ok: false as const,
         reason: "not_host" as const,

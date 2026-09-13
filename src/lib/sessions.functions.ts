@@ -10,6 +10,7 @@ import {
 } from "@/lib/sport-settings";
 import { FREE_LIMITS, hasPerk } from "@/lib/membership-perks";
 import { assertSessionPayment } from "@/lib/session-payment-rules";
+import { coHostCan } from "@/lib/sessions/co-host-authority";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
@@ -2804,4 +2805,160 @@ export const getMySessionAccessState = createServerFn({ method: "POST" })
       clubId: sess.club_id ?? null,
       access: (sess as any).access ?? null,
     };
+  });
+
+// ===== Session co-host management (Packet S1) =====
+//
+// Host-only grant/revoke of co-host powers. Co-host rows live in
+// `session_co_hosts` (migration 20260904030200); an active row has
+// `revoked_at IS NULL`. Every grant/revoke writes an `admin_audit_log` row;
+// an audit failure throws so the call never reports success without a trail.
+//
+// The permission boundary itself (what a co-host may/may not do) stays in the
+// read-only `co-host-authority.ts` allowlist — this module only decides WHO
+// holds the role, never what the role can do.
+
+export const GrantSessionCoHostInput = z.object({
+  sessionId: z.string().uuid(),
+  targetUserId: z.string().uuid(),
+});
+
+export const RevokeSessionCoHostInput = z.object({
+  sessionId: z.string().uuid(),
+  targetUserId: z.string().uuid(),
+});
+
+type CoHostContext = { userId: string };
+
+async function readSessionHost(admin: any, sessionId: string) {
+  const { data: session, error } = await admin
+    .from("sessions")
+    .select("id, host_id")
+    .eq("id", sessionId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!session) throw new Error("Session not found");
+  return session as { id: string; host_id: string };
+}
+
+async function auditCoHostChange(
+  admin: any,
+  action: "grant_session_co_host" | "revoke_session_co_host",
+  sessionId: string,
+  actorId: string,
+  targetUserId: string,
+) {
+  const { error } = await admin.from("admin_audit_log").insert({
+    actor_id: actorId,
+    action,
+    resource_type: "session_co_host",
+    resource_id: sessionId,
+    metadata: {
+      session_id: sessionId,
+      target_user_id: targetUserId,
+      granted_by: actorId,
+    },
+  });
+  // Fail-closed: a grant/revoke without an audit trail must not report success.
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Testable core of `grantSessionCoHost` — takes the privileged client
+ * explicitly so unit tests can inject a mock instead of the service role.
+ */
+export async function grantSessionCoHostCore(
+  supabaseAdmin: any,
+  input: { sessionId: string; targetUserId: string },
+  context: CoHostContext,
+) {
+  const { sessionId, targetUserId } = GrantSessionCoHostInput.parse(input);
+  if (!context?.userId) throw new Error("Sign in required");
+  const session = await readSessionHost(supabaseAdmin, sessionId);
+  if (session.host_id !== context.userId) {
+    throw new Error("FORBIDDEN: Only the session host can grant co-host permissions.");
+  }
+  if (targetUserId === session.host_id) {
+    throw new Error("FORBIDDEN: The session host cannot be a co-host of their own session.");
+  }
+  // Allowlist invariant pin: granting is a host-only power — the action is
+  // deliberately absent from CO_HOST_ALLOWED, so an active co-host reaching
+  // this line is still rejected fail-closed (the host gate above is the
+  // enforcer; this assertion survives allowlist edits that would otherwise
+  // silently widen co-host power).
+  if (coHostCan("grant_session_co_host")) {
+    throw new Error("FORBIDDEN: Co-hosts cannot grant co-host permissions.");
+  }
+  const { error: upsertError } = await supabaseAdmin.from("session_co_hosts").upsert(
+    {
+      session_id: sessionId,
+      user_id: targetUserId,
+      granted_by: context.userId,
+      revoked_at: null,
+    },
+    { onConflict: "session_id,user_id" },
+  );
+  if (upsertError) throw new Error(upsertError.message);
+  await auditCoHostChange(
+    supabaseAdmin,
+    "grant_session_co_host",
+    sessionId,
+    context.userId,
+    targetUserId,
+  );
+  return { success: true, sessionId, targetUserId };
+}
+
+/**
+ * Testable core of `revokeSessionCoHost` — soft-revokes by stamping
+ * `revoked_at` on the active row (history is preserved, never deleted).
+ */
+export async function revokeSessionCoHostCore(
+  supabaseAdmin: any,
+  input: { sessionId: string; targetUserId: string },
+  context: CoHostContext,
+) {
+  const { sessionId, targetUserId } = RevokeSessionCoHostInput.parse(input);
+  if (!context?.userId) throw new Error("Sign in required");
+  const session = await readSessionHost(supabaseAdmin, sessionId);
+  if (session.host_id !== context.userId) {
+    throw new Error("FORBIDDEN: Only the session host can revoke co-host permissions.");
+  }
+  const { error: updateError } = await supabaseAdmin
+    .from("session_co_hosts")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("session_id", sessionId)
+    .eq("user_id", targetUserId)
+    .is("revoked_at", null);
+  if (updateError) throw new Error(updateError.message);
+  await auditCoHostChange(
+    supabaseAdmin,
+    "revoke_session_co_host",
+    sessionId,
+    context.userId,
+    targetUserId,
+  );
+  return { success: true, sessionId, targetUserId };
+}
+
+export const grantSessionCoHost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sessionId: string; targetUserId: string }) =>
+    z.object({ sessionId: z.string().uuid(), targetUserId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return grantSessionCoHostCore(supabaseAdmin as any, data, { userId });
+  });
+
+export const revokeSessionCoHost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { sessionId: string; targetUserId: string }) =>
+    z.object({ sessionId: z.string().uuid(), targetUserId: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { userId } = context as any;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return revokeSessionCoHostCore(supabaseAdmin as any, data, { userId });
   });

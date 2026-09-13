@@ -1,3 +1,14 @@
+## 2026-09-13 — PACKET S1: Session Co-Host Management & Attendance Check-in Authority (Worker, uncommitted)
+
+- DID:
+  1. `src/lib/sessions.functions.ts`: added host-only `grantSessionCoHost` / `revokeSessionCoHost` server fns (uuid validators, `session.host_id === context.userId` gate, host-self-grant rejection, upsert into `session_co_hosts` with `onConflict: "session_id,user_id"`, soft-revoke via `revoked_at` stamp, fail-closed `admin_audit_log` rows `grant_session_co_host` / `revoke_session_co_host`). Testable cores `grantSessionCoHostCore` / `revokeSessionCoHostCore` take the privileged client explicitly; allowlist invariant pinned via `coHostCan` (read-only `co-host-authority.ts` untouched).
+  2. `src/lib/attendance.functions.ts`: added exported `isAuthorizedScanner(session, userId, supabase)` (host OR active `session_co_hosts` row with `revoked_at IS NULL` + `coHostCan("check_in")`, fail-closed); `runScan` and `lookupParticipantForScan` delegate to it (reason `not_host` + UI-mapped messages preserved). `scan_audit_log` already records `scanner_id: context.userId`. List/export/audit reads and all refund/delete paths stay host-only.
+  3. `src/test/session-cohost.test.ts` (NEW): 7 mocked-client tests (grant-ok incl. self-grant rejection, nonhost-forbidden, cohost-forbidden, revoke-ok incl. nonhost-rejection + audit-failure-abort, cohost-checkin-allowed end-to-end via `scanAttendance`, revoked-denied, forbidden-actions allowlist + source pins).
+- EVIDENCE: `npx vitest run src/test/session-cohost.test.ts` → 7/7 passed; neighbors (moderation/refund-invariants, host-participant-actions, conv-b-auth, waitlist-wire, invite-rules, release-train-guards) 95 passed / 36 pre-existing DB-gated skips; `npx tsc --noEmit` exit 0; `git diff --check` clean.
+- FAILED: None. BLOCKED: None.
+- NOT DONE: commit/push (per packet: orchestrator commits); production migration apply / live-DB verification (no `session_audit_log` table exists — audit uses canonical `admin_audit_log` columns).
+- NEXT: orchestrator review + commit; RLS note — co-host scan writes ride the caller client and will need the host/staff `session_participants` UPDATE + `scan_audit_log` INSERT policies to cover active co-hosts (no migration touched per packet boundary).
+
 ## 2026-09-13 — AGENT 2 FRONTEND CONVERGENCE FINAL VERIFICATION & PACKET G1 COMPLETE (Score: 95/100, Ready for Merge)
 
 - DID:
