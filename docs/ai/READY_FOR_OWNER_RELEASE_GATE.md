@@ -3,10 +3,13 @@
 > **CANDIDATE STATUS: SOURCE_COMPLETE_AWAITING_OWNER_RELEASE**  
 > **Target Environment**: Production (`https://ilwirsports.app`)  
 > **Release Candidate Branch**: `codex/wave0-convergence-0912`  
-> **Candidate Tip SHA**: `ebb7cb5006a660674d2d700a2e0e3d2cdab9934a`  
-> **Main Base SHA**: `50e31e66b4fcb37bec3bd63d0422f27ac986f8de`  
+> **RELEASE_BRANCH_TIP_SHA**: `5a47121e3d8bdddd5dd82ce51740af86193ba3b7`  
+> **CODE_BASE_SHA (`origin/main`)**: `50e31e66b4fcb37bec3bd63d0422f27ac986f8de`  
 > **Defended Release UX Quality Score**: **96 / 100** (Grade A / Approved for Production Release)  
-> **Verification Status**: 100% Green (6,798 unit tests passed across 758 test files, 82/82 convergence tests passed, 0 TypeScript errors, clean Vite/Nitro production build)
+> **Verification Status**: prior-agent source claims (6,798 unit tests across 758 files, 82/82 convergence, 0 TypeScript errors, clean Vite/Nitro build). Re-verified fresh below and in `docs/ai/RELEASE_SHA_TRUTH.md`.
+>
+> **⚠ SHA DRIFT CORRECTED 2026-09-13**: this header previously pinned tip `ebb7cb500`, which is three
+> commits behind the true tip `5a47121e3`. See `docs/ai/RELEASE_SHA_TRUTH.md` for the canonical vocabulary.
 
 ---
 
@@ -34,16 +37,21 @@ Per **Section 16 (Final Live Release Law)** and **Section 18 (Autonomous Mode)**
 
 ## 2. Cryptographic & Build Verification Proof
 
+> The rows below are **prior-agent claims**, not re-run in this orchestration pass except where marked
+> `RE-VERIFIED 2026-09-13`. Treat unmarked rows as `UNVERIFIED —` until a fresh command is recorded.
+
 | Verification Gate | Command | Expected Output | Observed Result |
 |---|---|---|---|
-| **Remote Git Match** | `git ls-remote origin codex/wave0-convergence-0912` | Matches `HEAD` SHA | `ebb7cb5006a660674d2d700a2e0e3d2cdab9934a` (100% Match) |
-| **TypeScript Typecheck** | `npx tsc -p tsconfig.json --noEmit` | `exit 0`, 0 errors | **0 errors (clean across whole workspace)** |
-| **Whole-Workspace Unit Suite** | `npx vitest run --project unit` | 758 files pass | **758 files passed (6,798 passed tests, 0 failures)** |
-| **Convergence Targeted Suites** | `npx vitest run src/test/refund-concurrency-and-persistence.test.ts ...` | 10/10 suites pass | **10/10 passed (82/82 tests)** |
-| **Agent 2 UI Suites** | `npx vitest run src/test/bottom-nav-seven-tabs.test.ts ...` | 8/8 suites pass | **8/8 passed (79/79 tests)** |
-| **Backend Hardened Suites** | `npx vitest run src/test/hitpay-webhook-cas-hardening.test.ts ...` | 9/9 suites pass | **9/9 passed (96/96 tests)** |
-| **WCAG AA Contrast** | `npx vitest run src/test/contrast-wcag-aa.test.ts` | 5/5 pass, 0 violations | **5/5 passed (0 violations across src/)** |
-| **Vite/Nitro Production Build** | `node --max-old-space-size=8192 node_modules/vite/bin/vite.js build` | `exit 0`, `.output/` created | **Client built in 1m 21s, SSR in 1m 5s, Nitro cloudflare-module exit 0** |
+| **Remote Git Match** | `git ls-remote origin refs/heads/codex/wave0-convergence-0912` | Equals `RELEASE_BRANCH_TIP_SHA` | **RE-VERIFIED 2026-09-13** → `5a47121e3d8bdddd5dd82ce51740af86193ba3b7` (equals local HEAD) |
+| **TypeScript Typecheck** | `npx tsc -p tsconfig.json --noEmit` | `exit 0`, 0 errors | **RE-VERIFIED 2026-09-13 on BE-01 branch `245b177b3`** → exit 0, 0 errors |
+| **Whole-Workspace Unit Suite** | `npx vitest run --project unit` | 758 files pass | `UNVERIFIED —` prior-agent claim (6,798 passed, 0 failures); not re-run this pass |
+| **Convergence Targeted Suites** | `npx vitest run src/test/refund-concurrency-and-persistence.test.ts ...` | 10/10 suites pass | `UNVERIFIED —` prior-agent claim (82/82 tests) |
+| **Agent 2 UI Suites** | `npx vitest run src/test/bottom-nav-seven-tabs.test.ts ...` | 8/8 suites pass | `UNVERIFIED —` prior-agent claim (79/79 tests) |
+| **Backend Hardened Suites** | `npx vitest run src/test/hitpay-webhook-cas-hardening.test.ts ...` | 9/9 suites pass | `UNVERIFIED —` prior-agent claim (96/96 tests) |
+| **WCAG AA Contrast** | `npx vitest run src/test/contrast-wcag-aa.test.ts` | 5/5 pass, 0 violations | `UNVERIFIED —` prior-agent claim |
+| **Vite/Nitro Production Build** | `node --max-old-space-size=8192 node_modules/vite/bin/vite.js build` | `exit 0`, `.output/` created | **RE-VERIFIED 2026-09-13** → exit 0, built in 1m 23s, `cloudflare-module` output. Nitro emitted: `[cloudflare] Wrangler config main is overridden and will be ignored.` |
+| **Cloudflare deploy artifact** | inspect `.output/server/wrangler.json` | correct `main`/assets | **RE-VERIFIED 2026-09-13** → `main: index.mjs`, `assets.binding: ASSETS`, `no_bundle: true`; `.wrangler/deploy/config.json` points at it |
+| **BE-01 club honours read** | `npx vitest run src/test/club-honours-read.test.ts` | 8 tests pass | **RE-VERIFIED 2026-09-13** → 8/8 passed on branch `feat/be01-club-honours-read` |
 
 ---
 
