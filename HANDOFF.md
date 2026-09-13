@@ -1,3 +1,51 @@
+## 2026-09-13 — ORCHESTRATION PASS: DELEGATION + BE-01 + SHA TRUTH (Candidate: 6aa0a3890)
+
+- STATUS: SOURCE_COMPLETE_AWAITING_OWNER_RELEASE
+- CANDIDATE BRANCH: `codex/wave0-convergence-0912`
+- RELEASE_BRANCH_TIP_SHA: `6aa0a38903f06fc027a5348760e70007bc27da8d` (pushed; `git ls-remote` verified)
+- CODE_BASE_SHA (`origin/main`): `50e31e66b4fcb37bec3bd63d0422f27ac986f8de`
+- DELEGATION FLEET: project `.delegate/config.json` now has ZERO Cline. plan/advisor =
+  `opencode/muse-spark-1.3-contributor-free` xhigh readOnly; implementer/feature/worker =
+  `asai/deepseek-v4.1-flash`. All 5 lanes resolved; dispatch proven (PLAN returned READY; FEATURE
+  produced the BE-01 packet).
+- DID THIS PASS:
+  - Dispatched PLAN (muse-spark) — produced a full read-only verdict with file:line evidence.
+  - ADVISOR lane hit a provider free-tier rate limit (`FreeUsageLimitError` 429) twice; per delegation
+    law no verdict was fabricated. The orchestrator performed the advisor inspection directly.
+  - FEATURE delegate implemented `BE-01` (club honours live read); orchestrator reviewed the diff and
+    re-ran the gates: `vitest src/test/club-honours-read.test.ts` 8/8, `tsc --noEmit` 0 errors.
+  - Integrated BE-01 into the candidate (`6aa0a3890`); re-ran tsc (0) and the suite (8/8) post-merge.
+  - Corrected release-metadata drift; added `docs/ai/RELEASE_SHA_TRUTH.md` with SHA vocabulary.
+- FALSIFIED (important):
+  - `wrangler.jsonc main: src/server.ts` is NOT a defect. The fresh build log prints
+    `[cloudflare] Wrangler config main is overridden and will be ignored.` and Nitro generates
+    `.output/server/wrangler.json` (`main: index.mjs`, `assets` binding). The earlier "P-WRANGLER"
+    packet is void.
+  - Lovable does not deploy through `wrangler.jsonc`; `.lovable/project.json` shows the Lovable
+    template. The Cloudflare Workers check is Lovable's own build.
+  - `origin/antigravity/ui-phase3-0913` EXISTS at `9cfa0939a` (an earlier brief claimed it did not).
+  - Agent 2 delta past the merged ancestor is ONE commit (`9cfa0939a`), test/mock only. No merge needed.
+- RE-VERIFIED GATES (this pass):
+  - `node --max-old-space-size=8192 node_modules/vite/bin/vite.js build` -> exit 0, 1m 23s.
+  - `npx tsc -p tsconfig.json --noEmit` -> 0 errors.
+  - `npx vitest run src/test/club-honours-read.test.ts --project unit` -> 8/8.
+- MONEY PATH (orchestrator inspection, file:line):
+  - `src/routes/api.public.webhooks.hitpay.ts:15-51` fail-closed salt + timing-safe HMAC (both
+    field-sorted and raw-body variants).
+  - `:58-70` CAS downgrade protection; `src/lib/hitpay-idempotency.server.ts` dedupe via DB UNIQUE
+    (`23505`) claimed BEFORE financial writes; constraint `hitpay_webhook_events_uniq` in
+    `supabase/migrations/20260620051026_*.sql`.
+  - `src/lib/membership.functions.ts:9-67` fails closed (`ok:false`), never a silent Free downgrade.
+- BLOCKED / OWNER GATED:
+  - Production migration applied-state is UNKNOWN from the repo. `docs/db-dump` is a 2026-06-08
+    snapshot predating all September migrations. The `.env` anon key is expired (REST returns 401), and
+    no service-role key or Supabase CLI is available, so no production schema probe was possible.
+  - GitHub Actions run JSON could not be pulled: the repo is private and neither `gh` nor a token is
+    available. CI config itself is well-formed (51/51 workflows have `runs-on`).
+  - Lovable Publish and live sandbox sale remain owner actions.
+- NOT DONE: full unit suite, production build on this exact post-merge SHA (built on `5570b2f26`),
+  live probes, Lovable sync verification.
+
 ## 2026-09-13 — PRIMARY RELEASE CONVERGENCE & FINAL MERGE COMPLETE (Candidate: 50cafd33a)
 
 - STATUS: SOURCE_COMPLETE_AWAITING_OWNER_RELEASE
