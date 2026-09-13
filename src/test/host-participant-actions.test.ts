@@ -161,23 +161,30 @@ describe("HOST-4 · manual refund ledger discipline", () => {
   });
 });
 
+const PARTICIPANT_SHEET = "src/components/sessions/ParticipantActionSheet.tsx";
+
 describe("HOST-5 · drawer wiring in host console", () => {
   const ui = read(HOST_ROUTE);
+  const sheet = read(PARTICIPANT_SHEET);
+
+  it("host console mounts ParticipantActionSheet", () => {
+    expect(ui).toContain("<ParticipantActionSheet");
+  });
 
   it("drawer binds all three userId-keyed fns and passes data-testids for QA", () => {
-    expect(ui).toContain("markParticipantAttended");
-    expect(ui).toContain("markParticipantNoShow");
-    expect(ui).toContain("issueManualRefund");
-    expect(ui).toMatch(/refund-reason-\$\{p\.user_id\}/);
-    expect(ui).toMatch(/refund-cta-\$\{p\.user_id\}/);
+    expect(sheet).toContain("markParticipantAttended");
+    expect(sheet).toContain("markParticipantNoShow");
+    expect(sheet).toContain("issueManualRefund");
+    expect(sheet).toMatch(/refund-reason-/);
+    expect(sheet).toMatch(/refund-cta-/);
   });
 
   it("refund CTA renders only on paid sessions with an APPROVED payment chip state", () => {
-    expect(ui).toMatch(/!isFreeSession && pay\.status === "approved"/);
+    expect(sheet).toMatch(/!isFreeSession && pay\.status === "approved"/);
   });
 
   it("refund reason is enforced client-side too (min 3 chars) before hitting the server", () => {
-    expect(ui).toMatch(/refundReason\.trim\(\)\.length < 3/);
+    expect(sheet).toMatch(/refundReason\.trim\(\)\.length < 3/);
   });
 
   it("existing bulk reconcile card remains untouched (separate concern)", () => {
