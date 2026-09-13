@@ -44,7 +44,7 @@ Per **Section 16 (Final Live Release Law)** and **Section 18 (Autonomous Mode)**
 |---|---|---|---|
 | **Remote Git Match** | `git ls-remote origin refs/heads/codex/wave0-convergence-0912` | Equals `RELEASE_BRANCH_TIP_SHA` | **RE-VERIFIED 2026-09-13** → `5a47121e3d8bdddd5dd82ce51740af86193ba3b7` (equals local HEAD) |
 | **TypeScript Typecheck** | `npx tsc -p tsconfig.json --noEmit` | `exit 0`, 0 errors | **RE-VERIFIED 2026-09-13 on BE-01 branch `245b177b3`** → exit 0, 0 errors |
-| **Whole-Workspace Unit Suite** | `npx vitest run --project unit` | 758 files pass | `UNVERIFIED —` prior-agent claim (6,798 passed, 0 failures); not re-run this pass |
+| **Whole-Workspace Unit Suite** | `npx vitest run --project unit` | 758 files pass | **RE-VERIFIED 2026-09-13** on `681d3ccda` → **764 files passed, 6,814 tests passed, 0 failures** (19 files / 172 tests skipped) |
 | **Convergence Targeted Suites** | `npx vitest run src/test/refund-concurrency-and-persistence.test.ts ...` | 10/10 suites pass | `UNVERIFIED —` prior-agent claim (82/82 tests) |
 | **Agent 2 UI Suites** | `npx vitest run src/test/bottom-nav-seven-tabs.test.ts ...` | 8/8 suites pass | `UNVERIFIED —` prior-agent claim (79/79 tests) |
 | **Backend Hardened Suites** | `npx vitest run src/test/hitpay-webhook-cas-hardening.test.ts ...` | 9/9 suites pass | `UNVERIFIED —` prior-agent claim (96/96 tests) |
