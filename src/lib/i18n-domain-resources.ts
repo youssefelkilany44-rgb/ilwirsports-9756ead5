@@ -142,6 +142,9 @@ const en = {
   "checkout.embeddedPaymentHelp":
     "Complete payment below — you stay inside ILWIR. We'll confirm your order when payment succeeds.",
   "checkout.paymentReceived": "Payment received — confirming with bank...",
+  "checkout.paymentSubmitted":
+    "Payment submitted — confirming with your provider. This page will update when confirmed.",
+  "checkout.orderStarted": "Order started. If your payment completed, we'll confirm it here shortly.",
   "checkout.paymentFailed": "Payment failed",
   "checkout.tryAgainOrDuitNow": "Try again or use DuitNow.",
   "checkout.cancelMethod": "Cancel and try another method",
@@ -421,6 +424,10 @@ const ms: DomainDictionary = {
   "checkout.embeddedPaymentHelp":
     "Lengkapkan pembayaran di bawah — anda kekal dalam ILWIR. Pesanan disahkan selepas pembayaran berjaya.",
   "checkout.paymentReceived": "Bayaran diterima — mengesahkan dengan bank...",
+  "checkout.paymentSubmitted":
+    "Bayaran dihantar — sedang mengesahkan dengan pembekal anda. Halaman ini akan dikemas kini apabila disahkan.",
+  "checkout.orderStarted":
+    "Pesanan bermula. Jika pembayaran anda berjaya, kami akan mengesahkannya di sini tidak lama lagi.",
   "checkout.paymentFailed": "Pembayaran gagal",
   "checkout.tryAgainOrDuitNow": "Cuba lagi atau gunakan DuitNow.",
   "checkout.cancelMethod": "Batal dan cuba kaedah lain",
@@ -694,6 +701,9 @@ const ar: DomainDictionary = {
   "checkout.paySecurely": "ادفع بأمان",
   "checkout.embeddedPaymentHelp": "أكمل الدفع أدناه وأنت داخل ILWIR. سنؤكد طلبك عند نجاح الدفع.",
   "checkout.paymentReceived": "تم استلام الدفع — جارٍ التأكيد مع البنك...",
+  "checkout.paymentSubmitted":
+    "تم إرسال الدفع — جارٍ التأكيد مع مزوّد الخدمة. ستُحدَّث هذه الصفحة عند التأكيد.",
+  "checkout.orderStarted": "بدأ الطلب. إذا اكتمل دفعك، فسنؤكد ذلك هنا قريبًا.",
   "checkout.paymentFailed": "فشل الدفع",
   "checkout.tryAgainOrDuitNow": "حاول مرة أخرى أو استخدم DuitNow.",
   "checkout.cancelMethod": "إلغاء وتجربة طريقة أخرى",
@@ -969,6 +979,10 @@ const id: DomainDictionary = {
   "checkout.embeddedPaymentHelp":
     "Selesaikan pembayaran di bawah tanpa keluar dari ILWIR. Pesanan dikonfirmasi setelah pembayaran berhasil.",
   "checkout.paymentReceived": "Pembayaran diterima — mengonfirmasi dengan bank...",
+  "checkout.paymentSubmitted":
+    "Pembayaran dikirim — sedang mengonfirmasi dengan penyedia Anda. Halaman ini akan diperbarui setelah dikonfirmasi.",
+  "checkout.orderStarted":
+    "Pesanan dimulai. Jika pembayaran Anda berhasil, kami akan mengonfirmasinya di sini segera.",
   "checkout.paymentFailed": "Pembayaran gagal",
   "checkout.tryAgainOrDuitNow": "Coba lagi atau gunakan DuitNow.",
   "checkout.cancelMethod": "Batal dan coba metode lain",
@@ -1328,6 +1342,10 @@ const tr: DomainDictionary = {
   "checkout.paySecurely": "Güvenli öde",
   "checkout.embeddedPaymentHelp": "Ödemeyi aşağıda tamamlayın — ILWIR içinde kalırsınız. Ödeme başarılı olduğunda siparişinizi onaylıyoruz.",
   "checkout.paymentReceived": "Ödeme alındı — banka ile onaylanıyor...",
+  "checkout.paymentSubmitted":
+    "Ödeme gönderildi — sağlayıcınızla onaylanıyor. Bu sayfa onaylandığında güncellenecek.",
+  "checkout.orderStarted":
+    "Sipariş başlatıldı. Ödemeniz tamamlandıysa, kısa süre içinde burada onaylayacağız.",
   "checkout.paymentFailed": "Ödeme başarısız",
   "checkout.tryAgainOrDuitNow": "Tekrar deneyin veya DuitNow kullanın.",
   "checkout.cancelMethod": "İptal et ve başka yöntem dene",
@@ -1518,6 +1536,9 @@ const ur: DomainDictionary = {
   "checkout.embeddedPaymentHelp":
     "ILWIR کے اندر رہتے ہوئے نیچے ادائیگی مکمل کریں۔ کامیابی پر آرڈر کی تصدیق ہو جائے گی۔",
   "checkout.paymentReceived": "ادائیگی موصول — بینک سے تصدیق جاری ہے...",
+  "checkout.paymentSubmitted":
+    "ادائیگی جمع ہو گئی — آپ کے فراہم کنندہ سے تصدیق جاری ہے۔ تصدیق ہونے پر یہ صفحہ اپ ڈیٹ ہو جائے گا۔",
+  "checkout.orderStarted": "آرڈر شروع ہو گیا۔ اگر آپ کی ادائیگی مکمل ہوئی تو ہم اسے جلد یہاں تصدیق کریں گے۔",
   "checkout.paymentFailed": "ادائیگی ناکام",
   "checkout.tryAgainOrDuitNow": "دوبارہ کوشش کریں یا DuitNow استعمال کریں۔",
   "checkout.cancelMethod": "منسوخ کریں اور دوسرا طریقہ آزمائیں",
@@ -1795,6 +1816,10 @@ const fr: DomainDictionary = {
   "checkout.embeddedPaymentHelp":
     "Terminez le paiement ci-dessous sans quitter ILWIR. La commande sera confirmée après le paiement.",
   "checkout.paymentReceived": "Paiement reçu — confirmation bancaire en cours...",
+  "checkout.paymentSubmitted":
+    "Paiement soumis — confirmation auprès de votre fournisseur en cours. Cette page se mettra à jour une fois confirmé.",
+  "checkout.orderStarted":
+    "Commande démarrée. Si votre paiement a abouti, nous le confirmerons ici sous peu.",
   "checkout.paymentFailed": "Échec du paiement",
   "checkout.tryAgainOrDuitNow": "Réessayez ou utilisez DuitNow.",
   "checkout.cancelMethod": "Annuler et essayer un autre moyen",

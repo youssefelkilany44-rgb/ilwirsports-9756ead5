@@ -1134,12 +1134,7 @@ function RealPaymentStep({
             paymentRequestId={embed.id}
             mode={embed.mode}
             onSuccess={() => {
-              // Webhook is the source of truth for the paid flip — the
-              // success page's ReceiptStatusIndicator polls the order until
-              // the webhook writes `paid`. This handler only advances the
-              // UI; a buyer who closes their browser now still gets the
-              // paid order via the webhook.
-              toast.success(t("checkout.paymentReceived"));
+              toast.message(t("checkout.paymentSubmitted"));
               onHitpayComplete(embed.orderId);
             }}
             onClose={() => {

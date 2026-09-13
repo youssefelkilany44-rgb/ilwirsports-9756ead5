@@ -143,8 +143,8 @@ export function HitPayEmbed({
       )}
       {status === "ready" && (
         <div className="text-[12px] text-muted-foreground">
-          Secure checkout opened. Complete payment in the panel above — your spot is confirmed
-          automatically.
+          Secure checkout opened. Complete payment in the panel above — we'll confirm your order
+          automatically once your provider settles.
         </div>
       )}
       {status === "error" && (
