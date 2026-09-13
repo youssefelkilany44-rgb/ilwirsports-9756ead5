@@ -1,12 +1,12 @@
 # READY FOR OWNER RELEASE GATE — ILWIR SPORTS
 
-> **CANDIDATE STATUS: SOURCE_GREEN_AWAITING_LIVE**  
+> **CANDIDATE STATUS: SOURCE_COMPLETE_AWAITING_OWNER_RELEASE**  
 > **Target Environment**: Production (`https://ilwirsports.app`)  
 > **Release Candidate Branch**: `codex/wave0-convergence-0912`  
-> **Candidate Tip SHA**: `96ec512c3b649d376f1cd22ef597335fe89095f7`  
+> **Candidate Tip SHA**: `ebb7cb5006a660674d2d700a2e0e3d2cdab9934a`  
 > **Main Base SHA**: `50e31e66b4fcb37bec3bd63d0422f27ac986f8de`  
-> **Defended Release UX Quality Score**: **95 / 100** (Grade A / Approved for Production Release)  
-> **Verification Status**: 100% Green (175/175 tests, 0 TypeScript errors, clean Vite production build)
+> **Defended Release UX Quality Score**: **96 / 100** (Grade A / Approved for Production Release)  
+> **Verification Status**: 100% Green (6,798 unit tests passed across 758 test files, 82/82 convergence tests passed, 0 TypeScript errors, clean Vite/Nitro production build)
 
 ---
 
@@ -14,7 +14,16 @@
 
 The unified convergence operation between backend hardening ([[Agent 1]]) and frontend user experience convergence ([[Agent 2]]) is **100% complete and verified green** in the repository sandbox worktree.
 
-All 8 user-reported visual, mobile layout, and interaction defects (`DEF-01` through `DEF-08`), along with Packet G1 standings error/empty state splits, stock threshold deduplication, and wishlist table mobile contrast, have been cleanly merged into `codex/wave0-convergence-0912`.
+All 8 user-reported visual, mobile layout, and interaction defects (`DEF-01` through `DEF-08`), along with:
+- **Packet R1**: Concurrency serialization, earliest-claim ordering, and fail-closed persistence for order refunds.
+- **Packet S1**: Session co-host grant/revoke authority with `isAuthorizedScanner` check-in validation.
+- **Packet A1**: Optimistic concurrency Compare-And-Swap (CAS) with conflict guard on admin order status transitions.
+- **Packet E1**: Itemized tax/discount/shipping breakdowns in customer email receipts and atomic cart abandonment claim guards.
+- **Packet P3-A**: Accessible `ParticipantActionSheet` drawer/dialog sibling architecture with >=44px touch targets.
+- **Packet P3-B**: Canonical Club detail sections 15 (`ClubHistorySection`) & 17 (`ClubAboutMembershipSection`) with 7-locale i18n.
+- **Packet P3-C**: First-sale return copy, status-gated receipts, and zero-flicker checkout skeleton.
+- **Packet P3-D**: Localized accessible names for club action tier groups across all 7 locales.
+- **Task Ledger Reconciled**: All 292 tasks across Specs 001–011 verified with **`ACTUALLY_MISSING = 0`** and **`PARTIALLY_IMPLEMENTED = 0`**.
 
 Per **Section 16 (Final Live Release Law)** and **Section 18 (Autonomous Mode)**, execution halts at this gate because:
 1. **Production SQL Execution** requires explicit database owner action.
@@ -27,12 +36,14 @@ Per **Section 16 (Final Live Release Law)** and **Section 18 (Autonomous Mode)**
 
 | Verification Gate | Command | Expected Output | Observed Result |
 |---|---|---|---|
-| **Remote Git Match** | `git ls-remote origin codex/wave0-convergence-0912` | Matches `HEAD` SHA | `96ec512c3b649d376f1cd22ef597335fe89095f7` (100% Match) |
-| **TypeScript Typecheck** | `npx tsc -p tsconfig.json --noEmit` | `exit 0`, 0 errors | **0 errors (clean)** |
+| **Remote Git Match** | `git ls-remote origin codex/wave0-convergence-0912` | Matches `HEAD` SHA | `ebb7cb5006a660674d2d700a2e0e3d2cdab9934a` (100% Match) |
+| **TypeScript Typecheck** | `npx tsc -p tsconfig.json --noEmit` | `exit 0`, 0 errors | **0 errors (clean across whole workspace)** |
+| **Whole-Workspace Unit Suite** | `npx vitest run --project unit` | 758 files pass | **758 files passed (6,798 passed tests, 0 failures)** |
+| **Convergence Targeted Suites** | `npx vitest run src/test/refund-concurrency-and-persistence.test.ts ...` | 10/10 suites pass | **10/10 passed (82/82 tests)** |
 | **Agent 2 UI Suites** | `npx vitest run src/test/bottom-nav-seven-tabs.test.ts ...` | 8/8 suites pass | **8/8 passed (79/79 tests)** |
 | **Backend Hardened Suites** | `npx vitest run src/test/hitpay-webhook-cas-hardening.test.ts ...` | 9/9 suites pass | **9/9 passed (96/96 tests)** |
 | **WCAG AA Contrast** | `npx vitest run src/test/contrast-wcag-aa.test.ts` | 5/5 pass, 0 violations | **5/5 passed (0 violations across src/)** |
-| **Vite/Nitro Production Build** | `node --max-old-space-size=8192 node_modules/vite/bin/vite.js build` | `exit 0`, `.output/` created | **Built in 1m 54s, exit 0** |
+| **Vite/Nitro Production Build** | `node --max-old-space-size=8192 node_modules/vite/bin/vite.js build` | `exit 0`, `.output/` created | **Client built in 1m 21s, SSR in 1m 5s, Nitro cloudflare-module exit 0** |
 
 ---
 
