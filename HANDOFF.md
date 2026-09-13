@@ -1,3 +1,14 @@
+## 2026-09-13 — PACKET-T1: Vitest Mock Harmonization & Test Timeout Fix (Worker, uncommitted)
+
+- DID:
+  1. `src/test/lane-e-p2-mobile-fixes.test.tsx`, `src/test/store-pdp-buy-now.test.tsx`, `src/test/store-resilience.test.tsx`, `src/test/store-shipping.test.tsx`: added `LOW_STOCK_THRESHOLD: 10` to each `vi.mock("@/lib/store-badges")` factory (matches `src/lib/store-badges.ts:15` single source of truth imported by `ProductDetail.tsx:31`).
+  2. `src/test/commerce-events.test.ts`: `beforeEach` now sets `window.localStorage.setItem("ilwir.ads_consent", "granted")` after clearing storage. NOTE: packet named the key `ilwir_ads_consent` (underscores) but the real `CONSENT_KEY` in `src/components/ads/AdSenseLoader.tsx:22` is `"ilwir.ads_consent"` (dots) — used the dotted key, consistent with the file's own denied-consent test.
+  3. `src/test/eslint-console-rule.test.ts`: raised both per-`it` timeouts from `30_000` to `60_000` (describe block already carried `{ timeout: 60000 }`).
+- EVIDENCE: `npx vitest run` on the 5 packet files → 5 files / 65 tests passed (commerce-events 4, lane-e-p2 35, pdp-buy-now 4, shipping 5, resilience 17); `src/test/eslint-console-rule.test.ts` → 13/13 passed; `npx tsc -p tsconfig.json --noEmit` exit 0; `git diff --check` clean.
+- FAILED: None. BLOCKED: None.
+- NOT DONE: commit/push (per packet: orchestrator commits; no commit made). Pre-existing worktree modifications to `public/sport-hub-qa-history.json`, `public/sport-hub-qa-report.json`, `reports/sport-hub-qa.json` were not touched.
+- NEXT: orchestrator review + commit.
+
 ## 2026-09-13 — PACKET-E1: Email Receipt Itemized Breakdown & Cart Abandonment Concurrency Serialization (Worker, uncommitted)
 
 - DID:

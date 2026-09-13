@@ -145,6 +145,7 @@ vi.mock("@/components/ui/ilwir/DiamondIcon", () => ({
 vi.mock("@/lib/store-badges", () => ({
   BADGE_CLASS: {},
   BADGE_LABEL: {},
+  LOW_STOCK_THRESHOLD: 10,
   topBadge: () => null,
 }));
 

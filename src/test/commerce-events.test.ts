@@ -22,6 +22,7 @@ const item = {
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
+  window.localStorage.setItem("ilwir.ads_consent", "granted");
   __resetCommerceEventsForTests();
   gtag.mockReset();
   fbq.mockReset();
