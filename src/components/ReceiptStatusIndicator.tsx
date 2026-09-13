@@ -67,6 +67,11 @@ export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
     label: String(key),
   };
   const { Icon } = tone;
+  const shortRef = data.receipt_reference.slice(0, 8);
+  // Honest first-sale copy: pending never claims "Paid"; failed always offers
+  // a direct retry action plus a support reference. Webhook owns the paid flip.
+  const isPending = key === "pending" || key === "pending_review";
+  const isFailed = key === "failed";
 
   return (
     <div className="rounded-2xl border border-border bg-card p-4">
@@ -76,11 +81,44 @@ export function ReceiptStatusIndicator({ orderId }: { orderId: string }) {
           <p className={`text-sm font-semibold ${tone.cls}`}>{tone.label}</p>
           <p className="text-xs text-mist">
             Receipt reference:{" "}
-            <span className="font-mono text-pearl">{data.receipt_reference.slice(0, 8)}</span>
+            <span className="font-mono text-pearl">{shortRef}</span>
             {data.payment_provider ? ` · via ${data.payment_provider}` : null}
           </p>
         </div>
       </div>
+      {isPending && (
+        <p className="mt-2 text-xs leading-relaxed text-amber-200/80">
+          Payment is being confirmed by your bank. Do not pay twice — your order is safely
+          recorded.
+        </p>
+      )}
+      {isFailed && (
+        <div className="mt-3 space-y-2">
+          <p className="text-xs leading-relaxed text-rose-200/90">
+            Payment could not be completed. You can retry payment or contact support with
+            reference {shortRef}.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                qc.invalidateQueries({
+                  queryKey: ["order-receipt-status", orderId],
+                })
+              }
+              className="rounded-md border border-white/15 px-3 py-1.5 text-xs font-bold uppercase tracking-wide hover:bg-white/10"
+            >
+              Retry
+            </button>
+            <a
+              href="/settings/support/contact"
+              className="rounded-md border border-white/15 px-3 py-1.5 text-xs font-bold uppercase tracking-wide hover:bg-white/10"
+            >
+              Contact support
+            </a>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

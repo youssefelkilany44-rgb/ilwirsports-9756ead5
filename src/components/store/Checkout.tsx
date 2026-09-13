@@ -686,11 +686,26 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
             </div>
 
             {source === "live" ? (
-              quoteQuery.data && !quoteQuery.isFetching ? <CommerceQuoteSummary quote={quoteQuery.data} /> :
-              <div role={quoteQuery.isError ? "alert" : "status"}>
-                <p>{t(quoteQuery.isError ? "commerce.quote.error" : "commerce.quote.loading")}</p>
-                {quoteQuery.isError && <Button type="button" variant="ghost" onClick={() => quoteQuery.refetch()}><RefreshCw className="me-2 h-4 w-4" />{t("common.retry")}</Button>}
+              // Zero-flicker quote: settled data stays mounted through background
+              // refetches (never swap back to a loader), and the loader itself is
+              // a size-matched skeleton so skeleton→content has no layout shift
+              // at 360px. Error keeps the same reserved height.
+              quoteQuery.data ? <CommerceQuoteSummary quote={quoteQuery.data} /> :
+              quoteQuery.isError ? (
+              <div role="alert" data-testid="commerce-quote-error" className="min-h-[160px] space-y-2 text-sm">
+                <p className="text-mist">{t("commerce.quote.error")}</p>
+                <Button type="button" variant="ghost" onClick={() => quoteQuery.refetch()}><RefreshCw className="me-2 h-4 w-4" />{t("common.retry")}</Button>
               </div>
+              ) : (
+              <div role="status" aria-busy="true" aria-label={t("commerce.quote.loading")} data-testid="commerce-quote-skeleton" className="min-h-[160px] animate-pulse space-y-2 text-sm">
+                <span className="sr-only">{t("commerce.quote.loading")}</span>
+                <div aria-hidden="true" className="flex justify-between gap-4"><span className="h-4 w-1/3 rounded bg-white/10" /><span className="h-4 w-16 shrink-0 rounded bg-white/10" /></div>
+                <div aria-hidden="true" className="flex justify-between gap-4"><span className="h-4 w-2/5 rounded bg-white/10" /><span className="h-4 w-16 shrink-0 rounded bg-white/10" /></div>
+                <div aria-hidden="true" className="flex justify-between gap-4"><span className="h-4 w-1/4 rounded bg-white/10" /><span className="h-4 w-16 shrink-0 rounded bg-white/10" /></div>
+                <div aria-hidden="true" className="flex justify-between gap-4"><span className="h-4 w-1/5 rounded bg-white/10" /><span className="h-4 w-16 shrink-0 rounded bg-white/10" /></div>
+                <div aria-hidden="true" className="border-t border-border pt-3"><div className="flex justify-between gap-4"><span className="h-4 w-1/4 rounded bg-white/10" /><span className="h-4 w-20 shrink-0 rounded bg-white/10" /></div></div>
+              </div>
+              )
             ) : <Summary
               cart={cart}
               appliedReward={appliedReward}

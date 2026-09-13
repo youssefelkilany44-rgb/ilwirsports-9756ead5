@@ -1,5 +1,5 @@
-import { createFileRoute, redirect, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { createFileRoute, redirect, Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { openWhatsAppShare } from "@/lib/external-open";
@@ -23,11 +23,6 @@ import {
   Send,
   MapPin,
   MoreVertical,
-  MessageSquare,
-  UserX,
-  UserMinus,
-  Banknote,
-  User as UserIcon,
 } from "lucide-react";
 import { VenueMeta } from "@/components/sessions/VenueMeta";
 import { classifyVenueBadge } from "@/lib/venues-utils";
@@ -47,11 +42,6 @@ import {
   exportAttendanceCsv,
   reconcileAttendance,
   getAttendanceAuditLog,
-  markNoShow,
-  markParticipantAttended,
-  markParticipantNoShow,
-  issueManualRefund,
-  removeParticipant,
 } from "@/lib/host-ops.functions";
 import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
 import { AutoBalanceCard } from "@/components/sessions/host/AutoBalanceCard";
@@ -63,9 +53,9 @@ import FixturesBody from "@/components/sessions/host/FixturesBody";
 import { ArenaLauncher } from "@/components/sessions/host/ArenaLauncher";
 // HostSurfaceGuideSlot removed — the large "Host Console" block was too heavy.
 // Replaced with a single one-line hint under the active tab (see TAB_HINTS below).
-import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { VerifiedTick, getVerifiedVariant } from "@/components/identity/VerifiedTick";
-import { PremiumSheet } from "@/components/ui/ilwir/PremiumSheet";
+import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
+import { ParticipantActionSheet } from "@/components/sessions/ParticipantActionSheet";
 
 // Friendly, one-line-per-tab hint copy. Rendered under the tab row in place
 // of the removed HostSurfaceGuideSlot block.
@@ -1192,10 +1182,10 @@ function HostPill({ session, hostProfile }: { session: any; hostProfile: any }) 
 }
 
 /**
- * CHANGE 2 — Per-participant row with 3-dot action sheet. Reuses PremiumSheet
- * shell, existing DM route (/dm/$userId), the reconcileAttendance server fn
- * for check-in, new markNoShow / removeParticipant server fns. Every mutation
- * writes to attendance_audit_log via the server so audit is single-source.
+ * Per-participant row with 3-dot action sheet. Delegates to
+ * ParticipantActionSheet (vaul Drawer + Radix AlertDialog confirm, zero
+ * native dialogs). Every mutation writes to attendance_audit_log via the
+ * server so audit is single-source.
  */
 function ParticipantRow({
   p,
@@ -1215,16 +1205,8 @@ function ParticipantRow({
   };
 }) {
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState<null | "attend" | "noshow" | "remove" | "refund">(null);
-  const [note, setNote] = useState("");
-  const [refundMode, setRefundMode] = useState(false);
-  const [refundReason, setRefundReason] = useState("");
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const qc = useQueryClient();
-  const navigate = useNavigate();
-  const attendOverride = useServerFn(markParticipantAttended);
-  const noShowOverride = useServerFn(markParticipantNoShow);
-  const refundFn = useServerFn(issueManualRefund);
-  const removeFn = useServerFn(removeParticipant);
 
   const tier = asDisplayTier(p.profiles?.display_tier);
   const variant = getVerifiedVariant(p.profiles ?? null);
@@ -1258,116 +1240,6 @@ function ParticipantRow({
           : "bg-card text-mist ring-border";
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["host-dashboard", session.id] });
-
-  async function handleAttend() {
-    if (busy) return;
-    setBusy("attend");
-    try {
-      // Manual override path (userId-keyed): for QR/camera failures the host
-      // confirms in person; deliberately bypasses is_session_unlocked.
-      const r: any = await attendOverride({
-        data: {
-          sessionId: session.id,
-          userId: p.user_id,
-          note: note.trim() || undefined,
-        },
-      });
-      if (r?.alreadyAttended) {
-        toast.info("Already checked in");
-      } else {
-        toast.success("Marked attended");
-      }
-      setOpen(false);
-      invalidate();
-    } catch (e: any) {
-      toast.error(e?.message ?? "Failed to mark attended");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleNoShow() {
-    if (busy) return;
-    setBusy("noshow");
-    try {
-      await noShowOverride({
-        data: {
-          sessionId: session.id,
-          userId: p.user_id,
-          note: note.trim() || undefined,
-        },
-      });
-      toast.success("Marked no-show", {
-        description: "Feeds the same reliability signal as unattended sessions.",
-      });
-      setOpen(false);
-      invalidate();
-    } catch (e: any) {
-      toast.error(e?.message ?? "Failed to mark no-show");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleRefund() {
-    if (busy) return;
-    if (refundReason.trim().length < 3) {
-      toast.error("Add a short reason (min 3 chars)");
-      return;
-    }
-    setBusy("refund");
-    try {
-      const r: any = await refundFn({
-        data: {
-          sessionId: session.id,
-          userId: p.user_id,
-          reason: refundReason.trim(),
-        },
-      });
-      if (r?.alreadyIssued) {
-        toast.info("Refund already recorded for this payment");
-      } else {
-        toast.success(
-          r?.promotedUserId ? "Refund logged · waitlist promoted" : "Refund logged for admin settlement",
-          { description: "The admin refund funnel completes the actual money movement." },
-        );
-      }
-      setOpen(false);
-      setRefundMode(false);
-      setRefundReason("");
-      invalidate();
-    } catch (e: any) {
-      toast.error(e?.message ?? "Failed to log refund");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleRemove() {
-    if (busy) return;
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Remove ${p.profiles?.display_name ?? "this player"} from the session?`)
-    )
-      return;
-    setBusy("remove");
-    try {
-      const r: any = await removeFn({
-        data: {
-          session_id: session.id,
-          participant_id: p.id,
-          note: note.trim() || undefined,
-        },
-      });
-      toast.success(r?.promoted ? "Removed · waitlist promoted" : "Removed from session");
-      setOpen(false);
-      invalidate();
-    } catch (e: any) {
-      toast.error(e?.message ?? "Failed to remove");
-    } finally {
-      setBusy(null);
-    }
-  }
 
   return (
     <>
@@ -1404,130 +1276,30 @@ function ParticipantRow({
           )}
         </div>
         <button
+          ref={triggerRef}
           type="button"
           onClick={() => setOpen(true)}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-black/30 text-mist hover:text-pearl"
+          className="grid h-11 w-11 min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-full border border-border bg-black/30 text-mist hover:text-pearl"
+          aria-haspopup="dialog"
           aria-label={`Actions for ${p.profiles?.display_name ?? "player"}`}
         >
           <MoreVertical className="h-4 w-4" />
         </button>
       </div>
 
-      <PremiumSheet
+      <ParticipantActionSheet
+        participant={p}
+        sessionId={session.id}
+        isHost={true}
+        isFreeSession={isFreeSession}
+        paymentState={pay}
+        attendanceChip={attendanceChip}
+        paymentChipClass={paymentChipClass}
         open={open}
-        onClose={() => (busy ? null : setOpen(false))}
-        eyebrow="Participant actions"
-        title={p.profiles?.display_name ?? "Player"}
-      >
-        <div className="space-y-2">
-          <input
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={280}
-            placeholder="Optional note (e.g. 'arrived late', 'left early')"
-            className="w-full rounded-xl border border-border bg-black/40 px-3 py-2 text-[12px] text-pearl placeholder:text-mist focus:border-emerald-glow focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              navigate({ to: "/dm/$userId", params: { userId: p.user_id } });
-            }}
-            className="flex w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 text-left text-sm text-pearl hover:border-emerald-glow/60"
-          >
-            <MessageSquare className="h-4 w-4 text-emerald-glow" />
-            Message
-          </button>
-          <button
-            type="button"
-            onClick={handleAttend}
-            disabled={busy !== null || p.status === "attended"}
-            className="flex w-full items-center gap-3 rounded-xl border border-emerald-core/40 bg-emerald-core/10 px-3 py-3 text-left text-sm text-emerald-glow disabled:opacity-50"
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            {busy === "attend" ? "Saving…" : "Mark attended"}
-          </button>
-          <button
-            type="button"
-            onClick={handleNoShow}
-            disabled={busy !== null || p.status === "attended" || p.no_show}
-            className="flex w-full items-center gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-left text-sm text-rose-300 disabled:opacity-50"
-          >
-            <UserX className="h-4 w-4" />
-            {busy === "noshow" ? "Saving…" : "Mark no-show"}
-          </button>
-          <button
-            type="button"
-            onClick={handleRemove}
-            disabled={busy !== null || p.status === "kicked"}
-            className="flex w-full items-center gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-3 text-left text-sm text-rose-300 disabled:opacity-50"
-          >
-            <UserMinus className="h-4 w-4" />
-            {busy === "remove" ? "Removing…" : "Remove from session"}
-          </button>
-          {!isFreeSession && pay.status === "approved" && (
-            refundMode ? (
-              <div className="rounded-xl border border-gold/40 bg-gold/5 p-3">
-                <input
-                  value={refundReason}
-                  onChange={(e) => setRefundReason(e.target.value)}
-                  maxLength={500}
-                  placeholder="Reason for refund (required)"
-                  className="w-full rounded-lg border border-border bg-black/40 px-3 py-2 text-[12px] text-pearl placeholder:text-mist focus:border-gold focus:outline-none"
-                  data-testid={`refund-reason-${p.user_id}`}
-                />
-                <div className="mt-2 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={handleRefund}
-                    disabled={busy !== null}
-                    className="flex-1 rounded-lg bg-gold px-3 py-2 text-xs font-bold uppercase tracking-[0.14em] text-onyx disabled:opacity-50"
-                  >
-                    {busy === "refund" ? "Logging…" : "Confirm refund"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRefundMode(false);
-                      setRefundReason("");
-                    }}
-                    disabled={busy !== null}
-                    className="rounded-lg border border-border px-3 py-2 text-xs text-mist disabled:opacity-50"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setRefundMode(true)}
-                disabled={busy !== null}
-                data-testid={`refund-cta-${p.user_id}`}
-                className="flex w-full items-center gap-3 rounded-xl border border-gold/40 bg-gold/10 px-3 py-3 text-left text-sm text-gold disabled:opacity-50"
-              >
-                <Banknote className="h-4 w-4" />
-                Log manual refund
-              </button>
-            )
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              if (p.profiles?.username) {
-                navigate({ to: "/u/$handle", params: { handle: p.profiles.username } });
-              } else {
-                toast.info("Profile unavailable");
-              }
-            }}
-            className="flex w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 text-left text-sm text-pearl hover:border-emerald-glow/60"
-          >
-            <UserIcon className="h-4 w-4 text-mist" />
-            View profile
-          </button>
-        </div>
-      </PremiumSheet>
+        onOpenChange={setOpen}
+        triggerRef={triggerRef}
+        onSuccess={invalidate}
+      />
     </>
   );
 }
