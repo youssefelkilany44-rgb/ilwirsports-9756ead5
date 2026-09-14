@@ -2,7 +2,7 @@
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
 - BRANCH: `ilwir-final-0915`
-- CURRENT_CANDIDATE_SHA: `a230130cc356fecd7a9224dbfe60c8844189c19a`
+- CURRENT_CANDIDATE_SHA: `91b3bc935290297879b63d32b9c1db5ddeefa114`
 - ORIGIN_MAIN_AT_FETCH: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`
 - STATUS: SOURCE_INTEGRATED; NOT_DEPLOYED; OWNER_DATABASE_ACTION_REQUIRED
 - DID: repaired the canonical `public.join_session(uuid)` migration against the
@@ -13,6 +13,12 @@
   executable SQL contains no retired `gender_restriction` reference. The
   focused Vitest file is present but cannot start in this worktree because the
   available dependency tree lacks `@storybook/addon-vitest/vitest-plugin`.
+- FOLLOW-UP: fixed the shared session-capacity reconnect closure so existing
+  listeners survive channel replacement; corrected Supabase `{ error }` false
+  notification success; routed four Sessions post-commit notification paths
+  through the same best-effort helper. Isolated focused run: 4 suites, 22/22
+  tests passed. The normal workspace runner remains blocked by the missing
+  Storybook Vitest plugin in the available dependency tree.
 - DATABASE: `20260915100000_join_session_current_gender_and_kicked_guard.sql` is
   authored only. It has not been applied or verified against a live database.
   Owner must apply it through the approved Supabase/Lovable SQL path after
