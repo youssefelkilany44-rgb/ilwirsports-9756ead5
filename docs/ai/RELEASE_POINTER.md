@@ -36,6 +36,10 @@
   target was available.
 - `DELEGATION_FLEET`: project `.delegate/config.json`, validated with
   `projectTrusted: true`; no delegation worker was dispatched by this setup.
+- `REPRODUCIBLE_SQL_GATE`: `npm.cmd run qa:commerce:precheck` provisions the
+  ignored PGlite `0.5.8` runtime when absent and runs all three disposable SQL
+  proofs in sequence. The current run passed the public catalogue boundary,
+  public-read repair `10/10`, and commerce migration behavior `35/35`.
 - `LOCAL_SQL_PROOF`: approved ignored PGlite `0.5.8` harness installed under
   `.qa/commerce-sql-runtime`; public catalogue boundary passed for anon/auth/
   service-role view access and raw-table denial, public-read repair passed

@@ -43,6 +43,11 @@
 - DELEGATION: project `.delegate/config.json` validates as trusted with the
   approved plan/advisor/feature/worker lanes; this setup did not dispatch any
   worker.
+- PORTABLE SQL PRECHECK: `npm.cmd run qa:commerce:precheck` is the canonical
+  disposable proof command. It provisions ignored PGlite `0.5.8` when absent,
+  then runs the public catalogue boundary, public-read repair, and commerce
+  migration harnesses in sequence. The current run passed the public boundary,
+  public-read repair `10/10`, and commerce migration behavior `35/35`.
 - LOCAL SQL PROOF: ignored PGlite `0.5.8` was installed only under
   `.qa/commerce-sql-runtime`. The public catalogue boundary and public-read
   repair harnesses passed; the commerce migration release precheck passed all

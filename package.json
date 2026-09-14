@@ -16,6 +16,8 @@
     "audit:schema-refs": "node scripts/audit-schema-column-refs.mjs",
     "audit:secdef": "bash scripts/audit-secdef-local.sh",
     "verify:public-catalogue": "node scripts/verify-public-catalogue-boundary.mjs",
+    "qa:sql:setup": "node scripts/setup-commerce-sql-runtime.mjs",
+    "qa:commerce:precheck": "node scripts/verify-commerce-release-precheck.mjs",
     "audit:report": "node scripts/regen-audit-report.mjs",
     "check:tanstack": "node scripts/check-tanstack-alignment.mjs",
     "verify:data-access": "node scripts/verify-user-admin-data-access.mjs",

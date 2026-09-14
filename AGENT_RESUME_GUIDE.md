@@ -26,6 +26,12 @@ available, so no TestSprite run is claimed.
 The project delegation fleet at `.delegate/config.json` is validated and
 trusted: `plan` uses Codex Astra, `advisor` uses OpenCode Muse, `feature` uses
 Codex Luna, and `worker` uses AGY Gemini. Setup does not dispatch workers.
+The reproducible disposable SQL gate is `npm.cmd run qa:commerce:precheck`.
+It provisions ignored PGlite `0.5.8` when needed, then runs the public
+catalogue boundary, public-read repair, and commerce migration harnesses; the
+current run passed the boundary, public-read repair `10/10`, and migration
+behavior `35/35`. This does not prove production RLS/PostgREST or
+multi-session concurrency.
 The checkpoint below is historical context and must not override the current
 pointer.
 
