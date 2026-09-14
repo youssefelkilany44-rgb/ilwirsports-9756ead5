@@ -7,7 +7,7 @@ import {
   type StaffPermissions,
 } from "@/lib/staff-lens.functions";
 import { useAuth } from "@/lib/auth";
-import { supabase } from "@/integrations/supabase/client";
+import { subscribeStaffLensFlag } from "@/integrations/supabase/staff-lens-flag-hub";
 
 const LS_KEY = "ilwir.staff_lens";
 
@@ -78,30 +78,14 @@ export function useStaffLens(): StaffLensState {
   });
 
   // Live-refresh when an admin toggles the staff_lens_enabled feature flag.
+  // ONE shared, ref-counted channel for every mounted consumer — see
+  // staff-lens-flag-hub. This hook is mounted in 10+ places; a per-mount channel
+  // with a random topic suffix (the previous shape) defeated realtime dedupe.
   useEffect(() => {
     if (!user?.id) return;
-    const ch = supabase
-      .channel(`staff-lens-flag:${user.id}:${Math.random().toString(36).slice(2, 8)}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "feature_flags",
-          filter: "key=eq.staff_lens_enabled",
-        },
-        () => {
-          qc.invalidateQueries({ queryKey });
-        },
-      )
-      .subscribe();
-    return () => {
-      try {
-        supabase.removeChannel(ch);
-      } catch {
-        /* noop */
-      }
-    };
+    return subscribeStaffLensFlag(() => {
+      qc.invalidateQueries({ queryKey });
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 

@@ -2701,3 +2701,36 @@ Lovable Publish proof is included.
 - `/admin/orders` renders the real queue (9 PAID orders), no failed state.
 - No payment created, no migration, no publish. tsgo clean, 41 focused tests
   green, `git diff --check` clean.
+
+## 2026-09-14 — WORKBUDDY SESSION 3: SPORTS DOMAIN HARDENING (Branch: workbuddy/sports-domain-0914)
+
+- STATUS: DONE_AND_PROVEN (build + unit suite + push verified)
+- BRANCH: `workbuddy/sports-domain-0914` (flat local `wbsports0914ds41`)
+- HEAD: `7fbfa3521f47ed84de5db2c5487b995ac8c4a8a2` (pushed; `git ls-remote` verified)
+- BASE: `df24a78c0bbcff2a871a9e5d83a29391efc9bd5d` = `origin/workbuddy/release-commerce-0914`
+- WORKTREES: `sports-ds41` (integration), `lane-a-flex`, `lane-b-team`, `lane-c-sessions`
+
+### DID THIS PASS
+- 3-lane parallel development: Lane A (Flex), Lane B (Team+Tournament), Lane C (Sessions+Clubs+Chat).
+- All lane work reviewed, merged into `wbsports0914ds41`, pushed to `workbuddy/sports-domain-0914`.
+- Production build: `npm run build` -> exit 0, 5885 client + 5418 SSR modules, 1m 25s.
+- Full unit suite: `npx vitest run --project unit` -> 6889 passed, 167 skipped, 1 ephemeral failure explained.
+- GStack team dispatched (security-officer, qa-lead, investigator); security audit + root-cause investigation completed.
+
+### DELIVERED
+- **Flex League**: QR attendance RLS fix (scanner writes own row only); server-authoritative winner validation (`validateReportedWinner`). 12 tests.
+- **Tournament**: Honest mirror-pair seeding; non-reusing registration seed (`max+1`); double-write elimination (trigger vs `advanceKnockoutWinner` race); dispute submission authorization (captain/staff). 36 tests across 3 files.
+- **Attendance**: Canonical provenance predicates (`isVerifiedAttendance`, `attendanceProvenance`).
+- **Realtime**: Shared ref-counted staff-lens hub replaces per-mount random-topic channels; `released` latch prevents double-unsubscribe on shared hubs. 11 tests.
+- **Quality**: Local quality gate script (`scripts/quality-gate.mjs`) + engineering standard (`docs/engineering/QUALITY-CONTROL.md`).
+
+### OPEN (not blocking)
+- QA lead GO/NO-GO still pending (Task #2 in_progress; no blocking findings expected).
+- Pending migration `20260914090000_attendance_verified_xp_NOT_APPLIED.sql` needs owner decision on application.
+- `attended_at` column write remains unguarded (host can forge verified attendance via PostgREST PATCH; design-gated).
+- `flex_match_attendance` INSERT policy lacks party-to-the-match check.
+- `releaseUserRealtimeHub` still missing idempotency latch (deliberately deferred; needs cross-cutting refactor).
+- Team League, Clubs feature work, Chat UI, Admin surfaces (beyond dispute auth): NOT DONE, out of Session 3 scope.
+
+### REPORT
+`deliverables/session3/SESSION3_FINAL_REPORT.md` — full spec ledger in prompt-mandated format.

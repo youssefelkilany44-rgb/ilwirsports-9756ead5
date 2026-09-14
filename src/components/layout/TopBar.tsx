@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { createSafeChannel } from "@/integrations/supabase/safe-channel";
-import { acquireUserRealtimeHub, releaseUserRealtimeHub } from "@/integrations/supabase/user-realtime-hub";
+import { acquireUserRealtimeHub } from "@/integrations/supabase/user-realtime-hub";
 import { useApp } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { tap, transitions } from "@/lib/motion";
@@ -125,7 +125,7 @@ export function TopBar() {
   // the shared per-user hub — no dedicated channel of its own.
   useEffect(() => {
     if (!user?.id) return;
-    const hub = acquireUserRealtimeHub(user.id);
+    const { hub, release } = acquireUserRealtimeHub(user.id);
     const onHistoryInsert = (payload: { new: Record<string, unknown> }) => {
       const row = payload?.new as NotificationRealtimeRow | undefined;
       if (!row?.id || row.opened_at) return;
@@ -149,7 +149,7 @@ export function TopBar() {
     hub.onHistoryInsert.add(onHistoryInsert);
     return () => {
       hub.onHistoryInsert.delete(onHistoryInsert);
-      releaseUserRealtimeHub(user.id);
+      release();
     };
   }, [user?.id]);
 

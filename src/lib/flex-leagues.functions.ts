@@ -17,6 +17,7 @@ import {
   flexLeagueConsolePath,
   seasonFinalsPath,
 } from "@/lib/flex-links";
+import { validateReportedWinner } from "@/lib/flex-set-score";
 
 // ─── Defaults ────────────────────────────────────────────────────────────────
 const DEFAULT_DIVISIONS: Array<{
@@ -911,6 +912,13 @@ export const reportFlexResult = createServerFn({ method: "POST" })
     if (!participants.includes(userId)) throw new Error("not_participant");
     if (match.status !== "attended") throw new Error("attendance_required");
 
+    // The declared winner must be the winner the sets produce. The client
+    // already derives one from the other, so a mismatch means a hand-rolled
+    // request — and the standings trigger would credit the win to the loser
+    // while tallying points off the winning sets.
+    const setProblem = validateReportedWinner(data.sets, data.winner_side);
+    if (setProblem) throw new Error(setProblem);
+
     const { error: e1 } = await supabase.from("flex_match_results").insert({
       match_id: data.match_id,
       winner_side: data.winner_side,
@@ -1017,6 +1025,18 @@ export const disputeFlexResult = createServerFn({ method: "POST" })
     if (result.reported_by === userId) throw new Error("self_dispute_forbidden");
     if (result.status !== "pending_confirm") throw new Error("not_disputable");
 
+    // A counter-score is the disputer's version of the same match, so it obeys
+    // the same rule: the winner it names must be the winner its sets produce.
+    // The organizer reads this pair to resolve the dispute; an internally
+    // contradictory counter is worse than no counter at all.
+    if (data.counter_sets) {
+      if (!data.counter_winner_side) throw new Error("counter_winner_side_required");
+      const counterProblem = validateReportedWinner(data.counter_sets, data.counter_winner_side);
+      if (counterProblem) throw new Error(counterProblem);
+    } else if (data.counter_winner_side) {
+      throw new Error("counter_sets_required");
+    }
+
     const { error } = await supabase
       .from("flex_match_results")
       .update({
@@ -1091,9 +1111,22 @@ export const organizerResolveDispute = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!result) throw new Error("result_not_found");
 
-    // The triggers fire on transition INTO confirmed. To make resolve idempotent
-    // we first reset to pending_confirm if already confirmed elsewhere — but for
-    // disputed/pending paths a direct UPDATE works.
+    // Refuse a row the standings trigger has already applied. The trigger fires
+    // on every transition INTO confirmed/auto_confirmed, so re-confirming an
+    // `auto_confirmed` result (the 48h auto-settle) would tally the match a
+    // second time and apply Glicko twice. Only a result still awaiting a
+    // decision may be resolved. This is the app-level half of the guard;
+    // guard_flex_match_result_update lets an organizer through unconditionally,
+    // so nothing downstream would catch it.
+    if (result.status !== "pending_confirm" && result.status !== "disputed") {
+      throw new Error(`result_not_resolvable: this result is already ${result.status}`);
+    }
+
+    // The organizer's final score drives standings directly, so it must be
+    // internally consistent — the same rule reportFlexResult enforces.
+    const setProblem = validateReportedWinner(data.sets, data.winner_side);
+    if (setProblem) throw new Error(setProblem);
+
     const { error } = await supabase
       .from("flex_match_results")
       .update({
@@ -1692,6 +1725,35 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
     }
     await writeAudit(mySide, "scan_recorded");
 
+    // Record the scanner's OWN presence, on every successful scan.
+    //
+    // RLS on flex_match_attendance admits only `user_id = auth.uid()` (or the
+    // season organizer/admin). A single statement naming BOTH sides therefore
+    // fails its WITH CHECK on the opponent's row, and Postgres rolls the whole
+    // upsert back — silently discarding the scanner's own row too, so a
+    // QR-verified match carried no attendance rows at all. Each side writes
+    // itself: the opponent's row comes from the opponent's own scan (or from
+    // recordMatchAttendance when the organizer marks them present). Writing it
+    // outside the bothScanned branch matters as well — that branch only runs for
+    // the SECOND scanner, so the first scanner's presence would never be stored.
+    //
+    // `ignoreDuplicates` (ON CONFLICT DO NOTHING) rather than a plain upsert:
+    // flex_match_attendance grants SELECT/INSERT/DELETE but has NO UPDATE policy
+    // (20260618021645), so an ON CONFLICT DO UPDATE on an existing row is denied
+    // by RLS and the whole statement fails. We only need the row to exist, and
+    // the error must not be swallowed — a silent failure here is how the match
+    // ends up 'attended' with no attendance record.
+    const { error: attendanceError } = await supabase
+      .from("flex_match_attendance")
+      .upsert(
+        { match_id: data.match_id, user_id: userId },
+        { onConflict: "match_id,user_id", ignoreDuplicates: true },
+      );
+    if (attendanceError) {
+      await writeAudit(mySide, `attendance_write_error:${attendanceError.message}`);
+      throw new Error(attendanceError.message);
+    }
+
     const newA = (after as any)?.side_a_scanned_at ?? (isA ? now : (m.side_a_scanned_at ?? null));
     const newB = (after as any)?.side_b_scanned_at ?? (isB ? now : (m.side_b_scanned_at ?? null));
     const bothScanned = !!(newA && newB);
@@ -1699,11 +1761,6 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
     const leagueId = await leagueIdForSeason(supabase, m.season_id);
     if (bothScanned) {
       await supabase.from("flex_matches").update({ status: "attended" }).eq("id", data.match_id);
-      const rows = [
-        aUser ? { match_id: data.match_id, user_id: aUser } : null,
-        bUser ? { match_id: data.match_id, user_id: bUser } : null,
-      ].filter(Boolean);
-      await supabase.from("flex_match_attendance").upsert(rows, { onConflict: "match_id,user_id" });
       await notifySafe({
         userIds: [aUser, bUser].filter(Boolean) as string[],
         category: "sessions",

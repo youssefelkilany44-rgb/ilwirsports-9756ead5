@@ -73,6 +73,52 @@ function nextPow2(n: number): number {
 }
 
 /**
+ * Round-one slot order for a knockout draw of `size` seeds (a power of two),
+ * returned in ADJACENT-PAIR form: slot 2i plays slot 2i+1.
+ *
+ * `size = 8` → `[1, 8, 4, 5, 2, 7, 3, 6]`, i.e. 1v8, 4v5, 2v7, 3v6. That is the
+ * standard bracket: the top seed meets the bottom seed, and the two halves of
+ * the draw each contain one of the top two seeds. Seeds above the entrant count
+ * are the byes, so the empty slots land beside the top seeds — a 5-team draw
+ * byes seeds 1, 2 and 3 and plays 4v5.
+ *
+ * The database writer (`generateBracket` in tournaments.functions.ts) builds
+ * its tree from adjacent pairs and wires `next_match_id` by slot parity, so it
+ * needs exactly this shape. Pairing sequentially (1v2, 3v4) instead would hand
+ * the bye to the WORST seed and make the top two seeds eliminate each other in
+ * round one, which is not the draw the seeds promise.
+ */
+export function seededRoundOneSlots(size: number): number[] {
+  if (size < 2) return [1];
+  let order = [1];
+  while (order.length < size) {
+    // Mirror each seed about the middle of the doubled draw.
+    const mirror = order.length * 2 + 1;
+    const next: number[] = [];
+    for (const s of order) next.push(s, mirror - s);
+    order = next;
+  }
+  return order;
+}
+
+/**
+ * The next registration seed: one past the highest already assigned.
+ *
+ * Seeds are registration order and double as the draw seed, so they must be
+ * unique. Counting the teams instead would reuse a number the moment a
+ * pre-bracket withdrawal deletes a row — two teams then render the same "#N"
+ * and the draw order between them is decided by nothing.
+ */
+export function nextSeed(existing: ReadonlyArray<number | null | undefined>): number {
+  let highest = 0;
+  for (const raw of existing) {
+    const n = Number(raw);
+    if (Number.isFinite(n) && n > highest) highest = n;
+  }
+  return highest + 1;
+}
+
+/**
  * Single-elimination bracket. Entrants are seeded: explicit seed order is
  * honoured when provided, otherwise the order is shuffled deterministically
  * from `seed`. Byes go to the top seeds first.

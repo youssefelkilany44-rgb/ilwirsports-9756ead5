@@ -1,0 +1,42 @@
+{
+  "verdict": "RED",
+  "ranAt": "2026-09-14T07:12:27.053Z",
+  "seconds": 2339.1,
+  "steps": [
+    {
+      "name": "gen:repo-info",
+      "status": "PASS",
+      "detail": "generated @/generated/repo-info"
+    },
+    {
+      "name": "typecheck",
+      "status": "PASS",
+      "detail": "0 errors"
+    },
+    {
+      "name": "lint",
+      "status": "FAIL",
+      "detail": "88 error",
+      "files": [
+        "src/lib/flex-leagues.functions.ts"
+      ]
+    },
+    {
+      "name": "unit",
+      "status": "FAIL",
+      "detail": "exit 1",
+      "counts": null,
+      "scope": "full unit suite"
+    },
+    {
+      "name": "git diff --check",
+      "status": "PASS",
+      "detail": "no whitespace errors or conflict markers"
+    },
+    {
+      "name": "build",
+      "status": "SKIP",
+      "detail": "not requested (--build)"
+    }
+  ]
+}

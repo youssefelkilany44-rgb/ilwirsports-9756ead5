@@ -44,6 +44,14 @@ function createEntry(sessionId: string): Entry {
   return entry;
 }
 
+/**
+ * Subscribe to a session's capacity changes. Returns an unsubscribe function;
+ * the channel is torn down only when the last consumer releases it.
+ *
+ * The returned function is IDEMPOTENT. Without the `released` latch a second
+ * call decrements the ref count again and can tear the shared channel down
+ * while other cards for the same session are still subscribed.
+ */
 export function subscribeSessionCapacity(
   sessionId: string,
   onChange: ChangeListener,
@@ -58,7 +66,10 @@ export function subscribeSessionCapacity(
   entry.changes.add(onChange);
   entry.statuses.add(onStatus);
 
+  let released = false;
   return () => {
+    if (released) return;
+    released = true;
     const current = entries.get(sessionId);
     if (!current) return;
     current.changes.delete(onChange);

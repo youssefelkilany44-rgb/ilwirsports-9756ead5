@@ -121,9 +121,9 @@ export function ParticipantActionSheet(props: ParticipantActionSheetProps) {
       if (r?.alreadyAttended) {
         toast.info("Already recorded as attended");
       } else {
-        // Deliberately NOT a success toast: nothing was verified here.
+        // An audited host override is not QR verification.
         toast.info("Host override recorded for " + name, {
-          description: "QR check-in was bypassed. Logged to the audit trail.",
+          description: "Marked attended without a QR scan — shown as Host-marked, not verified. Logged to the audit trail.",
         });
       }
       handleOpenChange(false);

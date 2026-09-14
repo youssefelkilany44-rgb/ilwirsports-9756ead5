@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertCanOrganize } from "@/lib/organizer-capability";
-import { knockoutWinner } from "@/lib/tournament-bracket";
+import { knockoutWinner, nextSeed, seededRoundOneSlots } from "@/lib/tournament-bracket";
 
 export const createTournament = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -115,10 +115,16 @@ export const registerTeam = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { count } = await supabase
+    // Seeds are registration order and double as the draw seed, so the next one
+    // is one past the highest already assigned — not the team count. A captain
+    // withdrawing before the draw deletes their team row, and counting would
+    // hand the next entrant a number someone already holds: two teams then
+    // render the same "#N" and the order between them is decided by nothing.
+    const { data: seedRows } = await supabase
       .from("tournament_teams")
-      .select("id", { count: "exact", head: true })
+      .select("seed")
       .eq("tournament_id", data.tournament_id);
+    const count = (seedRows ?? []).length;
     const { data: t } = await supabase
       .from("tournaments")
       .select("max_teams, status, fee_cents")
@@ -133,7 +139,7 @@ export const registerTeam = createServerFn({ method: "POST" })
     if (Number((t as any).fee_cents ?? 0) > 0) {
       throw new Error(USE_PAID_TOURNAMENT_RAIL_MESSAGE);
     }
-    if ((count ?? 0) >= t.max_teams) throw new Error("Tournament full");
+    if (count >= t.max_teams) throw new Error("Tournament full");
 
     const { data: team, error } = await supabase
       .from("tournament_teams")
@@ -142,7 +148,7 @@ export const registerTeam = createServerFn({ method: "POST" })
         name: data.name,
         club_id: data.club_id ?? null,
         captain_id: userId,
-        seed: (count ?? 0) + 1,
+        seed: nextSeed((seedRows ?? []).map((r: any) => r.seed)),
       })
       .select("id")
       .single();
@@ -167,7 +173,9 @@ export const withdrawTeam = createServerFn({ method: "POST" })
     // 2. Check if bracket matches exist
     const { data: matches, error: matchErr } = await supabase
       .from("tournament_matches")
-      .select("id, round, bracket_slot, home_team_id, away_team_id, home_club, away_club, completed_at, next_match_id")
+      .select(
+        "id, round, bracket_slot, home_team_id, away_team_id, home_club, away_club, completed_at, next_match_id",
+      )
       .eq("tournament_id", team.tournament_id);
     if (matchErr) throw new Error(matchErr.message);
 
@@ -202,8 +210,7 @@ export const withdrawTeam = createServerFn({ method: "POST" })
     // Advance opponent by bye for all uncompleted matches involving this team
     const pendingMatches = (matches ?? []).filter(
       (m) =>
-        !m.completed_at &&
-        (m.home_team_id === data.team_id || m.away_team_id === data.team_id),
+        !m.completed_at && (m.home_team_id === data.team_id || m.away_team_id === data.team_id),
     );
 
     for (const m of pendingMatches) {
@@ -249,7 +256,9 @@ export const withdrawTeam = createServerFn({ method: "POST" })
               .select("id");
             if (nextUpErr) throw new Error(nextUpErr.message);
             if (!upNext || upNext.length === 0) {
-              throw new Error("Failed to advance opponent to next match: unauthorized or match not found");
+              throw new Error(
+                "Failed to advance opponent to next match: unauthorized or match not found",
+              );
             }
           } else if (!nextMatch.away_team_id && nextMatch.home_team_id !== opponentTeamId) {
             const { data: upNext, error: nextUpErr } = await supabase
@@ -262,7 +271,9 @@ export const withdrawTeam = createServerFn({ method: "POST" })
               .select("id");
             if (nextUpErr) throw new Error(nextUpErr.message);
             if (!upNext || upNext.length === 0) {
-              throw new Error("Failed to advance opponent to next match: unauthorized or match not found");
+              throw new Error(
+                "Failed to advance opponent to next match: unauthorized or match not found",
+              );
             }
           }
         }
@@ -270,13 +281,172 @@ export const withdrawTeam = createServerFn({ method: "POST" })
     }
 
     return { ok: true, withdrawn: true, deleted: false };
-
   });
 
 function nextPow2(n: number) {
   let p = 1;
   while (p < n) p *= 2;
   return p;
+}
+
+type MatchForAdvance = {
+  id: string;
+  round: number | null;
+  bracket_slot: number | null;
+  home_team_id: string | null;
+  away_team_id: string | null;
+  home_club: string | null;
+  away_club: string | null;
+  next_match_id: string | null;
+};
+
+/**
+ * Move a knockout winner into its next-round slot.
+ *
+ * Shared by score entry and dispute resolution: a match decided by staff must
+ * move the bracket exactly as a match decided by the organizer does. Resolving
+ * a dispute used to write the score and stop, which left the winner's slot in
+ * the next round empty for good — the bracket stalled and the tournament could
+ * never reach completed.
+ *
+ * The winner is derived through the deterministic pure guard, never an inline
+ * ternary. knockoutWinner fails closed (null) on a cross-match result,
+ * non-integer or negative scores, a draw and empty slots, and a single-sided
+ * slot is a bye whose present side advances. A completed knockout match with no
+ * derivable winner is refused rather than silently leaving the draw stuck.
+ */
+async function advanceKnockoutWinner(
+  supabase: any,
+  match: MatchForAdvance,
+  result: { match_id: string; home_score: number; away_score: number },
+): Promise<string> {
+  const homeId = match.home_team_id;
+  const awayId = match.away_team_id;
+  const winnerTeamId = knockoutWinner(
+    {
+      id: match.id,
+      round: match.round ?? 1,
+      position: match.bracket_slot ?? 0,
+      home_id: homeId,
+      away_id: awayId,
+      bye: (!!homeId && !awayId) || (!homeId && !!awayId),
+    },
+    result,
+  );
+  if (!winnerTeamId) {
+    throw new Error(
+      "Cannot complete: no decisive winner (both teams must be set and scores must decide)",
+    );
+  }
+  const winnerClub = winnerTeamId === homeId ? match.home_club : match.away_club;
+
+  if (match.next_match_id) {
+    const { data: nextMatch, error: nextErr } = await supabase
+      .from("tournament_matches")
+      .select("id, home_team_id, away_team_id")
+      .eq("id", match.next_match_id)
+      .maybeSingle();
+    if (nextErr || !nextMatch) {
+      throw new Error(`next_match_not_found: Target match ${match.next_match_id} does not exist`);
+    }
+
+    // ONE writer for the next slot.
+    //
+    // The trigger `tournament_match_advance_winner` (20260823151000:41-56) has
+    // ALREADY placed the winner by the time this runs — it fires on the match
+    // UPDATE above and claims the HOME slot if free (and the winner is not
+    // already the away side), otherwise the AWAY slot. This app write places by
+    // SLOT PARITY instead. The two disagree: when the odd-slot feeder finishes
+    // first the trigger puts the winner in `home`, and parity then also writes
+    // it to `away` — the same team occupying BOTH slots of the next match.
+    //
+    // The trigger is the DB-level authority and cannot be bypassed from here, so
+    // this write only proceeds when the winner is not already placed. That keeps
+    // progression working in an environment where the trigger is absent, without
+    // double-filling where it is present.
+    const alreadyPlaced =
+      (nextMatch as any).home_team_id === winnerTeamId ||
+      (nextMatch as any).away_team_id === winnerTeamId;
+
+    if (!alreadyPlaced) {
+      const nextPatch =
+        (match.bracket_slot ?? 0) % 2 === 0
+          ? { home_team_id: winnerTeamId, home_club: winnerClub }
+          : { away_team_id: winnerTeamId, away_club: winnerClub };
+
+      const { error: progErr } = await supabase
+        .from("tournament_matches")
+        .update(nextPatch)
+        .eq("id", match.next_match_id);
+      if (progErr) throw new Error(`progression_failed: ${progErr.message}`);
+    }
+  }
+  return winnerTeamId;
+}
+
+/**
+ * Close the tournament once nothing is left to play, and crown the champion.
+ *
+ * Shared for the same reason as advanceKnockoutWinner: a final decided by a
+ * staff dispute resolution must produce the same completed tournament and the
+ * same champion celebration as one decided by the organizer.
+ */
+async function completeTournamentIfDone(supabase: any, tournamentId: string) {
+  const { count: pending } = await supabase
+    .from("tournament_matches")
+    .select("id", { count: "exact", head: true })
+    .eq("tournament_id", tournamentId)
+    .is("completed_at", null);
+  if ((pending ?? 0) !== 0) return { completed: false as const, winnerTeamId: null };
+
+  await supabase.from("tournaments").update({ status: "completed" }).eq("id", tournamentId);
+
+  // Champion celebration (idempotent via tournament_id PK)
+  const { data: finalMatch } = await supabase
+    .from("tournament_matches")
+    .select("home_team_id, away_team_id, home_score, away_score")
+    .eq("tournament_id", tournamentId)
+    .not("completed_at", "is", null)
+    .order("round", { ascending: false })
+    .order("completed_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const fm: any = finalMatch;
+  const winnerTeamId =
+    fm && fm.home_score != null && fm.away_score != null && fm.home_score !== fm.away_score
+      ? fm.home_score > fm.away_score
+        ? fm.home_team_id
+        : fm.away_team_id
+      : null;
+  if (winnerTeamId) {
+    const { data: team } = await supabase
+      .from("tournament_teams")
+      .select("captain_id")
+      .eq("id", winnerTeamId)
+      .maybeSingle();
+    const winnerUserId = (team as any)?.captain_id ?? null;
+    if (winnerUserId) {
+      try {
+        await supabase.from("tournament_celebrations").insert({
+          tournament_id: tournamentId,
+          winner_user_id: winnerUserId,
+        } as any);
+      } catch {
+        /* idempotent: ON CONFLICT noop */
+      }
+      try {
+        await supabase.from("admin_audit_log").insert({
+          action: "tournament.champion_celebrated",
+          target_type: "tournament",
+          target_id: tournamentId,
+          metadata: { winner_user_id: winnerUserId } as any,
+        } as any);
+      } catch {
+        /* audit best-effort */
+      }
+    }
+  }
+  return { completed: true as const, winnerTeamId: winnerTeamId as string | null };
 }
 
 export const generateBracket = createServerFn({ method: "POST" })
@@ -318,6 +488,16 @@ export const generateBracket = createServerFn({ method: "POST" })
       .order("seed", { ascending: true });
     if (!teams || teams.length < 2) throw new Error("Need at least 2 teams");
 
+    // Seed order decides the draw, so it is computed here rather than trusted
+    // to SELECT order: a NULL seed sorts last in Postgres, and a duplicate seed
+    // (possible before seeds were assigned from the high-water mark) leaves the
+    // order between those two teams to the planner. Seed, then id, is stable.
+    const ordered = [...teams].sort(
+      (a, b) =>
+        Number(a.seed ?? Number.MAX_SAFE_INTEGER) - Number(b.seed ?? Number.MAX_SAFE_INTEGER) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+
     // T003-012 / FR-003-011: Refuse if bracket matches already exist.
     // Destructive restart escape hatch is prohibited.
     const { count: existingCount } = await supabase
@@ -331,9 +511,15 @@ export const generateBracket = createServerFn({ method: "POST" })
     }
 
     if (t.format === "single_elim") {
-      const size = nextPow2(teams.length);
-      const slots: ((typeof teams)[number] | null)[] = [];
-      for (let i = 0; i < size; i++) slots.push(teams[i] ?? null);
+      const size = nextPow2(ordered.length);
+      // Standard seeding, adjacent-pair form: slot 2i plays slot 2i+1, so
+      // 1v8 / 4v5 / 2v7 / 3v6 for an eight-draw and byes to the top seeds.
+      // See seededRoundOneSlots — the previous sequential fill (1v2, 3v4) gave
+      // the bye to the lowest seed and knocked the top two seeds out against
+      // each other in round one.
+      const slotSeeds = seededRoundOneSlots(size);
+      const slots: ((typeof ordered)[number] | null)[] = [];
+      for (let i = 0; i < size; i++) slots.push(ordered[slotSeeds[i] - 1] ?? null);
 
       const rounds: { id: string; round: number; slot: number }[][] = [];
       let prev: { id: string; round: number; slot: number }[] = [];
@@ -344,13 +530,12 @@ export const generateBracket = createServerFn({ method: "POST" })
         for (let i = 0; i < count; i++) {
           const home = round === 1 ? slots[i * 2] : null;
           const away = round === 1 ? slots[i * 2 + 1] : null;
-          // No phantom rows: an all-null first-round pairing (5- and 6-team
-          // draws pad two trailing nulls into one pair) is unplayable AND
+          // No phantom rows: an all-null first-round pairing is unplayable AND
           // uncompletable — knockoutWinner refuses empty slots — so it would
           // sit pending forever and the tournament could never reach
-          // completed/champion. Nulls pad at the end, so skipped pairs only
-          // ever trail: earlier indices and next_match_id wiring are
-          // unaffected, and later (all-null skeleton) rounds still insert.
+          // completed/champion. Standard seeding (seededRoundOneSlots) spreads
+          // the byes beside the top seeds, so an all-null pair no longer arises;
+          // this stays as the backstop for a draw built any other way.
           // Single-sided pairs stay: the present side advances through the
           // existing bye path in updateMatchScore.
           if (round === 1 && !home && !away) continue;
@@ -384,7 +569,7 @@ export const generateBracket = createServerFn({ method: "POST" })
         count = Math.floor(count / 2);
       }
     } else {
-      const arr = teams.slice();
+      const arr = ordered.slice();
       if (arr.length % 2 === 1) arr.push(null as any);
       const n = arr.length;
       const totalRounds = n - 1;
@@ -460,114 +645,15 @@ export const updateMatchScore = createServerFn({ method: "POST" })
 
     // T003-013 / FR-003-012: Winner progression into next match for single_elim
     if (data.completed && tFormat === "single_elim") {
-      // Derive the winner through the deterministic pure guard, not an inline
-      // ternary. knockoutWinner fails closed (null) on a cross-match result,
-      // non-integer/negative scores, a draw, and empty slots — so completing a
-      // match whose teams were never filled cannot advance a null into the
-      // next round. A single-sided slot is a bye: the present team advances.
-      const homeId = currentMatch.home_team_id as string | null;
-      const awayId = currentMatch.away_team_id as string | null;
-      const winnerTeamId = knockoutWinner(
-        {
-          id: currentMatch.id,
-          round: (currentMatch.round as number) ?? 1,
-          position: (currentMatch.bracket_slot as number) ?? 0,
-          home_id: homeId,
-          away_id: awayId,
-          bye: (!!homeId && !awayId) || (!homeId && !!awayId),
-        },
-        { match_id: data.match_id, home_score: data.home_score, away_score: data.away_score },
-      );
-      if (!winnerTeamId) {
-        throw new Error(
-          "Cannot complete: no decisive winner (both teams must be set and scores must decide)",
-        );
-      }
-      const winnerClub = winnerTeamId === homeId ? currentMatch.home_club : currentMatch.away_club;
-
-      if (currentMatch.next_match_id) {
-        const { data: nextMatch, error: nextErr } = await supabase
-          .from("tournament_matches")
-          .select("id")
-          .eq("id", currentMatch.next_match_id)
-          .maybeSingle();
-        if (nextErr || !nextMatch) {
-          throw new Error(
-            `next_match_not_found: Target match ${currentMatch.next_match_id} does not exist`,
-          );
-        }
-
-        const nextPatch =
-          (currentMatch.bracket_slot ?? 0) % 2 === 0
-            ? { home_team_id: winnerTeamId, home_club: winnerClub }
-            : { away_team_id: winnerTeamId, away_club: winnerClub };
-
-        const { error: progErr } = await supabase
-          .from("tournament_matches")
-          .update(nextPatch)
-          .eq("id", currentMatch.next_match_id);
-        if (progErr) throw new Error(`progression_failed: ${progErr.message}`);
-      }
+      await advanceKnockoutWinner(supabase, currentMatch as unknown as MatchForAdvance, {
+        match_id: data.match_id,
+        home_score: data.home_score,
+        away_score: data.away_score,
+      });
     }
 
     if (data.completed && currentMatch.tournament_id) {
-      const { count: pending } = await supabase
-        .from("tournament_matches")
-        .select("id", { count: "exact", head: true })
-        .eq("tournament_id", currentMatch.tournament_id)
-        .is("completed_at", null);
-      if ((pending ?? 0) === 0) {
-        await supabase
-          .from("tournaments")
-          .update({ status: "completed" })
-          .eq("id", currentMatch.tournament_id);
-
-        // Champion celebration (idempotent via tournament_id PK)
-        const { data: finalMatch } = await supabase
-          .from("tournament_matches")
-          .select("home_team_id, away_team_id, home_score, away_score")
-          .eq("tournament_id", currentMatch.tournament_id)
-          .not("completed_at", "is", null)
-          .order("round", { ascending: false })
-          .order("completed_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        const fm: any = finalMatch;
-        const winnerTeamId =
-          fm && fm.home_score != null && fm.away_score != null && fm.home_score !== fm.away_score
-            ? fm.home_score > fm.away_score
-              ? fm.home_team_id
-              : fm.away_team_id
-            : null;
-        if (winnerTeamId) {
-          const { data: team } = await supabase
-            .from("tournament_teams")
-            .select("captain_id")
-            .eq("id", winnerTeamId)
-            .maybeSingle();
-          const winnerUserId = (team as any)?.captain_id ?? null;
-          if (winnerUserId) {
-            try {
-              await supabase.from("tournament_celebrations").insert({
-                tournament_id: currentMatch.tournament_id,
-                winner_user_id: winnerUserId,
-              } as any);
-            } catch {
-              /* idempotent: ON CONFLICT noop */
-            }
-            try {
-              await supabase.from("admin_audit_log").insert({
-                action: "tournament.champion_celebrated",
-                target_type: "tournament",
-                target_id: currentMatch.tournament_id,
-                metadata: { winner_user_id: winnerUserId } as any,
-              } as any);
-            } catch {
-              /* audit best-effort */
-            }
-          }
-        }
-      }
+      await completeTournamentIfDone(supabase, currentMatch.tournament_id as string);
     }
     return { ok: true };
   });
@@ -654,6 +740,36 @@ export const submitTournamentMatchDispute = createServerFn({ method: "POST" })
       .maybeSingle();
     if (mErr || !match) throw new Error("Match not found");
 
+    // Only a participant in THIS match (or staff) may open a dispute.
+    //
+    // The RLS policy on tournament_matches ("matches admin manage") does not
+    // cover a non-manager, and this handler had no check of its own — so any
+    // authenticated user could open a dispute on any match. That became
+    // consequential once a resolved dispute started advancing the bracket:
+    // an outsider could freeze a match, or bait staff into a ruling.
+    const { data: isAdmin } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
+
+    let authorized = !!isAdmin;
+    if (!authorized) {
+      const teamIds = [(match as any).home_team_id, (match as any).away_team_id].filter(
+        (id: unknown): id is string => typeof id === "string" && id.length > 0,
+      );
+      if (teamIds.length > 0) {
+        const { data: captainRows } = await supabase
+          .from("tournament_teams")
+          .select("id")
+          .in("id", teamIds)
+          .eq("captain_id", userId);
+        authorized = ((captainRows as unknown[] | null) ?? []).length > 0;
+      }
+    }
+    if (!authorized) {
+      throw new Error("Forbidden: only a participant in this match may open a dispute");
+    }
+
     if ((match as any).dispute_status === "open") {
       throw new Error("A dispute is already open for this match");
     }
@@ -693,9 +809,7 @@ export const resolveTournamentMatchDispute = createServerFn({ method: "POST" })
     });
     if (rErr || !isAdmin) throw new Error("Forbidden: admin role required");
 
-    const { data: currentMatch, error: mErr } = await (
-      supabase.from("tournament_matches") as any
-    )
+    const { data: currentMatch, error: mErr } = await (supabase.from("tournament_matches") as any)
       .select(
         "id, tournament_id, round, bracket_slot, home_team_id, away_team_id, home_club, away_club, next_match_id, home_score, away_score, dispute_status, tournaments!inner(format)",
       )
@@ -708,10 +822,7 @@ export const resolveTournamentMatchDispute = createServerFn({ method: "POST" })
     // a dispute 2-2 on a single_elim match writes a draw the bracket cannot
     // advance (knockoutWinner returns null) while stamping completed_at.
     const disputeFormat = (currentMatch as any).tournaments?.format;
-    if (
-      disputeFormat === "single_elim" &&
-      data.home_score === data.away_score
-    ) {
+    if (disputeFormat === "single_elim" && data.home_score === data.away_score) {
       throw new Error("Knockout matches cannot end in a tie");
     }
 
@@ -739,6 +850,22 @@ export const resolveTournamentMatchDispute = createServerFn({ method: "POST" })
       })
       .eq("id", data.match_id);
     if (uErr) throw new Error(uErr.message);
+
+    // A disputed knockout is still a knockout. Writing the resolved score and
+    // stopping here left the winner's slot in the next round empty for good:
+    // the bracket stalled mid-tournament and, when the dispute was the final,
+    // the tournament never reached completed and no champion was ever crowned.
+    // Same two steps the organizer's score entry runs, in the same order.
+    if (disputeFormat === "single_elim") {
+      await advanceKnockoutWinner(supabase, currentMatch as unknown as MatchForAdvance, {
+        match_id: data.match_id,
+        home_score: data.home_score,
+        away_score: data.away_score,
+      });
+    }
+    if (currentMatch.tournament_id) {
+      await completeTournamentIfDone(supabase, currentMatch.tournament_id as string);
+    }
 
     // Write audited decision to admin_audit_log
     try {
