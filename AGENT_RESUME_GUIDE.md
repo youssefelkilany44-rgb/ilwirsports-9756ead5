@@ -3,11 +3,15 @@
 ## CURRENT POINTER - 2026-09-15
 
 Read `docs/ai/RELEASE_POINTER.md` first. The current isolated candidate is
-`9a73c8d177740ee18fcf8802434ca6128416cee6` on `ilwir-final-0915`, based on
+`2cb24f33a17f81bff981fbc1f4bd3a2fedeeee64` on `ilwir-final-0915`, based on
 verified `origin/main` `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`. It includes
 the join-schema repair, session-capacity reconnect repair, best-effort session
 notifications, refund regression coverage, and the membership-aware Flex rating
 history fix. It is not deployed, published, or applied to production SQL.
+The latest store checkpoint also makes cancel/refund restock failures visible:
+a rejected or resolved-error privileged RPC writes an admin audit and returns an
+actionable reconciliation error rather than false success; live restock
+persistence and retry remain owner/runtime evidence gaps.
 The checkpoint below is historical context and must not override the current
 pointer.
 

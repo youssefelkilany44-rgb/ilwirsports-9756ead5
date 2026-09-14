@@ -2,7 +2,7 @@
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
 - BRANCH: `ilwir-final-0915`
-- CURRENT_CANDIDATE_SHA: `9a73c8d177740ee18fcf8802434ca6128416cee6`
+- CURRENT_CANDIDATE_SHA: `2cb24f33a17f81bff981fbc1f4bd3a2fedeeee64`
 - ORIGIN_MAIN_AT_FETCH: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`
 - STATUS: SOURCE_INTEGRATED; NOT_DEPLOYED; OWNER_DATABASE_ACTION_REQUIRED
 - DID: repaired the canonical `public.join_session(uuid)` migration against the
@@ -10,9 +10,10 @@
   active-status, join-lock, visibility/invite, private-approval, phone/category,
   row-lock/capacity, and authenticated-only execution gates.
 - EVIDENCE: join migration static contract assertion PASS; rating-history
-  membership transition gate PASS (11/11); direct TypeScript compiler PASS;
-  Prettier PASS; `git diff --check` PASS. The full production build also
-  passed with the isolated dependency tree and an 8 GB Node heap.
+  membership transition gate PASS (11/11); restock reconciliation and refund
+  rail gate PASS (41/41); direct TypeScript compiler PASS; `git diff --check`
+  PASS. The full production build also passed with the isolated dependency
+  tree and an 8 GB Node heap.
 - FOLLOW-UP: fixed the shared session-capacity reconnect closure so existing
   listeners survive channel replacement; corrected Supabase `{ error }` false
   notification success; routed four Sessions post-commit notification paths
@@ -20,14 +21,18 @@
   resolved membership state, fetches full history only for Pro/Elite, and uses
   a bounded count-only projection for Free/visitor teasers. Focused evidence:
   4 session/notification suites 22/22, refund rail 4 suites 36/36, and the
-  rating-history/monitoring gate 2 suites 11/11.
+  rating-history/monitoring gate 2 suites 11/11, and the restock failure
+  boundary with privilege regressions 5 suites 41/41. Refund/cancel paths now
+  surface an actionable reconciliation error and write an admin audit when the
+  privileged restock RPC rejects or resolves with `{ error }`, rather than
+  reporting false success.
 - DATABASE: `20260915100000_join_session_current_gender_and_kicked_guard.sql` is
   authored only. It has not been applied or verified against a live database.
   Owner must apply it through the approved Supabase/Lovable SQL path after
   reviewing the ordered migration history.
 - NOT PROVEN: live RPC join, notification side effects, capacity concurrency,
-  rating-history runtime transition, production deployment, HitPay, or any
-  owner-gated SQL action.
+  rating-history runtime transition, live restock persistence/retry, production
+  deployment, HitPay, or any owner-gated SQL action.
 
 ## 2026-09-14 — FINAL INTEGRATION PASS (Candidate: b2d195fb3) — NOT DEPLOYED
 
