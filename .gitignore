@@ -55,3 +55,8 @@ graphify-out-full/
 
 # QA probe output (Session 2)
 qa-out-0914/
+
+# Test-run temp artifacts (build-version-emitter + vitest config cache).
+# Left behind when the sandbox bulk-delete guard blocks the test's own cleanup.
+.bumpver-*/
+vitest.config.ts.timestamp-*.mjs
