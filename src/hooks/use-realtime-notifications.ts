@@ -4,7 +4,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
   acquireUserRealtimeHub,
-  releaseUserRealtimeHub,
   resyncUserRealtimeHub,
   type Hub,
 } from "@/integrations/supabase/user-realtime-hub";
@@ -50,6 +49,8 @@ export function useRealtimeNotifications() {
   const reportedFailureKeysRef = useRef<Set<string>>(new Set());
   // Hub handle for the current subscription; null when unsubscribed.
   const hubRef = useRef<Hub | null>(null);
+  // Idempotent release function for the current hub hold.
+  const releaseRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -185,11 +186,13 @@ export function useRealtimeNotifications() {
       if (userIdRef.current === uid && hubRef.current) return;
       // Release a previous hub hold if the user changed.
       if (userIdRef.current && userIdRef.current !== uid) {
-        releaseUserRealtimeHub(userIdRef.current);
+        releaseRef.current?.();
         hubRef.current = null;
+        releaseRef.current = null;
       }
       userIdRef.current = uid;
-      const hub = acquireUserRealtimeHub(uid);
+      const { hub, release } = acquireUserRealtimeHub(uid);
+      releaseRef.current = release;
       hubRef.current = hub;
       subUid = uid;
       hub.onNotificationsInsert.add(onInsert);
@@ -228,10 +231,11 @@ export function useRealtimeNotifications() {
         if (userIdRef.current && hubRef.current && listenersRef.current) {
           hubRef.current.onNotificationsInsert.delete(listenersRef.current.onInsert);
           hubRef.current.onStatus.delete(listenersRef.current.onStatus);
-          releaseUserRealtimeHub(userIdRef.current);
+          releaseRef.current?.();
         }
         hubRef.current = null;
         userIdRef.current = null;
+        releaseRef.current = null;
         if (nextId) subscribeFor(nextId);
       }
     });
@@ -244,10 +248,11 @@ export function useRealtimeNotifications() {
       if (uid && hubRef.current && listenersRef.current) {
         hubRef.current.onNotificationsInsert.delete(listenersRef.current.onInsert);
         hubRef.current.onStatus.delete(listenersRef.current.onStatus);
-        releaseUserRealtimeHub(uid);
       }
+      releaseRef.current?.();
       hubRef.current = null;
       userIdRef.current = null;
+      releaseRef.current = null;
       if (offlineToastShownRef.current) {
         toast.dismiss("realtime-notifications-offline");
         offlineToastShownRef.current = false;

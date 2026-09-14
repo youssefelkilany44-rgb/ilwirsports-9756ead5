@@ -13,7 +13,7 @@
  */
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { acquireUserRealtimeHub, releaseUserRealtimeHub } from "@/integrations/supabase/user-realtime-hub";
+import { acquireUserRealtimeHub } from "@/integrations/supabase/user-realtime-hub";
 import { useUserId } from "@/hooks/use-user-id";
 
 export function useUnreadNotifications() {
@@ -83,7 +83,7 @@ export function useUnreadNotifications() {
 
   useEffect(() => {
     if (!userId) return;
-    const hub = acquireUserRealtimeHub(userId);
+    const { hub, release } = acquireUserRealtimeHub(userId);
 
     const onHistoryInsert = (payload: { new: Record<string, unknown> }) => {
       if (payload?.new?.opened_at == null) setHistoryCount((c) => c + 1);
@@ -122,7 +122,7 @@ export function useUnreadNotifications() {
       hub.onNotificationsInsert.delete(onNotifInsert);
       hub.onNotificationsUpdate.delete(onNotifUpdate);
       hub.onNotificationsDelete.delete(onNotifDelete);
-      releaseUserRealtimeHub(userId);
+      release();
     };
   }, [userId, headCounts]);
 

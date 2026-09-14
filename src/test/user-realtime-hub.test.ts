@@ -58,7 +58,6 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 import {
   acquireUserRealtimeHub,
-  releaseUserRealtimeHub,
   resyncUserRealtimeHub,
   __hubRegistryForTests,
   __resetUserRealtimeHubsForTests,
@@ -71,8 +70,8 @@ beforeEach(() => {
 
 describe("userRealtimeHub", () => {
   it("N acquires create ONE channel subscribing to both tables", () => {
-    const hubA = acquireUserRealtimeHub("user-1");
-    const hubB = acquireUserRealtimeHub("user-1");
+    const { hub: hubA } = acquireUserRealtimeHub("user-1");
+    const { hub: hubB } = acquireUserRealtimeHub("user-1");
     expect(hubA).toBe(hubB);
     expect(created.length).toBe(1);
 
@@ -89,18 +88,30 @@ describe("userRealtimeHub", () => {
   });
 
   it("ref-counts release: channel survives until the last consumer leaves", () => {
-    acquireUserRealtimeHub("user-1");
-    acquireUserRealtimeHub("user-1");
-    releaseUserRealtimeHub("user-1");
+    const { release: r1 } = acquireUserRealtimeHub("user-1");
+    const { release: r2 } = acquireUserRealtimeHub("user-1");
+    r1();
     expect(created[0].removed).toBe(false);
     expect(__hubRegistryForTests().size).toBe(1);
-    releaseUserRealtimeHub("user-1");
+    r2();
+    expect(created[0].removed).toBe(true);
+    expect(__hubRegistryForTests().size).toBe(0);
+  });
+
+  it("release is idempotent: double-release does not tear channel early", () => {
+    const { release: r1 } = acquireUserRealtimeHub("user-1");
+    const { release: r2 } = acquireUserRealtimeHub("user-1");
+    r1();
+    r1(); // double-release from same consumer — no-op
+    expect(created[0].removed).toBe(false);
+    expect(__hubRegistryForTests().size).toBe(1);
+    r2();
     expect(created[0].removed).toBe(true);
     expect(__hubRegistryForTests().size).toBe(0);
   });
 
   it("fans events out to every listener", () => {
-    const hub = acquireUserRealtimeHub("user-1");
+    const { hub } = acquireUserRealtimeHub("user-1");
     const gotA: unknown[] = [];
     const gotB: unknown[] = [];
     hub.onHistoryInsert.add((p) => gotA.push(p));
@@ -116,7 +127,7 @@ describe("userRealtimeHub", () => {
   });
 
   it("resync replaces the channel and keeps listeners + deterministic topic", () => {
-    const hub = acquireUserRealtimeHub("user-1");
+    const { hub } = acquireUserRealtimeHub("user-1");
     const seen: unknown[] = [];
     hub.onHistoryInsert.add((p) => seen.push(p));
 

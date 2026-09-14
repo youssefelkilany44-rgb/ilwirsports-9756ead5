@@ -145,10 +145,15 @@ function teardownEntry(entry: HubEntry) {
 
 /**
  * Acquire the user's hub. First consumer creates the channel; later
- * consumers share it. Pair every acquire with releaseUserRealtimeHub in the
- * consumer's effect cleanup.
+ * consumers share it.
+ *
+ * Returns the shared hub AND an idempotent release function. The release
+ * function has a per-consumer `released` latch — calling it twice is a
+ * no-op. This prevents a double-unsubscribe (e.g. React strict-mode cleanup
+ * + auth-state-change cleanup) from tearing the shared channel down while
+ * other consumers are still subscribed.
  */
-export function acquireUserRealtimeHub(userId: string): Hub {
+export function acquireUserRealtimeHub(userId: string): { hub: Hub; release: () => void } {
   let entry = hubs.get(userId);
   if (!entry) {
     const hub = createHub();
@@ -161,7 +166,20 @@ export function acquireUserRealtimeHub(userId: string): Hub {
     bindHub(channel, userId, hub);
   }
   entry.refCount += 1;
-  return entry.hub;
+
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    const current = hubs.get(userId);
+    if (!current) return;
+    current.refCount -= 1;
+    if (current.refCount > 0) return;
+    teardownEntry(current);
+    hubs.delete(userId);
+  };
+
+  return { hub: entry.hub, release };
 }
 
 /** Resubscribe the hub's channel after a drop. The backoff owner
@@ -176,7 +194,12 @@ export function resyncUserRealtimeHub(userId: string) {
   bindHub(channel, userId, entry.hub);
 }
 
-/** Release one consumer's hold; tears the channel down when none remain. */
+/**
+ * @deprecated Use the `release()` function returned by acquireUserRealtimeHub().
+ * This standalone function has no per-consumer latch; a buggy caller can
+ * decrement the ref count multiple times and silently kill the channel for
+ * every other subscriber.
+ */
 export function releaseUserRealtimeHub(userId: string) {
   const entry = hubs.get(userId);
   if (!entry) return;
