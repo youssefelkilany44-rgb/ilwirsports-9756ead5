@@ -27,6 +27,7 @@ import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
 import { isVariantPurchasable } from "@/lib/store-availability";
+import { matchesCategory } from "@/lib/store-category";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { StoreTeaser } from "./StoreTeaser";
 import { PowerUpRail } from "./PowerUpRail";
@@ -120,8 +121,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return physical.filter((p) => {
-      const cat = String((p.metadata as Record<string, unknown> | null)?.category ?? "").toLowerCase();
-      const catOk = activeCat === "all" || cat === activeCat;
+      const catOk = matchesCategory(p, activeCat);
       const qOk =
         !q ||
         p.title.toLowerCase().includes(q) ||
@@ -266,13 +266,25 @@ export function Storefront({ source, mode }: StorefrontProps) {
               <Package className="h-4 w-4" />
               <span className="sr-only">My orders</span>
             </Link>
-            <button
+            {/*
+              This was a <button> with NO onClick — a dead control sitting
+              between two working links. `/wishlist` exists
+              (src/routes/_authenticated/wishlist.tsx) but had NO inbound link
+              anywhere in the app, so the route was unreachable and the saved
+              items page could only be found by typing the URL.
+
+              It is a <Link> now, matching the "My orders" link above. The
+              `_authenticated` layout handles the sign-in gate, so a guest
+              tapping it is sent to auth rather than to a broken page.
+            */}
+            <Link
+              to="/wishlist"
               aria-label={t("store.openWishlist")}
               className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
             >
               <Heart className="h-4 w-4" />
               <span className="sr-only">{t("store.wishlist")}</span>
-            </button>
+            </Link>
             <Link
               to={cartHref}
               {...(showFloatingCart ? {} : { "data-cart-fly-target": "" })}
