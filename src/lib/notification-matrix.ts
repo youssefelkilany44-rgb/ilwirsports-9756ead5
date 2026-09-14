@@ -22,6 +22,7 @@ export const SESSION_NOTIFICATION_MATRIX: Record<string, NotifyCategory> = {
   session_full: "sessions",
   session_spot_opened: "sessions",
   session_joined: "sessions",
+  session_waitlisted: "sessions",
   session_left: "sessions",
   session_invite_accepted: "sessions",
   session_request_approved: "sessions",

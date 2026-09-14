@@ -730,21 +730,44 @@ export const joinSession = createServerFn({ method: "POST" })
         message: recoveryFailureMessage ?? error.message,
       };
     }
-    // Notify host
+    // Notify host only after the join RPC has committed. The enqueue ladder
+    // owns preference, quiet-hours, dedupe, in-app persistence, and FCM fanout;
+    // a notification failure must never turn a successful join into an error.
     const { data: sess } = await supabase
       .from("sessions")
       .select("host_id, title, start_at, venue_name")
       .eq("id", data.id)
       .single();
-    if (sess && sess.host_id !== userId) {
-      await notifyCustomerBestEffort(supabase, {
-        userId: sess.host_id,
-        type: "session_join",
-        title: status === "joined" ? "New player joined" : "New waitlist entry",
-        body: sess.title,
-        link: `/sessions/${data.id}`,
-        logTag: "joinSession.host",
-      });
+    if (
+      sess &&
+      sess.host_id !== userId &&
+      (status === "joined" || status === "waitlist")
+    ) {
+      try {
+        const { enqueueNotification } = await import("@/lib/notify.server");
+        const isWaitlist = status === "waitlist";
+        const event = isWaitlist ? "session_waitlisted" : "session_joined";
+        const result = await enqueueNotification({
+          userId: sess.host_id,
+          category: "host_op",
+          type: event,
+          title: isWaitlist ? "New waitlist entry" : "New player joined",
+          body: sess.title,
+          link: `/sessions/${data.id}`,
+          dedupKey: `${event}:${data.id}:${userId}`,
+          priority: isWaitlist ? 6 : 7,
+          metadata: {
+            session_id: data.id,
+            participant_id: userId,
+            join_status: status,
+          },
+        });
+        if (!result.sent) {
+          console.warn("[joinSession] host notification not sent", result.reason);
+        }
+      } catch (notifyError) {
+        console.warn("[joinSession] host notification failed", notifyError);
+      }
     }
     // Auto-confirmation email (best-effort; never block the join response).
     if (status === "joined" && sess) {
