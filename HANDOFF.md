@@ -1,3 +1,39 @@
+## 2026-09-14 — FINAL INTEGRATION PASS (Candidate: ec41b8164) — NOT DEPLOYED
+
+- STATUS: SOURCE_INTEGRATED_AND_GATED_AWAITING_OWNER_PAYMENT_AND_PUBLISH
+- WORKTREE: `D:/app/ilwirsports2/_workbuddy/final-money-detached-0914` (detached, isolated)
+- CANDIDATE_SHA: `ec41b8164f522d8639934ddccb20f2a7dc952389`
+- MAIN_SHA (actual remote at fetch): `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`
+  (the brief's `d9fc70d7` was already superseded; Lovable's newer commit was preserved, not overwritten)
+- ANCESTRY PROVEN (merge-base --is-ancestor = 0 for all four):
+  `9600f8976`, `f4f6c4f818b818a28f75cc62e957e0010953eb10` (release-commerce),
+  `66d8fbcb487bd92f7560bf4ad1084baab8fb680b` (frontend-live),
+  `52e580883cc8d8955fbcf215700ff0ea9b56889c` (sports-domain)
+- CONFLICTS RESOLVED: `public/version.json` (kept main, regenerated later);
+  `src/components/sessions/ParticipantActionSheet.tsx` (merged intent — kept the
+  required-reason + audit disclosure AND the QR/Host-marked distinction).
+- DID: integrated all three branches; fixed unknown-availability composition
+  (`Number(null) → 0` defect) in `src/lib/store-availability.ts`; rebuilt
+  `src/lib/store-category.ts` with explicit aliases + specific-category precedence
+  over broad merchant taxonomy; isolated the T208 negative control so it no longer
+  poisons the shared Android root; fixed the host-override copy regression.
+- EVIDENCE: focused 7 files **104/104 passed**; `tsc --noEmit` **exit 0**;
+  `git diff --check` **exit 0**.
+- LIVE DB INSPECTION (read-only, via connected MCP): migrations `20260914114939` +
+  `20260914114611` already restored `gtin`/`mpn` on
+  `store_public_product_variants`; `security_barrier=true` retained; raw
+  `products`/`product_variants` still denied to `anon`/`authenticated`. The
+  brief's "missing gtin/mpn" defect is **already repaired** — a duplicate repair
+  was deliberately NOT applied. Public catalogue = 4 products / 33 variants;
+  all 30 apparel variants have `stock=0` (real data, not altered).
+- BLOCKED (owner-gated, not engineering): no `HITPAY_*` credentials present in this
+  environment → no sandbox sale, no membership lifecycle execution, no live cutover.
+  No authorization was given to invoke the Lovable agent or publish, so the
+  candidate is **not deployed**; `public/version.json` is not yet stamped with the
+  final candidate SHA.
+- NOT DONE: sandbox Store sale, sandbox membership sale, controlled live purchase,
+  deployment, live-mode cutover, four-tier runtime entitlement proof.
+
 ## 2026-09-13 — ORCHESTRATION PASS: DELEGATION + BE-01 + SHA TRUTH (Candidate: 6aa0a3890)
 
 - STATUS: SOURCE_COMPLETE_AWAITING_OWNER_RELEASE
