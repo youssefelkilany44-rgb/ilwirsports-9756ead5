@@ -44,6 +44,7 @@ import {
   getAttendanceAuditLog,
 } from "@/lib/host-ops.functions";
 import { HostMvpPicker } from "@/components/sessions/HostMvpPicker";
+import { attendanceProvenance } from "@/lib/sessions/attendance-verification";
 import { AutoBalanceCard } from "@/components/sessions/host/AutoBalanceCard";
 import { CitySignalCard } from "@/components/sessions/host/CitySignalCard";
 import { NotifyParticipantsSheet } from "@/components/sessions/NotifyParticipantsSheet";
@@ -1213,11 +1214,20 @@ function ParticipantRow({
   const pay = paymentState(p.user_id);
 
   // CHANGE 3 — attendance + payment chips per session type.
+  // A host override marks status='attended' WITHOUT the canonical attended_at
+  // stamp, so it must never render as a verified check-in. Only QR-backed
+  // rows (attended_at present) get the "Checked-in" chip.
   const attendanceChip = (() => {
-    if (p.status === "attended")
+    const provenance = attendanceProvenance(p);
+    if (provenance === "verified")
       return {
         label: "Checked-in",
         cls: "bg-emerald-core/15 text-emerald-glow ring-emerald-core/40",
+      };
+    if (provenance === "host_attested")
+      return {
+        label: "Host-marked",
+        cls: "bg-amber-500/15 text-amber-200 ring-amber-500/40",
       };
     if (p.no_show)
       return { label: "No-show", cls: "bg-rose-500/15 text-rose-300 ring-rose-500/40" };

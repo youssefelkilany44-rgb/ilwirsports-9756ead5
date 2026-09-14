@@ -108,7 +108,10 @@ export function ParticipantActionSheet(props: ParticipantActionSheetProps) {
         data: { sessionId, userId: p.user_id, note: note.trim() || undefined },
       });
       if (r?.alreadyAttended) toast.info("Already checked in");
-      else toast.success("Host override recorded for " + name, { description: "Marked attended" });
+      else
+        toast.success("Host override recorded for " + name, {
+          description: "Marked attended without a QR scan — shown as Host-marked, not verified.",
+        });
       handleOpenChange(false);
       invalidate();
     } catch (e: any) {

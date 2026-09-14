@@ -40,7 +40,9 @@ export const getHostDashboard = createServerFn({ method: "POST" })
       await Promise.all([
         supabase
           .from("session_participants")
-          .select("id, user_id, status, joined_at")
+          // attended_at is the canonical QR-backed evidence; the roster chip
+          // must be able to tell verified check-ins from host-attested rows.
+          .select("id, user_id, status, joined_at, attended_at")
           .eq("session_id", data.session_id)
           .order("joined_at", { ascending: true }),
         supabase
