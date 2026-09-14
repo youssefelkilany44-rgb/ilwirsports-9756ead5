@@ -9,8 +9,9 @@
   change).
 - `SOURCE_CODE_CHECKPOINT_SHA`: `7734d676400260ab405782fec86e2c3fbb157b43`;
   later commits are release metadata or documentation checkpoints.
-- `REMOTE_FEATURE_SHA`: `ded5da6f912fb093d94aa62fcf8d491455eda2a1` at the last
-  verified push; the local candidate is ahead and must be pushed without force.
+- `REMOTE_FEATURE_SHA`: `1b40b64faaf4ec3b6a16d66b3f6effa42bc99fd5` verified with
+  `git ls-remote` after the approved feature-only push. Later documentation-only
+  checkpoints may advance the ref without changing this source release.
 - `STATUS`: source-integrated candidate; not deployed; not Lovable-published;
   production SQL owner-gated.
 - `FOCUSED_EVIDENCE`: join/session notification/realtime packet 22/22; the
