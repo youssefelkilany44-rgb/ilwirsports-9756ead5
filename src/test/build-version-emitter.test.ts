@@ -1,5 +1,5 @@
 /**
- * Runtime proof that scripts/bump-version.sh cannot emit a malformed
+ * Runtime proof that the cross-platform repo-info emitter cannot emit a malformed
  * public/version.json or src/generated/repo-info.ts.
  *
  * This is not a source-string check — it executes the real script against a
@@ -11,25 +11,21 @@
  * at all, which is what release verification reads.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { transformSync } from "esbuild";
 import { afterEach, describe, expect, it } from "vitest";
 
-const SCRIPT = "scripts/bump-version.sh";
+const SCRIPT = "scripts/bump-version.mjs";
 const dirs: string[] = [];
 
-const BASH_CMD =
-  process.platform === "win32" && existsSync("C:\\Program Files\\Git\\bin\\bash.exe")
-    ? "C:\\Program Files\\Git\\bin\\bash.exe"
-    : "bash";
 const SCRATCH_PREFIX = join(process.cwd(), ".bumpver-");
 
 function emit(env: Record<string, string>) {
   const out = mkdtempSync(SCRATCH_PREFIX);
   dirs.push(out);
   const outNormalized = out.replace(/\\/g, "/");
-  execFileSync(BASH_CMD, [SCRIPT], {
+  execFileSync(process.execPath, [SCRIPT], {
     env: { ...process.env, ...env, BUMP_VERSION_OUT_ROOT: outNormalized },
     stdio: "pipe",
   });
@@ -47,7 +43,7 @@ afterEach(() => {
   }
 });
 
-describe("bump-version.sh artifact emission", { timeout: 30000 }, () => {
+describe("bump-version.mjs artifact emission", { timeout: 30000 }, () => {
   it("control: a normal branch round-trips into both artifacts", () => {
     const { versionJson, repoInfoTs } = emit({ GITHUB_REF_NAME: "feat/some-branch" });
     expect(JSON.parse(versionJson).branch).toBe("feat/some-branch");
