@@ -12,7 +12,13 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { ArrowRight, Crown, Zap } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
 import { useI18n } from "@/lib/i18n";
-import { hasPerk, TIER_LABEL, type MembershipTier, type PerkKey } from "@/lib/membership-perks";
+import {
+  hasPerk,
+  isPerkUnbuilt,
+  TIER_LABEL,
+  type MembershipTier,
+  type PerkKey,
+} from "@/lib/membership-perks";
 import { PremiumButton } from "@/components/ui/ilwir";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
@@ -203,6 +209,10 @@ function OverviewPage() {
   const Icon = TIER_ICON[t as "plus" | "pro" | "elite"] ?? DiamondIcon;
   const unlocked = ALL_PERKS.filter((k) => hasPerk(t, k)).map((k) => ({
     key: k,
+    // A perk listed in UNBUILT_PERKS has no real entry point yet. It must be
+    // shown as "Coming soon" and must NOT offer an "Open" link, or this page
+    // advertises a benefit the product cannot deliver.
+    unbuilt: isPerkUnbuilt(k),
     ...(GUIDE[k] as Guidance),
   }));
 
@@ -262,7 +272,14 @@ function OverviewPage() {
                 <p className="font-display text-[14px] font-bold text-pearl">{g.label}</p>
                 <p className="text-[12px] text-mist">{g.how}</p>
               </div>
-              {g.to ? (
+              {g.unbuilt ? (
+                <span
+                  data-testid="perk-coming-soon"
+                  className="rounded-full border border-mist/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mist"
+                >
+                  Coming soon
+                </span>
+              ) : g.to ? (
                 <Link
                   to={g.to as any}
                   className="flex items-center gap-1 rounded-full border border-gold/40 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/10"
