@@ -400,7 +400,7 @@ function MembershipLanding() {
             <button
               type="button"
               onClick={() => subscribe(ended.tier === "free" ? "pro" : (ended.tier as PaidTier))}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-black hover:bg-amber-200"
+              className="mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-amber-300 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-black hover:bg-amber-200"
             >
               Reactivate {ended.tier.toUpperCase()}
               <ChevronRight className="h-3.5 w-3.5" />
@@ -425,7 +425,7 @@ function MembershipLanding() {
               type="button"
               onClick={startFreeTrial}
               disabled={trialBusy}
-              className="shrink-0 rounded-full bg-emerald-300 px-5 py-2 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-emerald-200 disabled:opacity-60"
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-emerald-300 px-5 py-2 text-xs font-bold uppercase tracking-wider text-black transition hover:bg-emerald-200 disabled:opacity-60"
             >
               {trialBusy ? "Starting…" : "Start free trial"}
             </button>
@@ -451,7 +451,7 @@ function MembershipLanding() {
               type="button"
               onClick={() => setCycle(c)}
               className={cn(
-                "relative inline-flex items-center gap-2 px-4 py-2 text-sm rounded-full transition-colors",
+                "relative inline-flex min-h-[44px] items-center gap-2 px-4 py-2 text-sm rounded-full transition-colors",
                 cycle === c
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:text-foreground",
@@ -642,7 +642,7 @@ function MembershipLanding() {
                       onClick={() => subscribe(tier)}
                       disabled={isCurrent || !!busy}
                       className={cn(
-                        "mt-6 w-full font-semibold",
+                        "mt-6 min-h-[44px] w-full font-semibold",
                         tier === "elite" &&
                           "bg-gradient-to-r from-amber-300 to-amber-500 text-black hover:opacity-90",
                       )}
@@ -654,7 +654,7 @@ function MembershipLanding() {
                       <button
                         onClick={() => duitnow(tier)}
                         disabled={!!busy}
-                        className="mt-2 w-full text-xs text-muted-foreground hover:text-foreground inline-flex items-center justify-center gap-1.5 py-2 disabled:opacity-50"
+                        className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 py-2 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
                       >
                         <Banknote className="h-3.5 w-3.5" />
                         {busy === `duitnow-${tier}` ? "Submitting…" : "Pay yearly via DuitNow"}

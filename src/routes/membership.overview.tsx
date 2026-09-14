@@ -212,8 +212,8 @@ function OverviewPage() {
     // A perk listed in UNBUILT_PERKS has no real entry point yet. It must be
     // shown as "Coming soon" and must NOT offer an "Open" link, or this page
     // advertises a benefit the product cannot deliver.
-    unbuilt: isPerkUnbuilt(k),
     ...(GUIDE[k] as Guidance),
+    unbuilt: isPerkUnbuilt(k),
   }));
 
   return (
@@ -269,7 +269,14 @@ function OverviewPage() {
                 <DiamondIcon className="h-3.5 w-3.5" />
               </span>
               <div className="flex-1">
-                <p className="font-display text-[14px] font-bold text-pearl">{g.label}</p>
+                <p className="font-display text-[14px] font-bold text-pearl">
+                  {g.label}
+                  {g.unbuilt ? (
+                    <span className="ml-2 rounded-full border border-amber-300/40 bg-amber-300/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-amber-200">
+                      Coming soon
+                    </span>
+                  ) : null}
+                </p>
                 <p className="text-[12px] text-mist">{g.how}</p>
               </div>
               {g.unbuilt ? (

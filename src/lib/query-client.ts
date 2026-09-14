@@ -85,9 +85,16 @@ export function isAuthError(err: unknown) {
   return false;
 }
 
+// Internal/infra detail (env var names, PostgREST hints, JS error class
+// names) must never reach a customer-facing toast — fall back to safe copy.
+// Human-readable server copy (e.g. "Sold out in your size") still passes.
+const TECHNICAL_MESSAGE =
+  /environment variable|SUPABASE_|SERVICE_ROLE|PUBLISHABLE_KEY|Lovable Cloud|PGRST\d|relation "|schema cache|column "|permission denied for|row-level security|apikey|TypeError|ReferenceError|SyntaxError|Cannot read |fetch failed|NetworkError|edge function/i;
+
 export function userMessage(err: unknown, fallback: string) {
   const msg = (err as any)?.message;
-  if (typeof msg === "string" && msg.length > 0 && msg.length < 200) return msg;
+  if (typeof msg === "string" && msg.length > 0 && msg.length < 200 && !TECHNICAL_MESSAGE.test(msg))
+    return msg;
   return fallback;
 }
 

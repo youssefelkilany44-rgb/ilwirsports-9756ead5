@@ -300,8 +300,9 @@ function ProductRoute() {
         <ProductUnavailable />
       ) : (
         // A PDP render crash must degrade to a recoverable in-page card (never
-        // the blank root error screen). The fallback surfaces error.message so
-        // the exact throw is diagnosable, and the boundary reports the stack.
+        // the blank root error screen). The fallback surfaces error.message in
+        // DEV builds so the exact throw is diagnosable, and the boundary
+        // reports the stack — customers never see internal error text.
         <QueryErrorBoundary fallback={(reset, error) => <ProductErrorCard reset={reset} error={error} />}>
           <ProductDetail slug={slug} source="live" mode="real" />
         </QueryErrorBoundary>
@@ -332,7 +333,7 @@ function ProductErrorCard({ reset, error }: { reset: () => void; error: Error })
           Browse the store <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
-      {error?.message && (
+      {import.meta.env.DEV && error?.message && (
         <pre className="mt-6 max-h-24 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/40 p-3 text-left text-[10px] leading-snug text-mist">
           {error.message}
         </pre>

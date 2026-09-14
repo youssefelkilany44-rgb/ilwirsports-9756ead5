@@ -287,7 +287,7 @@ function PendingState() {
       </p>
       <Link
         to="/membership/billing"
-        className="mt-6 rounded-full border border-white/15 px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-pearl hover:border-gold/60"
+        className="mt-6 inline-flex min-h-[44px] items-center rounded-full border border-white/15 px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-pearl hover:border-gold/60"
       >
         View billing
       </Link>
@@ -493,7 +493,7 @@ function CelebrationState({
             </PremiumButton>
             <Link
               to="/membership/playbook"
-              className="mt-1 inline-flex items-center justify-center gap-2 rounded-full border border-gold/40 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-gold hover:bg-gold/10"
+              className="mt-1 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-gold/40 bg-gold/5 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-gold hover:bg-gold/10"
             >
               <DiamondIcon className="h-3.5 w-3.5" />
               Open your Playbook
@@ -502,7 +502,7 @@ function CelebrationState({
               <button
                 type="button"
                 onClick={goDrops}
-                className="mt-1 inline-flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-mist hover:text-pearl"
+                className="mt-1 inline-flex min-h-[44px] items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-mist hover:text-pearl"
               >
                 <ShoppingBag className="h-3.5 w-3.5" />
                 See drops ({earlyHours}h early access)

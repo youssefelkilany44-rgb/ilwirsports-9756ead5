@@ -417,7 +417,7 @@ export function Cart({ source, mode }: CartProps) {
           <p className="mt-1 text-xs text-mist">{t("cart.emptyBody")}</p>
           <Link
             to={storeHref as any}
-            className="mt-5 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold hover:bg-gold/20"
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold hover:bg-gold/20"
           >
             {t("cart.browse")} <ArrowRight className="h-3 w-3" />
           </Link>

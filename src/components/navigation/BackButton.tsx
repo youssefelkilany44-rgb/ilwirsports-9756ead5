@@ -126,7 +126,7 @@ export function BackButton({
       type="button"
       onClick={goBack}
       aria-label={label}
-      className={`-ml-1 inline-flex h-9 w-9 items-center justify-center rounded-full text-mist hover:text-pearl ${className}`}
+      className={`-ml-1 inline-flex h-11 w-11 items-center justify-center rounded-full text-mist hover:text-pearl ${className}`}
     >
       <ArrowLeft className="h-5 w-5" />
     </button>

@@ -44,14 +44,20 @@ QA_BASE=http://127.0.0.1:5199 node scripts/qa/failed-request-audit.mjs
    they fail unless `CODEBUDDY_SAFE_DELETE_ENABLED=0` is set for that command.
    `npm run build` also needs its own `--max-old-space-size=8192`; calling
    `vite build` directly OOMs at ~4GB.
+5. **`vite dev` does NOT hydrate here.** `/@id/virtual:tanstack-start-client-entry`
+   404s and the client entry dynamic-import fails, so no client query ever runs —
+   `/store` renders its SSR shell with ZERO products even though the catalog has
+   rows. Dev-server QA can only judge SSR content (tap targets, overflow, copy).
+   For anything behavioural (PDP, cart math, checkout), build and run
+   `vite preview`, or use the deployed origin.
 
 ## Reading the results honestly
 
 - **`.tap-44` is not a defect.** `src/styles.css` defines `.tap-44::after` with
   `min-width/height: 44px`, which grows the *hit area* without growing the visual
   box. `getBoundingClientRect()` cannot see pseudo-elements, so elements carrying
-  `tap-44` will look too small in any naive measurement and are in fact compliant.
-  `tap-target-audit.mjs` reports them anyway — filter by the class before filing.
+  `tap-44` are compliant by construction. `tap-target-audit.mjs` filters them out
+  since 2026-09-14 — anything it reports is a genuine <44px target.
 - **Decorative elements wider than the viewport are fine** if an ancestor clips
   them (`overflow-hidden` / `overflow-x-auto`). Only `documentElement.scrollWidth`
   exceeding `clientWidth` is real body overflow.
