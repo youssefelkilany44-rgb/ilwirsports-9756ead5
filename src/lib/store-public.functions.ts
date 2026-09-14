@@ -3,6 +3,7 @@
 // <Storefront> renders identically in live and preview. Published content only.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { sumAvailable } from "@/lib/store-availability";
 
 export type ProductSeoReview = {
   rating: number;
@@ -88,10 +89,10 @@ export const getProductSeo = createServerFn({ method: "GET" })
     const fallbackPrice = Math.max(0, Number(publicProduct.price_cents) || 0);
     const minPrice = variantPrices.length > 0 ? Math.min(...variantPrices) : fallbackPrice;
     const maxPrice = variantPrices.length > 0 ? Math.max(...variantPrices) : fallbackPrice;
-    const totalStock = activeVariants.reduce(
-      (sum, variant) => sum + Math.max(0, Number(variant?.stock) || 0),
-      0,
-    );
+    // Sellable units, not on-hand `stock`. This feeds structured data / SEO
+    // availability, so advertising reserved units as purchasable would also
+    // make the merchant feed disagree with what the server will accept.
+    const totalStock = sumAvailable(activeVariants) ?? 0;
     // Reviews aggregate — REAL data only. Never fake a rating.
     const { data: reviewRows } = await publicClient
       .from("reviews")

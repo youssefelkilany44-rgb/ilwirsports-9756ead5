@@ -15,6 +15,29 @@
 --
 -- Run: psql -f tests/security/security-definer-grants.sql
 -- Expected: every SELECT returns 0 rows OR `ok` — anything else fails CI.
+--
+-- KNOWN LIMITATION — READ THIS BEFORE TRUSTING A GREEN RUN
+--
+--   Checks 1 and 2 are invariants: they enumerate pg_proc and judge every
+--   SECURITY DEFINER function, so they cannot be forgotten about.
+--
+--   Check 3 is NOT an invariant. It is a HAND-MAINTAINED array of names. A
+--   function is only protected if somebody already knew it was dangerous and
+--   typed its name in. That is exactly how `restock_order_items` shipped: it is
+--   SECURITY DEFINER, was granted to `authenticated`, and had no ownership or
+--   role check — but it was not anon-callable (check 1 blind), not a trigger
+--   function (check 2 blind), and not in the list (check 3 blind). A green run
+--   of this file never meant "no over-granted function exists"; it meant "none
+--   of the ones we remembered exist".
+--
+--   The enumerating counterpart lives in the app test suite:
+--     src/test/privilege-least-privilege-invariant.test.ts
+--   It replays every migration, computes the final EXECUTE state of every
+--   SECURITY DEFINER function, and fails on any anon/authenticated exposure not
+--   in an explicit reviewed baseline. It would have caught `restock_order_items`
+--   at the moment that grant was introduced, without anyone remembering a name.
+--   Run BOTH. This file proves the live database agrees; that file proves the
+--   migration set cannot silently widen.
 -- ============================================================================
 
 \set ON_ERROR_STOP on
@@ -49,7 +72,19 @@ WITH service_only AS (
     'process_session_chat_archives','purge_expired_albums','read_email_batch',
     'refresh_venue_signals','rollback_store_version','send_weekly_plan_reminders',
     'storage_collect_orphans','storage_due_for_purge','storage_mark_purged',
-    'verification_stats'
+    'verification_stats',
+    -- Added 2026-09-14 (pre-launch security audit).
+    -- `restock_order_items` is the P1 this list MISSED: it is SECURITY DEFINER,
+    -- was granted to `authenticated`, and its body has no ownership or role
+    -- check, so any signed-in member could inflate sellable stock for an
+    -- arbitrary order. It is not anon-callable and is not a trigger function,
+    -- so checks 1 and 2 did not see it either. Listing it here means a future
+    -- re-grant fails this file rather than shipping again.
+    'restock_order_items',
+    -- Both compute store revenue metrics (average order value and a derived
+    -- spend threshold). Both call sites use supabaseAdmin, so `authenticated`
+    -- is not needed. Revoked in 20260914060000.
+    'store_recent_aov_cents','store_suggested_gwp_threshold_cents'
   ]) AS name
 )
 SELECT 'FAIL: service-only fn callable by authenticated -> ' || string_agg(p.proname, ', ') AS finding

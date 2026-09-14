@@ -4,6 +4,8 @@
  * short TTL to keep the storefront fast; the cache is per Worker
  * instance and self-heals on cold start.
  */
+import { sumAvailable } from "@/lib/store-availability";
+
 type BestSellerCache = { key: string; expiresAt: number; ids: Set<string> };
 type BestSellerCacheRow = {
   product_id?: string | null;
@@ -198,12 +200,21 @@ export async function computeBestSellerIds(
   }
 }
 
-/** Sum real variant stock; null if variants array is missing. */
+/**
+ * Sum SELLABLE variant units; null if the variants array is missing.
+ *
+ * This used to sum `stock`, which is on-hand quantity, not what a customer can
+ * buy — `reserved` units are already promised to somebody else's pending order.
+ * A product with every unit reserved therefore advertised "Low stock" (or worse,
+ * looked buyable) while the reservation guard would refuse the add.
+ *
+ * Delegates to `sumAvailable` so availability has exactly one definition; see
+ * src/lib/store-availability.ts for why the server publishes the number instead
+ * of each surface re-deriving it.
+ */
 export function sumStock(
-  variants: Array<{ stock: number | null }> | null | undefined,
+  variants: Array<{ stock?: number | null; reserved?: number | null; available?: number | null }> | null | undefined,
 ): number | null {
   if (!variants) return null;
-  let total = 0;
-  for (const v of variants) total += Math.max(0, Number(v?.stock ?? 0));
-  return total;
+  return sumAvailable(variants);
 }

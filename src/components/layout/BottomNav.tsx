@@ -45,11 +45,28 @@ export function BottomNav() {
   const cartCount = hydrated ? cartCountRaw : 0;
   const { t } = useI18n();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const moreDialogRef = useRef<HTMLDivElement | null>(null);
+  const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   // Close more drawer on navigation
   useEffect(() => {
     setIsMoreOpen(false);
   }, [path]);
+
+  // Escape closes the More dialog; focus moves in on open and returns to the
+  // trigger on close.
+  useEffect(() => {
+    if (!isMoreOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsMoreOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    moreDialogRef.current?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      moreTriggerRef.current?.focus();
+    };
+  }, [isMoreOpen]);
 
   /**
    * Publish this nav's REAL height as --bottom-nav-h.
@@ -95,9 +112,8 @@ export function BottomNav() {
     <nav
       ref={navRef}
       aria-label={t("nav.primary")}
-      dir="ltr"
       data-bottom-nav
-      className="fixed inset-x-0 bottom-0 z-[var(--z-nav,40)] border-t border-border/60 bg-background/95 backdrop-blur-md transform-gpu"
+      className="fixed inset-x-0 bottom-0 z-[var(--z-nav,40)] border-t border-border/60 bg-background/95 backdrop-blur-md"
       style={{ contain: "layout paint style" }}
     >
       <LayoutGroup id="bottom-nav">
@@ -207,6 +223,7 @@ export function BottomNav() {
           <li className="flex-1 flex justify-center min-w-0" data-tab-accent="more">
             <button
               type="button"
+              ref={moreTriggerRef}
               onClick={() => setIsMoreOpen((prev) => !prev)}
               aria-expanded={isMoreOpen}
               aria-haspopup="dialog"
@@ -274,6 +291,8 @@ export function BottomNav() {
               aria-hidden="true"
             />
             <motion.div
+              ref={moreDialogRef}
+              tabIndex={-1}
               role="dialog"
               aria-modal="true"
               aria-label={t("nav.moreOptions")}

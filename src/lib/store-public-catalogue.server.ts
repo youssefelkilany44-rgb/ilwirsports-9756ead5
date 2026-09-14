@@ -32,6 +32,26 @@ export const PUBLIC_VARIANT_COLUMNS =
   // GTIN/MPN are manufacturer-facing commerce identifiers used by public
   // merchant feeds; reserved and other inventory-operation columns stay out.
   "id, product_id, package_id, sku, size, color, price_cents, stock, sort, gtin, mpn";
+
+/**
+ * The same projection plus the server-derived `available` (stock - reserved).
+ *
+ * `available` is what every customer-facing surface must read — see
+ * src/lib/store-availability.ts. It is requested SEPARATELY rather than folded
+ * into PUBLIC_VARIANT_COLUMNS so the read can degrade cleanly: PostgREST
+ * answers 400 for an unknown column, and a 400 on the variant read would take
+ * the entire storefront down, not just the availability number.
+ *
+ * Created by migration 20260914050000_public_variant_available.sql.
+ */
+export const PUBLIC_VARIANT_COLUMNS_WITH_AVAILABILITY = `${PUBLIC_VARIANT_COLUMNS}, available`;
+
+/** PostgREST/Postgres "column does not exist" — the migration has not run yet. */
+function isMissingColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "42703" || error.code === "PGRST204") return true;
+  return /column .* does not exist|could not find the '.*' column/i.test(error.message ?? "");
+}
 export const PUBLIC_PACKAGE_COLUMNS =
   "id, product_id, code, title, included_items, price_cents, campaign_eligible, sort";
 
@@ -68,11 +88,29 @@ export async function hydratePublicProductChildren<T extends AnyRow>(
   if (products.length === 0) return products;
   const ids = products.map((product) => product.id);
 
-  const [images, variants, packages] = await Promise.all([
+  const readVariants = (columns: string) =>
+    client.from(PUBLIC_PRODUCT_VARIANTS_VIEW).select(columns).in("product_id", ids);
+
+  const [images, packages] = await Promise.all([
     client.from(PUBLIC_PRODUCT_IMAGES_VIEW).select(PUBLIC_IMAGE_COLUMNS).in("product_id", ids),
-    client.from(PUBLIC_PRODUCT_VARIANTS_VIEW).select(PUBLIC_VARIANT_COLUMNS).in("product_id", ids),
     client.from(PUBLIC_PRODUCT_PACKAGES_VIEW).select(PUBLIC_PACKAGE_COLUMNS).in("product_id", ids),
   ]);
+
+  // Prefer the sellable number. If migration 20260914050000 has not been applied
+  // yet the column is absent and PostgREST rejects the whole projection with a
+  // 400 — so retry WITHOUT it rather than taking the storefront down over a
+  // display field. `store-availability.ts` falls back to `stock` in that case,
+  // which reproduces the previous behaviour exactly. This makes the app correct
+  // before and after the migration, in either deploy order.
+  let variants = await readVariants(PUBLIC_VARIANT_COLUMNS_WITH_AVAILABILITY);
+  if (variants.error && isMissingColumnError(variants.error)) {
+    console.warn(
+      "[store] store_public_product_variants.available is missing; " +
+        "apply 20260914050000_public_variant_available.sql. " +
+        "Falling back to `stock`, which overstates availability.",
+    );
+    variants = await readVariants(PUBLIC_VARIANT_COLUMNS);
+  }
 
   if (images.error) throw new PublicCatalogueError("product images", images.error.message);
   if (variants.error) throw new PublicCatalogueError("product variants", variants.error.message);

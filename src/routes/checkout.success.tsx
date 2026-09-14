@@ -170,18 +170,35 @@ function SuccessPage() {
   const isPaid = signedInStatus === "paid" || signedInStatus === "succeeded";
   const isFailed = signedInStatus === "failed" || signedInStatus === "cancelled";
   const successSubtitle = !order_id
-    ? "We've recorded your payment. We'll notify you once it's confirmed."
+    ? "Order started. If your payment completed, we'll confirm it here shortly."
     : isPaid
       ? `Payment confirmed · Reference ${ref}. Your order is on its way.`
       : isFailed
         ? `Payment could not be completed. You can retry payment or contact support with reference ${ref}.`
         : "We're confirming your payment with your provider. Please do not submit payment twice. You can monitor progress here or in your order history.";
+  const scene = isPaid
+    ? {
+        tone: "gold" as const,
+        eyebrow: "Order received",
+        title: "Bismillah — your order is in.",
+      }
+    : isFailed
+      ? {
+          tone: "emerald" as const,
+          eyebrow: "Payment not completed",
+          title: "Your payment didn't go through.",
+        }
+      : {
+          tone: "emerald" as const,
+          eyebrow: "Confirming payment",
+          title: "We're confirming your payment.",
+        };
   return (
     <CompletionScene
       open
-      tone="gold"
-      eyebrow="Order received"
-      title="Bismillah — your order is in."
+      tone={scene.tone}
+      eyebrow={scene.eyebrow}
+      title={scene.title}
       subtitle={successSubtitle}
       icon={DiamondIcon}
     >

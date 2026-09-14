@@ -12,7 +12,15 @@ import type {
   StorefrontSource,
 } from "./types";
 
-function normalizeProduct(p: any): StorefrontProduct {
+/**
+ * Exported for testing only. This mapper rebuilds every variant field by field,
+ * so a field it does not name is silently dropped — which already killed the
+ * badge system once (see the `badges` note below) and made the availability fix
+ * inert on every client surface. That failure mode is invisible to a string
+ * assertion, so it is covered by a real behaviour test instead:
+ * src/test/store-normalize-product.test.ts
+ */
+export function normalizeProduct(p: any): StorefrontProduct {
   const rawSpin = p.spin_frames;
   const spin = Array.isArray(rawSpin)
     ? rawSpin.filter((u: any) => typeof u === "string" && u.length > 0)
@@ -37,6 +45,14 @@ function normalizeProduct(p: any): StorefrontProduct {
       size: v.size ?? null,
       color: v.color ?? null,
       stock: v.stock ?? 0,
+      // MUST be carried through. This mapper rebuilds each variant field by
+      // field, so any field it does not name is silently dropped — which is
+      // exactly how the badge system was killed here once before (see the
+      // `badges` / `total_stock` note below). Dropping `available` makes every
+      // consumer fall back to on-hand `stock`, i.e. it makes the availability
+      // fix inert on the grid and the PDP while the server halves still use
+      // sellable units — the two would then contradict each other.
+      available: typeof v.available === "number" ? v.available : null,
       price_cents: v.price_cents ?? null,
       sku: v.sku ?? null,
       package_id: v.package_id ?? null,

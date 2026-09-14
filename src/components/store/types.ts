@@ -6,7 +6,14 @@ export type StorefrontVariant = {
   id: string;
   size?: string | null;
   color?: string | null;
+  /** On-hand quantity. NOT what a customer can buy — see `available`. */
   stock: number;
+  /**
+   * Sellable units (stock - reserved), published by the server. Absent until
+   * migration 20260914050000 is applied, which is why it is optional: read it
+   * through `availableUnits()` in src/lib/store-availability.ts, never directly.
+   */
+  available?: number | null;
   price_cents?: number | null;
   sku?: string | null;
   package_id?: string | null;

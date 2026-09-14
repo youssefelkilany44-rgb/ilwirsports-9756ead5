@@ -280,7 +280,7 @@ function PendingState() {
   return (
     <main className="mx-auto flex min-h-[70dvh] max-w-xl flex-col items-center justify-center px-5 py-16 text-center">
       <XCircle className="h-10 w-10 text-amber-300" />
-      <h1 className="mt-5 font-display text-3xl font-black text-pearl">All paid — almost there</h1>
+      <h1 className="mt-5 font-display text-3xl font-black text-pearl">Confirming your payment</h1>
       <p className="mt-2 max-w-sm text-sm text-mist">
         Your bank is still confirming. Check Billing in a minute — your receipt and access will land
         there automatically.

@@ -155,7 +155,6 @@ export function TopBar() {
 
   return (
     <header
-      dir="ltr"
       className="sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-border/60 bg-background/92 px-3 py-2.5 backdrop-blur-md transform-gpu sm:px-5 sm:py-3"
       style={{ willChange: "transform", contain: "layout paint style" }}
     >
@@ -202,7 +201,7 @@ export function TopBar() {
             )}
           >
             <DiamondIcon className="h-3.5 w-3.5" />
-            <span className="hidden xs:inline sm:inline">Barakah</span>
+            <span className="hidden sm:inline">Barakah</span>
           </motion.button>
         </div>
         <motion.div whileTap={tap} transition={transitions.spring}>
