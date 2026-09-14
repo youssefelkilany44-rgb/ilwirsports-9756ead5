@@ -1,0 +1,139 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/integrations/supabase/auth-middleware", () => ({
+  requireSupabaseAuth: { _types: undefined, server: () => ({}) },
+}));
+
+vi.mock("@tanstack/react-start", () => {
+  const chain: any = {
+    middleware: () => chain,
+    inputValidator: () => chain,
+    handler: (fn: any) => fn,
+  };
+  return { createServerFn: () => chain };
+});
+
+vi.mock("@/lib/membership-perks", async () => {
+  const actual = await vi.importActual<any>("@/lib/membership-perks");
+  return {
+    ...actual,
+    resolveActiveMembershipTier: vi.fn(async () => ({ ok: true, tier: "elite" })),
+  };
+});
+
+import { registerForLeagueSeason, startLeagueTeamCheckout } from "@/lib/leagues.functions";
+
+const seasonId = "00000000-0000-0000-0000-000000000001";
+const userId = "11111111-1111-1111-1111-111111111111";
+const players = Array.from(
+  { length: 10 },
+  (_, i) => `00000000-0000-0000-0001-${String(i + 1).padStart(12, "0")}`,
+);
+
+function registrationClient(entryFeeCents = 10000) {
+  const insertRoster = vi.fn().mockResolvedValue({ error: null });
+  const deleteTeamEqCaptain = vi.fn().mockResolvedValue({ error: null });
+  const deleteTeamEqId = vi.fn(() => ({ eq: deleteTeamEqCaptain }));
+  const teamSingle = vi.fn().mockResolvedValue({
+    data: { id: "team-1", status: entryFeeCents > 0 ? "pending_payment" : "confirmed", featured: true },
+    error: null,
+  });
+
+  const supabase: any = {
+    rpc: vi.fn().mockResolvedValue({ data: "elite", error: null }),
+    from: vi.fn((table: string) => {
+      if (table === "league_seasons") {
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          single: vi.fn().mockResolvedValue({
+            data: {
+              id: seasonId,
+              league_id: "league-1",
+              status: "open",
+              entry_fee_cents: entryFeeCents,
+              max_teams: 16,
+              leagues: { sport: "football" },
+            },
+            error: null,
+          }),
+        };
+      }
+      if (table === "league_teams") {
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          insert: vi.fn().mockReturnThis(),
+          single: teamSingle,
+          delete: vi.fn(() => ({ eq: deleteTeamEqId })),
+        };
+      }
+      if (table === "league_team_players") {
+        return { insert: insertRoster };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    }),
+  };
+
+  return { supabase, insertRoster };
+}
+
+describe("Session 3 team registration integrity", () => {
+  it("refuses a rosterless registration instead of bypassing the minimum", async () => {
+    const { supabase } = registrationClient(0);
+    await expect(
+      (registerForLeagueSeason as any)({
+        data: { season_id: seasonId, team_name: "No Roster", payment_method: "free" },
+        context: { supabase, userId },
+      }),
+    ).rejects.toThrow(/roster_required/);
+  });
+
+  it("keeps an Elite paid registration pending until the webhook confirms payment", async () => {
+    const { supabase, insertRoster } = registrationClient(10000);
+    const result = await (registerForLeagueSeason as any)({
+      data: {
+        season_id: seasonId,
+        team_name: "Paid Elite Team",
+        payment_method: "hitpay",
+        player_ids: players,
+        roster_size: 11,
+      },
+      context: { supabase, userId },
+    });
+
+    expect(result.status).toBe("pending_payment");
+    expect(result.priority_slot).toBe(true);
+    expect(insertRoster).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ team_id: "team-1", user_id: userId, added_by: userId }),
+      ]),
+    );
+  });
+
+  it("requires pending_payment before checkout can start", async () => {
+    const supabase: any = {
+      from: vi.fn((table: string) => {
+        if (table !== "league_teams") throw new Error(`Unexpected table ${table}`);
+        return {
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          maybeSingle: vi.fn().mockResolvedValue({
+            data: {
+              id: "team-1",
+              name: "Withdrawn",
+              season_id: seasonId,
+              captain_user_id: userId,
+              amount_cents: 5000,
+              status: "withdrawn",
+            },
+          }),
+        };
+      }),
+    };
+
+    await expect(
+      (startLeagueTeamCheckout as any)({ data: { team_id: "team-1" }, context: { supabase, userId } }),
+    ).rejects.toThrow("entry_not_payable");
+  });
+});

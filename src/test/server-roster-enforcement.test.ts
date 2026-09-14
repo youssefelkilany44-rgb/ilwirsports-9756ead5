@@ -167,6 +167,7 @@ describe("T208 / T209 — Server-side roster enforcement (FR-050)", () => {
             insert: vi.fn().mockReturnThis(),
             select: vi.fn().mockReturnThis(),
             eq: vi.fn().mockReturnThis(),
+            delete: vi.fn().mockReturnThis(),
             single: vi.fn().mockResolvedValue({
               data: {
                 id: "team-123",
@@ -175,6 +176,11 @@ describe("T208 / T209 — Server-side roster enforcement (FR-050)", () => {
               },
               error: null,
             }),
+          };
+        }
+        if (table === "league_team_players") {
+          return {
+            insert: vi.fn().mockResolvedValue({ error: null }),
           };
         }
         return {

@@ -13,16 +13,21 @@ import { goBackOr } from "@/lib/safe-back";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, Trophy, Crown, Shield, Check } from "lucide-react";
+import { ArrowLeft, Loader2, Trophy, Crown, Shield, Check, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { registerForLeagueSeason, startLeagueTeamCheckout } from "@/lib/leagues.functions";
+import {
+  registerForLeagueSeason,
+  searchTeamRegistrationCandidates,
+  startLeagueTeamCheckout,
+} from "@/lib/leagues.functions";
 import { useUserId } from "@/hooks/use-user-id";
 import { useMembership } from "@/hooks/use-membership";
 import { useI18n } from "@/lib/i18n";
 import { MemberFeeDiscount } from "@/components/membership/MemberFeeDiscount";
 import { CompetitiveHero } from "@/components/competitive/PremiumSurfaceKit";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { rosterRule } from "@/lib/roster-rules";
 
 export const Route = createFileRoute("/leagues/$leagueId/register/$seasonId")({
   head: () => ({ meta: [{ title: "Register Team — ILWIR" }] }),
@@ -43,10 +48,15 @@ function RegisterSeason() {
   const uid = useUserId();
   const { tier, isResolved, isError } = useMembership();
   const register = useServerFn(registerForLeagueSeason);
+  const searchPlayers = useServerFn(searchTeamRegistrationCandidates);
   const startCheckout = useServerFn(startLeagueTeamCheckout);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [teamName, setTeamName] = useState("");
+  const [playerQuery, setPlayerQuery] = useState("");
+  const [selectedPlayers, setSelectedPlayers] = useState<
+    Array<{ id: string; display_name: string | null; username: string | null }>
+  >([]);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -55,7 +65,7 @@ function RegisterSeason() {
     queryFn: async () => {
       const { data } = await supabase
         .from("league_seasons")
-        .select("id, name, entry_fee_cents, max_teams, status, code_of_conduct_md")
+        .select("id, name, entry_fee_cents, max_teams, status, code_of_conduct_md, leagues:leagues(sport)")
         .eq("id", seasonId)
         .single();
       return data;
@@ -67,14 +77,36 @@ function RegisterSeason() {
   const membershipKnown = isResolved && tier !== null;
   const isElite = membershipKnown && tier === "elite";
   const showUpsell = membershipKnown && (tier === "free" || tier === "plus");
+  const sport = (season?.leagues as any)?.sport ?? "football";
+  const roster = rosterRule(sport);
+  const rosterCount = selectedPlayers.length + 1;
+  const rosterReady = rosterCount >= roster.min && rosterCount <= roster.max;
+
+  const { data: playerResults = [], isFetching: searchingPlayers } = useQuery({
+    queryKey: ["team-registration-player-search", playerQuery.trim()],
+    queryFn: async () => {
+      const res = await searchPlayers({ data: { q: playerQuery.trim() } });
+      return res.players ?? [];
+    },
+    enabled: playerQuery.trim().length >= 2,
+  });
+  const availablePlayerResults = playerResults.filter(
+    (candidate) => !selectedPlayers.some((selected) => selected.id === candidate.id),
+  );
 
   async function handleSubmit() {
+    if (!rosterReady) {
+      toast.error(`${roster.sport} requires ${roster.min}–${roster.max} registered players.`);
+      return;
+    }
     setBusy(true);
     try {
       const res = await register({
         data: {
           season_id: seasonId,
           team_name: teamName.trim(),
+          player_ids: selectedPlayers.map((player) => player.id),
+          roster_size: rosterCount,
           payment_method: isFree ? "free" : "hitpay",
         },
       });
@@ -165,7 +197,7 @@ function RegisterSeason() {
 
       {isElite && (
         <div className="mx-4 mt-4 rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3 text-amber-100 text-xs inline-flex items-center gap-2">
-          <Crown className="size-4" /> Elite priority slot — your team auto-confirms.
+          <Crown className="size-4" /> Elite priority slot — payment is still required for paid seasons.
         </div>
       )}
 
@@ -198,6 +230,92 @@ function RegisterSeason() {
             />
           </label>
 
+          <div className="rounded-2xl border border-border bg-card/60 p-4 space-y-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-foreground">Registered roster</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Select real ILWIR players. Your captain slot is included.
+                </p>
+              </div>
+              <span
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                  rosterReady
+                    ? "bg-emerald-500/15 text-emerald-600"
+                    : "bg-amber-500/15 text-amber-700"
+                }`}
+              >
+                {rosterCount}/{roster.min} minimum
+              </span>
+            </div>
+
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-3 size-4 text-muted-foreground" />
+              <input
+                value={playerQuery}
+                onChange={(e) => setPlayerQuery(e.target.value)}
+                placeholder="Search by player name or @handle"
+                aria-label="Search players for roster"
+                className="w-full rounded-xl border border-border bg-background py-2.5 pl-9 pr-3 text-sm"
+              />
+            </div>
+
+            {searchingPlayers && (
+              <p role="status" className="text-xs text-muted-foreground">Searching players…</p>
+            )}
+            {!searchingPlayers && playerQuery.trim().length >= 2 && availablePlayerResults.length === 0 && (
+              <p className="text-xs text-muted-foreground">No eligible players found.</p>
+            )}
+            {availablePlayerResults.length > 0 && (
+              <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-border p-1">
+                {availablePlayerResults.map((player) => (
+                  <button
+                    key={player.id}
+                    type="button"
+                    onClick={() => {
+                      if (rosterCount >= roster.max) {
+                        toast.error(`${roster.sport} allows at most ${roster.max} players.`);
+                        return;
+                      }
+                      setSelectedPlayers((current) => [...current, player]);
+                    }}
+                    className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-left hover:bg-muted"
+                  >
+                    <span className="text-sm font-medium">
+                      {player.display_name || player.username || "ILWIR player"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {player.username ? `@${player.username}` : "Add"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {selectedPlayers.length > 0 && (
+              <div className="flex flex-wrap gap-2" aria-label="Selected roster players">
+                {selectedPlayers.map((player) => (
+                  <span
+                    key={player.id}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-3 text-xs"
+                  >
+                    {player.display_name || player.username || "ILWIR player"}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedPlayers((current) => current.filter((item) => item.id !== player.id))
+                      }
+                      aria-label={`Remove ${player.display_name || player.username || "player"}`}
+                      className="grid size-7 place-items-center rounded-full hover:bg-muted"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
           {showUpsell && !isFree && (
             <Link
               to={"/membership" as never}
@@ -215,6 +333,9 @@ function RegisterSeason() {
           <button
             onClick={() => {
               if (teamName.trim().length < 2) return toast.error("Team name required");
+              if (!rosterReady) {
+                return toast.error(`${roster.sport} requires ${roster.min}–${roster.max} registered players.`);
+              }
               setStep(2);
             }}
             className="w-full rounded-xl bg-primary text-primary-foreground py-3 font-semibold"
@@ -266,8 +387,9 @@ function RegisterSeason() {
               label="Entry"
               value={isFree ? "Free" : `RM ${(season.entry_fee_cents / 100).toFixed(2)}`}
             />
+            <Row label="Roster" value={`${rosterCount} registered players`} />
             <Row label="Code of Conduct" value="Agreed" />
-            {isElite && <Row label="Status" value="Auto-confirmed (Elite)" />}
+            {isElite && <Row label="Priority" value="Elite queue priority (payment still required)" />}
           </div>
 
           {!isFree && (

@@ -14,7 +14,7 @@
  *  - Step 8 (T129, FR-118): Review and submit through season registration.
  */
 
-import React, { useState } from "react";
+import React from "react";
 import type { WizardStep } from "@/lib/wizard/WizardShell";
 import type { TeamDraft } from "@/lib/team-wizard.schema";
 import { validateRosterSize, rosterRule } from "@/lib/roster-rules";
@@ -43,15 +43,23 @@ export type EligibleSeason = {
   };
 };
 
+export type TeamRosterCandidate = {
+  id: string;
+  display_name: string | null;
+  username: string | null;
+};
+
 export function createTeamWizardSteps({
   club,
   seasons,
+  rosterCandidates,
   userTier,
   currentUserId,
   currentUserName,
 }: {
   club: { id: string; name: string; slug?: string; logo_url?: string | null; sport_name?: string | null; region?: string | null };
   seasons: EligibleSeason[];
+  rosterCandidates: TeamRosterCandidate[];
   userTier: MembershipTier;
   currentUserId: string;
   currentUserName: string;
@@ -296,7 +304,6 @@ export function createTeamWizardSteps({
     {
       title: "Roster Validation",
       render: ({ data, update }) => {
-        const [manualName, setManualName] = useState("");
         const selectedSeason = seasons.find((s) => s.id === data.season_id);
         const sport = selectedSeason?.league.sport || data.sport_slug || "football";
         const rule = rosterRule(sport);
@@ -304,19 +311,17 @@ export function createTeamWizardSteps({
         const players = data.player_ids ?? [];
         const count = players.length + 1; // +1 for the captain
         const rosterError = validateRosterSize(sport, count);
+        const available = rosterCandidates.filter(
+          (candidate) => candidate.id !== currentUserId && !players.includes(candidate.id),
+        );
 
-        const addPlayer = () => {
-          if (!manualName.trim()) return;
-          // In actual flow this uses player UUIDs; for draft state we maintain the array
-          const fakeId = `player-${Date.now()}` as any;
-          update({ player_ids: [...players, fakeId] });
-          setManualName("");
+        const addPlayer = (playerId: string) => {
+          if (count >= rule.max) return;
+          update({ player_ids: [...players, playerId] });
         };
 
-        const removePlayer = (index: number) => {
-          const nextPlayers = [...players];
-          nextPlayers.splice(index, 1);
-          update({ player_ids: nextPlayers });
+        const removePlayer = (playerId: string) => {
+          update({ player_ids: players.filter((id) => id !== playerId) });
         };
 
         return (
@@ -341,49 +346,57 @@ export function createTeamWizardSteps({
               <span className="text-[10px] font-bold uppercase tracking-wider text-gold">Captain</span>
             </div>
 
-            {/* Additional players */}
+            {/* Additional players — real club-member identities only. */}
             <div className="space-y-2">
-              <label className="block text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
-                Add Squad Members
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={manualName}
-                  onChange={(e) => setManualName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      addPlayer();
-                    }
-                  }}
-                  placeholder="Player name or member handle"
-                  className="flex-1 rounded-2xl border border-border bg-card px-4 py-2.5 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={addPlayer}
-                  className="inline-flex items-center gap-1 rounded-2xl bg-card border border-border px-4 py-2.5 text-xs font-bold text-pearl hover:bg-muted"
-                >
-                  <Plus className="h-4 w-4" /> Add
-                </button>
-              </div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-mist">
+                Add Club Members
+              </p>
+              {available.length === 0 ? (
+                <p className="rounded-xl border border-border bg-card/40 p-3 text-xs text-mist">
+                  No additional eligible club members are available. Invite real members to the club before registering this team.
+                </p>
+              ) : (
+                <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+                  {available.map((candidate) => (
+                    <button
+                      key={candidate.id}
+                      type="button"
+                      onClick={() => addPlayer(candidate.id)}
+                      disabled={count >= rule.max}
+                      className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border bg-card/40 px-3.5 py-2 text-left text-xs disabled:opacity-50"
+                    >
+                      <span className="text-pearl">
+                        {candidate.display_name || candidate.username || "ILWIR player"}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-emerald-glow">
+                        <Plus className="h-3.5 w-3.5" /> Add
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {players.length > 0 && (
               <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                {players.map((p, idx) => (
-                  <div key={idx} className="flex items-center justify-between rounded-xl border border-border bg-card/40 px-3.5 py-2 text-xs">
-                    <span className="text-pearl">Player #{idx + 2}</span>
-                    <button
-                      type="button"
-                      onClick={() => removePlayer(idx)}
-                      className="text-mist hover:text-rose-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
+                {players.map((playerId) => {
+                  const player = rosterCandidates.find((candidate) => candidate.id === playerId);
+                  return (
+                    <div key={playerId} className="flex min-h-11 items-center justify-between rounded-xl border border-border bg-card/40 px-3.5 py-2 text-xs">
+                      <span className="text-pearl">
+                        {player?.display_name || player?.username || "ILWIR player"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removePlayer(playerId)}
+                        aria-label={`Remove ${player?.display_name || player?.username || "player"}`}
+                        className="grid size-8 place-items-center rounded-full text-mist hover:bg-muted hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
 

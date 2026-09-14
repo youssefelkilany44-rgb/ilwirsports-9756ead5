@@ -19,7 +19,11 @@ import { useAuth } from "@/lib/auth";
 import { WizardShell } from "@/lib/wizard/WizardShell";
 import { useWizardDraft } from "@/lib/wizard/use-wizard-draft";
 import { teamDraftSchema, type TeamDraft } from "@/lib/team-wizard.schema";
-import { createTeamWizardSteps, type EligibleSeason } from "@/components/clubs/team-wizard-steps";
+import {
+  createTeamWizardSteps,
+  type EligibleSeason,
+  type TeamRosterCandidate,
+} from "@/components/clubs/team-wizard-steps";
 
 export const Route = createFileRoute("/clubs_/$clubId/teams/new" as any)({
   beforeLoad: async ({ location }) => requireAuthClient({ from: location.href }),
@@ -108,6 +112,25 @@ function NewClubTeamPage() {
     },
   });
 
+  const { data: rosterCandidates = [], isLoading: rosterCandidatesLoading } = useQuery<
+    TeamRosterCandidate[]
+  >({
+    queryKey: ["club-roster-candidates", clubId],
+    queryFn: async () => {
+      const { data: members, error } = await supabase
+        .from("club_members")
+        .select("user_id, profiles:profiles(display_name, username)")
+        .eq("club_id", clubId);
+      if (error) throw new Error(error.message);
+      return (members ?? []).map((member: any) => ({
+        id: member.user_id as string,
+        display_name: (member.profiles?.display_name ?? null) as string | null,
+        username: (member.profiles?.username ?? null) as string | null,
+      }));
+    },
+    enabled: !!clubId,
+  });
+
   const steps = useMemo(() => {
     return createTeamWizardSteps({
       club: {
@@ -119,11 +142,12 @@ function NewClubTeamPage() {
         region: club?.region,
       },
       seasons,
+      rosterCandidates,
       userTier: tier,
       currentUserId: uid ?? "",
       currentUserName: userName,
     });
-  }, [clubId, club, seasons, tier, uid, userName]);
+  }, [clubId, club, seasons, rosterCandidates, tier, uid, userName]);
 
   if (membership.isError || !membership.isResolved || !membership.tier) {
     return (
@@ -176,7 +200,7 @@ function NewClubTeamPage() {
     }
   }
 
-  if (clubLoading || seasonsLoading) {
+  if (clubLoading || seasonsLoading || rosterCandidatesLoading) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-5">
         <Loader2 className="h-7 w-7 animate-spin text-emerald-glow" />

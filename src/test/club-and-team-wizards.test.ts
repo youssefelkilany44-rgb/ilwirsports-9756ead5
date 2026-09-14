@@ -104,6 +104,7 @@ describe("T127–T131 — Team Wizard & Roster Rules (FR-117–FR-119c)", () => 
     const steps = createTeamWizardSteps({
       club: mockClub,
       seasons: mockSeasons,
+      rosterCandidates: [],
       userTier: "free",
       currentUserId: "user-1",
       currentUserName: "Captain Yusuf",
@@ -123,6 +124,7 @@ describe("T127–T131 — Team Wizard & Roster Rules (FR-117–FR-119c)", () => 
     const steps = createTeamWizardSteps({
       club: mockClub,
       seasons: [], // Empty seasons
+      rosterCandidates: [],
       userTier: "free",
       currentUserId: "user-1",
       currentUserName: "Captain Yusuf",

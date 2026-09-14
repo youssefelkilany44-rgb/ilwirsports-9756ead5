@@ -268,6 +268,39 @@ export const createSeason = createServerFn({ method: "POST" })
     return row;
   });
 
+// ─── searchTeamRegistrationCandidates ─────────────────────────────────────
+/**
+ * Search public player identities before a team exists. Projects only the
+ * profile columns granted to authenticated users; the registration API still
+ * validates UUIDs and writes the authoritative roster server-side.
+ */
+export const searchTeamRegistrationCandidates = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ q: z.string().trim().max(60) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const raw = data.q.trim();
+    if (raw.length < 2) return { players: [] };
+    const { likeContains } = await import("@/lib/postgrest-like");
+    const like = likeContains(raw);
+    const handleLike = likeContains(raw.replace(/^@/, ""));
+    const { data: found, error } = await supabase
+      .from("profiles")
+      .select("id, display_name, username, avatar_url")
+      .or(`display_name.ilike.${like},username.ilike.${handleLike}`)
+      .neq("id", userId)
+      .limit(12);
+    if (error) throw new Error(error.message);
+    return {
+      players: (found ?? []).map((p: any) => ({
+        id: p.id as string,
+        display_name: (p.display_name ?? null) as string | null,
+        username: (p.username ?? null) as string | null,
+        avatar_url: (p.avatar_url ?? null) as string | null,
+      })),
+    };
+  });
+
 // ─── registerForLeagueSeason ────────────────────────────────────────────────
 export const registerForLeagueSeason = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -320,11 +353,19 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
       sportSlug = l?.sport ?? null;
     }
 
-    if (data.roster_size !== undefined || data.player_ids !== undefined) {
-      const rosterCount = data.roster_size ?? (data.player_ids?.length ?? 0) + 1; // +1 for captain
-      const rosterErr = validateRosterSize(sportSlug, rosterCount);
-      if (rosterErr) throw new Error(rosterErr);
+    // Team registration is a roster transaction, not a team-name reservation.
+    // The UI and every direct caller must submit the intended players; otherwise
+    // the optional fields become a bypass around FR-050 minimums.
+    if (!data.player_ids) {
+      throw new Error("roster_required: add the season-minimum roster before registering");
     }
+    const uniquePlayerIds = Array.from(new Set(data.player_ids.filter((id) => id !== userId)));
+    const rosterCount = data.roster_size ?? uniquePlayerIds.length + 1; // +1 captain
+    if (data.roster_size !== undefined && data.roster_size !== uniquePlayerIds.length + 1) {
+      throw new Error("roster_size_mismatch");
+    }
+    const rosterErr = validateRosterSize(sportSlug, rosterCount);
+    if (rosterErr) throw new Error(rosterErr);
 
     // The manual DuitNow rail asked a captain to type a receipt reference while
     // showing no payment destination at all — no QR, no account number, nothing
@@ -360,9 +401,10 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
     // Fail-closed: only holders auto-confirm and skip the organizer approval queue.
     const priority = hasPerk(tier, "entry.prioritySlot") && hasPerk(tier, "fees.prioritySlot");
     const isFree = amount === 0;
-    const status: "confirmed" | "pending_payment" =
-      isFree || priority ? "confirmed" : "pending_payment";
-    const stamped = isFree || priority;
+    // Priority is queue placement, never a payment waiver. A paid entry stays
+    // pending until the verified HitPay webhook confirms it.
+    const status: "confirmed" | "pending_payment" = isFree ? "confirmed" : "pending_payment";
+    const stamped = isFree;
 
     const payment_method = isFree ? "free" : (data.payment_method ?? "duitnow_receipt");
     const payment_ref =
@@ -420,6 +462,23 @@ export const registerForLeagueSeason = createServerFn({ method: "POST" })
       }
       throw new Error(tErr?.message ?? "Registration failed");
     }
+
+    // Create the captain + submitted players immediately so registration
+    // cannot exist as a rosterless team. A DB transaction/RPC remains the
+    // concurrency hardening path, but this closes the optional-input bypass
+    // and makes the current route honest.
+    const rosterRows = [userId, ...uniquePlayerIds].map((playerId) => ({
+      team_id: team.id,
+      user_id: playerId,
+      added_by: userId,
+    }));
+    const { error: rosterInsertError } = await supabase.from("league_team_players").insert(rosterRows);
+    if (rosterInsertError) {
+      // Do not leave a team-name shell behind when its required roster failed.
+      await supabase.from("league_teams").delete().eq("id", team.id).eq("captain_user_id", userId);
+      throw new Error(`roster_registration_failed: ${rosterInsertError.message}`);
+    }
+
     return {
       team_id: team.id,
       status: team.status,
@@ -872,6 +931,7 @@ export const startLeagueTeamCheckout = createServerFn({ method: "POST" })
     if (!team) throw new Error("Team not found");
     if (team.captain_user_id !== userId) throw new Error("Forbidden");
     if (team.status === "confirmed") throw new Error("already_paid");
+    if (team.status !== "pending_payment") throw new Error("entry_not_payable");
 
     const amount = Number(team.amount_cents ?? 0);
     if (amount <= 0) throw new Error("entry_is_free");
