@@ -67,6 +67,8 @@ export function ParticipantActionSheet(props: ParticipantActionSheetProps) {
   const [note, setNote] = useState("");
   const [refundMode, setRefundMode] = useState(false);
   const [refundReason, setRefundReason] = useState("");
+  const [attendMode, setAttendMode] = useState(false);
+  const [attendReason, setAttendReason] = useState("");
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
   const removeBtnRef = useRef<HTMLButtonElement | null>(null);
   const attendOverride = useServerFn(markParticipantAttended);
@@ -82,6 +84,8 @@ export function ParticipantActionSheet(props: ParticipantActionSheetProps) {
       setNote("");
       setRefundMode(false);
       setRefundReason("");
+      setAttendMode(false);
+      setAttendReason("");
       setConfirmRemoveOpen(false);
       setBusy(null);
     }
@@ -102,17 +106,32 @@ export function ParticipantActionSheet(props: ParticipantActionSheetProps) {
   }
   async function handleAttend() {
     if (busy || !isHost) return;
+    // D-04: a manual host override is NOT QR verification. Require an explicit,
+    // auditable reason so it can never be a one-tap silent substitute for a
+    // verified check-in.
+    if (attendReason.trim().length < 3) {
+      toast.error("Add a short reason (min 3 chars)");
+      return;
+    }
     setBusy("attend");
     try {
       const r: any = await attendOverride({
-        data: { sessionId, userId: p.user_id, note: note.trim() || undefined },
+        data: { sessionId, userId: p.user_id, note: attendReason.trim() },
       });
-      if (r?.alreadyAttended) toast.info("Already checked in");
-      else toast.success("Host override recorded for " + name, { description: "Marked attended" });
+      if (r?.alreadyAttended) {
+        toast.info("Already recorded as attended");
+      } else {
+        // Deliberately NOT a success toast: nothing was verified here.
+        toast.info("Host override recorded for " + name, {
+          description: "QR check-in was bypassed. Logged to the audit trail.",
+        });
+      }
       handleOpenChange(false);
+      setAttendMode(false);
+      setAttendReason("");
       invalidate();
     } catch (e: any) {
-      toast.error(e?.message ?? "Failed to mark attended");
+      toast.error(e?.message ?? "Failed to record override");
     } finally {
       setBusy(null);
     }
@@ -235,9 +254,41 @@ export function ParticipantActionSheet(props: ParticipantActionSheetProps) {
               <button type="button" onClick={handleMessage} className={"flex items-center rounded-xl border border-border bg-card py-3 text-sm text-pearl " + BTN}>
                 <MessageSquare className="h-4 w-4 text-emerald-glow" /> Message
               </button>
-              <button type="button" onClick={handleAttend} disabled={busy !== null || p.status === "attended" || !isHost} className={"flex items-center rounded-xl border border-emerald-core/40 bg-emerald-core/10 py-3 text-sm text-emerald-glow disabled:opacity-50 " + BTN}>
-                <CheckCircle2 className="h-4 w-4" /> {busy === "attend" ? "Saving..." : "Mark attended"}
-              </button>
+              {attendMode ? (
+                <div className="rounded-xl border border-emerald-core/40 bg-emerald-core/5 p-3">
+                  <p className="mb-2 text-[11px] leading-snug text-mist">
+                    Host override — use only when QR check-in failed. This bypasses QR
+                    verification, credits the player as attended (including attendance XP),
+                    and is recorded in the audit log.
+                  </p>
+                  {/* D-04: the "including attendance XP" clause is a disclosure of current
+                      backend behaviour, not a product guarantee. If the XP trigger stops
+                      rewarding overrides (see docs/ai/D04_ATTENDANCE_INTEGRITY_ESCALATION.md,
+                      Option A), this sentence MUST be updated in the same change. */}
+                  <input
+                    value={attendReason}
+                    onChange={(e) => setAttendReason(e.target.value)}
+                    maxLength={280}
+                    placeholder="Reason for override (required)"
+                    aria-label="Reason for host override (required)"
+                    aria-required="true"
+                    data-testid={"attend-reason-" + p.user_id}
+                    className="w-full min-h-[44px] rounded-lg border border-border bg-black/40 px-3 py-2 text-[12px] text-pearl placeholder:text-mist focus:outline-none"
+                  />
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" onClick={handleAttend} disabled={busy !== null || p.status === "attended"} data-testid={"attend-confirm-" + p.user_id} className="min-h-[44px] flex-1 rounded-lg border border-emerald-core/40 bg-emerald-core/10 px-3 py-2 text-xs font-bold uppercase text-emerald-glow disabled:opacity-50 motion-reduce:transition-none">
+                      {busy === "attend" ? "Recording..." : "Confirm override"}
+                    </button>
+                    <button type="button" onClick={() => { setAttendMode(false); setAttendReason(""); }} disabled={busy !== null} className="min-h-[44px] rounded-lg border border-border px-3 py-2 text-xs text-mist disabled:opacity-50 motion-reduce:transition-none">
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setAttendMode(true)} disabled={busy !== null || p.status === "attended" || !isHost} data-testid={"attend-cta-" + p.user_id} className={"flex items-center rounded-xl border border-emerald-core/40 bg-emerald-core/10 py-3 text-sm text-emerald-glow disabled:opacity-50 " + BTN}>
+                  <CheckCircle2 className="h-4 w-4" /> Record attended (host override)
+                </button>
+              )}
               <button type="button" onClick={handleNoShow} disabled={busy !== null || p.status === "attended" || p.no_show || !isHost} className={"flex items-center rounded-xl border border-rose-500/40 bg-rose-500/10 py-3 text-sm text-rose-300 disabled:opacity-50 " + BTN}>
                 <UserX className="h-4 w-4" /> {busy === "noshow" ? "Saving..." : "Mark no-show"}
               </button>
