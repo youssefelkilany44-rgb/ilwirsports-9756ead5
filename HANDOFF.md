@@ -43,6 +43,11 @@
 - DELEGATION: project `.delegate/config.json` validates as trusted with the
   approved plan/advisor/feature/worker lanes; this setup did not dispatch any
   worker.
+- LOCAL SQL PROOF: ignored PGlite `0.5.8` was installed only under
+  `.qa/commerce-sql-runtime`. The public catalogue boundary and public-read
+  repair harnesses passed; the commerce migration release precheck passed all
+  35 behavior cases. This remains disposable-fixture evidence only: live
+  schema, PostgREST/RLS, and multi-session concurrency are unproven.
 - DATABASE: `20260915100000_join_session_current_gender_and_kicked_guard.sql` is
   authored only. It has not been applied or verified against a live database.
   Owner must apply it through the approved Supabase/Lovable SQL path after

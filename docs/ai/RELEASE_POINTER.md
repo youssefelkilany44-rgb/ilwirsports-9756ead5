@@ -36,6 +36,11 @@
   target was available.
 - `DELEGATION_FLEET`: project `.delegate/config.json`, validated with
   `projectTrusted: true`; no delegation worker was dispatched by this setup.
+- `LOCAL_SQL_PROOF`: approved ignored PGlite `0.5.8` harness installed under
+  `.qa/commerce-sql-runtime`; public catalogue boundary passed for anon/auth/
+  service-role view access and raw-table denial, public-read repair passed
+  10/10, and commerce migration release precheck passed 35/35. These are
+  disposable fixture proofs, not production-schema or multi-session proof.
 
 The older checkpoint sections below are retained for lineage only. They do not
 override this current source truth.
