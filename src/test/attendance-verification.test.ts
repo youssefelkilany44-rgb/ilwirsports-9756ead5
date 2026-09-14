@@ -35,7 +35,11 @@ function fnBody(src: string, exportName: string): string {
 const HOST_OPS = "src/lib/host-ops.functions.ts";
 const ATTENDANCE_FNS = "src/lib/attendance.functions.ts";
 const HOST_ROUTE = "src/routes/sessions_.$sessionId.host.tsx";
-const XP_MIGRATION = "supabase/migrations/20260914090000_attendance_verified_xp_NOT_APPLIED.sql";
+// Relocated 2026-09-14 out of supabase/migrations/ — the `_NOT_APPLIED` suffix
+// does NOT stop `supabase db push`, so owner-pending SQL must not sit in the
+// auto-apply band. Content is unchanged; only the path moved.
+const XP_MIGRATION =
+  "supabase/drafts/pending-owner-review/20260914090000_attendance_verified_xp.DRAFT.sql";
 
 describe("ATT-1 · attendanceProvenance is the single source of truth", () => {
   it("only status='attended' WITH attended_at is verified", () => {

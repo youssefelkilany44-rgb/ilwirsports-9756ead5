@@ -183,7 +183,15 @@ describe("conv-B/4b kicked membership is host-reversible only", () => {
 
   it("owner migration pins the DB-level guard on join_session", () => {
     const mig = readFileSync(
-      join(__dirname, "..", "..", "supabase", "migrations", "20260909120000_join_session_no_kicked_reactivation_NOT_APPLIED.sql"),
+      join(
+        __dirname,
+        "..",
+        "..",
+        "supabase",
+        "drafts",
+        "pending-owner-review",
+        "20260909120000_join_session_no_kicked_reactivation.DRAFT.sql",
+      ),
       "utf-8",
     );
     expect(mig).toContain("CREATE OR REPLACE FUNCTION public.join_session");

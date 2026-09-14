@@ -39,12 +39,19 @@ dry-run-applies everything under `supabase/migrations/**`. So `supabase db push`
 **would apply it**, despite the filename, and would apply it *first* (highest version = last in order).
 
 Recommended handling, in priority order:
-1. Move every `*_NOT_APPLIED.sql` to `supabase/migrations-pending/` (the directory does not exist yet)
-   so the CLI cannot see them, and keep this manifest as the register.
+1. ~~Move every `*_NOT_APPLIED.sql` to `supabase/migrations-pending/`~~ — **DONE 2026-09-14**, using
+   the repo's existing `supabase/drafts/` convention instead of a new directory:
+   all four files (the three `_NOT_APPLIED` ones **plus** the owner-forbidden
+   `20260904030600_team_identity_and_registrations.sql`, which was also sitting in the apply band)
+   now live in `supabase/drafts/pending-owner-review/` with a `.DRAFT.sql` suffix.
+   Content is byte-identical; only the location changed. See that folder's `README.md`.
+   Guarded by `src/test/pending-migrations-apply-band.test.ts`, whose negative control was run
+   (a planted `*_NOT_APPLIED.sql` in the band fails the test and names the file).
 2. Or rename to `*.sql.pending`.
 3. Or add an explicit exclusion to `db-migration-preflight.yml`.
 
-Until one of these lands, **treat `supabase db push` as unsafe to run on this repository.**
+`supabase/migrations/` is now a clean apply band — no `_NOT_APPLIED` file and no forbidden
+migration remains in it, so the CLI can no longer reach them.
 
 ## Required owner prechecks before applying the 3 `PENDING_REQUIRED` files
 
