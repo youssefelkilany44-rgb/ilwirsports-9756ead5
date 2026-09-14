@@ -163,10 +163,18 @@ describe("the availability decision has exactly one owner", () => {
     // normalizeProduct in useStorefrontData.ts rebuilds each variant field by
     // field, so a field it does not name is silently dropped. It already
     // dropped `badges`/`total_stock` once, killing the badge system; shipping
-    // the availability fix without this line made the whole change inert on
-    // the grid and the PDP while the server halves still used sellable units.
-    const src = read("src/components/store/useStorefrontData.ts");
-    expect(src).toMatch(/available:\s*typeof\s+v\.available\s*===\s*"number"/);
+    // the availability fix without this line made the whole change inert on the
+    // grid and the PDP while the server halves still used sellable units.
+    //
+    // Deliberately NOT asserted here as source text. A previous version of this
+    // check was `expect(src).toMatch(/available: typeof v.available === "number"/)`,
+    // which is a change-detector: it passes for
+    //   `available: typeof v.available === "number" ? v.available : 0`
+    // — which is WRONG, because absent would then read as "sold out" instead of
+    // falling back to `stock`. The real coverage is a behaviour test that calls
+    // the mapper: src/test/store-normalize-product.test.ts
+    expect(() => read("src/test/store-normalize-product.test.ts")).not.toThrow();
+    expect(read("src/test/store-normalize-product.test.ts")).toContain("normalizeProduct");
   });
 
   it("every surface imports the shared availability module", () => {

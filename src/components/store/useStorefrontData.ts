@@ -12,7 +12,15 @@ import type {
   StorefrontSource,
 } from "./types";
 
-function normalizeProduct(p: any): StorefrontProduct {
+/**
+ * Exported for testing only. This mapper rebuilds every variant field by field,
+ * so a field it does not name is silently dropped — which already killed the
+ * badge system once (see the `badges` note below) and made the availability fix
+ * inert on every client surface. That failure mode is invisible to a string
+ * assertion, so it is covered by a real behaviour test instead:
+ * src/test/store-normalize-product.test.ts
+ */
+export function normalizeProduct(p: any): StorefrontProduct {
   const rawSpin = p.spin_frames;
   const spin = Array.isArray(rawSpin)
     ? rawSpin.filter((u: any) => typeof u === "string" && u.length > 0)
