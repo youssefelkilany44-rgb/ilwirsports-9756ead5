@@ -44,9 +44,86 @@ The `400` vs `401` differential on the same table is the reliable column test:
 | `20260912090000_admin_public_schema_metadata.sql` | **PENDING_REQUIRED** | RPC `admin_list_public_schema_metadata(text[], boolean)` → 404, absent |
 | `20260912120000_orders_paid_at.sql` | **PENDING_REQUIRED** | `orders.paid_at` → 400 (column rejected) |
 | `20260904030600_team_identity_and_registrations.sql` | **UNSAFE — do not apply as-is** | `teams` + `team_season_registrations` → 404; see safety audit below |
-| `20260912100000_public_catalogue_boundary_reconcile.sql` | **UNKNOWN — external proof required** | `security_invoker` on public views is not observable through anon PostgREST; needs a service-role/SQL-session read of `pg_views`/`pg_matviews` |
+| `20260912100000_public_catalogue_boundary_reconcile.sql` | **PARTIALLY_APPLIED** | All four `store_public_*` views → 200 (live); base-table policies dropped (`products`/`product_variants` → 401); but `store_public_product_metadata(jsonb, text)` → **404, absent**. See addendum. |
+| `20260904030400_league_standings_snapshot.sql` | **PENDING — not blocking** | `league_standings_snapshot` → 404. No `src/` references; no live break. |
 
 No migration was applied in this session (see Authorization below).
+
+---
+
+## Addendum — 2026-09-14 (second probe pass)
+
+### 1. Public catalogue boundary is PARTIALLY applied (downgraded from UNKNOWN)
+
+| Object | Code | Meaning |
+|---|---|---|
+| `store_public_products` | 200 | view live, publicly readable |
+| `store_public_product_images` | 200 | view live |
+| `store_public_product_variants` | 200 | view live |
+| `store_public_product_packages` | 200 | view live |
+| `products` | 401 | base table denies anon — policy drop applied |
+| `product_variants` | 401 | base table denies anon — policy drop applied |
+| `product_packages` | 200 | still readable |
+| **`store_public_product_metadata(jsonb, text)`** | **404** | **function NOT created** |
+
+The view half of the migration landed; the function half did not. Impact is
+contained: `grep -rn "store_public_product_metadata" src/` finds only
+`src/integrations/supabase/types.ts` (generated) and
+`src/test/public-catalogue-boundary.test.ts` (an assertion about the migration
+text). **No live call site.** Classified P2, not a live break — but the
+migration must be finished or the types remain a lie about production.
+
+### 2. `admin_list_public_schema_metadata` absence IS a live break (P1)
+
+`src/lib/mcp/tools/admin-list-tables.ts:112` calls
+`admin_list_public_schema_metadata(text[], boolean)` in production code. The
+RPC returns **404** — it does not exist. The MCP "admin list tables" tool
+therefore cannot work against production. This upgrades
+`20260912090000_admin_public_schema_metadata.sql` from a bookkeeping gap to a
+**functional outage**.
+
+### 3. `restock_order_items` is over-granted (P1, security)
+
+`SECURITY DEFINER`, granted to `authenticated` by `20260824090000`, and its body
+contains **no ownership check and no role check** — only `ORDER_NOT_FOUND` and
+the `stock_restored` idempotency latch. Any logged-in member can
+`POST /rest/v1/rpc/restock_order_items` with an arbitrary order id and inflate
+sellable `product_variants.stock` for every non-preorder line on that order.
+The latch prevents double-restocking the *same* order; it does not restrict *who*
+may call it.
+
+The application never needs this grant — both call sites
+(`src/lib/admin.functions.ts:2227`, `:3041`) go through `supabaseAdmin`
+(service role). Contrast `reserve_order_stock`, which is also SECURITY DEFINER
+and also granted to `authenticated`, but **does** guard
+(`if _uid is not null and _owner <> _uid then raise NOT_ORDER_OWNER`). The
+inconsistency is the tell.
+
+Fix prepared: `supabase/migrations/20260914040000_restock_rpc_least_privilege.sql`
+— REVOKE-only, existence-guarded, no data effect, one-line rollback.
+**Not applied** (see Authorization).
+
+### 4. Team League production presence (answer to Session 3, action #2)
+
+| Object | Code | Meaning |
+|---|---|---|
+| `league_teams` | 401 | exists |
+| `league_team_players` | 401 | exists |
+| `league_fixture_squads` | 401 | exists |
+| `league_match_events` | 401 | exists |
+| `league_mvp_votes` | 401 | exists |
+| `league_standings` | 401 | exists |
+| `league_divisions` | 401 | exists |
+| `flex_standings` | 200 | exists |
+| `league_seasons` | 200 | exists |
+| `league_standings_snapshot` | 404 | absent (no `src/` refs) |
+| `teams` | 404 | absent |
+| `team_season_registrations` | 404 | absent |
+
+Team League is live on `league_teams`, confirming Session 3's independent
+finding. The two `20260904030600` tables are absent, which independently
+reinforces **DO-NOT-APPLY**: there is nothing for that migration to reconcile
+against, and applying it would add unwritable tables with zero callers.
 
 ## Safety audit — Team League migration (P1 blocker)
 
