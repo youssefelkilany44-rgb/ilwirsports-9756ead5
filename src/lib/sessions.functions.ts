@@ -12,6 +12,7 @@ import { FREE_LIMITS, hasPerk } from "@/lib/membership-perks";
 import { assertSessionPayment } from "@/lib/session-payment-rules";
 import { coHostCan } from "@/lib/sessions/co-host-authority";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
+import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
 export { sanitizePlayFormat, PLAY_FORMATS_BY_SPORT } from "@/lib/play-format";
 
 type CallerSupabaseResult =
@@ -736,12 +737,13 @@ export const joinSession = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .single();
     if (sess && sess.host_id !== userId) {
-      await supabase.rpc("create_notification", {
-        _user_id: sess.host_id,
-        _type: "session_join",
-        _title: status === "joined" ? "New player joined" : "New waitlist entry",
-        _body: sess.title,
-        _link: `/sessions/${data.id}`,
+      await notifyCustomerBestEffort(supabase, {
+        userId: sess.host_id,
+        type: "session_join",
+        title: status === "joined" ? "New player joined" : "New waitlist entry",
+        body: sess.title,
+        link: `/sessions/${data.id}`,
+        logTag: "joinSession.host",
       });
     }
     // Auto-confirmation email (best-effort; never block the join response).
@@ -2275,12 +2277,13 @@ export const requestSessionAccess = createServerFn({ method: "POST" })
       .maybeSingle();
     const requesterName = (prof as any)?.display_name ?? (prof as any)?.username ?? "Someone";
 
-    await supabase.rpc("create_notification", {
-      _user_id: sess.host_id,
-      _type: "session_access_request",
-      _title: `${requesterName} requested access`,
-      _body: sess.title,
-      _link: `/sessions/${data.session_id}`,
+    await notifyCustomerBestEffort(supabase, {
+      userId: sess.host_id,
+      type: "session_access_request",
+      title: `${requesterName} requested access`,
+      body: sess.title,
+      link: `/sessions/${data.session_id}`,
+      logTag: "requestSessionAccess.host",
     });
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
@@ -2559,12 +2562,13 @@ export const decideAllPendingSessionAccessRequests = createServerFn({ method: "P
 
     await Promise.all(
       changedRows.map((r) =>
-        supabase.rpc("create_notification", {
-          _user_id: r.requester_id,
-          _type: "session_access_decision",
-          _title: title,
-          _body: sessTitle,
-          _link: `/sessions/${data.session_id}`,
+        notifyCustomerBestEffort(supabase, {
+          userId: r.requester_id,
+          type: "session_access_decision",
+          title,
+          body: sessTitle,
+          link: `/sessions/${data.session_id}`,
+          logTag: "decideAllPending.requester",
         }),
       ),
     );
@@ -2641,12 +2645,13 @@ export const decideSessionAccessRequest = createServerFn({ method: "POST" })
         ? `Access approved by ${hostName}`
         : `Access declined by ${hostName}`;
 
-    await supabase.rpc("create_notification", {
-      _user_id: requesterId,
-      _type: "session_access_decision",
-      _title: decisionTitle,
-      _body: sessTitle,
-      _link: `/sessions/${sessionId}`,
+    await notifyCustomerBestEffort(supabase, {
+      userId: requesterId,
+      type: "session_access_decision",
+      title: decisionTitle,
+      body: sessTitle,
+      link: `/sessions/${sessionId}`,
+      logTag: "decideAccessRequest.requester",
     });
     try {
       const { notifyUsers } = await import("@/lib/notify.server");
