@@ -1736,9 +1736,23 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
     // recordMatchAttendance when the organizer marks them present). Writing it
     // outside the bothScanned branch matters as well — that branch only runs for
     // the SECOND scanner, so the first scanner's presence would never be stored.
-    await supabase
+    //
+    // `ignoreDuplicates` (ON CONFLICT DO NOTHING) rather than a plain upsert:
+    // flex_match_attendance grants SELECT/INSERT/DELETE but has NO UPDATE policy
+    // (20260618021645), so an ON CONFLICT DO UPDATE on an existing row is denied
+    // by RLS and the whole statement fails. We only need the row to exist, and
+    // the error must not be swallowed — a silent failure here is how the match
+    // ends up 'attended' with no attendance record.
+    const { error: attendanceError } = await supabase
       .from("flex_match_attendance")
-      .upsert({ match_id: data.match_id, user_id: userId }, { onConflict: "match_id,user_id" });
+      .upsert(
+        { match_id: data.match_id, user_id: userId },
+        { onConflict: "match_id,user_id", ignoreDuplicates: true },
+      );
+    if (attendanceError) {
+      await writeAudit(mySide, `attendance_write_error:${attendanceError.message}`);
+      throw new Error(attendanceError.message);
+    }
 
     const newA = (after as any)?.side_a_scanned_at ?? (isA ? now : (m.side_a_scanned_at ?? null));
     const newB = (after as any)?.side_b_scanned_at ?? (isB ? now : (m.side_b_scanned_at ?? null));

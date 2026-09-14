@@ -29,6 +29,22 @@ Every classification below therefore states its evidence class:
 | `20260912100658_10922cd4-*.sql` (organizer guards) | `ALREADY_APPLIED` | `DOC_CLAIM`: `docs/ai/ASTRA_CONVERGENCE_PLAN.md:162` lists it as "Already-applied". Corrects the planner's "untriaged" flag |
 | `20260909120000_join_session_no_kicked_reactivation_NOT_APPLIED.sql` | `SUPERSEDED / do not replay` | `DOC_CLAIM`: `DB-APPLY-MANIFEST.md` — already applied in effect; replay is UNSAFE |
 | `20260909_laneC_signed_action_consumptions_NOT_APPLIED.sql` | `SUPERSEDED / do not replay` | `DOC_CLAIM`: `FINAL_CONVERGENCE_LEDGER.md:79` — WAS-REQUIRED, NOW-APPLIED |
+| `20260914090000_attendance_verified_xp_NOT_APPLIED.sql` | `PENDING / OWNER DECISION REQUIRED` | `STATIC`: Session 3 (2026-09-14). Gates `session_attended` XP on `attended_at IS NOT NULL` so host-attested attendance cannot earn the verified-attendance reward. Amounts unchanged; no history rewrite. **Registered here to match the other two `_NOT_APPLIED` files** (it was missing from this manifest). |
+
+## ⚠️ HAZARD: the `_NOT_APPLIED` suffix does not stop the CLI
+
+`20260914090000_*` is the **highest version present in `supabase/migrations/`**, and nothing in
+`.github/`, `scripts/` or `package.json` filters the `_NOT_APPLIED` suffix — `db-migration-preflight.yml`
+dry-run-applies everything under `supabase/migrations/**`. So `supabase db push` / `migration up`
+**would apply it**, despite the filename, and would apply it *first* (highest version = last in order).
+
+Recommended handling, in priority order:
+1. Move every `*_NOT_APPLIED.sql` to `supabase/migrations-pending/` (the directory does not exist yet)
+   so the CLI cannot see them, and keep this manifest as the register.
+2. Or rename to `*.sql.pending`.
+3. Or add an explicit exclusion to `db-migration-preflight.yml`.
+
+Until one of these lands, **treat `supabase db push` as unsafe to run on this repository.**
 
 ## Required owner prechecks before applying the 3 `PENDING_REQUIRED` files
 
