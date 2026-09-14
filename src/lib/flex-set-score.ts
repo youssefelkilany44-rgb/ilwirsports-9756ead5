@@ -119,6 +119,29 @@ export function validateReport(sets: SetScore[]): string | null {
   return null;
 }
 
+/**
+ * The winner a caller declares must be the winner its own sets produce.
+ *
+ * `flex_match_results` stores the score (`sets`) and the outcome
+ * (`winner_side`) as independent columns, and the standings trigger tallies
+ * sets from one while awarding the win from the other. A report that says
+ * "side A won" while the sets say side B won is therefore not a cosmetic
+ * inconsistency: the loser is credited the win and both players are awarded
+ * league points off the same sets. The client derives `winner_side` from the
+ * sets, but the server is the authority — this is the check that makes it so.
+ *
+ * Returns a human-readable problem, or null when the pair is consistent.
+ */
+export function validateReportedWinner(sets: SetScore[], winnerSide: Side): string | null {
+  const problem = validateReport(sets);
+  if (problem) return problem;
+  const derived = matchWinner(sets);
+  if (derived !== winnerSide) {
+    return `The reported winner (side ${winnerSide.toUpperCase()}) does not match the sets (side ${derived?.toUpperCase() ?? "?"})`;
+  }
+  return null;
+}
+
 /** Display form of a set: "7-6 (7-5)", "10-8" for a super tie-break, else "6-3". */
 export function formatSet(s: SetScore): string {
   const base = `${s.a}-${s.b}`;
