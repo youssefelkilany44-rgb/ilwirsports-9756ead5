@@ -4,21 +4,22 @@
 
 - `CANONICAL_MAIN_SHA`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640` (fetched and
   verified from `origin/main`; not yet changed by this run).
-- `FEATURE_TIP_SHA`: `9340f8925a459b9160b6aab299748b9a4eb3aa34` in isolated
+- `FEATURE_TIP_SHA`: `5ac23deaa31d7eafbcff6fae89ca9b63fb808f1e` in isolated
   worktree `ilwir-final-0915`.
 - `SOURCE_CODE_CHECKPOINT_SHA`: `9340f8925a459b9160b6aab299748b9a4eb3aa34`;
   later commits are release-documentation checkpoints.
-- `REMOTE_FEATURE_SHA`: `9340f8925a459b9160b6aab299748b9a4eb3aa34` at the
-  source-packet checkpoint; the final docs-only pointer commit is verified
-  separately after push.
+- `REMOTE_FEATURE_SHA`: `343b5884d71fd372e2e715354659bfdbc183c778` at the
+  last fetch; the local candidate is ahead and must be pushed without force.
 - `STATUS`: source-integrated candidate; not deployed; not Lovable-published;
   production SQL owner-gated.
-- `FOCUSED_EVIDENCE`: join/session notification/realtime packet 22/22; refund
+- `FOCUSED_EVIDENCE`: join/session notification/realtime packet 22/22; the
+  bounded release wave passed 52 suites with 541 passed / 1 skipped; refund
   packet 36/36; rating-history transition packet 11/11; restock reconciliation
   plus privilege packet 41/41; session join notification packet 31/31; full
   unit project 7,033 passed / 172 skipped across 788 passed / 19 skipped files;
   direct TypeScript, 8 GB production build, and diff check passed after the
-  notification checkpoint.
+  notification checkpoint. The npm build wrapper is blocked by unavailable
+  Windows `bash`/`true`; direct Vite client+SSR build exited 0.
 - `RATING_HISTORY`: source-fixed; full history is Pro/Elite-only after resolved
   membership, Free/visitor receives only a bounded public event count, and an
   unresolved authenticated tier is neither treated as Free nor given history.

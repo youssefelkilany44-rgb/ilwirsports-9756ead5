@@ -2,7 +2,7 @@
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
 - BRANCH: `ilwir-final-0915`
-- CURRENT_CANDIDATE_SHA: `9340f8925a459b9160b6aab299748b9a4eb3aa34`
+- CURRENT_CANDIDATE_SHA: `5ac23deaa31d7eafbcff6fae89ca9b63fb808f1e`
 - SOURCE_CODE_CHECKPOINT_SHA: `9340f8925a459b9160b6aab299748b9a4eb3aa34`
 - ORIGIN_MAIN_AT_FETCH: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`
 - STATUS: SOURCE_INTEGRATED; NOT_DEPLOYED; OWNER_DATABASE_ACTION_REQUIRED
@@ -43,10 +43,14 @@
   cannot collide with the hero artwork on notched mobile screens. Focused
   club/UI coverage passed 33/33; browser rendering remains host-blocked.
 - FULL LOCAL GATE: unit project `788 passed / 19 skipped` files and
-  `7,033 passed / 172 skipped` tests; direct TypeScript compiler, production
-  Vite/Nitro build with an 8 GB Node heap, and `git diff --check` passed after
-  the notification checkpoint. The browser project is separately blocked by
-  host Chromium ICU startup (`Invalid file descriptor to ICU data received`).
+  `7,036 passed / 172 skipped` tests; the bounded release wave passed `52`
+  suites with `541 passed / 1 skipped` test; direct TypeScript, production
+  Vite/Nitro build with an 8 GB Node heap, and `git diff --check` passed. The
+  repository `npm.cmd run build` wrapper remains blocked on this Windows host
+  because its prebuild invokes unavailable `bash`/`true`; the direct Vite
+  build completed client and SSR output with exit 0. The browser project is
+  separately blocked by host Chromium ICU startup
+  (`Invalid file descriptor to ICU data received`).
 - TESTSPRITE: CLI `0.6.0` is installed; `testsprite auth status` failed with
   credential-file `EPERM`, and no deployed target was available. No TestSprite
   run is claimed for this source-only checkpoint.
