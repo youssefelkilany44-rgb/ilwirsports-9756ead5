@@ -21,7 +21,7 @@ import { useI18n } from "@/lib/i18n";
  * and the links go to routes that exist and are public.
  */
 const CHIP =
-  "rounded-full border border-white/12 bg-white/[0.03] px-4 py-2 text-[12px] font-medium text-pearl transition-colors hover:border-emerald-core/40 hover:text-white";
+  "inline-flex min-h-[44px] items-center rounded-full border border-white/12 bg-white/[0.03] px-4 py-2 text-[12px] font-medium text-pearl transition-colors hover:border-emerald-core/40 hover:text-white";
 
 export function HomeIntro() {
   const { t } = useI18n();

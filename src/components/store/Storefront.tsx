@@ -261,7 +261,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
             <Link
               to="/orders"
               aria-label="My orders"
-              className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
+              className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
             >
               <Package className="h-4 w-4" />
               <span className="sr-only">My orders</span>
@@ -280,7 +280,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
             <Link
               to="/wishlist"
               aria-label={t("store.openWishlist")}
-              className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
+              className="grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
             >
               <Heart className="h-4 w-4" />
               <span className="sr-only">{t("store.wishlist")}</span>
@@ -289,7 +289,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
               to={cartHref}
               {...(showFloatingCart ? {} : { "data-cart-fly-target": "" })}
               aria-label={cartCount > 0 ? t("store.cartCount", { count: cartCount }) : t("store.openCart")}
-              className="relative grid h-10 w-10 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
+              className="relative grid h-11 w-11 place-items-center rounded-full border border-border bg-card/60 text-mist backdrop-blur-md transition hover:text-gold"
             >
               <ShoppingBag className="h-4 w-4" />
               <span className="sr-only">{t("store.cart")}</span>
@@ -309,13 +309,13 @@ export function Storefront({ source, mode }: StorefrontProps) {
 
         <ActiveOrderNudge />
 
-        <div className="mt-3 flex items-center gap-2 rounded-full border border-border bg-card/70 px-4 py-2.5 backdrop-blur-md">
-          <Search className="h-4 w-4 text-mist" />
+        <div className="mt-3 flex min-h-[48px] items-center gap-2 rounded-full border border-border bg-card/70 px-4 py-1 backdrop-blur-md">
+          <Search className="h-4 w-4 shrink-0 text-mist" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("store.search")}
-            className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
+            className="min-h-[44px] w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
           />
         </div>
 
@@ -338,8 +338,8 @@ export function Storefront({ source, mode }: StorefrontProps) {
                 aria-pressed={active}
                 className={
                   active
-                    ? "shrink-0 rounded-full bg-gradient-gold px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-gold-sm"
-                    : "shrink-0 rounded-full border border-border bg-card/60 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-md transition hover:text-pearl"
+                    ? "inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-gradient-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] text-onyx glow-gold-sm"
+                    : "inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-border bg-card/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-mist backdrop-blur-md transition hover:text-pearl"
                 }
               >
                 {t(key)}
@@ -649,12 +649,12 @@ function HeroBanner({
               <ProductLink
                 source={source}
                 slug={ctaSlug}
-                className="shimmer-bar inline-flex items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md"
+                className="shimmer-bar inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md"
               >
                 {ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
               </ProductLink>
             ) : (
-              <span className="shimmer-bar inline-flex items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md">
+              <span className="shimmer-bar inline-flex min-h-[44px] items-center gap-2 rounded-full bg-gradient-gold px-5 py-2.5 text-[12px] font-bold uppercase tracking-[0.2em] text-onyx glow-gold-md">
                 {ctaLabel}
               </span>
             )}
@@ -1059,7 +1059,7 @@ export function StorefrontProductCard({
               void selectVariant(purchasableVariants[0], rect);
             }
           }}
-          className="absolute bottom-3 end-3 z-10 grid h-9 w-9 place-items-center rounded-full bg-gradient-gold text-onyx shadow-[0_0_18px_rgba(212,175,55,0.3)] transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-45"
+          className="absolute bottom-3 end-3 z-10 grid h-11 w-11 place-items-center rounded-full bg-gradient-gold text-onyx shadow-[0_0_18px_rgba(212,175,55,0.3)] transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />

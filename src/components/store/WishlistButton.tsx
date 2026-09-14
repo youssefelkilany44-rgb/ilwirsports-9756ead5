@@ -138,7 +138,7 @@ export function WishlistButton({
 
   const btnBase =
     variant === "overlay"
-      ? "grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur-md transition hover:border-amber-300/70 hover:text-amber-300"
+      ? "grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-black/40 text-white backdrop-blur-md transition hover:border-amber-300/70 hover:text-amber-300"
       : "inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-card/60 px-4 py-2 text-sm text-pearl transition hover:border-amber-300/70 hover:text-amber-300";
 
   return (

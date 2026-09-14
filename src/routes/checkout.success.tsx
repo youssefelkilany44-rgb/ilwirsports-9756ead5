@@ -372,7 +372,7 @@ function MembershipUpsellCard({
       <button
         type="button"
         onClick={onExplore}
-        className="mt-3 inline-flex items-center justify-center rounded-full border border-gold/40 bg-gold/15 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-gold transition hover:bg-gold/25"
+        className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-full border border-gold/40 bg-gold/15 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-gold transition hover:bg-gold/25"
       >
         Unlock Pro
       </button>
