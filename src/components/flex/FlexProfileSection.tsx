@@ -11,7 +11,16 @@ import { Lock, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { useMembership } from "@/hooks/use-membership";
-import { getPublicFlexPlayers, getPublicFlexRatingHistory } from "@/lib/public-flex-players";
+import {
+  getPublicFlexPlayers,
+  getPublicFlexRatingHistory,
+  getPublicFlexRatingHistoryCount,
+} from "@/lib/public-flex-players";
+import {
+  flexProfileQueryKey,
+  formatBoundedMatchCount,
+  resolveFlexRatingAccess,
+} from "@/lib/flex-rating-history";
 
 type FlexPlayerRow = {
   id: string;
@@ -25,25 +34,46 @@ type FlexPlayerRow = {
 export function FlexProfileSection({ userId }: { userId: string }) {
   const fetchPublicFlexPlayers = useServerFn(getPublicFlexPlayers);
   const fetchPublicFlexRatingHistory = useServerFn(getPublicFlexRatingHistory);
+  const fetchPublicFlexRatingHistoryCount = useServerFn(getPublicFlexRatingHistoryCount);
   const membership = useMembership();
+  const ratingAccess = resolveFlexRatingAccess({
+    hasViewer: membership.hasUser,
+    isResolved: membership.isResolved,
+    isError: membership.isError,
+    isLoading: membership.isLoading,
+    isReady: membership.isReady,
+    tier: membership.tier,
+  });
 
   const { data, isLoading } = useQuery({
-    queryKey: ["flex-profile", userId],
+    // Membership state is part of the key so unknown -> Free/Pro/Elite
+    // refetches the correct public payload after auth settles.
+    queryKey: flexProfileQueryKey(userId, ratingAccess.state),
     queryFn: async () => {
       const players = await fetchPublicFlexPlayers({ data: { userId } });
-      const list = [...players]
-        .sort((a, b) => Date.parse(b.joined_at) - Date.parse(a.joined_at)) as FlexPlayerRow[];
+      const list = [...players].sort(
+        (a, b) => Date.parse(b.joined_at) - Date.parse(a.joined_at),
+      ) as FlexPlayerRow[];
       if (list.length === 0)
-        return { players: [], seasons: [], leagues: [], divisions: [], history: [] };
+        return {
+          players: [],
+          seasons: [],
+          leagues: [],
+          divisions: [],
+          history: [],
+          historyCount: 0,
+          historyCountCapped: false,
+        };
 
       const seasonIds = list.map((p) => p.season_id);
       const divisionIds = list.map((p) => p.division_id).filter(Boolean) as string[];
-      const [{ data: seasons }, { data: divisions }, history] = await Promise.all([
+      const [{ data: seasons }, { data: divisions }, historyCount, history] = await Promise.all([
         supabase.from("league_seasons").select("id, name, league_id, status").in("id", seasonIds),
         divisionIds.length
           ? supabase.from("league_divisions").select("id, code, name").in("id", divisionIds)
           : Promise.resolve({ data: [] as any[] }),
-        membership.tier === "pro" || membership.tier === "elite"
+        fetchPublicFlexRatingHistoryCount({ data: { userId } }),
+        ratingAccess.canViewHistory
           ? fetchPublicFlexRatingHistory({ data: { userId } })
           : Promise.resolve([]),
       ]);
@@ -61,13 +91,15 @@ export function FlexProfileSection({ userId }: { userId: string }) {
           computed_at: string;
           season_id: string;
         }>,
+        historyCount: historyCount.count,
+        historyCountCapped: historyCount.capped,
       };
     },
   });
 
   const membershipKnown = membership.isResolved && membership.tier !== null;
-  const membershipUnavailable = membership.isError || (membership.isReady && !membershipKnown);
-  const isPro = membershipKnown && (membership.tier === "pro" || membership.tier === "elite");
+  const membershipUnavailable = ratingAccess.showUnavailable;
+  const isPro = ratingAccess.canViewHistory;
 
   if (isLoading) {
     return (
@@ -142,7 +174,7 @@ export function FlexProfileSection({ userId }: { userId: string }) {
         ) : isPro ? (
           <RatingChart points={data.history} />
         ) : (
-          <ProTeaser pointsCount={data.history.length} />
+          <ProTeaser pointsCount={data.historyCount} countCapped={data.historyCountCapped} />
         )}
       </div>
     </section>
@@ -195,15 +227,16 @@ function RatingChart({ points }: { points: Array<{ rating_after: number; compute
   );
 }
 
-function ProTeaser({ pointsCount }: { pointsCount: number }) {
+function ProTeaser({ pointsCount, countCapped }: { pointsCount: number; countCapped: boolean }) {
+  const countLabel = formatBoundedMatchCount(pointsCount, countCapped);
   return (
     <div className="flex items-center gap-3 rounded-xl border border-dashed border-gold/40 bg-gold/[0.05] p-3">
       <Lock className="size-4 text-gold shrink-0" />
       <div className="flex-1">
         <div className="text-[12px] font-semibold text-pearl">Unlock the rating curve</div>
         <div className="text-[10px] text-muted-foreground">
-          {pointsCount} match event{pointsCount === 1 ? "" : "s"} recorded. Pro members see the full
-          history graph and trend analysis.
+          {countLabel} match event{pointsCount === 1 && !countCapped ? "" : "s"} recorded. Pro
+          members see the full history graph and trend analysis.
         </div>
       </div>
     </div>

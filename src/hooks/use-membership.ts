@@ -105,6 +105,7 @@ export function useMembership() {
   const isResolved = isReadyForMembership && q.data?.ok === true && tier !== null;
   const isError = isReadyForMembership && q.data?.ok === false;
   return {
+    hasUser: !!user?.id,
     tier,
     membershipId: q.data?.membership_id ?? null,
     periodStart: q.data?.period_start ?? null,

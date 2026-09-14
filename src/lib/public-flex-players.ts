@@ -38,11 +38,14 @@ export const getPublicFlexPlayers = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) => playerArgs.parse(input))
   .handler(async ({ data }): Promise<PublicFlexPlayerRow[]> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin.rpc("list_public_flex_players" as never, {
-      _season_id: data.seasonId,
-      _user_id: data.userId,
-      _user_ids: data.userIds,
-    } as never);
+    const { data: rows, error } = await supabaseAdmin.rpc(
+      "list_public_flex_players" as never,
+      {
+        _season_id: data.seasonId,
+        _user_id: data.userId,
+        _user_ids: data.userIds,
+      } as never,
+    );
     if (error) throw new Error(error.message);
     return (rows ?? []) as PublicFlexPlayerRow[];
   });
@@ -57,6 +60,26 @@ export const getPublicFlexRatingHistory = createServerFn({ method: "GET" })
     );
     if (error) throw new Error(error.message);
     return (rows ?? []) as Array<{ rating_after: number; computed_at: string; season_id: string }>;
+  });
+
+/**
+ * Count-only companion for Free/visitor profiles. It deliberately reuses the
+ * same public, approved-season projection and never returns rating points.
+ * The 200-row ceiling is an honest bounded count for the teaser copy.
+ */
+export const getPublicFlexRatingHistoryCount = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => z.object({ userId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const limit = 200;
+    const { data: rows, error } = await supabaseAdmin.rpc(
+      "list_public_flex_rating_history" as never,
+      { _user_id: data.userId, _limit: limit } as never,
+    );
+    if (error) throw new Error(error.message);
+    const publicRows = (rows ?? []) as unknown[];
+    const count = publicRows.length;
+    return { count, capped: count >= limit };
   });
 
 export const getPublicFlexDivisions = createServerFn({ method: "GET" })
