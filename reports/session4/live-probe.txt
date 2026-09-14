@@ -1,0 +1,59 @@
+=== SESSION 4 LIVE PROBE ===
+Target: mvsmlwgemeyhdeaecimf…supabase.co
+
+--- 1. Flex league tables ---
+EXISTS_LOCKED          flex_matches  [42501]
+EXISTS_LOCKED          flex_players  [42501]
+EXISTS_LOCKED          flex_match_attendance  [42501]
+OTHER(400:42703)       flex_match_attendance (bad col, proves table exists)  [42703]
+   └─ column flex_match_attendance.nope does not exist
+
+--- 2. Team league canonical model ---
+EXISTS_LOCKED          league_teams  [42501]
+EXISTS_LOCKED          league_team_players  [42501]
+EXISTS_LOCKED          league_fixture_squads  [42501]
+EXISTS_LOCKED          league_match_events  [42501]
+EXISTS_LOCKED          league_mvp_votes  [42501]
+OTHER(400:42703)       league_standings  [42703]
+   └─ column league_standings.id does not exist
+EXISTS_AND_ALLOWED     league_seasons
+EXISTS_LOCKED          league_fixtures  [42501]
+ABSENT                 league_registrations  [PGRST205]
+
+--- 3. Prohibited migration check (team_identity_and_registrations) ---
+ABSENT                 PROHIBITED? team_identities  [PGRST205]
+ABSENT                 PROHIBITED? team_registrations  [PGRST205]
+
+--- 4. Attendance / sessions ---
+EXISTS_LOCKED          session_participants  [42501]
+EXISTS_LOCKED          attendance_audit_log  [42501]
+EXISTS_AND_ALLOWED     sessions
+
+--- 5. RPC existence ---
+EXISTS_LOCKED          rpc checkin_with_qr_self  [42501]
+EXISTS_LOCKED          rpc verify_session_qr_token  [42501]
+EXISTS_LOCKED          rpc get_session_qr_token  [42501]
+
+--- 6. Clubs / chat ---
+EXISTS_AND_ALLOWED     clubs
+EXISTS_LOCKED          club_members  [42501]
+EXISTS_LOCKED          club_join_requests  [42501]
+EXISTS_LOCKED          club_announcements  [42501]
+EXISTS_LOCKED          club_honours  [42501]
+EXISTS_LOCKED          club_chat_channels  [42501]
+EXISTS_LOCKED          club_chat_messages  [42501]
+EXISTS_LOCKED          club_chat_reports  [42501]
+EXISTS_LOCKED          club_chat_moderation_logs  [42501]
+OTHER(400:42703)       club_member_mutes  [42703]
+   └─ column club_member_mutes.id does not exist
+
+--- 7. Membership perks ---
+EXISTS_LOCKED          memberships  [42501]
+ABSENT                 membership_plans  [PGRST205]
+ABSENT                 member_benefits  [PGRST205]
+
+=== SUMMARY ===
+probes: 34
+EXISTS_LOCKED (RLS by design): 23
+ABSENT: 5 -> league_registrations, PROHIBITED? team_identities, PROHIBITED? team_registrations, membership_plans, member_benefits
+OTHER: 3

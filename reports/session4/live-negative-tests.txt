@@ -1,0 +1,37 @@
+✓ player     s4.player@ilwir.test  uid=7ac0e047-4eb1-4729-8dd8-f04ef4bfc135
+✓ alt        s4.alt@ilwir.test  uid=2b2502ab-3b24-4959-b5c6-41db87b5d661
+✓ captain    s4.captain@ilwir.test  uid=ec9f4eca-1a02-4b7e-bb1c-d926926ed0e9
+✓ host       s4.host@ilwir.test  uid=cb82796a-2e7f-451d-828f-e3f8461a9330
+✓ organizer  s4.organizer@ilwir.test  uid=4d8bc4ba-f28e-4b16-9909-9ba631eebd82
+
+persisted -> .session4-personas.json (5 personas)
+=== SESSION 4 — LIVE NEGATIVE TESTS ===
+
+✓ PASS  T1 public-session participant rows are readable (CHARACTERIZED, by design)
+      50 row(s) across 5 public session(s) — intended can_view_session semantics; see docs/ai/memory/ilwir-master-backlog.md:114
+✓ PASS  T2 self-insert for a non-existent session is refused
+      400 [P0001]
+✓ PASS  T3 participant cannot self-PATCH attended_at (guard holds)
+      refused 403 [42501]; row unchanged=true
+✓ PASS  T4 flex attendance insert for foreign match refused
+      409 [23503]
+✓ PASS  T5 alt cannot impersonate another user's attendance
+      403 [42501]
+✓ PASS  T6 non-participant cannot mint a session QR token
+      400 [P0001]
+✗ FAIL  T7 sessions wildcard select does not expose qr_token
+      qr_token PRESENT in wildcard payload
+✓ PASS  T8 captain cannot self-approve league_teams
+      400 21000
+✓ PASS  T9 non-member sees no club chat messages
+      0 visible (200)
+✓ PASS  T10 anon cannot read league_team_players
+      HTTP 401
+✓ PASS  T11 alt cannot rewrite league rosters
+      400 21000
+
+=== SUMMARY ===
+PASS=10  FAIL=1
+
+FINDINGS:
+  ✗ T7 sessions wildcard select does not expose qr_token — qr_token PRESENT in wildcard payload

@@ -52,7 +52,6 @@ storybook-static
 .testsprite/
 
 graphify-out-full/
-
 # QA probe output (Session 2)
 qa-out-0914/
 
@@ -62,3 +61,4 @@ qa-out-0914/
 vitest.config.ts.timestamp-*.mjs
 .t208-fixture-*/
 specs/*/evidence-tmp-test.md
+ .session4-personas.json
