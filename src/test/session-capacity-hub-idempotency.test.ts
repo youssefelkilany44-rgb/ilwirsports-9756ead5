@@ -17,6 +17,8 @@ type FakeChannel = {
   removed: boolean;
   on: (...a: any[]) => FakeChannel;
   subscribe: (cb: (status: string) => void) => FakeChannel;
+  emitChange: () => void;
+  emitStatus: (status: string) => void;
 };
 
 const channels: FakeChannel[] = [];
@@ -24,15 +26,26 @@ const channels: FakeChannel[] = [];
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     channel: (name: string) => {
+      let change: (() => void) | undefined;
+      let status: ((value: string) => void) | undefined;
       const ch: FakeChannel = {
         name,
         removed: false,
         on(..._a: any[]) {
+          const callback = _a[_a.length - 1];
+          if (typeof callback === "function") change = callback;
           return ch;
         },
         subscribe(cb: (status: string) => void) {
+          status = cb;
           queueMicrotask(() => cb("SUBSCRIBED"));
           return ch;
+        },
+        emitChange() {
+          change?.();
+        },
+        emitStatus(value: string) {
+          status?.(value);
         },
       };
       channels.push(ch);
@@ -45,6 +58,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import {
+  reconnectSessionCapacity,
   subscribeSessionCapacity,
   __sessionCapacityHubForTests,
   __resetSessionCapacityHubForTests,
@@ -91,6 +105,34 @@ describe("session capacity hub › ref-counted release", () => {
 
     b();
     expect(channels[0].removed).toBe(true);
+  });
+
+  it("preserves listeners and refs across a reconnect", () => {
+    let changes = 0;
+    const statuses: string[] = [];
+    const release = subscribeSessionCapacity(
+      "s1",
+      () => {
+        changes += 1;
+      },
+      (value) => {
+        statuses.push(value);
+      },
+    );
+
+    reconnectSessionCapacity("s1");
+
+    expect(channels).toHaveLength(2);
+    expect(channels[0].removed).toBe(true);
+    expect(__sessionCapacityHubForTests().refs("s1")).toBe(1);
+
+    channels[1].emitChange();
+    channels[1].emitStatus("SUBSCRIBED");
+    expect(changes).toBe(1);
+    expect(statuses).toContain("live");
+
+    release();
+    expect(channels[1].removed).toBe(true);
   });
 
   it("does not over-merge distinct sessions", () => {

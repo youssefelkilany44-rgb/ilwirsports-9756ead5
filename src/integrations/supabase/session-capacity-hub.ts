@@ -15,9 +15,11 @@ type Entry = {
 
 const entries = new Map<string, Entry>();
 
-function createEntry(sessionId: string): Entry {
-  const changes = new Set<ChangeListener>();
-  const statuses = new Set<StatusListener>();
+function createEntry(
+  sessionId: string,
+  changes = new Set<ChangeListener>(),
+  statuses = new Set<StatusListener>(),
+): Entry {
   const channel = supabase
     .channel(`session-capacity:${sessionId}`)
     .on(
@@ -92,10 +94,11 @@ export function reconnectSessionCapacity(sessionId: string) {
   try {
     void Promise.resolve(supabase.removeChannel(current.channel)).catch(() => {});
   } catch {}
-  const replacement = createEntry(sessionId);
+  // Pass the existing listener sets into the channel callbacks. Assigning the
+  // sets after createEntry() would leave the new callback closures pointing at
+  // empty sets, so reconnects would silently stop notifying mounted cards.
+  const replacement = createEntry(sessionId, changes, statuses);
   replacement.refs = refs;
-  replacement.changes = changes;
-  replacement.statuses = statuses;
   entries.set(sessionId, replacement);
 }
 
