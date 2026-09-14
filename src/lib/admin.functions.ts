@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { checkOrderTransition } from "@/lib/order-transitions";
 import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
+import { restockOrderItemsOrThrow } from "@/lib/restock-reconciliation.server";
 import { stampOrderShipment } from "@/lib/shipping-carriers";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -2222,13 +2223,17 @@ export const cancelOrder = createServerFn({ method: "POST" })
     // consumed (a paid/packed order decremented stock on paid; a pending order
     // only held a reservation, which its own release trigger already gave back).
     // Latched in the RPC so it can never double-restock.
+    let restockError: Error | null = null;
     if (data.restock && (prevStatus === "paid" || prevStatus === "packed")) {
       try {
-        await supabaseAdmin.rpc("restock_order_items" as never, {
-          _order_id: data.order_id,
-        } as never);
+        await restockOrderItemsOrThrow(supabaseAdmin as any, {
+          orderId: data.order_id,
+          actorUserId: userId,
+          source: "cancel",
+        });
       } catch (e) {
-        console.warn("[cancelOrder] restock failed", (e as Error).message);
+        restockError = e instanceof Error ? e : new Error(String(e));
+        console.error("[cancelOrder] restock reconciliation required", restockError.message);
       }
     }
 
@@ -2274,6 +2279,7 @@ export const cancelOrder = createServerFn({ method: "POST" })
       }
     }
 
+    if (restockError) throw restockError;
     return { ok: true };
   });
 
@@ -2998,6 +3004,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
     } catch (e) {
       console.warn("[updatePaymentStatus] audit write failed", (e as Error).message);
     }
+    let restockError: Error | null = null;
     // auto-sync order status when payment succeeds/refunds
     if (payment?.order_id) {
       if (data.status === "succeeded") {
@@ -3038,11 +3045,17 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
         const prevOrdStatus = (ordPrev as any)?.status as string | undefined;
         if (data.restock && (prevOrdStatus === "paid" || prevOrdStatus === "packed")) {
           try {
-            await supabaseAdmin.rpc("restock_order_items" as never, {
-              _order_id: payment.order_id,
-            } as never);
+            await restockOrderItemsOrThrow(supabaseAdmin as any, {
+              orderId: payment.order_id,
+              actorUserId: userId,
+              source: "refund",
+            });
           } catch (e) {
-            console.warn("[updatePaymentStatus] restock failed", (e as Error).message);
+            restockError = e instanceof Error ? e : new Error(String(e));
+            console.error(
+              "[updatePaymentStatus] restock reconciliation required",
+              restockError.message,
+            );
           }
         }
         // Refund-aware commission: insert idempotent negative reversal row so
@@ -3155,6 +3168,7 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
         console.warn("[updatePaymentStatus] notify failed", (e as Error).message);
       }
     }
+    if (restockError) throw restockError;
     return { ok: true };
   });
 

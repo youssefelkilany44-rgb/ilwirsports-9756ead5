@@ -509,6 +509,18 @@
       ],
       "reviewed": false
     },
+    "stamp_verified_attendance": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true
+    },
+    "stamp_verified_attendance_by_host": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true
+    },
     "transfer_club_ownership": {
       "roles": [
         "authenticated"

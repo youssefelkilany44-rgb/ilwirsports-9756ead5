@@ -216,8 +216,12 @@ describe("P1 regression — restock_order_items is not callable by authenticated
 
   it("both application call sites use the service-role client, not the user client", () => {
     const admin = readFileSync(join(process.cwd(), "src", "lib", "admin.functions.ts"), "utf8");
-    const calls = admin.match(/supabaseAdmin\.rpc\("restock_order_items"[\s\S]{0,80}/g) ?? [];
-    expect(calls.length).toBe(2);
-    expect(calls.every((c) => c.startsWith('supabaseAdmin.rpc("restock_order_items"'))).toBe(true);
+    const boundary = readFileSync(
+      join(process.cwd(), "src", "lib", "restock-reconciliation.server.ts"),
+      "utf8",
+    );
+    expect(admin.match(/restockOrderItemsOrThrow/g)?.length).toBe(3);
+    expect(boundary).toContain('admin.rpc("restock_order_items"');
+    expect(boundary).not.toContain("supabase.rpc");
   });
 });

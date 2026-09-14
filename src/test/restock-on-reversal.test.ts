@@ -9,6 +9,10 @@ import { join } from "node:path";
  * and only for units that were actually consumed and not yet shipped.
  */
 const admin = readFileSync(join(process.cwd(), "src/lib/admin.functions.ts"), "utf8");
+const restockBoundary = readFileSync(
+  join(process.cwd(), "src/lib/restock-reconciliation.server.ts"),
+  "utf8",
+);
 const migration = readFileSync(
   join(process.cwd(), "supabase/migrations/20260824090000_restock_order_items.sql"),
   "utf8",
@@ -75,10 +79,12 @@ describe("server threads opt-in restock, gated to consumed+unshipped", () => {
   it("cancelOrder accepts restock and only restocks a paid/packed order", () => {
     expect(admin).toContain("restock: z.boolean().optional()");
     expect(admin).toContain('data.restock && (prevStatus === "paid" || prevStatus === "packed")');
-    expect(admin).toContain('"restock_order_items"');
+    expect(admin).toContain("restockOrderItemsOrThrow");
+    expect(restockBoundary).toContain('admin.rpc("restock_order_items"');
   });
   it("refund path restocks only when opted-in AND the order was paid/packed", () => {
     expect(admin).toContain('prevOrdStatus === "paid" || prevOrdStatus === "packed"');
+    expect(admin).toContain('source: "refund"');
     // Shipped/delivered refunds are intentionally NOT auto-restocked.
     expect(admin).not.toContain('prevOrdStatus === "shipped"');
   });
