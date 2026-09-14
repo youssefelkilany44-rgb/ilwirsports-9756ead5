@@ -13,6 +13,7 @@ import { useI18n } from "@/lib/i18n";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { getMyActiveBoost } from "@/lib/store-boosts.functions";
 import { useAddToCartFlow } from "./useAddToCartFlow";
+import { isVariantPurchasable } from "@/lib/store-availability";
 import type { StorefrontProduct, StorefrontSource, StorefrontMode } from "./types";
 
 function durationLabel(hours: number | null | undefined): string {
@@ -119,7 +120,8 @@ function PowerUpCard({
   const duration = durationLabel(pu.duration_hours);
   const benefits: string[] = Array.isArray(meta.benefits) ? meta.benefits.slice(0, 3) : [];
   const variants = p.product_variants ?? [];
-  const buyable = variants.filter((v) => p.preorder === true || (v.stock ?? 0) > 0);
+  // Sellable units, not on-hand `stock` — see src/lib/store-availability.ts.
+  const buyable = variants.filter((v) => isVariantPurchasable(v, { preorder: p.preorder }));
   const soldOut = buyable.length === 0;
 
   useEffect(() => {

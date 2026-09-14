@@ -3,6 +3,7 @@
 // orders.functions.ts. Never trust the client for pricing.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { isVariantPurchasable } from "@/lib/store-availability";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type BundleRow = {
@@ -101,7 +102,7 @@ export const getBundleForProduct = createServerFn({ method: "GET" })
             .slice()
             .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0))[0]?.url ?? null,
         default_variant_id:
-          (p.product_variants ?? []).find((v: any) => (v.stock ?? 0) > 0)?.id ??
+          (p.product_variants ?? []).find((v: any) => isVariantPurchasable(v, { preorder: p.preorder }))?.id ??
           (p.product_variants ?? [])[0]?.id ??
           null,
       })),
@@ -143,7 +144,7 @@ export const addBundleToCart = createServerFn({ method: "POST" })
     const pickByProduct = new Map<string, string>();
     for (const v of variants ?? []) {
       if (!v.product_id || !v.id) continue;
-      if ((v.stock ?? 0) > 0 && !pickByProduct.has(v.product_id)) {
+      if (isVariantPurchasable(v) && !pickByProduct.has(v.product_id)) {
         pickByProduct.set(v.product_id, v.id);
       }
     }

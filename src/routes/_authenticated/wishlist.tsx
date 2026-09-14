@@ -5,6 +5,7 @@ import { listWishlist, toggleWishlist } from "@/lib/store.functions";
 import { Link } from "@tanstack/react-router";
 import { Heart } from "lucide-react";
 import { productLinkProps } from "@/lib/product-urls";
+import { sumAvailable } from "@/lib/store-availability";
 
 export const Route = createFileRoute("/_authenticated/wishlist")({
   head: () => ({
@@ -72,10 +73,9 @@ function WishlistView() {
               </li>
             );
           }
-          const totalStock = (p.product_variants ?? []).reduce(
-            (n: number, v: any) => n + (v?.stock ?? 0),
-            0,
-          );
+          // SELLABLE units. Summing on-hand `stock` printed "3 in stock" for
+          // units already reserved by other shoppers' pending orders.
+          const totalStock = sumAvailable(p.product_variants) ?? 0;
           const img = (p.product_images ?? []).sort(
             (a: any, b: any) => (a.position ?? 0) - (b.position ?? 0),
           )[0]?.url;
