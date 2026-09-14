@@ -187,6 +187,42 @@ describe("HOST-5 · drawer wiring in host console", () => {
     expect(sheet).toMatch(/refundReason\.trim\(\)\.length < 3/);
   });
 
+  it("D-04: host override is never a one-tap substitute for QR verification", () => {
+    // A manual override must be explicit, reasoned and disclosed.
+    expect(sheet).toMatch(/attendReason\.trim\(\)\.length < 3/);
+    expect(sheet).toMatch(/attend-reason-/);
+    expect(sheet).toMatch(/attend-confirm-/);
+    expect(sheet).toMatch(/attend-cta-/);
+    expect(sheet).toContain("Confirm override");
+    // The host must be told QR verification was bypassed.
+    expect(sheet).toMatch(/QR check-in was bypassed/);
+    // The CTA must not read as a verified check-in.
+    expect(sheet).toContain("Record attended (host override)");
+  });
+
+  it("D-04: an unverified manual override never renders a success toast", () => {
+    // toast.success is reserved for verified/authoritative outcomes; an override
+    // that bypassed QR must not borrow that visual language.
+    const attendBlock = sheet.slice(
+      sheet.indexOf("async function handleAttend"),
+      sheet.indexOf("async function handleNoShow"),
+    );
+    expect(attendBlock.length).toBeGreaterThan(0);
+    expect(attendBlock).not.toMatch(/toast\.success/);
+    expect(attendBlock).toMatch(/toast\.info/);
+  });
+
+  it("D-04: audit drawer distinguishes a host override from verified attendance", () => {
+    // Verified QR and manual override both land on status='attended', so the
+    // audit `source` chip is the only place the distinction is visible.
+    expect(ui).toMatch(/data-testid="audit-source"/);
+    expect(ui).toContain("QR bypassed");
+    expect(ui).toMatch(/case "self_qr"/);
+    // manual_check_in must no longer be presented as an ordinary check-in.
+    expect(ui).not.toContain('return "Manual check-in"');
+    expect(ui).toContain('return "Host override"');
+  });
+
   it("existing bulk reconcile card remains untouched (separate concern)", () => {
     expect(ui).toContain("reconcileAttendance");
     expect((ui.match(/useServerFn\(reconcileAttendance\)/g) ?? []).length).toBe(1);

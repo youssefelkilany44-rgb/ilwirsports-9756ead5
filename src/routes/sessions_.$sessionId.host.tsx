@@ -782,11 +782,26 @@ function AuditLogDrawer({
                             isNew ? "border-emerald-glow shadow-emerald-soft" : "border-border"
                           }`}
                         >
-                          <div className="flex items-center justify-between">
-                            <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
-                              {labelForAction(e.action)}
-                            </span>
-                            <span className="text-[10px] uppercase tracking-[0.18em] text-mist">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                              <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-emerald-glow">
+                                {labelForAction(e.action)}
+                              </span>
+                              {e.source ? (
+                                <span
+                                  data-testid="audit-source"
+                                  className={
+                                    "rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.22em] " +
+                                    (e.source === "host_override"
+                                      ? "border-amber-500/40 bg-amber-500/10 text-amber-200"
+                                      : "border-border bg-black/30 text-mist")
+                                  }
+                                >
+                                  {labelForSource(e.source)}
+                                </span>
+                              ) : null}
+                            </div>
+                            <span className="shrink-0 text-[10px] uppercase tracking-[0.18em] text-mist">
                               {new Date(e.created_at).toLocaleTimeString([], {
                                 hour: "2-digit",
                                 minute: "2-digit",
@@ -823,11 +838,35 @@ function AuditLogDrawer({
 function labelForAction(action: string) {
   switch (action) {
     case "manual_check_in":
-      return "Manual check-in";
+      // D-04: this action is only ever written by the host override path
+      // (source='host_override'). Calling it a "check-in" made an unverified
+      // manual action read exactly like a verified QR check-in.
+      return "Host override";
     case "undo_check_in":
       return "Undo check-in";
     default:
       return action.replace(/_/g, " ");
+  }
+}
+
+/**
+ * D-04 provenance. A manual host override and a verified QR scan both land on
+ * `session_participants.status='attended'` today, so `source` is the only place
+ * the difference between verified and unverified attendance is visible to a
+ * host. Rendering it is what stops an override masquerading as verification.
+ */
+function labelForSource(source: string) {
+  switch (source) {
+    case "host_override":
+      return "QR bypassed";
+    case "self_qr":
+      return "Self QR";
+    case "host_reconcile":
+      return "Bulk reconcile";
+    case "host_action":
+      return "Host action";
+    default:
+      return source.replace(/_/g, " ");
   }
 }
 

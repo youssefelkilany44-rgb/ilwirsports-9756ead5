@@ -52,3 +52,6 @@ storybook-static
 .testsprite/
 
 graphify-out-full/
+
+# QA probe output (Session 2)
+qa-out-0914/
