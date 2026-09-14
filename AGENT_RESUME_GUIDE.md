@@ -37,6 +37,10 @@ HitPay admin/runtime readiness checks now follow the same mode-specific
 credential resolver as checkout, while returning only booleans and mode.
 Focused payment coverage is 26/26 plus an adjacent 69/69 provider-boundary
 batch; direct TypeScript remains green.
+The next source packet is `9340f8925a459b9160b6aab299748b9a4eb3aa34`:
+the Club banner back control is now safe-area-aware, inline-start aligned,
+and high contrast without changing the shared 44px hit target. Club/UI
+focused coverage is 33/33; browser rendering is still blocked by host ICU.
 The checkpoint below is historical context and must not override the current
 pointer.
 

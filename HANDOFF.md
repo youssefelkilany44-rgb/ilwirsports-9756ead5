@@ -2,8 +2,8 @@
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
 - BRANCH: `ilwir-final-0915`
-- CURRENT_CANDIDATE_SHA: `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f`
-- SOURCE_CODE_CHECKPOINT_SHA: `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f`
+- CURRENT_CANDIDATE_SHA: `9340f8925a459b9160b6aab299748b9a4eb3aa34`
+- SOURCE_CODE_CHECKPOINT_SHA: `9340f8925a459b9160b6aab299748b9a4eb3aa34`
 - ORIGIN_MAIN_AT_FETCH: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`
 - STATUS: SOURCE_INTEGRATED; NOT_DEPLOYED; OWNER_DATABASE_ACTION_REQUIRED
 - DID: repaired the canonical `public.join_session(uuid)` migration against the
@@ -38,6 +38,10 @@
   no secret value is returned or logged. Focused payment gates passed 26/26
   and the adjacent provider-boundary batch passed 69/69; direct TypeScript
   passed after this change.
+- CLUB HERO: the banner back control now uses an inline-start safe-area
+  position, a 44px shared hit target, and a high-contrast backdrop/ring so it
+  cannot collide with the hero artwork on notched mobile screens. Focused
+  club/UI coverage passed 33/33; browser rendering remains host-blocked.
 - FULL LOCAL GATE: unit project `788 passed / 19 skipped` files and
   `7,033 passed / 172 skipped` tests; direct TypeScript compiler, production
   Vite/Nitro build with an 8 GB Node heap, and `git diff --check` passed after

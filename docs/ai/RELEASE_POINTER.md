@@ -4,11 +4,11 @@
 
 - `CANONICAL_MAIN_SHA`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640` (fetched and
   verified from `origin/main`; not yet changed by this run).
-- `FEATURE_TIP_SHA`: `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f` in isolated
+- `FEATURE_TIP_SHA`: `9340f8925a459b9160b6aab299748b9a4eb3aa34` in isolated
   worktree `ilwir-final-0915`.
-- `SOURCE_CODE_CHECKPOINT_SHA`: `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f`;
+- `SOURCE_CODE_CHECKPOINT_SHA`: `9340f8925a459b9160b6aab299748b9a4eb3aa34`;
   later commits are release-documentation checkpoints.
-- `REMOTE_FEATURE_SHA`: `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f` at the
+- `REMOTE_FEATURE_SHA`: `9340f8925a459b9160b6aab299748b9a4eb3aa34` at the
   source-packet checkpoint; the final docs-only pointer commit is verified
   separately after push.
 - `STATUS`: source-integrated candidate; not deployed; not Lovable-published;
@@ -33,6 +33,9 @@
   mode-specific sandbox/live bindings with the shared legacy fallback. They
   expose booleans and mode only; provider connectivity and payment settlement
   remain runtime evidence gaps.
+- `CLUB_HERO_BACK_CONTROL`: source-fixed; the banner control is positioned at
+  the safe-area-aware inline-start edge with contrast treatment and retains
+  the shared 44px hit target. Rendered browser proof remains unavailable here.
 - `DB_MIGRATIONS_APPLIED`: none by this run. The join repair migration is
   authored and requires owner application plus live postchecks.
 - `HITPAY_LIVE_CUTOVER_READY`: `NO`; `FCM_DEVICE_PROOF`: `NOT_PROVEN`;
