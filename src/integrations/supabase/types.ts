@@ -12172,7 +12172,9 @@ export type Database = {
       store_public_product_variants: {
         Row: {
           color: string | null
+          gtin: string | null
           id: string | null
+          mpn: string | null
           package_id: string | null
           price_cents: number | null
           product_id: string | null
@@ -12183,7 +12185,9 @@ export type Database = {
         }
         Insert: {
           color?: string | null
+          gtin?: string | null
           id?: string | null
+          mpn?: string | null
           package_id?: string | null
           price_cents?: number | null
           product_id?: string | null
@@ -12194,7 +12198,9 @@ export type Database = {
         }
         Update: {
           color?: string | null
+          gtin?: string | null
           id?: string | null
+          mpn?: string | null
           package_id?: string | null
           price_cents?: number | null
           product_id?: string | null
