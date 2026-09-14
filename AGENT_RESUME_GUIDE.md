@@ -3,7 +3,7 @@
 ## CURRENT POINTER - 2026-09-15
 
 Read `docs/ai/RELEASE_POINTER.md` first. The current isolated candidate is
-`49d931edd17e72d0ae3b50f8bf1868af9fd77711` on `ilwir-final-0915`, based on
+`ea076a084c7f92ede3b3805ad69fd2962b830e6a` on `ilwir-final-0915`, based on
 verified `origin/main` `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`. It includes
 the join-schema repair, session-capacity reconnect repair, best-effort session
 notifications, refund regression coverage, and the membership-aware Flex rating
@@ -32,6 +32,11 @@ catalogue boundary, public-read repair, and commerce migration harnesses; the
 current run passed the boundary, public-read repair `10/10`, and migration
 behavior `35/35`. This does not prove production RLS/PostgREST or
 multi-session concurrency.
+The latest source packet is `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f`:
+HitPay admin/runtime readiness checks now follow the same mode-specific
+credential resolver as checkout, while returning only booleans and mode.
+Focused payment coverage is 26/26 plus an adjacent 69/69 provider-boundary
+batch; direct TypeScript remains green.
 The checkpoint below is historical context and must not override the current
 pointer.
 

@@ -4,12 +4,13 @@
 
 - `CANONICAL_MAIN_SHA`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640` (fetched and
   verified from `origin/main`; not yet changed by this run).
-- `FEATURE_TIP_SHA`: `49d931edd17e72d0ae3b50f8bf1868af9fd77711` in isolated
+- `FEATURE_TIP_SHA`: `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f` in isolated
   worktree `ilwir-final-0915`.
-- `SOURCE_CODE_CHECKPOINT_SHA`: `7d031e87ed101cda4ca4e31db9af5521ac5076e1`;
-  later commits are release-documentation and project-delegation checkpoints.
-- `REMOTE_FEATURE_SHA`: `49d931edd17e72d0ae3b50f8bf1868af9fd77711` (verified
-  with `git ls-remote` after the approved fast-forward push).
+- `SOURCE_CODE_CHECKPOINT_SHA`: `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f`;
+  later commits are release-documentation checkpoints.
+- `REMOTE_FEATURE_SHA`: `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f` at the
+  source-packet checkpoint; the final docs-only pointer commit is verified
+  separately after push.
 - `STATUS`: source-integrated candidate; not deployed; not Lovable-published;
   production SQL owner-gated.
 - `FOCUSED_EVIDENCE`: join/session notification/realtime packet 22/22; refund
@@ -28,6 +29,10 @@
   outcomes use `enqueue_notification` through `enqueueNotification` with
   status-specific dedupe keys, preference/quiet-hour handling, and best-effort
   FCM fanout. Device delivery is not proven here.
+- `HITPAY_READINESS`: source-fixed; boot and sandbox presence probes now use
+  mode-specific sandbox/live bindings with the shared legacy fallback. They
+  expose booleans and mode only; provider connectivity and payment settlement
+  remain runtime evidence gaps.
 - `DB_MIGRATIONS_APPLIED`: none by this run. The join repair migration is
   authored and requires owner application plus live postchecks.
 - `HITPAY_LIVE_CUTOVER_READY`: `NO`; `FCM_DEVICE_PROOF`: `NOT_PROVEN`;

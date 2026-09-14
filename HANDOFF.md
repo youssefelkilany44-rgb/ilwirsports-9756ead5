@@ -2,8 +2,8 @@
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
 - BRANCH: `ilwir-final-0915`
-- CURRENT_CANDIDATE_SHA: `49d931edd17e72d0ae3b50f8bf1868af9fd77711`
-- SOURCE_CODE_CHECKPOINT_SHA: `7d031e87ed101cda4ca4e31db9af5521ac5076e1`
+- CURRENT_CANDIDATE_SHA: `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f`
+- SOURCE_CODE_CHECKPOINT_SHA: `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f`
 - ORIGIN_MAIN_AT_FETCH: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`
 - STATUS: SOURCE_INTEGRATED; NOT_DEPLOYED; OWNER_DATABASE_ACTION_REQUIRED
 - DID: repaired the canonical `public.join_session(uuid)` migration against the
@@ -32,6 +32,12 @@
   ladder with status-specific dedupe keys for joined and waitlisted outcomes;
   the join result remains authoritative when the notification RPC or FCM path
   fails.
+- HITPAY READINESS: the admin/runtime presence probes now use the same
+  mode-selected credential names as checkout (`HITPAY_SANDBOX_*` /
+  `HITPAY_LIVE_*` with the legacy shared fallback). They remain presence-only;
+  no secret value is returned or logged. Focused payment gates passed 26/26
+  and the adjacent provider-boundary batch passed 69/69; direct TypeScript
+  passed after this change.
 - FULL LOCAL GATE: unit project `788 passed / 19 skipped` files and
   `7,033 passed / 172 skipped` tests; direct TypeScript compiler, production
   Vite/Nitro build with an 8 GB Node heap, and `git diff --check` passed after
