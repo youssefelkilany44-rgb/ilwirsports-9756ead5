@@ -129,6 +129,23 @@ describe("Spec 011 Tasks T001–T006: HitPay Rail Verification & Negative Contro
       expect(serialized).not.toContain("secret_salt_hidden");
     });
 
+    it("boot status follows mode-specific bindings instead of only the legacy shared pair", () => {
+      const status = checkHitpayBootStatus({
+        HITPAY_MODE: "sandbox",
+        HITPAY_SANDBOX_API_KEY: "sandbox_mode_key_hidden",
+        HITPAY_SANDBOX_SALT: "sandbox_mode_salt_hidden",
+      });
+
+      expect(status).toEqual({
+        mode: "sandbox",
+        hasApiKey: true,
+        hasSalt: true,
+        ready: true,
+      });
+      expect(JSON.stringify(status)).not.toContain("sandbox_mode_key_hidden");
+      expect(JSON.stringify(status)).not.toContain("sandbox_mode_salt_hidden");
+    });
+
     it("Negative Control: Unset HITPAY_SALT marks boot status as not ready", () => {
       const status = checkHitpayBootStatus({
         HITPAY_MODE: "sandbox",

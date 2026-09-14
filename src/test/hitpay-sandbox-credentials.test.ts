@@ -18,6 +18,23 @@ describe("S-R01: HitPay Sandbox Credential Verification", () => {
     expect(JSON.stringify(check)).not.toContain("sandbox_salt_secret_67890");
   });
 
+  it("accepts mode-specific sandbox bindings used by the real checkout resolver", () => {
+    const check = checkHitpaySandboxCredentials({
+      HITPAY_MODE: "sandbox",
+      HITPAY_SANDBOX_API_KEY: "sandbox_mode_key_12345",
+      HITPAY_SANDBOX_SALT: "sandbox_mode_salt_67890",
+    });
+
+    expect(check).toMatchObject({
+      ok: true,
+      mode: "sandbox",
+      hasApiKey: true,
+      hasSalt: true,
+    });
+    expect(JSON.stringify(check)).not.toContain("sandbox_mode_key_12345");
+    expect(JSON.stringify(check)).not.toContain("sandbox_mode_salt_67890");
+  });
+
   it("negative control 1: unset API key fails closed with named reason", () => {
     const check = checkHitpaySandboxCredentials({
       HITPAY_MODE: "sandbox",

@@ -61,7 +61,7 @@ export interface HitpayResolvedCredentials {
   reason?: string;
 }
 
-type HitpayEnv = Record<string, string | undefined>;
+export type HitpayEnv = Record<string, string | undefined>;
 
 function firstNonEmpty(env: HitpayEnv, names: string[]): { value: string; name: string } | null {
   for (const name of names) {
@@ -71,18 +71,23 @@ function firstNonEmpty(env: HitpayEnv, names: string[]): { value: string; name: 
   return null;
 }
 
+function credentialNames(mode: HitpayMode): { apiKey: string[]; salt: string[] } {
+  return mode === "live"
+    ? {
+        apiKey: ["HITPAY_LIVE_API_KEY", "HITPAY_API_KEY"],
+        salt: ["HITPAY_LIVE_SALT", "HITPAY_SALT"],
+      }
+    : {
+        apiKey: ["HITPAY_SANDBOX_API_KEY", "HITPAY_API_KEY"],
+        salt: ["HITPAY_SANDBOX_SALT", "HITPAY_SALT"],
+      };
+}
+
 export function resolveHitpayCredentials(
   mode: HitpayMode = resolveHitpayMode(),
   env: HitpayEnv = process.env as HitpayEnv,
 ): HitpayResolvedCredentials {
-  const keyNames =
-    mode === "live"
-      ? ["HITPAY_LIVE_API_KEY", "HITPAY_API_KEY"]
-      : ["HITPAY_SANDBOX_API_KEY", "HITPAY_API_KEY"];
-  const saltNames =
-    mode === "live"
-      ? ["HITPAY_LIVE_SALT", "HITPAY_SALT"]
-      : ["HITPAY_SANDBOX_SALT", "HITPAY_SALT"];
+  const { apiKey: keyNames, salt: saltNames } = credentialNames(mode);
 
   const key = firstNonEmpty(env, keyNames);
   const salt = firstNonEmpty(env, saltNames);
@@ -184,11 +189,12 @@ export interface HitpayCredentialCheck {
  * Fails closed when credentials are missing or mode is not sandbox.
  */
 export function checkHitpaySandboxCredentials(
-  env: { HITPAY_MODE?: string; HITPAY_API_KEY?: string; HITPAY_SALT?: string } = process.env as never,
+  env: HitpayEnv = process.env as HitpayEnv,
 ): HitpayCredentialCheck {
   const mode = resolveHitpayMode(env.HITPAY_MODE);
-  const hasApiKey = Boolean(env.HITPAY_API_KEY && env.HITPAY_API_KEY.trim().length > 0);
-  const hasSalt = Boolean(env.HITPAY_SALT && env.HITPAY_SALT.trim().length > 0);
+  const { apiKey: keyNames, salt: saltNames } = credentialNames(mode);
+  const hasApiKey = firstNonEmpty(env, keyNames) !== null;
+  const hasSalt = firstNonEmpty(env, saltNames) !== null;
 
   if (mode !== "sandbox") {
     return {
@@ -260,11 +266,12 @@ export interface HitpayBootStatus {
  * Exposes presence/absence and mode only — NEVER prints secret keys or salts.
  */
 export function checkHitpayBootStatus(
-  env: { HITPAY_MODE?: string; HITPAY_API_KEY?: string; HITPAY_SALT?: string } = process.env as never,
+  env: HitpayEnv = process.env as HitpayEnv,
 ): HitpayBootStatus {
   const mode = resolveHitpayMode(env.HITPAY_MODE);
-  const hasApiKey = Boolean(env.HITPAY_API_KEY && env.HITPAY_API_KEY.trim().length > 0);
-  const hasSalt = Boolean(env.HITPAY_SALT && env.HITPAY_SALT.trim().length > 0);
+  const { apiKey: keyNames, salt: saltNames } = credentialNames(mode);
+  const hasApiKey = firstNonEmpty(env, keyNames) !== null;
+  const hasSalt = firstNonEmpty(env, saltNames) !== null;
   return {
     mode,
     hasApiKey,
