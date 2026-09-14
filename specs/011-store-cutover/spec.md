@@ -152,4 +152,25 @@ environment, and it has not been walked yet.** Nothing here needs live keys. The
 5. Only then: owner sets live credentials **and** mode together, in that order, and buys one
    real item at the smallest possible price, then refunds it.
 
-Steps 1 through 4 are agent work. Step 5 is the owner's alone and no agent may attempt it.
+Steps 1 through 4 are agent work. Step 5 is owner-gated.
+
+## 7. Final money release amendment — 2026-09-14
+
+The current owner execution request authorizes integration, one-at-a-time forward database repairs, and exact-candidate publication. Live cutover and one controlled small purchase are conditional on complete sandbox proof; absent payment credentials or an approved payment method block that step, not independent engineering work.
+
+### Clarifications
+- Preserve freshly fetched main and integrate release-commerce, frontend-live, sports-domain in that order. Never replace main with an older branch.
+- Live catalogue evidence supersedes old migration lists. Already-repaired views are verified, not blindly recreated. No team-identity migration or bulk database push.
+- Product type takes precedence when it identifies a supported Store category; a generic merchant taxonomy must not erase a specific legacy category. Empty strings are unknown.
+- Unknown availability is not zero; `{stock:3, available:null}` yields three units. Reservations and final purchasability remain server-authoritative.
+- No sandbox success, entitlement proof, deployment or real payment may be inferred from unit tests. A controlled live purchase needs a disclosed actual product/amount and authorized payment method.
+
+### Additional requirements and acceptance
+- FR-028 Preserve all four histories and merge the host sheet's explicit reason/audit UX with QR provenance; no host-only verification claim.
+- FR-029 Preserve public-view security_barrier and private product grants, real identifiers and inventory, and distinguish catalogue failure from empty results.
+- FR-030 Normalize supported category aliases and composed mapper availability with regression tests; keep quick-add failures visible, wishlist reachable and scarcity factual.
+- FR-031 Prove Free/ILWIR+/Pro/Elite canonical prices and every built server gate; hide or label unbuilt perks. Prove membership billing/webhook, periods, replay, cancellation, expiry and tier changes. No recurring claim without an executed provider plan.
+- FR-032 Fix T208 isolation without suppressing the real forbidden-location check. Require diff, TypeScript, focused/full unit, build and browser gates on the candidate.
+- SC-008 An actual catalogue Store sandbox sale and refund show quote/payment/order/receipt equality, exactly-once inventory/restock and refund cap before live.
+- SC-009 A membership sandbox sale activates only via verified webhook, persists on reload, and duplicate delivery does not extend the period.
+- SC-010 Exact candidate equals published version marker before controlled live verification; failure means no live release.

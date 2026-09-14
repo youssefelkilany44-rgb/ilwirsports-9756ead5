@@ -30,8 +30,22 @@ describe("categoryOf — same precedence the admin dialog uses", () => {
     expect(categoryOf({ metadata: { category: "hoodies" } })).toBe("hoodie");
   });
 
-  it("prefers `category` when both exist, matching the dialog's precedence", () => {
-    expect(categoryOf({ metadata: { category: "shorts", product_type: "socks" } })).toBe("short");
+  it("prefers a recognized current product_type over the legacy category", () => {
+    expect(categoryOf({ metadata: { category: "shorts", product_type: "socks" } })).toBe("sock");
+  });
+
+  it("falls back from blank product_type and ignores blank legacy categories", () => {
+    expect(categoryOf({ metadata: { category: "jerseys", product_type: "  " } })).toBe("jersey");
+    expect(categoryOf({ metadata: { category: "", product_type: "Jersey" } })).toBe("jersey");
+  });
+
+  it("keeps the live catalogue's specific category with broad merchant taxonomy", () => {
+    expect(matchesCategory({ metadata: { category: "jerseys", product_type: "Apparel & Accessories > Clothing > Sports Uniforms" } }, "jerseys")).toBe(true);
+  });
+
+  it("normalizes Accessory and Accessories without fuzzy matching", () => {
+    expect(matchesCategory({ metadata: { product_type: "Accessory" } }, "accessories")).toBe(true);
+    expect(normalizeCategory("dress")).toBe("dress");
   });
 
   it("returns empty for a product with no metadata, no category, or a non-string", () => {
@@ -87,7 +101,7 @@ describe("normalizeCategory", () => {
   it("lowercases, trims and drops one trailing plural s", () => {
     expect(normalizeCategory("  Jerseys ")).toBe("jersey");
     expect(normalizeCategory("socks")).toBe("sock");
-    expect(normalizeCategory("accessories")).toBe("accessorie");
+    expect(normalizeCategory("accessories")).toBe("accessory");
   });
 
   it("is applied to BOTH sides, so equality still holds for odd words", () => {

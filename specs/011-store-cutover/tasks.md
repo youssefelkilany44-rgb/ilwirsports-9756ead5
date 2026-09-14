@@ -63,4 +63,17 @@ Migration band for this spec: `...11xxxx`.
 - [ ] T032 [A3] Write `specs/011-store-cutover/runbook.md`: the exact ordered steps from sandbox to live, each with its rollback. Include that `HITPAY_MODE` and the credentials are separate settings and that flipping mode alone breaks checkout.
 - [ ] T033 [A3] Execute the runbook end to end **against sandbox**, and record where it was wrong. A runbook that has never been executed is a draft.
 - [ ] T034 [A1] Sandbox and live are visually distinguishable in the admin UI, and `orders.payment_mode` records which rail took the money. **Negative control:** an order with no recorded mode reads UNKNOWN, never "sandbox".
-- [ ] T035 [OWNER ONLY] Set live credentials and mode together, buy one real item at the smallest price, confirm the order reaches `paid`, then refund it. **No agent may attempt this step.**
+- [ ] T035 [OWNER GATED] After all sandbox proof, perform the explicitly authorized live cutover and one controlled purchase with disclosed amount and authorized payment method. No prerequisite may be skipped.
+
+## Phase 8: Final release execution, 2026-09-14
+
+- [ ] T036 [US-7] Integrate current main and all three branches, review src/components/sessions/ParticipantActionSheet.tsx and host route for FR-028.
+- [ ] T037 [US-3] Inspect current catalogue/view/grants/dependencies; repair only an observed contract defect in supabase/migrations with immediate postcheck (FR-029).
+- [ ] T038 [US-3] Red/green composed null-availability and category regressions in src/test/store-normalize-product.test.ts and src/test/store-category-filter.test.ts; fix src/lib/store-availability.ts and src/lib/store-category.ts (FR-030).
+- [ ] T039 [US-3] Exercise src/components/store/Storefront.tsx, ProductDetail.tsx, wishlist/cart and checkout in a real browser with actual DB data; catalogue errors stay errors (FR-029/030).
+- [ ] T040 [US-1] Verify src/lib/membership-perks.ts prices, built/unbuilt gates and four test identities without fabrication; prove actual billing lifecycle (FR-031, SC-009).
+- [ ] T041 [US-2] Execute real sandbox Store quote/payment/webhook/refund and membership sale; persist nonsecret transaction evidence, do not mark paid manually (SC-008/009).
+- [ ] T042 [US-7] Fix src/test/specs-location-gate.test.ts real T208 and isolated negative controls; run candidate diff/tsc/lint/focused/full unit/npm build (FR-032).
+- [ ] T043 [US-7] Only after T039-T042, publish exact candidate, compare public/version.json and run conditional live verification/rollback (SC-010).
+
+Dependency: T036 -> T038/T042; T037 -> T039 -> T041 -> T043. T040 can proceed independently. Convergence must distinguish code, DB, browser, sandbox and live evidence.

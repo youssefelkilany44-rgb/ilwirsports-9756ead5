@@ -48,3 +48,15 @@ Keep sandbox selected. Approve migrations and publication separately. If a
 money invariant fails, stop new payment attempts and preserve existing orders,
 provider references and ledger history. Roll back code only with schema
 compatibility verified; never repair a test by directly marking an order paid.
+
+## 2026-09-14 final integration execution
+
+Keep existing architecture. Isolate the candidate at current main 9600f8976714cedbcbfd4d55c8aeabbd9fbff640; integrate the three owner-pinned remote branch tips. Resolve ParticipantActionSheet by retaining required reason, audit, neutral copy and Host-marked/QR distinction. Existing version metadata is not final build proof.
+
+Live inspection found a prior repair 20260914114939: GTIN/MPN exist, security_barrier=true, raw product tables denied to anon/authenticated. Do not apply duplicate repair or expose reserved via a derived public field without resolving the disclosure concern. Inspect effective grants/dependencies before each actual migration.
+
+Small code fixes: src/lib/store-availability.ts rejects null/undefined/blank/non-numeric evidence; src/lib/store-category.ts uses explicit aliases and specific-category fallback for broad merchant taxonomy; src/test/store-normalize-product.test.ts tests their composition. src/test/specs-location-gate.test.ts keeps real T208 assertion but isolates negative-control writes from the real Android root.
+
+Contracts remain unchanged: server commerce quote -> immutable order -> provider amount -> paid receipt; membership intent -> verified webhook -> one entitlement period. Existing src/lib/membership-perks.ts is the marketing/runtime inventory, not live entitlement proof.
+
+Validation order: red focused tests, code repair, green focused tests, tsc/lint, full unit, npm run build, real browser catalogue and checkout, actual sandbox Store/refund and membership lifecycle. Only complete sandbox evidence unlocks exact-SHA publication/live cutover. Missing credentials are explicit blockers, never reason to fabricate payments.

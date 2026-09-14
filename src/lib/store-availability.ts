@@ -43,8 +43,10 @@ export type AvailabilityInput = {
 };
 
 const toUnits = (value: unknown): number | null => {
-  const n = Number(value);
-  return Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : null;
+  // Null, missing values, blanks and booleans are not inventory evidence.
+  // In particular Number(null) === 0 must not suppress the stock fallback.
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return Math.max(0, Math.trunc(value));
 };
 
 /**

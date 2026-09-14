@@ -28,6 +28,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { normalizeProduct } from "@/components/store/useStorefrontData";
+import { availableUnits, isVariantPurchasable } from "@/lib/store-availability";
 
 const product = (variants: any[]) => ({
   id: "p1",
@@ -40,6 +41,22 @@ const product = (variants: any[]) => ({
 });
 
 describe("normalizeProduct — variant fields survive the mapper", () => {
+  it.each([null, undefined, Number.NaN, Number.POSITIVE_INFINITY])(
+    "composes unknown availability %s with stock=3 into three purchasable units",
+    (available) => {
+      const out = normalizeProduct(product([{ id: "v1", stock: 3, available }]));
+      const variant = out.product_variants![0];
+      expect(availableUnits(variant)).toBe(3);
+      expect(isVariantPurchasable(variant)).toBe(true);
+    },
+  );
+
+  it("does not erase authoritative zero availability during composition", () => {
+    const out = normalizeProduct(product([{ id: "v1", stock: 3, available: 0 }]));
+    const variant = out.product_variants![0];
+    expect(availableUnits(variant)).toBe(0);
+    expect(isVariantPurchasable(variant)).toBe(false);
+  });
   it("carries `available` through unchanged", () => {
     const out: any = normalizeProduct(
       product([{ id: "v1", size: "M", stock: 10, available: 7 }]),

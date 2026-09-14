@@ -92,35 +92,34 @@ describe("Spec 001 T208 / T209 / T215: Specs & Evidence Location and Metadata Ga
   it("T208: proves no specs or evidence exist under Android root", () => {
     expect(androidRoot).toBeTruthy();
     const result = checkSpecsLocation(androidRoot!);
-    expect(result.ok).toBe(true);
+    expect(result.ok, result.error ?? "Android specs location must be empty").toBe(true);
     expect(result.files).toEqual([]);
   });
 
-  it("T208 NEGATIVE CONTROL: writing a file under Android root specs/ fails gate loudly", () => {
-    expect(androidRoot).toBeTruthy();
-    const forbiddenSpecsDir = path.join(androidRoot!, "specs");
+  it("T208 NEGATIVE CONTROL: a forbidden specs file fails loudly in an isolated Android fixture", () => {
+    // Never poison the real Android root while another worktree runs its gate.
+    const fixtureRoot = fs.mkdtempSync(path.resolve(".t208-fixture-"));
+    const marker = path.join(fixtureRoot, "settings.gradle.kts");
+    const forbiddenSpecsDir = path.join(fixtureRoot, "specs");
     const testProbe = path.join(forbiddenSpecsDir, "_probe_forbidden.tmp");
-
     try {
-      fs.mkdirSync(forbiddenSpecsDir, { recursive: true });
+      fs.writeFileSync(marker, "// isolated test root", "utf8");
+      expect(findAndroidWorkspaceRoot(fixtureRoot)).toBe(fixtureRoot);
+      expect(checkSpecsLocation(fixtureRoot).ok).toBe(true);
+      fs.mkdirSync(forbiddenSpecsDir);
       fs.writeFileSync(testProbe, "forbidden spec in android root", "utf8");
-
-      const failureResult = checkSpecsLocation(androidRoot!);
+      const failureResult = checkSpecsLocation(fixtureRoot);
       expect(failureResult.ok).toBe(false);
       expect(failureResult.error).toContain("Found 1 file(s) under forbidden Android root specs");
-      expect(failureResult.files.some((f) => f.includes("_probe_forbidden.tmp"))).toBe(true);
+      expect(failureResult.files).toEqual(["_probe_forbidden.tmp"]);
+      fs.unlinkSync(testProbe);
+      expect(checkSpecsLocation(fixtureRoot).ok).toBe(true);
     } finally {
       if (fs.existsSync(testProbe)) fs.unlinkSync(testProbe);
-      if (fs.existsSync(forbiddenSpecsDir)) {
-        try {
-          fs.rmdirSync(forbiddenSpecsDir);
-        } catch {}
-      }
+      if (fs.existsSync(forbiddenSpecsDir)) fs.rmdirSync(forbiddenSpecsDir);
+      if (fs.existsSync(marker)) fs.unlinkSync(marker);
+      fs.rmdirSync(fixtureRoot);
     }
-
-    // Proves gate returns to green when cleaned up
-    const cleanResult = checkSpecsLocation(androidRoot!);
-    expect(cleanResult.ok).toBe(true);
   });
 
   it("T209 & T215: verification-20260904.md declares lane, SHA, and fallback models", () => {
