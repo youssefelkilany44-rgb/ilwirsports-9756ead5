@@ -22,7 +22,6 @@
   would execute all four. No automated `db push` path exists in this repo
   (migrations are hand-applied), so this is latent, not live.
 
-
 - STATUS: SOURCE_INTEGRATED_AND_GATED_AWAITING_OWNER_PAYMENT_AND_PUBLISH
 - WORKTREE: `D:/app/ilwirsports2/_workbuddy/final-money-detached-0914` (detached, isolated)
 - CANDIDATE_SHA: `ec41b8164f522d8639934ddccb20f2a7dc952389`
@@ -56,6 +55,109 @@
   final candidate SHA.
 - NOT DONE: sandbox Store sale, sandbox membership sale, controlled live purchase,
   deployment, live-mode cutover, four-tier runtime entitlement proof.
+
+## Session 2 Product/Judge Evidence Carried Forward
+
+The following evidence was produced on the Session 2 branch before this
+integration. It remains historical evidence and is not a claim about deployment.
+- DID:
+  - Synced Session 1's newest FINAL INTEGRATION candidate `f4f6c4f8` from the release-commerce
+    worktree and merged into `wbfrontend0914ds41` (merge `7258d612`; 31 files, +2790/-37).
+  - Built production bundles (Cloudflare worker) twice and QA'd in a REAL browser against
+    `wrangler dev` serving the build — `vite dev` does not hydrate here (trap #5) and
+    `vite preview` is build-only-Cloudflare incompatible, so wrangler is the only faithful
+    local origin. Env for the worker restored via gitignored `.dev.vars` (public anon key only).
+  - Fixed 24 sub-44px tap targets on money surfaces (store header icons, search pill, category
+    chips, "Shop the Drop" CTA, product-card wishlist + quick-add, cart empty-state link,
+    membership tier CTAs, billing toggle, success-page actions, global back button, home chips).
+  - Fixed PAYMENT/PERK TRUTH on `/membership/overview`: unbuilt perks were listed under
+    "Everything you unlocked" with working "Open" links. Now they carry a "Coming soon" chip
+    and the dead links are suppressed (`isPerkUnbuilt` gate).
+  - Fixed raw-error leakage: global query-error toast no longer renders infra text
+    (env var names / PostgREST detail) — `userMessage` now blocklists technical patterns;
+    PDP error card renders friendly copy only, raw `error.message` gated behind
+    `import.meta.env.DEV`.
+  - Added QA probes: `scripts/qa/store-journey-preview.mjs` (behavioural journey),
+    `scripts/qa/verify-error-leaks.mjs` (leak regression),
+    `scripts/qa/authenticated-free-preview.mjs` (real-signup FREE persona); hardened
+    `tap-target-audit.mjs` (redirect-resilient, tap-44 aware); documented traps #6/#7 in
+    `scripts/qa/README.md` (wrangler preview recipe, rebuild-while-watching stall, quoted
+    .env + dead-proxy + signup-persona recipes).
+  - Authenticated FREE-persona QA with a REAL signup (no service key needed — signup
+    returns a session immediately; injected via localStorage): `/orders` renders the
+    truthful "You don't have any orders yet" empty state; `/cart` empty state with
+    207x44 "Browse the store"; `/membership` marks Free as current; `/membership/overview`
+    fails closed to "Membership status unavailable" (its status fn is service-key gated).
+  - Fixed dead retry copy: the overview unavailable state said "Try again" with no
+    control — added a real 142x44 retry button that invalidates the membership query
+    (verified in-browser on the final bundle).
+
+- EVIDENCE (all on the wrangler-served production build unless noted):
+  - Tap-target compliance probe: 0 sub-44px non-exempt targets on `/store`, `/membership`,
+    `/cart`, `/product/ilwir-obsidian-energy` @375px dark AND light re-measure.
+  - Horizontal overflow: 0px at 320/375/430/768, LTR and RTL; store cart icon 44x44 @320.
+  - Store grid renders real catalog truth: featured Obsidian Energy (MYR 79), Popular rail,
+    Power-Up rail (Ascend 2x/7d MYR 29 SOLD OUT; Relentless 3x/30d MYR 79 with Sign-in/Boost
+    quick-add — cards are quick-add by design, not PDP links).
+  - Membership page renders 3 tiers, prices, yearly toggle ("2 MONTHS FREE"), tier CTAs, and
+    8 "Coming soon" chips on unbuilt perks (DOM-verified; chips hydrate client-side).
+  - Error-leak verifier: leakCount=0 on /store, PDP, /membership; PDP shows friendly
+    "This piece hit a snag" card with Try again / Browse the store (no raw text).
+  - `tsc --noEmit` 0 errors; focused vitest 141/141 (10 suites incl. D-04 host-override 25/25,
+    membership-tier-owner-guard 12/12, store availability 19/19, wishlist guest journey 3/3).
+  - D-04 truthful host-override UX intact (reason-gated, toast.info, provenance chips).
+  - qa-out-0914/: preview-journey.json + screenshots (preview-store-375, preview-pdp-375,
+    preview-membership-375, full-store, full-membership).
+
+- FAILED:
+  - `git push origin wbfrontend0914ds41` — "could not read Username for 'https://github.com':
+    terminal prompts disabled"; no gh CLI on this machine. Branch is committed locally; Session 1
+    can fetch from the worktree path above. NOT a code problem.
+  - First commit attempt hit missing git blobs (object store prune race); restored via
+    `git hash-object -w` on all staged files; commit then succeeded.
+
+- BLOCKED (owner-gated):
+  - Tier-assigned personas (plus/pro/elite), member-discount-in-cart proof, host render of
+    D-04: tier assignment + provisioning need SUPABASE_SERVICE_ROLE_KEY — absent from `.env`
+    (publishable key only). FREE persona was created via signup and QA'd (see DID).
+  - PDP commerce section (price/variants/buy CTA): product server-fns require
+    SUPABASE_SERVICE_ROLE_KEY; without it the PDP renders its truthful error card (proven).
+  - Live walk of https://ilwirsports.app (anonymous purchase, member purchase, membership
+    purchase): requires Session 1 deploy first.
+
+- NOT DONE:
+  - Push to origin (env credentials).
+  - Tier-assigned persona QA (plus/pro/elite/host/captain/admin) — FREE done.
+  - Live first-sale UI verification on the production domain.
+  - UNVERIFIED: `https://ilwirsports.app/store/ilwir-home-kit/home-kit-film.mp4` hot-linked
+    media fails from this machine (no route to production); confirm the asset exists in prod.
+  - UNVERIFIED: product `momentum-2x-xp-24h` is in `store_public_products` but does not render
+    in the store grid (power-up rail shows Ascend + Relentless only) — confirm its
+    status/availability metadata is intended, not a mapper gap.
+  - Home (`/`) redirects to the production origin (`?source=native`), so home-page sub-44px
+    targets measured on THIS branch are approximated by production measurements; region/
+    location cluster (31-40px) is a known production backlog item, out of money-surface scope.
+
+- NEXT:
+  - Session 1: fetch branch (command above), integrate as release owner, deploy.
+  - Owner: supply SUPABASE_SERVICE_ROLE_KEY (personas + full PDP), then rerun
+    `scripts/provision-store-personas.mjs` + authenticated QA matrix.
+  - After deploy: Session 2 live walks (anonymous purchase, member purchase, membership
+    purchase; price consistency, pending->paid transition, reload persistence, receipt,
+    member discount, mobile presentation).
+
+- SKILLS TABLE:
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| playwright-cli | Loaded via Skill tool at session start | Chromium launch recipe (explicit executablePath) used by all probes |
+| browser-automation | Attempted; hook reported unsupported on Windows | Swapped to playwright-cli / direct Playwright probes |
+| tencent-docs-routing | Not needed (no office docs) | — |
+| find-skills | Not needed (no capability gap beyond env) | — |
+
+- self-score: 8/10 (env-gated items honestly blocked, not claimed)
+
+---
 
 ## 2026-09-13 — ORCHESTRATION PASS: DELEGATION + BE-01 + SHA TRUTH (Candidate: 6aa0a3890)
 

@@ -8,8 +8,9 @@
  * Additive, SSR/web-safe. Free tier → safe empty state.
  */
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { BackButton } from "@/components/navigation/BackButton";
-import { ArrowRight, Crown, Zap } from "lucide-react";
+import { ArrowRight, Crown, RefreshCw, Zap } from "lucide-react";
 import { useMembership } from "@/hooks/use-membership";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -173,6 +174,7 @@ const TIER_ICON = { plus: DiamondIcon, pro: Zap, elite: Crown } as const;
 
 function OverviewPage() {
   const { t: translate } = useI18n();
+  const queryClient = useQueryClient();
   const { tier, isResolved, isError } = useMembership();
 
   if (isError || !isResolved || !tier) {
@@ -185,6 +187,14 @@ function OverviewPage() {
           {translate("membership.statusUnavailable")}
         </h1>
         <p className="mt-2 text-sm text-mist">{translate("membership.statusBeforeOverview")}</p>
+        {/* The copy says "try again" — give the member the control that does it. */}
+        <button
+          type="button"
+          onClick={() => void queryClient.invalidateQueries({ queryKey: ["membership"] })}
+          className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-gold transition hover:bg-gold/20"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> {translate("common.tryAgain")}
+        </button>
       </main>
     );
   }
