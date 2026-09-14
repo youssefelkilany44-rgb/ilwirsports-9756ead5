@@ -25,8 +25,19 @@
     PDP error card renders friendly copy only, raw `error.message` gated behind
     `import.meta.env.DEV`.
   - Added QA probes: `scripts/qa/store-journey-preview.mjs` (behavioural journey),
-    `scripts/qa/verify-error-leaks.mjs` (leak regression); hardened `tap-target-audit.mjs`
-    (redirect-resilient, tap-44 aware); documented traps in `scripts/qa/README.md`.
+    `scripts/qa/verify-error-leaks.mjs` (leak regression),
+    `scripts/qa/authenticated-free-preview.mjs` (real-signup FREE persona); hardened
+    `tap-target-audit.mjs` (redirect-resilient, tap-44 aware); documented traps #6/#7 in
+    `scripts/qa/README.md` (wrangler preview recipe, rebuild-while-watching stall, quoted
+    .env + dead-proxy + signup-persona recipes).
+  - Authenticated FREE-persona QA with a REAL signup (no service key needed — signup
+    returns a session immediately; injected via localStorage): `/orders` renders the
+    truthful "You don't have any orders yet" empty state; `/cart` empty state with
+    207x44 "Browse the store"; `/membership` marks Free as current; `/membership/overview`
+    fails closed to "Membership status unavailable" (its status fn is service-key gated).
+  - Fixed dead retry copy: the overview unavailable state said "Try again" with no
+    control — added a real 142x44 retry button that invalidates the membership query
+    (verified in-browser on the final bundle).
 
 - EVIDENCE (all on the wrangler-served production build unless noted):
   - Tap-target compliance probe: 0 sub-44px non-exempt targets on `/store`, `/membership`,
@@ -53,9 +64,9 @@
     `git hash-object -w` on all staged files; commit then succeeded.
 
 - BLOCKED (owner-gated):
-  - Authenticated tier QA (free/plus/pro/elite personas, member discount in cart, host render
-    of D-04): `scripts/provision-store-personas.mjs` needs SUPABASE_SERVICE_ROLE_KEY — absent
-    from `.env` (publishable key only).
+  - Tier-assigned personas (plus/pro/elite), member-discount-in-cart proof, host render of
+    D-04: tier assignment + provisioning need SUPABASE_SERVICE_ROLE_KEY — absent from `.env`
+    (publishable key only). FREE persona was created via signup and QA'd (see DID).
   - PDP commerce section (price/variants/buy CTA): product server-fns require
     SUPABASE_SERVICE_ROLE_KEY; without it the PDP renders its truthful error card (proven).
   - Live walk of https://ilwirsports.app (anonymous purchase, member purchase, membership
@@ -63,7 +74,7 @@
 
 - NOT DONE:
   - Push to origin (env credentials).
-  - Persona-provisioned authenticated browser QA.
+  - Tier-assigned persona QA (plus/pro/elite/host/captain/admin) — FREE done.
   - Live first-sale UI verification on the production domain.
   - UNVERIFIED: `https://ilwirsports.app/store/ilwir-home-kit/home-kit-film.mp4` hot-linked
     media fails from this machine (no route to production); confirm the asset exists in prod.

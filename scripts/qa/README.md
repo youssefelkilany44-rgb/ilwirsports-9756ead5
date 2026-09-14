@@ -24,6 +24,9 @@ QA_BASE=http://127.0.0.1:5199 node scripts/qa/failed-request-audit.mjs
 | `mobile-rtl-matrix.mjs` | Does any route overflow horizontally at 320/375/430/768, LTR **and** RTL? Writes `qa-out-0914/report.json` plus screenshots. |
 | `tap-target-audit.mjs` | Which interactive controls are under 44px, **excluding** WCAG 2.5.8 inline-text-link exemptions? |
 | `failed-request-audit.mjs` | Which requests 4xx/fail on load, with full URLs? |
+| `store-journey-preview.mjs` | Behavioural anonymous journey on a BUILT preview: store grid, PDP, membership (dark/light/RTL), add-to-cart, 320px. |
+| `verify-error-leaks.mjs` | Do any money surfaces leak raw infra error text (env vars, PostgREST) into the DOM? Expect `leakCount: 0` everywhere. |
+| `authenticated-free-preview.mjs` | Signed-in FREE persona (real signup, injected session): membership overview truth, orders/cart empty states, retry controls. |
 
 ## Environment gotchas (each cost real time — do not re-derive)
 
@@ -50,6 +53,25 @@ QA_BASE=http://127.0.0.1:5199 node scripts/qa/failed-request-audit.mjs
    rows. Dev-server QA can only judge SSR content (tap targets, overflow, copy).
    For anything behavioural (PDP, cart math, checkout), build and run
    `vite preview`, or use the deployed origin.
+6. **`vite preview` is broken for this build; use wrangler.** The Lovable config
+   applies the Cloudflare plugin build-only, so `vite preview` looks for a
+   non-existent `dist/server/server.js` and every route 500s. The faithful local
+   origin is the built worker itself:
+   `node --max-old-space-size=8192 node_modules/vite/bin/vite.js build`, then
+   `wrangler dev --config .output/server/wrangler.json --port 5299 --ip 127.0.0.1`.
+   The worker needs runtime env: copy the public anon vars into `.dev.vars` in the
+   worktree root AND `.output/server/` (the build wipes `.output` — re-copy after
+   every build) or every SSR page 500s with "Public Store configuration is
+   unavailable". **Never rebuild while `wrangler dev` is watching `.output`** — on
+   Windows its file locks stall the build mid-write (observed 19-min hang after
+   `nitro.json`). Stop the preview first, rebuild, then restart it.
+7. **`.env` values are quoted** (`SUPABASE_URL="https://…"`) — strip quotes before
+   reusing in curl. The sandbox injects a dead HTTP proxy, so curl to Supabase
+   needs `--noproxy '*'` (Chromium and Node fetch directly and are unaffected).
+   A fresh QA user needs no service key: `POST {SUPABASE_URL}/auth/v1/signup`
+   with the publishable key returns a session immediately; inject it into
+   Playwright via `localStorage["sb-<project-ref>-auth-token"]`
+   (see `authenticated-free-preview.mjs`).
 
 ## Reading the results honestly
 
