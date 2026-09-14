@@ -4,8 +4,11 @@
 
 - `CANONICAL_MAIN_SHA`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640` (fetched and
   verified from `origin/main`; not yet changed by this run).
-- `FEATURE_TIP_SHA`: `7d031e87ed101cda4ca4e31db9af5521ac5076e1` in isolated
+- `FEATURE_TIP_SHA`: `532948a34c9ae369b4aa5e32742cdf3ad144fbd4` in isolated
   worktree `ilwir-final-0915`.
+- `SOURCE_CODE_CHECKPOINT_SHA`: `7d031e87ed101cda4ca4e31db9af5521ac5076e1`;
+  `532948a34` is the documentation-only checkpoint that records the final
+  local gates below.
 - `REMOTE_FEATURE_SHA`: `343b5884d71fd372e2e715354659bfdbc183c778`; it is a
   divergent documentation-heavy lineage and is not treated as the current
   candidate without an intent review.
@@ -13,9 +16,10 @@
   production SQL owner-gated.
 - `FOCUSED_EVIDENCE`: join/session notification/realtime packet 22/22; refund
   packet 36/36; rating-history transition packet 11/11; restock reconciliation
-  plus privilege packet 41/41; session join notification packet 31/31; direct
-  TypeScript and diff check passed. The earlier 8 GB production build passed
-  before this notification-only checkpoint.
+  plus privilege packet 41/41; session join notification packet 31/31; full
+  unit project 7,033 passed / 172 skipped across 788 passed / 19 skipped files;
+  direct TypeScript, 8 GB production build, and diff check passed after the
+  notification checkpoint.
 - `RATING_HISTORY`: source-fixed; full history is Pro/Elite-only after resolved
   membership, Free/visitor receives only a bounded public event count, and an
   unresolved authenticated tier is neither treated as Free nor given history.
@@ -29,7 +33,9 @@
 - `DB_MIGRATIONS_APPLIED`: none by this run. The join repair migration is
   authored and requires owner application plus live postchecks.
 - `HITPAY_LIVE_CUTOVER_READY`: `NO`; `FCM_DEVICE_PROOF`: `NOT_PROVEN`;
-  `LOVABLE_PUBLISHED`: `NO_BY_OWNER_REQUEST`.
+  `LOVABLE_PUBLISHED`: `NO_BY_OWNER_REQUEST`; `TESTSPRITE`: installed `0.6.0`
+  but auth preflight is blocked by credential-file `EPERM`, and no deployed
+  target was available.
 
 The older checkpoint sections below are retained for lineage only. They do not
 override this current source truth.

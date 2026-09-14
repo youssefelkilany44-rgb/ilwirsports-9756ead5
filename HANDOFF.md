@@ -2,7 +2,8 @@
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
 - BRANCH: `ilwir-final-0915`
-- CURRENT_CANDIDATE_SHA: `7d031e87ed101cda4ca4e31db9af5521ac5076e1`
+- CURRENT_CANDIDATE_SHA: `532948a34c9ae369b4aa5e32742cdf3ad144fbd4`
+- SOURCE_CODE_CHECKPOINT_SHA: `7d031e87ed101cda4ca4e31db9af5521ac5076e1`
 - ORIGIN_MAIN_AT_FETCH: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`
 - STATUS: SOURCE_INTEGRATED; NOT_DEPLOYED; OWNER_DATABASE_ACTION_REQUIRED
 - DID: repaired the canonical `public.join_session(uuid)` migration against the
@@ -31,6 +32,14 @@
   ladder with status-specific dedupe keys for joined and waitlisted outcomes;
   the join result remains authoritative when the notification RPC or FCM path
   fails.
+- FULL LOCAL GATE: unit project `788 passed / 19 skipped` files and
+  `7,033 passed / 172 skipped` tests; direct TypeScript compiler, production
+  Vite/Nitro build with an 8 GB Node heap, and `git diff --check` passed after
+  the notification checkpoint. The browser project is separately blocked by
+  host Chromium ICU startup (`Invalid file descriptor to ICU data received`).
+- TESTSPRITE: CLI `0.6.0` is installed; `testsprite auth status` failed with
+  credential-file `EPERM`, and no deployed target was available. No TestSprite
+  run is claimed for this source-only checkpoint.
 - DATABASE: `20260915100000_join_session_current_gender_and_kicked_guard.sql` is
   authored only. It has not been applied or verified against a live database.
   Owner must apply it through the approved Supabase/Lovable SQL path after
