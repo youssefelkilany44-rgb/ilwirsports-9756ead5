@@ -61,4 +61,4 @@ qa-out-0914/
 vitest.config.ts.timestamp-*.mjs
 .t208-fixture-*/
 specs/*/evidence-tmp-test.md
- .session4-personas.json
+.session4-personas.json

@@ -187,4 +187,3 @@ false gap — the real names are `club_chat_*`.
    the migration applied + a real match fixture. The mission's instruction —
    "verify the new participation migration is actually applied before claiming
    security closure" — is satisfied by *declining to claim closure*.
-
