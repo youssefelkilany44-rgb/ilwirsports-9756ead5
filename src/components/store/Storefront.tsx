@@ -26,6 +26,7 @@ import type { StorefrontProduct, StorefrontSource, StorefrontMode } from "./type
 import { pickImage } from "./types";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { BADGE_CLASS, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
+import { isVariantPurchasable } from "@/lib/store-availability";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { StoreTeaser } from "./StoreTeaser";
 import { PowerUpRail } from "./PowerUpRail";
@@ -136,7 +137,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
   const purchasableCount = useMemo(
     () =>
       physical.filter((p) =>
-        (p.product_variants ?? []).some((v) => p.preorder === true || (v.stock ?? 0) > 0),
+        (p.product_variants ?? []).some((v) => isVariantPurchasable(v, { preorder: p.preorder })),
       ).length,
     [physical],
   );
@@ -923,8 +924,11 @@ export function StorefrontProductCard({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const { addVariant, isPending } = useAddToCartFlow({ source, mode, user, navigate, qc });
   const variants = p.product_variants ?? [];
-  const purchasableVariants = variants.filter(
-    (variant) => p.preorder === true || (variant.stock ?? 0) > 0,
+  // SELLABLE units, not on-hand `stock`. `stock` counts units already reserved
+  // by other shoppers' pending orders, so filtering on it advertised a fully
+  // reserved variant as buyable and the reservation guard then refused the add.
+  const purchasableVariants = variants.filter((variant) =>
+    isVariantPurchasable(variant, { preorder: p.preorder }),
   );
   // Prefer honest server-computed badges; fall back to legacy "Limited"
   // metadata only when badges are absent (backwards compat). Filter by

@@ -109,6 +109,41 @@ privilege hygiene are re-derived ad hoc at each site.
 Corollary for review: **a client must never recompute a number the server already
 owns.** If it must, the server should expose the derived value.
 
+### Worked example — availability (fixed this session)
+
+The storefront decided "can a customer buy this?" with `(variant.stock ?? 0) > 0`
+in **six independent places**. `stock` is on-hand quantity; the sellable quantity
+is `stock - reserved`, because `reserved` is the hold another shopper's pending
+order already took. The database knew this — `reserve_order_stock` refuses with
+`where (stock - reserved) >= r.quantity` — so a fully-reserved variant advertised
+as buyable and was then refused at the add. The UI and the authority disagreed
+**by construction**, and no amount of testing either one alone would have found it.
+
+The fix was not "read `reserved` in the browser". The public variant view
+deliberately withholds `reserved` (operational column), and the storefront reads
+through the public client, so it genuinely cannot see it. Adding `reserved` back
+to a public contract to fix a display bug would have leaked inventory-operation
+detail.
+
+So: the server publishes the **derived** number (`available`), and every surface
+reads it through one module (`src/lib/store-availability.ts`). Six call sites
+became one owner.
+
+**The deploy-order trap, and how it was defused.** `available` only exists once
+the migration is applied — and PostgREST answers **400** for an unknown column on
+the variant read, which is the read the *entire storefront* depends on. Shipping
+the client half first would have been a total outage, not a missing number. So the
+reader attempts the full projection and **retries without `available`** on a
+missing-column error, falling back to `stock` — reproducing previous behaviour
+exactly. The app is therefore correct **before and after** the migration, in either
+deploy order, and the safety net is pinned by
+`src/test/store-availability-boundary.test.ts` (14 assertions) so a future edit
+cannot quietly remove it.
+
+That is the general lesson: **when a change spans a schema migration and the code
+that consumes it, make the code correct in both worlds rather than relying on
+everyone deploying in the right order.**
+
 ---
 
 ## 3. Enforceable controls (in priority order)

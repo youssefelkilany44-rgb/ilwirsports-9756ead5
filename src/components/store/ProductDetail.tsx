@@ -29,6 +29,7 @@ import { formatPriceCents } from "@/lib/store-pricing";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
 import type { StorefrontSource, StorefrontMode, StorefrontReview } from "./types";
 import { BADGE_CLASS, LOW_STOCK_THRESHOLD, badgeLabel, topBadge, type ProductBadge } from "@/lib/store-badges";
+import { availableUnits, isProductSoldOut, isVariantPurchasable } from "@/lib/store-availability";
 import { filterEnabledBadges, useBadgeDebug, useBadgeSettings } from "@/lib/store-badge-settings";
 import { cleanImportedProductTitle, parseProductCopy } from "@/lib/store-product-copy";
 import { useI18n } from "@/lib/i18n";
@@ -380,7 +381,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     const match = vs.find(
       (v) =>
         (v.size ?? "").toUpperCase() === size.toUpperCase() &&
-        (product?.preorder === true || (v.stock ?? 0) > 0),
+        isVariantPurchasable(v, { preorder: product?.preorder }),
     );
     if (match) {
       setVariantId(match.id);
@@ -589,8 +590,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
     ).values(),
   ).sort((a, b) => a.sort - b.sort);
   const isPreorder = product.preorder === true;
-  const isPurchasable = !!selected && (isPreorder || (selected.stock ?? 0) > 0);
-  const isFullyOutOfStock = !isPreorder && !variants.some((v) => (v.stock ?? 0) > 0);
+  // Availability reads SELLABLE units (`available` = stock - reserved), not
+  // on-hand `stock`. Reserved units belong to other shoppers' pending orders,
+  // so `stock > 0` advertised variants the reservation guard would refuse.
+  const isPurchasable = isVariantPurchasable(selected, { preorder: isPreorder });
+  const isFullyOutOfStock = isProductSoldOut(variants, { preorder: isPreorder });
   const price = selected?.price_cents ?? product.price_cents;
   const priceReady = Number.isFinite(price) && price > 0;
   // Server-resolved effective money for the selected variant × quantity.
@@ -1287,7 +1291,13 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               {!isPreorder &&
                 selected &&
                 (() => {
-                  const liveStock = typeof selected.stock === "number" ? selected.stock : undefined;
+                  // "Only N left" must be SELLABLE units. Showing on-hand
+                  // `stock` here would promise units already reserved by other
+                  // shoppers' pending orders. `undefined` still means "no
+                  // reading yet" so the skeleton logic below is unchanged.
+                  const hasReading =
+                    typeof selected.available === "number" || typeof selected.stock === "number";
+                  const liveStock = hasReading ? availableUnits(selected) : undefined;
                   if (liveStock !== undefined) {
                     lastKnownStockRef.current.set(selected.id, liveStock);
                   }
