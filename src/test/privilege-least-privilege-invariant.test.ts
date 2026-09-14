@@ -161,6 +161,35 @@ describe("least privilege — SECURITY DEFINER exposure to anon/authenticated", 
   });
 });
 
+describe("the two privilege controls stay linked", () => {
+  const SQL_CONTROL = "tests/security/security-definer-grants.sql";
+
+  it("the live-DB control names every function this suite revoked", () => {
+    // `tests/security/security-definer-grants.sql` runs has_function_privilege()
+    // against the real database — the strongest check available — but its
+    // service-role list is HAND-MAINTAINED, so it only protects functions
+    // somebody remembered to name. This assertion is the link: anything this
+    // suite's migrations revoke must also be listed there, or the live check
+    // silently stops covering it.
+    const sql = readFileSync(join(process.cwd(), SQL_CONTROL), "utf8");
+    for (const name of [
+      "restock_order_items",
+      "store_recent_aov_cents",
+      "store_suggested_gwp_threshold_cents",
+    ]) {
+      expect(sql, `${name} must be listed in ${SQL_CONTROL}`).toContain(`'${name}'`);
+    }
+  });
+
+  it("the live-DB control states its own limitation out loud", () => {
+    // A hand-maintained allow-list that does not admit it is hand-maintained is
+    // how a green run gets mistaken for "no over-granted function exists".
+    const sql = readFileSync(join(process.cwd(), SQL_CONTROL), "utf8");
+    expect(sql).toMatch(/KNOWN LIMITATION/i);
+    expect(sql).toMatch(/HAND-MAINTAINED/i);
+  });
+});
+
 describe("P1 regression — restock_order_items is not callable by authenticated", () => {
   const MIGRATION = "20260914040000_restock_rpc_least_privilege.sql";
 
