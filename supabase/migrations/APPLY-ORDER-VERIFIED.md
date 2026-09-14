@@ -135,6 +135,14 @@ starting the next.
 | 4 | `supabase/migrations/20260907040000_products_public_read_anon.sql` | **one row** — see below |
 | 5 | `supabase/migrations/20260907050000_public_read_sports_clubs_sponsors.sql` | **one row** — see below |
 | 6 | `supabase/migrations/20260906050000_retire_barakah_commercial_offer.sql` | **one row**, optional |
+| 7 | `supabase/migrations/20260912090000_admin_public_schema_metadata.sql` | `Success. No rows returned.` |
+| 8 | `supabase/migrations/20260912120000_orders_paid_at.sql` | `Success. No rows returned.` |
+| 9 | `supabase/migrations/20260914040000_restock_rpc_least_privilege.sql` | `Success. No rows returned.` |
+| 10 | `supabase/migrations/20260914050000_public_variant_available.sql` | `Success. No rows returned.` |
+
+**Steps 7–10 were added 2026-09-14.** They were missing from this runbook, which
+meant an operator following it exactly would never apply the security fix in
+step 9. See "Why steps 7–10 exist" below.
 
 **Step 4 must return exactly:**
 
@@ -152,6 +160,43 @@ starting the next.
 
 Any `false` where the table says `true`, or any `true` where it says `false`, means
 **stop and report** — do not continue to the next file.
+
+### Why steps 7–10 exist (added 2026-09-14)
+
+- **Step 7** creates `admin_list_public_schema_metadata(text[], boolean)`. It is
+  currently **absent** from production (probe → `404`), and
+  `src/lib/mcp/tools/admin-list-tables.ts:112` calls it. The MCP "admin list
+  tables" tool is therefore broken in production today. This is a functional
+  outage, not bookkeeping.
+- **Step 8** adds `orders.paid_at`, which is currently **missing**
+  (probe → `400 column does not exist`).
+- **Step 9 is a SECURITY FIX — do not skip it.** `public.restock_order_items(uuid)`
+  is `SECURITY DEFINER` (so it bypasses RLS), was granted `EXECUTE` to
+  `authenticated`, and its body has **no ownership check and no role check** —
+  only `ORDER_NOT_FOUND` and an idempotency latch. Any logged-in member can POST
+  `/rest/v1/rpc/restock_order_items` with an arbitrary order id and inflate
+  sellable stock for every non-preorder line on that order. The application never
+  needed the grant: both call sites (`src/lib/admin.functions.ts:2227` and
+  `:3041`) go through `supabaseAdmin`, i.e. the service role. This migration is a
+  `REVOKE` only — it touches no data and rolls back with a single re-grant.
+  Expected postcheck: the RPC must still return `401` to an anon probe (i.e. it
+  still exists), while `authenticated` can no longer execute it.
+- **Step 10** appends `available = greatest(stock - reserved, 0)` to the public
+  variant view. Until it runs, the storefront advertises units already reserved
+  by other shoppers' pending orders, and the reservation guard then refuses the
+  add. **This step is safe to apply in either order relative to the application
+  deploy:** `src/lib/store-public-catalogue.server.ts` requests the column and
+  falls back to `stock` if PostgREST rejects it with `42703`, so the app is
+  correct before and after. (Probe confirms `available` is currently absent, so
+  the fallback path is the one live right now.)
+- **Not in this list, on purpose:** `20260904030600_team_identity_and_registrations.sql`
+  — **DO NOT APPLY.** The tables it creates are absent from production and have no
+  application callers; it enables RLS while creating only `FOR SELECT` policies, so
+  it would add tables nothing could write to. `20260912100000_public_catalogue_boundary_reconcile.sql`
+  is **partially applied** (the four `store_public_*` views are live; the
+  `store_public_product_metadata` function is not). Do **not** simply replay it —
+  it begins with `drop view if exists`, which would drop the live views' grants
+  mid-flight. Reconcile it deliberately, function-only, and probe between steps.
 
 ### Why this order, and why nothing may be skipped
 

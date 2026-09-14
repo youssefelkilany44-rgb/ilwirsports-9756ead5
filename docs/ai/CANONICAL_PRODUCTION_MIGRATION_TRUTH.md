@@ -51,6 +51,52 @@ No migration was applied in this session (see Authorization below).
 
 ---
 
+## Addendum 2 — 2026-09-14 (third probe pass, with a negative control)
+
+**A probe-methodology correction worth keeping.** An earlier pass reported
+`restock_order_items` as `404` (absent). That was WRONG, and the cause matters:
+
+    POST /rest/v1/rpc/restock_order_items  body {}
+      -> 404   "function not found"
+
+    POST /rest/v1/rpc/restock_order_items  body {"_order_id":"0000..."}
+      -> 401   exists, grant refused
+
+PostgREST resolves an RPC by **name AND argument signature**. Calling with the
+wrong argument names produces the same `404` as a genuinely missing function.
+So `404` on an RPC is only an absence proof when the request carries the CORRECT
+argument names. A negative control (`definitely_not_a_function` -> 404) confirms
+the control behaves as expected.
+
+**Rule: before reporting an RPC as absent, call it with its real signature, and
+run a known-missing function as the control.** This is the "negative control
+before every reported absence" law, and it caught a real error here.
+
+### Verified state (correct-signature probes)
+
+| Object | Code | Meaning |
+|---|---|---|
+| `restock_order_items(uuid)` | 401 | **EXISTS**, anon-denied — P1 still live for `authenticated` |
+| `reserve_order_stock(uuid)` | 401 | exists, anon-denied |
+| `admin_list_public_schema_metadata(text[], bool)` | 404 | **MISSING** — MCP admin-list-tables outage |
+| `store_public_product_metadata(jsonb, text)` | 404 | **MISSING** — catalogue boundary only half applied |
+| `definitely_not_a_function` | 404 | control — validates 404 = absent |
+| `orders.paid_at` | 400 | column **MISSING** |
+| `store_public_product_variants.available` | 400 | column **MISSING** — 20260914050000 not applied |
+| `store_public_product_variants.reserved` | 400 | column **correctly absent** — public boundary intact |
+| `store_public_products` | 200 | view live |
+| `teams` | 404 | absent (DO-NOT-APPLY confirmed) |
+| `league_teams` | 401 | exists (Team League is live) |
+
+### Consequence for the availability fix
+
+`store_public_product_variants.available` is confirmed **absent in production**.
+That is precisely why `hydratePublicProductChildren` retries without the column:
+had the client half shipped against this database without the fallback, every
+storefront variant read would have returned 400 and the shop would have been
+dark. The fallback is not defensive padding — it is load-bearing for this
+release.
+
 ## Addendum — 2026-09-14 (second probe pass)
 
 ### 1. Public catalogue boundary is PARTIALLY applied (downgraded from UNKNOWN)

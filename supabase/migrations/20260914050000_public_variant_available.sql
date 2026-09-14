@@ -66,7 +66,31 @@ from public.product_variants v
 where exists (select 1 from public.store_public_products p where p.id = v.product_id);
 
 comment on view public.store_public_product_variants is
-  'Public variant contract. `stock` is on-hand quantity; `available` is sellable units (stock - reserved) and is what the UI must read. `reserved` is operational and stays excluded.';
+  'Public variant contract. `stock` is on-hand quantity; `available` is sellable units (stock - reserved) and is what the UI must read. `reserved` is not projected.';
+
+-- HONEST LIMIT OF THIS BOUNDARY — read before assuming `reserved` is secret.
+--
+-- The view publishes `stock` and now `available`, and available = stock -
+-- reserved. Therefore an observer can recover `reserved = stock - available`
+-- exactly. Adding `available` therefore does NOT keep `reserved` confidential
+-- in any cryptographic sense; it only stops the column being handed over
+-- directly.
+--
+-- That is a deliberate, accepted trade-off, not an oversight:
+--   * `available` is required for honest availability. Without it the
+--     storefront advertises units already promised to other shoppers and the
+--     reservation guard then refuses the add.
+--   * `stock` must stay for existing consumers (merchant feed diffing, admin
+--     previews); DROPPING a column from a public view is a breaking change that
+--     would 400 every reader, which is a far worse failure than this.
+--   * The residual signal — how many units are held by pending orders — is
+--     low-sensitivity inventory-in-flight. It reveals no PII, no price, no
+--     customer identity.
+--
+-- If that ever stops being acceptable, the fix is NOT to drop `available`; it
+-- is to publish a COARSE band (in_stock / low / out_of_stock) instead of exact
+-- integers, and to give up the "Only N left" counter. Recorded here so the next
+-- reader does not have to rediscover the arithmetic.
 
 -- Self-healing privileges: CREATE OR REPLACE preserves the existing grants, so
 -- these are normally no-ops. They matter only if the view was dropped first.

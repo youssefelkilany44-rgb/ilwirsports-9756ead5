@@ -178,7 +178,6 @@
     },
     "get_active_membership_tier": {
       "roles": [
-        "anon",
         "authenticated"
       ],
       "reviewed": false
@@ -506,20 +505,6 @@
     },
     "set_payout_bank_account": {
       "roles": [
-        "authenticated"
-      ],
-      "reviewed": false
-    },
-    "store_recent_aov_cents": {
-      "roles": [
-        "anon",
-        "authenticated"
-      ],
-      "reviewed": false
-    },
-    "store_suggested_gwp_threshold_cents": {
-      "roles": [
-        "anon",
         "authenticated"
       ],
       "reviewed": false

@@ -198,7 +198,14 @@ const TIER_STYLE: Record<string, TierStyle> = {
     base: "bg-gradient-to-b from-emerald-400/[0.06] to-transparent",
     activeRing: "border-emerald-400",
     activeGlow: "shadow-[0_14px_36px_-16px_rgba(16,185,129,.85)]",
-    tagKey: "store.pdp.tier.mostPicked",
+    // Was `store.pdp.tier.mostPicked` ("Most picked") — a popularity claim with
+    // NO data behind it: the tag is applied unconditionally by package code and
+    // nothing in the app reads orders/sales to support it. On a store with zero
+    // sales that is fabricated social proof, which this project forbids
+    // (AGENTS.md: never invent reviews, results or analytics). Removed rather
+    // than replaced, because inventing replacement marketing copy in seven
+    // languages is its own content risk. The tier keeps its own gradient/ring.
+    tagKey: null,
     tagCls: "border-emerald-400/40 bg-emerald-400/15 text-emerald-200",
     sheen: true,
   },
@@ -1250,7 +1257,11 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   )
                   .map((v) => {
                     const label = v.size || v.sku || t("store.pdp.oneSize");
-                    const out = !isPreorder && (v.stock ?? 0) <= 0;
+                    // Sellable units, not on-hand `stock` — a size fully held by
+                    // other shoppers' pending orders is not selectable, and the
+                    // CTA would otherwise silently disable with the label still
+                    // reading "Add to cart".
+                    const out = !isVariantPurchasable(v, { preorder: isPreorder });
                     // Only highlight a size the shopper has actually chosen — the
                     // CTA's `selected` falls back to variants[0], but showing that
                     // as "picked" made the buy button look ready while the size

@@ -61,6 +61,15 @@ describe("half 1 — the database publishes a derived, sellable number", () => {
     expect(sql).not.toMatch(/\b(insert|update|delete|truncate|alter\s+table)\b/i);
   });
 
+  it("documents that `reserved` is DERIVABLE, so nobody mistakes it for secret", () => {
+    // Publishing `stock` and `available` lets anyone compute
+    // reserved = stock - available. The migration must say so out loud;
+    // an unstated limit is how a boundary gets trusted past its real reach.
+    const sql = read(MIGRATION);
+    expect(sql).toMatch(/reserved\s*=\s*stock\s*-\s*available/i);
+    expect(sql).toMatch(/does NOT keep `reserved` confidential/i);
+  });
+
   it("keeps `reserved` out of the public contract", () => {
     // The whole point of publishing a DERIVED number is that the operational
     // column stays private. If `reserved` ever appears in the public view, this
@@ -117,14 +126,47 @@ describe("the availability decision has exactly one owner", () => {
   const CALL_SITES = [
     "src/components/store/Storefront.tsx",
     "src/components/store/ProductDetail.tsx",
+    "src/components/store/PowerUpRail.tsx",
+    "src/lib/store-bundles.functions.ts",
     "src/routes/_authenticated/wishlist.tsx",
   ];
 
   it("no surface decides availability from raw `stock` any more", () => {
     // The original defect: six independent `(variant.stock ?? 0) > 0` checks.
-    // Any reintroduction is a regression, so this asserts on the SOURCE.
-    const offenders = CALL_SITES.filter((file) => /stock\s*\?\?\s*0\)\s*>\s*0/.test(read(file)));
-    expect(offenders, `Raw stock comparisons reintroduced in: ${offenders.join(", ")}`).toEqual([]);
+    //
+    // The first version of this assertion only matched `> 0`, and that was a
+    // mistake worth remembering: it let `(v.stock ?? 0) <= 0` through in the
+    // PDP size picker (ProductDetail.tsx, the "is this size sold out?" check),
+    // which is the SAME defect written backwards. A one-directional pattern
+    // gives one-directional protection.
+    //
+    // So this matches `.stock` compared to 0 in EITHER direction, with or
+    // without the `?? 0` guard.
+    // `0` and `1` both, because `stock > 0`, `stock <= 0`, `stock >= 1` and
+    // `stock < 1` are the same decision written four ways. Verified against
+    // those forms plus controls that must NOT match (`stock - reserved`,
+    // `availableUnits(v)`, `stock: v.stock ?? 0`).
+    const RAW_STOCK_COMPARISON = /\.stock\b[^\n]{0,32}?[<>]=?\s*[01]\b/;
+    const offenders = CALL_SITES.filter((file) => RAW_STOCK_COMPARISON.test(read(file)));
+    expect(
+      offenders,
+      [
+        "Raw `stock` comparison reintroduced — availability must come from",
+        "availableUnits()/isVariantPurchasable() in src/lib/store-availability.ts,",
+        "because `stock` counts units already reserved by other shoppers.",
+        `Offenders: ${offenders.join(", ")}`,
+      ].join("\n"),
+    ).toEqual([]);
+  });
+
+  it("the mapper that feeds every client surface carries `available` through", () => {
+    // normalizeProduct in useStorefrontData.ts rebuilds each variant field by
+    // field, so a field it does not name is silently dropped. It already
+    // dropped `badges`/`total_stock` once, killing the badge system; shipping
+    // the availability fix without this line made the whole change inert on
+    // the grid and the PDP while the server halves still used sellable units.
+    const src = read("src/components/store/useStorefrontData.ts");
+    expect(src).toMatch(/available:\s*typeof\s+v\.available\s*===\s*"number"/);
   });
 
   it("every surface imports the shared availability module", () => {
