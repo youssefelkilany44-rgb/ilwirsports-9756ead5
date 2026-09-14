@@ -1,5 +1,30 @@
 # ILWIR SPORTS - FINAL MAIN CONVERGENCE POINTER
 
+## CURRENT SOURCE TRUTH - 2026-09-15
+
+- `CANONICAL_MAIN_SHA`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640` (fetched and
+  verified from `origin/main`; not yet changed by this run).
+- `FEATURE_TIP_SHA`: `9a73c8d177740ee18fcf8802434ca6128416cee6` in isolated
+  worktree `ilwir-final-0915`.
+- `REMOTE_FEATURE_SHA`: `343b5884d71fd372e2e715354659bfdbc183c778`; it is a
+  divergent documentation-heavy lineage and is not treated as the current
+  candidate without an intent review.
+- `STATUS`: source-integrated candidate; not deployed; not Lovable-published;
+  production SQL owner-gated.
+- `FOCUSED_EVIDENCE`: join/session notification/realtime packet 22/22; refund
+  packet 36/36; rating-history transition packet 11/11; direct TypeScript,
+  Prettier, diff check, and 8 GB production build passed.
+- `RATING_HISTORY`: source-fixed; full history is Pro/Elite-only after resolved
+  membership, Free/visitor receives only a bounded public event count, and an
+  unresolved authenticated tier is neither treated as Free nor given history.
+- `DB_MIGRATIONS_APPLIED`: none by this run. The join repair migration is
+  authored and requires owner application plus live postchecks.
+- `HITPAY_LIVE_CUTOVER_READY`: `NO`; `FCM_DEVICE_PROOF`: `NOT_PROVEN`;
+  `LOVABLE_PUBLISHED`: `NO_BY_OWNER_REQUEST`.
+
+The older checkpoint sections below are retained for lineage only. They do not
+override this current source truth.
+
 ## CURRENT OVERRIDE - 2026-09-13
 
 The current source baseline remains GitHub `main` at

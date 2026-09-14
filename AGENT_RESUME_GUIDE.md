@@ -1,5 +1,16 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
+## CURRENT POINTER - 2026-09-15
+
+Read `docs/ai/RELEASE_POINTER.md` first. The current isolated candidate is
+`9a73c8d177740ee18fcf8802434ca6128416cee6` on `ilwir-final-0915`, based on
+verified `origin/main` `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`. It includes
+the join-schema repair, session-capacity reconnect repair, best-effort session
+notifications, refund regression coverage, and the membership-aware Flex rating
+history fix. It is not deployed, published, or applied to production SQL.
+The checkpoint below is historical context and must not override the current
+pointer.
+
 ## CURRENT LOCAL CHECKPOINT - 2026-09-12
 
 Resume from feature branch `codex/wave0-convergence-0912` in the isolated
