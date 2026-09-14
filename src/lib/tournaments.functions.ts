@@ -173,7 +173,9 @@ export const withdrawTeam = createServerFn({ method: "POST" })
     // 2. Check if bracket matches exist
     const { data: matches, error: matchErr } = await supabase
       .from("tournament_matches")
-      .select("id, round, bracket_slot, home_team_id, away_team_id, home_club, away_club, completed_at, next_match_id")
+      .select(
+        "id, round, bracket_slot, home_team_id, away_team_id, home_club, away_club, completed_at, next_match_id",
+      )
       .eq("tournament_id", team.tournament_id);
     if (matchErr) throw new Error(matchErr.message);
 
@@ -208,8 +210,7 @@ export const withdrawTeam = createServerFn({ method: "POST" })
     // Advance opponent by bye for all uncompleted matches involving this team
     const pendingMatches = (matches ?? []).filter(
       (m) =>
-        !m.completed_at &&
-        (m.home_team_id === data.team_id || m.away_team_id === data.team_id),
+        !m.completed_at && (m.home_team_id === data.team_id || m.away_team_id === data.team_id),
     );
 
     for (const m of pendingMatches) {
@@ -255,7 +256,9 @@ export const withdrawTeam = createServerFn({ method: "POST" })
               .select("id");
             if (nextUpErr) throw new Error(nextUpErr.message);
             if (!upNext || upNext.length === 0) {
-              throw new Error("Failed to advance opponent to next match: unauthorized or match not found");
+              throw new Error(
+                "Failed to advance opponent to next match: unauthorized or match not found",
+              );
             }
           } else if (!nextMatch.away_team_id && nextMatch.home_team_id !== opponentTeamId) {
             const { data: upNext, error: nextUpErr } = await supabase
@@ -268,7 +271,9 @@ export const withdrawTeam = createServerFn({ method: "POST" })
               .select("id");
             if (nextUpErr) throw new Error(nextUpErr.message);
             if (!upNext || upNext.length === 0) {
-              throw new Error("Failed to advance opponent to next match: unauthorized or match not found");
+              throw new Error(
+                "Failed to advance opponent to next match: unauthorized or match not found",
+              );
             }
           }
         }
@@ -276,7 +281,6 @@ export const withdrawTeam = createServerFn({ method: "POST" })
     }
 
     return { ok: true, withdrawn: true, deleted: false };
-
   });
 
 function nextPow2(n: number) {
@@ -339,25 +343,43 @@ async function advanceKnockoutWinner(
   if (match.next_match_id) {
     const { data: nextMatch, error: nextErr } = await supabase
       .from("tournament_matches")
-      .select("id")
+      .select("id, home_team_id, away_team_id")
       .eq("id", match.next_match_id)
       .maybeSingle();
     if (nextErr || !nextMatch) {
-      throw new Error(
-        `next_match_not_found: Target match ${match.next_match_id} does not exist`,
-      );
+      throw new Error(`next_match_not_found: Target match ${match.next_match_id} does not exist`);
     }
 
-    const nextPatch =
-      (match.bracket_slot ?? 0) % 2 === 0
-        ? { home_team_id: winnerTeamId, home_club: winnerClub }
-        : { away_team_id: winnerTeamId, away_club: winnerClub };
+    // ONE writer for the next slot.
+    //
+    // The trigger `tournament_match_advance_winner` (20260823151000:41-56) has
+    // ALREADY placed the winner by the time this runs — it fires on the match
+    // UPDATE above and claims the HOME slot if free (and the winner is not
+    // already the away side), otherwise the AWAY slot. This app write places by
+    // SLOT PARITY instead. The two disagree: when the odd-slot feeder finishes
+    // first the trigger puts the winner in `home`, and parity then also writes
+    // it to `away` — the same team occupying BOTH slots of the next match.
+    //
+    // The trigger is the DB-level authority and cannot be bypassed from here, so
+    // this write only proceeds when the winner is not already placed. That keeps
+    // progression working in an environment where the trigger is absent, without
+    // double-filling where it is present.
+    const alreadyPlaced =
+      (nextMatch as any).home_team_id === winnerTeamId ||
+      (nextMatch as any).away_team_id === winnerTeamId;
 
-    const { error: progErr } = await supabase
-      .from("tournament_matches")
-      .update(nextPatch)
-      .eq("id", match.next_match_id);
-    if (progErr) throw new Error(`progression_failed: ${progErr.message}`);
+    if (!alreadyPlaced) {
+      const nextPatch =
+        (match.bracket_slot ?? 0) % 2 === 0
+          ? { home_team_id: winnerTeamId, home_club: winnerClub }
+          : { away_team_id: winnerTeamId, away_club: winnerClub };
+
+      const { error: progErr } = await supabase
+        .from("tournament_matches")
+        .update(nextPatch)
+        .eq("id", match.next_match_id);
+      if (progErr) throw new Error(`progression_failed: ${progErr.message}`);
+    }
   }
   return winnerTeamId;
 }
@@ -718,6 +740,36 @@ export const submitTournamentMatchDispute = createServerFn({ method: "POST" })
       .maybeSingle();
     if (mErr || !match) throw new Error("Match not found");
 
+    // Only a participant in THIS match (or staff) may open a dispute.
+    //
+    // The RLS policy on tournament_matches ("matches admin manage") does not
+    // cover a non-manager, and this handler had no check of its own — so any
+    // authenticated user could open a dispute on any match. That became
+    // consequential once a resolved dispute started advancing the bracket:
+    // an outsider could freeze a match, or bait staff into a ruling.
+    const { data: isAdmin } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
+
+    let authorized = !!isAdmin;
+    if (!authorized) {
+      const teamIds = [(match as any).home_team_id, (match as any).away_team_id].filter(
+        (id: unknown): id is string => typeof id === "string" && id.length > 0,
+      );
+      if (teamIds.length > 0) {
+        const { data: captainRows } = await supabase
+          .from("tournament_teams")
+          .select("id")
+          .in("id", teamIds)
+          .eq("captain_id", userId);
+        authorized = ((captainRows as unknown[] | null) ?? []).length > 0;
+      }
+    }
+    if (!authorized) {
+      throw new Error("Forbidden: only a participant in this match may open a dispute");
+    }
+
     if ((match as any).dispute_status === "open") {
       throw new Error("A dispute is already open for this match");
     }
@@ -757,9 +809,7 @@ export const resolveTournamentMatchDispute = createServerFn({ method: "POST" })
     });
     if (rErr || !isAdmin) throw new Error("Forbidden: admin role required");
 
-    const { data: currentMatch, error: mErr } = await (
-      supabase.from("tournament_matches") as any
-    )
+    const { data: currentMatch, error: mErr } = await (supabase.from("tournament_matches") as any)
       .select(
         "id, tournament_id, round, bracket_slot, home_team_id, away_team_id, home_club, away_club, next_match_id, home_score, away_score, dispute_status, tournaments!inner(format)",
       )
@@ -772,10 +822,7 @@ export const resolveTournamentMatchDispute = createServerFn({ method: "POST" })
     // a dispute 2-2 on a single_elim match writes a draw the bracket cannot
     // advance (knockoutWinner returns null) while stamping completed_at.
     const disputeFormat = (currentMatch as any).tournaments?.format;
-    if (
-      disputeFormat === "single_elim" &&
-      data.home_score === data.away_score
-    ) {
+    if (disputeFormat === "single_elim" && data.home_score === data.away_score) {
       throw new Error("Knockout matches cannot end in a tie");
     }
 
