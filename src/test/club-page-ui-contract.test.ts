@@ -20,6 +20,15 @@ describe("club page UI contract", () => {
     expect(header).toContain('className="flex shrink-0 justify-end sm:pb-1"');
   });
 
+  it("keeps the hero back control safe, visible, and out of the artwork collision zone", () => {
+    const header = src("components/clubs/detail/ClubHeader.tsx");
+    expect(header).toContain("absolute start-4 top-[max(env(safe-area-inset-top),1rem)]");
+    expect(header).toContain("bg-black/45 text-pearl ring-1 ring-white/15");
+    // The shared BackButton remains a 44px control; this contract only owns
+    // placement/contrast for the banner context.
+    expect(header).toContain('className={bannerBackClass}');
+  });
+
   it("handles a missing club record before reading club metadata", () => {
     const route = src("routes/clubs.$clubId.tsx");
     // Server responses can contain a truthy envelope without a club row (for

@@ -74,6 +74,10 @@ export function ClubHeader({
   const joinPolicy = (club.join_policy ?? "open") as "open" | "request" | "closed";
   const isClosed = joinPolicy === "closed" || club.is_recruiting === false;
   const needsRequest = !isClosed && joinPolicy === "request";
+  const bannerBackClass =
+    "absolute start-4 top-[max(env(safe-area-inset-top),1rem)] ml-0 bg-black/45 text-pearl ring-1 ring-white/15 backdrop-blur-md hover:bg-black/65 hover:ring-gold/40";
+  const compactBackClass =
+    "bg-card/80 text-pearl ring-1 ring-border/70 backdrop-blur-md hover:bg-card";
 
   return (
     <div>
@@ -84,7 +88,7 @@ export function ClubHeader({
           style={{ backgroundImage: `url(${club.banner_url})` }}
         >
           <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background/80" />
-          <BackButton fallbackTo="/clubs" />
+          <BackButton fallbackTo="/clubs" className={bannerBackClass} />
           {canManage && (
             <button
               type="button"
@@ -101,7 +105,7 @@ export function ClubHeader({
         </div>
       ) : (
         <div className="relative pt-4 px-5 flex items-center justify-between">
-          <BackButton fallbackTo="/clubs" />
+          <BackButton fallbackTo="/clubs" className={compactBackClass} />
           {canManage && (
             <button
               type="button"
