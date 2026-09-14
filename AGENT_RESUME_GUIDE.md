@@ -3,7 +3,7 @@
 ## CURRENT POINTER - 2026-09-15
 
 Read `docs/ai/RELEASE_POINTER.md` first. The current isolated candidate is
-`532948a34c9ae369b4aa5e32742cdf3ad144fbd4` on `ilwir-final-0915`, based on
+`49d931edd17e72d0ae3b50f8bf1868af9fd77711` on `ilwir-final-0915`, based on
 verified `origin/main` `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`. It includes
 the join-schema repair, session-capacity reconnect repair, best-effort session
 notifications, refund regression coverage, and the membership-aware Flex rating
@@ -23,6 +23,9 @@ project remains blocked by the host Chromium ICU startup error
 TestSprite CLI `0.6.0` is installed, but `testsprite auth status` is blocked by
 `EPERM` reading `C:\Users\joo\.testsprite\credentials`; no deployed target was
 available, so no TestSprite run is claimed.
+The project delegation fleet at `.delegate/config.json` is validated and
+trusted: `plan` uses Codex Astra, `advisor` uses OpenCode Muse, `feature` uses
+Codex Luna, and `worker` uses AGY Gemini. Setup does not dispatch workers.
 The checkpoint below is historical context and must not override the current
 pointer.
 

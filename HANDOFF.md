@@ -2,7 +2,7 @@
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
 - BRANCH: `ilwir-final-0915`
-- CURRENT_CANDIDATE_SHA: `532948a34c9ae369b4aa5e32742cdf3ad144fbd4`
+- CURRENT_CANDIDATE_SHA: `49d931edd17e72d0ae3b50f8bf1868af9fd77711`
 - SOURCE_CODE_CHECKPOINT_SHA: `7d031e87ed101cda4ca4e31db9af5521ac5076e1`
 - ORIGIN_MAIN_AT_FETCH: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`
 - STATUS: SOURCE_INTEGRATED; NOT_DEPLOYED; OWNER_DATABASE_ACTION_REQUIRED
@@ -40,6 +40,9 @@
 - TESTSPRITE: CLI `0.6.0` is installed; `testsprite auth status` failed with
   credential-file `EPERM`, and no deployed target was available. No TestSprite
   run is claimed for this source-only checkpoint.
+- DELEGATION: project `.delegate/config.json` validates as trusted with the
+  approved plan/advisor/feature/worker lanes; this setup did not dispatch any
+  worker.
 - DATABASE: `20260915100000_join_session_current_gender_and_kicked_guard.sql` is
   authored only. It has not been applied or verified against a live database.
   Owner must apply it through the approved Supabase/Lovable SQL path after

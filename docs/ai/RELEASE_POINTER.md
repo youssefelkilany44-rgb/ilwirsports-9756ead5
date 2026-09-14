@@ -4,14 +4,12 @@
 
 - `CANONICAL_MAIN_SHA`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640` (fetched and
   verified from `origin/main`; not yet changed by this run).
-- `FEATURE_TIP_SHA`: `532948a34c9ae369b4aa5e32742cdf3ad144fbd4` in isolated
+- `FEATURE_TIP_SHA`: `49d931edd17e72d0ae3b50f8bf1868af9fd77711` in isolated
   worktree `ilwir-final-0915`.
 - `SOURCE_CODE_CHECKPOINT_SHA`: `7d031e87ed101cda4ca4e31db9af5521ac5076e1`;
-  `532948a34` is the documentation-only checkpoint that records the final
-  local gates below.
-- `REMOTE_FEATURE_SHA`: `343b5884d71fd372e2e715354659bfdbc183c778`; it is a
-  divergent documentation-heavy lineage and is not treated as the current
-  candidate without an intent review.
+  later commits are release-documentation and project-delegation checkpoints.
+- `REMOTE_FEATURE_SHA`: `49d931edd17e72d0ae3b50f8bf1868af9fd77711` (verified
+  with `git ls-remote` after the approved fast-forward push).
 - `STATUS`: source-integrated candidate; not deployed; not Lovable-published;
   production SQL owner-gated.
 - `FOCUSED_EVIDENCE`: join/session notification/realtime packet 22/22; refund
@@ -36,6 +34,8 @@
   `LOVABLE_PUBLISHED`: `NO_BY_OWNER_REQUEST`; `TESTSPRITE`: installed `0.6.0`
   but auth preflight is blocked by credential-file `EPERM`, and no deployed
   target was available.
+- `DELEGATION_FLEET`: project `.delegate/config.json`, validated with
+  `projectTrusted: true`; no delegation worker was dispatched by this setup.
 
 The older checkpoint sections below are retained for lineage only. They do not
 override this current source truth.
