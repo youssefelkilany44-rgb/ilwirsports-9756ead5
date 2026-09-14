@@ -1,3 +1,25 @@
+## 2026-09-15 — Overnight convergence checkpoint (current source truth)
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
+- BRANCH: `ilwir-final-0915`
+- CURRENT_CANDIDATE_SHA: `a230130cc356fecd7a9224dbfe60c8844189c19a`
+- ORIGIN_MAIN_AT_FETCH: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`
+- STATUS: SOURCE_INTEGRATED; NOT_DEPLOYED; OWNER_DATABASE_ACTION_REQUIRED
+- DID: repaired the canonical `public.join_session(uuid)` migration against the
+  current `public.sessions.gender` schema, retaining the kicked-row, idempotent
+  active-status, join-lock, visibility/invite, private-approval, phone/category,
+  row-lock/capacity, and authenticated-only execution gates.
+- EVIDENCE: static contract assertion PASS; `git diff --check` PASS; migration
+  executable SQL contains no retired `gender_restriction` reference. The
+  focused Vitest file is present but cannot start in this worktree because the
+  available dependency tree lacks `@storybook/addon-vitest/vitest-plugin`.
+- DATABASE: `20260915100000_join_session_current_gender_and_kicked_guard.sql` is
+  authored only. It has not been applied or verified against a live database.
+  Owner must apply it through the approved Supabase/Lovable SQL path after
+  reviewing the ordered migration history.
+- NOT PROVEN: live RPC join, notification side effects, capacity concurrency,
+  production deployment, HitPay, or any owner-gated SQL action.
+
 ## 2026-09-14 — FINAL INTEGRATION PASS (Candidate: b2d195fb3) — NOT DEPLOYED
 
 - STATUS: SOURCE_INTEGRATED_AND_GATED_AWAITING_OWNER_PAYMENT_AND_PUBLISH
