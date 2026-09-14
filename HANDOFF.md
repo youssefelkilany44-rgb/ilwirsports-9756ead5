@@ -1,3 +1,100 @@
+## 2026-09-15 — SESSION 2 FINAL PRODUCT/JUDGE PASS: STORE + MEMBERSHIP (Tip: 5f5035b06)
+
+- STATUS: SESSION2_COMPLETE_ENV_GATED_HANDOFF
+- BRANCH: `wbfrontend0914ds41` @ `5f5035b068afe83357625bd15a448e9332e7e4bb`
+- LINEAGE: baseline `66d8fbcb` preserved; Session 1 FINAL INTEGRATION candidate `f4f6c4f8`
+  merged as `7258d612`; judge-pass fix delta on top. NO merge to main performed (Session 1 owns).
+- FETCH (push blocked by missing GitHub credentials on this machine):
+  `git fetch "D:/app/ilwirsports2/_workbuddy/frontend-live-0914" wbfrontend0914ds41`
+
+- DID:
+  - Synced Session 1's newest FINAL INTEGRATION candidate `f4f6c4f8` from the release-commerce
+    worktree and merged into `wbfrontend0914ds41` (merge `7258d612`; 31 files, +2790/-37).
+  - Built production bundles (Cloudflare worker) twice and QA'd in a REAL browser against
+    `wrangler dev` serving the build — `vite dev` does not hydrate here (trap #5) and
+    `vite preview` is build-only-Cloudflare incompatible, so wrangler is the only faithful
+    local origin. Env for the worker restored via gitignored `.dev.vars` (public anon key only).
+  - Fixed 24 sub-44px tap targets on money surfaces (store header icons, search pill, category
+    chips, "Shop the Drop" CTA, product-card wishlist + quick-add, cart empty-state link,
+    membership tier CTAs, billing toggle, success-page actions, global back button, home chips).
+  - Fixed PAYMENT/PERK TRUTH on `/membership/overview`: unbuilt perks were listed under
+    "Everything you unlocked" with working "Open" links. Now they carry a "Coming soon" chip
+    and the dead links are suppressed (`isPerkUnbuilt` gate).
+  - Fixed raw-error leakage: global query-error toast no longer renders infra text
+    (env var names / PostgREST detail) — `userMessage` now blocklists technical patterns;
+    PDP error card renders friendly copy only, raw `error.message` gated behind
+    `import.meta.env.DEV`.
+  - Added QA probes: `scripts/qa/store-journey-preview.mjs` (behavioural journey),
+    `scripts/qa/verify-error-leaks.mjs` (leak regression); hardened `tap-target-audit.mjs`
+    (redirect-resilient, tap-44 aware); documented traps in `scripts/qa/README.md`.
+
+- EVIDENCE (all on the wrangler-served production build unless noted):
+  - Tap-target compliance probe: 0 sub-44px non-exempt targets on `/store`, `/membership`,
+    `/cart`, `/product/ilwir-obsidian-energy` @375px dark AND light re-measure.
+  - Horizontal overflow: 0px at 320/375/430/768, LTR and RTL; store cart icon 44x44 @320.
+  - Store grid renders real catalog truth: featured Obsidian Energy (MYR 79), Popular rail,
+    Power-Up rail (Ascend 2x/7d MYR 29 SOLD OUT; Relentless 3x/30d MYR 79 with Sign-in/Boost
+    quick-add — cards are quick-add by design, not PDP links).
+  - Membership page renders 3 tiers, prices, yearly toggle ("2 MONTHS FREE"), tier CTAs, and
+    8 "Coming soon" chips on unbuilt perks (DOM-verified; chips hydrate client-side).
+  - Error-leak verifier: leakCount=0 on /store, PDP, /membership; PDP shows friendly
+    "This piece hit a snag" card with Try again / Browse the store (no raw text).
+  - `tsc --noEmit` 0 errors; focused vitest 141/141 (10 suites incl. D-04 host-override 25/25,
+    membership-tier-owner-guard 12/12, store availability 19/19, wishlist guest journey 3/3).
+  - D-04 truthful host-override UX intact (reason-gated, toast.info, provenance chips).
+  - qa-out-0914/: preview-journey.json + screenshots (preview-store-375, preview-pdp-375,
+    preview-membership-375, full-store, full-membership).
+
+- FAILED:
+  - `git push origin wbfrontend0914ds41` — "could not read Username for 'https://github.com':
+    terminal prompts disabled"; no gh CLI on this machine. Branch is committed locally; Session 1
+    can fetch from the worktree path above. NOT a code problem.
+  - First commit attempt hit missing git blobs (object store prune race); restored via
+    `git hash-object -w` on all staged files; commit then succeeded.
+
+- BLOCKED (owner-gated):
+  - Authenticated tier QA (free/plus/pro/elite personas, member discount in cart, host render
+    of D-04): `scripts/provision-store-personas.mjs` needs SUPABASE_SERVICE_ROLE_KEY — absent
+    from `.env` (publishable key only).
+  - PDP commerce section (price/variants/buy CTA): product server-fns require
+    SUPABASE_SERVICE_ROLE_KEY; without it the PDP renders its truthful error card (proven).
+  - Live walk of https://ilwirsports.app (anonymous purchase, member purchase, membership
+    purchase): requires Session 1 deploy first.
+
+- NOT DONE:
+  - Push to origin (env credentials).
+  - Persona-provisioned authenticated browser QA.
+  - Live first-sale UI verification on the production domain.
+  - UNVERIFIED: `https://ilwirsports.app/store/ilwir-home-kit/home-kit-film.mp4` hot-linked
+    media fails from this machine (no route to production); confirm the asset exists in prod.
+  - UNVERIFIED: product `momentum-2x-xp-24h` is in `store_public_products` but does not render
+    in the store grid (power-up rail shows Ascend + Relentless only) — confirm its
+    status/availability metadata is intended, not a mapper gap.
+  - Home (`/`) redirects to the production origin (`?source=native`), so home-page sub-44px
+    targets measured on THIS branch are approximated by production measurements; region/
+    location cluster (31-40px) is a known production backlog item, out of money-surface scope.
+
+- NEXT:
+  - Session 1: fetch branch (command above), integrate as release owner, deploy.
+  - Owner: supply SUPABASE_SERVICE_ROLE_KEY (personas + full PDP), then rerun
+    `scripts/provision-store-personas.mjs` + authenticated QA matrix.
+  - After deploy: Session 2 live walks (anonymous purchase, member purchase, membership
+    purchase; price consistency, pending->paid transition, reload persistence, receipt,
+    member discount, mobile presentation).
+
+- SKILLS TABLE:
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| playwright-cli | Loaded via Skill tool at session start | Chromium launch recipe (explicit executablePath) used by all probes |
+| browser-automation | Attempted; hook reported unsupported on Windows | Swapped to playwright-cli / direct Playwright probes |
+| tencent-docs-routing | Not needed (no office docs) | — |
+| find-skills | Not needed (no capability gap beyond env) | — |
+
+- self-score: 8/10 (env-gated items honestly blocked, not claimed)
+
+---
+
 ## 2026-09-13 — ORCHESTRATION PASS: DELEGATION + BE-01 + SHA TRUTH (Candidate: 6aa0a3890)
 
 - STATUS: SOURCE_COMPLETE_AWAITING_OWNER_RELEASE
