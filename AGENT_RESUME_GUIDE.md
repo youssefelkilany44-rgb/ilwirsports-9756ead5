@@ -3,8 +3,8 @@
 ## CURRENT POINTER - 2026-09-15
 
 Read `docs/ai/RELEASE_POINTER.md` first. The current isolated candidate is
-`5ac23deaa31d7eafbcff6fae89ca9b63fb808f1e` on `ilwir-final-0915`; the latest
-source-code checkpoint is `9340f8925a459b9160b6aab299748b9a4eb3aa34`, based on
+`110befaa1` on `ilwir-final-0915`; the latest source-code checkpoint is
+`7734d676400260ab405782fec86e2c3fbb157b43`, based on
 verified `origin/main` `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`. It includes
 the join-schema repair, session-capacity reconnect repair, best-effort session
 notifications, refund regression coverage, and the membership-aware Flex rating
@@ -17,10 +17,9 @@ The host side of `joinSession` now also uses the central quiet-hours,
 preference, dedupe, in-app, and FCM enqueue ladder for joined/waitlisted
 outcomes; real device delivery remains unproven.
 The full unit project completed with 788 files passed, 19 skipped, 7,036 tests
-passed, and 172 skipped. Direct `tsc --noEmit` and the 8 GB direct Vite/Nitro
-production build also passed after the notification checkpoint; the
-`npm.cmd run build` wrapper remains blocked by unavailable Windows
-`bash`/`true` in its prebuild. The browser
+passed, and 172 skipped. Direct `tsc --noEmit`, the repository `npm.cmd run
+build` wrapper, and the 8 GB Vite/Nitro production build all passed after the
+Node-native prebuild fix. The browser
 project remains blocked by the host Chromium ICU startup error
 (`Invalid file descriptor to ICU data received`), not a collected unit failure.
 TestSprite CLI `0.6.0` is installed, but `testsprite auth status` is blocked by
