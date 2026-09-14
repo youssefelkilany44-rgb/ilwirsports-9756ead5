@@ -1000,8 +1000,13 @@ export const checkInWithQr = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
 
     // PART 5A: attendance flip + audit row happen atomically in a single
-    // SECURITY DEFINER RPC. See migration 20260703-153851. If the audit
-    // insert fails the attendance update rolls back with it.
+    // SECURITY DEFINER RPC.
+    //
+    // TRUST BOUNDARY (migration 20260914210000): `attended_at` is the canonical
+    // QR-verified stamp. It is now writable only by the authorized, token-checked
+    // stamper — a raw participant PATCH is rejected by
+    // guard_session_participant_update(). `checkin_with_qr_self` writes the same
+    // shape and is retained as the atomic flip+audit path.
     const { data: rpcResult, error: rpcErr } = await supabase.rpc("checkin_with_qr_self", {
       _session_id: data.id,
       _token: data.token,

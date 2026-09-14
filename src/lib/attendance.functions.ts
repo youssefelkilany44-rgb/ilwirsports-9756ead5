@@ -222,7 +222,7 @@ async function runScan(
 
   const sess = await readSessionForAuthz(
     sessionId,
-    "id, host_id, title, start_at, end_at, status",
+    "id, host_id, title, start_at, end_at, status, qr_token",
   );
 
   if (!sess || !(await isAuthorizedScanner(sess, userId, supabase))) {
@@ -292,11 +292,27 @@ async function runScan(
     };
   }
 
-  const { error } = await supabase
-    .from("session_participants")
-    .update({ status: "attended", attended_at: new Date().toISOString() })
-    .eq("id", participantId);
+  // TRUST BOUNDARY (migration 20260914210000): `attended_at` is the canonical
+  // QR-verified stamp and is no longer writable by a raw PATCH — not even by
+  // the host. The stamp must come from the authorized, token-checked
+  // SECURITY DEFINER operation. We pass the session's qr_token as the
+  // possession proof; the RPC re-verifies host authority itself.
+  const { error } = await supabase.rpc("stamp_verified_attendance_by_host", {
+    _session_id: sessionId,
+    _participant_id: participantId,
+    _token: sess.qr_token,
+  });
   if (error) {
+    // idempotent race: someone else already stamped this row
+    if (/already|changed.*false/i.test(error.message)) {
+      return {
+        ok: true,
+        already: true,
+        reason: "already",
+        participant: part,
+        participant_id: participantId,
+      };
+    }
     return {
       ok: false,
       reason: "unknown",

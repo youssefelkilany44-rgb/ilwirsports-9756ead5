@@ -185,6 +185,11 @@ function stubCaller(opts: { cohostRow?: any; sessionStatus?: string }) {
     },
     rpc: (name: string) => {
       if (name === "is_session_unlocked") return Promise.resolve({ data: true });
+      // Session 4 trust boundary: the scan path stamps attendance through the
+      // authorized RPC (token-checked, SECURITY DEFINER) instead of a direct
+      // table UPDATE. See reports/session4/LIVE_FINDINGS.md (F-02).
+      if (name === "stamp_verified_attendance_by_host")
+        return Promise.resolve({ data: { ok: true, changed: true }, error: null });
       throw new Error(`unexpected rpc: ${name}`);
     },
   };

@@ -72,13 +72,22 @@ describe("ATT-1 · attendanceProvenance is the single source of truth", () => {
 });
 
 describe("ATT-2 · QR-backed writers stamp the canonical evidence", () => {
-  it("camera-scan runScan sets attended_at alongside the status flip", () => {
+  it("camera-scan runScan stamps via the authorized RPC, not a raw table UPDATE", () => {
     const src = read(ATTENDANCE_FNS);
     const body = fnBody(src, "scanAttendance");
-    // runScan is the shared engine; assert on the module's scan write.
     const scanWrite = src.slice(src.indexOf("async function runScan"));
-    expect(scanWrite).toContain('status: "attended"');
-    expect(scanWrite).toContain("attended_at: new Date().toISOString()");
+
+    // Session 4 boundary: attended_at is no longer writable by a direct
+    // PostgREST UPDATE — not even by the host. The scan path must go through
+    // stamp_verified_attendance_by_host, which re-checks host authority AND
+    // QR-token possession inside a SECURITY DEFINER body.
+    expect(scanWrite).toContain("stamp_verified_attendance_by_host");
+    expect(scanWrite).not.toContain("attended_at: new Date().toISOString()");
+    expect(
+      /from\("session_participants"\)[\s\S]{0,200}?\.update\(\{[^}]*attended_at/s.test(scanWrite),
+      "runScan still sets attended_at through a direct table update",
+    ).toBe(false);
+
     // sanity: the public endpoint still routes through the engine
     expect(body).toContain("runScan(");
   });
