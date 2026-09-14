@@ -60,3 +60,5 @@ qa-out-0914/
 # Left behind when the sandbox bulk-delete guard blocks the test's own cleanup.
 .bumpver-*/
 vitest.config.ts.timestamp-*.mjs
+.t208-fixture-*/
+specs/*/evidence-tmp-test.md
