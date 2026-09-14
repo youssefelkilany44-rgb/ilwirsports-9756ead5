@@ -1,4 +1,27 @@
-## 2026-09-14 — FINAL INTEGRATION PASS (Candidate: ec41b8164) — NOT DEPLOYED
+## 2026-09-14 — FINAL INTEGRATION PASS (Candidate: b2d195fb3) — NOT DEPLOYED
+
+- STATUS: SOURCE_INTEGRATED_AND_GATED_AWAITING_OWNER_PAYMENT_AND_PUBLISH
+- CANDIDATE_SHA: `b2d195fb345e605c244366b951a52db62b20c4e7`
+- Prior candidate in this pass: `7efb6f455` (evidence), code fix `ec41b8164`.
+- NEW P1 FIX (this pass): `/membership/overview` was advertising `host.featured`,
+  `host.spotlight7d`, `host.proTools`, `host.topOfSessions`, `host.topOfHome` and
+  `vip` as WORKING benefits with an "Open" link. All of those are in
+  `UNBUILT_PERKS`, and `isPerkUnbuilt` was consumed by NOTHING in `src/`.
+  Now labelled "Coming soon" (`data-testid="perk-coming-soon"`) with no Open link.
+  Pinned by `src/test/membership-unbuilt-perks-honesty.test.ts` (6 tests).
+- VERIFIED SERVER GATES (not CSS badges): `commerce-quote.server.ts` resolves the
+  tier server-side via `resolveActiveMembershipTier` and throws
+  `QUOTE_MEMBERSHIP_REQUIRED` for a Free tier hitting a future `early_access_until`.
+  `membership-gates.functions.ts` (host cap), `clubs.functions.ts` (club cap),
+  `leagues.functions.ts` (competition discount/priority/featured) all call `hasPerk`.
+  `MemberPrice.tsx` is a client PREVIEW only; the quote is authoritative.
+- `supabase db push` HAZARD (reported, not silently changed): three
+  `*_NOT_APPLIED.sql` files and the owner-forbidden
+  `20260904030600_team_identity_and_registrations.sql` sit INSIDE
+  `supabase/migrations/`. The suffix is only a human signal — a CLI `db push`
+  would execute all four. No automated `db push` path exists in this repo
+  (migrations are hand-applied), so this is latent, not live.
+
 
 - STATUS: SOURCE_INTEGRATED_AND_GATED_AWAITING_OWNER_PAYMENT_AND_PUBLISH
 - WORKTREE: `D:/app/ilwirsports2/_workbuddy/final-money-detached-0914` (detached, isolated)
