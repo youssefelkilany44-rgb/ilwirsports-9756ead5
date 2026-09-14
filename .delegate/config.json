@@ -2,33 +2,24 @@
   "version": "delegate-fleet.v1",
   "lanes": {
     "plan": {
-      "implementer": "opencode",
-      "model": "opencode/muse-spark-1.3-contributor-free",
-      "variant": "xhigh",
-      "readOnly": true,
-      "timeout": "2h"
+      "implementer": "codex",
+      "model": "gpt-6-astra",
+      "effort": "high"
     },
     "advisor": {
       "implementer": "opencode",
       "model": "opencode/muse-spark-1.3-contributor-free",
-      "variant": "xhigh",
-      "readOnly": true,
-      "timeout": "2h"
-    },
-    "implementer": {
-      "implementer": "opencode",
-      "model": "asai/deepseek-v4.1-flash",
-      "timeout": "2h"
+      "variant": "high"
     },
     "feature": {
-      "implementer": "opencode",
-      "model": "asai/deepseek-v4.1-flash",
-      "timeout": "2h"
+      "implementer": "codex",
+      "model": "gpt-5.6-luna",
+      "effort": "xhigh"
     },
     "worker": {
-      "implementer": "opencode",
-      "model": "asai/deepseek-v4.1-flash",
-      "timeout": "2h"
+      "implementer": "agy",
+      "model": "gemini-3.8-flash-high",
+      "effort": "high"
     }
   }
 }
