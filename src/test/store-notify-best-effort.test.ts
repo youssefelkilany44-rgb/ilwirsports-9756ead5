@@ -71,6 +71,32 @@ describe("notifyCustomerBestEffort: notify degrades to a log, never a throw", ()
     }
   });
 
+  it("a resolved Supabase { error } result is also false + logged", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const ok = await notifyCustomerBestEffort(
+        {
+          rpc: async () => ({ error: { message: "permission denied" } }),
+        },
+        {
+          userId: "member_1",
+          type: "payment_update",
+          title: "Payment x",
+          body: "y",
+          link: "/orders",
+          logTag: "updatePaymentStatus",
+        },
+      );
+      expect(ok).toBe(false);
+      expect(errSpy).toHaveBeenCalledWith(
+        "Non-fatal [updatePaymentStatus]: create_notification failed",
+        { message: "permission denied" },
+      );
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
   it("guest (null user) skips without touching rpc", async () => {
     let touched = false;
     const ok = await notifyCustomerBestEffort(

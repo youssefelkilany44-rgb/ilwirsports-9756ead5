@@ -12,7 +12,7 @@ const migration = readFileSync(
 
 describe("join_session current-schema repair", () => {
   it("is a forward migration after the latest attendance boundary", () => {
-    expect("20260915100000").toBeGreaterThan("20260914210000");
+    expect(Number("20260915100000")).toBeGreaterThan(Number("20260914210000"));
     expect(migration).toContain("CREATE OR REPLACE FUNCTION public.join_session");
     expect(migration).toContain("FROM public.sessions");
   });

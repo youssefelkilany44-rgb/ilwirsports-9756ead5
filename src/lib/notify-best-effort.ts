@@ -28,13 +28,25 @@ export async function notifyCustomerBestEffort(
 ): Promise<boolean> {
   if (!args.userId) return false;
   try {
-    await admin.rpc("create_notification", {
+    const result = await admin.rpc("create_notification", {
       _user_id: args.userId,
       _type: args.type,
       _title: args.title,
       _body: args.body,
       _link: args.link,
     });
+
+    // Supabase transports database failures as a resolved `{ error }` result;
+    // they do not reject the promise. Treat that shape as failure as well so
+    // callers never record a false notification success.
+    if (
+      result &&
+      typeof result === "object" &&
+      "error" in result &&
+      result.error
+    ) {
+      throw result.error;
+    }
     return true;
   } catch (rpcErr) {
     console.error(`Non-fatal [${args.logTag}]: create_notification failed`, rpcErr);
