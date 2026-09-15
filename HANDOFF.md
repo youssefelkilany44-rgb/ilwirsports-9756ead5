@@ -2,10 +2,22 @@
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
 - BRANCH: `ilwir-final-0915`
-- CURRENT_CANDIDATE_SHA: `110befaa1` (local release checkpoint; source code is unchanged by the documentation commit that follows)
-- SOURCE_CODE_CHECKPOINT_SHA: `7734d676400260ab405782fec86e2c3fbb157b43`
+- CURRENT_CANDIDATE_SHA: `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f` (source checkpoint; documentation follows)
+- SOURCE_CODE_CHECKPOINT_SHA: `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`
 - ORIGIN_MAIN_AT_FETCH: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`
 - STATUS: SOURCE_INTEGRATED; NOT_DEPLOYED; OWNER_DATABASE_ACTION_REQUIRED
+- LIVE RECHECK: the exact migration-history query returned no rows for
+  `20260914040000`, `20260914090000`, `20260914163500`, `20260914200000`,
+  `20260914210000`, or `20260915100000`. Live `sessions` has `gender` and no
+  `gender_restriction`; observed values are `any` and `male`; live
+  `join_session` still reads the retired column. Live `anon` and
+  `authenticated` can still select `sessions.qr_token`, and authenticated can
+  execute `restock_order_items(uuid)`. The live XP trigger still awards on
+  `attended` without requiring `attended_at`.
+- OWNER SQL ORDER: restock least privilege -> deliberate attendance XP draft ->
+  QR column revoke -> attended-at server boundary -> current-schema join repair.
+  The Flex participation migration is excluded until a real fixture proves its
+  effect. No production SQL was executed.
 - DID: repaired the canonical `public.join_session(uuid)` migration against the
   current `public.sessions.gender` schema, retaining the kicked-row, idempotent
   active-status, join-lock, visibility/invite, private-approval, phone/category,
@@ -67,9 +79,10 @@
   35 behavior cases. This remains disposable-fixture evidence only: live
   schema, PostgREST/RLS, and multi-session concurrency are unproven.
 - DATABASE: `20260915100000_join_session_current_gender_and_kicked_guard.sql` is
-  authored only. It has not been applied or verified against a live database.
-  Owner must apply it through the approved Supabase/Lovable SQL path after
-  reviewing the ordered migration history.
+  authored only. It has not been applied; the live recheck confirms the P0
+  function break. Owner must apply it through the approved Supabase/Lovable SQL
+  path after reviewing the ordered migration history. The revised
+  `20260914210000_attended_at_server_stamp_boundary.sql` is also authored only.
 - NOT PROVEN: live RPC join, notification side effects, capacity concurrency,
   rating-history runtime transition, live restock persistence/retry, real FCM
   device delivery, production deployment, HitPay, or any owner-gated SQL

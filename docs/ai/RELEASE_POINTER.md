@@ -1,19 +1,58 @@
 # ILWIR SPORTS - FINAL MAIN CONVERGENCE POINTER
 
+## LIVE DATABASE RECHECK - 2026-09-15
+
+Read-only Lovable database project `30f83fcd-12f5-4c50-9ee3-df47d5332543`
+was re-queried during this checkpoint. The exact migration-history query
+returned **zero rows** for all of these IDs, so each is `NOT_APPLIED`:
+
+| Migration | Live state | Direct evidence |
+|---|---|---|
+| `20260914040000_restock_rpc_least_privilege.sql` | `NOT_APPLIED` | `authenticated` still has EXECUTE on `restock_order_items(uuid)`; `service_role` also has it |
+| `20260914090000_attendance_verified_xp.DRAFT.sql` | `NOT_APPLIED` | no history row; live XP trigger still awards on `status='attended'` without `attended_at` |
+| `20260914163500_flex_match_attendance_participation_check.sql` | `NOT_APPLIED / EFFECT UNVERIFIED` | no history row; no real match fixture was available to distinguish the policy |
+| `20260914200000_sessions_qr_token_column_revoke.sql` | `NOT_APPLIED` | `anon_qr_select=true` and `authenticated_qr_select=true` |
+| `20260914210000_attended_at_server_stamp_boundary.sql` | `NOT_APPLIED` | live guard is the pre-boundary version; no authorized-stamper functions exist |
+| `20260915100000_join_session_current_gender_and_kicked_guard.sql` | `NOT_APPLIED` | live `join_session` still reads retired `gender_restriction` |
+
+Live schema confirms `sessions.gender` exists, `sessions.gender_restriction`
+does not, and observed session values are `any` and `male`. This is a live
+P0 join break, not a source-only suspicion. No SQL was executed.
+
+### Owner SQL order (do not execute from this worktree)
+
+1. Review/apply `20260914040000_restock_rpc_least_privilege.sql`; postcheck
+   authenticated EXECUTE is false and service-role EXECUTE remains true.
+2. Deliberately review/apply
+   `supabase/drafts/pending-owner-review/20260914090000_attendance_verified_xp.DRAFT.sql`;
+   it must precede the attendance trust boundary.
+3. Apply `20260914200000_sessions_qr_token_column_revoke.sql`; postcheck both
+   client roles cannot select `qr_token`, while the authorized accessor works.
+4. Apply the revised `20260914210000_attended_at_server_stamp_boundary.sql`;
+   postcheck raw host writes fail, QR stampers work, and host-attested rows can
+   later upgrade only through QR proof.
+5. Apply `20260915100000_join_session_current_gender_and_kicked_guard.sql`;
+   postcheck the live function no longer references `gender_restriction` and
+   run the join matrix.
+
+`20260914163500_flex_match_attendance_participation_check.sql` is not in this
+order because its live application/effect remains unverified. The superseded
+join draft and forbidden team-identity migration remain excluded.
+
 ## CURRENT SOURCE TRUTH - 2026-09-15
 
 - `CANONICAL_MAIN_SHA`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640` (fetched and
   verified from `origin/main`; not yet changed by this run).
-- `FEATURE_TIP_SHA`: `110befaa1` local release checkpoint in isolated worktree
-  `ilwir-final-0915` (the documentation checkpoint that follows is not a source
-  change).
-- `SOURCE_CODE_CHECKPOINT_SHA`: `7734d676400260ab405782fec86e2c3fbb157b43`;
-  later commits are release metadata or documentation checkpoints.
-- `REMOTE_FEATURE_SHA`: `1b40b64faaf4ec3b6a16d66b3f6effa42bc99fd5` verified with
-  `git ls-remote` after the approved feature-only push. Later documentation-only
-  checkpoints may advance the ref without changing this source release.
+- `FEATURE_TIP_SHA`: `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f` local source
+  checkpoint in isolated worktree `ilwir-final-0915`; docs/version updates follow.
+- `SOURCE_CODE_CHECKPOINT_SHA`: `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`;
+  the Session-4 migration now preserves a later QR upgrade from host-attested
+  status, with a focused regression test.
+- `REMOTE_FEATURE_SHA`: `acf25f0f20cb7aad4b737531ff109ea95ae70afb` was the last
+  verified remote feature tip before this packet; pushing `44afcde1` is pending
+  because GitHub returned a connection failure on port 443.
 - `STATUS`: source-integrated candidate; not deployed; not Lovable-published;
-  production SQL owner-gated.
+  production SQL owner-gated; feature push pending network recovery.
 - `FOCUSED_EVIDENCE`: join/session notification/realtime packet 22/22; the
   bounded release wave passed 52 suites with 541 passed / 1 skipped; refund
   packet 36/36; rating-history transition packet 11/11; restock reconciliation
@@ -55,6 +94,9 @@
   service-role view access and raw-table denial, public-read repair passed
   10/10, and commerce migration release precheck passed 35/35. These are
   disposable fixture proofs, not production-schema or multi-session proof.
+- `LIVE_DB_PROOF`: the live database recheck above directly contradicts the
+  current join, QR-column, restock-grant, and verified-XP contracts. It is not
+  a production green gate.
 
 The older checkpoint sections below are retained for lineage only. They do not
 override this current source truth.

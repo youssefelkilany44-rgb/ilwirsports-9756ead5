@@ -1,10 +1,34 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
+## 2026-09-15 live recheck (read-only)
+
+Resume from `D:/app/ilwirsports2/_codex_work/ilwir-final-0915` on the feature
+branch only. The exact live migration-history query returned no rows for the
+six owner-gated IDs `20260914040000`, `20260914090000`, `20260914163500`,
+`20260914200000`, `20260914210000`, and `20260915100000`.
+
+Direct live evidence: `sessions.gender` exists and observed values are `any`
+and `male`; `sessions.gender_restriction` is absent, but live `join_session`
+still selects it. Both `anon` and `authenticated` can select `sessions.qr_token`.
+`authenticated` can execute the SECURITY DEFINER `restock_order_items(uuid)`.
+The live XP trigger still awards the verified-attendance event on status alone.
+
+Owner SQL order is: restock least privilege -> deliberate attendance XP draft
+-> QR column revoke -> attended-at server boundary -> current-schema join repair.
+Do not execute production SQL from this worktree. The Flex policy migration is
+not in that order because its applied state/effect remains unverified.
+
+The source checkpoint is `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`, which also
+adds a regression ensuring a later QR check can upgrade a host-attested row.
+The last verified remote feature tip was `acf25f0f20cb7aad4b737531ff109ea95ae70afb`;
+the new source packet is not pushed because GitHub port 443 is currently
+unreachable.
+
 ## CURRENT POINTER - 2026-09-15
 
 Read `docs/ai/RELEASE_POINTER.md` first. The current isolated candidate is
-`110befaa1` on `ilwir-final-0915`; the latest source-code checkpoint is
-`7734d676400260ab405782fec86e2c3fbb157b43`, based on
+`44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f` on `ilwir-final-0915`; the latest
+source-code checkpoint is the same SHA, based on
 verified `origin/main` `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`. It includes
 the join-schema repair, session-capacity reconnect repair, best-effort session
 notifications, refund regression coverage, and the membership-aware Flex rating
@@ -34,12 +58,12 @@ catalogue boundary, public-read repair, and commerce migration harnesses; the
 current run passed the boundary, public-read repair `10/10`, and migration
 behavior `35/35`. This does not prove production RLS/PostgREST or
 multi-session concurrency.
-The latest source packet is `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f`:
+Earlier source packets include `cd7ed4fdc5d8d411edcb58e43de29d2f0243573f`:
 HitPay admin/runtime readiness checks now follow the same mode-specific
 credential resolver as checkout, while returning only booleans and mode.
 Focused payment coverage is 26/26 plus an adjacent 69/69 provider-boundary
 batch; direct TypeScript remains green.
-The next source packet is `9340f8925a459b9160b6aab299748b9a4eb3aa34`:
+and `9340f8925a459b9160b6aab299748b9a4eb3aa34`:
 the Club banner back control is now safe-area-aware, inline-start aligned,
 and high contrast without changing the shared 44px hit target. Club/UI
 focused coverage is 33/33; browser rendering is still blocked by host ICU.
