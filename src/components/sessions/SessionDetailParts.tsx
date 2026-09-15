@@ -1,8 +1,19 @@
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Calendar, Clock, HelpCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  Calendar,
+  Clock,
+  Compass,
+  HelpCircle,
+  Lock,
+  LogIn,
+  RefreshCw,
+  SearchX,
+  WifiOff,
+} from "lucide-react";
 import { BackButton } from "@/components/navigation/BackButton";
 import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { VerifiedTick } from "@/components/identity/VerifiedTick";
@@ -16,46 +27,327 @@ import { ManageSessionDebugDrawer } from "@/components/sessions/ManageSessionDeb
 import { formatCountdown } from "@/lib/countdown";
 import { formatDate, formatTime, formatTimeZone } from "@/lib/format-datetime";
 
-export function SessionDetailUnavailable({
+/* ------------------------------------------------------------------ *
+ * T083 — session recovery experience
+ *
+ * These are the only non-success surfaces the session detail route may
+ * render once the T081 classifier has settled. Every string below is
+ * authored product copy: no backend message, PostgREST detail, Supabase
+ * code, stack trace or debug identifier is ever rendered here.
+ * ------------------------------------------------------------------ */
+
+export type SessionRecoveryKind =
+  | "NOT_FOUND"
+  | "OFFLINE"
+  | "RETRYABLE_ERROR"
+  | "TERMINAL_ERROR"
+  | "AUTH_REQUIRED"
+  | "PRIVATE_OR_INVITE_REQUIRED";
+
+export type SessionRecoveryCopy = {
+  /** Small uppercase eyebrow above the headline. */
+  eyebrow: string;
+  /** Headline. Short, honest, never blames the user. */
+  title: string;
+  /** One or two sentences telling the player what is true and what to do. */
+  body: string;
+  /** Which primary affordance is meaningful for this state. */
+  primary: "retry" | "signIn" | "discover" | "none";
+  /** Label for the primary affordance. */
+  primaryLabel: string;
+  /** Assistive-technology severity. Errors interrupt; absences do not. */
+  live: "polite" | "assertive";
+  /** Visual tone token group. */
+  tone: "neutral" | "amber" | "rose" | "emerald";
+};
+
+/**
+ * Pure copy/affordance map. Kept free of React so it can be unit-tested
+ * without a renderer, and so the "never leak a backend string" invariant
+ * is provable by inspection of a single function.
+ */
+export function sessionRecoveryCopy(kind: SessionRecoveryKind): SessionRecoveryCopy {
+  switch (kind) {
+    case "NOT_FOUND":
+      return {
+        eyebrow: "Session",
+        title: "This session isn't here",
+        body: "It may have been cancelled, or the link may be out of date. Nothing is wrong with your account.",
+        primary: "discover",
+        primaryLabel: "Find a session",
+        live: "polite",
+        tone: "neutral",
+      };
+    case "OFFLINE":
+      return {
+        eyebrow: "No connection",
+        title: "You're offline",
+        body: "We couldn't reach ILWIR. Your place in any session you've already joined is safe \u2014 reconnect and we'll pick this up.",
+        primary: "retry",
+        primaryLabel: "Try again",
+        live: "polite",
+        tone: "amber",
+      };
+    case "RETRYABLE_ERROR":
+      return {
+        eyebrow: "Temporary problem",
+        title: "We couldn't load this session",
+        body: "This is on our side, not yours, and it usually clears immediately.",
+        primary: "retry",
+        primaryLabel: "Try again",
+        live: "assertive",
+        tone: "amber",
+      };
+    case "TERMINAL_ERROR":
+      return {
+        eyebrow: "Something's broken",
+        title: "We can't open this session right now",
+        body: "Retrying won't help \u2014 our team can see this. Try another session in the meantime.",
+        primary: "discover",
+        primaryLabel: "Find a session",
+        live: "assertive",
+        tone: "rose",
+      };
+    case "AUTH_REQUIRED":
+      return {
+        eyebrow: "Sign in",
+        title: "Sign in to open this session",
+        body: "You'll come straight back here \u2014 the link and any invite stay attached.",
+        primary: "signIn",
+        primaryLabel: "Sign in to continue",
+        live: "polite",
+        tone: "emerald",
+      };
+    case "PRIVATE_OR_INVITE_REQUIRED":
+      return {
+        eyebrow: "Private session",
+        title: "This session is invite-only",
+        body: "Ask the host to send you an invite link, then open it again from here.",
+        primary: "none",
+        primaryLabel: "",
+        live: "polite",
+        tone: "neutral",
+      };
+  }
+}
+
+const TONE_STYLES: Record<
+  SessionRecoveryCopy["tone"],
+  { ring: string; icon: string; glow: string }
+> = {
+  neutral: {
+    ring: "border-border",
+    icon: "bg-white/5 text-mist",
+    glow: "from-white/[0.04]",
+  },
+  amber: {
+    ring: "border-amber-400/30",
+    icon: "bg-amber-500/10 text-amber-200",
+    glow: "from-amber-500/[0.07]",
+  },
+  rose: {
+    ring: "border-rose-400/30",
+    icon: "bg-rose-500/10 text-rose-200",
+    glow: "from-rose-500/[0.07]",
+  },
+  emerald: {
+    ring: "border-emerald-400/30",
+    icon: "bg-emerald-500/10 text-emerald-200",
+    glow: "from-emerald-500/[0.08]",
+  },
+};
+
+function RecoveryIcon({ kind }: { kind: SessionRecoveryKind }) {
+  const cls = "h-5 w-5";
+  switch (kind) {
+    case "NOT_FOUND":
+      return <SearchX className={cls} aria-hidden />;
+    case "OFFLINE":
+      return <WifiOff className={cls} aria-hidden />;
+    case "RETRYABLE_ERROR":
+      return <RefreshCw className={cls} aria-hidden />;
+    case "TERMINAL_ERROR":
+      return <AlertTriangle className={cls} aria-hidden />;
+    case "AUTH_REQUIRED":
+      return <LogIn className={cls} aria-hidden />;
+    case "PRIVATE_OR_INVITE_REQUIRED":
+      return <Lock className={cls} aria-hidden />;
+  }
+}
+
+/** Shared control sizing: >=44px touch target, visible keyboard focus. */
+const CONTROL_BASE =
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-bold uppercase tracking-[0.18em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60";
+
+/**
+ * SessionDetailRecovery — the single settled-failure surface for
+ * /sessions/$sessionId.
+ *
+ * Layout notes:
+ * - bottom padding clears BottomNav (--bottom-nav-h) and the floating
+ *   Ask ILWIR pill, plus the iOS safe-area inset;
+ * - the card is width-capped and uses logical spacing only, so it is
+ *   safe under RTL and cannot overflow horizontally at 320px;
+ * - no entrance animation, so there is no layout shift and nothing to
+ *   suppress under prefers-reduced-motion.
+ */
+export function SessionDetailRecovery({
+  kind,
   message,
   onRetry,
+  retrying = false,
+  signInRedirect,
 }: {
-  message: string;
+  kind: SessionRecoveryKind;
+  /** Optional authored override. Never pass a backend message here. */
+  message?: string;
   onRetry?: () => void;
+  retrying?: boolean;
+  /** Deep link (including any ?invite=) to resume after sign-in. */
+  signInRedirect?: string;
 }) {
+  const copy = sessionRecoveryCopy(kind);
+  const tone = TONE_STYLES[copy.tone];
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [online, setOnline] = useState(true);
+
+  // Move focus to the headline so keyboard and screen-reader users land on
+  // the explanation rather than back at the top of the document.
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, [kind]);
+
+  // Connectivity is only consulted for the offline state, where retrying
+  // while still disconnected would just fail again.
+  useEffect(() => {
+    if (kind !== "OFFLINE" || typeof window === "undefined") return;
+    const sync = () => setOnline(window.navigator.onLine);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
+  }, [kind]);
+
+  const retryBlocked = kind === "OFFLINE" && !online;
+  const showRetry = copy.primary === "retry" && typeof onRetry === "function";
+
   return (
-    <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+2rem)]">
+    <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+6rem+env(safe-area-inset-bottom))]">
       <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
         <BackButton fallbackTo="/sessions" />
         <h1 className="flex-1 truncate font-display text-base font-bold text-pearl">Session</h1>
       </header>
-      <main className="flex min-h-[60vh] items-center justify-center px-5 text-center">
-        <div className="max-w-sm rounded-3xl border border-border bg-gradient-onyx p-6 shadow-elegant">
-          <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
-            <Calendar className="h-5 w-5" />
+
+      <main className="px-5 pt-10">
+        <section
+          role={copy.live === "assertive" ? "alert" : "status"}
+          aria-live={copy.live}
+          className={`mx-auto max-w-sm overflow-hidden rounded-3xl border bg-gradient-to-b to-transparent p-6 shadow-elegant ${tone.ring} ${tone.glow}`}
+        >
+          <div className={`grid h-12 w-12 place-items-center rounded-2xl ${tone.icon}`}>
+            <RecoveryIcon kind={kind} />
           </div>
-          <h2 className="mt-4 font-display text-xl font-bold text-pearl">Session not ready</h2>
-          <p className="mt-2 text-sm leading-relaxed text-mist">{message}</p>
-          <div className="mt-5 flex flex-col items-center gap-2">
-            {onRetry ? (
+
+          <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
+            {copy.eyebrow}
+          </p>
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="mt-1.5 font-display text-xl font-bold leading-tight text-pearl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+          >
+            {copy.title}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-mist">{message ?? copy.body}</p>
+
+          {retryBlocked ? (
+            <p className="mt-4 text-xs font-semibold text-amber-200/90">
+              Waiting for your connection to come back\u2026
+            </p>
+          ) : null}
+
+          <div className="mt-6 flex flex-col gap-2.5">
+            {showRetry ? (
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex rounded-full bg-primary px-5 py-2 text-sm font-bold uppercase tracking-[0.18em] text-primary-foreground"
+                disabled={retrying || retryBlocked}
+                aria-busy={retrying || undefined}
+                className={`${CONTROL_BASE} bg-primary text-primary-foreground hover:bg-primary/90`}
               >
-                Try again
+                <RefreshCw className={`h-4 w-4 ${retrying ? "animate-spin" : ""}`} aria-hidden />
+                {retrying ? "Retrying" : copy.primaryLabel}
               </button>
             ) : null}
-            <Link
-              to="/sessions"
-              className="inline-flex rounded-full border border-border px-5 py-2 text-sm font-bold uppercase tracking-[0.18em] text-pearl"
-            >
-              Back to sessions
-            </Link>
+
+            {copy.primary === "signIn" ? (
+              <Link
+                to="/login"
+                search={(signInRedirect ? { redirect: signInRedirect } : {}) as never}
+                className={`${CONTROL_BASE} bg-gradient-to-r from-emerald-core to-emerald-glow text-background`}
+              >
+                <LogIn className="h-4 w-4" aria-hidden />
+                {copy.primaryLabel}
+              </Link>
+            ) : null}
+
+            {copy.primary === "discover" ? (
+              <Link
+                to="/sessions"
+                className={`${CONTROL_BASE} bg-primary text-primary-foreground hover:bg-primary/90`}
+              >
+                <Compass className="h-4 w-4" aria-hidden />
+                {copy.primaryLabel}
+              </Link>
+            ) : null}
+
+            {copy.primary === "discover" ? null : (
+              <Link
+                to="/sessions"
+                className={`${CONTROL_BASE} border border-border text-pearl hover:border-emerald-glow/60`}
+              >
+                Back to sessions
+              </Link>
+            )}
           </div>
-        </div>
+        </section>
       </main>
     </div>
+  );
+}
+
+/**
+ * Backward-compatible wrapper.
+ *
+ * The session detail route currently calls this with an authored message
+ * and an optional retry handler. It keeps compiling unchanged while the
+ * route's own T083/T084 wiring commit lands, at which point call sites
+ * move to <SessionDetailRecovery kind=... />.
+ */
+export function SessionDetailUnavailable({
+  message,
+  onRetry,
+  kind,
+  retrying,
+  signInRedirect,
+}: {
+  message: string;
+  onRetry?: () => void;
+  kind?: SessionRecoveryKind;
+  retrying?: boolean;
+  signInRedirect?: string;
+}) {
+  return (
+    <SessionDetailRecovery
+      kind={kind ?? (onRetry ? "RETRYABLE_ERROR" : "NOT_FOUND")}
+      message={message}
+      onRetry={onRetry}
+      retrying={retrying}
+      signInRedirect={signInRedirect}
+    />
   );
 }
 
