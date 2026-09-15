@@ -4,7 +4,7 @@
 
 ## 2026-09-15 MCP boundary reconciliation
 
-The feature tip now includes `38242318d4d74bd4e629b706d1e49270de133593`.
+The feature tip now includes `fae3748b3a22ed7748ef5be676591a0a01a0e8db`.
 The MCP inventory was reconciled from the current registry: 65 non-helper tools
 are imported and registered, including the three marketplace-import tools omitted
 from the old 62-row document. The read-only audit now allow-lists the three
