@@ -1,3 +1,21 @@
+## 2026-09-15 - Phase B checkpoint 8: MAIN UPDATED (fast-forward, owner-authorized)
+
+- **`main` moved `de22a85c0` → `1e3f9a6adf0da5f6748f4ad2786a2bdc197190c8`** by
+  fast-forward push of `HEAD:refs/heads/main`. **No force was used.** Pre-flight proved
+  `origin/main` was an ancestor of HEAD (0 behind / 121 ahead) before pushing.
+- **`LOCAL_MAIN_SHA == REMOTE_MAIN_SHA` = `1e3f9a6adf0da5f6748f4ad2786a2bdc197190c8` →
+  MATCH=YES** (spec SC-008, first half satisfied).
+- **Lovable has NOT ingested it yet.** The owner authorized the merge explicitly; the
+  push is verified, but the Lovable connector still reports
+  `latest_commit_sha = de22a85c0339b044fa76e718331a6d8edba9f553` and
+  `last_edited_at = 2026-09-15T07:03Z` (unchanged). **A GitHub push is not a Lovable
+  sync** (constitution Principle I). Next: open the Lovable editor so it syncs, then
+  confirm `latest_commit_sha` becomes `1e3f9a6ad`, then Publish.
+- **Two gates are knowingly open on `main`** (the owner accepted this when authorizing
+  the merge): the six-width browser matrix (seven tabs ARE verified at one viewport via
+  CDP) and the owner-gated live matrices (OG-1 SQL / OG-2 credentials).
+- **Publish remains the owner's click.** The Lovable agent was not invoked.
+
 ## 2026-09-15 - Phase B checkpoint 7: browser blocker fully diagnosed (CORRECTS checkpoint 6)
 
 **Checkpoint 6's "browser-bundle revision mismatch" hypothesis is DISPROVEN.** Both
