@@ -1,0 +1,48 @@
+{
+  "generated_at": "2026-09-15T13:20:00Z",
+  "generated_by": "Phase B implementation pass (DeepSeek V4.1 Flash role)",
+  "method": "direct live object inspection (function bodies, privileges, triggers) + credentialed git fetch + admin MCP aggregates. Repo migration filenames are NOT used as application evidence.",
+  "git": {
+    "origin_main": "de22a85c0339b044fa76e718331a6d8edba9f553",
+    "remote_convergence_branch": "87983ed01318100f3ae63eaaea5248f622d3b103",
+    "local_head_before_checkpoint": "83c8c14c51c0e2fe76ed93e46e9a6c40886033aa",
+    "ahead_behind_vs_main": { "behind": 0, "ahead": 106 },
+    "main_contained_in_branch": true,
+    "force_push_used": false,
+    "fetch_recipe_works": true
+  },
+  "live_database": {
+    "project_id": "30f83fcd-12f5-4c50-9ee3-df47d5332543",
+    "store": { "products_total": 12, "products_live": 4, "products_archived": 8, "feed_items_variants": 33, "orders_total": 59, "orders_paid": 9, "orders_abandoned": 50, "active_boosts": 1, "active_offers": 0 },
+    "migrations_applied_since_0914": ["20260914093805", "20260914114611", "20260914114939", "20260915063516", "20260915063958"],
+    "repo_migration_ids_absent_from_history": ["20260914040000", "20260914090000", "20260914163500", "20260914200000", "20260914210000", "20260915100000"],
+    "note": "Absence of repo file ids is NOT non-application evidence: equivalent changes are present in the live objects below."
+  },
+  "matrix": [
+    { "item": "restock_order_items least privilege", "class": "PROVEN LIVE", "evidence": "has_function_privilege('authenticated','public.restock_order_items(uuid)','EXECUTE') = false; service_role = true", "was_claimed": "authenticated could execute (stale)" },
+    { "item": "sessions.qr_token column revoke", "class": "PROVEN LIVE", "evidence": "has_column_privilege('anon'|'authenticated','public.sessions','qr_token','SELECT') = false (both)", "was_claimed": "both roles could select (stale)" },
+    { "item": "join_session current-schema gender", "class": "PROVEN LIVE", "evidence": "position('gender_restriction' in pg_get_functiondef('public.join_session(uuid)')) = 0; locals _gender/_profile_gender present", "was_claimed": "still referenced retired column (stale)" },
+    { "item": "guarded leave -> rejoin", "class": "PROVEN LIVE (behavioral matrix unproven)", "evidence": "guard_session_participant_update contains branch: OLD.status='left' AND NEW.status IN ('joined','waitlist') AND OLD.user_id=actor AND current_setting('ilwir.join_authorized',true)=OLD.session_id||':'||actor", "was_claimed": "open P0 (stale)" },
+    { "item": "participant_status enum", "class": "PROVEN LIVE", "evidence": "joined,waitlist,left,kicked,attended - 'kicked' is distinct, so a kicked participant cannot re-enter via the left branch" },
+    { "item": "attendance XP requires attended_at", "class": "BROKEN - OPEN P0", "evidence": "trigger trg_xp_participant -> public.xp_on_participant_change: position('attended_at') = 0, branches on status = 'attended'", "owner_gate": "OG-1 (attendance-verified-XP DRAFT + attended_at boundary)" },
+    { "item": "session participants triggers", "class": "PROVEN LIVE", "evidence": "guard_session_participant_update, session_participants_promote, trg_assign_club_side, trg_assign_participant_reference, trg_xp_participant" },
+    { "item": "HitPay payment infrastructure", "class": "PROVEN LIVE", "evidence": "59 orders / 9 paid live; seeded-Postgres webhook + idempotency suites pass locally with negative controls" },
+    { "item": "FCM device push delivery", "class": "EXTERNAL-GATED", "evidence": "tokens exist in live DB; no physical-device delivery proof", "owner_gate": "OG-3" },
+    { "item": "HitPay sandbox end-to-end settlement", "class": "OWNER-GATED", "evidence": "existing live payment rows only; no fresh credentialed sandbox run", "owner_gate": "OG-2" },
+    { "item": "Lovable deployed build identity", "class": "PARTIAL", "evidence": "project published, latest_commit_sha de22a85c, agentFinished true; production version.json not fetched this pass", "owner_gate": "OG-4 for publish" },
+    { "item": "flex 20260914163500 participation check", "class": "UNVERIFIED - EXCLUDED", "evidence": "no real fixture available to distinguish policy effect" }
+  ],
+  "source_gates_this_pass": {
+    "git_diff_check": "clean",
+    "typecheck": "exit 0 (0 errors)",
+    "focused_money_session_packet": "39 files / 368 tests passed, 0 failed",
+    "join_regression_suite": "14/14 passed",
+    "full_unit": "see full-unit result appended after run",
+    "production_build": "not run this pass"
+  },
+  "traps_found": [
+    "npm run typecheck/build rewrite public/version.json to build=\"unknown\" in this shell; restored, never to be committed (T077).",
+    "Repo migration filename timestamps do not correspond to applied version ids.",
+    "A repo file's absence from migration history is not proof the change is missing - inspect the live object."
+  ]
+}
