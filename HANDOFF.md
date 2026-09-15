@@ -2,6 +2,8 @@
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
 - BRANCH: `ilwir-final-0915`
+- CURRENT_CANDIDATE_SHA: `6552972142ec3b257064039a37475b73fac8ec87`
+- FEATURE_REMOTE_SHA: `6552972142ec3b257064039a37475b73fac8ec87`
 - SOURCE_CODE_CHECKPOINT_SHA: `5ba6963e170bdcd28bda8544c1d5387fa328ef1e`
 - DID: reconciled the fresh Lovable DB recheck and closed the stale S-C11
   task checkboxes against the actual SSR sanitizer fixture, hydration proof,

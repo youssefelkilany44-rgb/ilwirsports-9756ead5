@@ -2,8 +2,9 @@
 
 ## 2026-09-15 - latest feature code checkpoint
 
-- `SOURCE_CODE_CHECKPOINT_SHA`: `32d331a15f710b22ec71740c89bea87a7b13ae09`
-- `REMOTE_FEATURE_CODE_SHA`: `32d331a15f710b22ec71740c89bea87a7b13ae09`
+- `CURRENT_CANDIDATE_SHA`: `6552972142ec3b257064039a37475b73fac8ec87`
+- `SOURCE_CODE_CHECKPOINT_SHA`: `5ba6963e170bdcd28bda8544c1d5387fa328ef1e`
+- `REMOTE_FEATURE_CODE_SHA`: `6552972142ec3b257064039a37475b73fac8ec87`
   (verified with `git ls-remote` for `codex/commerce-kernel-convergence`)
 - `DID`: `BottomNav` now rebinds the bottom-nav height measurement when PDP
   visibility changes and clears the shared token while `/product/*` is active.
@@ -20,7 +21,7 @@
 ## 2026-09-15 - fresh Lovable runtime recheck
 
 - `ORIGIN_MAIN`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`.
-- `REMOTE_FEATURE_SHA`: `5ba6963e170bdcd28bda8544c1d5387fa328ef1e` (direct
+- `REMOTE_FEATURE_SHA`: `6552972142ec3b257064039a37475b73fac8ec87` (direct
   `git ls-remote` verification).
 - `LIVE_MIGRATIONS`: no history rows for `20260914040000`, `20260914090000`,
   `20260914163500`, `20260914200000`, `20260914210000`, or `20260915100000`.

@@ -22,7 +22,7 @@
 ## 2026-09-15 - fresh Lovable runtime recheck
 
 - `origin/main`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`.
-- Direct remote feature SHA: `5ba6963e170bdcd28bda8544c1d5387fa328ef1e`.
+- Direct remote feature SHA: `6552972142ec3b257064039a37475b73fac8ec87`.
 - Live migration history returned zero rows for `20260914040000`,
   `20260914090000`, `20260914163500`, `20260914200000`, `20260914210000`,
   and `20260915100000`.
