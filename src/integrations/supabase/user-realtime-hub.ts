@@ -66,7 +66,9 @@ const hubs = new Map<string, HubEntry>();
 
 const TOPIC = (userId: string) => `user-notif-hub:${userId}`;
 
-function bindHub(channel: RealtimeChannel, userId: string, hub: Hub) {
+function bindHub(channel: RealtimeChannel, userId: string, entry: HubEntry) {
+  const { hub } = entry;
+  const isCurrent = () => hubs.get(userId) === entry && entry.channel === channel;
   try {
     channel
       .on(
@@ -74,6 +76,7 @@ function bindHub(channel: RealtimeChannel, userId: string, hub: Hub) {
         { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
         (payload: any) => {
           hub.onNotificationsInsert.forEach((fn) => {
+            if (!isCurrent()) return;
             try { fn(payload); } catch {}
           });
         },
@@ -83,6 +86,7 @@ function bindHub(channel: RealtimeChannel, userId: string, hub: Hub) {
         { event: "UPDATE", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
         (payload: any) => {
           hub.onNotificationsUpdate.forEach((fn) => {
+            if (!isCurrent()) return;
             try { fn(payload); } catch {}
           });
         },
@@ -92,6 +96,7 @@ function bindHub(channel: RealtimeChannel, userId: string, hub: Hub) {
         { event: "DELETE", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
         (payload: any) => {
           hub.onNotificationsDelete.forEach((fn) => {
+            if (!isCurrent()) return;
             try { fn(payload); } catch {}
           });
         },
@@ -101,6 +106,7 @@ function bindHub(channel: RealtimeChannel, userId: string, hub: Hub) {
         { event: "INSERT", schema: "public", table: "notification_history", filter: `user_id=eq.${userId}` },
         (payload: any) => {
           hub.onHistoryInsert.forEach((fn) => {
+            if (!isCurrent()) return;
             try { fn(payload); } catch {}
           });
         },
@@ -110,6 +116,7 @@ function bindHub(channel: RealtimeChannel, userId: string, hub: Hub) {
         { event: "UPDATE", schema: "public", table: "notification_history", filter: `user_id=eq.${userId}` },
         (payload: any) => {
           hub.onHistoryUpdate.forEach((fn) => {
+            if (!isCurrent()) return;
             try { fn(payload); } catch {}
           });
         },
@@ -119,12 +126,14 @@ function bindHub(channel: RealtimeChannel, userId: string, hub: Hub) {
         { event: "DELETE", schema: "public", table: "notification_history", filter: `user_id=eq.${userId}` },
         (payload: any) => {
           hub.onHistoryDelete.forEach((fn) => {
+            if (!isCurrent()) return;
             try { fn(payload); } catch {}
           });
         },
       )
       .subscribe((status, err) => {
         hub.onStatus.forEach((fn) => {
+          if (!isCurrent()) return;
           try { fn(status as RealtimeStatus, err); } catch {}
         });
       });
@@ -163,7 +172,7 @@ export function acquireUserRealtimeHub(userId: string): { hub: Hub; release: () 
     const channel = supabase.channel(TOPIC(userId));
     entry = { hub, refCount: 0, channel };
     hubs.set(userId, entry);
-    bindHub(channel, userId, hub);
+    bindHub(channel, userId, entry);
   }
   entry.refCount += 1;
 
@@ -172,7 +181,7 @@ export function acquireUserRealtimeHub(userId: string): { hub: Hub; release: () 
     if (released) return;
     released = true;
     const current = hubs.get(userId);
-    if (!current) return;
+    if (current !== entry) return;
     current.refCount -= 1;
     if (current.refCount > 0) return;
     teardownEntry(current);
@@ -191,7 +200,7 @@ export function resyncUserRealtimeHub(userId: string) {
   teardownEntry(entry);
   const channel = supabase.channel(TOPIC(userId));
   entry.channel = channel;
-  bindHub(channel, userId, entry.hub);
+  bindHub(channel, userId, entry);
 }
 
 /**

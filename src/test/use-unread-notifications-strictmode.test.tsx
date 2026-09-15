@@ -16,7 +16,7 @@
  *   4. no `reportClientError` is fired (no subscribe-guard collision)
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook } from "@testing-library/react";
+import { renderHook, act } from "@testing-library/react";
 import { StrictMode } from "react";
 
 vi.mock("@/hooks/use-user-id", () => ({ useUserId: () => "user-strict-mode" }));
@@ -37,6 +37,9 @@ type FakeChannel = {
 };
 
 const created: FakeChannel[] = [];
+const statusCallbacks: Array<(status: string) => void> = [];
+const counts: Record<string, number> = { notification_history: 0, notifications: 0 };
+const countQuery = vi.fn((table: string) => Promise.resolve({ count: counts[table] }));
 
 vi.mock("@/integrations/supabase/client", () => {
   function makeChannel(topic: string): FakeChannel {
@@ -53,6 +56,7 @@ vi.mock("@/integrations/supabase/client", () => {
       },
       subscribe(cb) {
         ch.subscribed = true;
+        if (cb) statusCallbacks.push(cb);
         cb?.("SUBSCRIBED");
         return ch;
       },
@@ -67,9 +71,9 @@ vi.mock("@/integrations/supabase/client", () => {
         getUser: async () => ({ data: { user: null }, error: null }),
         onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
       },
-      from: () => ({
+      from: (table: string) => ({
         select: () => ({
-          eq: () => ({ is: () => Promise.resolve({ count: 0 }) }),
+          eq: () => ({ is: () => countQuery(table) }),
         }),
       }),
       channel: (topic: string) => {
@@ -90,14 +94,46 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
-import { __hubRegistryForTests } from "@/integrations/supabase/user-realtime-hub";
+import { __hubRegistryForTests, resyncUserRealtimeHub } from "@/integrations/supabase/user-realtime-hub";
 
 beforeEach(() => {
   created.length = 0;
+  statusCallbacks.length = 0;
+  counts.notification_history = 0;
+  counts.notifications = 0;
+  countQuery.mockClear();
   reportClientError.mockReset();
 });
 
 describe("useUnreadNotifications under StrictMode", () => {
+  it("recounts both sources after reconnect without creating another hub", async () => {
+    const { result, unmount } = renderHook(() => useUnreadNotifications());
+    await act(async () => {});
+    expect(result.current.count).toBe(0);
+    expect(countQuery).toHaveBeenCalledTimes(2);
+
+    counts.notification_history = 3;
+    counts.notifications = 2;
+    await act(async () => { resyncUserRealtimeHub("user-strict-mode"); });
+    expect(result.current.count).toBe(5);
+    expect(countQuery).toHaveBeenCalledTimes(4);
+    expect(created).toHaveLength(2);
+    expect(__hubRegistryForTests().size).toBe(1);
+
+    // Same-channel automatic recovery must recount too.
+    counts.notifications = 4;
+    await act(async () => { statusCallbacks[1]("SUBSCRIBED"); });
+    expect(result.current.count).toBe(7);
+    expect(countQuery).toHaveBeenCalledTimes(6);
+    expect(created).toHaveLength(2);
+
+    await act(async () => { statusCallbacks[0]("SUBSCRIBED"); });
+    expect(countQuery).toHaveBeenCalledTimes(6);
+    unmount();
+    await act(async () => { statusCallbacks[1]("SUBSCRIBED"); });
+    expect(countQuery).toHaveBeenCalledTimes(6);
+  });
+
   it("N mounts share ONE hub channel; callbacks never land after subscribe", async () => {
     const { unmount } = renderHook(() => useUnreadNotifications(), {
       wrapper: ({ children }) => <StrictMode>{children}</StrictMode>,

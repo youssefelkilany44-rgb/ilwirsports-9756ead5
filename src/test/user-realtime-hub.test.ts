@@ -17,7 +17,7 @@ type Cb = (status: string, err?: unknown) => void;
 type FakeChannel = {
   topic: string;
   removed: boolean;
-  bindings: Array<{ event: string; table: string; filter?: string }>;
+  bindings: Array<{ event: string; table: string; filter?: string; callback: (payload: any) => void }>;
   subscribeCallback: Cb | null;
   on(_type: string, cfg: { event: string; table: string; filter?: string }, _fn: unknown): FakeChannel;
   subscribe(cb?: Cb): FakeChannel;
@@ -38,7 +38,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         bindings: [],
         subscribeCallback: null,
         on(_type, cfg, _fn) {
-          ch.bindings.push({ event: cfg.event, table: cfg.table, filter: cfg.filter });
+          ch.bindings.push({ event: cfg.event, table: cfg.table, filter: cfg.filter, callback: _fn as (payload: any) => void });
           return ch;
         },
         subscribe(cb) {
@@ -51,6 +51,8 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
     removeChannel: (ch: FakeChannel) => {
       ch.removed = true;
+      ch.subscribeCallback?.("CLOSED");
+      for (const binding of ch.bindings) binding.callback({ old: {}, new: {} });
       return Promise.resolve("ok");
     },
   },
@@ -117,11 +119,8 @@ describe("userRealtimeHub", () => {
     hub.onHistoryInsert.add((p) => gotA.push(p));
     hub.onHistoryInsert.add((p) => gotB.push(p));
 
-    // Simulate the channel's registered handler firing by invoking the
-    // subscribe path's captured callbacks through the hub listeners —
-    // the hub fan-out is what we're proving here.
     const payload = { new: { id: "n1", opened_at: null } };
-    hub.onHistoryInsert.forEach((fn) => fn(payload));
+    created[0].bindings.find((b) => b.table === "notification_history" && b.event === "INSERT")!.callback(payload);
     expect(gotA.length).toBe(1);
     expect(gotB.length).toBe(1);
   });
@@ -139,7 +138,58 @@ describe("userRealtimeHub", () => {
     expect(created[1].bindings.length).toBe(6);
 
     // Listeners survived the resync.
-    hub.onHistoryInsert.forEach((fn) => fn({ new: { id: "n2" } }));
+    created[1].bindings.find((b) => b.table === "notification_history" && b.event === "INSERT")!.callback({ new: { id: "n2" } });
     expect(seen.length).toBe(1);
+  });
+
+  it("ignores all old callbacks during teardown and after replacement", () => {
+    const { hub, release } = acquireUserRealtimeHub("user-1");
+    const listeners = [hub.onNotificationsInsert, hub.onNotificationsUpdate,
+      hub.onNotificationsDelete, hub.onHistoryInsert, hub.onHistoryUpdate, hub.onHistoryDelete];
+    const received = listeners.map((listeners) => {
+      const listener = vi.fn();
+      listeners.add(listener);
+      return listener;
+    });
+    const status = vi.fn();
+    hub.onStatus.add(status);
+    const old = created[0];
+    resyncUserRealtimeHub("user-1");
+    old.subscribeCallback?.("CLOSED");
+    old.subscribeCallback?.("SUBSCRIBED");
+    old.bindings.forEach((b) => b.callback({ old: {}, new: {} }));
+    expect(status).not.toHaveBeenCalled();
+    received.forEach((listener) => expect(listener).not.toHaveBeenCalled());
+
+    const current = created[1];
+    current.subscribeCallback?.("SUBSCRIBED");
+    current.bindings.forEach((b) => b.callback({ old: {}, new: {} }));
+    expect(status).toHaveBeenCalledExactlyOnceWith("SUBSCRIBED", undefined);
+    received.forEach((listener) => expect(listener).toHaveBeenCalledTimes(1));
+    release();
+    current.subscribeCallback?.("CLOSED");
+    current.bindings.forEach((b) => b.callback({ old: {}, new: {} }));
+    expect(status).toHaveBeenCalledTimes(1);
+    received.forEach((listener) => expect(listener).toHaveBeenCalledTimes(1));
+  });
+
+  it("stops dispatch immediately when a listener tears down the channel", () => {
+    const { hub, release } = acquireUserRealtimeHub("user-1");
+    const later = vi.fn();
+    hub.onHistoryInsert.add(release);
+    hub.onHistoryInsert.add(later);
+    created[0].bindings.find((b) => b.table === "notification_history" && b.event === "INSERT")!.callback({ new: {} });
+    expect(later).not.toHaveBeenCalled();
+    expect(__hubRegistryForTests().size).toBe(0);
+  });
+
+  it("does not release a replacement entry through an old hold", () => {
+    const old = acquireUserRealtimeHub("user-1");
+    __resetUserRealtimeHubsForTests();
+    const current = acquireUserRealtimeHub("user-1");
+    old.release();
+    expect(created[1].removed).toBe(false);
+    expect(__hubRegistryForTests().size).toBe(1);
+    current.release();
   });
 });

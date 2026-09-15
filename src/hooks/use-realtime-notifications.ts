@@ -121,6 +121,7 @@ export function useRealtimeNotifications() {
     };
 
     const handleSuccess = () => {
+      clearRetry();
       const wasOffline = offlineToastShownRef.current;
       failureCountRef.current = 0;
       reconnectingRef.current = false;

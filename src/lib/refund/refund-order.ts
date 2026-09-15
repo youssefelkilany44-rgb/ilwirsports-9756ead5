@@ -120,17 +120,19 @@ export async function executeRefundOrder(
     .from("refund_requests")
     .select("id, idempotency_key, amount_cents, status")
     .eq("order_id", input.orderId)
-    .in("status", ["refunded", "processing"]);
+    .in("status", ["refunded", "processing", "UNVERIFIED"]);
 
   if (pastErr) {
     throw new Error(`REFUND_LEDGER_UNAVAILABLE: ${pastErr.message}`);
   }
 
-  // 4. Resolve payment row from orderId (never from caller)
+  // 4. Resolve a captured payment, not a newer failed/pending attempt.
   const { data: paymentRow, error: pErr } = await (supabaseAdmin.from("payments") as any)
     .select("*")
     .eq("order_id", input.orderId)
+    .in("status", ["paid", "succeeded", "partially_refunded", "refunded"])
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(1)
     .maybeSingle();
 
@@ -168,11 +170,11 @@ export async function executeRefundOrder(
   // post-claim re-query is authoritative and the provider is never called
   // until it passes.
   const inFlight = (pastRefunds ?? []).find(
-    (r: any) => r.status === "processing" && r.idempotency_key !== input.idempotencyKey,
+    (r: any) => (r.status === "processing" || r.status === "UNVERIFIED") && r.idempotency_key !== input.idempotencyKey,
   );
   if (inFlight) {
     throw new Error(
-      "REFUND_ALREADY_IN_FLIGHT: Another refund for this order is currently processing. Retry shortly.",
+      "REFUND_ALREADY_IN_FLIGHT: Another refund for this order is processing or UNVERIFIED. Reconciliation is required before a new refund.",
     );
   }
 
@@ -249,7 +251,7 @@ export async function executeRefundOrder(
     .from("refund_requests")
     .select("id, idempotency_key, amount_cents, status, created_at")
     .eq("order_id", input.orderId)
-    .in("status", ["refunded", "processing"]);
+    .in("status", ["refunded", "processing", "UNVERIFIED"]);
 
   if (postErr) {
     await (supabaseAdmin as any)
@@ -289,6 +291,17 @@ export async function executeRefundOrder(
     } catch {
       // Cleanup is best-effort; the original cap violation remains the error.
     }
+  }
+
+  // Unknown outcomes reserve their whole requested amount. They cannot lose
+  // an earliest-claim race: the provider may already have moved the money.
+  if ((postRefunds ?? []).some(
+    (r: any) => r.status === "UNVERIFIED" && r.idempotency_key !== input.idempotencyKey,
+  )) {
+    const reason =
+      "REFUND_ALREADY_IN_FLIGHT: Another refund for this order is UNVERIFIED. Reconciliation is required before a new refund.";
+    await failOwnedClaim(reason);
+    throw new Error(reason);
   }
 
   // Pure overdraft: settled refunds plus this request already exceed capture,
@@ -346,14 +359,21 @@ export async function executeRefundOrder(
   try {
     adapterResult = await adapter.refund(paymentRow as PaymentRow, refundAmount, input.idempotencyKey);
   } catch (err: any) {
-    await (supabaseAdmin as any)
+    // An exception is not proof the provider rejected the refund. Keep the
+    // amount reserved and the key burned until the outcome is reconciled.
+    const { error: persistErr } = await (supabaseAdmin as any)
       .from("refund_requests")
       .update({
-        status: "failed",
-        response_payload: { error: err.message },
+        status: "UNVERIFIED",
+        response_payload: { error: err instanceof Error ? err.message : String(err) },
         updated_at: new Date().toISOString(),
       })
       .eq("idempotency_key", input.idempotencyKey);
+    if (persistErr) {
+      throw new Error(
+        `REFUND_LEDGER_PERSIST_FAILED: provider outcome is unknown and the UNVERIFIED write failed (${persistErr.message}). The processing claim remains reserved; reconciliation required.`,
+      );
+    }
     throw err;
   }
 

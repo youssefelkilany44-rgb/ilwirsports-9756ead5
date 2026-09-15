@@ -128,6 +128,38 @@ describe("useRealtimeNotifications › backoff & recovery", () => {
     expect(subscribeCallbacks.length).toBe(4);
   });
 
+  it("cancels a pending retry when the current channel recovers", async () => {
+    const { unmount } = renderHook(() => useRealtimeNotifications(), { wrapper });
+    await act(flush);
+
+    act(() => subscribeCallbacks[0]("CHANNEL_ERROR"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    act(() => subscribeCallbacks[0]("SUBSCRIBED"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+
+    expect(subscribeCallbacks).toHaveLength(1);
+    expect(channels[0].removed).toBe(false);
+    // Recovery also resets backoff for a subsequent genuine failure.
+    act(() => subscribeCallbacks[0]("CHANNEL_ERROR"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(subscribeCallbacks).toHaveLength(2);
+    unmount();
+  });
+
+  it("ignores late CLOSED from the replaced channel after recovery", async () => {
+    const { unmount } = renderHook(() => useRealtimeNotifications(), { wrapper });
+    await act(flush);
+    act(() => subscribeCallbacks[0]("CHANNEL_ERROR"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    act(() => subscribeCallbacks[1]("SUBSCRIBED"));
+    act(() => subscribeCallbacks[0]("CLOSED"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(subscribeCallbacks).toHaveLength(2);
+    expect(channels[1].removed).toBe(false);
+    expect(toastFn.error).not.toHaveBeenCalled();
+    unmount();
+  });
+
   it("resets failures and shows restored toast on recovery", async () => {
     renderHook(() => useRealtimeNotifications(), { wrapper });
     await act(flush);

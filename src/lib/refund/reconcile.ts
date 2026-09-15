@@ -62,7 +62,7 @@ export async function reconcileRefundState(
   // 2. Read corresponding payment rows
   let payQuery = supabase
     .from("payments")
-    .select("id, order_id, payment_method, amount_cents, status, payment_ref, hitpay_payment_id");
+    .select("id, order_id, provider, amount_cents, status, provider_ref, created_at");
 
   if (orderIds && orderIds.length > 0) {
     payQuery = payQuery.in("order_id", orderIds);
@@ -74,9 +74,15 @@ export async function reconcileRefundState(
   }
 
   const paymentsByOrder = new Map<string, any>();
+  const settledStatuses = new Set(["paid", "succeeded", "partially_refunded", "refunded"]);
   for (const p of (paymentRows as any[]) || []) {
-    if (p.order_id) {
-      paymentsByOrder.set(p.order_id, p);
+    // Failed/pending attempts are not captures, regardless of their recency.
+    if (p.order_id && settledStatuses.has(p.status) && p.amount_cents > 0) {
+      const current = paymentsByOrder.get(p.order_id);
+      if (!current || String(p.created_at ?? "") > String(current.created_at ?? "") ||
+        (p.created_at === current.created_at && String(p.id) > String(current.id))) {
+        paymentsByOrder.set(p.order_id, p);
+      }
     }
   }
 
@@ -118,8 +124,9 @@ export async function reconcileRefundState(
       continue;
     }
 
-    // Check for UNVERIFIED status (missing providerRef)
-    if (r.status === "UNVERIFIED" || (!r.provider_ref && r.status === "refunded")) {
+    // An in-flight or unknown outcome is not reconciled, even with a reference.
+    if (r.status === "processing" || r.status === "UNVERIFIED" ||
+      (!r.provider_ref?.trim() && r.status === "refunded")) {
       drifts.push({
         orderId: r.order_id,
         paymentId: payment.id,
@@ -129,7 +136,7 @@ export async function reconcileRefundState(
         refundLedgerStatus: r.status,
         amountCents: r.amount_cents,
         driftType: "unverified_reference",
-        message: `Refund on order ${r.order_id} is marked UNVERIFIED (provider reference absent).`,
+        message: `Refund on order ${r.order_id} requires reconciliation (ledger status: ${r.status}; provider outcome or reference unverified).`,
         detectedAt: now,
       });
     }
@@ -138,16 +145,11 @@ export async function reconcileRefundState(
     // R1 partial-refund guard: a refunded ledger row against a paid-like
     // payment row is expected while the cumulative settled total stays
     // strictly below the captured amount — not drift.
-    if (r.status === "refunded" && payment.status !== "refunded") {
+    if (r.status === "refunded") {
       const cumulative = refundedTotalByOrder.get(r.order_id) ?? r.amount_cents ?? 0;
       const captured = payment.amount_cents ?? 0;
-      const paidLike =
-        payment.status === "paid" ||
-        payment.status === "partially_refunded" ||
-        payment.status === "succeeded";
-      if (paidLike && cumulative < captured) {
-        // Legitimate partial refund: payment correctly remains paid-like.
-      } else if (cumulative > captured) {
+      // Overcapture is drift even if the payment has already flipped to refunded.
+      if (cumulative > captured) {
         drifts.push({
           orderId: r.order_id,
           paymentId: payment.id,
@@ -160,7 +162,7 @@ export async function reconcileRefundState(
           message: `Cumulative refunded total (${cumulative}) exceeds captured payment amount (${captured}) for order ${r.order_id}.`,
           detectedAt: now,
         });
-      } else {
+      } else if (payment.status !== "refunded" && cumulative === captured) {
         drifts.push({
           orderId: r.order_id,
           paymentId: payment.id,
@@ -184,8 +186,8 @@ export async function reconcileRefundState(
       drifts.push({
         orderId: p.order_id,
         paymentId: p.id,
-        railId: p.payment_method || "unknown",
-        providerRef: p.hitpay_payment_id || p.payment_ref || null,
+        railId: p.provider || "unknown",
+        providerRef: p.provider_ref || null,
         paymentStatus: p.status,
         refundLedgerStatus: null,
         amountCents: p.amount_cents ?? 0,

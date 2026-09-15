@@ -107,6 +107,9 @@ export function useUnreadNotifications() {
     // was unread is unknowable from the payload, so recount from the source.
     const onHistoryDelete = () => { void headCounts(); };
     const onNotifDelete = () => { void headCounts(); };
+    const onStatus = (status: string) => {
+      if (status === "SUBSCRIBED") void headCounts();
+    };
 
     hub.onHistoryInsert.add(onHistoryInsert);
     hub.onHistoryUpdate.add(onHistoryUpdate);
@@ -114,6 +117,7 @@ export function useUnreadNotifications() {
     hub.onNotificationsInsert.add(onNotifInsert);
     hub.onNotificationsUpdate.add(onNotifUpdate);
     hub.onNotificationsDelete.add(onNotifDelete);
+    hub.onStatus.add(onStatus);
 
     return () => {
       hub.onHistoryInsert.delete(onHistoryInsert);
@@ -122,6 +126,7 @@ export function useUnreadNotifications() {
       hub.onNotificationsInsert.delete(onNotifInsert);
       hub.onNotificationsUpdate.delete(onNotifUpdate);
       hub.onNotificationsDelete.delete(onNotifDelete);
+      hub.onStatus.delete(onStatus);
       release();
     };
   }, [userId, headCounts]);
