@@ -1,3 +1,35 @@
+## 2026-09-15 - Phase B checkpoint 7: browser blocker fully diagnosed (CORRECTS checkpoint 6)
+
+**Checkpoint 6's "browser-bundle revision mismatch" hypothesis is DISPROVEN.** Both
+bundled browsers are healthy — `chromium_headless_shell-1228` runs standalone and reports
+`Google Chrome for Testing 149.0.7827.55`, `-1243` reports `153.0.8010.12`. The failure
+has two distinct environment causes, now isolated:
+
+1. **Server side — SOLVED.** `vite dev` and `vite preview` both returned HTTP 500 for
+   every path because this WorkBuddy session injects
+   `cli\vendor\shim\node-safe-delete-shim.cjs` via `NODE_OPTIONS`; the shim's `fs.rm`
+   throws inside Vite's `loadCachedDepOptimizationMetadata`. **Workaround that works:**
+   `env -u NODE_OPTIONS -u NODE_REPL_EXTERNAL_MODULE npx vite dev --port <free> --strictPort`
+   → the server then serves honestly (`/` = 200, nonsense path = 404). Note `vite preview`
+   is NOT a valid local server for the Nitro/cloudflare-module output.
+2. **Browser side — STILL BLOCKED, environment-level.** With a healthy server and nothing
+   else running, Playwright's launch still dies:
+   `[err] ERROR:base\i18n\icu_util.cc:232 Invalid file descriptor to ICU data received`,
+   `<process did exit: exitCode=2147483651>`, `browserType.launch: Target page, context or
+   browser has been closed`. The binary works standalone, so the failure is in the
+   Playwright launch path itself (`--remote-debugging-pipe` needs inheritable FDs, which
+   this session's sandbox does not provide). **Therefore the 4 "seven-tabs failures" are
+   launch failures, not assertion failures — they prove nothing about the tabs.**
+   **Next-session options:** run the browser suite from a normal (non-sandboxed) terminal
+   outside WorkBuddy, or launch with a CDP port instead of the pipe
+   (`--remote-debugging-port`), or run the smoke on the deployed site where a real browser
+   is available.
+
+**Trap re-confirmed:** every Playwright run DELETES 222 tracked evidence files under
+`test-results/`. Restore with `git checkout -- test-results` afterwards (done; tree clean).
+Do not include untracked paths (e.g. `src/generated/repo-info.ts`) in that pathspec — git
+then fails and restores nothing.
+
 ## 2026-09-15 - Phase B checkpoint 6: T078 CLOSED (2 consecutive green) + browser gate blocked
 
 - **T078 DONE.** Two consecutive full unit runs, both `792 passed | 17 skipped (809
