@@ -2,6 +2,20 @@
 
 ## 2026-09-15 live recheck (read-only)
 
+## 2026-09-15 MCP boundary reconciliation
+
+The feature tip now includes `38242318d4d74bd4e629b706d1e49270de133593`.
+The MCP inventory was reconciled from the current registry: 65 non-helper tools
+are imported and registered, including the three marketplace-import tools omitted
+from the old 62-row document. The read-only audit now allow-lists the three
+getter RPCs and rejects an arbitrary state-mutating RPC in its negative control.
+Focused evidence: `mcp-boundary-audit.test.ts`,
+`all-mcp-tools-registered.test.ts`, `mcp-registry-count.test.ts`, and
+`all-routes-mounted.test.ts` passed with 20/20 tests. The checkpoint was pushed
+to `codex/commerce-kernel-convergence` and verified with `git ls-remote`.
+This closes the source/documentation gate only; provider runtime, deployment,
+and owner-gated SQL remain unproven.
+
 Resume from `D:/app/ilwirsports2/_codex_work/ilwir-final-0915` on the feature
 branch only. The exact live migration-history query returned no rows for the
 six owner-gated IDs `20260914040000`, `20260914090000`, `20260914163500`,

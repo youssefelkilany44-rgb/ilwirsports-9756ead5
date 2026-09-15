@@ -1,5 +1,16 @@
 # ILWIR SPORTS - FINAL MAIN CONVERGENCE POINTER
 
+## 2026-09-15 MCP boundary reconciliation
+
+- `FEATURE_TIP_SHA`: `38242318d4d74bd4e629b706d1e49270de133593`
+- `REMOTE_FEATURE_SHA`: `38242318d4d74bd4e629b706d1e49270de133593` (verified with `git ls-remote`)
+- MCP source gate: 65 non-helper tools are registered; the three marketplace
+  importer tools are now represented in the inventory; the read-only audit has
+  an explicit getter-RPC allow-list and an unauthorized-RPC negative control.
+- Evidence: four focused suites, 20/20 tests; `git diff --check` passed.
+- Boundary: this is source/documentation proof only. It does not prove live MCP
+  provider behavior, deployed admin/store journeys, or owner-gated SQL.
+
 ## LIVE DATABASE RECHECK - 2026-09-15
 
 Read-only Lovable database project `30f83fcd-12f5-4c50-9ee3-df47d5332543`
@@ -43,7 +54,7 @@ join draft and forbidden team-identity migration remain excluded.
 
 - `CANONICAL_MAIN_SHA`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640` (fetched and
   verified from `origin/main`; not yet changed by this run).
-- `FEATURE_TIP_SHA`: `550e20033` local release tip in isolated worktree
+- `FEATURE_TIP_SHA`: `38242318d4d74bd4e629b706d1e49270de133593` local release tip in isolated worktree
   `ilwir-final-0915`; source code checkpoint remains
   `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`.
 - `RELEASE_BUILD_CHECKPOINT_SHA`: `550e20033`; production Vite/Nitro build
@@ -51,7 +62,7 @@ join draft and forbidden team-identity migration remain excluded.
 - `SOURCE_CODE_CHECKPOINT_SHA`: `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`;
   the Session-4 migration now preserves a later QR upgrade from host-attested
   status, with a focused regression test.
-- `REMOTE_FEATURE_SHA`: `b8888625501875077027c06ead0b1f3d9d0fa1b3` was pushed
+- `REMOTE_FEATURE_SHA`: `38242318d4d74bd4e629b706d1e49270de133593` was pushed
   to `codex/commerce-kernel-convergence` and verified with `git ls-remote`.
 - `STATUS`: source-integrated candidate; feature push verified; not deployed;
   not Lovable-published; production SQL owner-gated.

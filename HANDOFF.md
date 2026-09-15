@@ -1,12 +1,23 @@
+## 2026-09-15 — MCP boundary checkpoint (current source truth)
+
+- CHECKPOINT_SHA: `38242318d4d74bd4e629b706d1e49270de133593`
+- FEATURE_REMOTE: `codex/commerce-kernel-convergence` (remote SHA verified)
+- DID: reconciled the MCP registry/documentation at 65 tools and added the
+  explicit getter-RPC allow-list plus unauthorized-RPC negative control to the
+  read-only audit.
+- EVIDENCE: four focused suites passed, 20/20 tests; `git diff --check` passed.
+- NOT PROVEN: live MCP provider behavior, deployed Store/admin journeys, and
+  owner-gated production SQL.
+
 ## 2026-09-15 — Overnight convergence checkpoint (current source truth)
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
 - BRANCH: `ilwir-final-0915`
-- CURRENT_CANDIDATE_SHA: `550e20033` (source, documentation, and verified-build checkpoints)
+- CURRENT_CANDIDATE_SHA: `38242318d4d74bd4e629b706d1e49270de133593` (source, documentation, and verified-build checkpoints)
 - SOURCE_CODE_CHECKPOINT_SHA: `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`
 - RELEASE_BUILD_CHECKPOINT_SHA: `550e20033`
 - ORIGIN_MAIN_AT_FETCH: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`
-- FEATURE_PUSH_CHECKPOINT_SHA: `b8888625501875077027c06ead0b1f3d9d0fa1b3` (remote verified)
+- FEATURE_PUSH_CHECKPOINT_SHA: `38242318d4d74bd4e629b706d1e49270de133593` (remote verified)
 - STATUS: SOURCE_INTEGRATED; FEATURE_PUSH_VERIFIED; NOT_DEPLOYED; OWNER_DATABASE_ACTION_REQUIRED
 - LIVE RECHECK: the exact migration-history query returned no rows for
   `20260914040000`, `20260914090000`, `20260914163500`, `20260914200000`,
