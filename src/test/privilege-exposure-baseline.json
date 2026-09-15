@@ -56,6 +56,20 @@
       ],
       "reviewed": false
     },
+    "can_read_league_mvp_vote": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "why": "Called from the league_mvp_votes SELECT policy USING clause (migration 20260915063516), so the policy executes as the invoking authenticated role. PUBLIC and anon are explicitly revoked in the same migration."
+    },
+    "can_read_tournament_mvp_vote": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "why": "Called from the tournament_mvp_votes SELECT policy USING clause (migration 20260915063516), so the policy executes as the invoking authenticated role. PUBLIC and anon are explicitly revoked in the same migration."
+    },
     "can_view_gallery_album": {
       "roles": [
         "authenticated"
@@ -496,6 +510,13 @@
         "authenticated"
       ],
       "reviewed": false
+    },
+    "season_mvp_counts": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "why": "Aggregate-only season MVP board (src/lib/league-sheet-confirm.functions.ts getSeasonMvps) is called with the USER-scoped client, so authenticated needs EXECUTE. It returns per-candidate vote counts without voter identity; league_mvp_votes row reads stay scoped to fixture participants/organizers. PUBLIC and anon are explicitly revoked (migration 20260915063516)."
     },
     "send_session_player_update_atomic": {
       "roles": [

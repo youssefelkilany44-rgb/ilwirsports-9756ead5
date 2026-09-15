@@ -84,8 +84,14 @@ describe("session type matrix — visibility × access × payment", () => {
   });
 
   it("private access requires host approval server-side (not just UI)", () => {
-    // join_session recovery path throws this exact business rule
-    expect(src(SESSIONS_FN)).toMatch(/Host approval required to join this private session/);
+    // The rule is enforced inside the join_session RPC itself — a UI-only gate
+    // would be bypassable by calling the RPC directly. The exact business rule
+    // string lives in the SQL migration, not in the TS layer.
+    expect(
+      sql("20260915100000_join_session_current_gender_and_kicked_guard.sql"),
+    ).toMatch(/RAISE EXCEPTION 'Host approval required to join this private session'/);
+    // The TS layer only CLASSIFIES the server error; it never invents the decision.
+    expect(src(ACCESS)).toMatch(/includes\("host approval required"\)/);
     // Pure mirror agrees: only 'approved' grants private access
     expect(src(ACCESS)).toMatch(
       /return opts\.requestStatus === "approved"/,
