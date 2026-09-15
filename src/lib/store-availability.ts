@@ -43,8 +43,14 @@ export type AvailabilityInput = {
 };
 
 const toUnits = (value: unknown): number | null => {
-  const n = Number(value);
-  return Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : null;
+  // Only real numbers count as evidence. `Number(null)` is 0, which silently
+  // turns an absent `available` into "sold out": the public variant view has
+  // no `available` column until migration 20260914050000 lands, and
+  // normalizeProduct maps the missing key to null. Null/undefined must mean
+  // "unknown" and defer to stock — never a hard zero.
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(0, Math.trunc(value))
+    : null;
 };
 
 /**

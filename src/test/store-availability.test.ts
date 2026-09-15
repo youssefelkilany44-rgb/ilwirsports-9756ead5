@@ -69,6 +69,18 @@ describe("availableUnits — precedence of evidence", () => {
     expect(availableUnits({ available: "not a number" as unknown as number })).toBe(0);
   });
 
+  it("defers to stock when `available` is absent or null — never Number(null) -> 0", () => {
+    // The public variant view has no `available` column until migration
+    // 20260914050000 lands, and normalizeProduct maps the missing key to
+    // null. Null must mean "unknown" and fall through to stock; coercing it
+    // to 0 sold out every XP power-up on the live storefront (stock 1,000,000).
+    expect(availableUnits({ available: null, stock: 3 })).toBe(3);
+    expect(availableUnits({ available: undefined, stock: 3 })).toBe(3);
+    expect(availableUnits({ available: 0, stock: 3 })).toBe(0);
+    expect(isVariantPurchasable({ available: null, stock: 3 })).toBe(true);
+    expect(isVariantPurchasable({ available: 0, stock: 3 })).toBe(false);
+  });
+
   it("truncates fractional units rather than inventing half an item", () => {
     expect(availableUnits({ available: 2.9 })).toBe(2);
     expect(availableUnits({ stock: 3.7, reserved: 0 })).toBe(3);
