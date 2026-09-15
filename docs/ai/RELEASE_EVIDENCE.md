@@ -110,3 +110,10 @@ is the currently verified build path.
 - Focused commerce regression: 4 files / 39 tests passed. TypeScript and `git diff --check` passed. Feature-only push and direct remote SHA verification passed.
 - This is source evidence only. A deployed checkout refusal and persisted live audit row are not proven. No production SQL, Lovable publish, or main merge/push was performed.
 - NOT PROVEN: live S-G01 checkout, owner-gated SQL/postchecks, deployed Store/admin journeys, deployed TestSprite, HitPay settlement, and FCM device delivery.
+## Notification and join-boundary checkpoint - 2026-09-15
+
+- Pushed feature tip: `086325baf7fa29d359a025b80f2ab38bd292292b`; `origin/main` remains `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`.
+- `enqueueNotification` now records RPC errors/exceptions in `client_errors` with sanitized context.
+- `joinSession` fails closed when existing participation cannot be verified and does not perform a service-role count/upsert fallback during schema drift.
+- Evidence: notification packet 4 files / 11 tests; join packet 3 files / 21 tests; TypeScript PASS; `git diff --check` PASS.
+- Source evidence only: the owner-gated current-gender/kicked join migration remains unapplied, and live join, notification, Store/admin, TestSprite, HitPay, and FCM delivery remain unproven.

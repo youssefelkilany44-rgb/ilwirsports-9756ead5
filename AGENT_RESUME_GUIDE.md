@@ -1654,3 +1654,11 @@ editor/Publish, and authoritative production state remain BLOCKED_EXTERNAL/NOT_P
 - LIVE_LIMIT: the source audit path is covered, but a deployed checkout refusal and persisted live audit row remain unverified. No production SQL, Lovable publish, or main merge/push was performed.
 - NOT DONE: live S-G01 checkout proof, owner-gated migrations/postchecks, deployed Store/admin journeys, TestSprite deployment proof, HitPay settlement, and FCM device delivery.
 - NEXT: owner supplies a deployed/runtime checkout path or applies the approved database gates, then verifies the live audit row and role matrix.
+## 2026-09-15 - notification and join-boundary convergence checkpoint
+
+- LOCAL_HEAD: `086325baf7fa29d359a025b80f2ab38bd292292b`
+- FEATURE_REMOTE_SHA: `086325baf7fa29d359a025b80f2ab38bd292292b` (direct `git ls-remote` verification)
+- NOTIFICATION: `enqueueNotification` now records RPC errors and unexpected exceptions in `client_errors` without logging notification copy; successful joins remain independent of provider failure.
+- JOIN: the server wrapper now fails closed when it cannot verify the existing participant row and no longer performs a service-role count/upsert fallback. Permission errors are not treated as schema drift; the owner-applied `20260915100000_join_session_current_gender_and_kicked_guard.sql` remains the repair.
+- EVIDENCE: notification packet 4 files / 11 tests; join packet 3 files / 21 tests; TypeScript and `git diff --check` passed; feature-only pushes verified; `origin/main` remains `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`.
+- NOT PROVEN: live migration application/postchecks, deployed join/notification delivery, Store/admin journeys, TestSprite deployment, HitPay settlement, and FCM device delivery.

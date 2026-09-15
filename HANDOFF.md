@@ -3088,3 +3088,11 @@ Lovable Publish proof is included.
 - BLOCKER: live checkout refusal and persisted audit-row proof still require a deployed/runtime path. Source completion is not runtime completion.
 - OWNER BOUNDARY: no production SQL, Lovable publish, or main integration.
 - NOT DONE: live S-G01 proof, owner-gated SQL/postchecks, deployed Store/admin journeys, TestSprite deployment proof, HitPay settlement, and FCM device delivery.
+## 2026-09-15 - notification and join-boundary convergence checkpoint
+
+- SOURCE_CODE_CHECKPOINT_SHA: `086325baf7fa29d359a025b80f2ab38bd292292b`
+- FEATURE_REMOTE_SHA: `086325baf7fa29d359a025b80f2ab38bd292292b` (direct `git ls-remote` verification)
+- DID: persisted notification enqueue RPC failures to `client_errors`; removed the unsafe service-role join fallback and made participant verification fail closed.
+- TESTS: notification packet 4 files / 11 tests; join packet 3 files / 21 tests; TypeScript PASS; `git diff --check` PASS.
+- BLOCKER: `20260915100000_join_session_current_gender_and_kicked_guard.sql` is authored but not applied to the live database. No production SQL, Lovable publish, or main integration was performed.
+- NOT DONE: live join/notification proof, Store/admin deployed journeys, TestSprite deployment proof, HitPay settlement, and FCM device delivery.

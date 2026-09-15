@@ -392,3 +392,12 @@ or TestSprite run was performed in this checkpoint.
 - `EVIDENCE`: focused commerce regression packet 4 files / 39 tests, TypeScript, and diff check passed; feature-only push and remote SHA verification passed.
 - `STATUS`: source boundary complete; deployed refusal and live audit-row persistence remain unverified. No SQL, Lovable publish, or main merge was performed.
 - `NOT_PROVEN`: live S-G01 checkout, owner-gated SQL/postchecks, deployed Store/admin journeys, TestSprite deployment, HitPay settlement, and FCM device delivery.
+## 2026-09-15 - notification and join-boundary convergence checkpoint
+
+- `LOCAL_HEAD`: `086325baf7fa29d359a025b80f2ab38bd292292b`
+- `REMOTE_FEATURE_SHA`: `086325baf7fa29d359a025b80f2ab38bd292292b` (direct `git ls-remote` verification)
+- `ORIGIN_MAIN`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`; untouched.
+- `NOTIFICATION`: enqueue RPC failures and unexpected exceptions now persist sanitized `client_errors` telemetry; success remains best-effort for the join flow.
+- `JOIN`: participant-status verification fails closed; schema-drift fallback no longer bypasses the atomic database RPC with service-role writes. The current-gender/kicked-guard migration remains owner-applied and live-unverified.
+- `EVIDENCE`: notification 4-file / 11-test packet and join 3-file / 21-test packet passed; TypeScript and diff check passed.
+- `NOT_PROVEN`: live SQL application/postchecks, deployed join/notification delivery, Store/admin journeys, TestSprite, HitPay settlement, and FCM device delivery.
