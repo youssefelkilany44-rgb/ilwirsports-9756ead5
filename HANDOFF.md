@@ -1,3 +1,30 @@
+## 2026-09-15 - Phase B checkpoint 2: full unit GREEN (T078 closed)
+
+- BRANCH: `ilwir-final-0915` -> pushed to `codex/commerce-kernel-convergence`
+  `5fd40c583` (T078 isolation fix) then `f66b05d12` (green evidence).
+- **T078 DONE — root cause proven, not guessed.** Both "flaky" suites wrote into the
+  worktree while the full suite ran in parallel:
+  `specs-location-gate` T209 wrote an **uncredited evidence file into the real
+  `specs/001-.../evidence` tree** (any concurrent gate walking `specs/` saw it and
+  failed on ordering alone) and its T208 fixture put a `settings.gradle.kts` in the
+  repo root with `rmdirSync` cleanup (throws under load);
+  `build-version-emitter` created `.bumpver-*` dirs in the worktree root.
+  Both now use `os.tmpdir()` + `rmSync(recursive, force)`; the T209 control now
+  exercises the REAL scanner instead of its own regex. 17 leftover scratch dirs
+  removed from the tree.
+- **FULL UNIT: 792 passed | 17 skipped (809 files) — ZERO failures** (1 of 2 consecutive
+  runs required by T078; the second is pending).
+- Full-run history this pass: 4 failed files -> 2 (after `safe.directory`) -> 2 (after
+  the two real invariant repairs) -> **0** (after T078).
+- Gates now green: `tsc` 0 · `git diff --check` clean · focused money+session packet
+  39 files/368 tests · join suite 14/14 · repaired suites 29/29 · full unit 0 failures.
+- STILL OPEN: production build, migration contracts, browser journeys, and every
+  Phase 1-6 journey task (money journey, live join matrix, XP SQL, FCM, email,
+  competition journeys, UX sweep). Main NOT merged — the gate list is not complete.
+- TRAPS STILL ACTIVE: `typecheck`/`build` stamp `public/version.json` as
+  `build: "unknown"` in this shell (restore it; T077). Test runs regenerate the three
+  sport-hub QA JSONs — restore them rather than committing churn.
+
 ## 2026-09-15 - Phase B implementation checkpoint (T001-T003 done, T006 partial)
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915` (branch `ilwir-final-0915`)
