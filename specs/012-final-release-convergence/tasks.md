@@ -540,6 +540,20 @@ proof is a fabricated claim.
   - **Proof:** `git diff -- public/version.json` empty at commit time; the guard's output.
   - **NOT to change:** the production build stamping logic for real CI environments.
 
+- [ ] T078 P1 — De-flake the two load-sensitive suites (appended by converge, 2026-09-15)
+  - **Objective:** `src/test/build-version-emitter.test.ts` (7 tests) and
+    `src/test/specs-location-gate.test.ts` (2 tests) fail under a full-suite parallel
+    run but pass in isolation (measured: isolated 11/11 in 8.3s). Both mutate shared
+    filesystem state (`public/version.json`, `src/generated/repo-info.ts`, temp
+    fixtures), so concurrent workers race them. Fix by isolating their scratch
+    directories (per-test tmpdir), or by moving them into a serial vitest project.
+  - **Files:** the two suites; `vitest.config.ts` / workspace project config.
+  - **Tests:** the two suites must pass **inside** a full `--project unit` run, twice
+    consecutively.
+  - **Proof:** two consecutive full-run summaries with 0 failed files.
+  - **NOT to change:** what the suites assert (the artifact-emission and specs-location
+    contracts are legitimate).
+
 ---
 
 ## Dependencies
@@ -559,9 +573,10 @@ worktrees ONLY where file ownership does not overlap; otherwise serialize.
 
 ## Task count summary
 
-55 tasks (54 authored + T077 appended by converge) · 8 phases (0–7) · P0: T001, T002,
-T004, T006, T010, T012, T015, T016, T020, T021, T023, T024, T030, T031, T032, T034,
-T060, T061, T070, T071, T072, T073, T074, T076, T077 (25) · DONE so far: T001, T002,
-T003, T016, T023 (5) · PARTIAL: T006 (typecheck 0, diff clean, 39 files/368 tests),
-T020 (function-level half) · OWNER-GATED live halves: T012 (OG-2), T020/T024 (OG-1),
-T032 (OG-3) · EXTERNAL: T005 (tolerant), T032, T072 (OG-7).
+56 tasks (54 authored + T077 + T078 appended by converge) · 8 phases (0–7) · P0: T001,
+T002, T004, T006, T010, T012, T015, T016, T020, T021, T023, T024, T030, T031, T032,
+T034, T060, T061, T070, T071, T072, T073, T074, T076, T077 (25) · DONE: T001, T002,
+T003, T016, T023 (5) · PARTIAL: T006 (tsc 0, diff clean, focused packet 39/368 green,
+full unit 790/809 files — 2 load-sensitive flakes, see T078), T020 (function-level half)
+· OWNER-GATED live halves: T012 (OG-2), T020/T024 (OG-1), T032 (OG-3) · EXTERNAL: T005
+(tolerant), T032, T072 (OG-7).
