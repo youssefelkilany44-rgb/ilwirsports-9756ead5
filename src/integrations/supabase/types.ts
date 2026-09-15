@@ -12519,6 +12519,14 @@ export type Database = {
         Returns: boolean
       }
       can_control_arena: { Args: { p_session: string }; Returns: boolean }
+      can_read_league_mvp_vote: {
+        Args: { _fixture_id: string; _uid: string; _voter_id: string }
+        Returns: boolean
+      }
+      can_read_tournament_mvp_vote: {
+        Args: { _match_id: string; _uid: string; _voter_id: string }
+        Returns: boolean
+      }
       can_view_gallery_album: {
         Args: { _album_id: string; _user_id: string }
         Returns: boolean
@@ -13244,6 +13252,13 @@ export type Database = {
       restore_album: { Args: { _album_id: string }; Returns: undefined }
       revoke_session_mvp: { Args: { _award_id: string }; Returns: boolean }
       rollback_store_version: { Args: { _version_id: string }; Returns: Json }
+      season_mvp_counts: {
+        Args: { _season_id: string }
+        Returns: {
+          candidate_user_id: string
+          votes: number
+        }[]
+      }
       send_club_renewal_reminders: { Args: never; Returns: number }
       send_session_player_update_atomic: {
         Args: {
