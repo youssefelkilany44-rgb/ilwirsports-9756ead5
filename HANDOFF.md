@@ -3096,3 +3096,11 @@ Lovable Publish proof is included.
 - TESTS: notification packet 4 files / 11 tests; join packet 3 files / 21 tests; TypeScript PASS; `git diff --check` PASS.
 - BLOCKER: `20260915100000_join_session_current_gender_and_kicked_guard.sql` is authored but not applied to the live database. No production SQL, Lovable publish, or main integration was performed.
 - NOT DONE: live join/notification proof, Store/admin deployed journeys, TestSprite deployment proof, HitPay settlement, and FCM device delivery.
+## 2026-09-15 - refund/restock atomicity checkpoint
+
+- SOURCE_CODE_CHECKPOINT_SHA: `634052e89bac820c7ab4cf83a75de23985b87045`
+- FEATURE_REMOTE_SHA: `634052e89bac820c7ab4cf83a75de23985b87045` (direct `git ls-remote` verification)
+- DID: serialized the explicit restock latch with an order-row lock; revoked browser execution in the forward migration; rejected malformed RPC success payloads; and made refund settlement surface order-read/status-write failures.
+- TESTS: refund/restock packet 7 files / 76 tests; TypeScript PASS; `git diff --check` PASS.
+- BLOCKER: `20260915110000_restock_order_items_atomic_latch.sql` is owner-applied and live-unverified. No production SQL, Lovable publish, or main integration was performed.
+- NOT DONE: live inventory concurrency proof, deployed refund/reconciliation, Store/admin journeys, TestSprite deployment, HitPay settlement, and FCM device delivery.

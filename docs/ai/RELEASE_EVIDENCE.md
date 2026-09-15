@@ -117,3 +117,10 @@ is the currently verified build path.
 - `joinSession` fails closed when existing participation cannot be verified and does not perform a service-role count/upsert fallback during schema drift.
 - Evidence: notification packet 4 files / 11 tests; join packet 3 files / 21 tests; TypeScript PASS; `git diff --check` PASS.
 - Source evidence only: the owner-gated current-gender/kicked join migration remains unapplied, and live join, notification, Store/admin, TestSprite, HitPay, and FCM delivery remain unproven.
+## Refund/restock atomicity checkpoint - 2026-09-15
+
+- Pushed feature tip: `634052e89bac820c7ab4cf83a75de23985b87045`; `origin/main` remains `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`.
+- Added `20260915110000_restock_order_items_atomic_latch.sql`: owner-applied, row-lock serialized, service-role-only restock RPC.
+- The server rejects invalid restock RPC results and refund settlement now surfaces order read/status-write failures as reconciliation-required.
+- Evidence: refund/restock packet 7 files / 76 tests; TypeScript PASS; `git diff --check` PASS.
+- Source evidence only: migration application, live inventory concurrency, deployed refund/admin behavior, Store/admin, TestSprite, HitPay, and FCM delivery remain unproven.

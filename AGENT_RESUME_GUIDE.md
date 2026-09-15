@@ -1662,3 +1662,11 @@ editor/Publish, and authoritative production state remain BLOCKED_EXTERNAL/NOT_P
 - JOIN: the server wrapper now fails closed when it cannot verify the existing participant row and no longer performs a service-role count/upsert fallback. Permission errors are not treated as schema drift; the owner-applied `20260915100000_join_session_current_gender_and_kicked_guard.sql` remains the repair.
 - EVIDENCE: notification packet 4 files / 11 tests; join packet 3 files / 21 tests; TypeScript and `git diff --check` passed; feature-only pushes verified; `origin/main` remains `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`.
 - NOT PROVEN: live migration application/postchecks, deployed join/notification delivery, Store/admin journeys, TestSprite deployment, HitPay settlement, and FCM device delivery.
+## 2026-09-15 - refund/restock atomicity checkpoint
+
+- LOCAL_HEAD: `634052e89bac820c7ab4cf83a75de23985b87045`
+- FEATURE_REMOTE_SHA: `634052e89bac820c7ab4cf83a75de23985b87045` (direct `git ls-remote` verification)
+- DID: added owner-applied `20260915110000_restock_order_items_atomic_latch.sql` with an order-row lock, explicit service-role grant, and browser-role revocation. The server now rejects malformed restock RPC results and surfaces order read/status-write failures during refund settlement.
+- EVIDENCE: refund/restock packet 7 files / 76 tests; TypeScript PASS; `git diff --check` PASS; feature-only push PASS; `origin/main` remains `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`.
+- OWNER_APPLY_REQUIRED: the atomic restock migration is authored but not applied or live-proven. No production SQL, Lovable publish, or main integration was performed.
+- NOT PROVEN: live inventory concurrency, deployed refund/reconciliation, Store/admin journeys, TestSprite deployment, HitPay settlement, and FCM device delivery.

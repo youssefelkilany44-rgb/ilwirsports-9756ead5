@@ -401,3 +401,12 @@ or TestSprite run was performed in this checkpoint.
 - `JOIN`: participant-status verification fails closed; schema-drift fallback no longer bypasses the atomic database RPC with service-role writes. The current-gender/kicked-guard migration remains owner-applied and live-unverified.
 - `EVIDENCE`: notification 4-file / 11-test packet and join 3-file / 21-test packet passed; TypeScript and diff check passed.
 - `NOT_PROVEN`: live SQL application/postchecks, deployed join/notification delivery, Store/admin journeys, TestSprite, HitPay settlement, and FCM device delivery.
+## 2026-09-15 - refund/restock atomicity checkpoint
+
+- `LOCAL_HEAD`: `634052e89bac820c7ab4cf83a75de23985b87045`
+- `REMOTE_FEATURE_SHA`: `634052e89bac820c7ab4cf83a75de23985b87045` (direct `git ls-remote` verification)
+- `ORIGIN_MAIN`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`; untouched.
+- `RESTOCK`: the new forward migration locks the order row before reading `stock_restored`, keeps the operation service-role-only, and preserves preorder/explicit-opt-in semantics.
+- `REFUND`: malformed restock responses and order read/status-write failures now become actionable reconciliation failures instead of clean success.
+- `EVIDENCE`: refund/restock 7-file / 76-test packet, TypeScript, and diff check passed.
+- `NOT_PROVEN`: owner SQL application/postchecks, live inventory concurrency, deployed refund/reconciliation, Store/admin journeys, TestSprite, HitPay settlement, and FCM device delivery.
