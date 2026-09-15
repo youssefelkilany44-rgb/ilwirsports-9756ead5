@@ -1,3 +1,29 @@
+## 2026-09-15 - Phase B checkpoint 6: T078 CLOSED (2 consecutive green) + browser gate blocked
+
+- **T078 DONE.** Two consecutive full unit runs, both `792 passed | 17 skipped (809
+  files)` with **zero failures** (`DqE7G2` run: 4m 49s). The isolation fix is stable.
+- **T072 browser gate: EXTERNAL-BLOCKED, with evidence — not a product defect.**
+  Attempted the seven-tabs chromium smoke against the built output on `:8080`. The
+  browser **crashed at launch**, before rendering any page:
+  `[pid=15024][err] ERROR:base\i18n\icu_util.c:232 Invalid file descriptor to ICU data
+  received` then `process did exit: exitCode=2147483651` (0x80000003) and
+  `browserType.launch: Target page, context or browser has been closed`. The four
+  "failures" are therefore launch failures, NOT assertion failures — no page ever
+  loaded, so they say nothing about the seven tabs. This is the same host Chromium ICU
+  failure recorded in the `32ed331a` checkpoint.
+  **Two environment faults found, both actionable next session:**
+  1. The launch used `chromium_headless_shell-1228` while `chromium_headless_shell-1243`
+     is also installed — a browser-bundle/Playwright revision mismatch is the likely
+     cause of the ICU failure. Align the Playwright version to the installed revision
+     (or set the executable explicitly) and retry.
+  2. `Port 8080 is already in use` — a pre-existing server (from another session/agent)
+     was already serving that port, so the smoke was pointed at a foreign server. Kill
+     the stale listener or use a free port + `PLAYWRIGHT_BASE_URL`.
+  Server honesty check did pass: `/` → 200 and a nonsense path → 404.
+- Gate ledger: tsc 0 · unit 792/0 twice · focused 368 + 230 · join 14/14 · repaired 29/29
+  · migration contracts 35/35 · **production build exit 0** · browser BLOCKED (above) ·
+  live matrices owner-gated (OG-1/OG-2) · device push owner-gated (OG-3).
+
 ## 2026-09-15 - Phase B checkpoint 5: PRODUCTION BUILD GREEN
 
 - **`npm run build` exit 0** (`BUILD_EXIT=0`, log `/tmp/build-phaseb.log`): vite client +
