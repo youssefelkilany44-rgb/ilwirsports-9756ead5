@@ -71,9 +71,19 @@ export function LeagueSeasonCelebrationsHost() {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
+    // Season celebrations fire at most a handful of times per season, so a
+    // 12s poll per signed-in user was pure backend load (~115k calls). Poll
+    // slowly, and never while the tab is in the background.
+    const POLL_MS = 300_000;
+    const IDLE_MS = 60_000;
+
     async function tick() {
       if (!alive || current) {
-        timer = setTimeout(tick, 12_000);
+        timer = setTimeout(tick, POLL_MS);
+        return;
+      }
+      if (typeof document !== "undefined" && document.hidden) {
+        timer = setTimeout(tick, IDLE_MS);
         return;
       }
       const { data, error } = await supabase
@@ -93,13 +103,13 @@ export function LeagueSeasonCelebrationsHost() {
           (error as { code?: string }).code === "42501" ||
           /permission denied/i.test(error.message ?? "");
         if (denied) return;
-        timer = setTimeout(tick, 30_000);
+        timer = setTimeout(tick, POLL_MS);
         return;
       }
       const seen = loadSeen();
       const next = (data ?? []).find((r) => !seen.has(r.id)) as Row | undefined;
       if (next) setCurrent(next);
-      timer = setTimeout(tick, 12_000);
+      timer = setTimeout(tick, POLL_MS);
     }
 
     tick();
