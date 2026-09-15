@@ -42,6 +42,32 @@ it("refuses changed prices before writing an order", async () => {
   await expect(createQuotedOrder({ ...input(), expected_quote_hash: "0".repeat(64) }, "user-1")).rejects.toThrow("price changed");
   expect(state.from).not.toHaveBeenCalled();
 });
+it("records a membership pricing refusal at the real order boundary", async () => {
+  state.resolve.mockRejectedValue(
+    Object.assign(new Error("QUOTE_MEMBERSHIP_UNAVAILABLE"), {
+      code: "QUOTE_MEMBERSHIP_UNAVAILABLE",
+      reason: "database offline",
+    }),
+  );
+
+  await expect(createQuotedOrder(input(), "user-1")).rejects.toThrow("QUOTE_MEMBERSHIP_UNAVAILABLE");
+
+  expect(state.calls.find((call) => call.table === "store_audit_log")).toMatchObject({
+    action: "insert",
+    payload: {
+      actor: "user-1",
+      action: "order_pricing_refused",
+      entity: "order",
+      entity_id: null,
+      after: expect.objectContaining({
+        user_id: "user-1",
+        reason: "database offline",
+        source: "createQuotedOrder",
+      }),
+    },
+  });
+  expect(state.calls.some((call) => call.table === "orders")).toBe(false);
+});
 it("fails the draft and stops before payment when item persistence fails", async () => {
   state.itemError = true;
   await expect(createQuotedOrder(input(), "user-1")).rejects.toThrow("could not be saved");

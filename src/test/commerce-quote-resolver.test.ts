@@ -35,8 +35,17 @@ it.each(["product_variants", "orders", "commerce_welcome_claims", "store_volume_
   await expect(resolveCommerceQuote(client({ [table]: { data: null, count: null, error: { message: "denied" } } }), request, "user-1")).rejects.toThrow("QUOTE_READ_FAILED");
 });
 it("does not treat failed membership lookup as free membership", async () => {
-  membership.mockResolvedValue({ ok: false });
-  await expect(resolveCommerceQuote(client(), request, "user-1")).rejects.toThrow("QUOTE_MEMBERSHIP_UNAVAILABLE");
+  membership.mockResolvedValue({ ok: false, reason: "database offline" });
+  try {
+    await resolveCommerceQuote(client(), request, "user-1");
+    throw new Error("expected quote resolution to refuse pricing");
+  } catch (error) {
+    expect(error).toMatchObject({
+      message: "QUOTE_MEMBERSHIP_UNAVAILABLE",
+      code: "QUOTE_MEMBERSHIP_UNAVAILABLE",
+      reason: "database offline",
+    });
+  }
 });
 it("refuses the unscoped legacy volume campaign", async () => {
   await expect(resolveCommerceQuote(client({ store_volume_tiers: { data: [{ product_id: null }], error: null } }), request, null)).rejects.toThrow("QUOTE_UNSCOPED");

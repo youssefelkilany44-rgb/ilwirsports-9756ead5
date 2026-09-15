@@ -8,6 +8,18 @@ type QuoteClient = {
   rpc: (...args: any[]) => PromiseLike<{ data: unknown; error: unknown }>;
 };
 
+type MembershipUnavailableError = Error & {
+  code: "QUOTE_MEMBERSHIP_UNAVAILABLE";
+  reason: string;
+};
+
+function membershipUnavailable(reason: string): MembershipUnavailableError {
+  const error = new Error("QUOTE_MEMBERSHIP_UNAVAILABLE") as MembershipUnavailableError;
+  error.code = "QUOTE_MEMBERSHIP_UNAVAILABLE";
+  error.reason = reason;
+  return error;
+}
+
 export type QuoteRequest = {
   items: Array<{ variant_id: string; quantity: number }>;
   shipping_country?: string;
@@ -39,7 +51,7 @@ export async function resolveCommerceQuote(
   let welcomeEligible = false;
   if (userId) {
     const membership = await resolveActiveMembershipTier(client, userId);
-    if (!membership.ok) throw new Error("QUOTE_MEMBERSHIP_UNAVAILABLE");
+    if (!membership.ok) throw membershipUnavailable(membership.reason);
     tier = membership.tier;
     const { count, error } = await client.from("orders").select("id", { count: "exact", head: true })
       .eq("user_id", userId).in("status", ["paid", "packed", "shipped", "delivered", "refund_requested", "refunded"]);

@@ -11,10 +11,52 @@ type OrderInput = QuoteRequest & {
   notes?: string | null;
 };
 
+type QuoteFailure = Error & { code?: string; reason?: string };
+
+async function recordOrderPricingRefusal(client: any, userId: string, reason: string): Promise<void> {
+  try {
+    const { error } = await client.from("store_audit_log").insert({
+      actor: userId,
+      action: "order_pricing_refused",
+      entity: "order",
+      entity_id: null,
+      after: {
+        user_id: userId,
+        reason,
+        source: "createQuotedOrder",
+        timestamp: new Date().toISOString(),
+      },
+    });
+    if (error) console.warn("[commerce] pricing refusal audit failed", error.message);
+  } catch (error) {
+    console.warn(
+      "[commerce] pricing refusal audit failed",
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+}
+
 /** One writer for guest and member orders; all money comes from the server quote. */
 export async function createQuotedOrder(input: OrderInput, userId: string | null, guestEmail?: string) {
   const { supabaseAdmin: client } = await import("@/integrations/supabase/client.server");
-  const quote = await resolveCommerceQuote(client, input, userId);
+  let quote: Awaited<ReturnType<typeof resolveCommerceQuote>>;
+  try {
+    quote = await resolveCommerceQuote(client, input, userId);
+  } catch (error) {
+    const failure = error as QuoteFailure;
+    if (
+      userId &&
+      (failure.code === "QUOTE_MEMBERSHIP_UNAVAILABLE" ||
+        failure.message === "QUOTE_MEMBERSHIP_UNAVAILABLE")
+    ) {
+      await recordOrderPricingRefusal(
+        client,
+        userId,
+        failure.reason ?? "Membership status could not be verified",
+      );
+    }
+    throw error;
+  }
   if (quote.quote_hash !== input.expected_quote_hash) throw new Error("Your price changed. Refresh your order summary before continuing.");
   const physical = quote.shipping_region !== null;
   if (physical && (!input.shipping_address?.trim() || !input.shipping_city?.trim() || !input.shipping_postcode?.trim())) {
