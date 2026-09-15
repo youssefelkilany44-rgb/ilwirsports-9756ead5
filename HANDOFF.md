@@ -1,4 +1,26 @@
-## 2026-09-15 — MCP boundary checkpoint (current source truth)
+## 2026-09-15 - MCP boundary checkpoint (previous source truth)
+
+## 2026-09-15 - PDP navigation lifecycle checkpoint (latest code)
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
+- BRANCH: `ilwir-final-0915`
+- SOURCE_CODE_CHECKPOINT_SHA: `32d331a15f710b22ec71740c89bea87a7b13ae09`
+- FEATURE_REMOTE_CODE_SHA: `32d331a15f710b22ec71740c89bea87a7b13ae09`
+  (verified with `git ls-remote` on `codex/commerce-kernel-convergence`).
+- DID: `BottomNav` now rebinds its measurement effect on PDP visibility changes
+  and releases the shared `--bottom-nav-h` token while `/product/*` is active.
+  This closes the route-transition hole that could leave a sticky purchase bar
+  with a stale or missing offset after entering or leaving a PDP.
+- EVIDENCE: focused layout/mobile coverage 54/54, direct TypeScript PASS,
+  `git diff --check` PASS, and the 8 GB Vite/Nitro production build PASS.
+- NOT PROVEN: host browser rendering (Chromium ICU startup failure), deployed
+  TestSprite, live PostgREST/RLS, production SQL, HitPay settlement, and FCM
+  device delivery. Local `/store` is only a source/runtime smoke check; it
+  reports the missing local `SUPABASE_SERVICE_ROLE_KEY`.
+- OWNER BOUNDARY: feature branch only; no main merge, Lovable publish, or
+  production SQL was performed.
+
+## 2026-09-15 - MCP boundary checkpoint (previous source truth)
 
 - CHECKPOINT_SHA: `fae3748b3a22ed7748ef5be676591a0a01a0e8db`
 - FEATURE_REMOTE: `codex/commerce-kernel-convergence` (remote SHA verified)

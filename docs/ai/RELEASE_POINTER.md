@@ -1,5 +1,22 @@
 # ILWIR SPORTS - FINAL MAIN CONVERGENCE POINTER
 
+## 2026-09-15 - latest feature code checkpoint
+
+- `SOURCE_CODE_CHECKPOINT_SHA`: `32d331a15f710b22ec71740c89bea87a7b13ae09`
+- `REMOTE_FEATURE_CODE_SHA`: `32d331a15f710b22ec71740c89bea87a7b13ae09`
+  (verified with `git ls-remote` for `codex/commerce-kernel-convergence`)
+- `DID`: `BottomNav` now rebinds the bottom-nav height measurement when PDP
+  visibility changes and clears the shared token while `/product/*` is active.
+  This prevents stale or missing offset state for PDP sticky purchase actions.
+- `EVIDENCE`: focused layout/mobile tests `54/54`; direct TypeScript PASS;
+  `git diff --check` PASS; 8 GB Vite/Nitro production build PASS.
+- `STATUS`: feature branch checkpoint only; main was not changed, Lovable was
+  not published, and production SQL was not applied.
+- `NOT_PROVEN`: host browser rendering (Chromium ICU failure), deployed
+  TestSprite (credential `EPERM`, no deployed target), live RLS/PostgREST,
+  HitPay settlement, and FCM device delivery. Local `/store` remains limited
+  by the missing local `SUPABASE_SERVICE_ROLE_KEY`.
+
 ## 2026-09-15 MCP boundary reconciliation
 
 - `FEATURE_TIP_SHA`: `fae3748b3a22ed7748ef5be676591a0a01a0e8db`

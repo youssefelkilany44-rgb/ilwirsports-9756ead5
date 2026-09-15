@@ -1,5 +1,24 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
+## 2026-09-15 - PDP navigation lifecycle checkpoint (latest code)
+
+- SOURCE_CODE_CHECKPOINT_SHA: `32d331a15f710b22ec71740c89bea87a7b13ae09`
+- FEATURE_REMOTE_CODE_SHA: `32d331a15f710b22ec71740c89bea87a7b13ae09`
+  (verified with `git ls-remote` on `codex/commerce-kernel-convergence`).
+- DID: made the shared `BottomNav` publish/release its `--bottom-nav-h` token
+  when the route enters or leaves `/product/*`, so PDP sticky purchase bars do
+  not inherit a stale or missing bottom-nav offset after navigation.
+- EVIDENCE: focused layout/mobile suites passed 54/54; direct TypeScript passed;
+  `git diff --check` passed; the 8 GB Vite/Nitro production build passed.
+- LOCAL RUNTIME LIMIT: the local `/store` route rendered, but its backend
+  overlay reported the expected missing local `SUPABASE_SERVICE_ROLE_KEY`.
+  This is not production proof.
+- NOT PROVEN: browser rendering on this host (Chromium ICU startup failure),
+  deployed TestSprite (credential-file `EPERM` and no deployed target), live
+  PostgREST/RLS, production SQL, HitPay settlement, and FCM device delivery.
+- NEXT: keep working from this isolated feature worktree; do not merge main,
+  publish Lovable, or apply production SQL without owner authorization.
+
 ## 2026-09-15 live recheck (read-only)
 
 ## 2026-09-15 MCP boundary reconciliation
