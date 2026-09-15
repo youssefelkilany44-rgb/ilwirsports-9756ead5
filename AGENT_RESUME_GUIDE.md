@@ -16,6 +16,11 @@ to `codex/commerce-kernel-convergence` and verified with `git ls-remote`.
 This closes the source/documentation gate only; provider runtime, deployment,
 and owner-gated SQL remain unproven.
 
+The same reconciliation pass confirmed Spec 006 S-C11f was already implemented:
+`ClubActionTiersView` uses the localized tier keys and the focused club/i18n
+coverage passes 11/11. The task ledger now records it as source-complete while
+browser and screen-reader delivery stays external.
+
 Resume from `D:/app/ilwirsports2/_codex_work/ilwir-final-0915` on the feature
 branch only. The exact live migration-history query returned no rows for the
 six owner-gated IDs `20260914040000`, `20260914090000`, `20260914163500`,

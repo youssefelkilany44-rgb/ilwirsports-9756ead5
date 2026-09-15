@@ -9,6 +9,11 @@
 - NOT PROVEN: live MCP provider behavior, deployed Store/admin journeys, and
   owner-gated production SQL.
 
+- SOURCE RECONCILIATION: Spec 006 S-C11f was stale in the task ledger. The
+  current `ClubActionTiersView` uses localized tier keys and the focused
+  club/i18n coverage passes 11/11; browser and screen-reader delivery remains
+  external.
+
 ## 2026-09-15 — Overnight convergence checkpoint (current source truth)
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`

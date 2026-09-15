@@ -10,6 +10,8 @@
 - Evidence: four focused suites, 20/20 tests; `git diff --check` passed.
 - Boundary: this is source/documentation proof only. It does not prove live MCP
   provider behavior, deployed admin/store journeys, or owner-gated SQL.
+- Spec 006 S-C11f is source-complete: club action-tier group names resolve
+  through the locale dictionaries and the focused club/i18n gate passes 11/11.
 
 ## LIVE DATABASE RECHECK - 2026-09-15
 

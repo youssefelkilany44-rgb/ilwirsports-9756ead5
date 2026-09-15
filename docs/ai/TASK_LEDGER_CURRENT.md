@@ -184,7 +184,7 @@
 | `006/S-C11c@177` | 006 | `S-C11c` | 177 | `DONE_AND_PROVEN` | Verified 100% green by existing automated test suites and compiler gates |
 | `006/S-C11d@178` | 006 | `S-C11d` | 178 | `EXTERNAL_PROOF_REQUIRED` | Complete in source; requires live production runtime verification |
 | `006/S-C11e@179` | 006 | `S-C11e` | 179 | `EXTERNAL_PROOF_REQUIRED` | Complete in source; requires live production runtime verification |
-| `006/S-C11f@193` | 006 | `S-C11f` | 193 | `EXTERNAL_PROOF_REQUIRED` | Complete in source; requires live production runtime verification |
+| `006/S-C11f@193` | 006 | `S-C11f` | 193 | `DONE_SOURCE_ONLY` | `ClubActionTiersView` uses localized tier keys; club action-tier and seven-locale coverage gates pass 11/11; browser/screen-reader delivery remains external |
 | `006/S-C11g@194` | 006 | `S-C11g` | 194 | `DONE_SOURCE_ONLY` | Source implementation complete in candidate HEAD; awaiting live deployment |
 | `006/S-M02a@195` | 006 | `S-M02a` | 195 | `DONE_SOURCE_ONLY` | Explicit getter-RPC allow-list and unauthorized-RPC negative control pass in `src/test/mcp-boundary-audit.test.ts`; live provider/runtime proof remains external |
 | `006/S-X07@196` | 006 | `S-X07` | 196 | `DONE_SOURCE_ONLY` | Source implementation complete in candidate HEAD; awaiting live deployment |
