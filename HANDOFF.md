@@ -1,3 +1,66 @@
+## 2026-09-15 - Phase B implementation checkpoint (T001-T003 done, T006 partial)
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915` (branch `ilwir-final-0915`)
+- T001 DONE — credentialed fetch works (`wincred` recipe). `origin/main` =
+  `de22a85c0339b044fa76e718331a6d8edba9f553`; remote branch tip =
+  `83c8c14c51c0e2fe76ed93e46e9a6c40886033aa` = local HEAD; `rev-list --left-right
+  --count origin/main...HEAD` = `0 106` → **0 behind, 106 ahead**; main fully contained.
+  **No integration needed.**
+- T002 DONE — the guarded-rejoin fix is **already live** in
+  `guard_session_participant_update()` (branch gated by `ilwir.join_authorized` +
+  `OLD.user_id = actor`); `participant_status` = `joined,waitlist,left,kicked,attended`
+  (kicked distinct → cannot rejoin). The untracked migration is the repo-side encoding,
+  idempotent and fail-loud → **kept + committed**. Focused suite 14/14.
+- T003 DONE — the three QA JSON diffs are real regenerations (rolling history + fresh
+  timestamp, identical results 38/0/38) → kept.
+- T006 PARTIAL — `git diff --check` CLEAN; `npm run typecheck` exit 0; focused
+  money+session packet **39 files / 368 tests passed, 0 failed** (incl. seeded-Postgres
+  `hitpay-webhook-paid-order` 2/2 and `hitpay-webhook-idempotency-sandbox` 5/5 with
+  unsigned + tampered-signature negative controls). Full unit + build not yet run.
+- **LIVE TRUTH CORRECTIONS (4 pointer claims were stale):** `authenticated` EXECUTE on
+  `restock_order_items` = false (fixed live); anon+authenticated SELECT on
+  `sessions.qr_token` = false (fixed live); live `join_session` has no
+  `gender_restriction` reference (fixed live); rejoin guard branch present (fixed live).
+  **Still open:** `xp_on_participant_change` has no `attended_at` reference and branches
+  on `status='attended'` — the one true remaining live P0 (T024, owner SQL).
+- **METHOD CORRECTION:** the six repo migration filenames never appear in
+  `supabase_migrations.schema_migrations`; the versions actually applied since 09-14 are
+  `20260914093805`, `20260914114611`, `20260914114939`, `20260915063516`,
+  `20260915063958`. A repo filename is not proof of (non-)application — read the live
+  object (function body, privilege, trigger).
+- **TRAP FOUND + HANDLED:** `npm run typecheck`/`build` regenerate `public/version.json`
+  and stamp `build: "unknown"`, `repo_owner: null` in this shell (it cannot read the
+  remote). Restored to the true stamp; **never commit `build: unknown`** (new task T077).
+- NEXT: T004 (re-probe matrix by object inspection), T010/T012 money journey, T021 join
+  matrix, T024 owner SQL, then Phase 6 UX sweep and Phase 7 gates.
+- NOT DONE: 50 of 54 tasks; live behavioral matrices; full unit; production build;
+  browser journeys; device push (OG-3); sandbox settlement (OG-2); publish (OG-4).
+
+## 2026-09-15 - Phase A spec-compiler checkpoint (Astra pass, no implementation)
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915` (spec files added only)
+- DID: authored the full Spec Kit package `specs/012-final-release-convergence/`
+  (spec.md, plan.md, tasks.md, checklists/requirements.md,
+  checklists/release-readiness.md, analysis.md); pointed `.specify/feature.json` at
+  012; appended section F to `specs/SPEC-REGISTRY.md`.
+- VERIFIED THIS PASS (read-only): worktree HEAD `83c8c14c51c0e2fe76ed93e46e9a6c40886033aa`
+  contains `origin/main` `9600f8976714cedbcbfd4d55c8aeabbd9fbff640` (0 behind) and
+  pointer-claimed `9a0b3bf6`; cached `origin/codex/commerce-kernel-convergence` =
+  `343b5884d71fd372e2e715354659bfdbc183c778` (behind local; true remote tip needs a
+  credentialed fetch — T001). Live probes: orders 59 (9 paid / 50 abandoned), store
+  overview 12 products / 4 live / 8 archived. Lovable project published,
+  `latest_commit_sha de22a85c`, DB enabled.
+- UNTOUCHED: uncommitted `supabase/migrations/20260915120000_join_session_guarded_rejoin.sql`,
+  modified `src/test/join-session-current-schema-regression.test.ts`, and the three QA
+  JSONs — reconciliation is task T002, not a silent stomp.
+- ANALYZE: clean (one self-found inconsistency repaired at its artifact; see
+  `specs/012-final-release-convergence/analysis.md`).
+- NEXT: `/speckit.implement` under the implementation model, starting at T001
+  (credentialed fetch + remote-tip integration). Owner gates OG-1..OG-7 are in
+  `specs/012-final-release-convergence/spec.md` §8.
+- NOT DONE: everything in tasks.md (54 tasks, 0 implemented by design — Phase A stops
+  at the analyze-clean handoff).
+
 ## 2026-09-15 - current read-only convergence checkpoint
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`

@@ -11,6 +11,17 @@ const migration = readFileSync(
 );
 
 describe("join_session current-schema repair", () => {
+  it("authorizes left rejoin only inside the checked RPC and preserves guard boundaries", () => {
+    const repair = readFileSync(resolve(process.cwd(), "supabase/migrations/20260915120000_join_session_guarded_rejoin.sql"), "utf8");
+    expect(repair).toContain("OLD.status = 'left'::public.participant_status");
+    expect(repair).toContain("AND OLD.user_id = actor");
+    expect(repair).toContain("current_setting('ilwir.join_authorized', true)");
+    expect(repair).toContain("IF NEW.status IS DISTINCT FROM OLD.status THEN");
+    expect(repair).toContain("manual review required");
+    expect(repair).not.toContain("DISABLE TRIGGER");
+    expect(repair).not.toContain("SET row_security");
+    expect(repair).toContain("PERFORM set_config(''ilwir.join_authorized'', '''', true); RETURN _status;");
+  });
   it("is a forward migration after the latest attendance boundary", () => {
     expect(Number("20260915100000")).toBeGreaterThan(Number("20260914210000"));
     expect(migration).toContain("CREATE OR REPLACE FUNCTION public.join_session");

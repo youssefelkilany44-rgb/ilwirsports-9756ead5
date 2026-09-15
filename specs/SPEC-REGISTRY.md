@@ -79,3 +79,11 @@ you publish, and no agent may close it.
 directories were inflating every status report, including mine. Before reporting the size of the
 work, check that each unit has a `spec.md` and is not an audit, a ledger, or a design note that
 happened to be filed in the same folder.
+
+## F. Umbrella added 2026-09-15
+
+**`012-final-release-convergence`** is the final release umbrella: full chain (spec + plan +
+tasks + checklists + analyze, all authored 2026-09-15 by the Phase A compiler). It does not
+restate 001–011 — it references them and owns only the release remainder: incomplete journeys,
+live P0/P1 defects, production proof, integration, and the OG-1..OG-7 owner/external gates.
+54 tasks, 8 phases, 24 P0. Entry point for `/speckit.implement`.
