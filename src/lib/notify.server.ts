@@ -58,43 +58,58 @@ export type EnqueueResult =
   | { sent: false; reason: string };
 
 export async function enqueueNotification(args: EnqueueArgs): Promise<EnqueueResult> {
-  const { data, error } = await supabaseAdmin.rpc("enqueue_notification", {
-    _user_id: args.userId,
-    _category: args.category,
-    _type: args.type,
-    _title: args.title,
-    _body: args.body ?? undefined,
-    _link: args.link ?? undefined,
-    _dedup_key: args.dedupKey ?? undefined,
-    _priority: Math.max(1, Math.min(10, Math.round(args.priority ?? 5))),
-    _campaign_id: args.campaignId ?? undefined,
-    _metadata: (args.metadata ?? {}) as never,
-  });
-  if (error) {
-    return { sent: false, reason: `rpc_error:${error.message}` };
-  }
-  const row = data as { sent?: boolean; reason?: string; notification_id?: string } | null;
-  if (row?.sent && row.notification_id) {
-    // The RPC already recorded the in-app notification and applied the FULL
-    // ladder (per-category prefs, quiet hours, daily caps, cooldowns, dedupe,
-    // engagement-decay). A `sent:true` therefore means a device push is both
-    // warranted and non-duplicative — so deliver it. Without this, enqueue
-    // notifications (session reminders, weather alerts, host ops, waitlist
-    // promotions, …) only ever reached the in-app bell and never buzzed a
-    // phone, despite every caller documenting "fan a push out". Best-effort:
-    // a push failure never changes the enqueue result.
-    await pushEnqueuedToDevices({
-      userId: args.userId,
-      title: args.title,
-      body: args.body ?? null,
-      link: args.link ?? null,
-      notificationId: row.notification_id,
-      category: args.category,
-      metadata: args.metadata,
+  const context = {
+    userId: args.userId,
+    category: args.category,
+    type: args.type,
+    dedupKey: args.dedupKey ?? null,
+  };
+  try {
+    const { data, error } = await supabaseAdmin.rpc("enqueue_notification", {
+      _user_id: args.userId,
+      _category: args.category,
+      _type: args.type,
+      _title: args.title,
+      _body: args.body ?? undefined,
+      _link: args.link ?? undefined,
+      _dedup_key: args.dedupKey ?? undefined,
+      _priority: Math.max(1, Math.min(10, Math.round(args.priority ?? 5))),
+      _campaign_id: args.campaignId ?? undefined,
+      _metadata: (args.metadata ?? {}) as never,
     });
-    return { sent: true, notificationId: row.notification_id };
+    if (error) {
+      // A permission/schema/provider error must remain visible after the
+      // caller's best-effort warning has scrolled away. Do not log title/body.
+      await logNotifyFailure("enqueue_rpc", error.message, context);
+      return { sent: false, reason: `rpc_error:${error.message}` };
+    }
+    const row = data as { sent?: boolean; reason?: string; notification_id?: string } | null;
+    if (row?.sent && row.notification_id) {
+      // The RPC already recorded the in-app notification and applied the FULL
+      // ladder (per-category prefs, quiet hours, daily caps, cooldowns, dedupe,
+      // engagement-decay). A `sent:true` therefore means a device push is both
+      // warranted and non-duplicative — so deliver it. Without this, enqueue
+      // notifications (session reminders, weather alerts, host ops, waitlist
+      // promotions, …) only ever reached the in-app bell and never buzzed a
+      // phone, despite every caller documenting "fan a push out". Best-effort:
+      // a push failure never changes the enqueue result.
+      await pushEnqueuedToDevices({
+        userId: args.userId,
+        title: args.title,
+        body: args.body ?? null,
+        link: args.link ?? null,
+        notificationId: row.notification_id,
+        category: args.category,
+        metadata: args.metadata,
+      });
+      return { sent: true, notificationId: row.notification_id };
+    }
+    return { sent: false, reason: row?.reason ?? "unknown" };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await logNotifyFailure("enqueue_rpc", message, context);
+    return { sent: false, reason: `rpc_exception:${message}` };
   }
-  return { sent: false, reason: row?.reason ?? "unknown" };
 }
 
 /**
