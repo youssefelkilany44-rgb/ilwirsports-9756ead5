@@ -117,6 +117,18 @@ describe("S4-B · attended_at is a server-authorized stamp (F-02)", () => {
     expect(src).toMatch(/FUNCTION\s+public\.checkin_with_qr_self\s*\(/);
     expect(src).toMatch(/source',\s*'self_qr'|'self_qr'/);
   });
+
+  it("lets a later QR check upgrade host-attested attendance", () => {
+    const src = migration(BOUNDARY);
+    // A host override has status=attended but attended_at=NULL. The self QR
+    // path must only no-op once the trusted stamp already exists.
+    expect(src).toMatch(
+      /v_participant\.status\s*=\s*'attended'::public\.participant_status[\s\S]*?v_participant\.attended_at\s+IS\s+NOT\s+NULL/,
+    );
+    expect(src).toMatch(
+      /v_participant\.status\s+NOT\s+IN\s*\([\s\S]*?'joined'::public\.participant_status[\s\S]*?'attended'::public\.participant_status/,
+    );
+  });
 });
 
 describe("S4-C · reader and writer halves agree on provenance", () => {

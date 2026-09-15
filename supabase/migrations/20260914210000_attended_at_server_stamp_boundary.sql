@@ -380,7 +380,11 @@ BEGIN
     RAISE EXCEPTION 'not_a_participant' USING ERRCODE = '42501';
   END IF;
 
-  IF v_participant.status = 'attended' THEN
+  -- A host emergency override deliberately leaves attended_at NULL. If that
+  -- player later presents the real QR token, upgrade the existing
+  -- host-attested row to verified instead of treating it as a no-op.
+  IF v_participant.status = 'attended'::public.participant_status
+     AND v_participant.attended_at IS NOT NULL THEN
     RETURN jsonb_build_object(
       'ok', true, 'changed', false,
       'previous_status', v_participant.status,
@@ -388,7 +392,10 @@ BEGIN
     );
   END IF;
 
-  IF v_participant.status <> 'joined' THEN
+  IF v_participant.status NOT IN (
+    'joined'::public.participant_status,
+    'attended'::public.participant_status
+  ) THEN
     RAISE EXCEPTION 'invalid_status_transition' USING ERRCODE = '22023';
   END IF;
 
