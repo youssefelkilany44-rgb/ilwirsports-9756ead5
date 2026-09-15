@@ -124,3 +124,10 @@ is the currently verified build path.
 - The server rejects invalid restock RPC results and refund settlement now surfaces order read/status-write failures as reconciliation-required.
 - Evidence: refund/restock packet 7 files / 76 tests; TypeScript PASS; `git diff --check` PASS.
 - Source evidence only: migration application, live inventory concurrency, deployed refund/admin behavior, Store/admin, TestSprite, HitPay, and FCM delivery remain unproven.
+
+## P1-E rating-history authorization checkpoint - 2026-09-15
+
+- Source boundary: getPublicFlexRatingHistory is authenticated and server-side tier-gated to Pro/Elite before the service-role RPC. The requested profile ID is never used as the viewer identity.
+- Negative controls: Free and Plus are refused before the admin RPC; unresolved membership is refused rather than normalized to an empty history. Visitor/Free teaser count remains bounded and public-projection-only.
+- Evidence: flex-rating-history-access plus flex-rating-history-server-boundary, 14/14 tests; TypeScript PASS; git diff --check PASS.
+- NOT PROVEN: deployed profile transition/refetch, live PostgREST role/RLS behavior, owner-gated SQL application, TestSprite deployment, Store/admin journeys, HitPay settlement, and FCM device delivery.

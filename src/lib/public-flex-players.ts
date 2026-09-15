@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 
 export type PublicFlexPlayerRow = {
   id: string;
@@ -51,8 +53,20 @@ export const getPublicFlexPlayers = createServerFn({ method: "GET" })
   });
 
 export const getPublicFlexRatingHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ userId: z.string().uuid() }).parse(input))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    const membership = await resolveActiveMembershipTier(supabase, userId);
+    if (!membership.ok) {
+      throw new Error(
+        `Membership resolution failed (${membership.reason}): cannot verify access to flex rating history`,
+      );
+    }
+    if (membership.tier !== "pro" && membership.tier !== "elite") {
+      throw new Error("Upgrade required: flex rating history needs Pro or Elite");
+    }
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin.rpc(
       "list_public_flex_rating_history" as never,

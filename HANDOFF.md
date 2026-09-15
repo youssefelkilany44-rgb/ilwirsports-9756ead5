@@ -3104,3 +3104,11 @@ Lovable Publish proof is included.
 - TESTS: refund/restock packet 7 files / 76 tests; TypeScript PASS; `git diff --check` PASS.
 - BLOCKER: `20260915110000_restock_order_items_atomic_latch.sql` is owner-applied and live-unverified. No production SQL, Lovable publish, or main integration was performed.
 - NOT DONE: live inventory concurrency proof, deployed refund/reconciliation, Store/admin journeys, TestSprite deployment, HitPay settlement, and FCM device delivery.
+
+## 2026-09-15 - P1-E rating-history authorization checkpoint
+
+- SOURCE: src/lib/public-flex-players.ts now gates the full-history server function with requireSupabaseAuth and resolveActiveMembershipTier using the middleware caller, not the requested profile ID.
+- CONTRACT: only Pro/Elite reach list_public_flex_rating_history; Free, Plus, unresolved, and unauthenticated requests fail closed before the service-role RPC. Count-only teaser reads remain bounded to the public approved-season projection.
+- TESTS: src/test/flex-rating-history-access.test.ts and src/test/flex-rating-history-server-boundary.test.ts passed, 14/14; TypeScript PASS; git diff --check PASS.
+- BLOCKER: this is source evidence. Deployment, live RLS/role behavior, and the profile browser refetch after membership resolution remain unproven. No production SQL, Lovable publish, or main integration was performed.
+- NOT DONE: runtime P1-E proof, TestSprite deployment proof, owner-gated migrations, Store/admin journeys, HitPay settlement, and FCM device delivery.

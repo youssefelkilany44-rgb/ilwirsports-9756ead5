@@ -410,3 +410,10 @@ or TestSprite run was performed in this checkpoint.
 - `REFUND`: malformed restock responses and order read/status-write failures now become actionable reconciliation failures instead of clean success.
 - `EVIDENCE`: refund/restock 7-file / 76-test packet, TypeScript, and diff check passed.
 - `NOT_PROVEN`: owner SQL application/postchecks, live inventory concurrency, deployed refund/reconciliation, Store/admin journeys, TestSprite, HitPay settlement, and FCM device delivery.
+
+## P1-E rating-history source checkpoint - 2026-09-15
+
+- Feature branch source now enforces the Pro/Elite history entitlement at the server boundary. getPublicFlexRatingHistory requires authenticated middleware, resolves the caller's membership tier server-side, and only then calls the service-role public approved-season projection.
+- Free/Plus/unknown/unauthenticated callers cannot receive full history. The bounded count projection remains the only teaser payload and still filters to public profiles and approved, non-draft seasons/leagues.
+- Focused proof: 2 files / 14 tests passed; TypeScript passed; diff check passed. This is source-only evidence. No production SQL, Lovable publish, or main merge/push was performed.
+- RATING_HISTORY_FIXED: source boundary PASS; deployed Pro/Free refetch, live role/RLS, and TestSprite proof remain NOT_PROVEN.
