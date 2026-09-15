@@ -12,6 +12,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { transformSync } from "esbuild";
 import { afterEach, describe, expect, it } from "vitest";
@@ -19,7 +20,9 @@ import { afterEach, describe, expect, it } from "vitest";
 const SCRIPT = "scripts/bump-version.mjs";
 const dirs: string[] = [];
 
-const SCRATCH_PREFIX = join(process.cwd(), ".bumpver-");
+// Outside the repo on purpose: scratch output created under the worktree root is
+// visible to every other concurrently running gate that walks the tree.
+const SCRATCH_PREFIX = join(tmpdir(), "bumpver-");
 
 function emit(env: Record<string, string>) {
   const out = mkdtempSync(SCRATCH_PREFIX);

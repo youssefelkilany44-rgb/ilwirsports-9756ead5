@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 /**
@@ -97,8 +98,9 @@ describe("Spec 001 T208 / T209 / T215: Specs & Evidence Location and Metadata Ga
   });
 
   it("T208 NEGATIVE CONTROL: a forbidden specs file fails loudly in an isolated Android fixture", () => {
-    // Never poison the real Android root while another worktree runs its gate.
-    const fixtureRoot = fs.mkdtempSync(path.resolve(".t208-fixture-"));
+    // Isolated fixture OUTSIDE the repo: creating a settings.gradle.kts inside the
+    // worktree would let a concurrently running gate resolve the wrong root.
+    const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "t208-fixture-"));
     const marker = path.join(fixtureRoot, "settings.gradle.kts");
     const forbiddenSpecsDir = path.join(fixtureRoot, "specs");
     const testProbe = path.join(forbiddenSpecsDir, "_probe_forbidden.tmp");
@@ -115,10 +117,8 @@ describe("Spec 001 T208 / T209 / T215: Specs & Evidence Location and Metadata Ga
       fs.unlinkSync(testProbe);
       expect(checkSpecsLocation(fixtureRoot).ok).toBe(true);
     } finally {
-      if (fs.existsSync(testProbe)) fs.unlinkSync(testProbe);
-      if (fs.existsSync(forbiddenSpecsDir)) fs.rmdirSync(forbiddenSpecsDir);
-      if (fs.existsSync(marker)) fs.unlinkSync(marker);
-      fs.rmdirSync(fixtureRoot);
+      // recursive+force: rmdirSync throws under load when a handle is still open.
+      fs.rmSync(fixtureRoot, { recursive: true, force: true });
     }
   });
 
@@ -138,20 +138,27 @@ describe("Spec 001 T208 / T209 / T215: Specs & Evidence Location and Metadata Ga
   });
 
   it("T209 NEGATIVE CONTROL: evidence file without authoring lane is rejected", () => {
-    const tempEvidence = path.resolve("specs/001-connected-competition-platform/evidence-tmp-test.md");
+    // Isolated fixture. The previous version wrote the uncredited file into the
+    // REAL specs tree, so any gate walking specs/ concurrently saw an uncredited
+    // evidence artifact and failed on ordering alone.
+    const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), "t209-fixture-"));
+    const evidenceDir = path.join(fixtureRoot, "evidence");
     try {
+      fs.mkdirSync(evidenceDir, { recursive: true });
       fs.writeFileSync(
-        tempEvidence,
+        path.join(evidenceDir, "uncredited.md"),
         "# Some uncredited test\n\nNo lane information provided here.\nTarget: example.com",
         "utf8"
       );
 
-      // Verify that scanner would reject an uncredited verification/evidence file
-      const content = fs.readFileSync(tempEvidence, "utf8");
-      const LANE_RE = /(?:Agent\s*[1-4]|ILWIR-A[1-4]|A[1-4]\s*(?:verify|proof|customer|admin|experience|lane)|Round\s*\d+)/i;
-      expect(LANE_RE.test(content)).toBe(false);
+      // Exercise the REAL scanner against the fixture — a stronger control than
+      // re-testing the regex against the file's own contents.
+      const result = checkEvidenceArtifactHeaders(fixtureRoot);
+      expect(result.ok).toBe(false);
+      expect(result.issues).toHaveLength(1);
+      expect(result.issues[0].issue).toContain("Missing authoring lane");
     } finally {
-      if (fs.existsSync(tempEvidence)) fs.unlinkSync(tempEvidence);
+      fs.rmSync(fixtureRoot, { recursive: true, force: true });
     }
   });
 });
