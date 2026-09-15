@@ -1,5 +1,27 @@
 # ILWIR SPORTS - Release Evidence
 
+## Current convergence checkpoint - 2026-09-15
+
+This section supersedes the historical snapshot below for the active
+`ilwir-final-0915` candidate. Source checkpoint:
+`5ba6963e170bdcd28bda8544c1d5387fa328ef1e`.
+
+- Full unit: `788` files passed, `19` skipped; `7,038` tests passed, `172`
+  skipped; exit `0`. The skipped cases are the existing Docker/HitPay
+  server-proof tests.
+- TypeScript: `npx.cmd tsc --noEmit --pretty false -p tsconfig.json` passed.
+- Production build: `npm.cmd run build` passed through Vite client/SSR and
+  Nitro Cloudflare generation with the repository's 8 GB heap.
+- Live recheck: migration-history queries for the six release migrations
+  returned no rows; live `sessions.gender` exists while
+  `gender_restriction` does not; live `join_session` still references the
+  retired column; authenticated `restock_order_items` execute remains.
+- Not proven: owner SQL application/postchecks, deployed browser/TestSprite
+  journeys, fresh sandbox checkout settlement, live HitPay cutover, and FCM
+  device delivery.
+- Boundary: no production SQL, deploy, Lovable publish, or main merge was
+  performed.
+
 Snapshot: 2026-09-12. Canonical main is `50e31e66b4fcb37bec3bd63d0422f27ac986f8de` (Lovable 4 security fixes);
 the reviewed local candidate is `codex/wave0-convergence-0912` at source
 checkpoint `b4d76f9bf` (merged `50e31e66b`, 10/10 security authorization tests, HitPay mock fixtures aligned). The latest full local

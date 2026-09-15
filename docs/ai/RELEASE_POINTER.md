@@ -17,6 +17,32 @@
   HitPay settlement, and FCM device delivery. Local `/store` remains limited
   by the missing local `SUPABASE_SERVICE_ROLE_KEY`.
 
+## 2026-09-15 - fresh Lovable runtime recheck
+
+- `ORIGIN_MAIN`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`.
+- `REMOTE_FEATURE_SHA`: `5ba6963e170bdcd28bda8544c1d5387fa328ef1e` (direct
+  `git ls-remote` verification).
+- `LIVE_MIGRATIONS`: no history rows for `20260914040000`, `20260914090000`,
+  `20260914163500`, `20260914200000`, `20260914210000`, or `20260915100000`.
+- `LIVE_JOIN_SESSION`: still references absent `sessions.gender_restriction`;
+  current live schema has `sessions.gender`, so the owner migration remains
+  required and unapplied.
+- `LIVE_PRIVILEGES`: authenticated `EXECUTE` on `restock_order_items` remains
+  present; `create_notification` remains service-role-only.
+- `LIVE_COUNTS`: products `12`, active `4`, variants `45`, orders `59`,
+  sandbox-paid `9`, memberships `6`, billing intents `46`.
+- `FOCUSED_PACKET`: 19 files, 193/193 tests passed.
+- `FULL_UNIT`: 788 files passed, 19 skipped; 7,038 tests passed, 172
+  skipped; exit 0. The skipped set is the existing Docker/HitPay server-proof
+  coverage.
+- `TSC`: `npx.cmd tsc --noEmit --pretty false -p tsconfig.json` exit 0.
+- `BUILD`: `npm.cmd run build` passed through Vite client/SSR and Nitro
+  Cloudflare generation with the repository's 8 GB heap. Warnings were the
+  existing bundle-size, client-directive, and PWA glob notices.
+- `NOT_PROVEN`: owner SQL/postchecks, seeded promo/welcome checkout runtime,
+  deployed browser/TestSprite journeys, HitPay settlement beyond existing
+  sandbox rows, and FCM device delivery.
+
 ## 2026-09-15 MCP boundary reconciliation
 
 - `FEATURE_TIP_SHA`: `fae3748b3a22ed7748ef5be676591a0a01a0e8db`

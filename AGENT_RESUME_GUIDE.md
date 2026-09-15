@@ -19,6 +19,31 @@
 - NEXT: keep working from this isolated feature worktree; do not merge main,
   publish Lovable, or apply production SQL without owner authorization.
 
+## 2026-09-15 - fresh Lovable runtime recheck
+
+- `origin/main`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`.
+- Direct remote feature SHA: `5ba6963e170bdcd28bda8544c1d5387fa328ef1e`.
+- Live migration history returned zero rows for `20260914040000`,
+  `20260914090000`, `20260914163500`, `20260914200000`, `20260914210000`,
+  and `20260915100000`.
+- Live schema has `sessions.gender`, `joins_locked`, and `qr_token`, but no
+  `gender_restriction`; live `join_session` still selects the retired column.
+- Live privileges still grant `authenticated` EXECUTE on
+  `restock_order_items`; `create_notification` remains service-role only.
+- Live counts are products `12` (`4` active), variants `45`, orders `59`,
+  sandbox-paid orders `9`, memberships `6`, and billing intents `46`.
+- The P0/P1 source packet passed `19` focused files and `193/193` tests.
+- The full unit project then passed `788` files (`19` skipped) and `7,038`
+  tests (`172` skipped), exit `0`; the skips are the existing Docker/HitPay
+  server-proof cases.
+- `npx.cmd tsc --noEmit --pretty false -p tsconfig.json` passed with exit `0`.
+- `npm.cmd run build` passed through Vite client/SSR and Nitro Cloudflare
+  generation with the repository's 8 GB heap; only existing bundle-size,
+  client-directive, and PWA glob warnings were emitted.
+- NOT PROVEN: owner SQL application/postchecks, sandbox checkout runtime
+  proof for promo/welcome discounts, deployed browser/TestSprite journeys,
+  HitPay settlement beyond existing rows, and FCM device delivery.
+
 ## 2026-09-15 live recheck (read-only)
 
 ## 2026-09-15 MCP boundary reconciliation

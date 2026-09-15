@@ -1,3 +1,22 @@
+## 2026-09-15 - release-candidate gate checkpoint
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
+- BRANCH: `ilwir-final-0915`
+- SOURCE_CODE_CHECKPOINT_SHA: `5ba6963e170bdcd28bda8544c1d5387fa328ef1e`
+- DID: reconciled the fresh Lovable DB recheck and closed the stale S-C11
+  task checkboxes against the actual SSR sanitizer fixture, hydration proof,
+  script-scope negative control, and response-boundary tests.
+- EVIDENCE: focused P0/P1 packet `19` files / `193` tests passed; full unit
+  `788` files passed / `19` skipped and `7,038` tests passed / `172` skipped;
+  TypeScript exit `0`; `git diff --check` passed; `npm.cmd run build` passed
+  through Vite client/SSR and Nitro Cloudflare generation.
+- GENERATED: the successful build refreshed the tracked version and sport-hub
+  QA artifacts; no production SQL, deploy, Lovable publish, or main merge was
+  performed.
+- NOT PROVEN: owner SQL application/postchecks, deployed browser/TestSprite
+  journeys, fresh sandbox checkout settlement, live HitPay cutover, and FCM
+  device delivery.
+
 ## 2026-09-15 - MCP boundary checkpoint (previous source truth)
 
 ## 2026-09-15 - PDP navigation lifecycle checkpoint (latest code)
