@@ -20,9 +20,10 @@ not in that order because its applied state/effect remains unverified.
 
 The source checkpoint is `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`, which also
 adds a regression ensuring a later QR check can upgrade a host-attested row.
-The last verified remote feature tip was `acf25f0f20cb7aad4b737531ff109ea95ae70afb`;
-the new source packet is not pushed because GitHub port 443 is currently
-unreachable.
+The current local release tip is `550e20033` after the documentation and
+production-build checkpoints. The last verified remote feature tip was
+`acf25f0f20cb7aad4b737531ff109ea95ae70afb`; the release tip is not pushed
+because GitHub port 443 is currently unreachable.
 
 ## CURRENT POINTER - 2026-09-15
 
@@ -40,7 +41,7 @@ persistence and retry remain owner/runtime evidence gaps.
 The host side of `joinSession` now also uses the central quiet-hours,
 preference, dedupe, in-app, and FCM enqueue ladder for joined/waitlisted
 outcomes; real device delivery remains unproven.
-The full unit project completed with 788 files passed, 19 skipped, 7,036 tests
+The full unit project completed with 788 files passed, 19 skipped, 7,037 tests
 passed, and 172 skipped. Direct `tsc --noEmit`, the repository `npm.cmd run
 build` wrapper, and the 8 GB Vite/Nitro production build all passed after the
 Node-native prebuild fix. The browser

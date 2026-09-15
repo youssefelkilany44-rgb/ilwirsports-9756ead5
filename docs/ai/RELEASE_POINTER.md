@@ -43,8 +43,11 @@ join draft and forbidden team-identity migration remain excluded.
 
 - `CANONICAL_MAIN_SHA`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640` (fetched and
   verified from `origin/main`; not yet changed by this run).
-- `FEATURE_TIP_SHA`: `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f` local source
-  checkpoint in isolated worktree `ilwir-final-0915`; docs/version updates follow.
+- `FEATURE_TIP_SHA`: `550e20033` local release tip in isolated worktree
+  `ilwir-final-0915`; source code checkpoint remains
+  `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`.
+- `RELEASE_BUILD_CHECKPOINT_SHA`: `550e20033`; production Vite/Nitro build
+  passed and its tracked QA/version artifacts are committed.
 - `SOURCE_CODE_CHECKPOINT_SHA`: `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`;
   the Session-4 migration now preserves a later QR upgrade from host-attested
   status, with a focused regression test.
@@ -57,7 +60,7 @@ join draft and forbidden team-identity migration remain excluded.
   bounded release wave passed 52 suites with 541 passed / 1 skipped; refund
   packet 36/36; rating-history transition packet 11/11; restock reconciliation
   plus privilege packet 41/41; session join notification packet 31/31; full
-  unit project 7,036 passed / 172 skipped across 788 passed / 19 skipped files;
+  unit project 7,037 passed / 172 skipped across 788 passed / 19 skipped files;
   direct TypeScript, the repository `npm.cmd run build` wrapper, 8 GB production
   build, and diff check passed after the Node-native prebuild fix.
 - `RATING_HISTORY`: source-fixed; full history is Pro/Elite-only after resolved

@@ -2,8 +2,9 @@
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
 - BRANCH: `ilwir-final-0915`
-- CURRENT_CANDIDATE_SHA: `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f` (source checkpoint; documentation follows)
+- CURRENT_CANDIDATE_SHA: `550e20033` (source, documentation, and verified-build checkpoints)
 - SOURCE_CODE_CHECKPOINT_SHA: `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`
+- RELEASE_BUILD_CHECKPOINT_SHA: `550e20033`
 - ORIGIN_MAIN_AT_FETCH: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`
 - STATUS: SOURCE_INTEGRATED; NOT_DEPLOYED; OWNER_DATABASE_ACTION_REQUIRED
 - LIVE RECHECK: the exact migration-history query returned no rows for
@@ -55,7 +56,7 @@
   cannot collide with the hero artwork on notched mobile screens. Focused
   club/UI coverage passed 33/33; browser rendering remains host-blocked.
 - FULL LOCAL GATE: unit project `788 passed / 19 skipped` files and
-  `7,036 passed / 172 skipped` tests; the bounded release wave passed `52`
+  `7,037 passed / 172 skipped` tests; the bounded release wave passed `52`
   suites with `541 passed / 1 skipped` test; direct TypeScript, the repository
   `npm.cmd run build` wrapper, production Vite/Nitro client and SSR output with
   an 8 GB Node heap, and `git diff --check` passed. The prebuild path is now
