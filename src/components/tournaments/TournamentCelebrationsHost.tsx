@@ -53,9 +53,19 @@ export function TournamentCelebrationsHost() {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
+    // Trophy takeovers are rare events; a 15s poll per signed-in user was
+    // ~93k backend calls for almost no hits. Poll slowly and pause when the
+    // tab is hidden.
+    const POLL_MS = 300_000;
+    const IDLE_MS = 60_000;
+
     async function tick() {
       if (!alive || current) {
-        timer = setTimeout(tick, 15_000);
+        timer = setTimeout(tick, POLL_MS);
+        return;
+      }
+      if (typeof document !== "undefined" && document.hidden) {
+        timer = setTimeout(tick, IDLE_MS);
         return;
       }
       // Guard against stale `user` after refresh_token_not_found: skip the
@@ -63,7 +73,7 @@ export function TournamentCelebrationsHost() {
       // 401s and cascades into a reportClientError 401.
       const liveSession = await currentSession();
       if (!liveSession) {
-        timer = setTimeout(tick, 15_000);
+        timer = setTimeout(tick, IDLE_MS);
         return;
       }
       const { data, error } = await supabase
@@ -75,7 +85,7 @@ export function TournamentCelebrationsHost() {
       if (!alive) return;
       if (error) {
         // Silent — auth-lapse 401s are expected on sign-out / token refresh.
-        timer = setTimeout(tick, 30_000);
+        timer = setTimeout(tick, POLL_MS);
         return;
       }
       const seen = loadSeen();
@@ -90,7 +100,7 @@ export function TournamentCelebrationsHost() {
         setName((t as any)?.name ?? null);
         setCurrent(next);
       }
-      timer = setTimeout(tick, 15_000);
+      timer = setTimeout(tick, POLL_MS);
     }
 
     tick();

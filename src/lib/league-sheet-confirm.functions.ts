@@ -429,21 +429,22 @@ export const getSeasonMvps = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    const { data: fixtures } = await (supabase as any)
-      .from("league_fixtures")
-      .select("id")
-      .eq("season_id", data.season_id);
-    const ids = (fixtures ?? []).map((f: any) => f.id);
-    if (ids.length === 0) return { mvps: [] };
-
-    const { data: votes } = await (supabase as any)
-      .from("league_mvp_votes")
-      .select("candidate_user_id")
-      .in("fixture_id", ids);
+    // Aggregate-only path: season_mvp_counts is SECURITY DEFINER and returns
+    // per-candidate vote counts without voter identity (league_mvp_votes row
+    // reads are scoped to fixture participants/organizers).
+    const { data: counts, error: countsErr } = await (supabase as any).rpc(
+      "season_mvp_counts",
+      { _season_id: data.season_id },
+    );
+    if (countsErr) throw new Error(countsErr.message);
 
     const { mvpStanding } = await import("@/lib/league-sheet");
     const standing = mvpStanding(
-      (votes ?? []).map((v: any) => ({ candidateUserId: v.candidate_user_id })),
+      (counts ?? []).flatMap((c: any) =>
+        Array.from({ length: Number(c.votes) }, () => ({
+          candidateUserId: c.candidate_user_id as string,
+        })),
+      ),
     ).slice(0, data.limit);
     if (standing.length === 0) return { mvps: [] };
 
