@@ -48,19 +48,16 @@ describe("live session join repair", () => {
     expect(genderColumnFix).toContain("GRANT EXECUTE ON FUNCTION public.join_session(uuid)");
   });
 
-  it("recovers schema drift without bypassing join business rules", () => {
+  it("does not bypass the database join boundary when schema drift is detected", () => {
     const joinServerFn = sessionFunctions
       .split("export const joinSession")[1]
       .split("export const leaveSession")[0];
     expect(joinServerFn).toContain("recoverableRpcFailure");
-    expect(joinServerFn).toContain('["42703", "42883", "42501", "PGRST202"]');
-    expect(joinServerFn).toContain("host_id, gender, joins_locked");
-    expect(joinServerFn).not.toContain("host_id, gender_restriction, joins_locked");
-    expect(joinServerFn).toContain('session.visibility === "public"');
-    expect(joinServerFn).toContain('session.access === "private"');
-    expect(joinServerFn).toContain("session.joins_locked");
-    expect(joinServerFn).toContain("user_id: userId");
-    expect(joinServerFn).not.toContain("user_id: data.userId");
+    expect(joinServerFn).toContain('["42703", "42883", "PGRST202"]');
+    expect(joinServerFn).not.toContain("permission denied for function join_session");
+    expect(joinServerFn).not.toContain("supabaseAdmin.from(\"sessions\")");
+    expect(joinServerFn).not.toContain(".upsert(");
+    expect(joinServerFn).toContain("Session joining is temporarily unavailable");
   });
 });
 

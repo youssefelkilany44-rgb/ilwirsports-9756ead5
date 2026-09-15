@@ -574,7 +574,24 @@ export const joinSession = createServerFn({ method: "POST" })
         .eq("session_id", data.id)
         .eq("user_id", userId)
         .maybeSingle();
-      if (!myExistingError && myExisting?.status === "kicked") {
+      if (myExistingError) {
+        console.error(
+          JSON.stringify({
+            fn: "joinSession",
+            level: "error",
+            msg: "could not verify existing participation",
+            sessionId: data.id,
+            userId,
+            error: myExistingError.message,
+          }),
+        );
+        return {
+          status: null,
+          error: "JOIN_FAILED",
+          message: "We could not verify your current session status. Please try again.",
+        };
+      }
+      if (myExisting?.status === "kicked") {
         return {
           status: null,
           error: "KICKED",
@@ -586,131 +603,31 @@ export const joinSession = createServerFn({ method: "POST" })
     let { data: status, error } = await supabase.rpc("join_session", {
       _session_id: data.id,
     });
-    let recoveryFailureMessage: string | null = null;
     const recoverableRpcFailure =
       error &&
-      (["42703", "42883", "42501", "PGRST202"].includes(error.code ?? "") ||
-        /profiles\.phone|column .* does not exist|function .*join_session|permission denied for function join_session/i.test(
-          error.message ?? "",
-        ));
+      (["42703", "42883", "PGRST202"].includes(error.code ?? "") ||
+        /column .* does not exist|function .*join_session/i.test(error.message ?? ""));
 
-    // Production can briefly serve an older RPC while a database migration is
-    // rolling out. Recover only infrastructure/schema failures; business-rule
-    // rejections from join_session remain authoritative and are never bypassed.
+    // A schema-drift fallback cannot reproduce the RPC's transaction and row
+    // lock. Never replace the database authorization/capacity boundary with a
+    // service-role count-then-upsert. The owner-applied forward migration is
+    // the only valid repair; business-rule errors remain user-visible below.
     if (recoverableRpcFailure) {
-      try {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const admin = supabaseAdmin;
-        const { data: session, error: sessionError } = await admin
-          .from("sessions")
-          .select("capacity, visibility, access, club_id, host_id, gender, joins_locked")
-          .eq("id", data.id)
-          .maybeSingle();
-        if (sessionError) throw sessionError;
-        if (!session) throw new Error("Session not found");
-
-        const { data: existing, error: existingError } = await admin
-          .from("session_participants")
-          .select("status")
-          .eq("session_id", data.id)
-          .eq("user_id", userId)
-          .maybeSingle();
-        if (existingError) throw existingError;
-        if (existing?.status && ["joined", "attended", "waitlist"].includes(existing.status)) {
-          status = existing.status;
-          error = null;
-        } else {
-          if (session.joins_locked && userId !== session.host_id) {
-            throw new Error("Joins are locked for this session");
-          }
-
-          const { data: invited, error: inviteError } = await admin.rpc("has_session_invite", {
-            _session_id: data.id,
-            _user_id: userId,
-          });
-          if (inviteError) throw inviteError;
-
-          let clubMember = false;
-          if (session.visibility === "club" && session.club_id) {
-            const { data: member, error: memberError } = await admin.rpc("is_club_member", {
-              _club_id: session.club_id,
-              _user_id: userId,
-            });
-            if (memberError) throw memberError;
-            clubMember = member === true;
-          }
-
-          const canSeeSession =
-            session.visibility === "public" ||
-            userId === session.host_id ||
-            clubMember ||
-            invited === true;
-          if (!canSeeSession) {
-            throw new Error("This is a private session - an invite is required to join");
-          }
-
-          if (session.access === "private" && userId !== session.host_id && invited !== true) {
-            const { data: approved, error: approvalError } = await admin
-              .from("session_access_requests")
-              .select("id")
-              .eq("session_id", data.id)
-              .eq("user_id", userId)
-              .eq("status", "approved")
-              .maybeSingle();
-            if (approvalError) throw approvalError;
-            if (!approved) throw new Error("Host approval required to join this private session");
-          }
-
-          if (
-            userId !== session.host_id &&
-            session.gender &&
-            ["men", "women"].includes(session.gender)
-          ) {
-            const { data: profile, error: profileError } = await admin
-              .from("profiles")
-              .select("gender")
-              .eq("id", userId)
-              .maybeSingle();
-            if (profileError) throw profileError;
-            if (!profile?.gender) {
-              throw new Error("Set your category in your profile to join this session");
-            }
-            const wrongCategory =
-              (session.gender === "men" && profile.gender !== "male") ||
-              (session.gender === "women" && profile.gender !== "female");
-            if (wrongCategory) throw new Error("This session has a player restriction");
-          }
-
-          const { count, error: countError } = await admin
-            .from("session_participants")
-            .select("id", { count: "exact", head: true })
-            .eq("session_id", data.id)
-            .in("status", ["joined", "attended"]);
-          if (countError) throw countError;
-          status = (count ?? 0) < session.capacity ? "joined" : "waitlist";
-
-          const { error: upsertError } = await admin
-            .from("session_participants")
-            .upsert(
-              { session_id: data.id, user_id: userId, status },
-              { onConflict: "session_id,user_id" },
-            );
-          if (upsertError) throw upsertError;
-          error = null;
-        }
-        console.warn(
-          JSON.stringify({
-            fn: "joinSession",
-            level: "warn",
-            msg: "recovered from join RPC schema drift",
-            sessionId: data.id,
-            userId,
-          }),
-        );
-      } catch (fallbackError: unknown) {
-        recoveryFailureMessage =
-          fallbackError instanceof Error ? fallbackError.message : "Join recovery failed";
-      }
+      console.error(
+        JSON.stringify({
+          fn: "joinSession",
+          level: "error",
+          msg: "join RPC requires the current schema migration",
+          sessionId: data.id,
+          userId,
+          code: error.code,
+        }),
+      );
+      return {
+        status: null,
+        error: "JOIN_FAILED",
+        message: "Session joining is temporarily unavailable while the session service is being updated. Please try again shortly.",
+      };
     }
     if (error) {
       console.error(
@@ -727,7 +644,7 @@ export const joinSession = createServerFn({ method: "POST" })
       return {
         status: null,
         error: "JOIN_FAILED",
-        message: recoveryFailureMessage ?? error.message,
+        message: error.message,
       };
     }
     // Notify host only after the join RPC has committed. The enqueue ladder

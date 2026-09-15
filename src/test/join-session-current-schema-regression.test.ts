@@ -34,6 +34,26 @@ describe("join_session current-schema repair", () => {
     expect(migration).toContain("ON CONFLICT (session_id, user_id)");
     expect(migration).toContain("GRANT EXECUTE ON FUNCTION public.join_session(uuid) TO authenticated");
   });
+
+  it("fails closed on schema drift instead of doing a service-role count/upsert", () => {
+    const joinBody = readFileSync(resolve(process.cwd(), "src/lib/sessions.functions.ts"), "utf8")
+      .split("export const joinSession")[1]
+      .split("// Notify host only after the join RPC has committed.")[0];
+    expect(joinBody).toContain("join RPC requires the current schema migration");
+    expect(joinBody).toContain('["42703", "42883", "PGRST202"]');
+    expect(joinBody).not.toContain("permission denied for function join_session");
+    expect(joinBody).not.toContain("supabaseAdmin.from(\"sessions\")");
+    expect(joinBody).not.toContain(".upsert(");
+    expect(joinBody).toContain("Session joining is temporarily unavailable");
+  });
+
+  it("fails closed when the kicked-status precheck cannot be verified", () => {
+    const joinBody = readFileSync(resolve(process.cwd(), "src/lib/sessions.functions.ts"), "utf8")
+      .split("export const joinSession")[1]
+      .split("// Notify host only after the join RPC has committed.")[0];
+    expect(joinBody).toContain("could not verify existing participation");
+    expect(joinBody).toContain("We could not verify your current session status");
+  });
 });
 
 type SessionGender = "any" | "male" | "female" | null;
