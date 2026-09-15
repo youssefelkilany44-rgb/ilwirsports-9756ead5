@@ -40,6 +40,26 @@ describe("restock reconciliation boundary", () => {
     expect(writeAdminAudit).not.toHaveBeenCalled();
   });
 
+  it("rejects a malformed success payload instead of treating it as zero restocked", async () => {
+    const admin = {
+      rpc: vi.fn().mockResolvedValue({ data: { unexpected: true }, error: null }),
+    };
+
+    await expect(restockOrderItemsOrThrow(admin, input)).rejects.toThrow(
+      "ORDER_RESTOCK_RECONCILIATION_REQUIRED",
+    );
+    expect(writeAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "order.restock_reconciliation_required",
+        targetId: "order-1",
+        metadata: expect.objectContaining({
+          source: "refund",
+          reason: expect.stringContaining("invalid"),
+        }),
+      }),
+    );
+  });
+
   it("surfaces rejected RPCs instead of pretending stock was restored", async () => {
     const admin = { rpc: vi.fn().mockRejectedValue(new Error("database unavailable")) };
     await expect(restockOrderItemsOrThrow(admin, { ...input, source: "retry" })).rejects.toThrow(

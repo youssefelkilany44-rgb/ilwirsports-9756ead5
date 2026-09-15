@@ -3028,34 +3028,49 @@ export const updatePaymentStatus = createServerFn({ method: "POST" })
       } else if (data.status === "refunded") {
         // Read the order's current status BEFORE flipping to refunded so we know
         // whether stock was ever consumed (only paid/packed decremented it).
-        const { data: ordPrev } = await supabaseAdmin
+        const { data: ordPrev, error: ordPrevError } = await supabaseAdmin
           .from("orders")
           .select("status")
           .eq("id", payment.order_id)
           .maybeSingle();
-        await supabaseAdmin
-          .from("orders")
-          .update({ status: "refunded" })
-          .eq("id", payment.order_id);
-
-        // Opt-in restock (Shopify-style): only when asked AND the units were
-        // actually consumed and not yet shipped (paid/packed). Shipped/delivered
-        // refunds do NOT auto-restock — the goods are with the customer; an admin
-        // restocks manually once they physically return. Latched in the RPC.
-        const prevOrdStatus = (ordPrev as any)?.status as string | undefined;
-        if (data.restock && (prevOrdStatus === "paid" || prevOrdStatus === "packed")) {
-          try {
-            await restockOrderItemsOrThrow(supabaseAdmin as any, {
-              orderId: payment.order_id,
-              actorUserId: userId,
-              source: "refund",
-            });
-          } catch (e) {
-            restockError = e instanceof Error ? e : new Error(String(e));
-            console.error(
-              "[updatePaymentStatus] restock reconciliation required",
-              restockError.message,
+        if (ordPrevError || !ordPrev) {
+          restockError = new Error(
+            `ORDER_RESTOCK_RECONCILIATION_REQUIRED: could not read the order before refund settlement (${ordPrevError?.message ?? "order not found"}).`,
+          );
+        } else {
+          const { error: orderStatusError } = await supabaseAdmin
+            .from("orders")
+            .update({ status: "refunded" })
+            .eq("id", payment.order_id);
+          if (orderStatusError) {
+            restockError = new Error(
+              `ORDER_RESTOCK_RECONCILIATION_REQUIRED: payment was refunded but order status could not be updated (${orderStatusError.message}).`,
             );
+          }
+
+          // Opt-in restock (Shopify-style): only when asked AND the units were
+          // actually consumed and not yet shipped (paid/packed). Shipped/delivered
+          // refunds do NOT auto-restock — the goods are with the customer; an admin
+          // restocks manually once they physically return. Latched in the RPC.
+          const prevOrdStatus = (ordPrev as any).status as string;
+          if (
+            !restockError &&
+            data.restock &&
+            (prevOrdStatus === "paid" || prevOrdStatus === "packed")
+          ) {
+            try {
+              await restockOrderItemsOrThrow(supabaseAdmin as any, {
+                orderId: payment.order_id,
+                actorUserId: userId,
+                source: "refund",
+              });
+            } catch (e) {
+              restockError = e instanceof Error ? e : new Error(String(e));
+              console.error(
+                "[updatePaymentStatus] restock reconciliation required",
+                restockError.message,
+              );
+            }
           }
         }
         // Refund-aware commission: insert idempotent negative reversal row so

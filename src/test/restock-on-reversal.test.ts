@@ -17,6 +17,10 @@ const migration = readFileSync(
   join(process.cwd(), "supabase/migrations/20260824090000_restock_order_items.sql"),
   "utf8",
 );
+const atomicMigration = readFileSync(
+  join(process.cwd(), "supabase/migrations/20260915110000_restock_order_items_atomic_latch.sql"),
+  "utf8",
+);
 const ui = readFileSync(join(process.cwd(), "src/routes/admin.orders.$id.tsx"), "utf8");
 
 // Pure model of restock_order_items: latched, preorder-skipping, non-negative.
@@ -73,6 +77,19 @@ describe("restock migration ships a latched, guarded RPC — no automatic trigge
   it("is EXPLICIT only — it must NOT create an automatic restock trigger", () => {
     expect(migration).not.toMatch(/create\s+trigger[\s\S]*restock/i);
   });
+
+  it("serializes the latch before incrementing stock and removes browser execution", () => {
+    expect(atomicMigration).toContain("FROM public.orders");
+    expect(atomicMigration).toContain("FOR UPDATE");
+    expect(atomicMigration).toContain("IF NOT FOUND THEN");
+    expect(atomicMigration).toContain("IF COALESCE(_already, false) THEN");
+    expect(atomicMigration).toMatch(
+      /revoke\s+all\s+on\s+function[\s\S]*from public, anon, authenticated/i,
+    );
+    expect(atomicMigration).toMatch(
+      /grant\s+execute\s+on\s+function\s+public\.restock_order_items\(uuid\)\s+to\s+service_role/i,
+    );
+  });
 });
 
 describe("server threads opt-in restock, gated to consumed+unshipped", () => {
@@ -87,6 +104,12 @@ describe("server threads opt-in restock, gated to consumed+unshipped", () => {
     expect(admin).toContain('source: "refund"');
     // Shipped/delivered refunds are intentionally NOT auto-restocked.
     expect(admin).not.toContain('prevOrdStatus === "shipped"');
+  });
+
+  it("does not hide order read or status-write failures during refund settlement", () => {
+    expect(admin).toContain("ordPrevError");
+    expect(admin).toContain("orderStatusError");
+    expect(admin).toContain("ORDER_RESTOCK_RECONCILIATION_REQUIRED");
   });
 });
 

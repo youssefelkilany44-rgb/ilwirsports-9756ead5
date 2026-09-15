@@ -48,5 +48,24 @@ export async function restockOrderItemsOrThrow(
     result && typeof result === "object" && "data" in result
       ? (result as { data?: unknown }).data
       : result;
-  return typeof restored === "number" ? restored : Number(restored ?? 0);
+  if (typeof restored !== "number" || !Number.isInteger(restored) || restored < 0) {
+    const reason = "restock RPC returned an invalid result";
+    try {
+      await writeAdminAudit({
+        actorUserId: input.actorUserId,
+        action: "order.restock_reconciliation_required",
+        targetTable: "orders",
+        targetId: input.orderId,
+        before: { restock_requested: true },
+        after: { restock_reconciled: false },
+        metadata: { source: input.source, reason },
+      });
+    } catch (auditError) {
+      console.error("[restock] invalid-result audit failed", auditError);
+    }
+    throw new Error(
+      `ORDER_RESTOCK_RECONCILIATION_REQUIRED: the ${input.source} was recorded, but inventory returned no valid restoration count. Review the order audit and retry restock.`,
+    );
+  }
+  return restored;
 }
