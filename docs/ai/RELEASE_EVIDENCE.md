@@ -1,5 +1,20 @@
 # ILWIR SPORTS - Release Evidence
 
+## Latest source checkpoint - 2026-09-15
+
+The club/chat convergence fix is committed at
+`4fa3f9661bf00ada0cbbeb87cd9500db2feb0072` and the same SHA was verified on
+`codex/commerce-kernel-convergence` with `git ls-remote`.
+
+- Focused club/chat/section suite: `6` files, `85/85` tests passed.
+- TypeScript: `npx.cmd tsc --noEmit --pretty false -p tsconfig.json` passed.
+- `git diff --check`: passed.
+- Source boundary: access, blocks, messages, and mute reads use the caller
+  client; service-role use is limited to channel control metadata/provisioning
+  and display-only profile columns.
+- NOT PROVEN: owner application of the club-chat migration, deployed room
+  reachability, or live PostgREST/RLS behavior.
+
 ## Current convergence checkpoint - 2026-09-15
 
 This section supersedes the historical snapshot below for the active

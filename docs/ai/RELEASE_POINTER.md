@@ -1,5 +1,15 @@
 # ILWIR SPORTS - FINAL MAIN CONVERGENCE POINTER
 
+## 2026-09-15 - latest club/chat source checkpoint
+
+- `SOURCE_FIX_SHA`: `4fa3f9661bf00ada0cbbeb87cd9500db2feb0072`
+- `REMOTE_FEATURE_CODE_SHA`: `4fa3f9661bf00ada0cbbeb87cd9500db2feb0072`
+  (direct `git ls-remote` verification on `codex/commerce-kernel-convergence`)
+- `FOCUSED_TESTS`: `85/85` club/chat/section tests passed
+- `TYPECHECK`: PASS
+- `NOT_PROVEN`: owner-gated club-chat migration, deployed room reachability,
+  and live PostgREST/RLS behavior
+
 ## 2026-09-15 - latest feature code checkpoint
 
 - `CURRENT_CANDIDATE_SHA`: `6552972142ec3b257064039a37475b73fac8ec87`

@@ -1,3 +1,18 @@
+## 2026-09-15 - latest club/chat source checkpoint
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
+- BRANCH: `ilwir-final-0915` -> `codex/commerce-kernel-convergence`
+- SOURCE_CODE_CHECKPOINT_SHA: `4fa3f9661bf00ada0cbbeb87cd9500db2feb0072`
+- FEATURE_REMOTE_CODE_SHA: `4fa3f9661bf00ada0cbbeb87cd9500db2feb0072`
+  (direct `git ls-remote` verification).
+- DID: club-chat ordinary reads now use the caller-scoped client; service-role
+  access is bounded to channel control metadata/provisioning and display-only
+  profile fields. `about_membership` is explicitly unshipped until implemented.
+- EVIDENCE: focused club/chat/section suite 85/85; TypeScript PASS; diff check
+  PASS; feature push and remote ref verification PASS.
+- BLOCKER: owner-gated chat migration remains unapplied, so deployed room
+  reachability and live RLS are not proven.
+
 ## 2026-09-15 - release-candidate gate checkpoint
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`

@@ -1,5 +1,22 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
+## 2026-09-15 - club chat RLS convergence checkpoint
+
+- SOURCE_CODE_CHECKPOINT_SHA: `4fa3f9661bf00ada0cbbeb87cd9500db2feb0072`
+- FEATURE_REMOTE_CODE_SHA: `4fa3f9661bf00ada0cbbeb87cd9500db2feb0072`
+  (verified with `git ls-remote` on `codex/commerce-kernel-convergence`).
+- DID: moved club-chat access, block, message, and mute reads to the
+  request-scoped Supabase client; kept service-role use to bounded channel
+  control metadata/provisioning and display-only profile columns. Corrected
+  `about_membership` to remain explicitly unshipped.
+- EVIDENCE: focused club/chat/section suite passed 85/85; direct TypeScript
+  passed; `git diff --check` passed; feature-only push and remote SHA verified.
+- NOT PROVEN: owner application of
+  `supabase/migrations/20260904120000_club_chat_schema.sql`, deployed chat
+  reachability, or live PostgREST/RLS behavior.
+- NEXT: owner applies the chat migration and opens a deployed room as a member;
+  no production SQL or main merge was performed here.
+
 ## 2026-09-15 - PDP navigation lifecycle checkpoint (latest code)
 
 - SOURCE_CODE_CHECKPOINT_SHA: `32d331a15f710b22ec71740c89bea87a7b13ae09`
