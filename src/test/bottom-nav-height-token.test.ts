@@ -107,6 +107,13 @@ describe("the nav wires the measurement up", () => {
     expect(src).toContain("releaseBottomNavHeight");
   });
 
+  it("rebinds measurement when the PDP hides or restores the nav", () => {
+    expect(src).toContain('const isPdp = path.startsWith("/product/")');
+    expect(src).toContain("if (isPdp || typeof ResizeObserver === \"undefined\")");
+    expect(src).toMatch(/\}, \[isPdp\]\);/);
+    expect(src).toContain("if (!el) {");
+  });
+
   it("stays below the overlay layer so sheets and dialogs still win", () => {
     expect(src).toContain("z-[var(--z-nav,40)]");
   });

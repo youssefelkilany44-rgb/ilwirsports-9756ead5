@@ -47,6 +47,7 @@ export function BottomNav() {
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const moreDialogRef = useRef<HTMLDivElement | null>(null);
   const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const isPdp = path.startsWith("/product/");
 
   // Close more drawer on navigation
   useEffect(() => {
@@ -82,9 +83,19 @@ export function BottomNav() {
    */
   const navRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    const el = navRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
     const root = document.documentElement;
+    // The nav is conditionally absent on PDP routes. Re-run the measurement
+    // when that visibility changes so a cold PDP load or a return from PDP
+    // cannot leave the shared token stale or missing.
+    if (isPdp || typeof ResizeObserver === "undefined") {
+      releaseBottomNavHeight(root);
+      return;
+    }
+    const el = navRef.current;
+    if (!el) {
+      releaseBottomNavHeight(root);
+      return;
+    }
     publishBottomNavHeight(el, root);
     const ro = new ResizeObserver(() => publishBottomNavHeight(el, root));
     ro.observe(el);
@@ -93,7 +104,7 @@ export function BottomNav() {
       // Hand the token back, or a route without tabs keeps reserving their space.
       releaseBottomNavHeight(root);
     };
-  }, []);
+  }, [isPdp]);
 
   // DEF-06: suppress BottomNav on PDP where the sticky buy bar already exists,
   // avoiding the dual-bar 26%-viewport squeeze on mobile.
@@ -101,7 +112,7 @@ export function BottomNav() {
   // useFeatureFlags, useChatsUnreadTotal, useCartCount, useHydrated, useI18n,
   // useState, useEffect, useRef). Returning before them throws "Rendered fewer
   // hooks than expected" when navigating between /product/* and other routes.
-  if (path.startsWith("/product/")) return null;
+  if (isPdp) return null;
 
   // Is any item inside "More" currently active?
   const isMoreActive = MORE_NAV_ITEMS.some((item) =>

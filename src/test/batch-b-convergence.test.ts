@@ -46,13 +46,14 @@ describe("Batch B UI Convergence (DEF-06, DEF-08)", () => {
     it("verifies BottomNav.tsx suppresses bar on /product/* routes", () => {
       const file = resolve(process.cwd(), "src/components/layout/BottomNav.tsx");
       const content = readFileSync(file, "utf8");
-      expect(content).toContain('if (path.startsWith("/product/")) return null;');
+      expect(content).toContain('const isPdp = path.startsWith("/product/")');
+      expect(content).toContain("if (isPdp) return null;");
     });
 
     it("verifies BottomNav early return occurs AFTER all hooks (no conditional hooks)", () => {
       const file = resolve(process.cwd(), "src/components/layout/BottomNav.tsx");
       const content = readFileSync(file, "utf8");
-      const returnIdx = content.indexOf('if (path.startsWith("/product/")) return null;');
+      const returnIdx = content.indexOf("if (isPdp) return null;");
       expect(returnIdx).toBeGreaterThan(-1);
       // Every hook call must precede the early return so hook order is stable
       // across /product/* <-> other route navigations.
