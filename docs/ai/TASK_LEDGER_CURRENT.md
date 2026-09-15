@@ -186,7 +186,7 @@
 | `006/S-C11e@179` | 006 | `S-C11e` | 179 | `EXTERNAL_PROOF_REQUIRED` | Complete in source; requires live production runtime verification |
 | `006/S-C11f@193` | 006 | `S-C11f` | 193 | `EXTERNAL_PROOF_REQUIRED` | Complete in source; requires live production runtime verification |
 | `006/S-C11g@194` | 006 | `S-C11g` | 194 | `DONE_SOURCE_ONLY` | Source implementation complete in candidate HEAD; awaiting live deployment |
-| `006/S-M02a@195` | 006 | `S-M02a` | 195 | `EXTERNAL_PROOF_REQUIRED` | Complete in source; requires live production runtime verification |
+| `006/S-M02a@195` | 006 | `S-M02a` | 195 | `DONE_SOURCE_ONLY` | Explicit getter-RPC allow-list and unauthorized-RPC negative control pass in `src/test/mcp-boundary-audit.test.ts`; live provider/runtime proof remains external |
 | `006/S-X07@196` | 006 | `S-X07` | 196 | `DONE_SOURCE_ONLY` | Source implementation complete in candidate HEAD; awaiting live deployment |
 | `006/S-P03@277` | 006 | `S-P03` | 277 | `DONE_SOURCE_ONLY` | Source implementation complete in candidate HEAD; awaiting live deployment |
 | `006/S-P05@279` | 006 | `S-P05` | 279 | `EXTERNAL_PROOF_REQUIRED` | Complete in source; requires live production runtime verification |

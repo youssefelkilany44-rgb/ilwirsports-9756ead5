@@ -1,14 +1,14 @@
-# MCP Boundary Audit — Complete 62-Tool Inventory (Spec 006 S-M01…S-M05)
+# MCP Boundary Audit — Complete 65-Tool Inventory (Spec 006 S-M01…S-M05)
 
-**Generated**: 2026-09-03
-**Worktree**: `feat/agent2-admin-lane` (`ilwir-a2-admin`)
-**Scope**: All 62 tools registered in `src/lib/mcp/index.ts` under `@lovable.dev/mcp-js`.
+**Updated**: 2026-09-15
+**Source**: current feature candidate `ilwir-final-0915`; registration is checked against `src/lib/mcp/index.ts`.
+**Scope**: All 65 tools registered in `src/lib/mcp/index.ts` under `@lovable.dev/mcp-js`.
 
 ---
 
 ## 1. Executive Summary & Verification Matrix
 
-- **Total Registered Tools**: 62 tools (0 orphans, 6 internal `_*.ts` helpers strictly excluded from registry).
+- **Total Registered Tools**: 65 tools (0 orphans, 7 internal `_*.ts` helpers strictly excluded from registry). The original 62-row export is retained below, with the three current importer tools listed in §2a.
 - **Telemetry & Global Audit**: 100% of registered tools wrapped with `wrapTool` in `src/lib/mcp/_telemetry.ts` logging every call to `mcp_tool_calls` with per-user sliding-window rate limiting (60 calls/min).
 - **Read-Only Invariant (S-M02)**: All read tools perform strictly zero database mutations (`.insert`, `.update`, `.delete`, `.upsert`). Negative controls verified in `src/test/mcp-boundary-audit.test.ts`.
 - **Confirmation Invariant (S-M03)**: `publish_product_with_confirmation` and `attach_product_media_with_confirmation` default to `confirm: false`. When unconfirmed, both return `confirmation_required: true` with a read-only preview and execute zero database writes.
@@ -17,7 +17,7 @@
 
 ---
 
-## 2. Comprehensive 62-Tool Inventory Table
+## 2. Comprehensive 65-Tool Inventory Table
 
 | # | Tool Name | Source File | Role Gate | Read/Write Boundary | Confirmation Behavior | Audit Trail | Idempotency |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -83,6 +83,14 @@
 | 60 | `admin_standings_review` | `src/lib/mcp/tools/admin-standings-review.ts` | Staff / Store Manager | Read-Only | None (safe / idempotent) | mcp_tool_calls (via wrapTool telemetry) | Inherent (read-only query) |
 | 61 | `admin_close_season` | `src/lib/mcp/tools/admin-close-season.ts` | Staff / Store Manager | Mutating / Write | Prompt / parameter guarded | mcp_tool_calls (via wrapTool telemetry) | Idempotent state transition |
 | 62 | `admin_staff_recovery` | `src/lib/mcp/tools/admin-staff-recovery.ts` | Staff / Store Manager | Mutating / Write | Prompt / parameter guarded | mcp_tool_calls (via wrapTool telemetry) | Idempotent state transition |
+
+### 2a. Current registrations added after the original 62-row export
+
+| Tool Name | Source File | Role Gate | Read/Write Boundary | Confirmation Behavior | Audit Trail | Idempotency |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `store_import_marketplace_product` | `src/lib/mcp/tools/store-import-marketplace-product.ts` | Admin only | Mutating / Write | No publish; creates a private draft | mcp_tool_calls + store audit where applicable | `request_id` replay returns the existing draft |
+| `store_get_import_status` | `src/lib/mcp/tools/store-get-import-status.ts` | Admin only | Read-Only | None (safe / idempotent) | mcp_tool_calls (via wrapTool telemetry) | Inherent (read-only query) |
+| `store_retry_import` | `src/lib/mcp/tools/store-retry-import.ts` | Admin only | Mutating / Write | No publish; existing draft is preserved | mcp_tool_calls + store audit where applicable | New retry request id; original draft is not overwritten |
 
 ---
 
