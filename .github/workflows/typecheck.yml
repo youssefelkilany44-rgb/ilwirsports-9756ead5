@@ -68,12 +68,27 @@ jobs:
             exit 1
           fi
       - name: Route typing + session-detail regression smoke tests
-        # Phase 8 (T081/T082): also run the session-detail settled-state
-        # classifier regression here so no settled error can silently fall
-        # back to an indefinite skeleton without failing CI. Kept inside this
-        # existing focused-vitest step to avoid standing up a duplicate unit
-        # workflow (no generic vitest workflow exists in .github/workflows).
-        run: npx vitest run src/test/routes-sessions-search.test.ts src/test/session-detail-state.test.ts
+        # Phase 8 (T081/T082/T083): also run the session-detail settled-state
+        # classifier regression and the recovery-copy contract here so no
+        # settled error can silently fall back to an indefinite skeleton, and
+        # no backend/transport string can reach a player, without failing CI.
+        # Kept inside this existing focused-vitest step to avoid standing up a
+        # duplicate unit workflow (no generic vitest workflow exists in
+        # .github/workflows).
+        run: npx vitest run src/test/routes-sessions-search.test.ts src/test/session-detail-state.test.ts src/test/session-recovery-copy.test.ts
+      - name: Session detail structural guard (T088)
+        # Guards the ROUTE INTEGRATION invariant, which a pure classifier test
+        # cannot protect: error must be consumed at the route boundary, every
+        # *Skeleton render must be reachable only from a LOADING
+        # classification, the classifier must receive the settle-deadline and
+        # connectivity inputs, and no raw backend message may reach JSX.
+        # Runs its own negative controls first, so a guard that has stopped
+        # detecting the original defect fails instead of reporting green.
+        run: |
+          if ! node scripts/guard-session-detail-integration.mjs; then
+            echo "::error::Session detail reliability invariant regressed. A settled query failure must never render a skeleton; see the violation codes above and docs/../evidence/session-detail/ for the contract."
+            exit 1
+          fi
       - name: Verify Node heap (NODE_OPTIONS)
         env:
           NODE_OPTIONS: --max-old-space-size=8192
