@@ -526,6 +526,13 @@ proof is a fabricated claim.
   - **Proof:** the report itself, committed.
 
 - [ ] T077 P0 — Version-stamp integrity (appended by converge, 2026-09-15)
+  - **EVIDENCE (2026-09-15, root cause found):** the `build: "unknown"` stamp was NOT a
+    script bug — `bump-version.mjs` shells out to git, and git refused this worktree with
+    "dubious ownership" (`.git` owned by `CodexSandboxOffline`). After registering
+    `git config --global --add safe.directory <worktree>` the prebuild emitted the TRUE
+    stamp: `build=ccbdeb749ed82559c12c7ef2fb7c9d2b7918bf28 owner=youssefelkilany44-rgb
+    repo=ilwirsports-9756ead5`. The guard task stands (a silent `unknown` must still fail
+    loudly), but the environment fix is the actual remedy.
   - **Objective:** `npm run typecheck` and `npm run build` run `scripts/bump-version.mjs`
     first, which in this sandboxed shell cannot read the remote and rewrites
     `public/version.json` to `build: "unknown"`, `repo_owner: null`, `repo_name: null`.

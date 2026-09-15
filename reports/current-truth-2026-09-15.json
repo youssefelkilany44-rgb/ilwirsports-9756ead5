@@ -45,7 +45,8 @@
       { "run": "isolation", "result": "build-version-emitter (7/7) + specs-location-gate (4/4) PASS in 8.3s", "note": "proves the remaining 2 files are flaky under full-suite load, not defective (task T078)" },
       { "run": 4, "result": "792 passed | 17 skipped (809 files) — ZERO failures", "note": "after the T078 isolation fix (fixtures moved to os.tmpdir, real-scanner T209 control, .bumpver scratch out of the tree). 1 of 2 consecutive runs required by T078." }
     ],
-    "production_build": "not run this pass"
+    "migration_contracts": "qa:commerce:precheck — all 35 disposable SQL proofs PASS (caveat printed by the tool itself: partial fixture only; multi-session concurrency and production schema remain UNVERIFIED)",
+    "production_build": "IN PROGRESS / NOT VERIFIED — first attempt killed at the 15-minute foreground limit (SIGTERM); rerun continues in background. Prebuild emitted the TRUE stamp build=ccbdeb749ed82559c12c7ef2fb7c9d2b7918bf28 (the earlier 'unknown' stamp was caused by the git-ownership refusal, now fixed)."
   },
   "deterministic_failures_after_repair": 0,
   "known_flakes": [],
