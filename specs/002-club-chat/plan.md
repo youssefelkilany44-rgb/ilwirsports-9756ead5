@@ -165,3 +165,16 @@ Tasks are appended to `specs/002-club-chat/tasks.md` as Phase 2. Summary:
 Club chat is **code complete and unreachable.** No customer has ever seen it. The tasks ledger says
 otherwise, and that gap between the ledger and the screen is the single most useful thing this
 retroactive plan records.
+
+## 8. Convergence addendum 2026-09-15
+
+- C-01 is source-complete: channel read/provision errors remain `error/schema` and the route offers
+  retry; the negative-control suite covers the missing-schema path.
+- C-02 is source-complete: `club_chat` is declared `live` in the canonical registry and the
+  integration test proves member-ready and visitor-hidden states. The registry is an explicit
+  manifest; runtime backend failures still flow through the section state model.
+- C-03 is source-complete: access, blocks, messages, and mute reads use the request-scoped client.
+  Service-role use is limited to channel control metadata/provisioning and display-only profiles;
+  chat rows never cross that boundary.
+- C-05 remains owner-gated. The migration is not applied in the live project, so deployed
+  reachability is still **unproven**.

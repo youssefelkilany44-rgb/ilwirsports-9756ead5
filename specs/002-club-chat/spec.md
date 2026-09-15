@@ -205,6 +205,11 @@ and a composer requires a real destination. Principle V and Principle IX.
   - `about_membership` — genuinely unbuilt. No component, route, or server
     function implements it.
   - Neither is built-and-hidden; both literals stay until the features exist.
-- **C-03 / C-05**: untouched — C-03 needs an owner decision (user-scoped read
-  vs documented application-level boundary; migration text is owner-applied),
-  C-05 is the owner-applied migration itself.
+- **C-03**: closed in the source tree. `getClubChatMessages` now uses the
+  request-scoped client for membership, club access, blocks, message rows, and
+  mute state. The service role remains only for bounded channel control-plane
+  metadata/provisioning and display-only profile columns; it never reads chat
+  messages. `club-chat-rls-defence-in-depth.test.ts` and the Wave 1 handler
+  tests pin that boundary, including the outsider negative control.
+- **C-05**: untouched and owner-gated. The migration is not applied in the
+  live project, so deployed reachability remains unproven.

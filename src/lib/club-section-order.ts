@@ -59,7 +59,7 @@ export const CLUB_SECTIONS: readonly ClubSectionDef[] = [
   { id: "rankings", position: 14, titleKey: "club.section.rankings", minAuthority: "public", source: "live", group: "explore" },
   { id: "history_achievements", position: 15, titleKey: "club.section.history_achievements", minAuthority: "public", source: "unshipped", group: "explore" },
   { id: "social", position: 16, titleKey: "club.section.social", minAuthority: "public", source: "live", group: "explore" },
-  { id: "about_membership", position: 17, titleKey: "club.section.about_membership", minAuthority: "public", source: "live", group: "explore" },
+  { id: "about_membership", position: 17, titleKey: "club.section.about_membership", minAuthority: "public", source: "unshipped", group: "explore" },
 ] as const;
 
 /**

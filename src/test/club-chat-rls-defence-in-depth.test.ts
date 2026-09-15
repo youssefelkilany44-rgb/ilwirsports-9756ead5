@@ -32,11 +32,38 @@ describe("club chat runs message data paths under the caller's RLS", () => {
   it("message reads use the caller's client, not the service role", () => {
     const body = sliceFn("getClubChatMessages", "sendClubChatMessage");
     const query = body.slice(body.indexOf('.from("club_chat_messages")') - 200);
-    expect(query).toContain("context.supabase");
+    expect(query).toContain("callerDb");
     expect(
       /\(supabaseAdmin as any\)\s*\n?\s*\.from\("club_chat_messages"\)/.test(body),
       "club_chat_messages must never be read through the service role",
     ).toBe(false);
+  });
+
+  it("keeps every ordinary access/data read request-scoped", () => {
+    const body = sliceFn("getClubChatMessages", "sendClubChatMessage");
+    const protectedTables = [
+      "club_members",
+      "clubs",
+      "user_blocks",
+      "club_chat_messages",
+      "club_member_mutes",
+    ];
+
+    for (const table of protectedTables) {
+      expect(
+        body,
+        `${table} must not be read through the service role`,
+      ).not.toMatch(new RegExp(`\\(supabaseAdmin as any\\)[\\s\\S]{0,80}\\.from\\(\\"${table}\\"\\)`));
+      expect(body).toMatch(new RegExp(`callerDb[\\s\\S]{0,120}\\.from\\(\\"${table}\\"\\)`));
+    }
+
+    // The only service-role reads in this handler are control-plane channel
+    // metadata and a bounded display-only profile lookup.
+    const serviceTables = Array.from(
+      body.matchAll(/\(supabaseAdmin as any\)\s*\.from\("([^"]+)"\)/g),
+      (match) => match[1],
+    );
+    expect(new Set(serviceTables)).toEqual(new Set(["club_chat_channels", "profiles"]));
   });
 
   it("sending a message inserts under the caller's client", () => {

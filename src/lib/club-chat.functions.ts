@@ -149,20 +149,27 @@ export const getClubChatMessages = createServerFn({ method: "GET" })
   )
   .handler(async ({ data, context }) => {
     const { userId } = context;
+    const callerDb = context.supabase as any;
 
-    // Verify caller is active club member or admin
-    const { data: membership } = await (supabaseAdmin as any)
+    // Keep the access checks request-scoped. They are a friendly early return,
+    // while the message query below remains protected by database RLS.
+    const { data: membership, error: membershipError } = await callerDb
       .from("club_members")
       .select("role")
       .eq("club_id", data.clubId)
       .eq("user_id", userId)
       .maybeSingle();
 
-    const { data: club } = await (supabaseAdmin as any)
+    const { data: club, error: clubError } = await callerDb
       .from("clubs")
       .select("owner_id")
       .eq("id", data.clubId)
       .maybeSingle();
+
+    if (membershipError || clubError) {
+      console.error("[getClubChatMessages] access check error", membershipError ?? clubError);
+      throw new Error("Could not verify club chat access");
+    }
 
     const isOwner = club?.owner_id === userId;
     const isMember = !!membership || isOwner;
@@ -180,20 +187,38 @@ export const getClubChatMessages = createServerFn({ method: "GET" })
     // Get or auto-provision channel for club.
     // C-01: capture read errors. A missing `club_chat_channels` table makes
     // BOTH calls below fail; ignoring those errors reported "unshipped".
-    const { data: channelData, error: channelError } = await (supabaseAdmin as any)
+    const channelFields = "id, club_id, enabled, retention_days, created_at, updated_at";
+    const { data: callerChannel, error: channelError } = await callerDb
       .from("club_chat_channels")
-      .select("*")
+      .select(channelFields)
       .eq("club_id", data.clubId)
       .maybeSingle();
 
-    let channel = channelData;
+    let channel = callerChannel;
     let provisionError: unknown = null;
     if (!channel && !channelError) {
-      // Auto-provision channel
+      // Channel state is control-plane metadata. A member's request-scoped
+      // read is tried first; the bounded service-role fallback distinguishes a
+      // disabled channel from an absent one and is never used for messages.
+      const { data: controlChannel, error: controlChannelError } = await (supabaseAdmin as any)
+        .from("club_chat_channels")
+        .select(channelFields)
+        .eq("club_id", data.clubId)
+        .maybeSingle();
+
+      channel = controlChannel;
+      if (controlChannelError) {
+        provisionError = controlChannelError;
+      }
+    }
+
+    if (!channel && !channelError && !provisionError) {
+      // Auto-provision channel with the service role because the authenticated
+      // policy intentionally permits channel reads but not member inserts.
       const { data: newChan, error } = await (supabaseAdmin as any)
         .from("club_chat_channels")
         .insert({ club_id: data.clubId, enabled: true, retention_days: 90 })
-        .select()
+        .select(channelFields)
         .single();
       if (!error && newChan) {
         channel = newChan;
@@ -219,10 +244,14 @@ export const getClubChatMessages = createServerFn({ method: "GET" })
     }
 
     // Fetch user blocks
-    const { data: blocks } = await (supabaseAdmin as any)
+    const { data: blocks, error: blocksError } = await callerDb
       .from("user_blocks")
       .select("blocked_id")
       .eq("blocker_id", userId);
+    if (blocksError) {
+      console.error("[getClubChatMessages] block lookup error", blocksError);
+      throw new Error("Could not load club chat blocks");
+    }
     const blockedIds: string[] = (blocks ?? []).map((b: any) => b.blocked_id);
 
     // Retention cutoff
@@ -243,7 +272,7 @@ export const getClubChatMessages = createServerFn({ method: "GET" })
     // 'profiles'". That failure threw before any message was returned, which is
     // why the room sat on its loading skeleton forever. Senders are resolved in
     // one batched lookup below instead.
-    let query = (context.supabase as any)
+    let query = callerDb
       .from("club_chat_messages")
       .select(
         `
@@ -308,12 +337,16 @@ export const getClubChatMessages = createServerFn({ method: "GET" })
     }
 
     // Check mute status for current user
-    const { data: muteRow } = await (supabaseAdmin as any)
+    const { data: muteRow, error: muteError } = await callerDb
       .from("club_member_mutes")
       .select("muted_until")
       .eq("club_id", data.clubId)
       .eq("user_id", userId)
       .maybeSingle();
+    if (muteError) {
+      console.error("[getClubChatMessages] mute lookup error", muteError);
+      throw new Error("Could not load club chat mute state");
+    }
 
     const muted = isUserMuted(muteRow);
 

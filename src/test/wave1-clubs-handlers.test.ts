@@ -374,16 +374,23 @@ describe("Wave 1 club chat handler", () => {
     const result = await invoke(chatFns.getClubChatMessages, chatInput, context);
     expect(result.status).toBe("restricted");
     expect(result.messages).toEqual([]);
+    expect(scenario.queryLog.some((q) => q.source === "admin")).toBe(false);
   });
 
   it("allows a member and an owner to read the private channel", async () => {
+    const memberContext = configureChat(USERS.member, { role: "member" });
     const memberResult = await invoke(
       chatFns.getClubChatMessages,
       chatInput,
-      configureChat(USERS.member, { role: "member" }),
+      memberContext,
     );
     expect(memberResult.status).toBe("ok");
     expect(memberResult.messages).toHaveLength(1);
+    expect(
+      scenario.queryLog
+        .filter((q) => ["club_members", "clubs", "user_blocks", "club_chat_messages", "club_member_mutes"].includes(q.table))
+        .every((q) => q.source === "context"),
+    ).toBe(true);
 
     const ownerResult = await invoke(
       chatFns.getClubChatMessages,

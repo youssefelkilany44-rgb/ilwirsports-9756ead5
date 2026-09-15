@@ -48,6 +48,12 @@ describe("T040 — CLUB_SECTIONS positions are exactly 1..17", () => {
     }
   });
 
+  it("keeps genuinely unbuilt club slots unavailable", () => {
+    expect(CLUB_SECTIONS.find((s) => s.id === "history_achievements")?.source).toBe("unshipped");
+    expect(CLUB_SECTIONS.find((s) => s.id === "about_membership")?.source).toBe("unshipped");
+    expect(CLUB_SECTIONS.find((s) => s.id === "club_chat")?.source).toBe("live");
+  });
+
   it("does not reuse the taken ClubSection name from club-sections.ts", async () => {
     // The tasks file flags this collision explicitly; the guard lives in a
     // test so a future rename cannot reintroduce it silently.
