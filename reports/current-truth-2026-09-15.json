@@ -36,6 +36,8 @@
     "git_diff_check": "clean",
     "typecheck": "exit 0 (0 errors)",
     "focused_money_session_packet": "39 files / 368 tests passed, 0 failed",
+    "focused_comms_realtime_packet": "39 files / 230 tests — 228 passed, 2 skipped, 0 failed (FCM registration/foreground/background/service-account, user-realtime-hub, StrictMode single-channel invariant, backoff, notification preferences + quiet hours + dedupe + filter, enqueue contract, retry state, deep links, flex rating-history x2, club-chat x8). Covers T030, T031, T036, T037(source), T041, T044(source).",
+    "static_audits": "T042 canonical league_* PASS; T052 Deen ad-exclusion PASS (source); T047/T062 trust sweep found ZERO fake claims (7 user-facing raw-error sites named as a P2 fix set)",
     "join_regression_suite": "14/14 passed",
     "repaired_suites": "privilege-least-privilege-invariant + session-creation-full-matrix: 29/29 passed after repair",
     "full_unit_runs": [

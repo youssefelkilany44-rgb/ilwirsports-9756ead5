@@ -594,7 +594,10 @@ worktrees ONLY where file ownership does not overlap; otherwise serialize.
 56 tasks (54 authored + T077 + T078 appended by converge) · 8 phases (0–7) · P0: T001,
 T002, T004, T006, T010, T012, T015, T016, T020, T021, T023, T024, T030, T031, T032,
 T034, T060, T061, T070, T071, T072, T073, T074, T076, T077 (25) · DONE: T001, T002,
-T003, T016, T023, T078 (6) · PARTIAL: T006 (tsc 0, diff clean, focused packet 39/368
+T003, T016, T023, T078 (6) · **SOURCE-VERIFIED by focused packet (39 files/230 tests, 0
+failures; see `reports/current-truth-2026-09-15.json`): T030, T031, T036, T041, and the
+source halves of T037/T044** · STATIC AUDITS PASS: T042, T052 · PARTIAL: T006 (tsc 0,
+diff clean, focused packet 39/368
 green, **full unit 792 passed | 17 skipped | 809 files — 0 failures** after the T078
 isolation fix; 1 of 2 consecutive runs), T020 (function-level half) · OWNER-GATED live
 halves: T012 (OG-2), T020/T024 (OG-1), T032 (OG-3) · EXTERNAL: T005 (tolerant), T032,
