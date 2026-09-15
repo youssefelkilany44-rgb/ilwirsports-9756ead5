@@ -67,8 +67,13 @@ jobs:
             echo "::error::tsc --noEmit failed. Common causes: route Link/navigate calls missing required typed search params, stale route ids (e.g. /_tabs/profile), or a TanStack peer-version mismatch. See log above."
             exit 1
           fi
-      - name: Route typing smoke tests
-        run: npx vitest run src/test/routes-sessions-search.test.ts
+      - name: Route typing + session-detail regression smoke tests
+        # Phase 8 (T081/T082): also run the session-detail settled-state
+        # classifier regression here so no settled error can silently fall
+        # back to an indefinite skeleton without failing CI. Kept inside this
+        # existing focused-vitest step to avoid standing up a duplicate unit
+        # workflow (no generic vitest workflow exists in .github/workflows).
+        run: npx vitest run src/test/routes-sessions-search.test.ts src/test/session-detail-state.test.ts
       - name: Verify Node heap (NODE_OPTIONS)
         env:
           NODE_OPTIONS: --max-old-space-size=8192
