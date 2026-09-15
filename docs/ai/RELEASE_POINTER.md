@@ -51,11 +51,10 @@ join draft and forbidden team-identity migration remain excluded.
 - `SOURCE_CODE_CHECKPOINT_SHA`: `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`;
   the Session-4 migration now preserves a later QR upgrade from host-attested
   status, with a focused regression test.
-- `REMOTE_FEATURE_SHA`: `acf25f0f20cb7aad4b737531ff109ea95ae70afb` was the last
-  verified remote feature tip before this packet; pushing `44afcde1` is pending
-  because GitHub returned a connection failure on port 443.
-- `STATUS`: source-integrated candidate; not deployed; not Lovable-published;
-  production SQL owner-gated; feature push pending network recovery.
+- `REMOTE_FEATURE_SHA`: `b8888625501875077027c06ead0b1f3d9d0fa1b3` was pushed
+  to `codex/commerce-kernel-convergence` and verified with `git ls-remote`.
+- `STATUS`: source-integrated candidate; feature push verified; not deployed;
+  not Lovable-published; production SQL owner-gated.
 - `FOCUSED_EVIDENCE`: join/session notification/realtime packet 22/22; the
   bounded release wave passed 52 suites with 541 passed / 1 skipped; refund
   packet 36/36; rating-history transition packet 11/11; restock reconciliation

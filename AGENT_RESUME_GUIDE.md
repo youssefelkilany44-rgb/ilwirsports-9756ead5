@@ -20,16 +20,17 @@ not in that order because its applied state/effect remains unverified.
 
 The source checkpoint is `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`, which also
 adds a regression ensuring a later QR check can upgrade a host-attested row.
-The current local release tip is `550e20033` after the documentation and
-production-build checkpoints. The last verified remote feature tip was
-`acf25f0f20cb7aad4b737531ff109ea95ae70afb`; the release tip is not pushed
-because GitHub port 443 is currently unreachable.
+The current local release contents are source checkpoint `44afcde1a`, build
+checkpoint `550e20033`, and the release pointer checkpoint
+`b8888625501875077027c06ead0b1f3d9d0fa1b3`. That feature checkpoint was
+pushed and verified with `git ls-remote`; it is not deployed or published.
 
 ## CURRENT POINTER - 2026-09-15
 
-Read `docs/ai/RELEASE_POINTER.md` first. The current isolated candidate is
-`44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f` on `ilwir-final-0915`; the latest
-source-code checkpoint is the same SHA, based on
+Read `docs/ai/RELEASE_POINTER.md` first. The current isolated source/build
+candidate is `550e20033` on `ilwir-final-0915`, with the release pointer
+checkpoint `b8888625501875077027c06ead0b1f3d9d0fa1b3`; the latest
+source-code checkpoint is `44afcde1a81a1c8853d3a2e4feb47e69b19a6d4f`, based on
 verified `origin/main` `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`. It includes
 the join-schema repair, session-capacity reconnect repair, best-effort session
 notifications, refund regression coverage, and the membership-aware Flex rating
