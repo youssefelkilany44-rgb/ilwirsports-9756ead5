@@ -102,3 +102,11 @@ is the currently verified build path.
 - A connector summary is evidence of that connector's observation, not a substitute
   for persistence, reload, negative-control, or provider evidence.
 - No row is GREEN in this snapshot.
+## S-G01 production order-boundary source checkpoint - 2026-09-15
+
+- Source and pushed feature SHA: `dea5875c48100400879afc40b1cb0b83f8367712`.
+- `origin/main`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`; unchanged.
+- The order writer now gives membership-pricing refusal a stable code/reason, records `order_pricing_refused` at the real checkout boundary, and prevents an order insert when membership verification fails.
+- Focused commerce regression: 4 files / 39 tests passed. TypeScript and `git diff --check` passed. Feature-only push and direct remote SHA verification passed.
+- This is source evidence only. A deployed checkout refusal and persisted live audit row are not proven. No production SQL, Lovable publish, or main merge/push was performed.
+- NOT PROVEN: live S-G01 checkout, owner-gated SQL/postchecks, deployed Store/admin journeys, deployed TestSprite, HitPay settlement, and FCM device delivery.

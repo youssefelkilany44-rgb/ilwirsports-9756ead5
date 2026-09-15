@@ -1643,3 +1643,14 @@ EACCES. TypeScript no-emit passes; direct Vite build passes with an 8 GB Node he
 package build precheck is blocked because Bash is unavailable. Production DB apply,
 PostgreSQL/PostgREST concurrency, HitPay sandbox traffic, deployed browser/TestSprite, Lovable
 editor/Publish, and authoritative production state remain BLOCKED_EXTERNAL/NOT_PROVEN.
+## 2026-09-15 - S-G01 production order-boundary source checkpoint
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
+- BRANCH: `ilwir-final-0915` -> `codex/commerce-kernel-convergence`
+- LOCAL_HEAD: `dea5875c48100400879afc40b1cb0b83f8367712`
+- FEATURE_REMOTE_SHA: `dea5875c48100400879afc40b1cb0b83f8367712` (direct `git ls-remote` verification)
+- DID: membership pricing refusal now has a stable `QUOTE_MEMBERSHIP_UNAVAILABLE` code and reason; the real `createQuotedOrder` boundary records `order_pricing_refused` before rethrowing and never writes an order when membership pricing cannot be verified.
+- EVIDENCE: focused commerce regression packet passed 4 files / 39 tests; TypeScript passed; `git diff --check` passed; feature-only push and remote SHA verification passed.
+- LIVE_LIMIT: the source audit path is covered, but a deployed checkout refusal and persisted live audit row remain unverified. No production SQL, Lovable publish, or main merge/push was performed.
+- NOT DONE: live S-G01 checkout proof, owner-gated migrations/postchecks, deployed Store/admin journeys, TestSprite deployment proof, HitPay settlement, and FCM device delivery.
+- NEXT: owner supplies a deployed/runtime checkout path or applies the approved database gates, then verifies the live audit row and role matrix.

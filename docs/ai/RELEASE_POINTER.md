@@ -383,3 +383,12 @@ configuration. The normal unit project is not green yet (6,617 passed, 25 failed
 172 skipped, 19 unhandled across 754 files), and the Storybook browser project is blocked by the
 host Chromium/ICU failure. No production SQL, provider request, Lovable Publish,
 or TestSprite run was performed in this checkpoint.
+## 2026-09-15 - S-G01 production order-boundary source checkpoint
+
+- `LOCAL_HEAD`: `dea5875c48100400879afc40b1cb0b83f8367712`
+- `REMOTE_FEATURE_SHA`: `dea5875c48100400879afc40b1cb0b83f8367712` (direct `git ls-remote` verification)
+- `ORIGIN_MAIN`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`; untouched.
+- `DID`: pricing refusal is fail-closed with stable `QUOTE_MEMBERSHIP_UNAVAILABLE` code/reason; the production order writer records `order_pricing_refused` and never inserts an order after membership verification failure.
+- `EVIDENCE`: focused commerce regression packet 4 files / 39 tests, TypeScript, and diff check passed; feature-only push and remote SHA verification passed.
+- `STATUS`: source boundary complete; deployed refusal and live audit-row persistence remain unverified. No SQL, Lovable publish, or main merge was performed.
+- `NOT_PROVEN`: live S-G01 checkout, owner-gated SQL/postchecks, deployed Store/admin journeys, TestSprite deployment, HitPay settlement, and FCM device delivery.

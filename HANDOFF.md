@@ -3077,3 +3077,14 @@ Lovable Publish proof is included.
 
 ### REPORT
 `deliverables/session3/SESSION3_FINAL_REPORT.md` — full spec ledger in prompt-mandated format.
+## 2026-09-15 - S-G01 production order-boundary source checkpoint
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
+- BRANCH: `ilwir-final-0915` -> `codex/commerce-kernel-convergence`
+- SOURCE_CODE_CHECKPOINT_SHA: `dea5875c48100400879afc40b1cb0b83f8367712`
+- FEATURE_REMOTE_SHA: `dea5875c48100400879afc40b1cb0b83f8367712` (direct `git ls-remote` verification)
+- DID: membership pricing refusal now carries a stable code and reason; `createQuotedOrder` records `order_pricing_refused` through the real audit boundary, preserves the original refusal if audit logging fails, and does not write an order.
+- EVIDENCE: focused commerce packet 4 files / 39 tests passed; TypeScript PASS; `git diff --check` PASS; feature-only push PASS; remote feature and unchanged main refs verified.
+- BLOCKER: live checkout refusal and persisted audit-row proof still require a deployed/runtime path. Source completion is not runtime completion.
+- OWNER BOUNDARY: no production SQL, Lovable publish, or main integration.
+- NOT DONE: live S-G01 proof, owner-gated SQL/postchecks, deployed Store/admin journeys, TestSprite deployment proof, HitPay settlement, and FCM device delivery.
