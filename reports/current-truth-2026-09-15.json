@@ -42,15 +42,14 @@
       { "run": 1, "result": "4 failed files / 786 passed / 19 skipped (809 files); 6 failed tests of 7257", "note": "included 1 environment failure (git ownership) and 2 real invariant failures later repaired" },
       { "run": 2, "result": "2 failed files / 790 passed / 17 skipped (809 files)", "note": "after registering git safe.directory; failures were the two real invariants" },
       { "run": 3, "result": "2 failed files / 790 passed / 17 skipped (809 files)", "note": "after both repairs: only load-sensitive flakes remained" },
-      { "run": "isolation", "result": "build-version-emitter (7/7) + specs-location-gate (4/4) PASS in 8.3s", "note": "proves the remaining 2 files are flaky under full-suite load, not defective (task T078)" }
+      { "run": "isolation", "result": "build-version-emitter (7/7) + specs-location-gate (4/4) PASS in 8.3s", "note": "proves the remaining 2 files are flaky under full-suite load, not defective (task T078)" },
+      { "run": 4, "result": "792 passed | 17 skipped (809 files) — ZERO failures", "note": "after the T078 isolation fix (fixtures moved to os.tmpdir, real-scanner T209 control, .bumpver scratch out of the tree). 1 of 2 consecutive runs required by T078." }
     ],
     "production_build": "not run this pass"
   },
   "deterministic_failures_after_repair": 0,
-  "known_flakes": [
-    "src/test/build-version-emitter.test.ts - mutates public/version.json + src/generated/repo-info.ts; races under parallel workers",
-    "src/test/specs-location-gate.test.ts - builds temp fixtures; load-sensitive"
-  ],
+  "known_flakes": [],
+  "flake_root_cause_fixed": "specs-location-gate wrote an uncredited evidence file into the real specs tree and a settings.gradle.kts fixture into the repo root; build-version-emitter wrote .bumpver-* scratch dirs into the worktree. All now isolated to os.tmpdir().",
   "traps_found": [
     "npm run typecheck/build rewrite public/version.json to build=\"unknown\" in this shell; restored, never to be committed (T077).",
     "Repo migration filename timestamps do not correspond to applied version ids.",
