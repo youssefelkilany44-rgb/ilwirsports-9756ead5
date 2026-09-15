@@ -127,6 +127,9 @@ is the currently verified build path.
 
 ## P1-E rating-history authorization checkpoint - 2026-09-15
 
+- SOURCE_CODE_CHECKPOINT_SHA: 31bec02ca8fd9d7916ff6743b7bb56f96b118b62
+- FEATURE_REMOTE_SHA_AT_SOURCE_CHECKPOINT: 31bec02ca8fd9d7916ff6743b7bb56f96b118b62 (direct git ls-remote verification)
+- ORIGIN_MAIN: 9600f8976714cedbcbfd4d55c8aeabbd9fbff640; untouched.
 - Source boundary: getPublicFlexRatingHistory is authenticated and server-side tier-gated to Pro/Elite before the service-role RPC. The requested profile ID is never used as the viewer identity.
 - Negative controls: Free and Plus are refused before the admin RPC; unresolved membership is refused rather than normalized to an empty history. Visitor/Free teaser count remains bounded and public-projection-only.
 - Evidence: flex-rating-history-access plus flex-rating-history-server-boundary, 14/14 tests; TypeScript PASS; git diff --check PASS.

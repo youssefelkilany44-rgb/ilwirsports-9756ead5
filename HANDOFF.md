@@ -3107,6 +3107,8 @@ Lovable Publish proof is included.
 
 ## 2026-09-15 - P1-E rating-history authorization checkpoint
 
+- SOURCE_CODE_CHECKPOINT_SHA: 31bec02ca8fd9d7916ff6743b7bb56f96b118b62
+- FEATURE_REMOTE_SHA_AT_SOURCE_CHECKPOINT: 31bec02ca8fd9d7916ff6743b7bb56f96b118b62 (direct git ls-remote verification)
 - SOURCE: src/lib/public-flex-players.ts now gates the full-history server function with requireSupabaseAuth and resolveActiveMembershipTier using the middleware caller, not the requested profile ID.
 - CONTRACT: only Pro/Elite reach list_public_flex_rating_history; Free, Plus, unresolved, and unauthenticated requests fail closed before the service-role RPC. Count-only teaser reads remain bounded to the public approved-season projection.
 - TESTS: src/test/flex-rating-history-access.test.ts and src/test/flex-rating-history-server-boundary.test.ts passed, 14/14; TypeScript PASS; git diff --check PASS.

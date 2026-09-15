@@ -413,6 +413,9 @@ or TestSprite run was performed in this checkpoint.
 
 ## P1-E rating-history source checkpoint - 2026-09-15
 
+- SOURCE_CODE_CHECKPOINT_SHA: 31bec02ca8fd9d7916ff6743b7bb56f96b118b62
+- FEATURE_REMOTE_SHA_AT_SOURCE_CHECKPOINT: 31bec02ca8fd9d7916ff6743b7bb56f96b118b62 (direct git ls-remote verification)
+- ORIGIN_MAIN: 9600f8976714cedbcbfd4d55c8aeabbd9fbff640; untouched.
 - Feature branch source now enforces the Pro/Elite history entitlement at the server boundary. getPublicFlexRatingHistory requires authenticated middleware, resolves the caller's membership tier server-side, and only then calls the service-role public approved-season projection.
 - Free/Plus/unknown/unauthenticated callers cannot receive full history. The bounded count projection remains the only teaser payload and still filters to public profiles and approved, non-draft seasons/leagues.
 - Focused proof: 2 files / 14 tests passed; TypeScript passed; diff check passed. This is source-only evidence. No production SQL, Lovable publish, or main merge/push was performed.

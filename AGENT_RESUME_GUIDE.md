@@ -1674,8 +1674,10 @@ editor/Publish, and authoritative production state remain BLOCKED_EXTERNAL/NOT_P
 ## 2026-09-15 - P1-E rating-history authorization checkpoint
 
 - WORKTREE: D:/app/ilwirsports2/_codex_work/ilwir-final-0915
+- SOURCE_CODE_CHECKPOINT_SHA: 31bec02ca8fd9d7916ff6743b7bb56f96b118b62
+- FEATURE_REMOTE_SHA_AT_SOURCE_CHECKPOINT: 31bec02ca8fd9d7916ff6743b7bb56f96b118b62 (direct git ls-remote verification)
 - DID: full Flex rating history now requires authenticated server-function middleware and a server-side Pro/Elite membership resolution before the service-role public projection is queried. Free, Plus, unresolved, and unauthenticated callers cannot receive premium rows.
 - PRESERVED: the count-only approved/public projection remains available for visitor and Free/Plus teaser copy; the browser membership state remains part of the query key so unknown -> Free/Pro/Elite refetches the correct shape.
 - EVIDENCE: rating-history transition and server-boundary packet passed 2 files / 14 tests; TypeScript PASS; git diff --check PASS before staging. No production SQL or deploy was performed.
 - NOT PROVEN: deployed profile/refetch behavior, live RLS/role behavior, TestSprite deployment proof, and owner-gated database migrations.
-- NEXT: commit and push the feature branch, then require a deployed Pro/Free profile probe before calling P1-E runtime-green.
+- NEXT: require a deployed Pro/Free profile probe before calling P1-E runtime-green.
