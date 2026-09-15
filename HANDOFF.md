@@ -1,3 +1,20 @@
+## 2026-09-15 - Phase B checkpoint 5: PRODUCTION BUILD GREEN
+
+- **`npm run build` exit 0** (`BUILD_EXIT=0`, log `/tmp/build-phaseb.log`): vite client +
+  SSR built in **1m 46s**, then Nitro generated `.output/server/wrangler.json`,
+  `.output/public/_headers`, `.output/nitro.json`. Only warning: the pre-existing
+  `[cloudflare] Wrangler config main is overridden and will be ignored`.
+- The earlier SIGTERM was a **foreground timeout, not a build failure** — wall time was
+  inflated by host contention (the build ran alongside focused test packets). Run this
+  build in the background and poll the log.
+- Generated stamps handled: the prebuild wrote `build=ccbdeb749…`; `public/version.json`
+  was restored to its committed value so no stale stamp ships. `.output/` is gitignored.
+- **Release gate status now:** tsc 0 · full unit 792 passed/0 failed · focused packets
+  368 + 230 green · join 14/14 · repaired suites 29/29 · migration contracts 35/35 ·
+  **production build exit 0**. Remaining gates: browser journeys, live matrices (OG-1/
+  OG-2), device push (OG-3), T078 second consecutive full run.
+- HEAD at this checkpoint: `c992a8906` (branch = remote tip).
+
 ## 2026-09-15 - Phase B checkpoint 2: full unit GREEN (T078 closed)
 
 - BRANCH: `ilwir-final-0915` -> pushed to `codex/commerce-kernel-convergence`
