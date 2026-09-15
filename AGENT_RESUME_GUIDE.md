@@ -1,5 +1,20 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
+## 2026-09-15 - current read-only convergence checkpoint
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
+- BRANCH: `ilwir-final-0915` -> `codex/commerce-kernel-convergence`
+- LOCAL_HEAD: `9a0b3bf67d113b56ff3abfa3b92d3366d08af905`
+- FEATURE_REMOTE_SHA: `9a0b3bf67d113b56ff3abfa3b92d3366d08af905` (direct `git ls-remote` verification)
+- ORIGIN_MAIN: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`; no main merge was performed.
+- LIVE_READ_ONLY: products `12` / active `4`, variants `45`, orders `59`, paid orders `9`, memberships `6`, billing intents `46`.
+- LIVE_SCHEMA: `sessions.gender`, `joins_locked`, and `qr_token` exist; `sessions.gender_restriction` does not. Live `join_session` still reads the retired column, so the join path remains a production P0 until the owner-gated migration is applied and postchecked.
+- LIVE_PRIVILEGES: `create_notification` remains service-role-only; authenticated still has `EXECUTE` on `restock_order_items` because the least-privilege migration is not applied.
+- MIGRATION_HISTORY: no rows for `20260914040000`, `20260914090000`, `20260914163500`, `20260914200000`, `20260914210000`, or `20260915100000`. No SQL was executed.
+- CURRENT_EVIDENCE: focused source regressions passed 7 files / 81 tests; admin article publish-gate passed 1 file / 3 tests. The admin Store source inventory found handlers or links for the listed controls, but this is not deployed browser/runtime proof.
+- OWNER_BOUNDARY: do not apply production SQL, publish Lovable, merge/push `main`, or claim deployed TestSprite/HitPay/FCM proof from this worktree.
+- NOT DONE: live migration application/postchecks, deployed admin/store journeys, fresh deployed TestSprite run, sandbox payment settlement proof, and physical-device FCM delivery.
+
 ## 2026-09-15 - club chat RLS convergence checkpoint
 
 - SOURCE_CODE_CHECKPOINT_SHA: `4fa3f9661bf00ada0cbbeb87cd9500db2feb0072`

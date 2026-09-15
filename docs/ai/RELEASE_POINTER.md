@@ -1,5 +1,19 @@
 # ILWIR SPORTS - FINAL MAIN CONVERGENCE POINTER
 
+## 2026-09-15 - current read-only convergence checkpoint
+
+- `LOCAL_HEAD`: `9a0b3bf67d113b56ff3abfa3b92d3366d08af905`
+- `REMOTE_FEATURE_SHA`: `9a0b3bf67d113b56ff3abfa3b92d3366d08af905` (direct `git ls-remote` verification)
+- `ORIGIN_MAIN`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`; untouched.
+- `LIVE_COUNTS`: products `12`, active products `4`, variants `45`, orders `59`, paid orders `9`, memberships `6`, billing intents `46`.
+- `LIVE_JOIN_SESSION`: `sessions.gender` exists and `sessions.gender_restriction` does not; the live function still references the retired column. This remains an owner-gated production P0.
+- `LIVE_PRIVILEGES`: `create_notification` is service-role-only; authenticated `restock_order_items` execution remains until its migration is applied.
+- `LIVE_MIGRATION_HISTORY`: zero rows for `20260914040000`, `20260914090000`, `20260914163500`, `20260914200000`, `20260914210000`, and `20260915100000`.
+- `FOCUSED_CURRENT`: 7 source regression files / 81 tests passed; admin article publish gate 1 file / 3 tests passed.
+- `ADMIN_STORE_SOURCE_AUDIT`: listed controls have handlers, mutations, or route links in source. Deployed runtime behavior is not certified here.
+- `OWNER_BOUNDARY`: no production SQL, Lovable publish, or main integration.
+- `NOT_PROVEN`: deployed browser/TestSprite, fresh sandbox checkout settlement, HitPay live cutover, and FCM device delivery.
+
 ## 2026-09-15 - latest club/chat source checkpoint
 
 - `SOURCE_FIX_SHA`: `4fa3f9661bf00ada0cbbeb87cd9500db2feb0072`

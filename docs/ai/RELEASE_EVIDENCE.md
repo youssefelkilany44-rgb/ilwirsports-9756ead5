@@ -1,5 +1,18 @@
 # ILWIR SPORTS - Release Evidence
 
+## Current read-only checkpoint - 2026-09-15
+
+- Candidate local HEAD and pushed feature SHA: `9a0b3bf67d113b56ff3abfa3b92d3366d08af905`.
+- `origin/main`: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640`; main was not changed.
+- Read-only live counts: products `12` / active `4`, variants `45`, orders `59`, paid orders `9`, memberships `6`, billing intents `46`.
+- Read-only live schema confirms `sessions.gender` but no `sessions.gender_restriction`; the live `join_session` routine still selects the absent column. This is a live failure, not a source-only suspicion.
+- Migration history has no rows for `20260914040000`, `20260914090000`, `20260914163500`, `20260914200000`, `20260914210000`, or `20260915100000`.
+- Live privileges confirm `create_notification` is service-role-only and authenticated `restock_order_items` execution is still present.
+- Current focused source evidence: 7 files / 81 regression tests, plus the admin article publish gate at 3/3. The guessed `admin-shell-root`, `admin-store-surface-state`, and `admin-store-mutations` filenames do not exist; the real admin/store coverage is distributed across the named `admin-*`, `store-*`, and `mcp-store-*` suites.
+- Static Store admin inventory found handlers, mutations, or route links for the listed controls. It does not prove deployed input/output behavior.
+- NOT PROVEN: owner SQL application/postchecks, deployed admin/store browser journeys, deployed TestSprite, fresh sandbox settlement, HitPay live cutover, and FCM device delivery.
+- OWNER BOUNDARY: no production SQL, Lovable publish, or main merge/push.
+
 ## Latest source checkpoint - 2026-09-15
 
 The club/chat convergence fix is committed at

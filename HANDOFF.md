@@ -1,3 +1,19 @@
+## 2026-09-15 - current read-only convergence checkpoint
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
+- BRANCH: `ilwir-final-0915` -> `codex/commerce-kernel-convergence`
+- LOCAL_HEAD: `9a0b3bf67d113b56ff3abfa3b92d3366d08af905`
+- FEATURE_REMOTE_SHA: `9a0b3bf67d113b56ff3abfa3b92d3366d08af905`
+- ORIGIN_MAIN: `9600f8976714cedbcbfd4d55c8aeabbd9fbff640` (unchanged)
+- LIVE_READ_ONLY: products `12` / active `4`, variants `45`, orders `59`, paid orders `9`, memberships `6`, billing intents `46`.
+- LIVE_BLOCKER: `sessions.gender` exists but `sessions.gender_restriction` does not; live `join_session` still references the retired column.
+- LIVE_PRIVILEGES: `create_notification` is service-role-only; authenticated `restock_order_items` execution remains because its migration is unapplied.
+- MIGRATION_HISTORY: zero rows for the six owner-gated IDs `20260914040000`, `20260914090000`, `20260914163500`, `20260914200000`, `20260914210000`, and `20260915100000`.
+- EVIDENCE: current focused source regressions 7 files / 81 tests; admin article publish gate 1 file / 3 tests. Store admin source inventory found real handlers, mutations, or links, but deployed runtime behavior remains unverified.
+- OWNER_BOUNDARY: no production SQL, Lovable publish, or main integration.
+- NOT DONE: live migration application/postchecks, deployed Store/admin journeys, TestSprite deployment proof, HitPay settlement, and FCM device delivery.
+- NEXT: owner reviews and applies the ordered SQL gates in `docs/ai/RELEASE_POINTER.md`, then runs the live join, privilege, and storefront role matrix.
+
 ## 2026-09-15 - latest club/chat source checkpoint
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
