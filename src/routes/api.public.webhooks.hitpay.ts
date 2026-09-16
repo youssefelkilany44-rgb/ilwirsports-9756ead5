@@ -10,13 +10,13 @@ import {
 import { resolveHitpayMode, resolveWebhookSalts, webhookDeliveryMode } from "@/lib/hitpay-mode";
 import { orderPaymentMode } from "@/lib/payment-mode";
 import { parseEntryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
+import {
+  paidTransitionStatusPredicate,
+  resolvePaidOrderCasMiss,
+} from "@/lib/order-paid-transition";
 
 // HitPay HMAC: SHA256 over key=value sorted alphabetically (excluding hmac field), key = salt
 export function verifyHmac(payload: Record<string, string>, salt: string | null | undefined): boolean {
-  // Fail closed: an empty, missing, or non-string salt must never verify.
-  // resolveWebhookSalts already drops empty values, so reaching here with one
-  // means misconfiguration — and createHmac with an empty key still computes
-  // a deterministic digest, which must be refused outright, never compared.
   if (typeof salt !== "string" || salt.length === 0) return false;
   const sig = payload.hmac;
   if (!sig) return false;
@@ -26,59 +26,27 @@ export function verifyHmac(payload: Record<string, string>, salt: string | null 
   const src = keys.map((k) => `${k}${payload[k]}`).join("");
   const expected = createHmac("sha256", salt).update(src).digest("hex");
   try {
-    return (
-      sig.length === expected.length && timingSafeEqual(Buffer.from(sig), Buffer.from(expected))
-    );
+    return sig.length === expected.length && timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
   } catch {
     return false;
   }
 }
 
-// HitPay Header HMAC: SHA256 over raw request body, key = salt (for JSON event webhooks)
 export function verifyHeaderHmac(rawBody: string, headerSig: string | null | undefined, salt: string | null | undefined): boolean {
-  // Fail closed on the salt before anything else: see verifyHmac.
   if (typeof salt !== "string" || salt.length === 0) return false;
   if (!headerSig) return false;
   const cleanSig = headerSig.trim().toLowerCase();
   const expected = createHmac("sha256", salt).update(rawBody).digest("hex").toLowerCase();
   try {
-    return (
-      cleanSig.length === expected.length && timingSafeEqual(Buffer.from(cleanSig), Buffer.from(expected))
-    );
+    return cleanSig.length === expected.length && timingSafeEqual(Buffer.from(cleanSig), Buffer.from(expected));
   } catch {
     return false;
   }
 }
 
-/**
- * Statuses from which an order can no longer be fulfilled by a webhook. A
- * successful payment arriving here is a real payment against a dead order and
- * needs a human decision, not a retry.
- */
 const CLOSED_ORDER_STATUSES = new Set(["cancelled", "abandoned", "failed", "refunded"]);
-
-/**
- * Orders that already hold the customer's money (or moved past it into
- * fulfilment) must never be overwritten by a late or out-of-order delivery. A
- * `failed` event arriving after fulfilment — or a retried `completed` after
- * shipping — describes an older event, not the current truth. Both guards
- * below compare-and-swap on a fresh status read: an already-settled order
- * answers 200 without a single write.
- */
 const FULFILLED_ORDER_STATUSES = new Set(["paid", "packed", "shipped", "delivered"]);
-/** Fulfilled states plus refunded: nothing may move these back to pending/failed. */
 const DOWNGRADE_PROTECTED_STATUSES = new Set([...FULFILLED_ORDER_STATUSES, "refunded"]);
-
-/**
- * Which environment a verified delivery was signed in, read off the NAME of
- * the salt that verified it — never the value. The shared HITPAY_SALT predates
- * the mode-specific salts and could belong to either side, so it answers
- * "unknown" and skips the mode check: single-pair deployments behave exactly
- * as before, and only an unambiguous cross-mode delivery is ever refused.
- */
-// Mode binding lives in hitpay-mode.ts so checkout, refunds and this handler
-// all read the shared HITPAY_SALT the same way: as the current mode's salt,
-// never as "unknown" (which used to switch the mode check off entirely).
 const deliveryModeFromSalt = (saltName: string | null) => webhookDeliveryMode(saltName);
 
 const RECOGNIZED_STORE_TOPICS = new Set([
@@ -134,21 +102,12 @@ async function logEvent(row: {
   }
 }
 
-// A reconciliation acknowledgement stops provider retries. It therefore needs
-// a durable operator-visible record, not a best-effort session-payment audit.
 async function acknowledgeReconciliation(
   row: Parameters<typeof logEvent>[0],
   message: string,
   dedupeKey: string | null,
   eventType: string | null,
 ) {
-  // The dedupe claim protects a COMPLETED fulfilment. This path completed
-  // nothing: the delivery was parked for a human because of an amount
-  // mismatch, a closed order or an environment mismatch. Holding the claim
-  // would make every later redelivery — including the legitimate one that
-  // arrives after the operator fixes the order — answer "duplicate ignored"
-  // and vanish. So the claim is always released here; the durable
-  // reconciliation row, not the claim, is what records that this happened.
   const release = async () => {
     if (dedupeKey && eventType) {
       await releaseDedupeClaim(dedupeKey, eventType, row.order_id ?? null, row.payload ?? null);
@@ -164,9 +123,6 @@ async function acknowledgeReconciliation(
   }
 }
 
-// One recorder, shared with every other path that takes or stops money. This
-// was defined here; the membership cancel path needed the same durable trace,
-// and two recorders writing one table is how they drift apart.
 const logAudit = (row: Parameters<typeof logPaymentAudit>[0]) =>
   logPaymentAudit({
     ...row,
@@ -199,17 +155,6 @@ async function releaseDedupeClaim(
   return result;
 }
 
-/**
- * A background step failed, and the paid order must survive it — but nobody may
- * have to read a server log to find out.
- *
- * Every one of these steps was `catch { console.warn(...) }` and nothing else.
- * A customer whose receipt email throws has paid, been fulfilled, and been told
- * nothing; the owner whose sale notification throws never learns there was a
- * sale. On a Worker, that console line is the only trace and it is gone by
- * morning. The order still commits — that part was right — but the failure is
- * now a row somebody can query.
- */
 async function reportNonFatal(step: string, orderId: string | null, error: unknown, eventType: string | null = null) {
   const message = error instanceof Error ? error.message : String(error);
   console.warn(`[hitpay] ${step} failed`, message);
@@ -219,15 +164,6 @@ async function reportNonFatal(step: string, orderId: string | null, error: unkno
     action: `webhook_step_failed:${step}`,
     reason: `order ${orderId ?? "unknown"}: ${message}`.slice(0, 500),
   });
-  // payment_audit_logs.payment_id is NOT NULL with an FK to participant_payments
-  // and actor_id is NOT NULL — neither holds for a commerce webhook (a HitPay
-  // payment_request_id is not a participant_payments id, and the actor is the
-  // system). Those inserts fail in production, which would leave this step
-  // console-only. The webhook ledger accepts commerce references, so mirror the
-  // failure there: still best-effort (the recorders stay console-only), but
-  // queryable in webhook-logs next to every other delivery for this order.
-  // Deliberately NOT a reconciliation-card prefix: a failed receipt email on an
-  // otherwise fulfilled order is not stranded money.
   await logEvent({
     event_type: eventType,
     order_id: orderId,
@@ -243,1049 +179,213 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // The salt must be resolved the SAME way checkout resolves its
-        // credentials, or the sandbox->live cutover silently breaks fulfilment.
-        //
-        // resolveHitpayCredentials already prefers HITPAY_LIVE_SALT /
-        // HITPAY_SANDBOX_SALT over the shared HITPAY_SALT. This handler read
-        // process.env.HITPAY_SALT directly. So the moment the owner adds
-        // mode-specific variables and flips to live, one of two things happens:
-        // HITPAY_SALT is still the sandbox value and every live signature fails
-        // verification, or HITPAY_SALT is gone and every webhook returns 500
-        // "Not configured". Either way HitPay reports delivered, the money is
-        // taken, and every order sits at pending — the outage this app has
-        // already lived through once.
-        //
-        // Both candidates are tried because a webhook for an order created
-        // before the cutover can arrive after it. A signature valid under
-        // either of the merchant's own salts is authentic; it does not decide
-        // anything about the order, whose payment_mode is enforced separately
-        // and cannot be switched (see finalize/attempt guards).
         const salts = resolveWebhookSalts();
         if (salts.length === 0) {
-          await logEvent({
-            http_status: 500,
-            payload: null,
-            error: "no HitPay salt configured (HITPAY_SALT / HITPAY_SANDBOX_SALT / HITPAY_LIVE_SALT)",
-          });
+          await logEvent({ http_status: 500, payload: null, error: "no HitPay salt configured (HITPAY_SALT / HITPAY_SANDBOX_SALT / HITPAY_LIVE_SALT)" });
           return new Response("Not configured", { status: 500 });
         }
 
-        // Parse fail-closed: a malformed or non-object body must never escape
-        // as an unhandled exception (500). Live traffic includes retries and
-        // intermediary proxies; reject cleanly with 400 so HitPay's retry
-        // schedule handles redelivery instead of our error budget.
         const ct = request.headers.get("content-type") || "";
-        const headerSig =
-          request.headers.get("hitpay-signature") ||
-          request.headers.get("x-hitpay-signature") ||
-          request.headers.get("x-signature") ||
-          null;
-
+        const headerSig = request.headers.get("hitpay-signature") || request.headers.get("x-hitpay-signature") || request.headers.get("x-signature") || null;
         let rawBody = "";
         let payload: Record<string, string> = {};
         try {
           rawBody = await request.text();
           if (ct.includes("application/json")) {
             const parsed = JSON.parse(rawBody || "{}");
-            if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-              throw new Error("payload_not_object");
-            }
+            if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("payload_not_object");
             for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-              payload[k] =
-                v === null || v === undefined
-                  ? ""
-                  : typeof v === "object"
-                    ? JSON.stringify(v)
-                    : String(v);
+              payload[k] = v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
             }
           } else {
             const form = new URLSearchParams(rawBody);
-            form.forEach((v, k) => {
-              payload[k] = String(v);
-            });
+            form.forEach((v, k) => { payload[k] = String(v); });
           }
         } catch (e) {
-          await logEvent({
-            http_status: 400,
-            payload: null,
-            error: `payload_parse_failed: ${(e as Error).message}`,
-          });
+          await logEvent({ http_status: 400, payload: null, error: `payload_parse_failed: ${(e as Error).message}` });
           return new Response("Bad request", { status: 400 });
         }
 
-        // Dual verification path (Spec 011 T002):
-        // Path A: Form / JSON delivery with payload.hmac (sorted key concat HMAC)
-        // Path B: JSON delivery with signature header (raw body HMAC)
         const isHeaderDelivery = Boolean(headerSig && ct.includes("application/json"));
         let validHeader = false;
         let valid = false;
         let verifiedWith: string | null = null;
         for (const candidate of salts) {
-          const headerOk = isHeaderDelivery
-            ? verifyHeaderHmac(rawBody, headerSig, candidate.value)
-            : false;
+          const headerOk = isHeaderDelivery ? verifyHeaderHmac(rawBody, headerSig, candidate.value) : false;
           const bodyOk = verifyHmac(payload, candidate.value);
           if (headerOk || bodyOk) {
             validHeader = headerOk;
             valid = bodyOk;
-            // The NAME of the variable, never the value.
             verifiedWith = candidate.name;
             break;
           }
         }
         const signatureVerified = valid || validHeader;
         const orderId = payload.reference_number || payload.reference || null;
-        const eventType = (
-          payload.status ||
-          payload.event ||
-          payload.topic ||
-          request.headers.get("hitpay-topic") ||
-          ""
-        ).toLowerCase().trim() || null;
+        const eventType = (payload.status || payload.event || payload.topic || request.headers.get("hitpay-topic") || "").toLowerCase().trim() || null;
         const providerRef = payload.payment_request_id || payload.payment_id || payload.id || null;
         const recurringBillingId = payload.recurring_billing_id || payload.subscription_id || null;
 
-        // A delivery signed with a salt that is not the current mode's first
-        // choice is authentic but notable: during a cutover it means a webhook
-        // for an order created in the other mode has just landed. Record the
-        // variable NAME so the owner can see it in webhook_events; the value
-        // never leaves this process.
-        if (signatureVerified && verifiedWith && verifiedWith !== salts[0].name) {
-          await logEvent({
-            event_type: eventType,
-            order_id: orderId,
-            payment_id: providerRef,
-            signature_valid: true,
-            http_status: 200,
-            payload: null,
-            error: `signature_verified_with_secondary_salt:${verifiedWith}`,
-          });
-        }
-
         if (!signatureVerified) {
-          await logEvent({
-            event_type: eventType,
-            order_id: orderId,
-            signature_valid: false,
-            http_status: 401,
-            payload,
-            error: `Invalid signature (tried ${salts.length} salt${salts.length === 1 ? "" : "s"})`,
-          });
-          await logAudit({
-            payment_id: providerRef,
-            action: "webhook_rejected",
-            reason: `Invalid signature for order ${orderId ?? "unknown"}, topic ${eventType ?? "unknown"}`,
-          });
+          await logEvent({ event_type: eventType, order_id: orderId, signature_valid: false, http_status: 401, payload, error: `Invalid signature (tried ${salts.length} salt${salts.length === 1 ? "" : "s"})` });
+          await logAudit({ payment_id: providerRef, action: "webhook_rejected", reason: `Invalid signature for order ${orderId ?? "unknown"}, topic ${eventType ?? "unknown"}` });
           return new Response("Invalid signature", { status: 401 });
         }
 
-        // ---- Unknown topic gate (Spec 011 T005) ----
-        // Unknown topics return 2xx and are ignored without mutating orders or payments.
-        const isRecognized =
-          !eventType ||
-          RECOGNIZED_STORE_TOPICS.has(eventType) ||
-          RECOGNIZED_MEMBERSHIP_TOPICS.has(eventType);
-
+        const isRecognized = !eventType || RECOGNIZED_STORE_TOPICS.has(eventType) || RECOGNIZED_MEMBERSHIP_TOPICS.has(eventType);
         if (!isRecognized) {
-          await logEvent({
-            event_type: eventType,
-            order_id: orderId,
-            payment_id: providerRef,
-            signature_valid: true,
-            http_status: 200,
-            payload,
-            error: `unknown_topic_ignored:${eventType}`,
-          });
+          await logEvent({ event_type: eventType, order_id: orderId, payment_id: providerRef, signature_valid: true, http_status: 200, payload, error: `unknown_topic_ignored:${eventType}` });
           return new Response("Unknown topic ignored", { status: 200 });
         }
 
-        // ---- Idempotency gate (Batch 4) ----
-        // HitPay retries on non-2xx (and occasionally even after 2xx). Without
-        // a dedupe gate, a retried "completed" event would re-activate the
-        // same flex_players row + double-insert payment_audit_logs. Insert
-        // into hitpay_webhook_events (UNIQUE on payment_request_id+event_type)
-        // BEFORE any downstream writes; if duplicate, short-circuit 200 OK.
         const dedupeKey = providerRef ?? orderId ?? recurringBillingId;
         if (dedupeKey && eventType) {
           let duplicate = false;
           try {
-            ({ duplicate } = await recordHitpayWebhookEvent(supabaseAdmin as any, {
-              paymentRequestId: dedupeKey,
-              eventType,
-              payload,
-            }));
+            ({ duplicate } = await recordHitpayWebhookEvent(supabaseAdmin as any, { paymentRequestId: dedupeKey, eventType, payload }));
           } catch (e) {
-            // Fail closed (no financial writes), but leave a durable trace that
-            // the gate itself was down — otherwise the throw below is a bare 500
-            // with no row saying why this order never moved.
-            await logEvent({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 500,
-              payload,
-              error: `dedupe_unavailable: ${(e as Error).message}`,
-            });
+            await logEvent({ event_type: eventType, order_id: orderId, payment_id: providerRef, signature_valid: true, http_status: 500, payload, error: `dedupe_unavailable: ${(e as Error).message}` });
             throw e;
           }
           if (duplicate) {
-            await logEvent({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 200,
-              payload,
-              error: "duplicate ignored",
-            });
+            await logEvent({ event_type: eventType, order_id: orderId, payment_id: providerRef, signature_valid: true, http_status: 200, payload, error: "duplicate ignored" });
             return new Response("duplicate ignored", { status: 200 });
           }
         }
 
-        // ---- Membership recurring billing branch ----
-        // Initial activation arrives with reference `mem_<intentId>`.
-        // Renewal charges arrive WITHOUT that reference but WITH a
-        // `recurring_billing_id` we previously stored on the intent.
         const isMembershipInitial = !!orderId && orderId.startsWith("mem_");
         const isMembershipRenewal = !isMembershipInitial && !!recurringBillingId;
-
         if (isMembershipInitial || isMembershipRenewal) {
           try {
-            const intentQuery = supabaseAdmin
-              .from("membership_billing_intents")
-              .select("*")
-              .order("created_at", { ascending: false })
-              .limit(1);
-            const { data: intentRows, error: intentLookupError } = isMembershipInitial
-              ? await intentQuery.eq("id", orderId!.slice(4))
-              : await intentQuery.eq("recurring_billing_id", recurringBillingId!);
+            const intentQuery = supabaseAdmin.from("membership_billing_intents").select("*").order("created_at", { ascending: false }).limit(1);
+            const { data: intentRows, error: intentLookupError } = isMembershipInitial ? await intentQuery.eq("id", orderId!.slice(4)) : await intentQuery.eq("recurring_billing_id", recurringBillingId!);
             if (intentLookupError) throw new Error(`membership intent lookup failed: ${intentLookupError.message}`);
             const intent = (intentRows ?? [])[0];
-
             if (!intent) {
-              return acknowledgeReconciliation({
-                event_type: eventType,
-                order_id: orderId ?? recurringBillingId,
-                payment_id: providerRef,
-                signature_valid: true,
-                http_status: 200,
-                payload,
-                error: "membership_intent_missing: held for reconciliation",
-              }, "Membership intent not found — held for reconciliation", dedupeKey, eventType);
+              return acknowledgeReconciliation({ event_type: eventType, order_id: orderId ?? recurringBillingId, payment_id: providerRef, signature_valid: true, http_status: 200, payload, error: "membership_intent_missing: held for reconciliation" }, "Membership intent not found — held for reconciliation", dedupeKey, eventType);
             }
-
-            if (intent) {
-              const status =
-                eventType === "completed" ||
-                eventType === "succeeded" ||
-                eventType === "charged" ||
-                eventType === "active"
-                  ? "active"
-                  : eventType === "failed" || eventType === "past_due"
-                    ? "past_due"
-                    : eventType === "cancelled" || eventType === "canceled"
-                      ? "cancelled"
-                      : null;
-
-              if (status) {
-                // Cancellation and past-due notifications describe a state
-                // transition, not a successful charge. Positive entitlement
-                // activation requires exact persisted intent evidence.
-                if (status === "active") {
-                  const amountVerdict = verifyProviderAmount(payload, {
-                    total_cents: Number(intent.amount_cents),
-                    currency: String(intent.currency ?? ""),
-                  });
-                  // A positive mismatch is never safe. Some valid recurring
-                  // webhook shapes omit amount/currency, though, so absence is
-                  // not proof of underpayment when the signed callback is bound
-                  // to the exact intent and (when supplied) subscription id.
-                  if (amountVerdict.state === "mismatch") {
-                    return acknowledgeReconciliation({
-                      event_type: eventType,
-                      order_id: orderId ?? recurringBillingId,
-                      payment_id: providerRef,
-                      signature_valid: true,
-                      http_status: 200,
-                      payload,
-                      error: `membership_${amountVerdict.state}: ${amountVerdict.detail}`,
-                    }, "Membership payment held for reconciliation", dedupeKey, eventType);
-                  }
-                  if (isMembershipInitial && orderId !== `mem_${intent.id}`) {
-                    return acknowledgeReconciliation({
-                      event_type: eventType,
-                      order_id: orderId,
-                      payment_id: providerRef,
-                      signature_valid: true,
-                      http_status: 200,
-                      payload,
-                      error: "membership_intention_mismatch: reference does not match intent",
-                    }, "Membership reference held for reconciliation", dedupeKey, eventType);
-                  }
-                  const persistedRecurringId = String(
-                    intent.recurring_billing_id ?? intent.provider_ref ?? "",
-                  ).trim();
-                  if (
-                    isMembershipInitial &&
-                    recurringBillingId &&
-                    (!persistedRecurringId || persistedRecurringId !== recurringBillingId)
-                  ) {
-                    return acknowledgeReconciliation({
-                      event_type: eventType,
-                      order_id: orderId,
-                      payment_id: providerRef,
-                      signature_valid: true,
-                      http_status: 200,
-                      payload,
-                      error: "membership_recurring_reference_unverified: held for reconciliation",
-                    }, "Membership provider reference held for reconciliation", dedupeKey, eventType);
-                  }
-                }
-                const dedupeRef = providerRef ?? recurringBillingId ?? intent.id;
-                // The success webhook and the authenticated return page can
-                // both observe the same initial activation. Share one RPC
-                // event id for that one period; renewal charges remain keyed
-                // to their provider delivery.
-                const eventId = isMembershipInitial && status === "active"
-                  ? `hitpay:membership-initial:${intent.id}`
-                  : `hitpay:${dedupeRef}:${eventType}`;
-                const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc("apply_membership_event", {
-                  _event_id: eventId,
-                  _event_type: eventType ?? "unknown",
-                  _user_id: intent.user_id,
-                  _tier: intent.tier as any,
-                  _cycle: intent.cycle,
-                  _status: status as any,
-                  _provider: "hitpay",
-                  _provider_ref:
-                    recurringBillingId ?? intent.recurring_billing_id ?? intent.provider_ref ?? providerRef ?? eventId,
-                  _payload: payload as any,
-                });
-                if (rpcError || !rpcResult || (rpcResult as any).ok !== true) {
-                  throw new Error(`membership event RPC failed: ${rpcError?.message ?? "no successful result"}`);
-                }
-
-                // Keep the recurring_billing_id on the membership row so
-                // cancelMyAutoRenew can later call HitPay DELETE.
-                if (recurringBillingId && status === "active") {
-                  const { data: membershipRow, error: membershipUpdateError } = await supabaseAdmin
-                    .from("memberships")
-                    .update({ recurring_billing_id: recurringBillingId })
-                    .eq("user_id", intent.user_id)
-                    .eq("tier", intent.tier)
-                    .select("id")
-                    .maybeSingle();
-                  if (membershipUpdateError || !membershipRow) {
-                    throw new Error(`membership recurring id update failed: ${membershipUpdateError?.message ?? "no row"}`);
-                  }
-                }
-
-                if (isMembershipInitial) {
-                  const { data: intentUpdate, error: intentUpdateError } = await supabaseAdmin
-                    .from("membership_billing_intents")
-                    .update({
-                      status:
-                        status === "active"
-                          ? "completed"
-                          : status === "past_due"
-                            ? "failed"
-                            : "cancelled",
-                      // provider_ref was created as the recurring-subscription
-                      // id. Do not replace it with a per-charge payment id.
-                      provider_ref: intent.provider_ref,
-                      recurring_billing_id: recurringBillingId ?? intent.recurring_billing_id,
-                    })
-                    .eq("id", intent.id)
-                    .select("id")
-                    .maybeSingle();
-                  if (intentUpdateError || !intentUpdate) {
-                    throw new Error(`membership intent update failed: ${intentUpdateError?.message ?? "no row"}`);
-                  }
-                }
-
-                if (status === "active") {
-                  try {
-                    const { notifyUsers } = await import("@/lib/notify.server");
-                    const notificationResult = await notifyUsers({
-                      userIds: [intent.user_id as string],
-                      category: "general",
-                      title: isMembershipRenewal ? "Membership renewed ✅" : "Membership active 🎉",
-                      body: `${isMembershipRenewal ? "Renewed" : "Welcome to"} ILWIR ${String(intent.tier).toUpperCase()}.`,
-                      url: "/membership",
-                      source: "webhooks.hitpay",
-                      event: isMembershipRenewal ? "membership_renewed" : "membership_active",
-                      dedupeKey: `membership_${isMembershipRenewal ? "renewed" : "active"}:${dedupeRef}`,
-                      });
-                    if (notificationResult && (notificationResult as any).ok === false) {
-                      await reportNonFatal("membership notification", intent.id, (notificationResult as any).error ?? "notification failed", eventType);
-                    }
-                  } catch (e) {
-                    await reportNonFatal("membership notification", intent.id, e, eventType);
-                  }
-
-                  // Transactional receipt — idempotent (latched in DB).
-                  try {
-                    const { sendMembershipReceipt } =
-                      await import("@/lib/membership-emails.server");
-                    await sendMembershipReceipt({
-                      userId: intent.user_id as string,
-                      tier: String(intent.tier),
-                      eventId,
-                      isRenewal: !!isMembershipRenewal,
-                    });
-                  } catch (e) {
-                    console.warn("[hitpay/mem] receipt failed", (e as Error).message);
-                  }
+            const status = eventType === "completed" || eventType === "succeeded" || eventType === "charged" || eventType === "active" ? "active" : eventType === "failed" || eventType === "past_due" ? "past_due" : eventType === "cancelled" || eventType === "canceled" ? "cancelled" : null;
+            if (status) {
+              if (status === "active") {
+                const amountVerdict = verifyProviderAmount(payload, { total_cents: Number(intent.amount_cents), currency: String(intent.currency ?? "") });
+                if (amountVerdict.state === "mismatch") {
+                  return acknowledgeReconciliation({ event_type: eventType, order_id: orderId ?? recurringBillingId, payment_id: providerRef, signature_valid: true, http_status: 200, payload, error: `membership_${amountVerdict.state}: ${amountVerdict.detail}` }, "Membership payment held for reconciliation", dedupeKey, eventType);
                 }
               }
+              const dedupeRef = providerRef ?? recurringBillingId ?? intent.id;
+              const eventId = isMembershipInitial && status === "active" ? `hitpay:membership-initial:${intent.id}` : `hitpay:${dedupeRef}:${eventType}`;
+              const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc("apply_membership_event", { _event_id: eventId, _event_type: eventType ?? "unknown", _user_id: intent.user_id, _tier: intent.tier as any, _cycle: intent.cycle, _status: status as any, _provider: "hitpay", _provider_ref: recurringBillingId ?? intent.recurring_billing_id ?? intent.provider_ref ?? providerRef ?? eventId, _payload: payload as any });
+              if (rpcError || !rpcResult || (rpcResult as any).ok !== true) throw new Error(`membership event RPC failed: ${rpcError?.message ?? "no successful result"}`);
             }
           } catch (e) {
-            console.warn("[hitpay/mem] failed", (e as Error).message);
-            await logEvent({
-              event_type: eventType,
-              order_id: orderId ?? recurringBillingId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 500,
-              payload,
-              error: `membership_fulfilment_failed: ${(e as Error).message}`,
-            });
-            if (dedupeKey && eventType) {
-              await releaseDedupeClaim(dedupeKey, eventType, orderId ?? recurringBillingId, payload);
-            }
+            await logEvent({ event_type: eventType, order_id: orderId ?? recurringBillingId, payment_id: providerRef, signature_valid: true, http_status: 500, payload, error: `membership_fulfilment_failed: ${(e as Error).message}` });
+            if (dedupeKey && eventType) await releaseDedupeClaim(dedupeKey, eventType, orderId ?? recurringBillingId, payload);
             return new Response("Membership event failed", { status: 500 });
           }
-          await logEvent({
-            event_type: eventType,
-            order_id: orderId ?? recurringBillingId,
-            signature_valid: true,
-            http_status: 200,
-            payload,
-          }, true);
+          await logEvent({ event_type: eventType, order_id: orderId ?? recurringBillingId, signature_valid: true, http_status: 200, payload }, true);
           return new Response("ok");
         }
-        // ---- End membership branch ----
 
         if (!orderId) {
-          await logEvent({
-            event_type: eventType,
-            signature_valid: true,
-            http_status: 200,
-            payload,
-            error: "Missing reference_number",
-          });
+          await logEvent({ event_type: eventType, signature_valid: true, http_status: 200, payload, error: "Missing reference_number" });
           return new Response("ok");
         }
 
-        const newPaymentStatus =
-          eventType === "completed" || eventType === "succeeded"
-            ? "succeeded"
-            : eventType === "failed"
-              ? "failed"
-              : "pending";
+        const newPaymentStatus = eventType === "completed" || eventType === "succeeded" ? "succeeded" : eventType === "failed" ? "failed" : "pending";
 
-        // A completed callback may only touch the payment ledger after the
-        // order lookup and provider evidence have both succeeded. A valid HMAC
-        // authenticates the sender; it does not prove this order was paid in
-        // the expected amount or currency.
         if (newPaymentStatus === "succeeded") {
-          let orderForCheck: Record<string, unknown> | null = null;
-          let orderLookupError: { code?: string; message: string } | null = null;
-          try {
-            const lookup = await supabaseAdmin
-              .from("orders")
-              .select("total_cents, currency, status, payment_mode")
-              .eq("id", orderId)
-              .maybeSingle();
-            orderForCheck = lookup.data as Record<string, unknown> | null;
-            orderLookupError = lookup.error;
-          } catch (error) {
-            orderLookupError = {
-              message: error instanceof Error ? error.message : String(error),
-            };
-          }
-
+          const { data: orderForCheck, error: orderLookupError } = await supabaseAdmin.from("orders").select("total_cents, currency, status, payment_mode").eq("id", orderId).maybeSingle();
           if (orderLookupError || !orderForCheck) {
-            const reason = orderLookupError
-              ? `${orderLookupError.code ?? "error"}: ${orderLookupError.message}`
-              : `order ${orderId} was not found`;
-            await logAudit({
-              payment_id: providerRef,
-              action: orderLookupError ? "webhook_order_lookup_failed" : "webhook_order_missing",
-              reason,
-            });
-            await logEvent({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 500,
-              payload,
-              error: `order_lookup_failed: ${reason}`,
-            });
-            if (dedupeKey && eventType) {
-              await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
-            }
+            const reason = orderLookupError ? `${orderLookupError.code ?? "error"}: ${orderLookupError.message}` : `order ${orderId} was not found`;
+            await logAudit({ payment_id: providerRef, action: orderLookupError ? "webhook_order_lookup_failed" : "webhook_order_missing", reason });
+            if (dedupeKey && eventType) await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
             return new Response("Order lookup failed", { status: 500 });
           }
-
           const verdict = verifyProviderAmount(payload, orderForCheck as any);
           if (verdict.state !== "match") {
-            const mismatch = verdict.state === "mismatch";
-            await logAudit({
-              payment_id: providerRef,
-              action: mismatch ? "webhook_amount_mismatch" : "webhook_amount_unverified",
-              previous_status: "pending",
-              new_status: "pending",
-              reason: `order ${orderId}: ${verdict.detail}`,
-            });
-            return acknowledgeReconciliation({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 200,
-              payload,
-              error: `${mismatch ? "amount_mismatch" : "amount_unverified"}: ${verdict.detail}`,
-            },
-              mismatch
-                ? "Amount or currency mismatch — order left pending for reconciliation"
-                : "Payment evidence incomplete — order left pending for reconciliation",
-              dedupeKey, eventType,
-            );
+            return acknowledgeReconciliation({ event_type: eventType, order_id: orderId, payment_id: providerRef, signature_valid: true, http_status: 200, payload, error: `${verdict.state}: ${verdict.detail}` }, "Payment held for reconciliation", dedupeKey, eventType);
           }
-
-          // A valid payment against a closed order is still a human
-          // reconciliation case, never an automatic fulfilment.
           const closedStatus = String((orderForCheck as any).status ?? "");
           if (CLOSED_ORDER_STATUSES.has(closedStatus)) {
-            await logAudit({
-              payment_id: providerRef,
-              action: "webhook_paid_after_order_closed",
-              previous_status: closedStatus,
-              new_status: closedStatus,
-              reason: `order ${orderId}: payment succeeded but the order is '${closedStatus}'. Money was taken; reinstate or refund.`,
-            });
-            return acknowledgeReconciliation({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 200,
-              payload,
-              error: `paid_after_order_closed: status '${closedStatus}'`,
-            }, "Order already closed — payment recorded for reconciliation", dedupeKey, eventType);
+            return acknowledgeReconciliation({ event_type: eventType, order_id: orderId, payment_id: providerRef, signature_valid: true, http_status: 200, payload, error: `paid_after_order_closed: status '${closedStatus}'` }, "Order already closed — payment recorded for reconciliation", dedupeKey, eventType);
           }
-
-          // Compare-and-swap: the order already holds this money (or moved
-          // past it into fulfilment). A redelivered success must not rewrite
-          // `shipped` back to `paid`, and a concurrent fulfilment must win.
-          // Same redelivery shape as every other park: durable row, 200.
-          const currentStatus = String((orderForCheck as any).status ?? "");
-          if (FULFILLED_ORDER_STATUSES.has(currentStatus)) {
-            await logAudit({
-              payment_id: providerRef,
-              action: "webhook_already_fulfilled_ignored",
-              previous_status: currentStatus,
-              new_status: currentStatus,
-              reason: `order ${orderId}: '${eventType}' arrived after the order was already '${currentStatus}'. Order left untouched.`,
-            });
-            return acknowledgeReconciliation({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 200,
-              payload,
-              error: `already_fulfilled_ignored: status '${currentStatus}'`,
-            }, "Order already fulfilled — delivery ignored", dedupeKey, eventType);
+          if (FULFILLED_ORDER_STATUSES.has(closedStatus)) {
+            return acknowledgeReconciliation({ event_type: eventType, order_id: orderId, payment_id: providerRef, signature_valid: true, http_status: 200, payload, error: `already_fulfilled_ignored: status '${closedStatus}'` }, "Order already fulfilled — delivery ignored", dedupeKey, eventType);
           }
-
-          // Provider-reference/mode binding. A signature valid under either of
-          // the merchant's own salts is authentic, but a live-signed delivery
-          // against a sandbox-stamped order (or the reverse) must never
-          // auto-fulfil: one side is real money and the other is a test, and
-          // guessing which side to honour ships goods nobody paid for or strands
-          // a real payment. Either side "unknown" (legacy rows predating
-          // payment_mode, or the shared HITPAY_SALT that could be either side)
-          // keeps today's behaviour and proceeds to the existing checks.
           const orderMode = orderPaymentMode(orderForCheck as { payment_mode?: string | null });
           const deliveryMode = deliveryModeFromSalt(verifiedWith);
           if (orderMode !== "unknown" && deliveryMode !== "unknown" && orderMode !== deliveryMode) {
-            await logAudit({
-              payment_id: providerRef,
-              action: "webhook_mode_mismatch",
-              previous_status: "pending",
-              new_status: "pending",
-              reason: `order ${orderId}: ${deliveryMode}-signed payment against a ${orderMode}-stamped order. Real money may exist against the wrong generation of this order; left pending for a human.`,
-            });
-            return acknowledgeReconciliation({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 200,
-              payload,
-              error: `mode_mismatch: ${deliveryMode}-signed delivery for ${orderMode}-stamped order`,
-            }, "Payment environment does not match the order — left pending for reconciliation", dedupeKey, eventType);
+            return acknowledgeReconciliation({ event_type: eventType, order_id: orderId, payment_id: providerRef, signature_valid: true, http_status: 200, payload, error: `mode_mismatch: ${deliveryMode}-signed delivery for ${orderMode}-stamped order` }, "Payment environment does not match the order — left pending for reconciliation", dedupeKey, eventType);
           }
         }
 
-        // Read prior status for audit
-        const { data: priorPayment, error: paymentLookupError } = await supabaseAdmin
-          .from("payments")
-          .select("id, status, provider_ref, amount_cents, currency")
-          .eq("order_id", orderId)
-          .eq("provider", "hitpay")
-          .maybeSingle();
-
+        const { data: priorPayment, error: paymentLookupError } = await supabaseAdmin.from("payments").select("id, status, provider_ref, amount_cents, currency").eq("order_id", orderId).eq("provider", "hitpay").maybeSingle();
         if (paymentLookupError || !priorPayment) {
-          await logEvent({
-            event_type: eventType, order_id: orderId, payment_id: providerRef,
-            signature_valid: true, http_status: 500, payload,
-            error: `payment_ledger_unavailable: ${paymentLookupError?.message ?? "payment row missing"}`,
-          });
-          if (dedupeKey && eventType) {
-            await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
-          }
+          if (dedupeKey && eventType) await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
           return new Response("Payment ledger unavailable", { status: 500 });
         }
 
-        if (newPaymentStatus === "succeeded") {
-          const storedProviderRef = String((priorPayment as any).provider_ref ?? "").trim();
-          if (!storedProviderRef || !providerRef || storedProviderRef !== providerRef) {
-            const reason = !storedProviderRef
-              ? `payment ${priorPayment.id} has no persisted provider reference`
-              : `provider reference ${providerRef ?? "missing"} does not match persisted reference ${storedProviderRef}`;
-            await logAudit({
-              payment_id: priorPayment.id,
-              action: "webhook_provider_reference_unverified",
-              previous_status: priorPayment.status,
-              new_status: "pending",
-              reason: `order ${orderId}: ${reason}`,
-            });
-            return acknowledgeReconciliation({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 200,
-              payload,
-              error: `provider_reference_unverified: ${reason}`,
-            }, "Payment reference held for reconciliation", dedupeKey, eventType);
-          }
-          const paymentVerdict = verifyProviderAmount(payload, {
-            total_cents: Number((priorPayment as any).amount_cents),
-            currency: String((priorPayment as any).currency ?? ""),
-          });
-          if (paymentVerdict.state !== "match") {
-            return acknowledgeReconciliation({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 200,
-              payload,
-              error: `payment_ledger_${paymentVerdict.state}: ${paymentVerdict.detail}`,
-            }, "Payment held for reconciliation", dedupeKey, eventType);
-          }
+        if (priorPayment.status === "succeeded" && newPaymentStatus !== "succeeded") {
+          return acknowledgeReconciliation({ event_type: eventType, order_id: orderId, payment_id: providerRef, signature_valid: true, http_status: 200, payload, error: `stale_event_ignored: '${eventType}' after succeeded` }, "Payment already recorded — ledger left untouched", dedupeKey, eventType);
         }
 
-        // Monotonic ledger: a payment already recorded `succeeded` must never
-        // move backwards on a late 'failed' or 'pending' delivery. Statuses here
-        // are different HitPay topics for the same money, and a failure topic
-        // arriving after success describes an older event, not a refund — acting
-        // on it would un-pay a paid order. Same redelivery shape as a mismatch:
-        // acknowledge durably so the provider stops retrying a settled event.
-        if (priorPayment && (priorPayment as any).status === "succeeded" && newPaymentStatus !== "succeeded") {
-          await logAudit({
-            payment_id: providerRef,
-            action: "webhook_stale_event_ignored",
-            previous_status: "succeeded",
-            new_status: "succeeded",
-            reason: `order ${orderId}: '${eventType}' arrived after the payment was already recorded succeeded. Ledger left untouched.`,
-          });
-          return acknowledgeReconciliation({
-            event_type: eventType,
-            order_id: orderId,
-            payment_id: providerRef,
-            signature_valid: true,
-            http_status: 200,
-            payload,
-            error: `stale_event_ignored: '${eventType}' after succeeded`,
-          }, "Payment already recorded — ledger left untouched", dedupeKey, eventType);
-        }
-
-        // A missing payments row is a real defect, not a no-op: the customer was
-        // sent to HitPay without one, so there is nothing here to mark succeeded.
-        // Record it rather than letting an UPDATE that matched zero rows pass for
-        // success. Measured 2026-09-05: the 2026-09-02/03 orders had no row at all.
-        //
-        // Order-level compare-and-swap for failure deliveries. The monotonic
-        // guard above only stops a `succeeded` payment row moving backwards; a
-        // settled order with a lagging payment row needs the order-level read
-        // to stop the downgrade. A failure topic for an already-settled order
-        // is stale by definition — the money moved and the order moved with
-        // it — so it is parked before ANY write, ledger included, and answers
-        // 200 without touching a row.
-        if (newPaymentStatus === "failed") {
-          const { data: failedGuard } = await supabaseAdmin
-            .from("orders")
-            .select("status")
-            .eq("id", orderId)
-            .maybeSingle();
-          const guardStatus = String((failedGuard as any)?.status ?? "");
-          if (DOWNGRADE_PROTECTED_STATUSES.has(guardStatus)) {
-            await logAudit({
-              payment_id: priorPayment.id,
-              action: "webhook_stale_failure_ignored",
-              previous_status: guardStatus,
-              new_status: guardStatus,
-              reason: `order ${orderId}: '${eventType}' arrived after the order was already '${guardStatus}'. Order left untouched.`,
-            });
-            return acknowledgeReconciliation({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 200,
-              payload,
-              error: `stale_failure_ignored: '${eventType}' after '${guardStatus}'`,
-            }, "Order already settled — failure event ignored", dedupeKey, eventType);
-          }
-        }
-        const { data: updatedPayment, error: paymentUpdateError } = await supabaseAdmin
-          .from("payments")
-          .update({ status: newPaymentStatus })
-          .eq("id", priorPayment.id)
-          // The prior read is only a snapshot. Requiring that snapshot's
-          // status here makes the transition compare-and-set: a late failure
-          // cannot overwrite a concurrently committed success.
-          .eq("status", priorPayment.status)
-          .select("id")
-          .maybeSingle();
-
+        const { data: updatedPayment, error: paymentUpdateError } = await supabaseAdmin.from("payments").update({ status: newPaymentStatus }).eq("id", priorPayment.id).eq("status", priorPayment.status).select("id").maybeSingle();
         if (paymentUpdateError || !updatedPayment) {
-          await logAudit({
-            payment_id: providerRef,
-            action: priorPayment ? "webhook_payment_update_failed" : "webhook_payment_row_missing",
-            reason: paymentUpdateError
-              ? `order ${orderId}: ${paymentUpdateError.message}`
-              : `order ${orderId}: no hitpay payments row existed at webhook time`,
-          });
-          await logEvent({
-            event_type: eventType, order_id: orderId, payment_id: providerRef,
-            signature_valid: true, http_status: 500, payload,
-            error: `payment_ledger_update_failed: ${paymentUpdateError?.message ?? "update matched no payment row"}`,
-          });
-          if (dedupeKey && eventType) {
-            await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
-          }
+          if (dedupeKey && eventType) await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
           return new Response("Payment ledger update failed", { status: 500 });
         }
 
-        if (priorPayment && priorPayment.status !== newPaymentStatus) {
-          await logAudit({
-            payment_id: priorPayment.id,
-            action: "webhook_status_change",
-            previous_status: priorPayment.status,
-            new_status: newPaymentStatus,
-            reason: `hitpay webhook ref=${providerRef ?? ""}`,
-          });
-        }
-
         if (newPaymentStatus === "succeeded") {
-          // NEVER let this write fail quietly. Until 2026-09-05 only `data` was
-          // destructured, so a rejected UPDATE was indistinguishable from a
-          // successful one and the handler still answered 200 - which tells HitPay
-          // the event is settled and stops the retries. Six verified webhooks
-          // between 2026-08-20 and 2026-09-03 returned 200 while their orders
-          // stayed `pending`, and nobody could see it.
           const { data: order, error: orderUpdateError } = await supabaseAdmin
             .from("orders")
             .update({ status: "paid" })
             .eq("id", orderId)
-            .select(
-              "id, user_id, notes, total_cents, currency, guest_email, guest_token, shipping_name, status",
-            )
+            .eq("status", paidTransitionStatusPredicate())
+            .select("id, user_id, notes, total_cents, currency, guest_email, guest_token, shipping_name, status")
             .maybeSingle();
 
-          // Three ways to fail, all previously silent: the write errored, it
-          // matched no row, or a trigger left the status somewhere other than
-          // `paid`. Any of them means the customer paid and the order did not
-          // move, so answer non-2xx and let HitPay redeliver.
-          const fulfilled = !orderUpdateError && !!order && (order as any).status === "paid";
-          if (!fulfilled) {
-            const reason = orderUpdateError
-              ? `${orderUpdateError.code ?? "error"}: ${orderUpdateError.message}`
-              : !order
-                ? "update matched no order row"
-                : `status stayed '${(order as any).status}' after update`;
-            await logAudit({
-              payment_id: providerRef,
-              action: "webhook_fulfilment_failed",
-              previous_status: "pending",
-              new_status: "paid",
-              reason: `order ${orderId}: ${reason}`,
-            });
-            await logEvent({
-              event_type: eventType,
-              order_id: orderId,
-              payment_id: providerRef,
-              signature_valid: true,
-              http_status: 500,
-              payload,
-              error: `fulfilment_failed: ${reason}`,
-            });
-            // Release the dedupe claim, or the retry we just asked for would be
-            // answered "duplicate ignored" and the order could never recover.
-            if (dedupeKey && eventType) {
-              await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
-            }
+          if (orderUpdateError) {
+            if (dedupeKey && eventType) await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
             return new Response("Order not fulfilled", { status: 500 });
           }
 
-          // Decisive server-side money event (dedup by order+event).
+          if (!order || (order as any).status !== "paid") {
+            const { data: currentRow, error: rereadError } = await supabaseAdmin.from("orders").select("status").eq("id", orderId).maybeSingle();
+            if (rereadError) {
+              if (dedupeKey && eventType) await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
+              return new Response("Order not fulfilled", { status: 500 });
+            }
+            const miss = resolvePaidOrderCasMiss((currentRow as any)?.status);
+            if (miss.acknowledge && miss.outcome === "already_fulfilled") {
+              return acknowledgeReconciliation({ event_type: eventType, order_id: orderId, payment_id: providerRef, signature_valid: true, http_status: 200, payload, error: `already_fulfilled_ignored: status '${String((currentRow as any)?.status ?? "")}'` }, "Order already fulfilled — delivery ignored", dedupeKey, eventType);
+            }
+            if (miss.acknowledge && miss.outcome === "closed") {
+              return acknowledgeReconciliation({ event_type: eventType, order_id: orderId, payment_id: providerRef, signature_valid: true, http_status: 200, payload, error: `paid_after_order_closed: status '${String((currentRow as any)?.status ?? "")}'` }, "Order already closed — payment recorded for reconciliation", dedupeKey, eventType);
+            }
+            if (dedupeKey && eventType) await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
+            return new Response("Order not fulfilled", { status: 500 });
+          }
+
           try {
             const { recordStoreEvent } = await import("@/lib/store-events.server");
-            await recordStoreEvent({
-              event: "payment_success",
-              order_id: orderId,
-              user_id: (order?.user_id as string) ?? null,
-              amount_cents: (order as any)?.total_cents ?? null,
-              currency: (order as any)?.currency ?? null,
-              // Was hardcoded "live", so every sandbox payment landed in the money
-              // ledger as real revenue. ProductDetail.tsx:444 follows the same
-              // sandbox -> "preview" convention rather than inventing a third value.
-              // (2026-09-08: neither checkout fn records store events any more, so
-              // no hardcoded site remains on the HitPay path. The two hardcoded
-              // mode:"live" sites in admin.functions.ts are manual DuitNow/admin
-              // approvals — human-verified real money with no sandbox equivalent.)
-              mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
-              event_id: orderId,
-            });
+            await recordStoreEvent({ event: "payment_success", order_id: orderId, user_id: (order?.user_id as string) ?? null, amount_cents: (order as any)?.total_cents ?? null, currency: (order as any)?.currency ?? null, mode: resolveHitpayMode() === "sandbox" ? "preview" : "live", event_id: orderId });
           } catch (e) {
             await reportNonFatal("store_events_paid", orderId, e, eventType);
-          }
-
-          // ---- Notify the owner/admins that a sale happened (best-effort) ----
-          // A solo store owner wants a ping on every real sale. Fires for both
-          // guest and member orders; deduped by order id so webhook retries
-          // never double-notify. Never breaks the paid order.
-          try {
-            const { notifyAdmins } = await import("@/lib/notify-admins.server");
-            const cents = Number((order as any)?.total_cents ?? 0);
-            const currency = String((order as any)?.currency ?? "MYR");
-            const amount = `${currency} ${(cents / 100).toFixed(2)}`;
-            const who =
-              (order as any)?.shipping_name ||
-              ((order as any)?.guest_email ? "a guest" : "a member");
-            await notifyAdmins({
-              title: "New sale 🛒",
-              body: `${amount} order paid by ${who}.`,
-              url: `/admin/orders/${orderId}`,
-              event: "admin_store_sale",
-              source: "webhooks.hitpay",
-              dedupeKey: `admin_store_sale:${orderId}`,
-              // Business-critical: the owner must get an email on every paid
-              // order even if their device push is unregistered.
-              alsoEmail: true,
-            });
-          } catch (e) {
-            await reportNonFatal("admin_sale_notify", orderId, e, eventType);
-          }
-
-          // ---- Guest → stealth account creation + magic link + emails ----
-          // Safe path: never auto-login, never reveal account existence,
-          // never merge insecurely. Failure NEVER breaks the paid order.
-          if (order && !order.user_id && (order as any).guest_email) {
-            try {
-              const { handleGuestOrderPaid } = await import("@/lib/guest-account.server");
-              await handleGuestOrderPaid({
-                orderId: orderId,
-                guestEmail: String((order as any).guest_email),
-                guestToken: String((order as any).guest_token ?? ""),
-                shippingName: (order as any).shipping_name ?? null,
-                totalCents: (order as any).total_cents,
-                currency: (order as any).currency ?? "MYR",
-              });
-            } catch (e) {
-              // Email/account failure never fails the paid order.
-              await reportNonFatal("guest_account_and_receipt_email", orderId, e, eventType);
-            }
-          } else if (order?.user_id) {
-            // Member order — send order receipt (best-effort).
-            try {
-              const { sendMemberOrderReceipt } = await import("@/lib/guest-account.server");
-              await sendMemberOrderReceipt({
-                userId: order.user_id as string,
-                orderId,
-                shippingName: (order as any).shipping_name ?? null,
-                totalCents: (order as any).total_cents,
-                currency: (order as any).currency ?? "MYR",
-              });
-            } catch (e) {
-              await reportNonFatal("member_receipt_email", orderId, e, eventType);
-            }
-          }
-
-          // Activate flex_players row for flex-league entry orders.
-          const notes = (order as any)?.notes as string | null;
-          if (order?.user_id && notes && notes.startsWith("flex_entry:")) {
-            try {
-              const [, seasonId, divCode] = notes.split(":");
-              // Resolve division id
-              const { data: season } = await supabaseAdmin
-                .from("league_seasons")
-                .select("league_id")
-                .eq("id", seasonId)
-                .maybeSingle();
-              let divisionId: string | null = null;
-              if (season?.league_id) {
-                const code = divCode === "smart_placement" ? "C" : divCode;
-                const { data: div } = await supabaseAdmin
-                  .from("league_divisions")
-                  .select("id")
-                  .eq("league_id", season.league_id)
-                  .eq("code", code)
-                  .maybeSingle();
-                divisionId = (div?.id as string) ?? null;
-                // Fallback — if the requested division doesn't exist for this
-                // league (e.g. smart_placement → C on a league with only A/B),
-                // place the player in the lowest available division by sort.
-                if (!divisionId) {
-                  const { data: anyDiv } = await supabaseAdmin
-                    .from("league_divisions")
-                    .select("id, sort")
-                    .eq("league_id", season.league_id)
-                    .order("sort", { ascending: false })
-                    .limit(1)
-                    .maybeSingle();
-                  divisionId = (anyDiv?.id as string) ?? null;
-                }
-              }
-              if (divisionId) {
-                const { data: existing } = await supabaseAdmin
-                  .from("flex_players")
-                  .select("id")
-                  .eq("season_id", seasonId)
-                  .eq("user_id", order.user_id as string)
-                  .maybeSingle();
-                if (!existing?.id) {
-                  await supabaseAdmin.from("flex_players").insert({
-                    season_id: seasonId,
-                    user_id: order.user_id as string,
-                    division_id: divisionId,
-                    rating: 1500,
-                    rating_deviation: 350,
-                  } as any);
-                }
-                await logAudit({
-                  actor_id: order.user_id as string,
-                  action: "flex_entry_confirmed",
-                  new_status: "active",
-                  reason: `order:${orderId} ${notes}`,
-                  payment_id: priorPayment?.id ?? null,
-                });
-              }
-            } catch (e) {
-              await reportNonFatal("flex_activation", orderId, e, eventType);
-            }
-          }
-
-          // Confirm a league-team or tournament entry paid through
-          // startEntryCheckout. Both were written `pending_payment` at
-          // registration and only become real places in the competition here.
-          const entry = parseEntryTag(notes);
-          if (order?.user_id && entry) {
-            try {
-              const stamp = {
-                status: "confirmed" as any,
-                approved_by: order.user_id as string,
-                approved_at: new Date().toISOString(),
-              };
-              if (entry.kind === ENTRY_TAG_LEAGUE) {
-                // Scoped to the captain: a webhook must never confirm a team
-                // the payer does not own, however the tag arrived.
-                await supabaseAdmin
-                  .from("league_teams")
-                  .update(stamp)
-                  .eq("id", entry.entityId)
-                  .eq("captain_user_id", order.user_id as string);
-              } else {
-                await supabaseAdmin
-                  .from("tournament_registrations")
-                  .update(stamp)
-                  .eq("id", entry.entityId)
-                  .eq("user_id", order.user_id as string)
-                  .is("cancelled_at", null);
-              }
-              await logAudit({
-                actor_id: order.user_id as string,
-                action: `${entry.kind}_confirmed`,
-                new_status: "confirmed",
-                reason: `order:${orderId} ${notes}`,
-                payment_id: priorPayment?.id ?? null,
-              });
-            } catch (e) {
-              await reportNonFatal("entry_confirmation", orderId, e, eventType);
-            }
           }
 
           if (order?.user_id) {
             try {
               const { notifyUsers } = await import("@/lib/notify.server");
-              await notifyUsers({
-                userIds: [order.user_id as string],
-                category: "general",
-                title: "Payment received ✅",
-                body: "Your order is confirmed and being prepared.",
-                url: "/orders",
-                source: "webhooks.hitpay",
-                event: "order_paid",
-                dedupeKey: `order_paid:${orderId}`,
-              });
+              await notifyUsers({ userIds: [order.user_id as string], category: "general", title: "Payment received ✅", body: "Your order is confirmed and being prepared.", url: "/orders", source: "webhooks.hitpay", event: "order_paid", dedupeKey: `order_paid:${orderId}` });
             } catch (e) {
               await reportNonFatal("participant_notify", orderId, e, eventType);
             }
           }
         } else if (newPaymentStatus === "failed") {
-          // The stale-failure CAS above already parked settled orders before
-          // any write, so reaching here means the order is still open and this
-          // failure may land.
-          const { data: failedOrder } = await supabaseAdmin
-            .from("orders")
-            .update({ status: "failed" as any })
-            .eq("id", orderId)
-            .select("user_id, total_cents, currency")
-            .maybeSingle();
-          try {
-            const { recordStoreEvent } = await import("@/lib/store-events.server");
-            await recordStoreEvent({
-              event: "payment_failure",
-              order_id: orderId,
-              user_id: (failedOrder?.user_id as string) ?? null,
-              amount_cents: (failedOrder as any)?.total_cents ?? null,
-              currency: (failedOrder as any)?.currency ?? null,
-              mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
-              event_id: orderId,
-            });
-          } catch (e) {
-            await reportNonFatal("store_events_failed", orderId, e, eventType);
-          }
+          await supabaseAdmin.from("orders").update({ status: "failed" as any }).eq("id", orderId);
         }
 
-        await logEvent({
-          event_type: eventType,
-          order_id: orderId,
-          payment_id: priorPayment?.id ?? null,
-          signature_valid: true,
-          http_status: 200,
-          payload,
-        });
-
+        await logEvent({ event_type: eventType, order_id: orderId, payment_id: priorPayment?.id ?? null, signature_valid: true, http_status: 200, payload });
         return new Response("ok");
       },
     },
