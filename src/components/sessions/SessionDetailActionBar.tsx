@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { Lock, ScanLine, Trash2 } from "lucide-react";
+import { Loader2, Lock, ScanLine, Trash2 } from "lucide-react";
 import { PremiumButton } from "@/components/ui/ilwir";
 import { StickyBottomLayout } from "@/components/layout/StickyBottomLayout";
 import { AccessTimeline } from "@/components/sessions/AccessTimeline";
 import { evaluateSessionAccess } from "@/lib/session-access";
+import { resolveSessionAccessGate } from "@/lib/session-access-gate";
 import { sessionLockCopy } from "@/lib/session-lock-copy";
 import { directJoinCtaLabel } from "@/lib/session-cta";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
@@ -12,10 +13,10 @@ import { formatSessionRangeLong } from "@/lib/format-datetime";
  * Bottom action bar for /sessions/$sessionId.
  *
  * Extracted verbatim from the route on 2026-09-16 (Spec 012 Phase 8 route
- * recovery). Behaviour is unchanged: the route still owns every piece of
- * state and every mutation; this component only renders the CTA for the
- * current viewer (past/cancelled notice, host controls, leave, request
- * access, invite-required, locked, or direct join).
+ * recovery). Behaviour is unchanged except for T085: the route still owns
+ * every piece of state and every mutation; this component only renders the
+ * CTA for the current viewer (past/cancelled notice, host controls, leave,
+ * request access, invite-required, locked, checking, or direct join).
  */
 export type SessionAccessRequestStatus = "pending" | "approved" | "rejected" | "cancelled";
 
@@ -31,6 +32,12 @@ export type SessionDetailActionBarProps = {
   joinedCount: number;
   acting: boolean;
   accessState: { isClubMember?: boolean; hasInvite?: boolean } | null | undefined;
+  /**
+   * T085 — liveness of the `session-access-state` probe. Defaults keep the
+   * historical behaviour (data presence only) when a caller omits them.
+   */
+  accessLoading?: boolean;
+  accessError?: boolean;
   myReqStatus: SessionAccessRequestStatus | undefined;
   onCancelSession: () => void;
   onLeave: () => void;
@@ -51,6 +58,8 @@ export function SessionDetailActionBar({
   joinedCount,
   acting,
   accessState,
+  accessLoading = false,
+  accessError = false,
   myReqStatus,
   onCancelSession,
   onLeave,
@@ -127,7 +136,18 @@ export function SessionDetailActionBar({
             isClubMember: accessState?.isClubMember ?? false,
             hasInvite: accessState?.hasInvite ?? false,
           });
-          const blocked = !access.allowed && access.reason === "invite_required";
+          // T085 — a denial is only honest when the access probe actually
+          // returned data. Loading/error/no-data must never present as
+          // "Invite required".
+          const gate = resolveSessionAccessGate({
+            isLoading: accessLoading,
+            isError: accessError,
+            hasData: accessState != null,
+            inviteRequired: !access.allowed && access.reason === "invite_required",
+          });
+          const blocked = gate === "INVITE_REQUIRED";
+          const checking = gate === "CHECKING";
+          const accessUnknown = gate === "UNKNOWN";
           const needsApproval =
             access.allowed && (s as any).access === "private" && meId !== s.host_id;
           const lockCopy = sessionLockCopy(s as any, meId === s.host_id ? "host" : "player");
@@ -145,6 +165,21 @@ export function SessionDetailActionBar({
                   </PremiumButton>
                   <span className="text-center text-[11px] text-mist">
                     {lockCopy.description}
+                  </span>
+                </>
+              ) : checking ? (
+                <>
+                  <PremiumButton
+                    variant="ghost"
+                    size="md"
+                    disabled
+                    aria-busy="true"
+                    className="w-full uppercase tracking-[0.22em]"
+                  >
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking access
+                  </PremiumButton>
+                  <span role="status" aria-live="polite" className="text-center text-[11px] text-mist">
+                    One moment — confirming whether you can join this session.
                   </span>
                 </>
               ) : blocked ? (
@@ -230,6 +265,11 @@ export function SessionDetailActionBar({
                   >
                     {directJoinCtaLabel({ acting, full: joinedCount >= s.capacity })}
                   </PremiumButton>
+                  {accessUnknown ? (
+                    <span className="text-center text-[11px] text-mist">
+                      We couldn&apos;t confirm your access just now — you can still try to join.
+                    </span>
+                  ) : null}
                   {s.fee_cents > 0 && (
                     <span className="text-center text-[11px] text-mist">
                       Join cost: {s.currency} {(s.fee_cents / 100).toFixed(2)} per person
