@@ -22,15 +22,22 @@ import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
-import { sessionLockCopy } from "@/lib/session-lock-copy";
-import { directJoinCtaLabel } from "@/lib/session-cta";
 import { friendlyError } from "@/lib/friendly-error";
 import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { ArrowLeft, MapPin, Calendar, Users, QrCode, ScanLine, Loader2, Trash2, MessageCircle, Clock, ShieldCheck, ShieldQuestion, LayoutDashboard, ArrowRight, Lock, BadgeCheck } from "lucide-react";
+import {
+  MapPin,
+  Calendar,
+  Users,
+  MessageCircle,
+  Clock,
+  ShieldCheck,
+  ArrowRight,
+  BadgeCheck,
+} from "lucide-react";
 import { ChampionCelebration } from "@/components/celebrate/ChampionCelebration";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -61,6 +68,9 @@ import {
   ParticipantsSection,
   AdminManageSessionDebug,
 } from "@/components/sessions/SessionDetailParts";
+import { SessionDetailActionBar } from "@/components/sessions/SessionDetailActionBar";
+import { HostQuickActions } from "@/components/sessions/HostQuickActions";
+import { useSessionDetailRealtime } from "@/hooks/use-session-detail-realtime";
 import { sessionPaymentGap } from "@/lib/session-payment-rules";
 import { PositionPicker } from "@/components/sessions/PositionPicker";
 import { sportUsesPositions } from "@/lib/squad-composition";
@@ -71,17 +81,9 @@ import { PlayerShareSheet } from "@/components/sessions/PlayerShareSheet";
 import YourTeamCallout from "@/components/sessions/YourTeamCallout";
 import { recordShareReferral } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
-import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
-import {
-  installManageSessionHydrationProbe,
-  logManageSession,
-} from "@/lib/debug/manage-session-log";
+import { installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
 import { SessionFullMoment } from "@/components/sessions/SessionGrowthMoments";
-import { StickyBottomLayout } from "@/components/layout/StickyBottomLayout";
-import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
-import { AccessBadge } from "@/components/sessions/AccessBadge";
-import { AccessChip } from "@/components/sessions/AccessChip";
 import {
   SessionChips,
   SessionChipsGrouped,
@@ -90,10 +92,8 @@ import {
 import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { ManageSessionSheet } from "@/components/sessions/ManageSessionSheet";
-import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
-import { Settings2 } from "lucide-react";
+import { CompletionScene } from "@/components/ui/ilwir";
 import {
-  evaluateSessionAccess,
   getJoinStateCopy,
   isApprovalRequiredError,
   isPrivateAccessError,
@@ -101,7 +101,6 @@ import {
 import { SessionInvitesSection } from "@/components/sessions/SessionInvitesSection";
 import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
-import { AccessTimeline } from "@/components/sessions/AccessTimeline";
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
 import { SessionMvpBanner } from "@/components/sessions/SessionMvpBanner";
 import { SessionDetailSkeleton } from "@/components/sessions/SessionDetailSkeleton";
@@ -115,15 +114,13 @@ import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationSce
 import { useSessionMotivations } from "@/hooks/use-session-motivations";
 import { track } from "@/lib/analytics";
 import { DiamondIcon as SparklesIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { RouteErrorFallback } from "@/components/RouteErrorFallback";
+import { BackButton } from "@/components/navigation/BackButton";
+import { SessionWrapupCard } from "@/components/sessions/SessionWrapupCard";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 installManageSessionHydrationProbe("route:sessions.$sessionId");
-
-import { RouteErrorFallback } from "@/components/RouteErrorFallback";
-import { BackButton } from "@/components/navigation/BackButton";
-import { SessionWrapupCard } from "@/components/sessions/SessionWrapupCard";
-import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>
@@ -410,100 +407,16 @@ function SessionDetailPageInner() {
   );
   const heroMotivation = s ? motivationData?.labels?.[s.id] : undefined;
 
-  // ───── Realtime: flip QR pass + cards when payment is approved or
-  // venue confirmation lands. The QrAttendancePass also subscribes, but
-  // mirroring the invalidation here keeps the page-level state in sync.
-  useEffect(() => {
-    if (!me?.id || !s?.id) return;
-    const ch = supabase
-      .channel(`detail-${sessionId}-${me.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "participant_payments",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload: any) => {
-          const row = payload.new ?? payload.old;
-          if (row?.user_id === me.id || isHost) {
-            qc.invalidateQueries({ queryKey: ["session", sessionId] });
-            qc.invalidateQueries({ queryKey: ["attendance-pass", sessionId] });
-          }
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "session_participants",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        () => {
-          qc.invalidateQueries({ queryKey: ["session", sessionId] });
-          qc.invalidateQueries({ queryKey: ["attendance-pass", sessionId] });
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "session_access_requests",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload: any) => {
-          const row = payload.new ?? payload.old;
-          if (row?.user_id === me.id || isHost) {
-            qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me.id] });
-            qc.invalidateQueries({ queryKey: ["my-access-requests"] });
-            qc.invalidateQueries({ queryKey: ["session-access-requests", sessionId] });
-          }
-        },
-      )
-      .on(
-        // Host/co-host edits to the session row (lock joins, reschedule,
-        // venue change, fee, capacity, visibility…) propagate live to
-        // every viewer with the detail page open.
-        //
-        // ROOT-CAUSE FIX (lock ejects host to "Session not found"):
-        // previously this called `invalidateQueries(["session", …])` which
-        // triggered a background refetch. Right after a lock/unlock the
-        // server occasionally returned `{ session: null }` (RLS/replication
-        // race between the UPDATE committing and the follow-up SELECT
-        // through the fresh publishable client), which blanked the host
-        // to "Session not ready / Session not found".
-        // The realtime payload already carries `payload.new` with the
-        // fresh row — patch the cache in place. Zero refetch, zero race.
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
-        (payload: any) => {
-          const fresh = payload?.new;
-          logManageSession(sessionId, "realtime:sessions", {
-            event: payload?.eventType ?? "UPDATE",
-            joins_locked: fresh?.joins_locked ?? null,
-            status: fresh?.status ?? null,
-          });
-          if (fresh && fresh.id === sessionId) {
-            qc.setQueryData(["session", sessionId], (prev: any) => {
-              if (!prev?.session) return prev;
-              return { ...prev, session: { ...prev.session, ...fresh } };
-            });
-            logManageSession(sessionId, "cache:patch", {
-              key: ["session", sessionId],
-              joins_locked: fresh?.joins_locked ?? null,
-            });
-          }
-          qc.invalidateQueries({ queryKey: ["session-change-history", sessionId] });
-        },
-      );
-    safeSubscribe(ch);
-    return () => {
-      safeRemoveChannel(ch);
-    };
-  }, [me?.id, sessionId, qc, isHost, s?.id]);
+  // ───── Realtime: flip QR pass + cards when payment is approved or venue
+  // confirmation lands, mirror access-request changes, and patch the session
+  // row in place on host edits (see use-session-detail-realtime.ts).
+  useSessionDetailRealtime({
+    sessionId,
+    meId: me?.id ?? null,
+    loadedSessionId: s?.id ?? null,
+    isHost,
+    qc,
+  });
 
   const requestAccessFn = useServerFn(requestSessionAccess);
   const cancelAccessFn = useServerFn(cancelSessionAccessRequest);
@@ -1066,9 +979,7 @@ function SessionDetailPageInner() {
         />
       )}
 
-      <ClubFixtureHeader
-        fixture={(data as any)?.club_fixture ?? null}
-      />
+      <ClubFixtureHeader fixture={(data as any)?.club_fixture ?? null} />
 
       {justLeft ? (
         <section className="px-5 pt-4" data-testid="left-session-banner">
@@ -1415,28 +1326,33 @@ function SessionDetailPageInner() {
           charging players with nothing to pay to, and no validator will ever
           run on them again. The host is the only one who can fix it, so tell
           the host, on the session, with the fix one tap away. */}
-      {isHost && sessionPaymentGap({ fee_cents: s.fee_cents, payment_qr_url: (s as any).payment_qr_url }) === "missing_qr" && (
-        <section className="mt-6 px-5">
-          <div className="rounded-2xl border border-gold/50 bg-gold/10 p-4">
-            <p className="flex items-center gap-2 font-display text-sm font-bold text-gold">
-              <ShieldCheck className="h-4 w-4" /> Players can&apos;t pay this session
-            </p>
-            <p className="mt-1 text-[12px] leading-relaxed text-mist">
-              It charges {s.currency ?? "MYR"} {((s.fee_cents ?? 0) / 100).toFixed(2)} per player
-              but has no DuitNow QR, so everyone who joins is asked for money with nothing to scan.
-            </p>
-            <button
-              onClick={() => {
-                setManageFocus("access");
-                setManageOpen(true);
-              }}
-              className="mt-3 rounded-full bg-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
-            >
-              Add payment QR
-            </button>
-          </div>
-        </section>
-      )}
+      {isHost &&
+        sessionPaymentGap({
+          fee_cents: s.fee_cents,
+          payment_qr_url: (s as any).payment_qr_url,
+        }) === "missing_qr" && (
+          <section className="mt-6 px-5">
+            <div className="rounded-2xl border border-gold/50 bg-gold/10 p-4">
+              <p className="flex items-center gap-2 font-display text-sm font-bold text-gold">
+                <ShieldCheck className="h-4 w-4" /> Players can&apos;t pay this session
+              </p>
+              <p className="mt-1 text-[12px] leading-relaxed text-mist">
+                It charges {s.currency ?? "MYR"} {((s.fee_cents ?? 0) / 100).toFixed(2)} per player
+                but has no DuitNow QR, so everyone who joins is asked for money with nothing to
+                scan.
+              </p>
+              <button
+                onClick={() => {
+                  setManageFocus("access");
+                  setManageOpen(true);
+                }}
+                className="mt-3 rounded-full bg-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
+              >
+                Add payment QR
+              </button>
+            </div>
+          </section>
+        )}
 
       {isHost && (
         <section className="mt-6 px-5">
@@ -1527,109 +1443,17 @@ function SessionDetailPageInner() {
         </section>
       )}
 
-      {/* Host quick-actions: scanner + payments console */}
-
+      {/* Host quick-actions: manage, host ops, scanner, requests, payments */}
       {isHost && (
-        <section className="mt-6 grid grid-cols-2 gap-3 px-5">
-          <button
-            type="button"
-            onClick={() => setManageOpen(true)}
-            className="col-span-2 flex w-full items-center gap-3 rounded-2xl border border-emerald-core/40 bg-gradient-onyx p-4 text-left transition hover:border-emerald-core active:scale-[0.99]"
-          >
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-core/15 text-emerald-glow">
-              <Settings2 className="h-5 w-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-                Manage session
-              </p>
-              <p className="mt-0.5 font-display text-sm font-bold text-pearl">
-                Edit, reschedule, lock or cancel
-              </p>
-              <p className="mt-1 text-[11px] text-mist">
-                Squad gets calm, batched updates — no spam.
-              </p>
-            </div>
-            <ArrowRight className="h-4 w-4 shrink-0 text-emerald-glow" />
-          </button>
-          <Link
-            to="/sessions/$sessionId/host"
-            params={{ sessionId }}
-            onClick={openHostOperations}
-            aria-busy={hostOpsNavigating}
-            className={`col-span-2 flex w-full items-center gap-3 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 text-left transition hover:shadow-emerald-soft active:scale-[0.99] ${hostOpsNavigating ? "pointer-events-none opacity-70" : ""}`}
-          >
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold">
-              {hostOpsNavigating ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <LayoutDashboard className="h-5 w-5" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-                Host Operations
-              </p>
-              <p className="mt-0.5 font-display text-sm font-bold text-pearl">
-                {hostOpsNavigating ? "Opening host dashboard…" : "Open the live host dashboard"}
-              </p>
-              <p className="mt-1 text-[11px] text-mist">
-                Track participants, XP feed, payments & launch live polls.
-              </p>
-            </div>
-            <ArrowRight className="h-4 w-4 shrink-0 text-gold" />
-          </Link>
-          {hostOpsError && (
-            <p className="col-span-2 -mt-1 rounded-2xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-[11px] font-semibold text-destructive">
-              {hostOpsError}
-            </p>
-          )}
-          <Link
-            to="/sessions/$sessionId/scan"
-            params={{ sessionId }}
-            className="rounded-2xl border border-border bg-gradient-onyx p-4 transition hover:border-emerald-core/60"
-          >
-            <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
-              <QrCode className="h-4 w-4" />
-            </div>
-            <p className="mt-3 font-display text-sm font-bold text-pearl">Attendance Scanner</p>
-            <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
-              Scan player QRs
-            </p>
-          </Link>
-          {(s as any).access === "private" && (
-            <Link
-              to="/sessions/$sessionId/requests"
-              params={{ sessionId }}
-              className="rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 transition hover:border-gold/80"
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-full bg-gold/15 text-gold">
-                <ShieldQuestion className="h-4 w-4" />
-              </div>
-              <p className="mt-3 font-display text-sm font-bold text-pearl">
-                Join Requests Console
-              </p>
-              <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
-                Approve or reject
-              </p>
-            </Link>
-          )}
-          {s.fee_cents > 0 && (
-            <Link
-              to="/sessions/$sessionId/payments"
-              params={{ sessionId }}
-              className="rounded-2xl border border-border bg-gradient-onyx p-4 transition hover:border-gold/60"
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-full bg-gold/15 text-gold">
-                <ShieldCheck className="h-4 w-4" />
-              </div>
-              <p className="mt-3 font-display text-sm font-bold text-pearl">Payments Console</p>
-              <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
-                Approve receipts
-              </p>
-            </Link>
-          )}
-        </section>
+        <HostQuickActions
+          sessionId={sessionId}
+          access={(s as any).access ?? null}
+          feeCents={s.fee_cents ?? 0}
+          hostOpsNavigating={hostOpsNavigating}
+          hostOpsError={hostOpsError}
+          onOpenManage={() => setManageOpen(true)}
+          onOpenHostOperations={openHostOperations}
+        />
       )}
 
       {isHost && s && (
@@ -1779,156 +1603,24 @@ function SessionDetailPageInner() {
         mode="join"
       />
 
-      <StickyBottomLayout variant="cta" innerClassName="flex gap-2">
-        {isPastSession ? (
-          (() => {
-            // Past / cancelled: hide all join + leave + chat actions. Detail view
-            // stays accessible above; the action bar explains why and shows when
-            // the session ended (or was scheduled to end, if cancelled).
-            const cancelled = s.status === "cancelled";
-            const endLabel = formatSessionRangeLong(s.start_at, end ?? s.start_at);
-            return (
-              <div
-                role="status"
-                aria-label={cancelled ? "Session cancelled" : "Session ended"}
-                className="flex flex-1 flex-col items-center gap-0.5 rounded-2xl border border-border/60 bg-card/60 px-4 py-3 text-center"
-              >
-                <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-pearl">
-                  {cancelled ? "Session cancelled" : "Session ended"}
-                </span>
-                <span className="text-[11px] text-mist">
-                  {cancelled
-                    ? `Joining and chat are closed. Originally ${endLabel}.`
-                    : `Joining and chat are closed. Ended ${endLabel}.`}
-                </span>
-              </div>
-            );
-          })()
-        ) : isHost ? (
-          <>
-            <PremiumButton
-              variant="danger"
-              size="md"
-              onClick={doCancel}
-              disabled={acting || s.status === "cancelled"}
-              className="flex-1 uppercase tracking-[0.22em]"
-            >
-              <Trash2 className="h-3.5 w-3.5" /> Cancel
-            </PremiumButton>
-            <Link to="/sessions/$sessionId/scan" params={{ sessionId }} className="flex-1">
-              <PremiumButton
-                variant="primary"
-                size="md"
-                className="w-full uppercase tracking-[0.22em]"
-              >
-                <ScanLine className="h-3.5 w-3.5" /> SCAN QR
-              </PremiumButton>
-            </Link>
-          </>
-        ) : myPart ? (
-          <PremiumButton
-            variant="ghost"
-            size="md"
-            onClick={doLeave}
-            loading={acting}
-            disabled={acting}
-            className="flex-1 uppercase tracking-[0.22em]"
-          >
-            {myPart.status === "waitlist" ? "Leave waitlist" : "Leave session"}
-          </PremiumButton>
-        ) : (
-          (() => {
-            const access = evaluateSessionAccess({
-              visibility: s.visibility,
-              hostId: s.host_id,
-              clubId: s.club_id,
-              userId: me?.id ?? null,
-              isClubMember: accessState?.isClubMember ?? false,
-              hasInvite: accessState?.hasInvite ?? false,
-            });
-            const blocked = !access.allowed && access.reason === "invite_required";
-            const needsApproval =
-              access.allowed && (s as any).access === "private" && me?.id !== s.host_id;
-            const lockCopy = sessionLockCopy(s as any, me?.id === s.host_id ? "host" : "player");
-            return (
-              <div className="flex flex-1 flex-col gap-1">
-                {lockCopy.isBlocked ? (
-                  <>
-                    <PremiumButton
-                      variant="ghost"
-                      size="md"
-                      disabled
-                      className="w-full uppercase tracking-[0.22em]"
-                    >
-                      <Lock className="h-3.5 w-3.5" /> {lockCopy.badge}
-                    </PremiumButton>
-                    <span className="text-center text-[11px] text-mist">
-                      {lockCopy.description}
-                    </span>
-                  </>
-                ) : blocked ? (
-                  <>
-                    <PremiumButton
-                      variant="ghost"
-                      size="md"
-                      disabled
-                      className="w-full uppercase tracking-[0.22em]"
-                    >
-                      Invite required
-                    </PremiumButton>
-                    <a
-                      href={`mailto:?subject=${encodeURIComponent("Request to join: " + s.title)}&body=${encodeURIComponent("Hi, could I get an invite to your session?")}`}
-                      className="text-center text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-glow underline-offset-2 hover:underline"
-                    >
-                      Request access from host
-                    </a>
-                  </>
-                ) : needsApproval ? (
-                  <>
-                    <AccessTimeline
-                      status={(myReqStatus ?? "none") as any}
-                      className="mb-1 self-center"
-                    />
-                    {myReqStatus === "pending" ? (
-                      <>
-                        <PremiumButton
-                          variant="ghost"
-                          size="md"
-                          onClick={doCancelRequest}
-                          loading={acting}
-                          disabled={acting}
-                          className="w-full uppercase tracking-[0.22em]"
-                        >
-                          Withdraw request
-                        </PremiumButton>
-                        <span className="text-center text-[11px] text-mist">
-                          Waiting for the host to approve your request…
-                        </span>
-                      </>
-                    ) : myReqStatus === "rejected" ? (
-                      <>
-                        <PremiumButton
-                          variant="ghost"
-                          size="md"
-                          disabled
-                          className="w-full uppercase tracking-[0.22em]"
-                        >
-                          Request declined
-                        </PremiumButton>
-                        <span className="text-center text-[11px] text-mist">
-                          The host declined your access request.
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <PremiumButton
-                          variant="primary"
-                          size="md"
-                          onClick={doRequestAccess}
-                          loading={acting}
-                          disabled={acting || s.status === "cancelled"}
-                          className="w-full uppercase tracking-[0.22em]"
-                        >
-                          {myReqStatus === "cancelled" ? "Request again" : "Request access"}
-                        </PremiumButton>
-                        <span className="text-center text-[11px] text-m
+      <SessionDetailActionBar
+        session={s}
+        sessionId={sessionId}
+        meId={me?.id ?? null}
+        isHost={isHost}
+        isPastSession={isPastSession}
+        end={end}
+        myPart={myPart}
+        joinedCount={joinedCount}
+        acting={acting}
+        accessState={accessState as any}
+        myReqStatus={myReqStatus}
+        onCancelSession={doCancel}
+        onLeave={doLeave}
+        onRequestAccess={doRequestAccess}
+        onCancelRequest={doCancelRequest}
+        onJoinIntent={() => setShowDua(true)}
+      />
+    </div>
+  );
+}
