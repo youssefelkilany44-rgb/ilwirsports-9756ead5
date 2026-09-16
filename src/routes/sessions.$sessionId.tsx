@@ -44,6 +44,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { useAuth } from "@/lib/auth";
 import {
   cancelSession,
   cancelSessionAccessRequest,
@@ -61,8 +62,9 @@ import {
   classifySessionDetail,
   SESSION_DETAIL_SETTLE_DEADLINE_MS,
 } from "@/lib/session-detail-state";
+import { sessionSignInRedirect } from "@/lib/session-access-gate";
 import {
-  SessionDetailUnavailable,
+  SessionDetailRecovery,
   Row,
   KickoffHero,
   ParticipantsSection,
@@ -125,12 +127,20 @@ installManageSessionHydrationProbe("route:sessions.$sessionId");
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>
     z.object({ invite: z.string().min(8).max(120).optional() }).parse(s),
-  beforeLoad: async ({ params }) => {
+  beforeLoad: async ({ params, search }) => {
     if (!UUID_RE.test(params.sessionId)) {
       throw redirect({ to: "/sessions" });
     }
     if (typeof window === "undefined") return;
-    await requireAuthClient({ from: `/sessions/${params.sessionId}` });
+    // T084 — the post-sign-in return target must carry the invite token,
+    // otherwise an invited player signs in and lands on a session they are
+    // no longer allowed to open.
+    await requireAuthClient({
+      from: sessionSignInRedirect({
+        sessionId: params.sessionId,
+        invite: (search as { invite?: string } | undefined)?.invite ?? null,
+      }),
+    });
   },
   head: () => ({ meta: [{ title: "Session — ILWIR" }] }),
   component: SessionDetailPage,
@@ -166,12 +176,8 @@ export function SessionDetailPage() {
         console.error("[session-detail] boundary caught", error);
         const f = friendlyError(error, "load this session");
         return (
-          <SessionDetailUnavailable
-            message={
-              f.kind === "not_found"
-                ? "This session isn't available."
-                : "We couldn't load this session right now. Please try again."
-            }
+          <SessionDetailRecovery
+            kind={f.kind === "not_found" ? "NOT_FOUND" : "RETRYABLE_ERROR"}
             onRetry={f.kind === "not_found" ? undefined : reset}
           />
         );
@@ -187,6 +193,11 @@ function SessionDetailPageInner() {
   const { invite } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  // T084 — real auth state. `getSessionDetail` has a closed error set that
+  // never includes UNAUTHORIZED (T080), so "you need to sign in" can only
+  // be told truthfully by the auth layer itself.
+  const { user: authUser, loading: authLoading } = useAuth();
+  const signInRedirect = sessionSignInRedirect({ sessionId, invite: invite ?? null });
   const [showDua, setShowDua] = useState(false);
   const [acting, setActing] = useState(false);
   const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
@@ -462,10 +473,14 @@ function SessionDetailPageInner() {
   });
 
   // ───── Viewer's access state for the join CTA (invite-only / club-only /
-  // private squad gating). Honest "Invite required" / "Join" rendering
-  // without waiting for the server RPC to reject the click.
+  // private squad gating). T085: isLoading/isError are consumed too, so an
+  // in-flight or failed probe is never rendered as "Invite required".
   const fetchAccessState = useServerFn(getMySessionAccessState);
-  const { data: accessState } = useQuery({
+  const {
+    data: accessState,
+    isLoading: accessLoading,
+    isError: accessError,
+  } = useQuery({
     queryKey: ["session-access-state", sessionId, me?.id],
     queryFn: () => fetchAccessState({ data: { session_id: sessionId } }),
     enabled: !!me?.id && !!s && !isHost && !myPart,
@@ -538,6 +553,7 @@ function SessionDetailPageInner() {
     typeof navigator === "undefined" ? true : navigator.onLine,
   );
   const [, setSettleTick] = useState(0);
+  const [retrying, setRetrying] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
     const goOnline = () => setOnline(true);
@@ -560,15 +576,17 @@ function SessionDetailPageInner() {
   }, []);
 
   const handleRetry = () => {
-    toast.info("Retrying…");
-    void refetch().then((r) => {
-      if ((r.data as any)?.session) toast.success("Session loaded");
-      else
-        toast.error("We couldn't load this session", {
-          description: "Please try again.",
-          action: { label: "Retry", onClick: () => void refetch() },
-        });
-    });
+    setRetrying(true);
+    void refetch()
+      .then((r) => {
+        if ((r.data as any)?.session) toast.success("Session loaded");
+        else
+          toast.error("We couldn't load this session", {
+            description: "Please try again.",
+            action: { label: "Retry", onClick: handleRetry },
+          });
+      })
+      .finally(() => setRetrying(false));
   };
 
   const detailState = classifySessionDetail({
@@ -584,36 +602,39 @@ function SessionDetailPageInner() {
 
   // With a session in hand (fresh or last-known-good) we always render the
   // page; the servingStale banner below covers STALE_SERVING. Only the
-  // no-session states resolve to a skeleton or an honest unavailable screen.
+  // no-session states resolve to a skeleton or an honest recovery screen.
   if (!s) {
+    // T084 — auth truth first. beforeLoad normally redirects a signed-out
+    // visitor, but a session that expires while the page is open, or a
+    // hydration where the redirect has not run yet, must say "sign in" and
+    // carry the deep link + invite instead of showing a generic failure.
+    if (!authLoading && !authUser) {
+      return <SessionDetailRecovery kind="AUTH_REQUIRED" signInRedirect={signInRedirect} />;
+    }
     switch (detailState.kind) {
       case "LOADING":
         return <SessionDetailSkeleton />;
       case "OFFLINE":
         return (
-          <SessionDetailUnavailable
-            message="You're offline. Check your connection and try again."
-            onRetry={handleRetry}
-          />
+          <SessionDetailRecovery kind="OFFLINE" onRetry={handleRetry} retrying={retrying} />
         );
       case "NOT_FOUND":
         console.error("[session-detail] not found", { data: rawData });
-        return <SessionDetailUnavailable message="This session isn't available." />;
+        return <SessionDetailRecovery kind="NOT_FOUND" />;
       case "AUTH_REQUIRED":
-        // beforeLoad's requireAuthClient normally redirects first; this is a
-        // defensive fallback if an auth loss is observed at the query layer.
         return (
-          <SessionDetailUnavailable
-            message="Please sign in to view this session."
-            onRetry={handleRetry}
-          />
+          <SessionDetailRecovery kind="AUTH_REQUIRED" signInRedirect={signInRedirect} />
         );
       case "PRIVATE_OR_INVITE_REQUIRED":
-        return (
-          <SessionDetailUnavailable message="This session is private. Ask the host for an invite to join." />
-        );
-      case "RETRYABLE_ERROR":
+        return <SessionDetailRecovery kind="PRIVATE_OR_INVITE_REQUIRED" />;
       case "TERMINAL_ERROR":
+        console.error("[session-detail] terminal failure", {
+          state: detailState.kind,
+          errorId: (detailState as any).errorId,
+          data: rawData,
+        });
+        return <SessionDetailRecovery kind="TERMINAL_ERROR" />;
+      case "RETRYABLE_ERROR":
       default:
         console.error("[session-detail] unavailable", {
           state: detailState.kind,
@@ -621,9 +642,10 @@ function SessionDetailPageInner() {
           data: rawData,
         });
         return (
-          <SessionDetailUnavailable
-            message="We couldn't load this session right now. Please try again."
+          <SessionDetailRecovery
+            kind="RETRYABLE_ERROR"
             onRetry={handleRetry}
+            retrying={retrying}
           />
         );
     }
@@ -654,12 +676,12 @@ function SessionDetailPageInner() {
           toast.error("Sign in required", {
             description: "Please sign in again before joining this session.",
           });
-          // Carry the session back. Without the redirect this dropped a player
-          // who tapped Join onto the homepage, with the session they wanted
-          // nowhere in sight and the moment of intent already gone.
+          // Carry the session AND the invite back. Without this an invited
+          // player who tapped Join signed in and returned to a session they
+          // could no longer open.
           navigate({
             to: "/login",
-            search: { redirect: `/sessions/${sessionId}` } as never,
+            search: { redirect: signInRedirect } as never,
           });
           return;
         }
@@ -1614,6 +1636,8 @@ function SessionDetailPageInner() {
         joinedCount={joinedCount}
         acting={acting}
         accessState={accessState as any}
+        accessLoading={accessLoading}
+        accessError={accessError}
         myReqStatus={myReqStatus}
         onCancelSession={doCancel}
         onLeave={doLeave}
