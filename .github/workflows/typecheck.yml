@@ -68,14 +68,17 @@ jobs:
             exit 1
           fi
       - name: Route typing + session-detail regression smoke tests
-        # Phase 8 (T081/T082/T083): also run the session-detail settled-state
-        # classifier regression and the recovery-copy contract here so no
-        # settled error can silently fall back to an indefinite skeleton, and
-        # no backend/transport string can reach a player, without failing CI.
-        # Kept inside this existing focused-vitest step to avoid standing up a
-        # duplicate unit workflow (no generic vitest workflow exists in
-        # .github/workflows).
-        run: npx vitest run src/test/routes-sessions-search.test.ts src/test/session-detail-state.test.ts src/test/session-recovery-copy.test.ts
+        # Phase 8 (T081-T085): also run the session-detail settled-state
+        # classifier regression, the recovery-copy contract, and the
+        # deep-link / access-gate invariants here so that:
+        #   - no settled error can silently fall back to an indefinite skeleton
+        #   - no backend/transport string can reach a player
+        #   - a signed-out deep link cannot lose /sessions/$sessionId or ?invite=
+        #   - an unknown access state cannot render as "Invite required"
+        # without failing CI. Kept inside this existing focused-vitest step to
+        # avoid standing up a duplicate unit workflow (no generic vitest
+        # workflow exists in .github/workflows).
+        run: npx vitest run src/test/routes-sessions-search.test.ts src/test/session-detail-state.test.ts src/test/session-recovery-copy.test.ts src/test/session-access-gate.test.ts
       - name: Session detail structural guard (T088)
         # Guards the ROUTE INTEGRATION invariant, which a pure classifier test
         # cannot protect: error must be consumed at the route boundary, every
