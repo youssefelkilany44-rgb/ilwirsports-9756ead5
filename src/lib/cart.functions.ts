@@ -1,6 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  asCartProduct,
+  assertCartStockGate,
+  CART_PAID_HISTORY_STATUSES,
+} from "@/lib/cart-stock-gate";
+
+const CART_VARIANT_PRODUCT_SELECT =
+  "preorder, product_kind, is_active, status, archived_at, draft_of, catalog_visible";
 
 async function getOrCreateCartId(supabase: any, userId: string): Promise<string> {
   const { data: existing } = await supabase
@@ -43,7 +51,7 @@ export const getCart = createServerFn({ method: "GET" })
     const { data: items, error } = await supabaseAdmin
       .from("cart_items")
       .select(
-        "id, quantity, variant_id, created_at, product_variants:variant_id(id, size, color, price_cents, stock, product_packages:package_id(code, title, included_items, campaign_eligible), products:product_id(id, slug, title, price_cents, currency, product_kind, product_images(url, position)))",
+        "id, quantity, variant_id, created_at, product_variants:variant_id(id, size, color, price_cents, stock, reserved, product_packages:package_id(code, title, included_items, campaign_eligible), products:product_id(id, slug, title, price_cents, currency, product_kind, product_images(url, position)))",
       )
       .eq("cart_id", cartId)
       .order("created_at", { ascending: false });
@@ -102,15 +110,15 @@ export const getCart = createServerFn({ method: "GET" })
       }
     }
 
-    // First-purchase welcome preview (10% once per user ever, applied server-
-    // side at order creation — surfaced here as a preview).
+    // First-purchase welcome preview. Statuses must match resolveCommerceQuote
+    // or the bag shows 10% that checkout will refuse.
     let signup_discount = 0;
     let signup_pct = 0;
     const { count: paidCount } = await supabase
       .from("orders")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .in("status", ["paid", "shipped", "delivered"]);
+      .in("status", [...CART_PAID_HISTORY_STATUSES]);
     if ((paidCount ?? 0) === 0 && subtotal > 0) {
       signup_pct = 10;
       signup_discount = Math.round((subtotal * signup_pct) / 100);
@@ -147,22 +155,18 @@ export const addToCart = createServerFn({ method: "POST" })
     const { supabase, userId } = context as any;
     const cartId = await getOrCreateCartId(supabase, userId);
 
-    // Authoritative stock gate: never let the cart exceed available stock for a
-    // non-preorder variant. The grid/PDP gate on `purchasable` client-side, but
-    // this is the real guard (concurrent tabs, stale UI, direct calls).
-    // Service client: the catalogue is no longer readable by `authenticated`
-    // (migration 20260907040000), and this is the authoritative stock gate —
-    // it must not be able to fail open because of a grant.
+    // Authoritative stock + sellability gate. The grid/PDP gate on
+    // `purchasable` client-side, but this is the real guard (concurrent tabs,
+    // stale UI, direct calls, archived SKUs). Service client: the catalogue is
+    // no longer readable by `authenticated` (migration 20260907040000).
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: variant, error: vErr } = await supabaseAdmin
       .from("product_variants")
-      .select("stock, products:product_id(preorder)")
+      .select(`stock, reserved, products:product_id(${CART_VARIANT_PRODUCT_SELECT})`)
       .eq("id", data.variant_id)
       .maybeSingle();
     if (vErr) throw new Error(vErr.message);
     if (!variant) throw new Error("This item is no longer available.");
-    const isPreorder = (variant as any).products?.preorder === true;
-    const stock = (variant as any).stock ?? 0;
 
     const { data: existing } = await supabase
       .from("cart_items")
@@ -172,13 +176,12 @@ export const addToCart = createServerFn({ method: "POST" })
       .maybeSingle();
 
     const desired = (existing?.quantity ?? 0) + data.quantity;
-    if (!isPreorder && desired > stock) {
-      throw new Error(
-        stock <= 0
-          ? "This item is out of stock."
-          : `Only ${stock} left in stock — you already have ${existing?.quantity ?? 0} in your bag.`,
-      );
-    }
+    assertCartStockGate({
+      quantity: desired,
+      alreadyInCart: existing?.quantity ?? 0,
+      variant,
+      product: asCartProduct((variant as any).products),
+    });
 
     if (existing) {
       const { error } = await supabase
@@ -207,22 +210,24 @@ export const updateCartItem = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
     } else {
       // Stock gate on quantity bumps too (the +/- steppers in the cart).
-      // Same stock gate, same reason. The row is reached by cart_items.id,
-      // which RLS scopes on the update below.
+      // Fail closed if the variant cannot be read: a missing join must not
+      // skip the reservation check.
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: row } = await supabaseAdmin
+      const { data: row, error: rowErr } = await supabaseAdmin
         .from("cart_items")
-        .select("product_variants:variant_id(stock, products:product_id(preorder))")
+        .select(
+          `product_variants:variant_id(stock, reserved, products:product_id(${CART_VARIANT_PRODUCT_SELECT}))`,
+        )
         .eq("id", data.id)
         .maybeSingle();
+      if (rowErr) throw new Error(rowErr.message);
       const variant = (row as any)?.product_variants;
-      const isPreorder = variant?.products?.preorder === true;
-      const stock = variant?.stock ?? 0;
-      if (variant && !isPreorder && data.quantity > stock) {
-        throw new Error(
-          stock <= 0 ? "This item is out of stock." : `Only ${stock} left in stock.`,
-        );
-      }
+      if (!variant) throw new Error("This item is no longer available.");
+      assertCartStockGate({
+        quantity: data.quantity,
+        variant,
+        product: asCartProduct(variant.products),
+      });
       const { error } = await supabase
         .from("cart_items")
         .update({ quantity: data.quantity })
@@ -237,6 +242,7 @@ export const clearCart = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
     const cartId = await getOrCreateCartId(supabase, userId);
-    await supabase.from("cart_items").delete().eq("cart_id", cartId);
+    const { error } = await supabase.from("cart_items").delete().eq("cart_id", cartId);
+    if (error) throw new Error(error.message);
     return { ok: true };
   });

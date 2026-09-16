@@ -57,8 +57,6 @@ jobs:
             exit 1
           fi
       - name: TypeScript typecheck
-        # See clean-ts-build.yml: bare tsc exceeds Node's default ~3GB heap on
-        # this project and aborts with "Reached heap limit". 8GB exits 0.
         env:
           NODE_OPTIONS: --max-old-space-size=8192
         run: |
@@ -67,8 +65,14 @@ jobs:
             echo "::error::tsc --noEmit failed. Common causes: route Link/navigate calls missing required typed search params, stale route ids (e.g. /_tabs/profile), or a TanStack peer-version mismatch. See log above."
             exit 1
           fi
-      - name: Route typing smoke tests
-        run: npx vitest run src/test/routes-sessions-search.test.ts
+      - name: Route typing + focused regression smoke tests
+        run: npx vitest run src/test/routes-sessions-search.test.ts src/test/session-detail-state.test.ts src/test/session-recovery-copy.test.ts src/test/session-access-gate.test.ts src/test/store-feed-availability.test.ts src/test/store-feed-kind.test.ts src/test/store-availability.test.ts src/test/cart-stock-gate.test.ts src/test/order-paid-transition.test.ts src/test/staff-refund-state.test.ts src/test/membership-entitlement.test.ts src/test/store-reservation.test.ts src/test/commerce-reservation-cas.test.ts src/test/restock-on-reversal.test.ts
+      - name: Session detail structural guard (T088)
+        run: |
+          if ! node scripts/guard-session-detail-integration.mjs; then
+            echo "::error::Session detail reliability invariant regressed. A settled query failure must never render a skeleton; see the violation codes above and docs/../evidence/session-detail/ for the contract."
+            exit 1
+          fi
       - name: Verify Node heap (NODE_OPTIONS)
         env:
           NODE_OPTIONS: --max-old-space-size=8192

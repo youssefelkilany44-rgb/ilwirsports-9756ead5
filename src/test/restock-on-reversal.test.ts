@@ -21,17 +21,22 @@ const atomicMigration = readFileSync(
   join(process.cwd(), "supabase/migrations/20260915110000_restock_order_items_atomic_latch.sql"),
   "utf8",
 );
+const physicalScopeMigration = readFileSync(
+  join(process.cwd(), "supabase/migrations/20260916120000_restock_order_items_physical_scope.sql"),
+  "utf8",
+);
 const ui = readFileSync(join(process.cwd(), "src/routes/admin.orders.$id.tsx"), "utf8");
 
-// Pure model of restock_order_items: latched, preorder-skipping, non-negative.
+// Pure model of restock_order_items: latched, physical-only, preorder-skipping, non-negative.
 function restock(order: {
   stock_restored: boolean;
-  lines: Array<{ variant: { stock: number }; quantity: number; preorder: boolean }>;
+  lines: Array<{ variant: { stock: number }; quantity: number; preorder: boolean; kind: string }>;
 }): number {
   if (order.stock_restored) return 0; // idempotency latch
   let restored = 0;
   for (const l of order.lines) {
     if (l.preorder) continue;
+    if (l.kind !== "physical") continue; // digital power_up was never reserved/decremented
     l.variant.stock += l.quantity;
     restored += 1;
   }
@@ -44,7 +49,7 @@ describe("restock_order_items model", () => {
     const v = { stock: 3 };
     const order = {
       stock_restored: false,
-      lines: [{ variant: v, quantity: 2, preorder: false }],
+      lines: [{ variant: v, quantity: 2, preorder: false, kind: "physical" }],
     };
     expect(restock(order)).toBe(1);
     expect(v.stock).toBe(5); // 3 (post-sale) + 2 back
@@ -52,7 +57,7 @@ describe("restock_order_items model", () => {
 
   it("is latched — a second call never double-restocks", () => {
     const v = { stock: 3 };
-    const order = { stock_restored: false, lines: [{ variant: v, quantity: 2, preorder: false }] };
+    const order = { stock_restored: false, lines: [{ variant: v, quantity: 2, preorder: false, kind: "physical" }] };
     restock(order);
     expect(restock(order)).toBe(0);
     expect(v.stock).toBe(5); // unchanged on the retry
@@ -60,9 +65,16 @@ describe("restock_order_items model", () => {
 
   it("skips preorder lines (oversell-semantic, not reservation-managed)", () => {
     const pre = { stock: 0 };
-    const order = { stock_restored: false, lines: [{ variant: pre, quantity: 4, preorder: true }] };
+    const order = { stock_restored: false, lines: [{ variant: pre, quantity: 4, preorder: true, kind: "physical" }] };
     expect(restock(order)).toBe(0);
     expect(pre.stock).toBe(0);
+  });
+
+  it("skips digital power_up lines (never reserved, never decremented — no fake restock)", () => {
+    const digi = { stock: 999 };
+    const order = { stock_restored: false, lines: [{ variant: digi, quantity: 1, preorder: false, kind: "power_up" }] };
+    expect(restock(order)).toBe(0);
+    expect(digi.stock).toBe(999);
   });
 });
 
@@ -89,6 +101,20 @@ describe("restock migration ships a latched, guarded RPC — no automatic trigge
     expect(atomicMigration).toMatch(
       /grant\s+execute\s+on\s+function\s+public\.restock_order_items\(uuid\)\s+to\s+service_role/i,
     );
+  });
+
+  it("physical-scope revision keeps the latch and grants and skips digital lines", () => {
+    expect(physicalScopeMigration).toContain("FOR UPDATE");
+    expect(physicalScopeMigration).toContain("IF COALESCE(_already, false) THEN");
+    expect(physicalScopeMigration).toContain("p.product_kind AS kind");
+    expect(physicalScopeMigration).toContain("COALESCE(r.kind, '') <> 'physical'");
+    expect(physicalScopeMigration).toMatch(
+      /revoke\s+all\s+on\s+function[\s\S]*from public, anon, authenticated/i,
+    );
+    expect(physicalScopeMigration).toMatch(
+      /grant\s+execute\s+on\s+function\s+public\.restock_order_items\(uuid\)\s+to\s+service_role/i,
+    );
+    expect(physicalScopeMigration).not.toMatch(/create\s+trigger[\s\S]*restock/i);
   });
 });
 

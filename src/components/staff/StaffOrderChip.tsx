@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { StaffOnly } from "@/components/staff/StaffOnly";
 import { StaffChip, StaffChipMetaRow } from "@/components/staff/StaffChip";
-import { getStaffOrderDetail, initiateOrderRefund } from "@/lib/staff-surfaces.functions";
+import { getStaffOrderDetail, getStaffOrderRefundStatus, initiateOrderRefund } from "@/lib/staff-surfaces.functions";
 import { replayHitpayCompletedWebhook } from "@/lib/hitpay-replay.functions";
 import {
   Dialog,
@@ -25,6 +25,15 @@ function Inner({ orderId }: { orderId: string }) {
   const { data } = useQuery({
     queryKey: ["staff-order-detail", orderId],
     queryFn: () => fetchDetail({ data: { orderId } }),
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const fetchRefundStatus = useServerFn(getStaffOrderRefundStatus);
+  // Isolated query: a refund-ledger failure must never take down the chip.
+  const { data: refundStatus } = useQuery({
+    queryKey: ["staff-order-refund-status", orderId],
+    queryFn: () => fetchRefundStatus({ data: { orderId } }),
     staleTime: 30_000,
     retry: false,
   });
@@ -66,6 +75,14 @@ function Inner({ orderId }: { orderId: string }) {
         <>
           <StaffChipMetaRow k="Status" v={order?.status ?? "—"} />
           <StaffChipMetaRow k="Provider ref" v={order?.provider_ref ?? "—"} />
+          <StaffChipMetaRow
+            k="Refund"
+            v={
+              refundStatus
+                ? `${(refundStatus as any).state} — ${(refundStatus as any).message}`
+                : "—"
+            }
+          />
           <StaffChipMetaRow k="HitPay events" v={String(events.length)} />
           <button
             onClick={() => setOpen((o) => !o)}

@@ -73,6 +73,10 @@ describe("availableUnits — precedence of evidence", () => {
     expect(availableUnits({ available: 2.9 })).toBe(2);
     expect(availableUnits({ stock: 3.7, reserved: 0 })).toBe(3);
   });
+
+  it("does not treat Number(null)===0 as evidence of zero availability", () => {
+    expect(availableUnits({ available: null, stock: 5, reserved: null })).toBe(5);
+  });
 });
 
 describe("isVariantPurchasable — the preorder carve-out", () => {

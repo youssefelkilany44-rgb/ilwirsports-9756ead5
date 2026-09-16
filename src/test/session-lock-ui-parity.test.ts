@@ -17,7 +17,11 @@ const SURFACES = [
   "src/components/sessions/ManageSessionSheet.tsx",
   "src/components/sessions/SessionInvitesSection.tsx",
   "src/components/cards/PremiumSessionCard.tsx",
-  "src/routes/sessions.$sessionId.tsx",
+  // T084 extraction moved the join CTA (and its lock-reason rendering) out of
+  // the route into SessionDetailActionBar, which imports sessionLockCopy. The
+  // route itself renders no lock copy, so it is not a surface; the action bar
+  // is. (The second test below would catch any inline copy in either file.)
+  "src/components/sessions/SessionDetailActionBar.tsx",
 ];
 
 const FORBIDDEN_INLINE = [

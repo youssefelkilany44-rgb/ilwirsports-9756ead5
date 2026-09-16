@@ -406,10 +406,31 @@ export const getStaffOrderRefundStatus = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!order) throw new Error("Order not found");
 
+    // Canonical refund truth is the refund_requests ledger (there is no
+    // orders.provider_refund_status column). Read the latest request for this
+    // order; a missing row is itself the "no refund requested" signal. A
+    // failed ledger read fails closed as unknown rather than as "no refund".
+    const { data: refundRow, error: refundReadError } = await supabaseAdmin
+      .from("refund_requests")
+      .select("status")
+      .eq("order_id", data.orderId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
     const { getRefundLifecycleState } = await import("@/lib/refund-state-machine");
+    if (refundReadError) {
+      // Fail closed as unknown — never as "no refund requested".
+      return {
+        state: "requested",
+        isConfirmed: false,
+        canRetry: false,
+        message: "Refund ledger unreadable; status unknown — reconcile before acting.",
+      } as const;
+    }
     return getRefundLifecycleState({
       status: (order as any).status,
-      provider_refund_status: "unavailable",
+      refundRequestStatus: (refundRow as any)?.status ?? null,
     });
   });
 

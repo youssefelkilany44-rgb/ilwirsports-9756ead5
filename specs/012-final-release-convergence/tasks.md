@@ -572,6 +572,123 @@ proof is a fabricated claim.
   - **NOT to change:** what the suites assert (the artifact-emission and specs-location
     contracts are legitimate).
 
+## Phase 8 — Session-detail settled-state reliability (FR-016/017/018) — runs before Phase 7
+
+Canonical, `/speckit.implement`-executable entries for T080–T089. Full task
+specifications (verbatim contracts, per-state copy tables, root-cause notes) live in
+[`tasks-phase-8-session-reliability.md`](tasks-phase-8-session-reliability.md), kept as
+provenance. Ids are chosen not to collide with T001–T078; **there is no T079**.
+**Strict order:** T080 → T081 → {T082, T083, T084, T085, T086} → T087 → T088 → T089.
+**Do not modify** (every task here): `join_session` or any SQL function; `getSessionDetail`'s
+success payload shape; the `lastGoodRef` / `servingStale` / `placeholderData` last-known-good
+machinery; the `UUID_RE` `beforeLoad` redirect; anything under Specs 001–011.
+
+- [x] T080 P0 — Instrument and classify the real failure before changing behaviour
+  - **EVIDENCE (2026-09-16, Phase B, branch `implement/spec-kit-phase-b-2026-09-16`):**
+    source half complete. Read `src/lib/sessions.functions.ts` @ main `1aff5d5d`;
+    enumerated the CLOSED error set of `getSessionDetail.error` = **{`CONFIG_MISSING`,
+    `QUERY_FAILED`, `NOT_FOUND`, `SERVICE_FAILED`}** (every failure returns
+    `{ session: null, participants: [], host: null, error }`; success carries no `error`).
+    Proved `getSessionDetail` has **no** `requireSupabaseAuth` middleware → it never emits
+    `UNAUTHORIZED`; a private/no-access row is RLS-hidden and surfaces as `NOT_FOUND`.
+    Recorded in `evidence/session-detail/T080-error-contract.md` (commit `0bac8c9`).
+    Steps 2–4 (browser console/network/HTTP reproduction) are **OG-8 blocked** (no browser
+    in this environment) → task degraded to step 1 per its own owner-gate clause; T081
+    proceeds on the closed set.
+  - **Owning files:** `src/routes/sessions.$sessionId.tsx`, `src/lib/sessions.functions.ts`.
+  - **Proof:** `evidence/session-detail/T080-error-contract.md`.
+  - **Owner gate:** OG-8 for the runtime-reproduction half.
+
+- [x] T081 P0 — Introduce the settled-state model (pure, tested, no UI change)
+  - **EVIDENCE (2026-09-16, Phase B):** created `src/lib/session-detail-state.ts`
+    (`classifySessionDetail` + `SessionDetailState` union + `SESSION_DETAIL_SETTLE_DEADLINE_MS
+    = 10000`; every `LOADING` return guarded by `!pastDeadline` so an indefinite skeleton is
+    unreachable by construction) and `src/test/session-detail-state.test.ts` (one case per
+    error value; `isError` online/offline; unknown code → `TERMINAL_ERROR`; deadline →
+    `RETRYABLE_ERROR`; `hasLastGood` + null → `STALE_SERVING`; `NOT_FOUND` `missStreak`
+    pre/post deadline; **named negative control** `guard_no_indefinite_skeleton`). Commits
+    `8c3d20b`, `f0a5d0b`. Isolated sandbox verification: `tsc --strict` OK; 17/17 assertions
+    pass; negative-control sweep 256 combos → 0 returned `LOADING`. In-repo `tsc`/`vitest`
+    confirmation pending draft-PR CI.
+  - **Owning file:** `src/lib/session-detail-state.ts` (+ `src/test/session-detail-state.test.ts`).
+  - **Proof:** unit suite + isolated tsc/assert run; CI confirmation pending.
+
+- [ ] T082 P0 — Wire the route to the settled-state model
+  - **Objective:** In `src/routes/sessions.$sessionId.tsx`, destructure `isError`/`error`
+    from the detail `useQuery` (currently discarded — the primary defect), track a stable
+    `mountedAt`, feed `msSinceMount`, track `navigator.onLine`, and replace both skeleton
+    `return`s with a single switch on `classifySessionDetail(...)`. Keep `retry: 2`,
+    `retryDelay`, `placeholderData`, `refetchOnWindowFocus: false`, `lastGoodRef`,
+    `missStreakRef`, and the `servingStale` banner exactly. `LOADING` → skeleton (transient
+    only); `LOADED` → page; `STALE_SERVING` → page + existing amber banner; everything else
+    → `SessionDetailUnavailable` (T083).
+  - **Preserve:** `ReportingErrorBoundary`, `errorComponent`, `notFoundComponent`; raw
+    `error.message` never rendered.
+  - **Tests:** component tests per state via mocked server fn; skeleton absent in all seven
+    settled states. **Acceptance:** SC-011 cases 1, 5, 11. **Owner gate:** OG-8 (browser half).
+
+- [ ] T083 P0 — Honest recovery UI for every settled state (owns FR-017)
+  - **Objective:** `SessionDetailUnavailable` with per-state title/action (AUTH_REQUIRED,
+    PRIVATE_OR_INVITE_REQUIRED, NOT_FOUND, OFFLINE, RETRYABLE_ERROR, TERMINAL_ERROR);
+    `aria-live="polite"`; retry disabled while a refetch is in flight; ≥44px tap targets;
+    keyboard reachable; short `errorId`, never a stack trace; safe-area aware and clear of
+    the bottom nav; verified at 320 and 430 in light/dark, LTR/RTL, reduced motion.
+  - **Tests:** a11y per state; double-click-retry asserting one in-flight refetch; RTL
+    snapshot @320. **Acceptance:** SC-012.
+
+- [ ] T084 P0 — AUTH_REQUIRED on the detail read, not only on join
+  - **Objective:** Map the unauthenticated outcome to `AUTH_REQUIRED` derived from the real
+    authenticated-client/user state — **not** a fictional `payload.error === "UNAUTHORIZED"`
+    (T080 proved `getSessionDetail` never emits it). Sign-in carries `redirect` back to
+    `/sessions/$sessionId` **preserving `?invite=`**. Do not change the existing client
+    `requireAuthClient` call or introduce an SSR auth redirect (record that decision).
+  - **Tests:** signed-out deep link does not land on `/`; invite token survives; a signed-in
+    user never sees an auth state. **Acceptance:** SC-011 cases 7, 8. **Owner gate:** OG-8.
+
+- [ ] T085 P1 — Stop rendering "Invite required" from a failed access read (owns FR-018)
+  - **Objective:** Distinguish *denied* from *unknown*. On an errored/absent
+    `session-access-state` read (`retry: false`), render an indeterminate state with a retry,
+    not a denial. No RLS widening; do not change `evaluateSessionAccess`'s decision table for
+    known inputs.
+  - **Tests:** access error → no "Invite required"; genuine non-member → still denied; club
+    member with a successful read → Join. **Acceptance:** SC-013. **NOT to modify:** RLS,
+    `getMySessionAccessState` server logic.
+
+- [ ] T086 P1 [P] — Apply the settled-state contract to sibling session routes
+  - **Objective:** Audit `src/routes/_tabs.sessions.tsx`, `sessions.mine.tsx`,
+    `sessions.map.tsx`, `session.$slug.tsx`, `join.$slug.tsx`, `sessions_.$sessionId.info.tsx`;
+    record whether each reads `isError`; refactor **only** those that do not; reuse
+    `classifySessionDetail` (do not fork it).
+  - **Acceptance:** no listed route can rest on a skeleton after its query settles; one test
+    per refactored route + a table of which files needed a change.
+
+- [ ] T087 P1 — Six-width browser matrix for the twelve session-detail cases
+  - **Depends on:** T082, T083, T084.
+  - **Objective:** New `e2e/session-detail-settled-states.spec.ts` reusing the existing
+    six-width harness; the 12 cases of addendum §12.4 × 320/360/375/390/430/768 (+ desktop for
+    cases 1, 5, 11); per case capture settled state, console, network, HTTP status, payload
+    class, query key, ms-to-settle, retry count, screenshot; assert zero horizontal overflow,
+    exactly one `<main>`, bottom nav intact, sticky CTA clear of the safe area, back/refresh/
+    stale-cache re-entry. **Acceptance:** SC-011 — 12/12 settled, zero skeletons at rest.
+  - **Owner gate:** OG-8. If Playwright cannot launch (known on the owner's machine), fall
+    back to the CDP DOM-measurement method and **label it CDP, not a Playwright pass**.
+
+- [ ] T088 P1 — Regression guard: indefinite skeleton becomes structurally impossible
+  - **Depends on:** T081, T082, T086.
+  - **Objective:** A repo-level lint/AST/source-scan over `src/routes/**` that fails on the
+    anti-pattern "skeleton returned while `isError` is not consumed", plus the T081 negative
+    control kept in the unit suite.
+  - **Acceptance:** the check fails on a deliberately reintroduced defect (prove by reverting
+    one line temporarily) and passes on the fixed tree. **Proof:** both runs.
+
+- [ ] T089 P0 — Phase 8 honest completion report
+  - **Depends on:** T080–T088.
+  - **Objective:** Constitution-template report — `VERIFIED` (action + exact command +
+    output), `FAILED`, `BLOCKED`, `NOT DONE` (mandatory, unsoftened), `NEXT SAFE ACTION`;
+    separate source-level passes from browser proof; name OG-8 wherever a live proof is
+    blocked; state explicitly which of the three §12.3 paths were observed versus only
+    defended against. **Acceptance:** no claim lacks a named evidence class.
+
 ---
 
 ## Dependencies
@@ -582,23 +699,26 @@ proof is a fabricated claim.
 - T021 source proof after T002. T031 before T032/T033 (hub invariant first).
 - Phase 4 after Phase 1 money truth (payment paths used by league/team where applicable).
 - Phase 6 after Phases 1–5 stabilize surfaces; T060 → T061 → T064; T062/T063 parallel.
-- Phase 7 strictly after all else; T073 → T074 → T075 → T076.
+- Phase 8 runs before Phase 7: T080 → T081 → {T082, T083, T084, T085, T086} → T087 → T088 →
+  T089; T086 is `[P]` with T083–T085 (disjoint files). Phase 8 may overlap Phases 1–6 only
+  where its `[P]` marker appears.
+- Phase 7 strictly after all else (including Phase 8); T073 → T074 → T075 → T076.
 
 ## Parallel opportunities ([P] set)
 
-T003, T005, T019, T025, T035, T046, T052, T053, T062, T063 — dispatch in isolated
+T003, T005, T019, T025, T035, T046, T052, T053, T062, T063, T086 — dispatch in isolated
 worktrees ONLY where file ownership does not overlap; otherwise serialize.
 
 ## Task count summary
 
-56 tasks (54 authored + T077 + T078 appended by converge) · 8 phases (0–7) · P0: T001,
-T002, T004, T006, T010, T012, T015, T016, T020, T021, T023, T024, T030, T031, T032,
-T034, T060, T061, T070, T071, T072, T073, T074, T076, T077 (25) · DONE: T001, T002,
-T003, T016, T023, T078 (6) · **SOURCE-VERIFIED by focused packet (39 files/230 tests, 0
-failures; see `reports/current-truth-2026-09-15.json`): T030, T031, T036, T041, and the
-source halves of T037/T044** · STATIC AUDITS PASS: T042, T052 · PARTIAL: T006 (tsc 0,
-diff clean, focused packet 39/368
-green, **full unit 792 passed | 17 skipped | 809 files — 0 failures** after the T078
-isolation fix; 1 of 2 consecutive runs), T020 (function-level half) · OWNER-GATED live
-halves: T012 (OG-2), T020/T024 (OG-1), T032 (OG-3) · EXTERNAL: T005 (tolerant), T032,
-T072 (OG-7).
+66 tasks (54 authored + T077 + T078 appended by converge + Phase 8 T080–T089) · 9 phases
+(0–8) · P0: T001, T002, T004, T006, T010, T012, T015, T016, T020, T021, T023, T024, T030,
+T031, T032, T034, T060, T061, T070, T071, T072, T073, T074, T076, T077, T080, T081, T082,
+T083, T084, T089 (31) · DONE: T001, T002, T003, T016, T023, T078, T080 (source half; browser
+repro OG-8), T081 (8) · **SOURCE-VERIFIED by focused packet (39 files/230 tests, 0 failures;
+see `reports/current-truth-2026-09-15.json`): T030, T031, T036, T041, and the source halves
+of T037/T044** · STATIC AUDITS PASS: T042, T052 · PARTIAL: T006 (tsc 0, diff clean, focused
+packet 39/368 green, **full unit 792 passed | 17 skipped | 809 files — 0 failures** after the
+T078 isolation fix; 1 of 2 consecutive runs), T020 (function-level half) · OWNER-GATED live
+halves: T012 (OG-2), T020/T024 (OG-1), T032 (OG-3), and the browser halves of Phase 8
+(T082/T083/T084/T087, OG-8) · EXTERNAL: T005 (tolerant), T032, T072 (OG-7).

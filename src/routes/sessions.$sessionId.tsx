@@ -14,9 +14,6 @@ import { GoldenHeroStrip } from "@/components/sessions/GoldenHeroStrip";
 import { ClubFixtureHeader } from "@/components/sessions/ClubFixtureHeader";
 
 import { RsvpAuditTrail } from "@/components/sessions/RsvpAuditTrail";
-import { getRosterReliability } from "@/lib/session-attendance.functions";
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { HelpCircle } from "lucide-react";
 
 import { ArenaLiveStrip } from "@/components/sessions/ArenaLiveStrip";
 import { GoldenStaffToggle } from "@/components/sessions/GoldenStaffToggle";
@@ -25,27 +22,29 @@ import { AvatarTier, asDisplayTier } from "@/components/identity/AvatarTier";
 import { trackVenueTrustLineClick } from "@/lib/venue-badge-analytics";
 
 import { useVenueBadgeFallbackHint } from "@/lib/venue-badge-hint";
-import { sessionLockCopy } from "@/lib/session-lock-copy";
-import { directJoinCtaLabel } from "@/lib/session-cta";
 import { friendlyError } from "@/lib/friendly-error";
-import {
-  formatSessionRangeLong,
-  formatDate,
-  formatTime,
-  formatTimeZone,
-} from "@/lib/format-datetime";
-import { formatCountdown } from "@/lib/countdown";
+import { formatSessionRangeLong } from "@/lib/format-datetime";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { ArrowLeft, MapPin, Calendar, Users, QrCode, ScanLine, Loader2, Trash2, MessageCircle, Clock, ShieldCheck, ShieldQuestion, LayoutDashboard, ArrowRight, Lock, BadgeCheck } from "lucide-react";
+import {
+  MapPin,
+  Calendar,
+  Users,
+  MessageCircle,
+  Clock,
+  ShieldCheck,
+  ArrowRight,
+  BadgeCheck,
+} from "lucide-react";
 import { ChampionCelebration } from "@/components/celebrate/ChampionCelebration";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { getClientUserId } from "@/lib/require-auth-client";
 import { requireAuthClient } from "@/lib/require-auth-client";
+import { useAuth } from "@/lib/auth";
 import {
   cancelSession,
   cancelSessionAccessRequest,
@@ -59,6 +58,21 @@ import {
   requestSessionAccess,
   setMySessionPosition,
 } from "@/lib/sessions.functions";
+import {
+  classifySessionDetail,
+  SESSION_DETAIL_SETTLE_DEADLINE_MS,
+} from "@/lib/session-detail-state";
+import { sessionSignInRedirect } from "@/lib/session-access-gate";
+import {
+  SessionDetailRecovery,
+  Row,
+  KickoffHero,
+  ParticipantsSection,
+  AdminManageSessionDebug,
+} from "@/components/sessions/SessionDetailParts";
+import { SessionDetailActionBar } from "@/components/sessions/SessionDetailActionBar";
+import { HostQuickActions } from "@/components/sessions/HostQuickActions";
+import { useSessionDetailRealtime } from "@/hooks/use-session-detail-realtime";
 import { sessionPaymentGap } from "@/lib/session-payment-rules";
 import { PositionPicker } from "@/components/sessions/PositionPicker";
 import { sportUsesPositions } from "@/lib/squad-composition";
@@ -66,25 +80,12 @@ import { CapacityBar } from "@/components/sessions/CapacityBar";
 import { DuaBeforeLeavingModal } from "@/components/sessions/DuaBeforeLeavingModal";
 import { ShareSheet } from "@/components/sessions/ShareSheet";
 import { PlayerShareSheet } from "@/components/sessions/PlayerShareSheet";
-import { MutualContextChip } from "@/components/identity/MutualContextChip";
 import YourTeamCallout from "@/components/sessions/YourTeamCallout";
-import { useMutualContext } from "@/hooks/use-mutual-context";
 import { recordShareReferral } from "@/lib/player-share.functions";
 import { trackShareEvent } from "@/lib/share-analytics";
-import { SessionMapView } from "@/components/sessions/SessionMapView";
 import { PremiumSessionMap } from "@/components/sessions/PremiumSessionMap";
-import { ManageSessionDebugDrawer } from "@/components/sessions/ManageSessionDebugDrawer";
-import { isDebugSurfaceVisible } from "@/lib/debug-visibility";
-import {
-  installManageSessionHydrationProbe,
-  logManageSession,
-} from "@/lib/debug/manage-session-log";
-import { useStaffPermissions } from "@/hooks/use-staff-permissions";
+import { installManageSessionHydrationProbe } from "@/lib/debug/manage-session-log";
 import { SessionFullMoment } from "@/components/sessions/SessionGrowthMoments";
-import { StickyBottomLayout } from "@/components/layout/StickyBottomLayout";
-import { PrivacyBadge } from "@/components/sessions/PrivacyBadge";
-import { AccessBadge } from "@/components/sessions/AccessBadge";
-import { AccessChip } from "@/components/sessions/AccessChip";
 import {
   SessionChips,
   SessionChipsGrouped,
@@ -93,10 +94,8 @@ import {
 import { WeatherCompanion } from "@/components/sessions/WeatherCompanion";
 import { PrivacyManagerSheet } from "@/components/sessions/PrivacyManagerSheet";
 import { ManageSessionSheet } from "@/components/sessions/ManageSessionSheet";
-import { PremiumButton, CompletionScene } from "@/components/ui/ilwir";
-import { Settings2 } from "lucide-react";
+import { CompletionScene } from "@/components/ui/ilwir";
 import {
-  evaluateSessionAccess,
   getJoinStateCopy,
   isApprovalRequiredError,
   isPrivateAccessError,
@@ -104,7 +103,6 @@ import {
 import { SessionInvitesSection } from "@/components/sessions/SessionInvitesSection";
 import { SessionAccessRequestsSection } from "@/components/sessions/SessionAccessRequestsSection";
 import { MySessionAccessRequestsSection } from "@/components/sessions/MySessionAccessRequestsSection";
-import { AccessTimeline } from "@/components/sessions/AccessTimeline";
 import { QrAttendancePass } from "@/components/sessions/QrAttendancePass";
 import { SessionMvpBanner } from "@/components/sessions/SessionMvpBanner";
 import { SessionDetailSkeleton } from "@/components/sessions/SessionDetailSkeleton";
@@ -118,62 +116,31 @@ import { JoinConfirmationScene } from "@/components/sessions/JoinConfirmationSce
 import { useSessionMotivations } from "@/hooks/use-session-motivations";
 import { track } from "@/lib/analytics";
 import { DiamondIcon as SparklesIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { RouteErrorFallback } from "@/components/RouteErrorFallback";
+import { BackButton } from "@/components/navigation/BackButton";
+import { SessionWrapupCard } from "@/components/sessions/SessionWrapupCard";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 installManageSessionHydrationProbe("route:sessions.$sessionId");
 
-function SessionDetailUnavailable({ message, onRetry }: { message: string; onRetry?: () => void }) {
-  return (
-    <div className="min-h-screen bg-background pb-[calc(var(--bottom-nav-h)+2rem)]">
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-border bg-background/80 px-5 py-3 backdrop-blur">
-        <BackButton fallbackTo="/sessions" />
-        <h1 className="flex-1 truncate font-display text-base font-bold text-pearl">Session</h1>
-      </header>
-      <main className="flex min-h-[60vh] items-center justify-center px-5 text-center">
-        <div className="max-w-sm rounded-3xl border border-border bg-gradient-onyx p-6 shadow-elegant">
-          <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
-            <Calendar className="h-5 w-5" />
-          </div>
-          <h2 className="mt-4 font-display text-xl font-bold text-pearl">Session not ready</h2>
-          <p className="mt-2 text-sm leading-relaxed text-mist">{message}</p>
-          <div className="mt-5 flex flex-col items-center gap-2">
-            {onRetry ? (
-              <button
-                type="button"
-                onClick={onRetry}
-                className="inline-flex rounded-full bg-primary px-5 py-2 text-sm font-bold uppercase tracking-[0.18em] text-primary-foreground"
-              >
-                Try again
-              </button>
-            ) : null}
-            <Link
-              to="/sessions"
-              className="inline-flex rounded-full border border-border px-5 py-2 text-sm font-bold uppercase tracking-[0.18em] text-pearl"
-            >
-              Back to sessions
-            </Link>
-          </div>
-        </div>
-      </main>
-    </div>
-  );
-}
-
-import { RouteErrorFallback } from "@/components/RouteErrorFallback";
-import { BackButton } from "@/components/navigation/BackButton";
-import { SessionWrapupCard } from "@/components/sessions/SessionWrapupCard";
-import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
-
 export const Route = createFileRoute("/sessions/$sessionId")({
   validateSearch: (s: Record<string, unknown>) =>
     z.object({ invite: z.string().min(8).max(120).optional() }).parse(s),
-  beforeLoad: async ({ params }) => {
+  beforeLoad: async ({ params, search }) => {
     if (!UUID_RE.test(params.sessionId)) {
       throw redirect({ to: "/sessions" });
     }
     if (typeof window === "undefined") return;
-    await requireAuthClient({ from: `/sessions/${params.sessionId}` });
+    // T084 — the post-sign-in return target must carry the invite token,
+    // otherwise an invited player signs in and lands on a session they are
+    // no longer allowed to open.
+    await requireAuthClient({
+      from: sessionSignInRedirect({
+        sessionId: params.sessionId,
+        invite: (search as { invite?: string } | undefined)?.invite ?? null,
+      }),
+    });
   },
   head: () => ({ meta: [{ title: "Session — ILWIR" }] }),
   component: SessionDetailPage,
@@ -209,12 +176,8 @@ export function SessionDetailPage() {
         console.error("[session-detail] boundary caught", error);
         const f = friendlyError(error, "load this session");
         return (
-          <SessionDetailUnavailable
-            message={
-              f.kind === "not_found"
-                ? "This session isn't available."
-                : "We couldn't load this session right now. Please try again."
-            }
+          <SessionDetailRecovery
+            kind={f.kind === "not_found" ? "NOT_FOUND" : "RETRYABLE_ERROR"}
             onRetry={f.kind === "not_found" ? undefined : reset}
           />
         );
@@ -230,6 +193,11 @@ function SessionDetailPageInner() {
   const { invite } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  // T084 — real auth state. `getSessionDetail` has a closed error set that
+  // never includes UNAUTHORIZED (T080), so "you need to sign in" can only
+  // be told truthfully by the auth layer itself.
+  const { user: authUser, loading: authLoading } = useAuth();
+  const signInRedirect = sessionSignInRedirect({ sessionId, invite: invite ?? null });
   const [showDua, setShowDua] = useState(false);
   const [acting, setActing] = useState(false);
   const [hostOpsNavigating, setHostOpsNavigating] = useState(false);
@@ -280,6 +248,8 @@ function SessionDetailPageInner() {
   const {
     data: rawData,
     isLoading,
+    isError,
+    error,
     refetch,
   } = useQuery({
     queryKey: ["session", sessionId],
@@ -311,11 +281,8 @@ function SessionDetailPageInner() {
   }
   // Serving stale = we have last-good, but the freshest payload came back null.
   const servingStale = !!lastGoodRef.current && !!rawData && !(rawData as any).session;
-  // Stable 404: only surface "not found" once we have (a) no prior good data
-  // AND (b) two consecutive NOT_FOUND responses OR a hard error — a single
-  // transient null right after a mutation is never enough to eject.
-  const stable404 =
-    !lastGoodRef.current && (rawData as any)?.error === "NOT_FOUND" && missStreakRef.current >= 2;
+  // (Stable-404 logic now lives in classifySessionDetail via missStreak + the
+  // settle deadline; see session-detail-state.ts.)
   const data = rawData && (rawData as any).session ? rawData : (lastGoodRef.current ?? rawData);
 
   const { data: me } = useQuery({
@@ -451,100 +418,16 @@ function SessionDetailPageInner() {
   );
   const heroMotivation = s ? motivationData?.labels?.[s.id] : undefined;
 
-  // ───── Realtime: flip QR pass + cards when payment is approved or
-  // venue confirmation lands. The QrAttendancePass also subscribes, but
-  // mirroring the invalidation here keeps the page-level state in sync.
-  useEffect(() => {
-    if (!me?.id || !s?.id) return;
-    const ch = supabase
-      .channel(`detail-${sessionId}-${me.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "participant_payments",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload: any) => {
-          const row = payload.new ?? payload.old;
-          if (row?.user_id === me.id || isHost) {
-            qc.invalidateQueries({ queryKey: ["session", sessionId] });
-            qc.invalidateQueries({ queryKey: ["attendance-pass", sessionId] });
-          }
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "session_participants",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        () => {
-          qc.invalidateQueries({ queryKey: ["session", sessionId] });
-          qc.invalidateQueries({ queryKey: ["attendance-pass", sessionId] });
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "session_access_requests",
-          filter: `session_id=eq.${sessionId}`,
-        },
-        (payload: any) => {
-          const row = payload.new ?? payload.old;
-          if (row?.user_id === me.id || isHost) {
-            qc.invalidateQueries({ queryKey: ["my-access-request", sessionId, me.id] });
-            qc.invalidateQueries({ queryKey: ["my-access-requests"] });
-            qc.invalidateQueries({ queryKey: ["session-access-requests", sessionId] });
-          }
-        },
-      )
-      .on(
-        // Host/co-host edits to the session row (lock joins, reschedule,
-        // venue change, fee, capacity, visibility…) propagate live to
-        // every viewer with the detail page open.
-        //
-        // ROOT-CAUSE FIX (lock ejects host to "Session not found"):
-        // previously this called `invalidateQueries(["session", …])` which
-        // triggered a background refetch. Right after a lock/unlock the
-        // server occasionally returned `{ session: null }` (RLS/replication
-        // race between the UPDATE committing and the follow-up SELECT
-        // through the fresh publishable client), which blanked the host
-        // to "Session not ready / Session not found".
-        // The realtime payload already carries `payload.new` with the
-        // fresh row — patch the cache in place. Zero refetch, zero race.
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "sessions", filter: `id=eq.${sessionId}` },
-        (payload: any) => {
-          const fresh = payload?.new;
-          logManageSession(sessionId, "realtime:sessions", {
-            event: payload?.eventType ?? "UPDATE",
-            joins_locked: fresh?.joins_locked ?? null,
-            status: fresh?.status ?? null,
-          });
-          if (fresh && fresh.id === sessionId) {
-            qc.setQueryData(["session", sessionId], (prev: any) => {
-              if (!prev?.session) return prev;
-              return { ...prev, session: { ...prev.session, ...fresh } };
-            });
-            logManageSession(sessionId, "cache:patch", {
-              key: ["session", sessionId],
-              joins_locked: fresh?.joins_locked ?? null,
-            });
-          }
-          qc.invalidateQueries({ queryKey: ["session-change-history", sessionId] });
-        },
-      );
-    safeSubscribe(ch);
-    return () => {
-      safeRemoveChannel(ch);
-    };
-  }, [me?.id, sessionId, qc, isHost, s?.id]);
+  // ───── Realtime: flip QR pass + cards when payment is approved or venue
+  // confirmation lands, mirror access-request changes, and patch the session
+  // row in place on host edits (see use-session-detail-realtime.ts).
+  useSessionDetailRealtime({
+    sessionId,
+    meId: me?.id ?? null,
+    loadedSessionId: s?.id ?? null,
+    isHost,
+    qc,
+  });
 
   const requestAccessFn = useServerFn(requestSessionAccess);
   const cancelAccessFn = useServerFn(cancelSessionAccessRequest);
@@ -590,10 +473,14 @@ function SessionDetailPageInner() {
   });
 
   // ───── Viewer's access state for the join CTA (invite-only / club-only /
-  // private squad gating). Honest "Invite required" / "Join" rendering
-  // without waiting for the server RPC to reject the click.
+  // private squad gating). T085: isLoading/isError are consumed too, so an
+  // in-flight or failed probe is never rendered as "Invite required".
   const fetchAccessState = useServerFn(getMySessionAccessState);
-  const { data: accessState } = useQuery({
+  const {
+    data: accessState,
+    isLoading: accessLoading,
+    isError: accessError,
+  } = useQuery({
     queryKey: ["session-access-state", sessionId, me?.id],
     queryFn: () => fetchAccessState({ data: { session_id: sessionId } }),
     enabled: !!me?.id && !!s && !isHost && !myPart,
@@ -656,46 +543,112 @@ function SessionDetailPageInner() {
     };
   }, [me?.id, sessionId, qc]);
 
-  if (isLoading && !lastGoodRef.current) {
-    return <SessionDetailSkeleton />;
-  }
-
-  if (!s) {
-    // Only surface the unavailable screen if we have NEVER seen a good
-    // session for this route mount AND the miss is stable (two consecutive
-    // NOT_FOUND responses or a hard error). A transient `{session:null}`
-    // right after a mutation just shows a skeleton and lets the next
-    // refetch settle the state.
-    if (lastGoodRef.current || !stable404) {
-      return <SessionDetailSkeleton />;
-    }
-    const errCode = (data as any)?.error;
-    // Log real error for debugging; never surface raw internals to user.
-    console.error("[session-detail] unavailable", { errCode, data });
-    const isNotFound = errCode === "NOT_FOUND";
-    const reason = isNotFound
-      ? "This session isn't available."
-      : "We couldn't load this session right now. Please try again.";
-    return (
-      <SessionDetailUnavailable
-        message={reason}
-        onRetry={
-          isNotFound
-            ? undefined
-            : () => {
-                toast.info("Retrying…");
-                refetch().then((r) => {
-                  if ((r.data as any)?.session) toast.success("Session loaded");
-                  else
-                    toast.error("We couldn't load this session", {
-                      description: "Please try again.",
-                      action: { label: "Retry", onClick: () => refetch() },
-                    });
-                });
-              }
-        }
-      />
+  // ── Settled-state model (Spec 012 Phase 8, T081/T082). The detail query's
+  // isError/error were previously discarded, so a settled error could still
+  // render SessionDetailSkeleton forever. We turn the query result + online +
+  // time-since-mount into an exhaustive state; a skeleton is only ever shown
+  // for a genuinely transient LOADING.
+  const mountedAtRef = useRef<number>(Date.now());
+  const [online, setOnline] = useState<boolean>(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine,
+  );
+  const [, setSettleTick] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const goOnline = () => setOnline(true);
+    const goOffline = () => setOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, []);
+  useEffect(() => {
+    // Backstop re-render so the settle-deadline branch can fire even when the
+    // query never changes state again (the indefinite-skeleton case).
+    const t = setTimeout(
+      () => setSettleTick((n) => n + 1),
+      SESSION_DETAIL_SETTLE_DEADLINE_MS + 50,
     );
+    return () => clearTimeout(t);
+  }, []);
+
+  const handleRetry = () => {
+    setRetrying(true);
+    void refetch()
+      .then((r) => {
+        if ((r.data as any)?.session) toast.success("Session loaded");
+        else
+          toast.error("We couldn't load this session", {
+            description: "Please try again.",
+            action: { label: "Retry", onClick: handleRetry },
+          });
+      })
+      .finally(() => setRetrying(false));
+  };
+
+  const detailState = classifySessionDetail({
+    isLoading,
+    isError,
+    error,
+    payload: rawData as any,
+    hasLastGood: !!lastGoodRef.current,
+    missStreak: missStreakRef.current,
+    online,
+    msSinceMount: Date.now() - mountedAtRef.current,
+  });
+
+  // With a session in hand (fresh or last-known-good) we always render the
+  // page; the servingStale banner below covers STALE_SERVING. Only the
+  // no-session states resolve to a skeleton or an honest recovery screen.
+  if (!s) {
+    // T084 — auth truth first. beforeLoad normally redirects a signed-out
+    // visitor, but a session that expires while the page is open, or a
+    // hydration where the redirect has not run yet, must say "sign in" and
+    // carry the deep link + invite instead of showing a generic failure.
+    if (!authLoading && !authUser) {
+      return <SessionDetailRecovery kind="AUTH_REQUIRED" signInRedirect={signInRedirect} />;
+    }
+    switch (detailState.kind) {
+      case "LOADING":
+        return <SessionDetailSkeleton />;
+      case "OFFLINE":
+        return (
+          <SessionDetailRecovery kind="OFFLINE" onRetry={handleRetry} retrying={retrying} />
+        );
+      case "NOT_FOUND":
+        console.error("[session-detail] not found", { data: rawData });
+        return <SessionDetailRecovery kind="NOT_FOUND" />;
+      case "AUTH_REQUIRED":
+        return (
+          <SessionDetailRecovery kind="AUTH_REQUIRED" signInRedirect={signInRedirect} />
+        );
+      case "PRIVATE_OR_INVITE_REQUIRED":
+        return <SessionDetailRecovery kind="PRIVATE_OR_INVITE_REQUIRED" />;
+      case "TERMINAL_ERROR":
+        console.error("[session-detail] terminal failure", {
+          state: detailState.kind,
+          errorId: (detailState as any).errorId,
+          data: rawData,
+        });
+        return <SessionDetailRecovery kind="TERMINAL_ERROR" />;
+      case "RETRYABLE_ERROR":
+      default:
+        console.error("[session-detail] unavailable", {
+          state: detailState.kind,
+          errorId: (detailState as any).errorId,
+          data: rawData,
+        });
+        return (
+          <SessionDetailRecovery
+            kind="RETRYABLE_ERROR"
+            onRetry={handleRetry}
+            retrying={retrying}
+          />
+        );
+    }
   }
 
   async function doJoin() {
@@ -723,12 +676,12 @@ function SessionDetailPageInner() {
           toast.error("Sign in required", {
             description: "Please sign in again before joining this session.",
           });
-          // Carry the session back. Without the redirect this dropped a player
-          // who tapped Join onto the homepage, with the session they wanted
-          // nowhere in sight and the moment of intent already gone.
+          // Carry the session AND the invite back. Without this an invited
+          // player who tapped Join signed in and returned to a session they
+          // could no longer open.
           navigate({
             to: "/login",
-            search: { redirect: `/sessions/${sessionId}` } as never,
+            search: { redirect: signInRedirect } as never,
           });
           return;
         }
@@ -1048,9 +1001,7 @@ function SessionDetailPageInner() {
         />
       )}
 
-      <ClubFixtureHeader
-        fixture={(data as any)?.club_fixture ?? null}
-      />
+      <ClubFixtureHeader fixture={(data as any)?.club_fixture ?? null} />
 
       {justLeft ? (
         <section className="px-5 pt-4" data-testid="left-session-banner">
@@ -1397,28 +1348,33 @@ function SessionDetailPageInner() {
           charging players with nothing to pay to, and no validator will ever
           run on them again. The host is the only one who can fix it, so tell
           the host, on the session, with the fix one tap away. */}
-      {isHost && sessionPaymentGap({ fee_cents: s.fee_cents, payment_qr_url: (s as any).payment_qr_url }) === "missing_qr" && (
-        <section className="mt-6 px-5">
-          <div className="rounded-2xl border border-gold/50 bg-gold/10 p-4">
-            <p className="flex items-center gap-2 font-display text-sm font-bold text-gold">
-              <ShieldCheck className="h-4 w-4" /> Players can&apos;t pay this session
-            </p>
-            <p className="mt-1 text-[12px] leading-relaxed text-mist">
-              It charges {s.currency ?? "MYR"} {((s.fee_cents ?? 0) / 100).toFixed(2)} per player
-              but has no DuitNow QR, so everyone who joins is asked for money with nothing to scan.
-            </p>
-            <button
-              onClick={() => {
-                setManageFocus("access");
-                setManageOpen(true);
-              }}
-              className="mt-3 rounded-full bg-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
-            >
-              Add payment QR
-            </button>
-          </div>
-        </section>
-      )}
+      {isHost &&
+        sessionPaymentGap({
+          fee_cents: s.fee_cents,
+          payment_qr_url: (s as any).payment_qr_url,
+        }) === "missing_qr" && (
+          <section className="mt-6 px-5">
+            <div className="rounded-2xl border border-gold/50 bg-gold/10 p-4">
+              <p className="flex items-center gap-2 font-display text-sm font-bold text-gold">
+                <ShieldCheck className="h-4 w-4" /> Players can&apos;t pay this session
+              </p>
+              <p className="mt-1 text-[12px] leading-relaxed text-mist">
+                It charges {s.currency ?? "MYR"} {((s.fee_cents ?? 0) / 100).toFixed(2)} per player
+                but has no DuitNow QR, so everyone who joins is asked for money with nothing to
+                scan.
+              </p>
+              <button
+                onClick={() => {
+                  setManageFocus("access");
+                  setManageOpen(true);
+                }}
+                className="mt-3 rounded-full bg-gold px-4 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-onyx"
+              >
+                Add payment QR
+              </button>
+            </div>
+          </section>
+        )}
 
       {isHost && (
         <section className="mt-6 px-5">
@@ -1509,109 +1465,17 @@ function SessionDetailPageInner() {
         </section>
       )}
 
-      {/* Host quick-actions: scanner + payments console */}
-
+      {/* Host quick-actions: manage, host ops, scanner, requests, payments */}
       {isHost && (
-        <section className="mt-6 grid grid-cols-2 gap-3 px-5">
-          <button
-            type="button"
-            onClick={() => setManageOpen(true)}
-            className="col-span-2 flex w-full items-center gap-3 rounded-2xl border border-emerald-core/40 bg-gradient-onyx p-4 text-left transition hover:border-emerald-core active:scale-[0.99]"
-          >
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-emerald-core/15 text-emerald-glow">
-              <Settings2 className="h-5 w-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-emerald-glow">
-                Manage session
-              </p>
-              <p className="mt-0.5 font-display text-sm font-bold text-pearl">
-                Edit, reschedule, lock or cancel
-              </p>
-              <p className="mt-1 text-[11px] text-mist">
-                Squad gets calm, batched updates — no spam.
-              </p>
-            </div>
-            <ArrowRight className="h-4 w-4 shrink-0 text-emerald-glow" />
-          </button>
-          <Link
-            to="/sessions/$sessionId/host"
-            params={{ sessionId }}
-            onClick={openHostOperations}
-            aria-busy={hostOpsNavigating}
-            className={`col-span-2 flex w-full items-center gap-3 rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 text-left transition hover:shadow-emerald-soft active:scale-[0.99] ${hostOpsNavigating ? "pointer-events-none opacity-70" : ""}`}
-          >
-            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gold/15 text-gold">
-              {hostOpsNavigating ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <LayoutDashboard className="h-5 w-5" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-gold">
-                Host Operations
-              </p>
-              <p className="mt-0.5 font-display text-sm font-bold text-pearl">
-                {hostOpsNavigating ? "Opening host dashboard…" : "Open the live host dashboard"}
-              </p>
-              <p className="mt-1 text-[11px] text-mist">
-                Track participants, XP feed, payments & launch live polls.
-              </p>
-            </div>
-            <ArrowRight className="h-4 w-4 shrink-0 text-gold" />
-          </Link>
-          {hostOpsError && (
-            <p className="col-span-2 -mt-1 rounded-2xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-[11px] font-semibold text-destructive">
-              {hostOpsError}
-            </p>
-          )}
-          <Link
-            to="/sessions/$sessionId/scan"
-            params={{ sessionId }}
-            className="rounded-2xl border border-border bg-gradient-onyx p-4 transition hover:border-emerald-core/60"
-          >
-            <div className="grid h-10 w-10 place-items-center rounded-full bg-emerald-core/15 text-emerald-glow">
-              <QrCode className="h-4 w-4" />
-            </div>
-            <p className="mt-3 font-display text-sm font-bold text-pearl">Attendance Scanner</p>
-            <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
-              Scan player QRs
-            </p>
-          </Link>
-          {(s as any).access === "private" && (
-            <Link
-              to="/sessions/$sessionId/requests"
-              params={{ sessionId }}
-              className="rounded-2xl border border-[var(--border-active-gold)] bg-gradient-onyx p-4 transition hover:border-gold/80"
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-full bg-gold/15 text-gold">
-                <ShieldQuestion className="h-4 w-4" />
-              </div>
-              <p className="mt-3 font-display text-sm font-bold text-pearl">
-                Join Requests Console
-              </p>
-              <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
-                Approve or reject
-              </p>
-            </Link>
-          )}
-          {s.fee_cents > 0 && (
-            <Link
-              to="/sessions/$sessionId/payments"
-              params={{ sessionId }}
-              className="rounded-2xl border border-border bg-gradient-onyx p-4 transition hover:border-gold/60"
-            >
-              <div className="grid h-10 w-10 place-items-center rounded-full bg-gold/15 text-gold">
-                <ShieldCheck className="h-4 w-4" />
-              </div>
-              <p className="mt-3 font-display text-sm font-bold text-pearl">Payments Console</p>
-              <p className="mt-0.5 text-[10px] uppercase tracking-[0.22em] text-mist">
-                Approve receipts
-              </p>
-            </Link>
-          )}
-        </section>
+        <HostQuickActions
+          sessionId={sessionId}
+          access={(s as any).access ?? null}
+          feeCents={s.fee_cents ?? 0}
+          hostOpsNavigating={hostOpsNavigating}
+          hostOpsError={hostOpsError}
+          onOpenManage={() => setManageOpen(true)}
+          onOpenHostOperations={openHostOperations}
+        />
       )}
 
       {isHost && s && (
@@ -1761,535 +1625,26 @@ function SessionDetailPageInner() {
         mode="join"
       />
 
-      <StickyBottomLayout variant="cta" innerClassName="flex gap-2">
-        {isPastSession ? (
-          (() => {
-            // Past / cancelled: hide all join + leave + chat actions. Detail view
-            // stays accessible above; the action bar explains why and shows when
-            // the session ended (or was scheduled to end, if cancelled).
-            const cancelled = s.status === "cancelled";
-            const endLabel = formatSessionRangeLong(s.start_at, end ?? s.start_at);
-            return (
-              <div
-                role="status"
-                aria-label={cancelled ? "Session cancelled" : "Session ended"}
-                className="flex flex-1 flex-col items-center gap-0.5 rounded-2xl border border-border/60 bg-card/60 px-4 py-3 text-center"
-              >
-                <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-pearl">
-                  {cancelled ? "Session cancelled" : "Session ended"}
-                </span>
-                <span className="text-[11px] text-mist">
-                  {cancelled
-                    ? `Joining and chat are closed. Originally ${endLabel}.`
-                    : `Joining and chat are closed. Ended ${endLabel}.`}
-                </span>
-              </div>
-            );
-          })()
-        ) : isHost ? (
-          <>
-            <PremiumButton
-              variant="danger"
-              size="md"
-              onClick={doCancel}
-              disabled={acting || s.status === "cancelled"}
-              className="flex-1 uppercase tracking-[0.22em]"
-            >
-              <Trash2 className="h-3.5 w-3.5" /> Cancel
-            </PremiumButton>
-            <Link to="/sessions/$sessionId/scan" params={{ sessionId }} className="flex-1">
-              <PremiumButton
-                variant="primary"
-                size="md"
-                className="w-full uppercase tracking-[0.22em]"
-              >
-                <ScanLine className="h-3.5 w-3.5" /> SCAN QR
-              </PremiumButton>
-            </Link>
-          </>
-        ) : myPart ? (
-          <PremiumButton
-            variant="ghost"
-            size="md"
-            onClick={doLeave}
-            loading={acting}
-            disabled={acting}
-            className="flex-1 uppercase tracking-[0.22em]"
-          >
-            {myPart.status === "waitlist" ? "Leave waitlist" : "Leave session"}
-          </PremiumButton>
-        ) : (
-          (() => {
-            const access = evaluateSessionAccess({
-              visibility: s.visibility,
-              hostId: s.host_id,
-              clubId: s.club_id,
-              userId: me?.id ?? null,
-              isClubMember: accessState?.isClubMember ?? false,
-              hasInvite: accessState?.hasInvite ?? false,
-            });
-            const blocked = !access.allowed && access.reason === "invite_required";
-            const needsApproval =
-              access.allowed && (s as any).access === "private" && me?.id !== s.host_id;
-            const lockCopy = sessionLockCopy(s as any, me?.id === s.host_id ? "host" : "player");
-            return (
-              <div className="flex flex-1 flex-col gap-1">
-                {lockCopy.isBlocked ? (
-                  <>
-                    <PremiumButton
-                      variant="ghost"
-                      size="md"
-                      disabled
-                      className="w-full uppercase tracking-[0.22em]"
-                    >
-                      <Lock className="h-3.5 w-3.5" /> {lockCopy.badge}
-                    </PremiumButton>
-                    <span className="text-center text-[11px] text-mist">
-                      {lockCopy.description}
-                    </span>
-                  </>
-                ) : blocked ? (
-                  <>
-                    <PremiumButton
-                      variant="ghost"
-                      size="md"
-                      disabled
-                      className="w-full uppercase tracking-[0.22em]"
-                    >
-                      Invite required
-                    </PremiumButton>
-                    <a
-                      href={`mailto:?subject=${encodeURIComponent("Request to join: " + s.title)}&body=${encodeURIComponent("Hi, could I get an invite to your session?")}`}
-                      className="text-center text-[11px] font-semibold uppercase tracking-[0.22em] text-emerald-glow underline-offset-2 hover:underline"
-                    >
-                      Request access from host
-                    </a>
-                  </>
-                ) : needsApproval ? (
-                  <>
-                    <AccessTimeline
-                      status={(myReqStatus ?? "none") as any}
-                      className="mb-1 self-center"
-                    />
-                    {myReqStatus === "pending" ? (
-                      <>
-                        <PremiumButton
-                          variant="ghost"
-                          size="md"
-                          onClick={doCancelRequest}
-                          loading={acting}
-                          disabled={acting}
-                          className="w-full uppercase tracking-[0.22em]"
-                        >
-                          Withdraw request
-                        </PremiumButton>
-                        <span className="text-center text-[11px] text-mist">
-                          Waiting for the host to approve your request…
-                        </span>
-                      </>
-                    ) : myReqStatus === "rejected" ? (
-                      <>
-                        <PremiumButton
-                          variant="ghost"
-                          size="md"
-                          disabled
-                          className="w-full uppercase tracking-[0.22em]"
-                        >
-                          Request declined
-                        </PremiumButton>
-                        <span className="text-center text-[11px] text-mist">
-                          The host declined your access request.
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <PremiumButton
-                          variant="primary"
-                          size="md"
-                          onClick={doRequestAccess}
-                          loading={acting}
-                          disabled={acting || s.status === "cancelled"}
-                          className="w-full uppercase tracking-[0.22em]"
-                        >
-                          {myReqStatus === "cancelled" ? "Request again" : "Request access"}
-                        </PremiumButton>
-                        <span className="text-center text-[11px] text-mist">
-                          Private session — the host approves each player.
-                        </span>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <PremiumButton
-                      variant="primary"
-                      size="md"
-                      onClick={() => setShowDua(true)}
-                      loading={acting}
-                      disabled={acting || s.status === "cancelled"}
-                      className="w-full uppercase tracking-[0.22em]"
-                    >
-                      {directJoinCtaLabel({ acting, full: joinedCount >= s.capacity })}
-                    </PremiumButton>
-                    {s.fee_cents > 0 && (
-                      <span className="text-center text-[11px] text-mist">
-                        Join cost: {s.currency} {(s.fee_cents / 100).toFixed(2)} per person
-                      </span>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })()
-        )}
-      </StickyBottomLayout>
+      <SessionDetailActionBar
+        session={s}
+        sessionId={sessionId}
+        meId={me?.id ?? null}
+        isHost={isHost}
+        isPastSession={isPastSession}
+        end={end}
+        myPart={myPart}
+        joinedCount={joinedCount}
+        acting={acting}
+        accessState={accessState as any}
+        accessLoading={accessLoading}
+        accessError={accessError}
+        myReqStatus={myReqStatus}
+        onCancelSession={doCancel}
+        onLeave={doLeave}
+        onRequestAccess={doRequestAccess}
+        onCancelRequest={doCancelRequest}
+        onJoinIntent={() => setShowDua(true)}
+      />
     </div>
   );
-}
-
-function Row({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      {icon}
-      <span>{children}</span>
-    </div>
-  );
-}
-
-/**
- * KickoffHero — prominent, glanceable kickoff time + live countdown chip.
- * Time hierarchy: bold time (larger), date underneath, timezone suffix, and
- * an honest live countdown ("Starts in 3d 6h" / "Starts in 2h 14m" /
- * "Live now" between start–end / "Ended"). Ticks per-minute in general and
- * per-second during the last minute before kickoff. Reduced-motion safe:
- * no looping animation, just a static premium chip.
- */
-function KickoffHero({
-  startIso,
-  endIso,
-}: {
-  startIso: string | null | undefined;
-  endIso: string | null | undefined;
-}) {
-  const startMs = startIso ? new Date(startIso).getTime() : NaN;
-  const endMs = endIso ? new Date(endIso).getTime() : NaN;
-  const [now, setNow] = useState<number>(() => Date.now());
-
-  useEffect(() => {
-    if (!Number.isFinite(startMs)) return;
-    const tick = () => setNow(Date.now());
-    const scheduleNext = (): number => {
-      const msToStart = startMs - Date.now();
-      // Per-second inside the final minute before kickoff; per-minute otherwise.
-      const interval = msToStart > 0 && msToStart <= 60_000 ? 1_000 : 60_000;
-      return window.setTimeout(() => {
-        tick();
-        id = scheduleNext();
-      }, interval);
-    };
-    let id = scheduleNext();
-    return () => window.clearTimeout(id);
-  }, [startMs]);
-
-  if (!Number.isFinite(startMs)) return null;
-
-  const msToStart = startMs - now;
-  const isLive = msToStart <= 0 && (!Number.isFinite(endMs) || now < endMs);
-  const isEnded = Number.isFinite(endMs) && now >= endMs;
-
-  let countdownLabel: string;
-  let countdownTone: string;
-  if (isEnded) {
-    countdownLabel = "Ended";
-    countdownTone = "border-white/10 bg-white/5 text-mist";
-  } else if (isLive) {
-    countdownLabel = "Live now";
-    countdownTone = "border-emerald-400/40 bg-emerald-500/15 text-emerald-200";
-  } else {
-    countdownLabel = `Starts in ${formatCountdown(msToStart)}`;
-    countdownTone = "border-emerald-400/30 bg-emerald-500/10 text-emerald-100";
-  }
-
-  const dateLabel = formatDate(startIso ?? null);
-  const timeLabel = formatTime(startIso ?? null);
-  const timeEndLabel = endIso ? formatTime(endIso) : null;
-  const tz = formatTimeZone(startIso ?? null);
-
-  const rangeLabel = timeEndLabel
-    ? `${dateLabel} from ${timeLabel} to ${timeEndLabel}${tz ? ` ${tz}` : ""}`
-    : `${dateLabel} at ${timeLabel}${tz ? ` ${tz}` : ""}`;
-
-  return (
-    <section
-      role="group"
-      aria-label={`Session kickoff — ${rangeLabel}. ${countdownLabel}.`}
-      className="mt-5 rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-500/10 via-white/[0.02] to-transparent p-4"
-    >
-      <div className="flex items-start gap-3">
-        <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-2.5">
-          <Clock className="h-5 w-5 text-emerald-200" aria-hidden />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-emerald-200/70">
-            Kickoff
-          </p>
-          <p className="mt-0.5 font-display text-2xl font-bold leading-tight text-pearl sm:text-3xl">
-            <time dateTime={startIso ?? undefined}>{timeLabel}</time>
-            {timeEndLabel && endIso ? (
-              <>
-                <span aria-hidden className="text-mist/80">
-                  {" "}
-                  –{" "}
-                </span>
-                <time dateTime={endIso} className="text-mist/80">
-                  {timeEndLabel}
-                </time>
-              </>
-            ) : null}
-          </p>
-          <p className="mt-1 text-xs text-mist">
-            {dateLabel}
-            {tz ? <span className="text-mist"> · {tz}</span> : null}
-          </p>
-          <p
-            role="status"
-            aria-live="polite"
-            aria-label={`Time until kickoff: ${countdownLabel}`}
-            className={`mt-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${countdownTone}`}
-          >
-            <span
-              aria-hidden
-              className={`h-1.5 w-1.5 rounded-full ${isEnded ? "bg-mist/60" : "bg-emerald-300"}`}
-            />
-            {countdownLabel}
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function ParticipantsSection({
-  participants,
-  meId,
-  isHost,
-  sessionId,
-}: {
-  participants: any[];
-  meId: string | null;
-  isHost: boolean;
-  sessionId: string;
-}) {
-  const otherIds = participants
-    .map((p) => p.user_id)
-    .filter((id): id is string => !!id && id !== meId);
-  const { data: mutualMap } = useMutualContext(otherIds);
-  const activeRosterParticipants = participants.filter(
-    (p) => p.status === "joined" || p.status === "attended",
-  );
-
-  // Reliability lookup — host-only, batched, derived from the same DIS signal
-  // the canonical reputation engine uses. Read-only chip on each pill.
-  const reliabilityFn = useServerFn(getRosterReliability);
-  const rosterIds = activeRosterParticipants
-    .map((p) => p.user_id)
-    .filter((id): id is string => !!id);
-  const { data: reliabilityMap } = useQuery({
-    queryKey: ["roster-reliability", sessionId, rosterIds.slice().sort().join(",")],
-    enabled: isHost && rosterIds.length > 0,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const rows = await reliabilityFn({ data: { user_ids: rosterIds.slice(0, 50) } });
-      const map = new Map<string, (typeof rows)[number]>();
-      for (const r of rows) map.set(r.user_id, r);
-      return map;
-    },
-  });
-
-  // Host-only RSVP buckets — surfaces who's confirmed vs still pending so
-  // the host can see roster health without nagging anyone.
-  const buckets = participants.reduce(
-    (acc, p) => {
-      if (p.status !== "joined" && p.status !== "attended") return acc;
-      const key = ((p.rsvp_status as string) ?? "pending") as "in" | "late" | "out" | "pending";
-      acc[key] = (acc[key] ?? 0) + 1;
-      return acc;
-    },
-    { in: 0, late: 0, out: 0, pending: 0 } as Record<string, number>,
-  );
-
-  return (
-    <>
-      <h3 className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-mist">
-        Participants ({participants.length})
-      </h3>
-      {isHost && (
-        <div
-          className="mb-3 flex flex-wrap items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider"
-          aria-label="RSVP buckets"
-        >
-          <span className="rounded-full border border-emerald-core/40 bg-emerald-core/10 px-2.5 py-1 text-emerald-300">
-            In · {buckets.in}
-          </span>
-          <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-amber-300">
-            Late · {buckets.late}
-          </span>
-          <span className="rounded-full border border-border bg-card px-2.5 py-1 text-mist">
-            Pending · {buckets.pending}
-          </span>
-          <span className="rounded-full border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-rose-300">
-            Out · {buckets.out}
-          </span>
-          <ReliabilityLegend />
-        </div>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {participants.map((p) => {
-          const isSelf = p.user_id === meId;
-          const ctx = !isSelf ? mutualMap?.[p.user_id] : undefined;
-          const rel = isHost ? reliabilityMap?.get(p.user_id) : undefined;
-          const relTone =
-            rel?.bucket === "great"
-              ? "border-emerald-core/50 bg-emerald-core/10 text-emerald-300"
-              : rel?.bucket === "good"
-                ? "border-emerald-core/30 bg-emerald-core/5 text-emerald-200"
-                : rel?.bucket === "risk"
-                  ? "border-rose-500/50 bg-rose-500/10 text-rose-300"
-                  : "border-border bg-card text-mist";
-          const pillInner = (
-            <>
-              <AvatarTier
-                userId={p.user_id}
-                avatarUrl={p.profiles?.avatar_url ?? null}
-                displayName={p.profiles?.display_name ?? null}
-                tier={asDisplayTier(p.profiles?.display_tier)}
-                size={24}
-                noOpen
-              />
-              <span className="inline-flex items-center gap-0.5 text-[11px] text-pearl">
-                {p.profiles?.display_name ?? "Player"}
-                {p.profiles?.is_verified ? <VerifiedTick size="xs" /> : null}
-              </span>
-              {p.status === "waitlist" && (
-                <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-gold">
-                  WAIT
-                </span>
-              )}
-              {p.status === "attended" && (
-                <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-emerald-glow">
-                  ✓
-                </span>
-              )}
-              {ctx && <MutualContextChip ctx={ctx} />}
-              {rel && (
-                <span
-                  title={`${rel.attended}/${rel.joined} attended in last 60 days${rel.noShows ? ` · ${rel.noShows} no-show${rel.noShows === 1 ? "" : "s"}` : ""}`}
-                  className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${relTone}`}
-                >
-                  {rel.label}
-                </span>
-              )}
-            </>
-          );
-
-          const baseClass =
-            "flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5";
-          if (isHost && !isSelf) {
-            return (
-              <Link
-                key={p.id}
-                to="/sessions/$sessionId/dm/$participantUserId"
-                params={{ sessionId, participantUserId: p.user_id }}
-                className={`${baseClass} transition hover:border-emerald-glow/60`}
-                aria-label={`Message ${p.profiles?.display_name ?? "player"}`}
-              >
-                {pillInner}
-              </Link>
-            );
-          }
-          return (
-            <div key={p.id} className={baseClass}>
-              {pillInner}
-            </div>
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
-function ReliabilityLegend() {
-  // Accessible popover: Radix handles Esc to close, focus-return to the
-  // trigger, focus-trap inside the panel, and aria-expanded/aria-controls
-  // wiring. Trigger has an explicit aria-label for screen readers; the
-  // panel uses role="dialog" via PopoverContent + an aria-labelledby title.
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label="Explain the reliability badges"
-          className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-mist hover:border-emerald-glow focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-glow"
-        >
-          <HelpCircle className="h-3 w-3" aria-hidden />
-          <span>Badges</span>
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        sideOffset={6}
-        aria-labelledby="reliability-legend-title"
-        className="w-72 text-left text-[11px] normal-case tracking-normal text-mist"
-      >
-        <p id="reliability-legend-title" className="mb-2 font-bold text-pearl">
-          Reliability badges
-        </p>
-        <p className="mb-2">
-          Computed from each player's joined-vs-attended rate over the last 60 days (the same DIS
-          signal the reputation engine uses).
-        </p>
-        <ul className="space-y-1.5" aria-label="Badge meanings">
-          <li>
-            <span className="mr-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-300">
-              Always on time
-            </span>
-            <span className="sr-only">: </span>≥ 90% attended, 0 no-shows
-          </li>
-          <li>
-            <span className="mr-1.5 rounded-full border border-emerald-core/30 bg-emerald-core/5 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-200">
-              Reliable
-            </span>
-            <span className="sr-only">: </span>70–89% attended
-          </li>
-          <li>
-            <span className="mr-1.5 rounded-full border border-rose-500/50 bg-rose-500/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-rose-300">
-              N no-shows
-            </span>
-            <span className="sr-only">: </span>below 70% attended
-          </li>
-          <li>
-            <span className="mr-1.5 rounded-full border border-border bg-card px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-mist">
-              New
-            </span>
-            <span className="sr-only">: </span>fewer than 3 sessions in window
-          </li>
-        </ul>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/**
- * Admin-only wrapper for the manage-session debug drawer. Renders nothing
- * for non-staff (the useStaffPermissions hook returns isAdmin=false), so
- * there is zero UI impact on regular users.
- */
-function AdminManageSessionDebug({ sessionId }: { sessionId: string }) {
-  const { isAdmin } = useStaffPermissions();
-  // Dev-gated: this drawer surfaces raw event names / JSON / query keys and
-  // is a debugging aid only. Never render in the normal founder/staff view;
-  // require dev build OR an explicit `?debug=1` URL flag.
-  if (!isAdmin) return null;
-  if (!isDebugSurfaceVisible()) return null;
-  return <ManageSessionDebugDrawer sessionId={sessionId} />;
 }

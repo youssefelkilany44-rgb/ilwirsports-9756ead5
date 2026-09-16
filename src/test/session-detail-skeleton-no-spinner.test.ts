@@ -18,12 +18,12 @@ describe("Session detail loading state", () => {
     expect(route).toContain(
       'import { SessionDetailSkeleton } from "@/components/sessions/SessionDetailSkeleton"',
     );
-    // Stale-while-revalidate: show the skeleton only on the FIRST load (no
-    // cached good data). Once we have lastGoodRef we keep showing it during
-    // refetch instead of flashing the skeleton again.
-    expect(route).toMatch(
-      /if\s*\(\s*isLoading\s*&&\s*!lastGoodRef\.current\s*\)\s*{\s*return\s*<SessionDetailSkeleton\s*\/>/,
-    );
+    // Settled-state model (T081/T082): the inline isLoading/lastGood check
+    // moved into classifySessionDetail, which keeps the previous good snapshot
+    // on screen during refetch. The skeleton renders only for a genuinely
+    // transient LOADING state — never for a settled error.
+    expect(route).toContain("classifySessionDetail({");
+    expect(route).toMatch(/case "LOADING":\s*return <SessionDetailSkeleton \/>;/);
   });
 
   it("no longer renders a full-screen Loader2 in the loading branch", () => {
