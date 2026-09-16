@@ -22,6 +22,7 @@ const SESSIONS_FN = "src/lib/sessions.functions.ts";
 const SHARE_POSTER = "src/lib/share-poster.ts";
 const SHARE_SHEET = "src/components/sessions/ShareSheet.tsx";
 const DETAIL = "src/routes/sessions.$sessionId.tsx";
+const ACTION_BAR = "src/components/sessions/SessionDetailActionBar.tsx";
 const CTA = "src/lib/session-cta.ts";
 const ACCESS = "src/lib/session-access.ts";
 
@@ -115,16 +116,20 @@ describe("Join vs Request to Join — honest CTA contract", () => {
   });
 
   it("approval-gated sessions render the request-access branch", () => {
-    const detail = src(DETAIL);
-    expect(detail).toContain("needsApproval");
-    expect(detail).toContain('"Request access"');
-    expect(detail).toContain("Withdraw request");
+    // T084 extraction: the CTA branches live in SessionDetailActionBar, which
+    // the route imports and renders. Assert copy where it lives + the wiring.
+    const bar = src(ACTION_BAR);
+    expect(bar).toContain("needsApproval");
+    expect(bar).toContain('"Request access"');
+    expect(bar).toContain("Withdraw request");
+    expect(src(DETAIL)).toContain("SessionDetailActionBar");
   });
 
   it("invite-gated (blocked) viewers get invite-required copy + host contact", () => {
-    const detail = src(DETAIL);
-    expect(detail).toContain("Invite required");
-    expect(detail).toContain("Request access from host");
+    const bar = src(ACTION_BAR);
+    expect(bar).toContain("Invite required");
+    expect(bar).toContain("Request access from host");
+    expect(src(DETAIL)).toContain("SessionDetailActionBar");
   });
 });
 

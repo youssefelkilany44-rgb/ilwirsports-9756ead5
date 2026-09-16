@@ -127,6 +127,11 @@ describe("the paid journeys specifically", () => {
 
   it("the session join navigates back to the session", () => {
     const src = readFileSync(join(ROUTES, "sessions.$sessionId.tsx"), "utf8");
-    expect(src).toMatch(/redirect: `\/sessions\/\$\{sessionId\}`/);
+    // T084: the inline `/sessions/${sessionId}` literal moved into the pure
+    // sessionSignInRedirect helper, which additionally preserves ?invite=.
+    // The helper itself is unit-pinned in session-access-gate.test.ts; here we
+    // pin that the route still wires its result into the login redirect.
+    expect(src).toContain("sessionSignInRedirect({");
+    expect(src).toMatch(/search:\s*\{\s*redirect:\s*signInRedirect\s*\}/);
   });
 });

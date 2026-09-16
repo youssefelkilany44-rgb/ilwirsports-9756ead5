@@ -128,7 +128,9 @@ describe("T079 — session chat is participants-only (FR-079t)", () => {
 
 describe("T080 — timezone and distance origin are stated (FR-079u)", () => {
   it("KickoffHero renders the timezone suffix next to the kickoff time", () => {
-    const src = readSrc("src/routes/sessions.$sessionId.tsx");
+    // T083 extraction: the kickoff block moved from the route into
+    // SessionDetailParts. The tz suffix still renders next to the time.
+    const src = readSrc("src/components/sessions/SessionDetailParts.tsx");
     expect(src).toContain("formatTimeZone(startIso");
     expect(src).toMatch(/\{tz \? <span className="text-mist[^"]*"> · \{tz\}<\/span> : null\}/);
   });

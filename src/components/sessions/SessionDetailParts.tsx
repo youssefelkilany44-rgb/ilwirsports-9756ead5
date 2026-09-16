@@ -112,7 +112,7 @@ export function sessionRecoveryCopy(kind: SessionRecoveryKind): SessionRecoveryC
       return {
         eyebrow: "Sign in",
         title: "Sign in to open this session",
-        body: "You'll come straight back here \u2014 the link and any invite stay attached.",
+        body: "You'll come straight back here \u2014 right where you left off.",
         primary: "signIn",
         primaryLabel: "Sign in to continue",
         live: "polite",
