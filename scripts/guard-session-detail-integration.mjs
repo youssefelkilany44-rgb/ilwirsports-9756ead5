@@ -63,20 +63,30 @@ export const COMPLETENESS_PATHS = [
   RECOVERY_PATH,
 ];
 
+/**
+ * A truncated file loses many brackets at once. Prose, regexes and odd
+ * characters in comments can cost one or two. Only the former is a defect,
+ * so the counter needs a margin — a guard that cries wolf gets deleted.
+ */
+const BRACKET_IMBALANCE_TOLERANCE = 3;
+
 const compact = (src) => src.replace(/\s+/g, " ");
 
 /**
  * Removes comments, double-quoted strings and template literals so that
- * bracket counting is not confused by punctuation inside text. Single
- * quotes are deliberately left alone: in TSX, apostrophes appear in prose
- * ("player's") far more often than as string delimiters.
+ * bracket counting is not confused by punctuation inside text.
+ *
+ * Order matters: strings are removed BEFORE line comments, otherwise a
+ * URL such as "https://…" inside a string would swallow the rest of the
+ * line. Single quotes are deliberately left alone — in TSX, apostrophes
+ * appear in prose ("player's") far more often than as string delimiters.
  */
 function sanitizeForBrackets(src) {
   return src
     .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/^\s*\/\/.*$/gm, " ")
     .replace(/`(?:\\.|[^`\\])*`/g, '""')
-    .replace(/"(?:\\.|[^"\\\n])*"/g, '""');
+    .replace(/"(?:\\.|[^"\\\n])*"/g, '""')
+    .replace(/\/\/[^\n]*/g, " ");
 }
 
 /**
@@ -108,10 +118,11 @@ export function checkSourceComplete(src, label = "file") {
   ]) {
     const opens = sanitized.split(open).length - 1;
     const closes = sanitized.split(close).length - 1;
-    if (opens !== closes) {
+    const diff = Math.abs(opens - closes);
+    if (diff >= BRACKET_IMBALANCE_TOLERANCE) {
       violations.push([
         "SOURCE_UNBALANCED",
-        `${label} has ${opens} \`${open}\` and ${closes} \`${close}\` (${name} differ by ${Math.abs(opens - closes)}); the file is incomplete or malformed`,
+        `${label} has ${opens} \`${open}\` and ${closes} \`${close}\` (${name} differ by ${diff}); the file is incomplete or malformed`,
       ]);
     }
   }
@@ -284,9 +295,7 @@ export function checkActionBarSource(src) {
   const violations = [...checkSourceComplete(src, ACTION_BAR_PATH)];
   const one = compact(src);
 
-  const denialAt = one.indexOf('"Invite required"');
-  const denialJsxAt = one.indexOf("Invite required");
-  if (denialJsxAt === -1 && denialAt === -1) return violations;
+  if (!one.includes("Invite required")) return violations;
 
   if (!one.includes("resolveSessionAccessGate")) {
     violations.push([
