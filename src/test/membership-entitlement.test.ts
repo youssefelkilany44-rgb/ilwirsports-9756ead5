@@ -79,3 +79,36 @@ describe("apply_membership_event — webhook retries cannot duplicate entitlemen
     );
   });
 });
+
+describe("membership webhook topic mapping — pending/failed grant nothing", () => {
+  const webhook = readFileSync("src/routes/api.public.webhooks.hitpay.ts", "utf8");
+
+  it("maps success topics to active, failure topics to past_due, cancel topics to cancelled", () => {
+    const idx = webhook.indexOf("const intent = (intentRows ?? [])[0];");
+    expect(idx).toBeGreaterThan(-1);
+    const branch = webhook.slice(idx, idx + 1200);
+    expect(branch).toMatch(/eventType === "completed"[\s\S]*\? "active"/);
+    expect(branch).toContain('"charged"');
+    expect(branch).toMatch(/eventType === "failed"[\s\S]*\? "past_due"/);
+    expect(branch).toContain('"past_due"');
+    expect(branch).toMatch(/eventType === "cancelled"[\s\S]*\? "cancelled"/);
+    // A failed payment must never map to active.
+    expect(branch).not.toMatch(/eventType === "failed"[\s\S]{0,120}\? "active"/);
+  });
+
+  it("pending and unrecognized topics map to null and skip the entitlement RPC", () => {
+    const idx = webhook.indexOf("const intent = (intentRows ?? [])[0];");
+    const branch = webhook.slice(idx, idx + 1600);
+    expect(branch).toContain(": null;");
+    const rpcIdx = webhook.indexOf('rpc("apply_membership_event"');
+    expect(rpcIdx).toBeGreaterThan(idx);
+    // The RPC sits inside `if (status)` — a null mapping grants nothing.
+    const guard = webhook.slice(idx, rpcIdx);
+    expect(guard).toContain("if (status) {");
+  });
+
+  it("initial activation shares one event id between webhook and return page; renewals key to the provider delivery", () => {
+    expect(webhook).toContain("`hitpay:membership-initial:${intent.id}`");
+    expect(webhook).toContain("`hitpay:${dedupeRef}:${eventType}`");
+  });
+});
