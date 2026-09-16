@@ -1,18 +1,28 @@
 /**
  * Refund lifecycle state machine (FR-003-022, AC-003-006).
  *
+ * Canonical refund truth is the `refund_requests` ledger, whose status
+ * vocabulary is exactly what the refund executor writes: `processing`
+ * (claim submitted to the provider rail), `failed`, `UNVERIFIED` (provider
+ * outcome unknown; amount stays reserved), and `refunded` (provider
+ * confirmed with reference + exact amount). There is intentionally no
+ * `orders.provider_refund_status` column — callers MUST pass the latest
+ * `refund_requests.status` for the order as `refundRequestStatus`.
+ *
  * Distinct states:
- * - requested: local refund intent registered by customer or staff
- * - provider_sent: payload dispatched to payment gateway
- * - confirmed: provider returned settlement confirmation
- * - failed: provider permanently rejected the refund
- * - retryable: transient gateway error; may retry
+ * - requested: local refund intent registered by customer or staff, or no
+ *   refund activity at all (distinguished by message / canRetry)
+ * - provider_sent: ledger shows the payload was submitted to the gateway
+ * - confirmed: ledger shows provider settlement confirmation
+ * - failed: ledger shows the refund failed
+ * - retryable: transient gateway error, or an UNVERIFIED outcome that needs
+ *   reconciliation before any retry (canRetry stays false there)
  * - provider_unavailable: automated worker not present in environment; requires manual/retryable action
  *
  * Strict invariant: a local status flip (pending_refund, refund_requested, or
  * even `refunded`) MUST NOT be presented as confirmed. Confirmation requires
- * provider_refund_status of confirmed/settled. A local `refunded` row with no
- * provider evidence is UNVERIFIED (S-R12) and stays unconfirmed.
+ * a ledger `refunded` row. A local `refunded` row with no ledger evidence is
+ * UNVERIFIED (S-R12) and stays unconfirmed.
  */
 
 export type RefundLifecycleState =
@@ -32,14 +42,19 @@ export type RefundLifecycleResult = {
 
 export function getRefundLifecycleState(order: {
   status: string;
-  provider_refund_status?: string | null;
+  /**
+   * Latest `refund_requests.status` for this order, or null when the ledger
+   * holds no row. The ONLY confirmation authority is the value `refunded`.
+   */
+  refundRequestStatus?: string | null;
 }): RefundLifecycleResult {
-  const providerStatus = order.provider_refund_status?.toLowerCase() || null;
+  const ledgerStatus = (order.refundRequestStatus ?? "").trim().toLowerCase() || null;
   const localStatus = order.status?.toLowerCase() ?? "";
 
-  // Provider evidence is the only confirmation authority. Local `refunded`
-  // used to short-circuit this and present a local flip as settled.
-  if (providerStatus === "confirmed" || providerStatus === "settled") {
+  // Ledger evidence is the only confirmation authority. Only `refunded`
+  // (written after the provider returned a reference and the exact amount
+  // verified) may be presented as actually refunded.
+  if (ledgerStatus === "refunded") {
     return {
       state: "confirmed",
       isConfirmed: true,
@@ -48,39 +63,47 @@ export function getRefundLifecycleState(order: {
     };
   }
 
-  if (providerStatus === "sent" || providerStatus === "processing") {
+  if (ledgerStatus === "processing") {
     return {
       state: "provider_sent",
       isConfirmed: false,
       canRetry: false,
-      message: "Refund dispatched to payment gateway; awaiting confirmation.",
+      message: "Refund submitted to payment provider; awaiting confirmation.",
     };
   }
 
-  if (providerStatus === "failed") {
+  if (ledgerStatus === "failed") {
     return {
       state: "failed",
       isConfirmed: false,
       canRetry: false,
-      message: "Refund rejected by payment provider.",
+      message: "Refund failed; review the ledger reason before starting a new refund.",
     };
   }
 
-  if (providerStatus === "retryable" || providerStatus === "timeout") {
+  // UNVERIFIED means the provider may already have moved the money. It must
+  // never read as confirmed and must never invite a blind retry: reconcile
+  // first, while the amount stays reserved.
+  if (ledgerStatus === "unverified") {
     return {
       state: "retryable",
       isConfirmed: false,
-      canRetry: true,
-      message: "Transient error communicating with payment provider; retryable.",
+      canRetry: false,
+      message:
+        "Refund outcome unverified; reconcile with the provider before any retry.",
     };
   }
 
-  if (providerStatus === "unavailable") {
+  // A ledger value this machine does not recognise fails closed: never
+  // confirmed, never retryable, parked for a human. (Values such as
+  // `retryable`, `timeout` or `unavailable` are not part of the ledger
+  // vocabulary and are deliberately NOT mapped to actionable states.)
+  if (ledgerStatus !== null) {
     return {
-      state: "provider_unavailable",
+      state: "requested",
       isConfirmed: false,
-      canRetry: true,
-      message: "Automated refund worker unavailable in this environment; manual settlement or retry required.",
+      canRetry: false,
+      message: `Unrecognized refund ledger status '${order.refundRequestStatus}'; reconciliation required.`,
     };
   }
 
@@ -105,6 +128,6 @@ export function getRefundLifecycleState(order: {
     state: "requested",
     isConfirmed: false,
     canRetry: false,
-    message: "No active refund operation.",
+    message: "No refund requested.",
   };
 }
