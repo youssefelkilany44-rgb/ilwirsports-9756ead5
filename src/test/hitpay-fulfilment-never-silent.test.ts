@@ -31,19 +31,21 @@ describe("HitPay fulfilment can never fail silently", () => {
     expect(block).toMatch(/const \{ data: order, error: orderUpdateError \}/);
   });
 
-  it("treats an errored write, a missing row and a wrong status as the same failure", () => {
-    // All three were silent before. A row that comes back with some other status
-    // means a trigger overrode the write, which is still a customer who paid and
-    // an order that did not move.
-    expect(src).toMatch(
-      /const fulfilled =\s*!orderUpdateError && !!order && \(order as any\)\.status === "paid"/,
-    );
-    expect(src).toContain("update matched no order row");
+  it("treats an errored write, a missing row and a wrong status as visible outcomes", () => {
+    // All three were silent before. Since 2026-09-16 the paid UPDATE is a
+    // pending-only compare-and-set, so a zero-row miss is classified (a
+    // concurrent winner may already have fulfilled) instead of blanket-failed.
+    // A row that comes back with some other status means a trigger overrode
+    // the write, which is still a customer who paid and an order that did
+    // not move.
+    expect(src).toContain("if (orderUpdateError)");
+    expect(src).toContain("resolvePaidOrderCasMiss(currentStatus)");
+    expect(src).toContain("update matched no row");
     expect(src).toContain("status stayed");
   });
 
   it("answers non-2xx when the order did not move, so HitPay redelivers", () => {
-    const idx = src.indexOf("if (!fulfilled)");
+    const idx = src.indexOf("if (orderUpdateError)");
     expect(idx).toBeGreaterThan(-1);
     const branch = src.slice(idx, idx + 1600);
     expect(branch).toContain("http_status: 500");
@@ -53,7 +55,7 @@ describe("HitPay fulfilment can never fail silently", () => {
   });
 
   it("writes an audit row naming the order and the real reason", () => {
-    const idx = src.indexOf("if (!fulfilled)");
+    const idx = src.indexOf("if (orderUpdateError)");
     const branch = src.slice(idx, idx + 1600);
     expect(branch).toContain('action: "webhook_fulfilment_failed"');
     expect(branch).toMatch(/reason: `order \$\{orderId\}: \$\{reason\}`/);
@@ -71,9 +73,28 @@ describe("HitPay fulfilment can never fail silently", () => {
   });
 
   it("releases the dedupe claim on failure, or the retry it just asked for is refused", () => {
-    const idx = src.indexOf("if (!fulfilled)");
+    const idx = src.indexOf("if (orderUpdateError)");
     const branch = src.slice(idx, idx + 1600);
     expect(branch).toContain("releaseDedupeClaim");
+    // The fail-closed CAS-miss tail (missing / conflict / still pending) must
+    // also release, or its retry is answered "duplicate ignored" forever.
+    const missIdx = src.indexOf("Missing / conflict / still pending: fail closed");
+    expect(missIdx).toBeGreaterThan(-1);
+    expect(src.slice(missIdx, missIdx + 1600)).toContain("releaseDedupeClaim");
+  });
+
+  it("a CAS loser that arrives after fulfilment acks without rerunning side effects", () => {
+    // already_fulfilled / closed acknowledge 200 via the reconciliation path
+    // and return before the paid-order side effects (receipt / account /
+    // notify / flex / entry). The winner alone continues downstream.
+    expect(src).toContain('action: "webhook_cas_already_fulfilled"');
+    expect(src).toContain('action: "webhook_cas_paid_after_order_closed"');
+    expect(src).toContain("cas_already_fulfilled: status");
+    expect(src).toContain("cas_paid_after_order_closed: status");
+    const loserIdx = src.indexOf("Zero-row CAS miss");
+    const winnerIdx = src.indexOf("Decisive server-side money event");
+    expect(loserIdx).toBeGreaterThan(-1);
+    expect(winnerIdx).toBeGreaterThan(loserIdx);
   });
 
   it("does not stamp a sandbox payment into the money ledger as live revenue", () => {
