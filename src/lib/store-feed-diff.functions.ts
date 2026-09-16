@@ -6,6 +6,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { spacedStoreFeedAvailability } from "@/lib/store-feed-availability";
 
 async function assertAdmin(supabase: any, userId: string) {
   const { data, error } = await supabase.rpc("has_role", {
@@ -45,25 +46,26 @@ export const getFeedDiff = createServerFn({ method: "GET" })
       const google = {
         title: it.title,
         price: it.price,
-        availability: it.availability, // in_stock / out_of_stock
+        availability: it.availability,
       };
+      const spacedAvailability = spacedStoreFeedAvailability(it.availability);
       const meta = {
         title: it.title,
         price: it.price,
-        availability: it.availability === "in_stock" ? "in stock" : "out of stock",
+        availability: spacedAvailability,
       };
       const tiktok = {
         title: it.title,
         price: it.price,
-        availability: it.availability === "in_stock" ? "in stock" : "out of stock",
+        availability: spacedAvailability,
       };
       const warnings: string[] = [];
       if (storefront) {
         if (storefront.title !== it.title) warnings.push("Title differs from storefront");
         if (storefront.price !== it.price) warnings.push("Price differs from storefront");
-        const feedInStock = it.availability === "in_stock";
-        const storeInStock = (storefront.stock ?? 0) > 0;
-        if (feedInStock !== storeInStock) warnings.push("Availability differs from live stock");
+        const feedAvailable = it.availability === "preorder" || it.availability === "in_stock";
+        const storeAvailable = it.availability === "preorder" || (storefront.stock ?? 0) > 0;
+        if (feedAvailable !== storeAvailable) warnings.push("Availability differs from live stock");
         if (it.title.length > 150) warnings.push("Title > 150 chars (Google max)");
         if (!it.imageLink) warnings.push("Missing image_link");
       }

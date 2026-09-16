@@ -57,8 +57,6 @@ jobs:
             exit 1
           fi
       - name: TypeScript typecheck
-        # See clean-ts-build.yml: bare tsc exceeds Node's default ~3GB heap on
-        # this project and aborts with "Reached heap limit". 8GB exits 0.
         env:
           NODE_OPTIONS: --max-old-space-size=8192
         run: |
@@ -67,26 +65,9 @@ jobs:
             echo "::error::tsc --noEmit failed. Common causes: route Link/navigate calls missing required typed search params, stale route ids (e.g. /_tabs/profile), or a TanStack peer-version mismatch. See log above."
             exit 1
           fi
-      - name: Route typing + session-detail regression smoke tests
-        # Phase 8 (T081-T085): also run the session-detail settled-state
-        # classifier regression, the recovery-copy contract, and the
-        # deep-link / access-gate invariants here so that:
-        #   - no settled error can silently fall back to an indefinite skeleton
-        #   - no backend/transport string can reach a player
-        #   - a signed-out deep link cannot lose /sessions/$sessionId or ?invite=
-        #   - an unknown access state cannot render as "Invite required"
-        # without failing CI. Kept inside this existing focused-vitest step to
-        # avoid standing up a duplicate unit workflow (no generic vitest
-        # workflow exists in .github/workflows).
-        run: npx vitest run src/test/routes-sessions-search.test.ts src/test/session-detail-state.test.ts src/test/session-recovery-copy.test.ts src/test/session-access-gate.test.ts
+      - name: Route typing + focused regression smoke tests
+        run: npx vitest run src/test/routes-sessions-search.test.ts src/test/session-detail-state.test.ts src/test/session-recovery-copy.test.ts src/test/session-access-gate.test.ts src/test/store-feed-availability.test.ts
       - name: Session detail structural guard (T088)
-        # Guards the ROUTE INTEGRATION invariant, which a pure classifier test
-        # cannot protect: error must be consumed at the route boundary, every
-        # *Skeleton render must be reachable only from a LOADING
-        # classification, the classifier must receive the settle-deadline and
-        # connectivity inputs, and no raw backend message may reach JSX.
-        # Runs its own negative controls first, so a guard that has stopped
-        # detecting the original defect fails instead of reporting green.
         run: |
           if ! node scripts/guard-session-detail-integration.mjs; then
             echo "::error::Session detail reliability invariant regressed. A settled query failure must never render a skeleton; see the violation codes above and docs/../evidence/session-detail/ for the contract."
