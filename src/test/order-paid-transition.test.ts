@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   classifyOrderStatusForPaidTransition,
   CLOSED_ORDER_STATUSES,
@@ -71,5 +72,15 @@ describe("resolvePaidOrderCasMiss", () => {
     expect(resolvePaidOrderCasMiss(null).acknowledge).toBe(false);
     expect(resolvePaidOrderCasMiss("pending").acknowledge).toBe(false);
     expect(resolvePaidOrderCasMiss("pending").outcome).toBe("applied");
+  });
+});
+
+describe("webhook paid UPDATE contract", () => {
+  const webhook = readFileSync("src/routes/api.public.webhooks.hitpay.ts", "utf8");
+
+  it("uses the pending CAS predicate and classifies a zero-row miss", () => {
+    expect(webhook).toContain("paidTransitionStatusPredicate");
+    expect(webhook).toContain("resolvePaidOrderCasMiss");
+    expect(webhook).toContain('.eq("status", paidTransitionStatusPredicate() as "pending")');
   });
 });
