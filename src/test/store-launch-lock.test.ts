@@ -118,4 +118,28 @@ describe("ILWIR catalog visibility lock", () => {
       expect(fs.existsSync(path.join(root, `public/store/ilwir-home-kit/${name}.png`))).toBe(true);
     }
   });
+
+  it("names the real Obsidian Energy flagship in store SEO, never the archived placeholder", () => {
+    // Owner product intent 2026-09-17 SUPERSEDES the 2026-09-16 decision that
+    // promoted the House Jersey placeholder. The store tab head must name the
+    // preorder flagship across title, description, keywords, OG, Twitter and
+    // JSON-LD so crawlers and shares stay truthful after the catalog restore.
+    const storeHead = read("src/routes/_tabs.store.tsx");
+    expect(storeHead).toContain("ILWIR Obsidian Energy");
+    expect(storeHead).not.toContain("House Jersey");
+    expect(storeHead).not.toContain("house-jersey");
+    // The archived placeholder URL must 301 to the restored flagship instead
+    // of 404ing (equity consolidation; mirrors the ilwir-home-kit redirect).
+    const pdp = read("src/routes/_tabs.product.$slug.tsx");
+    expect(pdp).toContain('params.slug === "ilwir-house-jersey-obsidian"');
+    expect(pdp).toContain('params: { slug: "ilwir-obsidian-energy" }');
+    // The catalog restoration is an owner-gated visibility flip: no deletes,
+    // no order rewrites, both product rows addressed by id+slug+kind guard.
+    const restore = read("ops/owner-gated/2026-09-17-catalog-restore-obsidian-flagship.sql");
+    expect(restore).toContain("ilwir-obsidian-energy");
+    expect(restore).toContain("ilwir-house-jersey-obsidian");
+    expect(restore).toContain("status = 'archived'");
+    expect(restore).toContain("catalog_visible = true");
+    expect(restore).not.toMatch(/delete\s+from/i);
+  });
 });
