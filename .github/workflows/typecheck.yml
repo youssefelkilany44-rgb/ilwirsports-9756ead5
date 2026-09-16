@@ -66,7 +66,7 @@ jobs:
             exit 1
           fi
       - name: Route typing + focused regression smoke tests
-        run: npx vitest run src/test/routes-sessions-search.test.ts src/test/session-detail-state.test.ts src/test/session-recovery-copy.test.ts src/test/session-access-gate.test.ts src/test/store-feed-availability.test.ts src/test/store-feed-kind.test.ts src/test/store-availability.test.ts src/test/cart-stock-gate.test.ts src/test/order-paid-transition.test.ts src/test/staff-refund-state.test.ts
+        run: npx vitest run src/test/routes-sessions-search.test.ts src/test/session-detail-state.test.ts src/test/session-recovery-copy.test.ts src/test/session-access-gate.test.ts src/test/store-feed-availability.test.ts src/test/store-feed-kind.test.ts src/test/store-availability.test.ts src/test/cart-stock-gate.test.ts src/test/order-paid-transition.test.ts src/test/staff-refund-state.test.ts src/test/membership-entitlement.test.ts
       - name: Session detail structural guard (T088)
         run: |
           if ! node scripts/guard-session-detail-integration.mjs; then
