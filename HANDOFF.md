@@ -1,3 +1,32 @@
+## 2026-09-16 - shared/ published to main for all agents (+ one file deliberately held back)
+
+**Committed and pushed to `main` and `codex/commerce-kernel-convergence` at `b2501dedb`:**
+
+| Path in repo | Bytes (blob) | Verified |
+|---|---:|---|
+| `shared/ILWIR-SPORTS-release-package.zip` | 180,754 | zip integrity OK, 18 entries |
+| `shared/ILWIR-memory-notes.zip` | 371,777 | zip integrity OK, 36 entries |
+| `shared/ILWIR_MARKETING_BRAIN.md` | 400,128 | first line "# 🧠 ILWIR MARKETING BRAIN — living content engine (v3)" |
+
+Remote `main` == local == `b2501dedb29cd04138fb2a661c06da97835be4a2` (verified by `ls-remote`).
+Note: the marketing brain commits as 400,128 bytes because git normalised CRLF→LF; the
+working copy is 403,483 bytes. Content is unchanged apart from line endings.
+
+**HELD BACK — `C:\Users\joo\.claude\skills-external.zip`.** Measured: **252,099,456 bytes
+on disk, 6,649 entries, ~396,955,730 bytes uncompressed.** GitHub rejects any single file
+over 100 MB, so committing it would **fail the push for every other file in the same
+push** — i.e. it would break the very visibility this commit is for. It is also not
+Lovable-friendly. It was therefore not committed. Options, none taken without owner
+sign-off:
+1. **Git LFS** (available: git-lfs 3.7.1) — works, but consumes LFS storage/bandwidth
+   quota and leaves teammates without LFS seeing only a pointer stub, which defeats the
+   "visible to everyone" goal.
+2. **Trimmed subset** — commit only the skill folders that matter for this project.
+3. **External hosting** — keep it out of git; link it from this file.
+A filename-only scan of the archive for secret-shaped names hit only skill documentation
+(`design-tokens.md`, Cloudflare `secrets-store/*.md`) — no credentials seen — but its
+**contents were not fully scanned**, so it must not be published blindly.
+
 ## 2026-09-15 - Phase B checkpoint 8: MAIN UPDATED (fast-forward, owner-authorized)
 
 - **`main` moved `de22a85c0` → `1e3f9a6adf0da5f6748f4ad2786a2bdc197190c8`** by
