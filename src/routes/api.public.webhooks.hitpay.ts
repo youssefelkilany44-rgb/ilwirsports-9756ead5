@@ -9,6 +9,10 @@ import {
 } from "@/lib/hitpay-idempotency.server";
 import { resolveHitpayMode, resolveWebhookSalts, webhookDeliveryMode } from "@/lib/hitpay-mode";
 import { orderPaymentMode } from "@/lib/payment-mode";
+import {
+  paidTransitionStatusPredicate,
+  resolvePaidOrderCasMiss,
+} from "@/lib/order-paid-transition";
 import { parseEntryTag, ENTRY_TAG_LEAGUE } from "@/lib/entry-checkout.server";
 
 // HitPay HMAC: SHA256 over key=value sorted alphabetically (excluding hmac field), key = salt
@@ -1007,22 +1011,19 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             .from("orders")
             .update({ status: "paid" })
             .eq("id", orderId)
+            // Paid compare-and-set: only pending may become paid, so a
+            // concurrent success topic cannot overwrite paid/packed/shipped.
+            // Cast keeps the generated row-type union happy; the runtime value
+            // still comes from the single helper source of truth.
+            .eq("status", paidTransitionStatusPredicate() as "pending")
             .select(
               "id, user_id, notes, total_cents, currency, guest_email, guest_token, shipping_name, status",
             )
             .maybeSingle();
 
-          // Three ways to fail, all previously silent: the write errored, it
-          // matched no row, or a trigger left the status somewhere other than
-          // `paid`. Any of them means the customer paid and the order did not
-          // move, so answer non-2xx and let HitPay redeliver.
-          const fulfilled = !orderUpdateError && !!order && (order as any).status === "paid";
-          if (!fulfilled) {
-            const reason = orderUpdateError
-              ? `${orderUpdateError.code ?? "error"}: ${orderUpdateError.message}`
-              : !order
-                ? "update matched no order row"
-                : `status stayed '${(order as any).status}' after update`;
+          // Write error: preserve fulfilment_failed / 500 / dedupe-release.
+          if (orderUpdateError) {
+            const reason = `${orderUpdateError.code ?? "error"}: ${orderUpdateError.message}`;
             await logAudit({
               payment_id: providerRef,
               action: "webhook_fulfilment_failed",
@@ -1041,6 +1042,106 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             });
             // Release the dedupe claim, or the retry we just asked for would be
             // answered "duplicate ignored" and the order could never recover.
+            if (dedupeKey && eventType) {
+              await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
+            }
+            return new Response("Order not fulfilled", { status: 500 });
+          }
+
+          // Zero-row CAS miss: another delivery won the pending->paid race, or
+          // the order moved elsewhere. Re-read and classify; only the CAS
+          // winner continues to the paid-order side effects below.
+          if (!order || (order as any).status !== "paid") {
+            // Row returned but a trigger left the status outside paid: fail
+            // closed like any other fulfilment failure.
+            if (order) {
+              const reason = `status stayed '${(order as any).status}' after update`;
+              await logAudit({
+                payment_id: providerRef,
+                action: "webhook_fulfilment_failed",
+                previous_status: "pending",
+                new_status: "paid",
+                reason: `order ${orderId}: ${reason}`,
+              });
+              await logEvent({
+                event_type: eventType,
+                order_id: orderId,
+                payment_id: providerRef,
+                signature_valid: true,
+                http_status: 500,
+                payload,
+                error: `fulfilment_failed: ${reason}`,
+              });
+              if (dedupeKey && eventType) {
+                await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
+              }
+              return new Response("Order not fulfilled", { status: 500 });
+            }
+            const { data: casRow } = await supabaseAdmin
+              .from("orders")
+              .select("status")
+              .eq("id", orderId)
+              .maybeSingle();
+            const currentStatus = (casRow as any)?.status ?? null;
+            const resolution = resolvePaidOrderCasMiss(currentStatus);
+            // CAS loser that arrived after fulfilment: ack 200, never rerun
+            // receipt / account / notify / flex / entry / XP side effects.
+            if (resolution.outcome === "already_fulfilled") {
+              await logAudit({
+                payment_id: providerRef,
+                action: "webhook_cas_already_fulfilled",
+                previous_status: String(currentStatus ?? ""),
+                new_status: String(currentStatus ?? ""),
+                reason: `order ${orderId}: '${eventType}' lost the paid CAS; order already '${currentStatus}'. Side effects skipped.`,
+              });
+              return acknowledgeReconciliation({
+                event_type: eventType,
+                order_id: orderId,
+                payment_id: providerRef,
+                signature_valid: true,
+                http_status: 200,
+                payload,
+                error: `cas_already_fulfilled: status '${currentStatus}'`,
+              }, "Order already fulfilled — delivery ignored", dedupeKey, eventType);
+            }
+            // Valid payment against a closed order: park for a human, no fulfil.
+            if (resolution.outcome === "closed") {
+              await logAudit({
+                payment_id: providerRef,
+                action: "webhook_cas_paid_after_order_closed",
+                previous_status: String(currentStatus ?? ""),
+                new_status: String(currentStatus ?? ""),
+                reason: `order ${orderId}: payment succeeded but the order is '${currentStatus}'. Money was taken; reinstate or refund.`,
+              });
+              return acknowledgeReconciliation({
+                event_type: eventType,
+                order_id: orderId,
+                payment_id: providerRef,
+                signature_valid: true,
+                http_status: 200,
+                payload,
+                error: `cas_paid_after_order_closed: status '${currentStatus}'`,
+              }, "Order already closed — payment recorded for reconciliation", dedupeKey, eventType);
+            }
+            // Missing / conflict / still pending: fail closed so retry or
+            // reconciliation remains possible.
+            const reason = `cas_miss: update matched no row (status '${currentStatus ?? "missing"}', outcome '${resolution.outcome}')`;
+            await logAudit({
+              payment_id: providerRef,
+              action: "webhook_fulfilment_failed",
+              previous_status: "pending",
+              new_status: "paid",
+              reason: `order ${orderId}: ${reason}`,
+            });
+            await logEvent({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 500,
+              payload,
+              error: `fulfilment_failed: ${reason}`,
+            });
             if (dedupeKey && eventType) {
               await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
             }
