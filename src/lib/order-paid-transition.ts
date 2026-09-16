@@ -35,6 +35,14 @@ export type PaidTransitionOutcome =
   | "missing"
   | "conflict";
 
+export type PaidCasMissResolution = {
+  outcome: PaidTransitionOutcome;
+  /** CAS miss never owns fulfilment. Winner is the UPDATE that returned the row. */
+  rerunSideEffects: false;
+  /** already_fulfilled / closed acknowledge 200. missing / conflict / still-pending fail closed. */
+  acknowledge: boolean;
+};
+
 export function classifyOrderStatusForPaidTransition(
   status: string | null | undefined,
 ): PaidTransitionOutcome {
@@ -52,9 +60,23 @@ export function classifyOrderStatusForPaidTransition(
 
 /**
  * Filter values for the paid UPDATE. Callers MUST include
- * `.eq("status", PAID_ELIGIBLE_ORDER_STATUS)` (or equivalent) so a concurrent
+ * `.eq("status", paidTransitionStatusPredicate())` so a concurrent
  * success topic cannot overwrite packed/shipped/paid.
  */
 export function paidTransitionStatusPredicate(): string {
   return PAID_ELIGIBLE_ORDER_STATUS;
+}
+
+/**
+ * After a paid UPDATE matches zero rows, re-read status and decide.
+ * Never rerun receipt / account / notify / flex / entry / XP.
+ */
+export function resolvePaidOrderCasMiss(
+  status: string | null | undefined,
+): PaidCasMissResolution {
+  const outcome = classifyOrderStatusForPaidTransition(status);
+  if (outcome === "already_fulfilled" || outcome === "closed") {
+    return { outcome, rerunSideEffects: false, acknowledge: true };
+  }
+  return { outcome, rerunSideEffects: false, acknowledge: false };
 }
