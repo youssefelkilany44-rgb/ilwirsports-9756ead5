@@ -35,7 +35,7 @@ Adding a second column for any of these is a defect.
 
 | ID | Question | Why it blocks | Task |
 |---|---|---|---|
-| Q1 | Is `product_kind` a PG enum, plain text, or text + CHECK? | Decides whether new kinds need ALTER TYPE ADD VALUE (irreversible, not fully transactional) or a constraint change | T101 |
+| Q1 | Is `product_kind` a PG enum, plain text, or text + CHECK? | Decides whether new kinds need ALTER TYPE ADD VALUE (irreversible, not fully transactional) or a constraint change | T101 — **ANSWERED 2026-09-17: text + `CHECK (product_kind IN ('physical', 'power_up'))`, PROVEN_LIVE** (owner schema proof; see `decisions/release-scope-reduction-2026-09-16.md` §2). No kind-domain migration for launch; none may be authored to add kinds this release. |
 | Q2 | Does an ordered product media table already exist? | Duplicating it is a defect; `search_code` returned incomplete_results so absence is unproven | T100 |
 | Q3 | Do variants exist as rows, and do they carry media? | 33 feed items for 12 products implies a variant table exists | T100 |
 | Q4 | Is there an existing entitlement/boost-grant table? | 1 active boost exists live, so power_up grants already have a mechanism to extend rather than duplicate | T100 |

@@ -33,7 +33,9 @@ evidence-backed change; never invent a duplicate system.
   `ProductSpinViewer.tsx` 3687, `QuickAddSheet.tsx`, `CommerceQuoteSummary.tsx`,
   `useStorefrontData.ts`, `useAddToCartFlow.ts`, `types.ts`.
 - **Payment endpoint:** `src/routes/api.public.webhooks.hitpay.ts` — the durable payment
-  truth boundary. **Do not touch it.**
+  truth boundary. **Do not touch it without an explicit owner mandate plus named proof**
+  (converge 2026-09-17: the pending-only paid CAS wiring `639feb1e` is the single
+  recorded exception; verification logic itself is unmodified).
 - **Feed endpoints:** `api.public.store-feed.google[.]xml.ts`,
   `.meta[.]csv.ts`, `.tiktok[.]csv.ts` — 33 variants currently included, 0 skipped.
 - **Sitemap:** `sitemap-products[.]xml.ts` — must stay consistent with new visibility.
@@ -43,10 +45,12 @@ evidence-backed change; never invent a duplicate system.
 - **Package-manager hazard:** `bun.lock`, `package-lock.json` and a `pnpm.overrides`
   block all coexist. Pick the manager the repo scripts already assume and do not
   regenerate a second lockfile in a planning or implementation commit.
-- **Known environment hazard:** the repo's own release evidence records that **Playwright
-  cannot launch** on the owner's machine and measurements were taken by driving system
-  Chrome over CDP. Browser tasks must accept CDP-labelled evidence and must not report
-  CDP output as a Playwright pass.
+- **Known environment hazard (amended 2026-09-17):** release evidence once recorded that
+  **Playwright cannot launch** on the owner's machine and measurements were taken by
+  driving system Chrome over CDP. In the implementation worktree Playwright launches and
+  runs real passes (chromium-1243, e.g. the 35-cell store overflow/a11y sweep of
+  2026-09-17). The owner-machine caveat stands historically: browser tasks must accept
+  CDP-labelled evidence and must not report CDP output as a Playwright pass.
 
 ## 2. Constitution check
 

@@ -9,6 +9,14 @@
 - Do NOT modify: `calculateCommerceQuote()`, `src/routes/api.public.webhooks.hitpay.ts`,
   the order state machine, `restock_order_items` or its privileges, existing RLS policies,
   the 9 paid orders, or anything under Specs 001-012.
+  - **Converge amendment 2026-09-17:** two narrow, reviewed exceptions landed on the
+    release branch AFTER this rule was written, both under explicit owner mandate with
+    named proof — (a) pending-only paid compare-and-set wiring in the HitPay webhook
+    (`639feb1e`, ORDER_PAID_TEST 9/9 + typecheck + build + WEBHOOK_COMPLETE yes), and
+    (b) physical-only scope for `restock_order_items` (`8108679c5`, 10/10 checks on an
+    isolated postgres running the real migration SQL; latch, grants, preorder-skip and
+    no-trigger preserved). The rule stands for everything else; any further touch of
+    these two boundaries needs the same mandate-plus-proof, evidenced by `git diff`.
 - Do NOT create a second store admin area. There are 20+ `admin.store.*` routes already.
 - Do NOT regenerate lockfiles (`bun.lock` + `package-lock.json` + `pnpm.overrides` coexist).
 - Playwright may fail to launch on the owner machine. CDP evidence is acceptable but must
@@ -50,6 +58,11 @@ explicit no-rollback note if PG makes rollback impossible.
 **Acceptance:** T103 may not start until this is recorded.
 **Owner gate:** OG-107 if live schema access is unavailable from the implementer's shell.
 **Proof:** query text + output.
+**Converge status 2026-09-17: PROVEN_LIVE, CLOSED.** Owner-supplied live schema proof
+(recorded in `decisions/release-scope-reduction-2026-09-16.md` §2): `product_kind` is
+`text` with `CHECK (product_kind IN ('physical', 'power_up'))`. No enum risk; no
+capability migration is required to support the closed 2-kind launch, and none may be
+authored to add kinds for this release.
 
 ## T102 [P0] Inventory the existing store admin capability, route by route
 
@@ -71,6 +84,10 @@ builds the MISSING set.
 
 ## T103 [P0] Author the owner migration package for kinds + capability overrides
 
+**Converge status 2026-09-17: POST_LAUNCH (deferred, not pending).** Per
+`decisions/release-scope-reduction-2026-09-16.md` §3: the launch kinds are closed to
+`physical` + `power_up` by a live CHECK constraint, so no kind-domain migration is
+required for this release. Revive only for post-launch expansion.
 **Depends on:** T101, T100.
 **Objective:** one reviewable, ordered, postchecked SQL package the owner can apply.
 **Contents:** step order; each step's SQL; each step's postcheck reading the live object;
@@ -103,6 +120,10 @@ form honours it.
 
 ## T105 [P1] Storage bucket audit for media and digital assets
 
+**Converge status 2026-09-17: POST_LAUNCH (deferred, not pending).** Per
+`decisions/release-scope-reduction-2026-09-16.md` §3: only digital-download fulfilment
+needs the private bucket, and that fulfilment type is deferred. Remains OWNER_GATED
+if/when revived.
 **Objective:** digital fulfilment must not depend on a public bucket (FR-130).
 **Known live fact:** at least one product video is served from a PUBLIC path
 (`store-assets/products-video/...`) and another from `ilwirsports.app` directly. Public

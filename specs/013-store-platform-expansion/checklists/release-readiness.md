@@ -104,7 +104,7 @@ explicitly gated. A gated row is never reported as PASS.
 | H5 | No column grant widened on products/orders/order items | `audit:rls-mapping` | T113 |
 | H6 | Download audit readable by admin only | negative test | T142 |
 | H7 | `restock_order_items` still service-role only | privilege probe | T113 |
-| H8 | HitPay webhook route unmodified | `git diff` | all |
+| H8 | HitPay webhook route has no unreviewed modification (`git diff` per change; the two mandated exceptions — paid CAS `639feb1e`, restock physical scope `8108679c5` — are recorded in tasks.md) | `git diff` | all |
 
 ## I. Experience
 

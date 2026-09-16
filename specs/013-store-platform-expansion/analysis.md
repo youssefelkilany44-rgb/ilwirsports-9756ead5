@@ -69,9 +69,9 @@ US5 -> Phase 4 | US6 -> Phase 3. **All 6 mapped.**
 | Subject | Owner | 013's relationship |
 |---|---|---|
 | Quote authority / pricing | 006 | consumes only; T134 forbids a second price path |
-| Checkout + HitPay + webhook truth | 006, 011, 012 | consumes only; webhook route listed untouchable |
+| Checkout + HitPay + webhook truth | 006, 011, 012 | consumes only; webhook route listed untouchable (but see converge §9 B-1: two mandated, proof-bearing exceptions landed on the release branch) |
 | Order state machine | 006 | hooks the committed paid transition; does not alter states |
-| Refund / restock RPC | 012 (T015/T016) | untouched; T113 re-asserts the privilege negative |
+| Refund / restock RPC | 012 (T015/T016) | untouched except converge §9 B-3 (physical-only restock scope, latch + grants preserved); T113 re-asserts the privilege negative |
 | Store journey screen-to-screen | 012 FR-001 | 013 adds surfaces; 012 keeps release verification |
 | Membership tiers and perks | 012 FR-004 | 013 sets member-pricing POLICY only |
 | Session defects | 012 (incl. addendum Phase 8) | not touched by 013 |
@@ -153,3 +153,43 @@ changed, and then re-checked.
 | No 012 completed task is reset by 013 | PASS |
 
 **Cross-feature boundary: CLEAN.**
+
+## 9. Converge pass 2026-09-17 (release branch `implement/spec-kit-phase-b-2026-09-16`)
+
+Analyze-only sweep for current inconsistencies between these artifacts and the tree.
+Repairs applied at the owning artifacts (tasks.md global rule + T101/T103/T105, §4
+above, plan §1, checklist H8, data-model Q1). No Spec 014 created. No
+post-launch digital-download work expanded: launch kinds stay `physical` + `power_up`.
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| B-1 | **Major** | tasks.md global rule + checklist H8 + plan §1 ("webhook route untouchable / unmodified", "restock RPC untouched") contradict landed release work: paid CAS wiring (`639feb1e`) and restock physical scope (`8108679c5`). | **Repaired** at the owning artifacts: rule now records the two mandated exceptions with proof; any further touch needs the same mandate-plus-proof. |
+| B-2 | Info | Spec §1.3 / analysis A-6 state `ProductDetail.tsx` is 110293 bytes. | **Checked, still exact** (110293 bytes on disk). No drift; T121 bound unchanged. |
+| B-3 | **Major** | Analysis §4 "Refund / restock RPC untouched" stale after the physical-scope fix. | **Repaired** in §4 above. |
+| B-4 | **Major** | Analysis §4 "webhook route untouchable" stale after the CAS wiring. | **Repaired** in §4 above. |
+| B-5 | **Major** | tasks.md T101 still reads blocked/pending and T103/T105 read active, while the scope-reduction decision records T101 PROVEN_LIVE and reclassifies T103/T105 POST_LAUNCH. | **Repaired** in tasks.md (T101 CLOSED, T103/T105 POST_LAUNCH). Data-model Q1 annotated ANSWERED. |
+| B-6 | Info | T160 reuses `npm run e2e:store-personas` with env `./.qa/store-personas.env`; the spec and provision script exist but `.qa/` does not. | **Noted, not repaired:** the env file is run-time tester input, not a doc defect. T160 stays gated until the file exists. |
+| B-7 | Info | Guessed power-up PDP slugs (`/product/ascend` etc.) 404 in the browser sweep. | **Not a defect:** live catalog slugs are `momentum-2x-xp-24h`, `ascend-2x-xp-7-days`, `relentless-3x-xp-30-days` (public view read). Real power-up PDP renders honestly; full purchase path is env-blocked (see B-8). |
+| B-8 | Info | PDP / guest-checkout quote / payment handoff cannot be exercised in this worktree: `SUPABASE_SERVICE_ROLE_KEY` unset locally and no HitPay sandbox credentials exist here. | **Recorded as BLOCKED (external).** Store grid, cart empty, orders, guest empty state verified: 35/35 overflow/a11y cells clean, zero non-abort network failures. Owner actions: supply `SUPABASE_SERVICE_ROLE_KEY` to the local env; supply `HITPAY_MODE`, `HITPAY_SANDBOX_API_KEY`, `HITPAY_SANDBOX_SALT`. |
+| B-9 | Info | tasks.md summary P0 count vs per-task labels (A-5 pattern) after T103/T105 reclassification. | **No repair needed:** per-task labels remain authoritative and now carry their own status lines. |
+
+### Release work completed on this branch and reflected above (not new tasks)
+
+- Staff order refund status wired to the `refund_requests` ledger (`9d0503c53`;
+  `src/lib/refund-state-machine.ts`, `staff-surfaces.functions.ts`, `StaffOrderChip.tsx`;
+  11/11 `staff-refund-state` tests). Only ledger `refunded` confirms.
+- Membership webhook topic mapping pinned (`8a2243b9c`): success -> active,
+  failed/past_due -> past_due, cancelled -> cancelled, pending -> no RPC.
+- Store head/SEO realigned to the launch catalog (`13c03b04a`; served title verified
+  "The House Store | ILWIR SPORTS").
+- Restock physical-scope migration authored (`8108679c5`,
+  `supabase/migrations/20260916120000_restock_order_items_physical_scope.sql`) with
+  10/10 isolated-DB proof; **application remains OWNER_GATED (OG-101 class)**.
+- Reserve race proven on isolated postgres running the real migration SQL: stock=1,
+  two concurrent buyers -> exactly one `INSUFFICIENT_STOCK`, invariants hold.
+
+### NOT DONE (mandatory)
+
+- No production SQL applied by any agent (catalog correction + restock scope await owner).
+- No live-money, publish, or cutover actions taken.
+- Spec 014 not created. Digital-download expansion not started.

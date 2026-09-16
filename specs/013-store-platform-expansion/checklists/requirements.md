@@ -46,7 +46,7 @@ Run before implementation. Every row must be PASS or carry a named gate.
 | S4 | Entitlement creation gated on durable payment truth only | PASS - FR-131, T141 |
 | S5 | Free claim forbidden from touching HitPay | PASS - FR-150, T150 |
 | S6 | No fabricated local order for external CTA | PASS - FR-144, T145 |
-| S7 | HitPay webhook route listed as untouchable | PASS - plan section 4 |
+| S7 | HitPay webhook route touchable only under explicit mandate plus named proof (two recorded exceptions: paid CAS `639feb1e`, restock physical scope `8108679c5`) | PASS - plan section 1, tasks.md global rule, analysis §9 |
 | S8 | Live real-money remains forbidden | PASS - OG-106 |
 | S9 | Backward compatibility is a gate, not a wish | PASS - SC-108, T112 |
 
@@ -54,7 +54,7 @@ Run before implementation. Every row must be PASS or carry a named gate.
 
 | # | Open question | Owning task |
 |---|---|---|
-| A1 | `product_kind` storage shape (enum vs text+CHECK) | T101 |
+| A1 | `product_kind` storage shape (enum vs text+CHECK) — **CLOSED 2026-09-17: text + CHECK, PROVEN_LIVE** (see T101) | T101 |
 | A2 | Does an ordered media table already exist | T100 |
 | A3 | Do variants exist as rows and carry media | T100 |
 | A4 | Existing entitlement/boost-grant table | T100 |
