@@ -13,6 +13,7 @@ import {
   PUBLIC_PRODUCT_COLUMNS,
   PUBLIC_PRODUCTS_VIEW,
 } from "@/lib/store-public-catalogue.server";
+import { isMerchantFeedEligibleKind } from "@/lib/store-feed-kind";
 
 export type FeedItem = {
   id: string;
@@ -118,6 +119,18 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
       });
       continue;
     }
+    // Merchant shopping feeds (Google/Meta/TikTok) list shippable physical goods
+    // only. `power_up` products are account-bound digital XP boosts and must
+    // never be exported as physical catalog items.
+    if (!isMerchantFeedEligibleKind(p.product_kind)) {
+      skipped.push({
+        id: p.id,
+        slug: p.slug ?? null,
+        title: p.title ?? null,
+        reason: `non-shippable product_kind (${p.product_kind ?? "unknown"}) excluded from merchant feed`,
+      });
+      continue;
+    }
     const catalog = jsonRecord(p.metadata);
     let preorderAvailabilityDate: string | undefined = undefined;
     if (p.preorder === true) {
@@ -128,7 +141,7 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
           : null;
       // "Ships within 14 days of order": when no explicit availability_date is set,
       // derive a rolling date from the default lead time so the preorder still
-      // exports to Google/Meta/TikTok. Recomputed every generation → never stale.
+      // exports to Google/Meta/TikTok. Recomputed every generation \u2192 never stale.
       const PREORDER_DEFAULT_LEAD_DAYS = 14;
       preorderAvailabilityDate =
         validDate ??
@@ -196,7 +209,7 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
         items.push({
           id: `${p.id}:${v.id}`,
           itemGroupId: v.product_packages?.code ? `${p.id}:${v.product_packages.code}` : p.id,
-          title: [p.title, v.product_packages?.title, v.size, v.color].filter(Boolean).join(" · "),
+          title: [p.title, v.product_packages?.title, v.size, v.color].filter(Boolean).join(" \u00b7 "),
           description,
           link,
           imageLink: primaryImage,
@@ -238,7 +251,7 @@ export async function loadFeedItems(): Promise<LoadFeedResult> {
 
 function csvCell(v: string | undefined | null): string {
   const s = v == null ? "" : String(v);
-  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  if (/[\",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
 
@@ -431,7 +444,7 @@ export const FEED_CACHE_HEADERS = {
   "Cache-Control": "public, max-age=3600, s-maxage=3600",
 };
 
-/** Fast, dependency-free hash — enough to key ETag on catalog content. */
+/** Fast, dependency-free hash \u2014 enough to key ETag on catalog content. */
 function fnv1a(s: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
