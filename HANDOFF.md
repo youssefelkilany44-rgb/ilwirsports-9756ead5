@@ -1,3 +1,14 @@
+## 2026-09-17 - Phase-B release merged to main (owner-authorized)
+
+`main` = `5e7f850ef` (merge of `implement/spec-kit-phase-b-2026-09-16` @ `95f4d24ac`
+into `de7b2ab8`, --no-ff, no force-push). Gates on merged tree: diff-check clean,
+`tsc` clean, full unit 7183 passed / 0 failed, build green, store 35-cell
+overflow/a11y sweep clean. Contains Lovable audit work + Phase-B (HitPay paid CAS,
+refund ledger wiring, physical-only restock RPC migration owner-applied separately,
+membership mapping pins, store head/SEO, Spec-013 converge). HitPay stays sandbox.
+Production SQL applied by owner beforehand; nothing applied by agents. Lovable publish
+still required to sync deployed site to this SHA. PR #2 auto-closes on this push.
+
 ## 2026-09-16 - shared/ published to main for all agents (+ one file deliberately held back)
 
 **Committed and pushed to `main` and `codex/commerce-kernel-convergence` at `b2501dedb`:**
