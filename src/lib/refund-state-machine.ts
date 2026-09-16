@@ -9,7 +9,10 @@
  * - retryable: transient gateway error; may retry
  * - provider_unavailable: automated worker not present in environment; requires manual/retryable action
  *
- * Strict invariant: a local status flip (e.g. pending_refund) MUST NOT be presented as confirmed.
+ * Strict invariant: a local status flip (pending_refund, refund_requested, or
+ * even `refunded`) MUST NOT be presented as confirmed. Confirmation requires
+ * provider_refund_status of confirmed/settled. A local `refunded` row with no
+ * provider evidence is UNVERIFIED (S-R12) and stays unconfirmed.
  */
 
 export type RefundLifecycleState =
@@ -31,9 +34,12 @@ export function getRefundLifecycleState(order: {
   status: string;
   provider_refund_status?: string | null;
 }): RefundLifecycleResult {
-  const providerStatus = order.provider_refund_status?.toLowerCase();
+  const providerStatus = order.provider_refund_status?.toLowerCase() || null;
+  const localStatus = order.status?.toLowerCase() ?? "";
 
-  if (providerStatus === "confirmed" || providerStatus === "settled" || order.status === "refunded") {
+  // Provider evidence is the only confirmation authority. Local `refunded`
+  // used to short-circuit this and present a local flip as settled.
+  if (providerStatus === "confirmed" || providerStatus === "settled") {
     return {
       state: "confirmed",
       isConfirmed: true,
@@ -78,13 +84,20 @@ export function getRefundLifecycleState(order: {
     };
   }
 
-  // Local pending_refund with no provider execution yet
-  if (order.status === "pending_refund" || order.status === "refund_requested") {
+  // Local refunded / pending without provider execution is not confirmation.
+  if (
+    localStatus === "pending_refund" ||
+    localStatus === "refund_requested" ||
+    localStatus === "refunded"
+  ) {
     return {
       state: "requested",
       isConfirmed: false,
       canRetry: true,
-      message: "Refund requested locally; awaiting provider dispatch.",
+      message:
+        localStatus === "refunded"
+          ? "Order marked refunded locally; provider settlement is not confirmed."
+          : "Refund requested locally; awaiting provider dispatch.",
     };
   }
 
