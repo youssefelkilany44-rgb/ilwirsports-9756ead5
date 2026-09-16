@@ -128,6 +128,11 @@ describe("ILWIR catalog visibility lock", () => {
     expect(storeHead).toContain("ILWIR Obsidian Energy");
     expect(storeHead).not.toContain("House Jersey");
     expect(storeHead).not.toContain("house-jersey");
+    // The visible store heading is i18n-driven and must not carry the retired
+    // placeholder branding ("The House Store" belonged to the 2026-09-16 line).
+    const i18n = read("src/lib/i18n-domain-resources.ts");
+    expect(i18n).toContain('"store.title": "Official Store"');
+    expect(i18n).not.toContain("The House Store");
     // The archived placeholder URL must 301 to the restored flagship instead
     // of 404ing (equity consolidation; mirrors the ilwir-home-kit redirect).
     const pdp = read("src/routes/_tabs.product.$slug.tsx");

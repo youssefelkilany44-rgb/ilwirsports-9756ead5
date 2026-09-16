@@ -34,7 +34,7 @@ const en = {
   "store.releaseToRefresh": "Release to refresh",
   "store.pullToRefresh": "Pull to refresh",
   "store.eyebrow": "ILWIR · Atelier",
-  "store.title": "The House Store",
+  "store.title": "Official Store",
   "store.tagline": "Wear the code. Carry the crest.",
   "store.openWishlist": "Open wishlist",
   "store.wishlist": "Wishlist",
