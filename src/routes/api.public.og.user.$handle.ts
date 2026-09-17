@@ -35,10 +35,13 @@ export const Route = createFileRoute("/api/public/og/user/$handle")({
             let displayName = handle;
             const { data: p } = await supabaseAdmin
               .from("profiles")
-              .select("display_name, username")
+              .select("display_name, username, is_public")
               .eq("username", handle)
               .maybeSingle();
-            if (p) displayName = clip(p.display_name ?? p.username ?? handle, 40);
+            // Private profiles render the handle only — never a name the
+            // owner did not consent to showing on a public share card.
+            if (p && p.is_public !== false)
+              displayName = clip(p.display_name ?? p.username ?? handle, 40);
 
             return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">

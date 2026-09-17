@@ -274,7 +274,23 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  head: ({ matches }) => {
+    // Locale pairing for every route the app renders. Without hreflang,
+    // Google saw the ~27 /en-my and /ms-my variants as duplicate content
+    // (~1.5k "Duplicate" Search Console exclusions). Normalize the path by
+    // stripping any existing locale prefix so alternates never stack
+    // (/en-my/en-my/...). x-default points at the un-prefixed URL.
+    const APP_ORIGIN = "https://ilwirsports.app";
+    const last = matches[matches.length - 1];
+    const raw = (last?.pathname ?? "/").replace(/\/+$/, "") || "/";
+    const stripped = raw.replace(/^\/(en|ms)-my(?=\/|$)/, "");
+    const canonPath = stripped === "" ? "/" : stripped;
+    const alternateLinks = [
+      { rel: "alternate" as const, hreflang: "en-MY", href: `${APP_ORIGIN}/en-my${canonPath === "/" ? "" : canonPath}` },
+      { rel: "alternate" as const, hreflang: "ms-MY", href: `${APP_ORIGIN}/ms-my${canonPath === "/" ? "" : canonPath}` },
+      { rel: "alternate" as const, hreflang: "x-default", href: `${APP_ORIGIN}${canonPath}` },
+    ];
+    return {
     meta: [
       { charSet: "utf-8" },
       {
@@ -346,6 +362,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         sizes: "512x512",
         href: "/android-chrome-512x512.png?v=1780500000",
       },
+      ...alternateLinks,
     ],
     scripts: [
       // NOTE: gtag.js and adsbygoogle.js are deliberately NOT declared here.
@@ -400,7 +417,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         }),
       },
     ],
-  }),
+  };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
