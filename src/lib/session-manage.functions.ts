@@ -649,6 +649,51 @@ export const cancelSessionWithBroadcast = createServerFn({ method: "POST" })
       .eq("id", data.session_id);
     if (error) throw new Error(error.message);
 
+    // Paid-session refund ledger — mirrors cancel_session_with_audit
+    // (migration 20260823190000). Without this, cancelling a paid session
+    // through the host console recorded zero refund obligation and paid
+    // players silently lost their fee. Ledger-only: the admin refund funnel
+    // stays the settlement authority. The NOT EXISTS guard keeps retries
+    // and double-cancels idempotent.
+    if ((current.fee_cents ?? 0) > 0) {
+      try {
+        const { data: paid } = await supabaseAdmin
+          .from("participant_payments")
+          .select("id, amount_cents")
+          .eq("session_id", data.session_id)
+          .eq("status", "approved");
+        const paidRows = (paid ?? []) as { id: string; amount_cents: number }[];
+        if (paidRows.length) {
+          const { data: existing } = await supabaseAdmin
+            .from("payment_refund_events")
+            .select("payment_id")
+            .in(
+              "payment_id",
+              paidRows.map((p) => p.id),
+            )
+            .eq("action", "session_cancelled_refund");
+          const done = new Set((existing ?? []).map((r: any) => r.payment_id));
+          const fresh = paidRows.filter((p) => !done.has(p.id));
+          if (fresh.length) {
+            await supabaseAdmin.from("payment_refund_events").insert(
+              fresh.map((p) => ({
+                payment_id: p.id,
+                action: "session_cancelled_refund",
+                actor_id: userId,
+                note: "Session cancelled by host; refund owed to participant.",
+                amount_cents: p.amount_cents,
+              })),
+            );
+          }
+        }
+      } catch (e: any) {
+        // The cancel itself must not fail because the ledger write hiccuped —
+        // but unlike email, money must never be silent. The admin refund
+        // funnel reconciles from participant_payments, so log loudly.
+        console.error("[cancelSessionWithBroadcast] refund ledger write failed", e?.message ?? e);
+      }
+    }
+
     const reasonCopy =
       data.reason === "weather"
         ? "Weather conditions may affect safety tonight."

@@ -166,21 +166,38 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       "";
     if (!email) throw new Error("Email required to start subscription");
 
-    // Create intent
-    const { data: intent, error: iErr } = await supabaseAdmin
+    // Idempotency: a double-click, slow HitPay, or network retry must not
+    // mint a second recurring subscription (real monthly money). Reuse a
+    // recent pending intent for the same (user, tier, cycle) instead of
+    // inserting a fresh row per click.
+    const { data: recentPending } = await supabaseAdmin
       .from("membership_billing_intents")
-      .insert({
-        user_id: userId,
-        tier: data.tier,
-        cycle: data.cycle,
-        provider: "hitpay",
-        amount_cents: amountCents,
-        currency: tierRow.currency ?? "MYR",
-        status: "pending",
-      })
       .select("id")
-      .single();
-    if (iErr) throw new Error(iErr.message);
+      .eq("user_id", userId)
+      .eq("tier", data.tier)
+      .eq("cycle", data.cycle)
+      .eq("provider", "hitpay")
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    // Create intent (or reuse)
+    const { data: intent, error: iErr } = recentPending?.id
+      ? { data: { id: recentPending.id }, error: null }
+      : await supabaseAdmin
+          .from("membership_billing_intents")
+          .insert({
+            user_id: userId,
+            tier: data.tier,
+            cycle: data.cycle,
+            provider: "hitpay",
+            amount_cents: amountCents,
+            currency: tierRow.currency ?? "MYR",
+            status: "pending",
+          })
+          .select("id")
+          .single();
+    if (iErr) throw new Error((iErr as any).message ?? String(iErr));
 
     const { apiKey } = assertHitpayReady();
 

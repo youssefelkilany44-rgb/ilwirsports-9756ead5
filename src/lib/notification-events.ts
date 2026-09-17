@@ -615,6 +615,30 @@ export const NOTIFICATION_EVENTS: NotificationEvent[] = [
     urlPattern: "/admin/orders/:orderId",
     status: "wired",
   },
+  {
+    event: "membership_active",
+    label: "Membership activated",
+    category: "general",
+    source: "src/routes/api.public.webhooks.hitpay.ts",
+    recipient: "Member",
+    push: true,
+    emailTemplate: FALLBACK,
+    dedupePrefix: "membership_active",
+    urlPattern: "/membership",
+    status: "wired",
+  },
+  {
+    event: "membership_renewed",
+    label: "Membership renewed",
+    category: "general",
+    source: "src/routes/api.public.webhooks.hitpay.ts",
+    recipient: "Member",
+    push: true,
+    emailTemplate: FALLBACK,
+    dedupePrefix: "membership_renewed",
+    urlPattern: "/membership",
+    status: "wired",
+  },
 ];
 
 export function getEventByName(name: string): NotificationEvent | undefined {

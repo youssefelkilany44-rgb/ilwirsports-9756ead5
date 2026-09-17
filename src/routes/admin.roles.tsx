@@ -144,7 +144,19 @@ function AdminRolesPage() {
           </select>
           <Button
             disabled={!email || createMut.isPending || grantMut.isPending}
-            onClick={() => grantMut.mutate({ email: email.trim().toLowerCase(), role })}
+            onClick={() => {
+              // Privilege grants are irreversible by UI and previously left
+              // no audit trail — require an explicit confirm naming the
+              // target and role.
+              if (
+                !window.confirm(
+                  `Grant "${role}" to ${email.trim().toLowerCase()}? This elevates their privileges immediately.`,
+                )
+              ) {
+                return;
+              }
+              grantMut.mutate({ email: email.trim().toLowerCase(), role });
+            }}
             className="bg-emerald-500 text-black hover:bg-emerald-400 font-semibold"
           >
             <Mail className="h-4 w-4" />
@@ -263,7 +275,18 @@ function AdminRolesPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => revokeMut.mutate({ user_id: a.user_id, role: a.role })}
+                      onClick={() => {
+                        // De-escalation without a confirm is a slip away from
+                        // locking an admin out mid-shift.
+                        if (
+                          !window.confirm(
+                            `Revoke "${a.role}" from ${a.email ?? a.profile?.display_name ?? a.user_id.slice(0, 8)}? They lose those privileges immediately.`,
+                          )
+                        ) {
+                          return;
+                        }
+                        revokeMut.mutate({ user_id: a.user_id, role: a.role });
+                      }}
                       className="border-rose-900/40 bg-card text-rose-200 hover:bg-rose-500/10"
                     >
                       <Trash2 className="h-3.5 w-3.5" /> Revoke

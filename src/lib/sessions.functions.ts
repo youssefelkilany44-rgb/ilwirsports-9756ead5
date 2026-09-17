@@ -225,6 +225,14 @@ export const createSession = createServerFn({ method: "POST" })
     // Required integrity write: session row + host participant row commit in
     // one database transaction. If host seating fails, the session insert is
     // rolled back by the RPC and no hostless session is returned as success.
+    //
+    // Club scoping is a privilege: creating under a club_id notifies every
+    // club member, so the creator must own/admin that club. Without this,
+    // any user could spam any club's members by attaching its id.
+    if (cleaned.club_id) {
+      const { assertHostCanPostToClub } = await import("@/lib/session-manage.functions");
+      await assertHostCanPostToClub(supabase, userId, cleaned.club_id);
+    }
     const { data: row, error } = (await supabase.rpc(
       "create_session_with_host_participant" as never,
       {
@@ -500,6 +508,16 @@ export const cancelParticipation = createServerFn({ method: "POST" })
     if (rowErr) throw new Error(rowErr.message);
     if (!row) return { ok: true, notFound: true };
     if ((row.status as string) === "left") return { ok: true, alreadyLeft: true };
+    // Kicked means kicked: mirror leaveSession's guard so a moderated
+    // removal cannot be laundered into "left" (which join_session would
+    // then re-admit, since its kicked check only sees non-left rows).
+    if ((row.status as string) === "kicked") {
+      return {
+        ok: false,
+        error: "KICKED",
+        message: "You were removed from this session.",
+      };
+    }
 
     const wasJoined = row.status === "joined" || row.status === "attended";
 
@@ -596,6 +614,24 @@ export const joinSession = createServerFn({ method: "POST" })
           status: null,
           error: "KICKED",
           message: "You were removed from this session.",
+        };
+      }
+      // A cancelled, completed, or ended session must not accept joins. The
+      // join_session RPC never reads sessions.status, so without this guard
+      // a stale link or race joins a dead session.
+      const { data: sess } = await supabaseAdmin
+        .from("sessions")
+        .select("status")
+        .eq("id", data.id)
+        .maybeSingle();
+      const st = (sess as any)?.status as string | undefined;
+      if (!sess || st === "cancelled" || st === "completed" || st === "ended") {
+        return {
+          status: null,
+          error: "SESSION_CLOSED",
+          message: !sess
+            ? "This session no longer exists."
+            : "This session is no longer accepting players.",
         };
       }
     }

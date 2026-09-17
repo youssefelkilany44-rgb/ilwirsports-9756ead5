@@ -3410,6 +3410,15 @@ export const revokeAdminRole = createServerFn({ method: "POST" })
       .eq("user_id", data.user_id)
       .eq("role", data.role as any);
     if (error) throw new Error(error.message);
+    // Privilege de-escalation must leave a trail — sibling setUserRole
+    // audits but these two handlers never did.
+    await auditSafe({
+      actorUserId: userId,
+      action: "user.role_revoke",
+      targetTable: "user_roles",
+      targetId: data.user_id,
+      metadata: { role: data.role },
+    });
     return { ok: true };
   });
 
@@ -3457,6 +3466,13 @@ export const grantAdminByEmail = createServerFn({ method: "POST" })
       })
       .select("id");
     if (insErr) throw new Error(insErr.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "user.role_grant",
+      targetTable: "user_roles",
+      targetId: foundId,
+      metadata: { role, email },
+    });
     return {
       ok: true,
       user_id: foundId,

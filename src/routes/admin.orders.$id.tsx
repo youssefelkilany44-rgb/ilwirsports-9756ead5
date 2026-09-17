@@ -505,6 +505,15 @@ function OrderDetailPage() {
                             toast.error("No receipt attached — verify proof before approving");
                             return;
                           }
+                          // Money mutation behind an explicit confirm: a slip
+                          // here marks real money approved and the order paid.
+                          if (
+                            !window.confirm(
+                              `Approve this DuitNow receipt and mark order ${o.id.slice(0, 8)} as PAID? This records a payment approval.`,
+                            )
+                          ) {
+                            return;
+                          }
                           paymentMut.mutate({ id: p.id, status: "succeeded" });
                           statusMut.mutate({ id: o.id, status: "paid" });
                         }}
@@ -518,14 +527,28 @@ function OrderDetailPage() {
                     )}
                     <select
                       value={p.status}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        // Every option in this dropdown rewrites money state
+                        // (succeeded fabricates a paid order, refunded reverses
+                        // commission and optionally restocks). A slip must not
+                        // fire it — require an explicit confirm and reset the
+                        // select when the operator backs out.
+                        if (
+                          !window.confirm(
+                            `Change payment ${p.id.slice(0, 8)} from "${p.status}" to "${next}"? This rewrites money state and notifies the customer.`,
+                          )
+                        ) {
+                          e.target.value = p.status;
+                          return;
+                        }
                         paymentMut.mutate({
                           id: p.id,
-                          status: e.target.value,
+                          status: next,
                           // Restock only travels with a refund; ignored otherwise.
-                          restock: e.target.value === "refunded" ? restockOnReverse : undefined,
-                        })
-                      }
+                          restock: next === "refunded" ? restockOnReverse : undefined,
+                        });
+                      }}
                       disabled={paymentMut.isPending}
                       className="rounded-lg border border-border bg-card px-2 py-1 text-xs text-foreground"
                     >

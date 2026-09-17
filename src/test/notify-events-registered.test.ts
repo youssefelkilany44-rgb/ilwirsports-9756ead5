@@ -13,10 +13,21 @@ import { NOTIFICATION_EVENTS } from "@/lib/notification-events";
  *
  * Telemetry/analytics `event:` params (banner impressions, mosque metrics)
  * and ledger recordStoreEvent calls are NOT notifications and are excluded
- * by only scanning files that import a notify dispatcher.
+ * by only scanning files that import a notify dispatcher. Dynamic event
+ * names (ternaries like the membership active/renewed switch) are asserted
+ * explicitly below since static extraction cannot see both branches.
  */
 const ROOT = resolve(process.cwd(), "src");
 const registered = new Set(NOTIFICATION_EVENTS.map((e) => e.event));
+
+// Event names constructed dynamically (ternary branches) that the static
+// block scan cannot extract — each must resolve in the registry.
+const DYNAMIC_EVENTS = [
+  "membership_active",
+  "membership_renewed",
+  "club_join_approved",
+  "club_join_declined",
+];
 
 function filesUsingNotify(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir, { withFileTypes: true })) {
@@ -42,7 +53,12 @@ function filesUsingNotify(dir: string, out: string[] = []): string[] {
 describe("every notify event resolves in the registry", () => {
   it("no literal notify event name is missing from NOTIFICATION_EVENTS", () => {
     const missing: string[] = [];
-    for (const file of filesUsingNotify(join(ROOT, "lib"))) {
+    const files = [
+      ...filesUsingNotify(join(ROOT, "lib")),
+      // The HitPay webhook (src/routes) also fans out notifyUsers.
+      resolve(process.cwd(), "src/routes/api.public.webhooks.hitpay.ts"),
+    ];
+    for (const file of files) {
       const src = readFileSync(file, "utf8");
       // Walk each notify block; a block runs to the closing "});" of the call.
       let i = 0;
@@ -60,6 +76,11 @@ describe("every notify event resolves in the registry", () => {
         i = start + 14;
       }
     }
+    expect(missing).toEqual([]);
+  });
+
+  it("dynamically-constructed event names resolve in the registry", () => {
+    const missing = DYNAMIC_EVENTS.filter((n) => !registered.has(n));
     expect(missing).toEqual([]);
   });
 });
