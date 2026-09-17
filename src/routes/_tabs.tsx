@@ -2,6 +2,7 @@ import {
   createFileRoute,
   Outlet,
   redirect,
+  useLocation,
   useNavigate,
   useRouterState,
 } from "@tanstack/react-router";
@@ -56,6 +57,7 @@ export const Route = createFileRoute("/_tabs")({
 function TabsLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
+  const location = useLocation();
   const onboardingCheckedFor = useRef<string | null>(null);
 
   // Defensive redirect — but only on an EXPLICIT sign-out event from
@@ -154,7 +156,15 @@ function TabsLayout() {
         onboarded: data.onboarded,
         ms,
       });
-      if (data.onboarded === false) navigate({ to: "/onboarding" });
+      if (data.onboarded === false) {
+        // Thread the deep link: a first-time user who signed up from a
+        // session/QR/chat link must land back on it after onboarding, not
+        // on Home. onboarding.tsx finish() reads search.redirect and
+        // isSafeInternalPath gates the receiving end.
+        const target =
+          location.pathname + (location.search ? location.search : "");
+        navigate({ to: "/onboarding", search: { redirect: target } });
+      }
     };
     check();
     return () => {

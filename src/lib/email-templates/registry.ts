@@ -38,6 +38,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   "cart-recovery": cartRecoveryTemplate,
   // Host session-email templates — render through the shared
   // event-notification shell until each gets a bespoke design.
+  "session-confirmation": eventNotificationTemplate,
   "session-prep": eventNotificationTemplate,
   "session-arrival": eventNotificationTemplate,
   "check-in-open": eventNotificationTemplate,

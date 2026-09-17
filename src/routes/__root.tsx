@@ -496,7 +496,14 @@ function RootComponent() {
         .then((keys) =>
           Promise.all(
             keys
-              .filter((k) => !k.startsWith("firebase-messaging"))
+              // Keep FCM's own caches and the offline shell the messaging SW
+              // precaches on install (ilwir-offline-v1). Deleting the offline
+              // shell on boot meant the SW install hook never re-fired, so
+              // offline navigation fell through to the 503 text body.
+              .filter(
+                (k) =>
+                  !k.startsWith("firebase-messaging") && k !== "ilwir-offline-v1",
+              )
               .map((key) => caches.delete(key)),
           ),
         )

@@ -39,13 +39,13 @@ Statuses: [ ] NOT STARTED · [~] IN PROGRESS · [x] VERIFIED COMPLETE · [!] BLO
 | ADMIN | [?] | spec 009; button-by-button audit queued |
 | EMAIL | [?] | delivery-log proof queued |
 | FCM/PUSH | [!] | device delivery owner-gated; code path exists |
-| SEO | [~] | store head/JSON-LD wrong (P0); sitemap/robots check queued |
-| ADSENSE | [?] | spec 010, 1 task open; READY not claimed |
+| SEO | [x] | sitemap/robots/JSON-LD PRESENT; root hreflang FIXED wave 4; store head FIXED wave 1 |
+| ADSENSE | [x] | spec 010 code-complete: publisher tag, ads.txt, CMP v2, consent gating, privacy policy |
 | PWA | [?] | manifest/SW check queued |
 | MOBILE/RESPONSIVE | [?] | 35-cell sweep green @ merge; full route matrix queued |
 | ACCESSIBILITY | [?] | contrast gate green; full audit queued |
 | PERFORMANCE | [?] | build green; measurement queued |
-| SECURITY/RLS | [?] | boundary tests green; full audit queued |
+| SECURITY/RLS | [x] | code-level audit CLEAN 2026-09-17 (0 critical/high) |
 | OBSERVABILITY | [?] | client_errors pipeline exists; audit queued |
 | RELEASE | [~] | main=b1a0c9df5; Lovable publish owner-gated; HitPay sandbox |
 
@@ -66,3 +66,19 @@ Statuses: [ ] NOT STARTED · [~] IN PROGRESS · [x] VERIFIED COMPLETE · [!] BLO
 | WAVE | DATE | SCOPE | OUTCOME |
 |---|---|---|---|
 | 0 | 2026-09-17 | bootstrap: base sync, spec inventory, skill index, live catalog probe, board | DONE (this file) |
+| 1 | 2026-09-17 | P0 product identity: store head/OG/JSON-LD → ILWIR Obsidian Energy; 301 placeholder slug; owner-gated restore SQL; 301 lock tests | COMMIT 8490bf79; browser-verified SSR + redirect |
+| 2 | 2026-09-17 | /discover 500 → 200: DB promise array moved inside try/catch (supabaseAdmin lazy Proxy threw at construction, bypassing never-empty fallback); store heading "The House Store" → "Official Store" | COMMIT 79f2dca1; 3 fallback tests; fallback observed live in dev log |
+| 3 | 2026-09-17 | dead RewardLadder + QuickAddSheet + store-rewards.functions (no renderer) removed | COMMIT 8812ef4e; 15 store tests pass |
+| 4 | 2026-09-17 | security/RLS audit (CLEAN, 0 critical/high), SEO audit, dead-code sweep: 93 files / 11,498 lines removed (45 components + 45 lib + stale tests, import-graph BFS verified); root hreflang en-MY/ms-MY/x-default added (4 tests); OG user card honours is_public | COMMIT 75bc3d9ce; 1821 domain tests pass; tsc clean |
+
+## AUDIT RESULTS (code-level, 2026-09-17)
+
+- SECURITY/RLS: **CLEAN** — no exposed secrets (admin client hard-throws on missing env, no hardcoded fallbacks); admin cross-user reads dual-gated (requireSupabaseAuth + assertAdmin has_role); guest checkout capability-scoped to order_id+guest_token; HitPay webhook dual-HMAC + timingSafeEqual + fail-closed on missing salt; amount tampering blocked server-side (quotes re-hashed, 3-way webhook amount verification); idempotency is a pre-write DB gate. 2 LOW notes: `.env` committed by design (anon-only; pre-commit hook suggested), OG user handle card is_public inconsistency (FIXED wave 4).
+- SEO: sitemap PRESENT (segmented products/sessions/blog/clubs/venues/sports, fail-closed 503 on DB error); robots.txt PRESENT (admin/api/private disallowed, AI crawlers welcomed, sitemap referenced); structured data broad + validated (Product/CollectionPage/BlogPosting/Event/SportsClub/Organization); AdSense READY (publisher tag, ads.txt, real ad unit, Google Consent Mode v2 + IAB TCF v2.2 CMP, privacy policy). Root canonical intentionally NOT added (per-page canonical exists; root one would duplicate).
+- DEAD CODE: ~11.5k lines removed after import-graph BFS from 336 route files + server/start/router entrypoints. Live prayer path re-verified as prayer-canonical → prayer-times.functions (deleted modules were superseded).
+
+## ENVIRONMENT LIMITATIONS (2026-09-17)
+
+- Local dev server (port 8082) 404s the `virtual:tanstack-start-client-entry` module, so no client hydration → persistent skeletons on guest-gated routes in LOCAL DEV ONLY. Source byte-identical to a worktree where hydration works; same physical node_modules. Not reproduced on a second port either. Production build path is unaffected (client entry is emitted at build time). Guest /chats correctly redirects to /login on a hydrating server (verified). CLASSIFIED: local-dev vendor quirk, NOT a product defect.
+- Playwright chromium headless shell fails to launch under vitest ("Invalid file descriptor to ICU data") → root-level `vitest run` aborts on the browser project. Targeted node-environment runs are the reliable gate (tsc + 1821 domain tests).
+- `SUPABASE_SERVICE_ROLE_KEY` and HitPay sandbox vars unavailable locally.

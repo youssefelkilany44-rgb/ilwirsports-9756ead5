@@ -80,7 +80,6 @@ import {
   ArenaFinalEngraving,
   ArenaPillarQuote,
 } from "@/lib/arena-engine";
-import { ArenaOfflineReadiness } from "@/components/arena/ArenaOfflineReadiness";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 
 /** Short relative label ("3s ago" / "2m ago" / "1h ago") for offline UX. */
@@ -1531,7 +1530,6 @@ function ArenaInner({
                     <Wifi className="h-3 w-3" aria-hidden /> Sync restored
                   </span>
                 )}
-                <ArenaOfflineReadiness />
 
                 {showResync && (
                   <button
