@@ -34,14 +34,14 @@ Statuses: [ ] NOT STARTED · [~] IN PROGRESS · [x] VERIFIED COMPLETE · [!] BLO
 | TOURNAMENTS | [?] | needs runtime proof |
 | CLUBS | [?] | needs runtime proof |
 | CHAT | [?] | realtime storm audit queued (spec 002) |
-| DEEN | [ ] | scope check queued |
-| AUTH/ONBOARDING | [?] | needs journey proof |
+| DEEN | [~] | free/private HOLD; FIXED foreign-city JAKIM mislabel wave 5 (4 tests); D2 tz polish open |
+| AUTH/ONBOARDING | [~] | FIXED deep-link loss for first-time onboarders wave 5; return path verified |
 | ADMIN | [?] | spec 009; button-by-button audit queued |
-| EMAIL | [?] | delivery-log proof queued |
+| EMAIL | [x] | code-complete; FIXED silent session-confirmation drop wave 5 |
 | FCM/PUSH | [!] | device delivery owner-gated; code path exists |
 | SEO | [x] | sitemap/robots/JSON-LD PRESENT; root hreflang FIXED wave 4; store head FIXED wave 1 |
 | ADSENSE | [x] | spec 010 code-complete: publisher tag, ads.txt, CMP v2, consent gating, privacy policy |
-| PWA | [?] | manifest/SW check queued |
+| PWA | [~] | manifest COMPLETE; removed never-registered precache SW + lying pill; offline shell exempt wave 5 |
 | MOBILE/RESPONSIVE | [?] | 35-cell sweep green @ merge; full route matrix queued |
 | ACCESSIBILITY | [?] | contrast gate green; full audit queued |
 | PERFORMANCE | [?] | build green; measurement queued |
@@ -69,7 +69,7 @@ Statuses: [ ] NOT STARTED · [~] IN PROGRESS · [x] VERIFIED COMPLETE · [!] BLO
 | 1 | 2026-09-17 | P0 product identity: store head/OG/JSON-LD → ILWIR Obsidian Energy; 301 placeholder slug; owner-gated restore SQL; 301 lock tests | COMMIT 8490bf79; browser-verified SSR + redirect |
 | 2 | 2026-09-17 | /discover 500 → 200: DB promise array moved inside try/catch (supabaseAdmin lazy Proxy threw at construction, bypassing never-empty fallback); store heading "The House Store" → "Official Store" | COMMIT 79f2dca1; 3 fallback tests; fallback observed live in dev log |
 | 3 | 2026-09-17 | dead RewardLadder + QuickAddSheet + store-rewards.functions (no renderer) removed | COMMIT 8812ef4e; 15 store tests pass |
-| 4 | 2026-09-17 | security/RLS audit (CLEAN, 0 critical/high), SEO audit, dead-code sweep: 93 files / 11,498 lines removed (45 components + 45 lib + stale tests, import-graph BFS verified); root hreflang en-MY/ms-MY/x-default added (4 tests); OG user card honours is_public | COMMIT 75bc3d9ce; 1821 domain tests pass; tsc clean |
+| 4 | 2026-09-17 | security/RLS audit (CLEAN, 0 critical/high), SEO audit, dead-code sweep: 93 files / 11,498 lines removed (45 components + 45 lib + stale tests, import-graph BFS verified); root hreflang en-MY/ms-MY/x-default added (4 tests); OG user card honours is_public | COMMIT 75bc3d9ce; 1821 domain tests pass; tsc clean; production build GREEN (NODE_OPTIONS=--max-old-space-size=8192) |
 
 ## AUDIT RESULTS (code-level, 2026-09-17)
 

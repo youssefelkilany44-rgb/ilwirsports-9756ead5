@@ -712,7 +712,7 @@ export const joinSession = createServerFn({ method: "POST" })
                 minute: "2-digit",
               })
             : undefined;
-          await sendTransactionalEmailServer({
+          const r = await sendTransactionalEmailServer({
             templateName: "session-confirmation",
             recipientEmail: email,
             templateData: {
@@ -723,6 +723,13 @@ export const joinSession = createServerFn({ method: "POST" })
             },
             idempotencyKey: `session-confirm:${data.id}:${userId}`,
           });
+          // The send API resolves (never throws) with {sent:false} on
+          // unknown_template / suppressed / invalid_product_url / send_failed.
+          // That is exactly how the session-confirmation incident stayed
+          // silent — log the reason so a future mis-registration is visible.
+          if (!r.sent) {
+            console.error("[joinSession] confirmation email not sent", r.reason);
+          }
         } catch (err) {
           console.error("[joinSession] confirmation email failed", err);
         }

@@ -115,7 +115,17 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
       });
     }
   },
-  loader: ({ params }) => getProductSeo({ data: { slug: params.slug } }),
+  loader: async ({ params }) => {
+    // The component renders ProductUnavailable for null, but a throw in the
+    // backend (missing env key, DB outage) would bypass it to the root
+    // error screen on a revenue surface. Degrade to null instead.
+    try {
+      return await getProductSeo({ data: { slug: params.slug } });
+    } catch (err) {
+      console.error("[product.$slug] seo loader degraded to null", err);
+      return null;
+    }
+  },
   head: ({ params, loaderData }) => {
     const url = `https://ilwirsports.app/product/${params.slug}`;
     const seo = loaderData as ProductSeo;
