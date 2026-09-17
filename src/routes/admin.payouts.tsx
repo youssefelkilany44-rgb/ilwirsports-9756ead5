@@ -96,6 +96,15 @@ function AdminPayouts() {
   const compute = useMutation({
     mutationFn: async (cadence: "weekly" | "monthly") => {
       const { start, end } = cadence === "weekly" ? lastWeekRange() : lastMonthRange();
+      // Live-fire money computation behind an explicit confirm: the server
+      // supports dryRun previews, but these buttons skip straight to live.
+      if (
+        !window.confirm(
+          `Compute ${cadence} payouts for ${start} → ${end} LIVE? This creates real payout rows. Use the dry-run preview first if unsure.`,
+        )
+      ) {
+        throw new Error("Cancelled by operator");
+      }
       return computeFn({ data: { periodStart: start, periodEnd: end, dryRun: false } });
     },
     onSuccess: (r: any) => {
