@@ -1,3 +1,15 @@
+
+## 2026-09-17 - Convergence program: 15 commits on program/ilwir-convergence-2026-09-17 (b7b5ea271)
+
+Base origin/main b1a0c9df5. Diff: 143 files, +1,519 / -12,359. tsc clean every wave. Production build GREEN (needs NODE_OPTIONS=--max-old-space-size=8192 on this PC). 1,821+ domain tests pass, 0 failures.
+
+SHIPPED: P0 store flagship restore + placeholder 301; /discover 500 fix; 6 more route-500s closed (SEO hubs/blog/authors/PDP degrade, 7-test lock suite); session-join email silence fixed; session cancel refund ledger; membership double-subscribe + renewal double-apply closed; absent-amount hold; truthful cancel response; join/kick/club/edit guards; 30 notify events registered + invariant test; admin P0 confirms + role/broadcast audit; OG is_public; root hreflang; JAKIM foreign-city gate (4 tests); deen user-tz day; auth deep-link threading; dead precache SW + lying pill removed; 93 dead files (~11.5k lines) removed; security CLEAN; final report docs/ai/ILWIR_FINAL_RELEASE_REPORT.md; board docs/ai/ILWIR_MASTER_COMPLETION_BOARD.md.
+
+OWNER-GATED (blocked): production catalog restore SQL (ops/owner-gated/2026-09-17-catalog-restore-obsidian-flagship.sql) + Lovable republish; HitPay sandbox keys; FCM device proof; pg_cron reminder schedule.
+
+ARCHITECTURAL (spec'd, needs live DB): host-alone attendance nonces (A1); chat RLS union (A2); stale provider-cancel sequencing (A3). See final report A1-A4, D1-D4.
+
+ENV LIMITS: local dev client-entry 404 (Lovable quirk, prod unaffected); vitest browser project ICU failure (node runs are the gate); no service key / HitPay vars locally. No force-push. Single writer.
 ## 2026-09-17 - Phase-B release merged to main (owner-authorized)
 
 `main` = `5e7f850ef` (merge of `implement/spec-kit-phase-b-2026-09-16` @ `95f4d24ac`
