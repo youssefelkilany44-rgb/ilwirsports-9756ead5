@@ -517,6 +517,21 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                       error: `membership_${amountVerdict.state}: ${amountVerdict.detail}`,
                     }, "Membership payment held for reconciliation", dedupeKey, eventType);
                   }
+                  // Absent amount on an INITIAL activation must hold: we know
+                  // the exact intent amount, and activating a fresh account
+                  // with zero amount evidence is the widest fraud window.
+                  // Renewals stay bound to the signed subscription id.
+                  if (amountVerdict.state === "absent" && isMembershipInitial) {
+                    return acknowledgeReconciliation({
+                      event_type: eventType,
+                      order_id: orderId ?? recurringBillingId,
+                      payment_id: providerRef,
+                      signature_valid: true,
+                      http_status: 200,
+                      payload,
+                      error: `membership_absent_amount: ${amountVerdict.detail ?? "no readable amount"}`,
+                    }, "Membership initial payment held for reconciliation (amount absent)", dedupeKey, eventType);
+                  }
                   if (isMembershipInitial && orderId !== `mem_${intent.id}`) {
                     return acknowledgeReconciliation({
                       event_type: eventType,
@@ -552,9 +567,18 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 // both observe the same initial activation. Share one RPC
                 // event id for that one period; renewal charges remain keyed
                 // to their provider delivery.
+                //
+                // Renewal double-apply guard: one charge can arrive under two
+                // topics (charged + completed both map to active), and the old
+                // key included the topic — so the same payment extended the
+                // period twice. Key renewals by charge id alone when a real
+                // per-charge ref exists; fall back to the topic-qualified key
+                // when it does not (never collapse distinct charges).
                 const eventId = isMembershipInitial && status === "active"
                   ? `hitpay:membership-initial:${intent.id}`
-                  : `hitpay:${dedupeRef}:${eventType}`;
+                  : providerRef
+                    ? `hitpay:${dedupeRef}`
+                    : `hitpay:${dedupeRef}:${eventType}`;
                 const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc("apply_membership_event", {
                   _event_id: eventId,
                   _event_type: eventType ?? "unknown",

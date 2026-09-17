@@ -359,6 +359,7 @@ export const cancelMyAutoRenew = createServerFn({ method: "POST" })
     // 2. Tell HitPay to stop the recurring subscription so no more charges
     //    happen. Look up the recurring_billing_id via the admin client so
     //    RLS can't hide it.
+    let providerCancel: "ok" | "skipped" | "failed" = "skipped";
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: mem } = await supabaseAdmin
@@ -371,16 +372,20 @@ export const cancelMyAutoRenew = createServerFn({ method: "POST" })
         const { hitpayCancelRecurring } = await import("@/lib/membership-billing.functions");
         const cancelled = await hitpayCancelRecurring(mem.recurring_billing_id);
         if (!cancelled) throw new Error("HitPay did not confirm the subscription was cancelled");
+        providerCancel = "ok";
       }
     } catch (e) {
-      // This is the customer's own "turn off auto-renew". It answers {ok:true}
-      // either way, because the DB flip is what governs their access — but if
-      // HitPay was never told, the charges continue, and that must leave a row.
+      // This is the customer's own "turn off auto-renew". The DB flip (step 1)
+      // already succeeded, so access correctly ends at period_end — but if
+      // HitPay was never told, the charges continue. Never answer a bare
+      // {ok:true} here: surface providerCancel:"failed" so the UI warns the
+      // user to contact support, and leave the durable audit row.
+      providerCancel = "failed";
       await reportNonFatalPaymentStep(
         "member_self_cancel_recurring", `user ${userId} tier ${data.tier}`, e, userId,
       );
     }
-    return { ok: true };
+    return { ok: true, providerCancel };
   });
 
 export const getMyMembershipDetail = createServerFn({ method: "GET" })

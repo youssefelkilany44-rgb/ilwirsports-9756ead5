@@ -203,6 +203,28 @@ export const updateSessionFields = createServerFn({ method: "POST" })
     if (current.status === "cancelled") {
       throw new Error("This session has been cancelled and can't be edited.");
     }
+    // A session that has started, ended, or completed is history — rescheduling
+    // it rewrites the past for everyone who played, and shrinking capacity
+    // below headcount strands the roster. Time, capacity, and fee edits are
+    // create-new-session territory once the whistle has blown.
+    {
+      const started =
+        (current as any).start_at != null &&
+        new Date((current as any).start_at).getTime() <= Date.now();
+      if (started || current.status === "ended" || current.status === "completed") {
+        const p0: any = (data as any).patch ?? {};
+        if (
+          p0.start_at !== undefined ||
+          p0.end_at !== undefined ||
+          p0.capacity !== undefined ||
+          p0.fee_cents !== undefined
+        ) {
+          throw new Error(
+            "This session has already started and its time, capacity, and fee are locked. Create a new session instead.",
+          );
+        }
+      }
+    }
 
     const p: any = data.patch;
     const changes: Change[] = [];
@@ -636,7 +658,7 @@ export const cancelSessionWithBroadcast = createServerFn({ method: "POST" })
     const current = await assertHost(supabase, userId, data.session_id);
     const supabaseAdmin = await getSessionAdminClient();
     if (current.status === "cancelled") {
-      return { ok: true, alreadyCancelled: true };
+      throw new Error("This session has been cancelled and can't be edited.");
     }
 
     const { error } = await supabaseAdmin

@@ -145,8 +145,14 @@ describe("a cancellation that did not cancel", () => {
     // Deliberate: access is governed by the database, so a HitPay outage must
     // not leave a customer paying for a tier they cancelled. The failure is
     // recorded and retryable; it does not reverse the cancellation.
-    const selfCancel = admin.slice(admin.indexOf("member_self_cancel_recurring"));
-    expect(selfCancel.slice(0, 300)).toMatch(/return \{ ok: true \}/);
+    // The answer must ALSO surface the provider outcome — a bare {ok:true}
+    // when HitPay was never told is what let charges continue silently.
+    // (Slice from the cancel handler's DB flip through its return.)
+    const flipAt = admin.indexOf("cancel_membership_autorenew");
+    const retAt = admin.indexOf("return { ok: true, providerCancel }", flipAt);
+    const selfCancel = admin.slice(flipAt, retAt + 40);
+    expect(selfCancel).toContain('providerCancel = "failed"');
+    expect(selfCancel).toContain("reportNonFatalPaymentStep");
   });
 });
 
