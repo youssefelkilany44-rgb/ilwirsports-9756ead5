@@ -172,7 +172,18 @@ function AdminMembershipsRoute() {
                 <span>{money(row.amount_cents)}</span>
                 <span className="text-mist">ref: {row.provider_ref ?? "—"}</span>
                 <button
-                  onClick={() => approve.mutate(row.id)}
+                  onClick={() => {
+                    // Paid-tier grants on one blind click with no proof shown.
+                    // Require an explicit confirm naming who gets what.
+                    if (
+                      !window.confirm(
+                        `Approve ${row.tier.toUpperCase()} (${row.cycle}) for @${row.profile?.username ?? row.user_id.slice(0, 8)} at ${money(row.amount_cents)}? Verify payment proof before approving.`,
+                      )
+                    ) {
+                      return;
+                    }
+                    approve.mutate(row.id);
+                  }}
                   disabled={approve.isPending}
                   className="ml-auto rounded-full bg-emerald-500/80 px-3 py-1 text-xs font-bold uppercase text-onyx hover:bg-emerald-400 disabled:opacity-60"
                 >
