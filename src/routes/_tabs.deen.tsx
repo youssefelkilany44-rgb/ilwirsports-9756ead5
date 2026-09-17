@@ -533,7 +533,13 @@ function DeenPage() {
   const lapsed = useIsAuthLapsed();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["deen-feed"],
-    queryFn: withAuthFallback<any>(() => feedFn() as any),
+    // The prayer "day" follows the user's own timezone (Istanbul at 23:00
+    // must not see Kuala Lumpur's date for their feed and streak).
+    queryFn: withAuthFallback<any>(() =>
+      feedFn({
+        data: { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+      } as any),
+    ),
     retry: 1,
   });
 
@@ -546,7 +552,13 @@ function DeenPage() {
   }, [settings?.haptic_enabled]);
 
   const toggle = useMutation({
-    mutationFn: (input: { prayer: string; done: boolean }) => toggleFn({ data: input } as any),
+    mutationFn: (input: { prayer: string; done: boolean }) =>
+      toggleFn({
+        data: {
+          ...input,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        },
+      } as any),
     onMutate: async (input) => {
       await qc.cancelQueries({ queryKey: ["deen-feed"] });
       const prev = qc.getQueryData<any>(["deen-feed"]);

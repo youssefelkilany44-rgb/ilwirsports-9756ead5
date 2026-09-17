@@ -19,21 +19,34 @@ function logDbError(scope: string, userId: string, error: any, extra?: Record<st
 const PRAYERS = ["fajr", "dhuhr", "asr", "maghrib", "isha"] as const;
 type PrayerName = (typeof PRAYERS)[number];
 
-function todayIso(): string {
-  // Anchor the prayer "day" to Kuala Lumpur (the app's canonical JAKIM zone),
-  // NOT the server's timezone. getTimezoneOffset() is the server's offset — on
-  // a UTC server the day flipped at ~8am MYT, conflating a night's Isha with
-  // the next morning's Fajr and resetting "today's 5 prayers" mid-morning.
-  return localDateInTz(new Date(), "Asia/Kuala_Lumpur");
+function todayIso(tz?: string | null): string {
+  // Anchor the prayer "day" to the user's timezone (the browser's IANA zone,
+  // which matches the resolved prayer authority: KL, Singapore, Istanbul…),
+  // NOT the server's timezone. Defaults to Kuala Lumpur (the app's canonical
+  // JAKIM zone) when the client sends nothing. On a UTC server without this,
+  // the day flipped at ~8am MYT, conflating a night's Isha with the next
+  // morning's Fajr and resetting "today's 5 prayers" mid-morning.
+  let zone = "Asia/Kuala_Lumpur";
+  if (tz && /^[A-Za-z_]+\/[A-Za-z_+\-0-9]+$/.test(tz)) {
+    try {
+      // Throws RangeError for unknown zones — fall back to KL.
+      Intl.DateTimeFormat(undefined, { timeZone: tz }).format(new Date());
+      zone = tz;
+    } catch {
+      /* keep KL default */
+    }
+  }
+  return localDateInTz(new Date(), zone);
 }
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const getDeenFeed = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d) => z.object({ timezone: z.string().max(64).optional() }).parse(d ?? {}))
+  .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
-    const today = todayIso();
+    const today = todayIso((data as any)?.timezone);
     const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
     const [todayRes, weekRes, duasRes, cardsRes, bookmarksRes, settingsRes] = await Promise.all([
@@ -115,10 +128,18 @@ export const getDeenFeed = createServerFn({ method: "POST" })
 
 export const togglePrayer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ prayer: z.enum(PRAYERS), done: z.boolean() }).parse(data))
+  .inputValidator((data) =>
+    z
+      .object({
+        prayer: z.enum(PRAYERS),
+        done: z.boolean(),
+        timezone: z.string().max(64).optional(),
+      })
+      .parse(data),
+  )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context as any;
-    const today = todayIso();
+    const today = todayIso((data as any)?.timezone);
     if (data.done) {
       const { error } = await supabase
         .from("prayer_logs")
