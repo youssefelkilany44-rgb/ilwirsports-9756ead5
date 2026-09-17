@@ -85,3 +85,8 @@ Statuses: [ ] NOT STARTED · [~] IN PROGRESS · [x] VERIFIED COMPLETE · [!] BLO
 
 | 5 | 2026-09-17 | register session-confirmation template (silent email drop); AUTH deep-link threading via onboarding; DEEN foreign-city JAKIM gate (4 tests); PWA offline-pill removal + ilwir-offline-v1 prune exemption; production build GREEN | COMMIT d22474d29; 40 domain tests pass |
 | 6 | 2026-09-17 | defect-class sweep: 4 SEO backends degraded (city/club/tournament/profile), blog/authors/PDP loaders guarded, wishlist drain outer guard, join-email non-sent logging, 7 dormant template names dropped; 7-test seo-degraded-fallback suite | COMMIT f31d5b406; tsc clean |
+| 7 | 2026-09-17 | 28 notify events registered + invariant test (routes + dynamic names) | COMMIT 6af7aaea6 |
+| 8 | 2026-09-17 | DEEN D2: prayer-log day follows user tz (feed + toggle) | COMMIT ffd8e5d92 |
+| 9 | 2026-09-17 | money-safety: session cancel refund ledger, membership intent reuse, join/kick/club guards, 30 notify registrations, admin P0 confirms + role audit | COMMIT 446909cc3 |
+| 10 | 2026-09-17 | renewal double-apply key, absent-amount hold on initial, truthful cancel response (providerCancel) | COMMIT 3855d9d67; 18 boundary tests |
+| 11 | 2026-09-17 | admin P1s: dead host audience removed, campaign edit select fixed, broadcast audit rows, payout confirm | COMMIT cb287d936 |
