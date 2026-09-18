@@ -85,6 +85,53 @@ describe("T-CH12: Club Chat Component Tests & A11y Traversal", () => {
       sendBtn.focus();
       expect(document.activeElement).toBe(sendBtn);
     });
+
+    it("preserves text and shows retry (not silent loss) when send rejects", async () => {
+      const onSend = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("network down"))
+        .mockResolvedValueOnce(undefined);
+      const { getByPlaceholderText, getByTestId, queryByTestId } = render(
+        <ChatMessageComposer onSend={onSend} />
+      );
+
+      const input = getByPlaceholderText("Write a message to the club...");
+      fireEvent.change(input, { target: { value: "Do not lose me" } });
+      fireEvent.click(getByTestId("chat-send-btn"));
+
+      // Failed bubble appears with the preserved text available for retry.
+      const failed = await (await import("@testing-library/react")).waitFor(() =>
+        getByTestId("chat-send-failed"),
+      );
+      expect(failed).toHaveTextContent("Not delivered");
+      expect(onSend).toHaveBeenCalledTimes(1);
+
+      // Retry resends the SAME text (no duplicate typing, no duplicate send).
+      fireEvent.click(getByTestId("chat-retry-btn"));
+      await (await import("@testing-library/react")).waitFor(() =>
+        expect(onSend).toHaveBeenCalledTimes(2),
+      );
+      expect(onSend).toHaveBeenNthCalledWith(2, "Do not lose me");
+      expect(queryByTestId("chat-send-failed")).not.toBeInTheDocument();
+    });
+
+    it("discard clears the failed state without resending", async () => {
+      const onSend = vi.fn().mockRejectedValueOnce(new Error("offline"));
+      const { getByPlaceholderText, getByTestId, queryByTestId } = render(
+        <ChatMessageComposer onSend={onSend} />
+      );
+
+      fireEvent.change(getByPlaceholderText("Write a message to the club..."), {
+        target: { value: "Never mind" },
+      });
+      fireEvent.click(getByTestId("chat-send-btn"));
+      await (await import("@testing-library/react")).waitFor(() =>
+        getByTestId("chat-send-failed"),
+      );
+      fireEvent.click(getByTestId("chat-discard-btn"));
+      expect(queryByTestId("chat-send-failed")).not.toBeInTheDocument();
+      expect(onSend).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("ChatMessageActions", () => {
