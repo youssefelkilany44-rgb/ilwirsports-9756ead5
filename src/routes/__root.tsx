@@ -11,6 +11,7 @@ import {
 import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
+import { ConsentBanner } from "@/components/ads/ConsentBanner";
 import { isArenaRoute } from "@/lib/arena-routes";
 
 import { reportClientError } from "@/lib/error-reporter";
@@ -681,7 +682,25 @@ function RootComponent() {
 
   // Ads are suppressed everywhere the bottom nav is hidden, explicitly on
   // every Arena surface, and strictly on worship surfaces (FR-013 / SC-007).
-  const hideAdSlot = hideBottomNav || isArena || isWorshipSurface(pathname);
+  // PLUS: AdSense policy forbids ads on transactional, private, and
+  // account surfaces — checkout/cart/orders, private chats/DMs, settings,
+  // membership checkout, payment flows, and auth/onboarding. Store PDP/cart
+  // purchase-critical surfaces stay ad-free to protect conversion too.
+  const isTransactionalOrPrivate =
+    pathname.startsWith("/checkout") ||
+    pathname.startsWith("/cart") ||
+    pathname.startsWith("/orders") ||
+    pathname.startsWith("/chats") ||
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/membership") ||
+    pathname.startsWith("/payment") ||
+    pathname.startsWith("/notifications") ||
+    pathname === "/login" ||
+    pathname === "/onboarding" ||
+    pathname.startsWith("/product") ||
+    pathname.startsWith("/auth");
+  const hideAdSlot =
+    hideBottomNav || isArena || isWorshipSurface(pathname) || isTransactionalOrPrivate;
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -777,6 +796,7 @@ function RootComponent() {
             <PerfLoggerOverlay />
             <BackendErrorsOverlay />
             <SessionExpiredSheet />
+            <ConsentBanner />
             <IntroSplash />
             <RealtimeNotifications />
             <XpRealtimeWatcher />
