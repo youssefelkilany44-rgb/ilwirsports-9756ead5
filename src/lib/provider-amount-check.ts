@@ -101,3 +101,25 @@ export function verifyProviderAmount(
 
   return { state: "match", amountCents: reportedCents, currency: expectedCurrency };
 }
+
+/**
+ * Extract the provider's own event time from a webhook payload, if present.
+ * HitPay charge payloads carry created_at/updated_at/closed_at (ISO 8601
+ * with offset); subscription_updated carries updated_at. Preference order
+ * follows event semantics: updated_at (last provider mutation) first.
+ * Returns a normalized ISO string or null when absent/unparseable — never
+ * fabricated. Null means "unorderable": the RPC applies legacy behavior.
+ */
+export function extractProviderEventTime(
+  payload: Record<string, unknown> | null | undefined,
+): string | null {
+  if (!payload || typeof payload !== "object") return null;
+  for (const k of ["updated_at", "closed_at", "created_at"] as const) {
+    const raw = (payload as Record<string, unknown>)[k];
+    if (typeof raw === "string" && raw.length >= 10) {
+      const ms = Date.parse(raw);
+      if (Number.isFinite(ms)) return new Date(ms).toISOString();
+    }
+  }
+  return null;
+}

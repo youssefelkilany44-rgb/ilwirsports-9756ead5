@@ -563,6 +563,16 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   }
                 }
                 const dedupeRef = providerRef ?? recurringBillingId ?? intent.id;
+                // Provider event time (HitPay docs: charge payloads carry
+                // created_at/updated_at/closed_at ISO8601; subscription_updated
+                // carries updated_at). Null when absent → RPC treats the event
+                // as unorderable (legacy apply). Never fabricated.
+                const { extractProviderEventTime } = await import(
+                  "@/lib/provider-amount-check"
+                );
+                const providerTime = extractProviderEventTime(
+                  payload as unknown as Record<string, unknown>,
+                );
                 // The success webhook and the authenticated return page can
                 // both observe the same initial activation. Share one RPC
                 // event id for that one period; renewal charges remain keyed
@@ -590,6 +600,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   _provider_ref:
                     recurringBillingId ?? intent.recurring_billing_id ?? intent.provider_ref ?? providerRef ?? eventId,
                   _payload: payload as any,
+                  _provider_time: providerTime,
                 });
                 if (rpcError || !rpcResult || (rpcResult as any).ok !== true) {
                   throw new Error(`membership event RPC failed: ${rpcError?.message ?? "no successful result"}`);
