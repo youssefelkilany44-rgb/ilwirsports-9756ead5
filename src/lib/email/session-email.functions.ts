@@ -39,15 +39,38 @@ const ALLOWED_TEMPLATES = new Set([
   "ramadan-adjustment",
 ]);
 
+/**
+ * T034 retry key policy (pure, unit-tested).
+ * Retry reuses the original dispatch's idempotency key so a provider-timeout
+ * that actually delivered cannot produce a second email. A rotated
+ * `retry:<stamp>` key is only the fallback when the original row predates
+ * keyed dispatches. Negative control: given an original key, the function
+ * MUST return it unchanged.
+ */
+export function retryIdempotencyKey(
+  originalKey: string | null | undefined,
+  batchKey: string,
+  recipientRef: string | null | undefined,
+): string {
+  if (originalKey) return originalKey;
+  return `${batchKey}:retry:${Date.now()}:${recipientRef ?? "unknown"}`;
+}
+
 export const sendSessionEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
-    (d: { session_id: string; template_name: string; template_data?: Record<string, any> }) =>
+    (d: {
+      session_id: string;
+      template_name: string;
+      template_data?: Record<string, any>;
+      qa_mode?: boolean;
+    }) =>
       z
         .object({
           session_id: z.string().uuid(),
           template_name: z.string().min(2).max(80),
           template_data: z.record(z.string(), z.any()).optional(),
+          qa_mode: z.boolean().optional(),
         })
         .parse(d),
   )
@@ -144,12 +167,21 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
         recipient_user_id: uid,
         recipient_email: email?.toLowerCase() ?? null,
         idempotency_key: idempotencyKey,
-        is_test: false,
+        is_test: data.qa_mode === true,
       };
       if (!email) {
         skipped += 1;
         dispatchRows.push({ ...base, status: "skipped", reason: "no_email" });
         continue;
+      }
+      // T034 QA guard (first line of defence; the shared funnel re-checks).
+      if (data.qa_mode === true) {
+        const { qaRecipientAllowed } = await import("@/lib/email/send.server");
+        if (!qaRecipientAllowed(email).allowed) {
+          skipped += 1;
+          dispatchRows.push({ ...base, status: "skipped", reason: "qa_inbox_guard" });
+          continue;
+        }
       }
       const profile: any = prefByUser.get(uid) ?? {};
       if (!isCritical) {
@@ -183,6 +215,7 @@ export const sendSessionEmail = createServerFn({ method: "POST" })
           ...(data.template_data ?? {}),
         },
         idempotencyKey,
+        qaOnly: data.qa_mode === true,
       });
       if (res.sent) {
         sent += 1;
@@ -451,7 +484,7 @@ export const resendSessionEmail = createServerFn({ method: "POST" })
 
     const { data: orig } = await supabaseAdmin
       .from("session_email_dispatches")
-      .select("template_name, recipient_user_id, recipient_email, status")
+      .select("template_name, recipient_user_id, recipient_email, status, idempotency_key")
       .eq("session_id", data.session_id)
       .like("idempotency_key", `${data.batch_key}:%`)
       .ilike("recipient_email", data.recipient_email)
@@ -463,8 +496,15 @@ export const resendSessionEmail = createServerFn({ method: "POST" })
       throw new Error("Template not allowed");
     }
 
-    const retryStamp = Date.now();
-    const idempotencyKey = `${data.batch_key}:retry:${retryStamp}:${orig.recipient_user_id ?? data.recipient_email}`;
+    // T034 — reuse the ORIGINAL idempotency key, never rotate it on retry.
+    // If the first attempt timed out after the provider stored the send, the
+    // provider dedupes on this key and no second email goes out. A fresh
+    // `retry:<stamp>` key would defeat that dedupe and double-deliver.
+    const idempotencyKey = retryIdempotencyKey(
+      (orig as any).idempotency_key as string | null,
+      data.batch_key,
+      orig.recipient_user_id ?? data.recipient_email,
+    );
     const res = await sendTransactionalEmailServer({
       templateName: orig.template_name as string,
       recipientEmail: data.recipient_email,

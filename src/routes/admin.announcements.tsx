@@ -33,7 +33,7 @@ export const Route = createFileRoute("/admin/announcements")({
   component: AnnouncementsPage,
 });
 
-const ROLE_OPTIONS = ["admin", "moderator", "store_manager", "tournament_manager", "host"];
+const ROLE_OPTIONS = ["admin", "moderator", "store_manager", "tournament_manager"];
 
 type FormState = {
   title: string;

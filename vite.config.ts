@@ -6,7 +6,6 @@
 // You can pass additional config via defineConfig({ vite: { ... } }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
-import { VitePWA } from "vite-plugin-pwa";
 import type { ConfigEnv, Plugin, PluginOption, UserConfig } from "vite";
 
 function createWindowsSafeMcpPlugin(): Plugin {
@@ -63,70 +62,19 @@ const createConfig = defineConfig({
       // Exposes /mcp for external AI clients (ChatGPT, Claude, Codex).
       // Reads src/lib/mcp/index.ts and emits the HTTP + OAuth metadata routes.
       createWindowsSafeMcpPlugin(),
-      // ILWIR Arena precache SW — scoped to the arena surface only.
-      // Registered from a strictly-guarded wrapper (src/lib/arena-sw-register.ts)
-      // and NEVER in dev/preview/iframe/?sw=off. Coexists with the existing
-      // firebase-messaging-sw.js (different filename + scope, and denylisted
-      // from navigation fallback).
-      clientOnlyPlugins(
-        VitePWA({
-          // Custom filename to avoid clashing with any future /sw.js at root.
-          filename: "arena-sw.js",
-          registerType: "autoUpdate",
-          // The wrapper module is the ONLY registrar.
-          injectRegister: null,
-          devOptions: { enabled: false },
-          // No manifest here — the app already ships /manifest.webmanifest.
-          manifest: false,
-
-        workbox: {
-          // Precache only what the arena needs: main entry HTML shell + hashed
-          // JS/CSS chunks. Anything not matched is left to the network cache.
-          // Bump the per-file precache ceiling so the app's large main bundle
-          // (currently ~3 MB) is precached instead of failing the build.
-          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-          globPatterns: ["**/*.{js,css,html,woff2}"],
-
-          globIgnores: [
-            "**/firebase-messaging-sw.js",
-            "**/sw.js",
-            "**/service-worker.js",
-            "**/arena-sw.js",
-          ],
-          navigateFallback: "/index.html",
-          navigateFallbackDenylist: [
-            /^\/firebase-messaging-sw\.js/,
-            /^\/sw\.js/,
-            /^\/service-worker\.js/,
-            /^\/arena-sw\.js/,
-            /^\/api\//,
-            /^\/~oauth/,
-          ],
-          // NetworkFirst for HTML navigations so new deploys aren't pinned.
-          runtimeCaching: [
-            {
-              urlPattern: ({ request }) => request.mode === "navigate",
-              handler: "NetworkFirst",
-              options: {
-                cacheName: "arena-html",
-                networkTimeoutSeconds: 3,
-                expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 7 },
-              },
-            },
-            {
-              urlPattern: ({ url, sameOrigin }) =>
-                sameOrigin && /\/assets\/.+\.(?:js|css|woff2?)$/.test(url.pathname),
-              handler: "CacheFirst",
-              options: {
-                cacheName: "arena-assets",
-                expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              },
-            },
-          ],
-          cleanupOutdatedCaches: true,
-        },
-      }),
-    ),
+      // NOTE: the ILWIR Arena precache SW (VitePWA, filename arena-sw.js) was
+      // REMOVED 2026-09-17. Its workbox shell is a root-scope navigation
+      // fallback that competed with firebase-messaging-sw.js for the "/"
+      // scope — push delivery is the platform-wide contract, so the arena SW
+      // was never registered (its registrar was a no-op that unregistered
+      // stale copies, and the boot prune deleted its caches). Shipping a ~3MB
+      // precache bundle no client ever registers is dead weight, and the
+      // ArenaOfflineReadiness pill that consumed it was stuck on "Priming"
+      // forever — a control that lied about its state. Offline navigation
+      // still degrades through firebase-messaging-sw.js → /offline.html
+      // (whose cache is now exempt from the boot prune). To restore cold
+      // offline, re-add `clientOnlyPlugins(VitePWA({...}))` under a NON-ROOT
+      // scope so it cannot evict the push worker.
     ],
 
   },

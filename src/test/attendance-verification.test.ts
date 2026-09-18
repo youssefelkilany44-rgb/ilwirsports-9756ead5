@@ -77,11 +77,13 @@ describe("ATT-2 · QR-backed writers stamp the canonical evidence", () => {
     const body = fnBody(src, "scanAttendance");
     const scanWrite = src.slice(src.indexOf("async function runScan"));
 
-    // Session 4 boundary: attended_at is no longer writable by a direct
-    // PostgREST UPDATE — not even by the host. The scan path must go through
-    // stamp_verified_attendance_by_host, which re-checks host authority AND
-    // QR-token possession inside a SECURITY DEFINER body.
-    expect(scanWrite).toContain("stamp_verified_attendance_by_host");
+    // Challenge authority (migration 20260918): attended_at is writable only
+    // behind the stamper flag, and the scan path must go through
+    // consume_attendance_challenge, which verifies the participant-presented
+    // one-time credential (not a host-supplied token) inside a SECURITY
+    // DEFINER body. The legacy token-only stamp RPC is retired from this path.
+    expect(scanWrite).toContain("consume_attendance_challenge");
+    expect(scanWrite).not.toContain("stamp_verified_attendance_by_host");
     expect(scanWrite).not.toContain("attended_at: new Date().toISOString()");
     expect(
       /from\("session_participants"\)[\s\S]{0,200}?\.update\(\{[^}]*attended_at/s.test(scanWrite),

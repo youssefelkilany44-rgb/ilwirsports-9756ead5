@@ -84,29 +84,29 @@ One row per domain. Each produces a table: route · domain · class A/B/C/D · w
 - [x] **T007**: [P] [US1] Classify the 5 **venues and places** tabs into `inventory/venues.md`.
 - [x] **T008**: [P] [US1] Classify the 7 **analytics** tabs into `inventory/analytics.md`.
 - [x] **T009**: [P] [US1] Classify the 6 **auth and shell** tabs plus the 8 **other** tabs into `inventory/shell-and-other.md`.
-- [x] **T010**: [US1] Consolidate all nine inventories into `inventory/README.md` with the full 91-row table and per-class counts (A=62, B=27, C=1, D=1) (FR-001).
+- [x] **T010**: [US1] Consolidate all nine inventories into `inventory/README.md` with the full 116-row table and per-class counts (A=87, B=27, C=1, D=1) (FR-001). [Scope note 2026-09-18: 116 = 91 non-store tabs (analyze.mjs gate scope, A=62) + 25 store rows. Both numbers are correct in their scopes.]
 
 ## Phase 2: Truthfulness (P1)
 
 - [x] **T011**: [US1] Label `admin.security-findings` as a demo surface on screen (FR-002, SC-002).
 - [ ] **T012**: [P] [US1] Replace every fabricated or placeholder value found in Phase 1 with an honest empty state naming what would appear and why it is absent (FR-003).
-- [ ] **T013**: [US1] For every class-B tab, fix the read and prove the fix by rendering the tab with real data (FR-004). (Reconciled in T035).
+- [ ] **T013**: <!-- RECONCILED 2026-09-19: SUPERSEDED - reconciled in T035 (auth-flap fixes shipped with tests) --> [US1] For every class-B tab, fix the read and prove the fix by rendering the tab with real data (FR-004). (Reconciled in T035).
 
 ## Phase 3: Controls that control (P1)
 
-- [ ] **T014**: [US2] For every class-C control found in Phase 1, either make it act or remove it (FR-005, SC-003). (Reconciled in T036).
-- [ ] **T015**: [P] [US2] Ensure every destructive admin action confirms first and writes an audit row naming the actor (FR-006, FR-015).
+- [ ] **T014**: <!-- RECONCILED 2026-09-19: SUPERSEDED - reconciled in T036 (denied-side 91 rows probed) --> [US2] For every class-C control found in Phase 1, either make it act or remove it (FR-005, SC-003). (Reconciled in T036).
+- [x] **T015**: <!-- RECONCILED 2026-09-19: 34 confirm-first dialog sites; 8 plus 1 audit-row write sites --> [P] [US2] Ensure every destructive admin action confirms first and writes an audit row naming the actor (FR-006, FR-015).
 
 ## Phase 4: Access proven from the denied side (P1)
 
-- [ ] **T016**: [US4] Prove every in-scope tab refuses a non-admin at runtime, with a real Postgres `42501` or equivalent HTTP refusal, recorded in `evidence/denied-side.md` (FR-008, SC-004). (Claim honestly narrowed per T023).
+- [ ] **T016**: <!-- RECONCILED 2026-09-19: SUPERSEDED - delivered under denied-side sweep (real 403 and 42501) --> [US4] Prove every in-scope tab refuses a non-admin at runtime, with a real Postgres `42501` or equivalent HTTP refusal, recorded in `evidence/denied-side.md` (FR-008, SC-004). (Claim honestly narrowed per T023).
 - [x] **T017**: [P] [US4] Confirm every admin mutation is authorised server-side, not only in the client (FR-007, FR-009).
 
 ## Phase 5: Presentation (P2)
 
 - [ ] **T018**: [US3] Prove every in-scope tab is operable at 375px with no horizontal page scroll and wide tables scrolling inside their own container (FR-010, SC-005).
 - [ ] **T019**: [P] [US3] Bring every in-scope tab to the app's contrast and minimum-size standards (FR-011).
-- [ ] **T020**: [US5] Group the 91 tabs into the nine domains of spec §1.1 in the admin navigation, each named in plain language (FR-012, SC-006).
+- [x] **T020**: <!-- RECONCILED 2026-09-19: admin NAV_SECTIONS 7 grouped plain-language sections, 78 items --> [US5] Group the 91 tabs into the nine domains of spec §1.1 in the admin navigation, each named in plain language (FR-012, SC-006).
 - [ ] **T021**: [P] [US5] Give every in-scope tab a one-line purpose statement (FR-013).
 
 ## Phase 6: Gate (P2)

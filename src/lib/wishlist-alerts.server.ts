@@ -46,13 +46,23 @@ function formatPrice(cents: number | null | undefined, currency = "MYR") {
 
 export async function drainWishlistAlerts(limit = 50): Promise<DrainResult> {
   const out: DrainResult = { events: 0, sent: 0, skipped: 0, failed: 0 };
+  const empty: DrainResult = { events: 0, sent: 0, skipped: 0, failed: 0 };
 
-  const { data: events } = await supabaseAdmin
-    .from("wishlist_alert_events")
-    .select("id, kind, product_id, variant_id, old_value, new_value, event_key")
-    .is("processed_at", null)
-    .order("created_at", { ascending: true })
-    .limit(limit);
+  let events;
+  try {
+    const res = await supabaseAdmin
+      .from("wishlist_alert_events")
+      .select("id, kind, product_id, variant_id, old_value, new_value, event_key")
+      .is("processed_at", null)
+      .order("created_at", { ascending: true })
+      .limit(limit);
+    events = res.data;
+  } catch (err) {
+    // A construction-time throw (missing service key) or DB outage must not
+    // stall the whole cron queue — report an empty drain instead.
+    console.error("[drainWishlistAlerts] initial fetch failed, empty drain", err);
+    return empty;
+  }
 
   const list = (events ?? []) as EventRow[];
   out.events = list.length;

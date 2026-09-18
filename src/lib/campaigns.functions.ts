@@ -490,7 +490,10 @@ export const listMonitoring = createServerFn({ method: "POST" })
     const { data: campaigns } = await supabaseAdmin
       .from("push_campaigns")
       .select(
-        "id,title,status,audience,scheduled_at,sent_at,sent_count,delivered_count,opened_count,clicked_count,failed_count,category,created_at,cancelled_at,is_test",
+        // body/url/deep_link_target must travel with the row: the campaign
+        // editor re-saves what it loads, and omitting them silently wiped
+        // the message body and rewrote the deep link on every edit.
+        "id,title,body,url,deep_link_target,status,audience,scheduled_at,sent_at,sent_count,delivered_count,opened_count,clicked_count,failed_count,category,created_at,cancelled_at,is_test",
       )
       .order("created_at", { ascending: false })
       .limit(data.limit);

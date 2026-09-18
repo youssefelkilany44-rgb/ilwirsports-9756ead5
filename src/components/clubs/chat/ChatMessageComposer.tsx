@@ -20,6 +20,8 @@ export function ChatMessageComposer({
 }: ChatMessageComposerProps) {
   const { t } = useI18n();
   const [text, setText] = useState("");
+  const [failedText, setFailedText] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Auto-grow textarea up to 120px
@@ -42,12 +44,31 @@ export function ChatMessageComposer({
     }
   };
 
-  const handleSubmit = async () => {
-    if (!canSend) return;
-    const bodyToSend = text.trim();
+  const handleSubmit = async (retryBody?: string) => {
+    const bodyToSend = (retryBody ?? text).trim();
+    if (!bodyToSend || isOverLimit || isSending || isMuted) return;
+    // Clear the input immediately for responsiveness, but KEEP the body in
+    // scope: on failure it is restored into a failed state with retry —
+    // never silently lost (session-chat parity).
     setText("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
-    await onSend(bodyToSend);
+    setFailedText(null);
+    setSendError(null);
+    try {
+      await onSend(bodyToSend);
+    } catch (e: any) {
+      setFailedText(bodyToSend);
+      setSendError(e?.message ?? "Send failed");
+    }
+  };
+
+  const handleRetry = () => {
+    if (failedText) void handleSubmit(failedText);
+  };
+
+  const handleDiscardFailed = () => {
+    setFailedText(null);
+    setSendError(null);
   };
 
   const formattedMuteTime = mutedUntil
@@ -104,7 +125,7 @@ export function ChatMessageComposer({
 
             <button
               type="button"
-              onClick={handleSubmit}
+              onClick={() => void handleSubmit()}
               disabled={!canSend}
               aria-label={t("club.chat.send")}
               data-testid="chat-send-btn"
@@ -122,6 +143,35 @@ export function ChatMessageComposer({
               )}
             </button>
           </div>
+        </div>
+      )}
+      {failedText !== null && (
+        <div
+          role="alert"
+          data-testid="chat-send-failed"
+          className="mt-2 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[12px]"
+        >
+          <p className="min-w-0 flex-1 truncate text-rose-200">
+            Not delivered{sendError ? ` — ${sendError}` : ""}. Your text is preserved.
+          </p>
+          <button
+            type="button"
+            onClick={handleRetry}
+            disabled={isSending || isMuted}
+            data-testid="chat-retry-btn"
+            className="shrink-0 rounded-full bg-pearl px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-onyx disabled:opacity-50"
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            onClick={handleDiscardFailed}
+            data-testid="chat-discard-btn"
+            aria-label="Discard unsent message"
+            className="shrink-0 rounded-full border border-border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-mist"
+          >
+            Discard
+          </button>
         </div>
       )}
     </div>

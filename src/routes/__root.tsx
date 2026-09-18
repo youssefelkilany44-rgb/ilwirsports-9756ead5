@@ -11,6 +11,7 @@ import {
 import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
+import { ConsentBanner } from "@/components/ads/ConsentBanner";
 import { isArenaRoute } from "@/lib/arena-routes";
 
 import { reportClientError } from "@/lib/error-reporter";
@@ -274,7 +275,23 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  head: ({ matches }) => {
+    // Locale pairing for every route the app renders. Without hreflang,
+    // Google saw the ~27 /en-my and /ms-my variants as duplicate content
+    // (~1.5k "Duplicate" Search Console exclusions). Normalize the path by
+    // stripping any existing locale prefix so alternates never stack
+    // (/en-my/en-my/...). x-default points at the un-prefixed URL.
+    const APP_ORIGIN = "https://ilwirsports.app";
+    const last = matches[matches.length - 1];
+    const raw = (last?.pathname ?? "/").replace(/\/+$/, "") || "/";
+    const stripped = raw.replace(/^\/(en|ms)-my(?=\/|$)/, "");
+    const canonPath = stripped === "" ? "/" : stripped;
+    const alternateLinks = [
+      { rel: "alternate" as const, hreflang: "en-MY", href: `${APP_ORIGIN}/en-my${canonPath === "/" ? "" : canonPath}` },
+      { rel: "alternate" as const, hreflang: "ms-MY", href: `${APP_ORIGIN}/ms-my${canonPath === "/" ? "" : canonPath}` },
+      { rel: "alternate" as const, hreflang: "x-default", href: `${APP_ORIGIN}${canonPath}` },
+    ];
+    return {
     meta: [
       { charSet: "utf-8" },
       {
@@ -346,6 +363,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         sizes: "512x512",
         href: "/android-chrome-512x512.png?v=1780500000",
       },
+      ...alternateLinks,
     ],
     scripts: [
       // NOTE: gtag.js and adsbygoogle.js are deliberately NOT declared here.
@@ -400,7 +418,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         }),
       },
     ],
-  }),
+  };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
@@ -478,7 +497,14 @@ function RootComponent() {
         .then((keys) =>
           Promise.all(
             keys
-              .filter((k) => !k.startsWith("firebase-messaging"))
+              // Keep FCM's own caches and the offline shell the messaging SW
+              // precaches on install (ilwir-offline-v1). Deleting the offline
+              // shell on boot meant the SW install hook never re-fired, so
+              // offline navigation fell through to the 503 text body.
+              .filter(
+                (k) =>
+                  !k.startsWith("firebase-messaging") && k !== "ilwir-offline-v1",
+              )
               .map((key) => caches.delete(key)),
           ),
         )
@@ -656,7 +682,25 @@ function RootComponent() {
 
   // Ads are suppressed everywhere the bottom nav is hidden, explicitly on
   // every Arena surface, and strictly on worship surfaces (FR-013 / SC-007).
-  const hideAdSlot = hideBottomNav || isArena || isWorshipSurface(pathname);
+  // PLUS: AdSense policy forbids ads on transactional, private, and
+  // account surfaces — checkout/cart/orders, private chats/DMs, settings,
+  // membership checkout, payment flows, and auth/onboarding. Store PDP/cart
+  // purchase-critical surfaces stay ad-free to protect conversion too.
+  const isTransactionalOrPrivate =
+    pathname.startsWith("/checkout") ||
+    pathname.startsWith("/cart") ||
+    pathname.startsWith("/orders") ||
+    pathname.startsWith("/chats") ||
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/membership") ||
+    pathname.startsWith("/payment") ||
+    pathname.startsWith("/notifications") ||
+    pathname === "/login" ||
+    pathname === "/onboarding" ||
+    pathname.startsWith("/product") ||
+    pathname.startsWith("/auth");
+  const hideAdSlot =
+    hideBottomNav || isArena || isWorshipSurface(pathname) || isTransactionalOrPrivate;
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -752,6 +796,7 @@ function RootComponent() {
             <PerfLoggerOverlay />
             <BackendErrorsOverlay />
             <SessionExpiredSheet />
+            <ConsentBanner />
             <IntroSplash />
             <RealtimeNotifications />
             <XpRealtimeWatcher />

@@ -10,10 +10,11 @@ describe("xp-aggregation-excludes-honours static audit", () => {
     "src/lib/leaderboards.functions.ts",
     "src/lib/reputation-compute.server.ts",
     "src/lib/admin-users.functions.ts",
-    "src/lib/store-rewards.functions.ts",
+    // NOTE 2026-09-17: store-rewards.functions.ts and
+    // locked-motivation.functions.ts were removed as dead code (no live
+    // importer; wave-4 dead-code purge). They are intentionally absent here.
     "src/lib/mcp/tools/get-my-progress.ts",
     "src/lib/rewards-intelligence.functions.ts",
-    "src/lib/locked-motivation.functions.ts",
     "src/lib/personal-motivation.functions.ts",
   ];
 

@@ -15,7 +15,14 @@ import { DiscoveryRails } from "@/components/seo/DiscoveryRails";
 
 export const Route = createFileRoute("/blog/$slug")({
   loader: async ({ params }) => {
-    const article = await getPublicArticle({ data: { slug: params.slug } });
+    let article;
+    try {
+      article = await getPublicArticle({ data: { slug: params.slug } });
+    } catch (err) {
+      // A backend hiccup must read as a 404 (non-500) on an indexed URL.
+      console.error("[blog.$slug] article fetch failed → notFound", err);
+      throw notFound();
+    }
     if (!article) throw notFound();
     const [related, rails] = await Promise.all([
       getRelatedArticles({

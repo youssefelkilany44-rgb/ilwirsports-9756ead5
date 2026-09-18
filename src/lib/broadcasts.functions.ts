@@ -20,6 +20,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { validateBroadcastAudience } from "@/lib/broadcast-lifecycle";
+import { recordAdminAudit } from "./admin-audit.server";
 
 const ADMIN_ROLES = ["admin"] as const;
 
@@ -165,6 +166,12 @@ export const createBroadcast = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: userId,
+      action: "broadcast.create",
+      resourceType: "notification_campaign",
+      resourceId: row.id,
+    });
     return { id: row.id, recipient_count: recipients.length, status };
   });
 
@@ -183,6 +190,12 @@ export const cancelBroadcast = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .in("status", ["draft", "queued"]);
     if (error) throw new Error(error.message);
+    await recordAdminAudit({
+      actorId: userId,
+      action: "broadcast.cancel",
+      resourceType: "notification_campaign",
+      resourceId: data.id,
+    });
     return { ok: true };
   });
 
@@ -257,6 +270,12 @@ export const sendBroadcastNow = createServerFn({ method: "POST" })
       .update({ status: "queued", scheduled_for: new Date().toISOString() })
       .eq("id", data.id)
       .in("status", ["draft", "queued"]);
+    await recordAdminAudit({
+      actorId: userId,
+      action: "broadcast.dispatch_now",
+      resourceType: "notification_campaign",
+      resourceId: data.id,
+    });
     return dispatchCampaign(data.id);
   });
 

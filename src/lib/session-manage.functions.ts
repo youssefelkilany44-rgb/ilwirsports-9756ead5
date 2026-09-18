@@ -203,6 +203,28 @@ export const updateSessionFields = createServerFn({ method: "POST" })
     if (current.status === "cancelled") {
       throw new Error("This session has been cancelled and can't be edited.");
     }
+    // A session that has started, ended, or completed is history — rescheduling
+    // it rewrites the past for everyone who played, and shrinking capacity
+    // below headcount strands the roster. Time, capacity, and fee edits are
+    // create-new-session territory once the whistle has blown.
+    {
+      const started =
+        (current as any).start_at != null &&
+        new Date((current as any).start_at).getTime() <= Date.now();
+      if (started || current.status === "ended" || current.status === "completed") {
+        const p0: any = (data as any).patch ?? {};
+        if (
+          p0.start_at !== undefined ||
+          p0.end_at !== undefined ||
+          p0.capacity !== undefined ||
+          p0.fee_cents !== undefined
+        ) {
+          throw new Error(
+            "This session has already started and its time, capacity, and fee are locked. Create a new session instead.",
+          );
+        }
+      }
+    }
 
     const p: any = data.patch;
     const changes: Change[] = [];
@@ -636,7 +658,7 @@ export const cancelSessionWithBroadcast = createServerFn({ method: "POST" })
     const current = await assertHost(supabase, userId, data.session_id);
     const supabaseAdmin = await getSessionAdminClient();
     if (current.status === "cancelled") {
-      return { ok: true, alreadyCancelled: true };
+      throw new Error("This session has been cancelled and can't be edited.");
     }
 
     const { error } = await supabaseAdmin
@@ -648,6 +670,51 @@ export const cancelSessionWithBroadcast = createServerFn({ method: "POST" })
       })
       .eq("id", data.session_id);
     if (error) throw new Error(error.message);
+
+    // Paid-session refund ledger — mirrors cancel_session_with_audit
+    // (migration 20260823190000). Without this, cancelling a paid session
+    // through the host console recorded zero refund obligation and paid
+    // players silently lost their fee. Ledger-only: the admin refund funnel
+    // stays the settlement authority. The NOT EXISTS guard keeps retries
+    // and double-cancels idempotent.
+    if ((current.fee_cents ?? 0) > 0) {
+      try {
+        const { data: paid } = await supabaseAdmin
+          .from("participant_payments")
+          .select("id, amount_cents")
+          .eq("session_id", data.session_id)
+          .eq("status", "approved");
+        const paidRows = (paid ?? []) as { id: string; amount_cents: number }[];
+        if (paidRows.length) {
+          const { data: existing } = await supabaseAdmin
+            .from("payment_refund_events")
+            .select("payment_id")
+            .in(
+              "payment_id",
+              paidRows.map((p) => p.id),
+            )
+            .eq("action", "session_cancelled_refund");
+          const done = new Set((existing ?? []).map((r: any) => r.payment_id));
+          const fresh = paidRows.filter((p) => !done.has(p.id));
+          if (fresh.length) {
+            await supabaseAdmin.from("payment_refund_events").insert(
+              fresh.map((p) => ({
+                payment_id: p.id,
+                action: "session_cancelled_refund",
+                actor_id: userId,
+                note: "Session cancelled by host; refund owed to participant.",
+                amount_cents: p.amount_cents,
+              })),
+            );
+          }
+        }
+      } catch (e: any) {
+        // The cancel itself must not fail because the ledger write hiccuped —
+        // but unlike email, money must never be silent. The admin refund
+        // funnel reconciles from participant_payments, so log loudly.
+        console.error("[cancelSessionWithBroadcast] refund ledger write failed", e?.message ?? e);
+      }
+    }
 
     const reasonCopy =
       data.reason === "weather"

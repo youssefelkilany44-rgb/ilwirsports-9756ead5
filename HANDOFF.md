@@ -1,3 +1,39 @@
+
+## 2026-09-18 - RELEASE-DOC CORRECTION: packet truth + pre-SQL Lovable gate + executable rollbacks + shipping honesty (no source change)
+
+Release-control-only pass. No production action, no migration applied, no Publish, no reopened P0/P1.
+
+- Re-established truth: origin/main b1a0c9df5; source release candidate 9b49adf75 = exactly 29 ahead (immutable, all evidence/tests bind here); branch tip carries only markdown-only doc corrections on top (tip 9ed0135c9 = 30 ahead at first push of this correction). Working tree clean, diff-check clean. Earlier "28 ahead" was a miscount; fresh external verify of the source candidate = 29.
+- FINAL_OWNER_CUTOVER_PACKET.md corrected: candidate A/B/C rebound to the immutable source candidate 9b49adf75 / 29-ahead with the branch-tip rule stated (owner merges the tip, records MAIN_SHA in N); obsolete 7696e6cce explicitly labelled obsolete.
+- Added LOVABLE_SOURCE_SYNC_GREEN mandatory PRE-SQL gate (§N) + reordered §O to the exact owner sequence: merge → record MAIN_SHA → WAIT until Lovable source == MAIN_SHA (else STOP) → D1-D6 → D7 → Publish already-synced SHA → version.json → live acceptance. Known pre-merge Lovable source b1a0c9df5; re-query at merge time.
+- §P version.json rule: documented prebuild → bump-version.mjs → verify-repo-info lifecycle; committed file is a pre-build artifact (currently 79f2dca19), deployed /version.json is the post-build proof and must report MAIN_SHA after Publish.
+- §J rollbacks made operationally precise: added §Jc pre-flight capture SQL (pg_get_functiondef per replaced object + product row state), replaced "kept in git history" hand-waving with captured-body restoration; D7 rollback is exact inverse SQL with fixed product IDs; no live definitions fabricated (no live connector).
+- §U shipping honesty: classified PARTIALLY_MITIGATED — region derives from client-declared country, postcode is shape-checked only (MY 5-digit, SG 6-digit, others unchecked), geography not independently validated. NOT a launch P0; no third-party address service added for paperwork.
+- D1-D7 business intent unchanged. Still excluded: 2026-09-16 catalog SQL (SUPERSEDED), restock privilege SQL (already effective), duplicate membership-reminder cron. No fake Obsidian stock; preorder semantics intact.
+
+Application source unchanged (markdown only) so the full suite was not re-run.
+
+## 2026-09-18 - FINAL CLOSURE WAVE: 12 commits, cutover packet ready (c595bac7)
+
+Branch program/ilwir-convergence-2026-09-17 = 29 ahead / 0 behind main (b1a0c9df5), HEAD 9b49adf75. tsc clean, build green, diff-check clean. 6 forward migrations (QR challenges, XP gate, chat RLS, membership ordering, club-fee evidence, enrichment). 59 invariant tests + full domain suites green. (Earlier "28 ahead" was a miscount; fresh external verify = 29.)
+
+P0/P1 closed in source: QR nonce authority, verified XP, chat RLS, membership ordering, club-fee HitPay rail, AdSense boundaries + banner, club-chat retry, flex withdraw, enrichment, commerce hardening, spec false-greens, catalog supersede, migration-history (clean).
+
+Single owner document: docs/ai/FINAL_OWNER_CUTOVER_PACKET.md (A�T: SHAs, ordered SQL D1�D7 with pre/post/rollback, exclusions, proof matrices, honest release-law statuses).
+
+STOPPED at the owner production gate per instructions. Next: owner applies D1�D7, publishes, runs �P�T proofs. No force-push. Single writer.
+
+## 2026-09-17 - Convergence program: 15 commits on program/ilwir-convergence-2026-09-17 (b7b5ea271)
+
+Base origin/main b1a0c9df5. Diff: 143 files, +1,519 / -12,359. tsc clean every wave. Production build GREEN (needs NODE_OPTIONS=--max-old-space-size=8192 on this PC). 1,821+ domain tests pass, 0 failures.
+
+SHIPPED: P0 store flagship restore + placeholder 301; /discover 500 fix; 6 more route-500s closed (SEO hubs/blog/authors/PDP degrade, 7-test lock suite); session-join email silence fixed; session cancel refund ledger; membership double-subscribe + renewal double-apply closed; absent-amount hold; truthful cancel response; join/kick/club/edit guards; 30 notify events registered + invariant test; admin P0 confirms + role/broadcast audit; OG is_public; root hreflang; JAKIM foreign-city gate (4 tests); deen user-tz day; auth deep-link threading; dead precache SW + lying pill removed; 93 dead files (~11.5k lines) removed; security CLEAN; final report docs/ai/ILWIR_FINAL_RELEASE_REPORT.md; board docs/ai/ILWIR_MASTER_COMPLETION_BOARD.md.
+
+OWNER-GATED (blocked): production catalog restore SQL (ops/owner-gated/2026-09-17-catalog-restore-obsidian-flagship.sql) + Lovable republish; HitPay sandbox keys; FCM device proof; pg_cron reminder schedule.
+
+ARCHITECTURAL (spec'd, needs live DB): host-alone attendance nonces (A1); chat RLS union (A2); stale provider-cancel sequencing (A3). See final report A1-A4, D1-D4.
+
+ENV LIMITS: local dev client-entry 404 (Lovable quirk, prod unaffected); vitest browser project ICU failure (node runs are the gate); no service key / HitPay vars locally. No force-push. Single writer.
 ## 2026-09-17 - Phase-B release merged to main (owner-authorized)
 
 `main` = `5e7f850ef` (merge of `implement/spec-kit-phase-b-2026-09-16` @ `95f4d24ac`
@@ -3337,3 +3373,14 @@ Lovable Publish proof is included.
 - TESTS: src/test/flex-rating-history-access.test.ts and src/test/flex-rating-history-server-boundary.test.ts passed, 14/14; TypeScript PASS; git diff --check PASS.
 - BLOCKER: this is source evidence. Deployment, live RLS/role behavior, and the profile browser refetch after membership resolution remain unproven. No production SQL, Lovable publish, or main integration was performed.
 - NOT DONE: runtime P1-E proof, TestSprite deployment proof, owner-gated migrations, Store/admin journeys, HitPay settlement, and FCM device delivery.
+
+## 2026-09-19 - FULL TASK RECONCILIATION + GENUINE SOURCE CLOSURE (Branch: program/ilwir-convergence-2026-09-17)
+
+- SOURCE_CODE_CHECKPOINT_SHA: ff2473e40a669a2980c9c4a6eb19134d91bd6a92
+- FEATURE_REMOTE_SHA_AT_SOURCE_CHECKPOINT: ff2473e40a669a2980c9c4a6eb19134d91bd6a92 (pushed; git push e8d889d64..ff2473e40)
+- CANDIDATE_TRUTH: candidate REBASED from 9b49adf75 (29 ahead) to ff2473e40 (32 ahead). 9b49adf75 is SUPERSEDED - the reconciliation proved it carried 4 unclosed source gaps. Merging 9b49adf75 ships receipts that render MYR 0.00 and an unguarded email pipeline.
+- DID: reconciled all 855 checkbox rows across Specs 001-013 against current source (506 -> 670 checked, each with file:line or test evidence). Found and closed the only 4 genuine source gaps: S-X02 (player-identity no longer mirrors the XP curve inline; imports canonical levelFromXp from xp-utils.ts), S-X03 (new xp-curve-drift-gate.test.ts, 4 tests), T012 (fetchOrderBreakdown reads persisted orders subtotal/shipping/discount cents; guest AND member receipts render real lines, receipt-breakdown-wiring.test.ts 3 tests), T034 (email QA inbox guard qaRecipientAllowed/ILWIR_QA_EMAIL_DOMAINS fail-closed; stale-pending reaper pickStaleDispatchIds/reapStaleEmailDispatches; retryIdempotencyKey reuse so a provider timeout cannot double-deliver, email-qa-guard-reaper.test.ts 7 tests). Fixed the one test my T012 change disturbed (guest-account-total-cents-audit mock now covers the orders select path; back to 8/8).
+- TESTS: full suite 6980 passed / 172 skipped / 12 failed. All 12 failures attributed by git stash (reproduced with candidate source stashed) to the pre-existing base: sweeper 7 (test mock table registry), season-close 2 suites (import non-existent season-close-scheduler.server.ts), privilege/restock/skeletons/flex-links/session-cohost 5 (pre-existing assertion drift). Zero candidate regressions. 3 new suites 14/14. TypeScript PASS; vite build green; git diff --check PASS.
+- REMAINING 185 UNCHECKED ARE NOT MISSING SOURCE: live-DB proof, device proof, provider proof, owner-gated migrations (Teams Phase 7 T091-T099 / Club Verification Phase 9 T121-T128 blocked on owner-forbidden migration N8), FUTURE_NON_LAUNCH infrastructure (S-K09 domain-event outbox). Zero launch-critical source requirements remain unimplemented.
+- BLOCKER: production cutover cannot run from this machine (no live DB connector, no Lovable API access, no device). DB_GREEN / PAYMENT_GREEN / LIVE_GREEN / DEVICE_GREEN stay owner-side. Owner production authorization for live SQL apply is not demonstrable from this session.
+- NOT DONE: live D1-D7 apply and acceptance, Lovable Publish, sandbox E2E with real keys, FCM device delivery, and the 12 pre-existing test failures (left untouched - out of scope for this cutover, and the owner did not ask for them).

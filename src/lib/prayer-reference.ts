@@ -507,7 +507,16 @@ export function resolveJakimZone(lat: number, lng: number): JakimZone | null {
   if (!isInMalaysia(lat, lng)) return null;
   const state = resolveMalaysianState(lat, lng);
   const hit = nearestZone(lat, lng, candidateZonesFor(state));
-  return hit ? { code: hit.zone.code, name: hit.zone.name } : null;
+  if (!hit) return null;
+  // When the state polygon couldn't be resolved we fell back to a global
+  // nearest-centroid. Neighbouring countries (Pontianak ID, Brunei BN) sit
+  // inside the coarse national bbox but outside every state polygon, and
+  // without a distance gate they would be labelled with an official
+  // Malaysian e-Solat zone — a worship-truth violation. Only trust the
+  // fallback within ~25km of a gazetted centroid; beyond that, return null
+  // so the authority planner falls through to a calculated method.
+  if (state == null && hit.distanceKm > 25) return null;
+  return { code: hit.zone.code, name: hit.zone.name };
 }
 
 /** Detailed zone resolution used by the debug panel + dev verifier. */
@@ -536,6 +545,19 @@ export function resolveJakimZoneDetailed(
   }
   const state = resolveMalaysianState(lat, lng);
   const hit = nearestZone(lat, lng, candidateZonesFor(state));
+  // Distance gate — see resolveJakimZone. A state-less match far from any
+  // gazetted centroid means the point is outside Malaysia even though the
+  // coarse bbox said otherwise.
+  if (state == null && hit && hit.distanceKm > 25) {
+    return {
+      zone: null,
+      distanceKm: hit.distanceKm,
+      inMalaysia: true,
+      inSingapore: inSg,
+      state,
+      stateGuarded: false,
+    };
+  }
   return {
     zone: hit ? { code: hit.zone.code, name: hit.zone.name } : null,
     distanceKm: hit ? hit.distanceKm : null,

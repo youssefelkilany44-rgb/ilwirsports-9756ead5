@@ -1,60 +1,5 @@
 [
   {
-    "generatedAt": "2026-08-23T11:00:34.537Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-23T16:23:01.200Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-24T05:22:00.311Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-24T06:30:58.681Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
-    "generatedAt": "2026-08-24T08:10:55.268Z",
-    "totals": {
-      "hubs": 38,
-      "failing": 0,
-      "passing": 38,
-      "avgWordCount": 878,
-      "avgFaqs": 7.5,
-      "avgLinks": 14.9
-    }
-  },
-  {
     "generatedAt": "2026-08-24T08:17:21.558Z",
     "totals": {
       "hubs": 38,
@@ -980,6 +925,61 @@
   },
   {
     "generatedAt": "2026-09-15T08:48:43.479Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-17T03:04:32.011Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-17T03:07:46.974Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-17T03:10:21.189Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-17T03:13:04.714Z",
+    "totals": {
+      "hubs": 38,
+      "failing": 0,
+      "passing": 38,
+      "avgWordCount": 878,
+      "avgFaqs": 7.5,
+      "avgLinks": 14.9
+    }
+  },
+  {
+    "generatedAt": "2026-09-17T07:55:18.367Z",
     "totals": {
       "hubs": 38,
       "failing": 0,

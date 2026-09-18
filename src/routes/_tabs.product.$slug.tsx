@@ -96,6 +96,9 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
   // 301: the flagship jersey's slug was renamed ilwir-home-kit ->
   // ilwir-obsidian-energy (migration 20260822010000). Permanently redirect the
   // old URL so indexed links, ads, and shared receipts keep their SEO equity.
+  // 301: the erroneous 2026-09-16 placeholder product slug (archived by
+  // owner decision 2026-09-17) was retired; redirect it to the restored
+  // flagship so no public URL 404s and equity consolidates on one canonical.
   beforeLoad: ({ params }) => {
     if (params.slug === "ilwir-home-kit") {
       throw redirect({
@@ -104,8 +107,25 @@ export const Route = createFileRoute("/_tabs/product/$slug")({
         statusCode: 301,
       });
     }
+    if (params.slug === "ilwir-house-jersey-obsidian") {
+      throw redirect({
+        to: "/product/$slug",
+        params: { slug: "ilwir-obsidian-energy" },
+        statusCode: 301,
+      });
+    }
   },
-  loader: ({ params }) => getProductSeo({ data: { slug: params.slug } }),
+  loader: async ({ params }) => {
+    // The component renders ProductUnavailable for null, but a throw in the
+    // backend (missing env key, DB outage) would bypass it to the root
+    // error screen on a revenue surface. Degrade to null instead.
+    try {
+      return await getProductSeo({ data: { slug: params.slug } });
+    } catch (err) {
+      console.error("[product.$slug] seo loader degraded to null", err);
+      return null;
+    }
+  },
   head: ({ params, loaderData }) => {
     const url = `https://ilwirsports.app/product/${params.slug}`;
     const seo = loaderData as ProductSeo;

@@ -415,6 +415,112 @@ export const joinFlexDivision = createServerFn({ method: "POST" })
     return row;
   });
 
+// ──────────────────────────────────────────────────────────────────────────
+// 3a) withdrawFlexEntry — the legitimate player exit (Spec-owned).
+// A player may retire THEMSELVES from an open/active season: their row flips
+// to withdrawn, and their still-open matches (proposed/accepted) void so
+// opponents are not stranded. Played or disputed matches are history and
+// stay untouched; ratings from completed matches stand. Paid entry fees are
+// forfeited (no flex refund rail exists — stated honestly, never implied).
+// Organizer/admin removal stays a separate path (RLS delete); this fn
+// refuses to touch any other player. Idempotent: already-withdrawn returns
+// ok without further writes.
+// ──────────────────────────────────────────────────────────────────────────
+export const withdrawFlexEntry = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        season_id: z.string().uuid(),
+        reason: z.string().trim().max(280).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: player, error: pErr } = await supabaseAdmin
+      .from("flex_players")
+      .select("id, status")
+      .eq("season_id", data.season_id)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (pErr) throw new Error(pErr.message);
+    if (!player) throw new Error("not_entered");
+    if ((player as any).status === "withdrawn") return { ok: true, already: true };
+    if ((player as any).status !== "active") throw new Error("invalid_status");
+
+    const { data: season } = await supabaseAdmin
+      .from("league_seasons")
+      .select("id, status")
+      .eq("id", data.season_id)
+      .maybeSingle();
+    if ((season as any)?.status === "completed") {
+      throw new Error("season_closed");
+    }
+
+    // Flip self only. The eq(user_id) + eq(status active) makes this safe
+    // under races: a concurrent withdraw converges, and nobody else's row
+    // can match.
+    const { data: flipped, error: fErr } = await supabaseAdmin
+      .from("flex_players")
+      .update({ status: "withdrawn" })
+      .eq("id", (player as any).id)
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .select("id")
+      .maybeSingle();
+    if (fErr) throw new Error(fErr.message);
+    if (!flipped) return { ok: true, already: true };
+
+    // Void still-open matches (proposed/accepted) on either side so
+    // opponents are released deterministically. Played/disputed/void stay.
+    await supabaseAdmin
+      .from("flex_matches")
+      .update({ status: "void" })
+      .eq("season_id", data.season_id)
+      .in("status", ["proposed", "accepted"])
+      .or(
+        `side_a_player_id.eq.${(player as any).id},side_b_player_id.eq.${(player as any).id}`,
+      );
+
+    try {
+      await supabaseAdmin.from("payment_audit_logs").insert({
+        actor_id: userId,
+        action: "flex_entry_withdraw",
+        new_status: "withdrawn",
+        reason: `season:${data.season_id}${data.reason ? ` note:${data.reason}` : ""}`,
+      } as any);
+    } catch {
+      // audit is best-effort; the state flip above is authoritative
+    }
+    try {
+      const { data: sRow } = await supabaseAdmin
+        .from("league_seasons")
+        .select("league_id, leagues!inner(organizer_id)")
+        .eq("id", data.season_id)
+        .maybeSingle();
+      const orgId = (sRow as any)?.leagues?.organizer_id as string | undefined;
+      if (orgId && orgId !== userId) {
+        const { notifyUsers } = await import("@/lib/notify.server");
+        await notifyUsers({
+          userIds: [orgId],
+          category: "sessions",
+          title: "Player withdrew from flex season",
+          body: "An open match may have been voided — check the fixtures.",
+          url: `/leagues`,
+          source: "flex-leagues.withdraw",
+          event: "flex_player_withdrew",
+          dedupeKey: `flex_withdraw:${data.season_id}:${userId}`,
+        });
+      }
+    } catch (e) {
+      console.warn("[withdrawFlexEntry] notify failed", (e as Error).message);
+    }
+    return { ok: true };
+  });
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 3b) startFlexEntryCheckout — REAL HitPay for flex-league season entry.
 // Creates an `orders` row + HitPay payment-request; webhook activates

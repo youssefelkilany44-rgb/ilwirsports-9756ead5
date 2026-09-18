@@ -82,8 +82,9 @@ const railsCache = new Map<string, { at: number; payload: DiscoveryRailsPayload 
 /**
  * Minimal taxonomy-only payload. Served instantly when the DB is slow or
  * unreachable so /discover and hub pages never hang on a cold loader.
+ * Exported so the resilience contract can be tested without a Start runtime.
  */
-function buildFallbackPayload(ctx: z.infer<typeof Input>): DiscoveryRailsPayload {
+export function buildFallbackPayload(ctx: z.infer<typeof Input>): DiscoveryRailsPayload {
   const currentSport = ctx.sport ? getSport(ctx.sport) : null;
   const currentCountry = ctx.country ? getCountry(ctx.country) : null;
   const trendingSports: RailLink[] = SPORTS.filter((s) => s.slug !== currentSport?.slug)
@@ -134,39 +135,41 @@ export const getDiscoveryRails = createServerFn({ method: "GET" })
     const currentSport = ctx.sport ? getSport(ctx.sport) : null;
     const currentCountry = ctx.country ? getCountry(ctx.country) : null;
 
-    const dbPromise = Promise.all([
-      supabaseAdmin
-        .from("clubs")
-        .select("id, slug, name, city, member_count")
-        .eq("is_public", true)
-        .order("member_count", { ascending: false, nullsFirst: false })
-        .limit(12),
-      supabaseAdmin
-        .from("sessions")
-        .select("id, slug, title, start_at, city, venue_name")
-        .eq("visibility", "public")
-        .eq("status", "scheduled")
-        .gte("start_at", new Date().toISOString())
-        .order("start_at", { ascending: true })
-        .limit(12),
-      supabaseAdmin
-        .from("articles")
-        .select("slug, title, sport_slug, country_code, city, published_at")
-        .eq("status", "published")
-        .order("published_at", { ascending: false, nullsFirst: false })
-        .limit(40),
-      supabaseAdmin
-        .from("articles")
-        .select("slug, title, published_at")
-        .eq("status", "published")
-        .order("published_at", { ascending: false, nullsFirst: false })
-        .limit(8),
-    ]);
-
     let clubsRes: any, sessionsRes: any, articlesRes: any, recentArticlesRes: any;
     try {
+      // The promise array is built INSIDE the try on purpose: supabaseAdmin is
+      // a lazy Proxy that throws on first access when the service-role env is
+      // unavailable. Constructing it outside would bypass the documented
+      // "rails are NEVER empty on a fresh DB" fallback and 500 the page.
       const settled = await Promise.race([
-        dbPromise,
+        Promise.all([
+          supabaseAdmin
+            .from("clubs")
+            .select("id, slug, name, city, member_count")
+            .eq("is_public", true)
+            .order("member_count", { ascending: false, nullsFirst: false })
+            .limit(12),
+          supabaseAdmin
+            .from("sessions")
+            .select("id, slug, title, start_at, city, venue_name")
+            .eq("visibility", "public")
+            .eq("status", "scheduled")
+            .gte("start_at", new Date().toISOString())
+            .order("start_at", { ascending: true })
+            .limit(12),
+          supabaseAdmin
+            .from("articles")
+            .select("slug, title, sport_slug, country_code, city, published_at")
+            .eq("status", "published")
+            .order("published_at", { ascending: false, nullsFirst: false })
+            .limit(40),
+          supabaseAdmin
+            .from("articles")
+            .select("slug, title, published_at")
+            .eq("status", "published")
+            .order("published_at", { ascending: false, nullsFirst: false })
+            .limit(8),
+        ]),
         new Promise<never>((_, reject) =>
           setTimeout(() => reject(new Error("rails-db-timeout")), RAILS_DB_TIMEOUT_MS),
         ),

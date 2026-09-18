@@ -76,7 +76,22 @@ export const getCitySeoData = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const cityHuman = slugToCityName(data.citySlug);
     const sportHuman = slugToSportName(data.sportSlug);
-
+    // Degraded payload — an SEO hub must never 500 (crawler-facing). If the
+    // DB or the admin client (lazy Proxy, throws at construction when the
+    // service key is missing) fails, return the shell with empty lists so
+    // the route renders its empty state instead of a white error page.
+    const degraded = {
+      sport: sportHuman,
+      city: cityHuman,
+      sportSlug: data.sportSlug,
+      citySlug: data.citySlug,
+      clubs: [],
+      sessions: [],
+      tournaments: [],
+      profiles: [],
+      trendingSports: [],
+    };
+    try {
     // Lookup sport id
     const { data: sportRow } = await supabaseAdmin
       .from("sports")
@@ -203,6 +218,10 @@ export const getCitySeoData = createServerFn({ method: "GET" })
       ),
       trendingSports: trending,
     };
+    } catch (err) {
+      console.error("[getCitySeoData] degraded fallback", err);
+      return degraded;
+    }
   });
 
 async function buildTrendingSports(sportIds: string[], excludeId: string | null) {
@@ -241,6 +260,7 @@ export const getPublicClub = createServerFn({ method: "GET" })
       .parse(d),
   )
   .handler(async ({ data }) => {
+    try {
     const { data: club } = await supabaseAdmin
       .from("clubs")
       .select(
@@ -387,6 +407,13 @@ export const getPublicClub = createServerFn({ method: "GET" })
       tournaments: (tournaments ?? []) as PublicTournamentLite[],
       competingIn,
     };
+    } catch (err) {
+      // A club page must never 500 — the construction-time throw of the
+      // lazy admin Proxy follows the same path as a DB outage. Null lets
+      // the route render its not-found shell instead of a white error page.
+      console.error("[getPublicClub] degraded to null", err);
+      return null;
+    }
   });
 
 // ---------- tournament page ----------
@@ -394,6 +421,7 @@ export const getPublicClub = createServerFn({ method: "GET" })
 export const getPublicTournament = createServerFn({ method: "GET" })
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
+    try {
     const { data: t } = await supabaseAdmin
       .from("tournaments")
       .select(
@@ -416,6 +444,10 @@ export const getPublicTournament = createServerFn({ method: "GET" })
       tournament: t,
       club: club && club.is_public ? club : null,
     };
+    } catch (err) {
+      console.error("[getPublicTournament] degraded to null", err);
+      return null;
+    }
   });
 
 // ---------- public profile head data ----------
@@ -425,6 +457,7 @@ export const getPublicProfileLite = createServerFn({ method: "GET" })
     z.object({ username: z.string().min(1).max(60) }).parse(d),
   )
   .handler(async ({ data }) => {
+    try {
     const { data: p } = await supabaseAdmin
       .from("profiles")
       .select("id,username,display_name,avatar_url,city,bio_public,is_public")
@@ -432,6 +465,10 @@ export const getPublicProfileLite = createServerFn({ method: "GET" })
       .maybeSingle();
     if (!p || !p.is_public) return null;
     return p;
+    } catch (err) {
+      console.error("[getPublicProfileLite] degraded to null", err);
+      return null;
+    }
   });
 
 // ---------- helpers ----------

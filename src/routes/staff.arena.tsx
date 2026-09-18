@@ -52,7 +52,6 @@ import {
   loadAnnouncerEnabled,
   saveAnnouncerEnabled,
 } from "@/hooks/use-arena-announcer";
-import { ArenaOfflineReadiness } from "@/components/arena/ArenaOfflineReadiness";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 
 export const Route = createFileRoute("/staff/arena")({
@@ -420,7 +419,6 @@ function StaffArenaPage() {
           >
             Local only
           </span>
-          <ArenaOfflineReadiness />
           {/* Secondary controls — collapse behind ⋯ on portrait mobile to
               match /sessions/$id/arena. Fullscreen stays visible. */}
           <div className="hidden sm:flex items-center gap-2">

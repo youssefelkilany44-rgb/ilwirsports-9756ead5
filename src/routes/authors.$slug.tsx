@@ -43,6 +43,7 @@ const AUTHORS: Record<string, Author> = {
 const listAuthorArticles = createServerFn({ method: "GET" })
   .inputValidator((d: { author_name: string }) => d)
   .handler(async ({ data }) => {
+    try {
     const { data: rows } = await supabaseAdmin
       .from("articles")
       .select("slug, title, excerpt, published_at, hero_url")
@@ -51,6 +52,12 @@ const listAuthorArticles = createServerFn({ method: "GET" })
       .order("published_at", { ascending: false })
       .limit(50);
     return rows ?? [];
+    } catch (err) {
+      // Author pages must not 500 when the DB hiccups — the route shows an
+      // empty article list instead.
+      console.error("[listAuthorArticles] degraded to []", err);
+      return [];
+    }
   });
 
 export const Route = createFileRoute("/authors/$slug")({

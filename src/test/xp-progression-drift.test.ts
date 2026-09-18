@@ -7,7 +7,8 @@ import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
 const progressionConsumers = [
   "../lib/rewards-intelligence.functions.ts",
   "../routes/rewards.tsx",
-  "../lib/locked-motivation.functions.ts",
+  // NOTE 2026-09-17: locked-motivation.functions.ts removed as dead code
+  // (wave-4 purge). Intentionally absent.
   "../lib/personal-motivation.functions.ts",
 ];
 const catalogConsumers = [

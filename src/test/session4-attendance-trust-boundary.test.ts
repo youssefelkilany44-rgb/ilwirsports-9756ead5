@@ -134,15 +134,17 @@ describe("S4-B · attended_at is a server-authorized stamp (F-02)", () => {
 describe("S4-C · reader and writer halves agree on provenance", () => {
   it("the QR-backed scan writer uses the authorized RPC, not a raw UPDATE", () => {
     const src = read("src/lib/attendance.functions.ts");
-    // Must call the boundary RPC…
-    expect(src).toMatch(/stamp_verified_attendance_by_host/);
+    // Must call the challenge-consume RPC (migration 20260918 supersedes the
+    // token-only stamp path: possession must be participant-presented, not
+    // host-supplied)…
+    expect(src).toMatch(/consume_attendance_challenge/);
     // …and must NOT set attended_at through a direct table update.
     const directStamps =
       src.match(/from\("session_participants"\)[\s\S]{0,200}?\.update\(\{[^}]*attended_at/g) ?? [];
     expect(
       directStamps.length,
       "attendance.functions.ts still writes attended_at via a direct UPDATE — " +
-        "that bypasses the token-checked boundary (F-02)",
+        "that bypasses the challenge-checked boundary",
     ).toBe(0);
   });
 

@@ -6,6 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { levelFromXp } from "@/lib/xp-utils";
 
 const Input = z.object({ userId: z.string().uuid() });
 
@@ -72,28 +73,9 @@ function tierNameFromLevel(level: number): string {
 }
 
 function levelFromTotalXp(xp: number): number {
-  // Mirror of `src/lib/xp-utils.ts` levelFromXp — kept inline here to avoid
-  // pulling client utils into the server-fn module graph. Single source of
-  // truth still lives in xp-utils.ts; if the curve changes, update both.
-  const safe = Math.max(0, xp | 0);
-  let level = 1,
-    acc = 0;
-  const costForLevel = (l: number): number => {
-    if (l < 10) {
-      let n = 200;
-      for (let i = 1; i < l; i++) n = Math.round(n * 1.25);
-      return n;
-    }
-    if (l < 20) return 1400;
-    return 2200;
-  };
-  let need = costForLevel(1);
-  while (acc + need <= safe) {
-    acc += need;
-    level++;
-    need = costForLevel(level);
-  }
-  return level;
+  // Canonical curve lives in `src/lib/xp-utils.ts` (imported above). The former
+  // inline mirror is removed so the curve cannot drift between surfaces.
+  return levelFromXp(xp).level;
 }
 
 export const getPlayerQuickProfile = createServerFn({ method: "POST" })

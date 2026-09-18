@@ -121,7 +121,19 @@ function AdminPaymentsPage() {
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
-                    onClick={() => approveMut.mutate(p.id)}
+                    onClick={() => {
+                      // Real-money approval on one tap is a misclick away from
+                      // marking an unverified receipt paid. Confirm with the
+                      // amount on screen.
+                      if (
+                        !window.confirm(
+                          `Approve this payment${(p as any)?.amount_cents ? ` (${((p as any).amount_cents / 100).toFixed(2)} ${(p as any)?.currency ?? "MYR"})` : ""} and mark the order PAID?`,
+                        )
+                      ) {
+                        return;
+                      }
+                      approveMut.mutate(p.id);
+                    }}
                     disabled={approveMut.isPending}
                   >
                     <Check className="mr-1 h-4 w-4" /> Approve

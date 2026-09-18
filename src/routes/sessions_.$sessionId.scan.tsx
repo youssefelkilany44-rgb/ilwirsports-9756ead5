@@ -92,6 +92,25 @@ function classifyError(msg: string): { reason: ScanReason; copy: string } {
       reason: "not_unlocked",
       copy: "Player still pending payment or waitlist approval.",
     };
+  // Challenge-authority reasons: the credential is stale, spent, or absent.
+  // The fix is always on the player's device (refresh the pass) — never a
+  // bare-ID retry, which the server refuses for mutations.
+  if (m.includes("already used"))
+    return {
+      reason: "unknown",
+      copy: "This QR was already used — ask the player to refresh their attendance pass.",
+    };
+  if (m.includes("expired — ask the player"))
+    return {
+      reason: "unknown",
+      copy: "This QR expired — ask the player to refresh their attendance pass.",
+    };
+  if (m.includes("alone cannot verify") || m.includes("no live verification credential"))
+    return {
+      reason: "unknown",
+      copy:
+        "A participant ID alone cannot verify attendance — scan the player's live QR or use host-attested check-in.",
+    };
   return { reason: "unknown", copy: msg || "Scan failed" };
 }
 

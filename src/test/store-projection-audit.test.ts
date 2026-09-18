@@ -49,7 +49,7 @@ describe("Store query-projection audit", () => {
     }
   });
 
-  it("listProducts projects all required variant-level fields for QuickAddSheet & Cart", () => {
+  it("listProducts projects all required variant-level fields for the Cart", () => {
     const requiredVariantFields = [
       "id",
       "size",

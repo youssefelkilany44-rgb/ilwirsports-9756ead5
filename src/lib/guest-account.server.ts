@@ -59,6 +59,55 @@ async function fetchOrderItemsSummary(orderId: string): Promise<string> {
     .join(" · ");
 }
 
+/**
+ * Itemised money breakdown for the receipt email. Reads the persisted order
+ * columns (never recomputed) so the receipt can never disagree with the row
+ * the customer is charged for. Absent columns stay undefined and the template
+ * simply omits that line.
+ */
+async function fetchOrderBreakdown(orderId: string, currency: string) {
+  return fetchOrderBreakdownWith(supabaseAdmin, orderId, currency);
+}
+
+/** Test seam: same read logic against an injected client. */
+export async function fetchOrderBreakdownForTest(
+  db: { from: (table: string) => any },
+  orderId: string,
+  currency: string,
+) {
+  return fetchOrderBreakdownWith(db, orderId, currency);
+}
+
+async function fetchOrderBreakdownWith(
+  db: { from: (table: string) => any },
+  orderId: string,
+  currency: string,
+) {
+  const { data } = await db
+    .from("orders")
+    .select("subtotal_cents, shipping_cents, discount_cents")
+    .eq("id", orderId)
+    .maybeSingle();
+  const row = (data ?? null) as {
+    subtotal_cents: number | null;
+    shipping_cents: number | null;
+    discount_cents: number | null;
+  } | null;
+  if (!row) return {};
+  const out: Record<string, string> = {};
+  if (typeof row.subtotal_cents === "number") {
+    out.subtotalFormatted = formatPriceCents(row.subtotal_cents, currency);
+  }
+  if (typeof row.shipping_cents === "number" && row.shipping_cents !== 0) {
+    out.shippingFormatted = formatPriceCents(row.shipping_cents, currency);
+  }
+  // Discounts are stored as a positive magnitude; render as a credit.
+  if (typeof row.discount_cents === "number" && row.discount_cents !== 0) {
+    out.discountFormatted = `-${formatPriceCents(row.discount_cents, currency)}`;
+  }
+  return out;
+}
+
 /** Look up an auth user by email (case-insensitive). Returns null if none. */
 async function findAuthUserIdByEmail(email: string): Promise<string | null> {
   const target = email.trim().toLowerCase();
@@ -173,6 +222,7 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs) {
   const magicLink = await generateMagicLink(email, receiptRedirect);
   const itemsSummary = await fetchOrderItemsSummary(args.orderId);
   const totalFormatted = formatPriceCents(args.totalCents, args.currency);
+  const breakdown = await fetchOrderBreakdown(args.orderId, args.currency);
 
   // (a) Order receipt email
   try {
@@ -188,6 +238,7 @@ export async function handleGuestOrderPaid(args: GuestPaidArgs) {
         shippingName: args.shippingName ?? "there",
         magicLink: magicLink ?? undefined,
         isGuest: true,
+        ...breakdown,
       },
     });
   } catch (e) {
@@ -257,6 +308,7 @@ export async function sendMemberOrderReceipt(args: MemberReceiptArgs) {
       itemsSummary,
       shippingName: args.shippingName ?? "there",
       isGuest: false,
+      ...(await fetchOrderBreakdown(args.orderId, args.currency)),
     },
   });
 }

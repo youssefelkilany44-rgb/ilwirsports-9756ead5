@@ -62,6 +62,24 @@ export async function createQuotedOrder(input: OrderInput, userId: string | null
   if (physical && (!input.shipping_address?.trim() || !input.shipping_city?.trim() || !input.shipping_postcode?.trim())) {
     throw new Error("Shipping address, city and postcode are required for physical items.");
   }
+  // Postcode↔region consistency: the region (and rate) derives from a
+  // client-declared country with no address book to validate against. A
+  // mismatched postcode means the parcel may not deliver AND the rate may
+  // be wrong — refuse with a message that protects both sides, instead of
+  // silently charging the cheaper lane on an undeliverable address.
+  if (physical && quote.shipping_region) {
+    const digits = (input.shipping_postcode ?? "").replace(/\D/g, "");
+    const region = quote.shipping_region;
+    const ok =
+      (region === "MY" && /^\d{5}$/.test(digits)) ||
+      (region === "SG" && /^\d{6}$/.test(digits)) ||
+      (region !== "MY" && region !== "SG");
+    if (!ok) {
+      throw new Error(
+        "Your postcode does not match the selected country. Check both — the parcel cannot deliver otherwise.",
+      );
+    }
+  }
   if (!userId && !guestEmail) throw new Error("An email address is required.");
   const { data: variants, error: variantError } = await client.from("product_variants")
     .select("id, size, color, products:product_id(title), product_packages:package_id(code, title, included_items, campaign_eligible)")

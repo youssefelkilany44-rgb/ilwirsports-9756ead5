@@ -168,6 +168,12 @@ export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
 
   const effectiveSlotId = isRealSlot(slotId) ? (slotId as string) : DEFAULT_AD_SLOT_ID;
   const hasRealSlot = isRealSlot(slotId);
+  // No real slot (and no saved sponsor slot) means NO ad DOM at all — never
+  // render a placeholder <ins> carrying REPLACE_WITH_REAL_SLOT_ID. A fake
+  // slot id in the DOM invites misattribution in audits and can never serve.
+  if (!hasRealSlot && typeof window !== "undefined") {
+    return null;
+  }
   const [ready, setReady] = useState(false);
   const [blockReason, setBlockReason] = useState<BlockReason>(hasRealSlot ? null : "no-slot");
   const [isNonPersonalized, setIsNonPersonalized] = useState(false);

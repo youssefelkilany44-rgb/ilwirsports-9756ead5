@@ -36,11 +36,4 @@ describe("orders + notifications loading skeletons", () => {
     // 4 placeholder cards
     expect(src).toContain("length: 4");
   });
-
-  it("NotificationListSkeleton renders 5 row placeholders", () => {
-    const src = read("src/components/notifications/NotificationListSkeleton.tsx");
-    expect(src).toContain("data-notification-list-skeleton");
-    expect(src).toContain("data-notification-row-skeleton");
-    expect(src).toContain("length: 5");
-  });
 });

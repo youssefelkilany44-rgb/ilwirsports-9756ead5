@@ -9,38 +9,39 @@ import { TabErrorFallback } from "@/components/TabErrorFallback";
 import { useI18n } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_tabs/store")({
-  // Launch catalog (2026-09-16, CLOSED): House Jersey — Obsidian plus the
-  // Momentum / Ascend / Relentless XP power-ups. The head must name the
-  // launch catalog, never the archived Obsidian Energy line, so the tab
-  // title, SEO and feeds stay truthful after the catalog correction lands.
+  // Launch catalog (owner decision 2026-09-17, SUPERSEDES 2026-09-16):
+  // ILWIR Obsidian Energy (preorder physical flagship) plus the Momentum /
+  // Ascend / Relentless XP power-ups. The head must name the real flagship,
+  // never the archived placeholder product, so the tab title, SEO and
+  // feeds stay truthful after the catalog restoration lands.
   head: () => ({
     meta: [
-      { title: "The House Store | ILWIR SPORTS" },
+      { title: "Official Store | ILWIR SPORTS" },
       {
         name: "description",
         content:
-          "Shop the official ILWIR House Jersey — Obsidian, plus Momentum, Ascend and Relentless XP power-ups. Built for players who carry more than a number.",
+          "Preorder the ILWIR Obsidian Energy flagship — Signal Jersey, Match Kit and Complete Player System — plus Momentum, Ascend and Relentless XP power-ups. Built for players who carry more than a number.",
       },
       {
         name: "keywords",
         content:
-          "ILWIR House Jersey, Obsidian jersey, football match kit Malaysia, Muslim sportswear, futsal kit, XP boost",
+          "ILWIR Obsidian Energy, Obsidian Energy preorder, football match kit Malaysia, Muslim sportswear, futsal kit, XP boost",
       },
       { name: "robots", content: "index,follow" },
-      { property: "og:title", content: "The House Store | ILWIR SPORTS" },
+      { property: "og:title", content: "Official Store | ILWIR SPORTS" },
       {
         property: "og:description",
         content:
-          "One official jersey plus digital XP power-ups. Built for players who carry more than a number.",
+          "Preorder the ILWIR Obsidian Energy flagship plus digital XP power-ups. Built for players who carry more than a number.",
       },
       { property: "og:url", content: "https://ilwirsports.app/store" },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "ILWIR SPORTS" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "The House Store | ILWIR SPORTS" },
+      { name: "twitter:title", content: "Official Store | ILWIR SPORTS" },
       {
         name: "twitter:description",
-        content: "House Jersey — Obsidian, plus Momentum, Ascend and Relentless XP power-ups.",
+        content: "ILWIR Obsidian Energy preorder flagship, plus Momentum, Ascend and Relentless XP power-ups.",
       },
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/store" }],
@@ -50,9 +51,9 @@ export const Route = createFileRoute("/_tabs/store")({
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@type": "CollectionPage",
-          name: "The House Store",
+          name: "Official Store",
           url: "https://ilwirsports.app/store",
-          description: "Official ILWIR House Jersey — Obsidian, plus digital XP power-ups.",
+          description: "Preorder the ILWIR Obsidian Energy flagship, plus digital XP power-ups.",
           inLanguage: "en",
           isPartOf: {
             "@type": "WebSite",
@@ -61,7 +62,7 @@ export const Route = createFileRoute("/_tabs/store")({
           },
           mainEntity: {
             "@type": "ItemList",
-            name: "ILWIR launch catalog",
+            name: "ILWIR official catalog",
             url: "https://ilwirsports.app/store",
           },
         }),
