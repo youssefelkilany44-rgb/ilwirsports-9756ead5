@@ -191,7 +191,7 @@ proof is a fabricated claim.
   - **Negative:** double refund; refund during concurrent restock; RPC timeout.
   - **Proof:** vitest output + one fixture-driven UI evidence capture.
 
-- [x] T016 P0 — Restock privilege live postcheck — **VERIFIED LIVE, NO OWNER ACTION NEEDED**
+- [x] T016 P0 — Restock privilege live postcheck — **VERIFIED LIVE 2026-09-15, NO OWNER ACTION NEEDED**
   - **EVIDENCE (2026-09-15, Phase B live catalog):**
     `has_function_privilege('authenticated','public.restock_order_items(uuid)','EXECUTE')`
     = **false**; `service_role` = **true**. The pointer's "authenticated still has
@@ -200,6 +200,9 @@ proof is a fabricated claim.
     are the versions actually recorded since 09-14; the repo file timestamps
     `20260914…`/`20260915100000` never appear in history). **Repo file timestamp is not
     proof of application.**
+  - **Re-runnable probe (no artifact existed — recorded here 2026-09-18, re-run at cutover):**
+    `SELECT has_function_privilege('authenticated','public.restock_order_items(uuid)','EXECUTE'), has_function_privilege('service_role','public.restock_order_items(uuid)','EXECUTE');`
+    Expect `(false, true)`.
   - **Objective:** After owner applies `20260914040000_restock_rpc_least_privilege.sql`,
     probe live: `authenticated` EXECUTE = false, `service_role` EXECUTE = true. Extend
     the read-only probe script (T004 family) so this is re-runnable.
@@ -264,11 +267,14 @@ proof is a fabricated claim.
     pass; live matrix reuses them after T020.
   - **Proof:** vitest output; gaps become their own tasks in converge.
 
-- [x] T023 P0 — QR token column revoke postcheck — **VERIFIED LIVE, NO OWNER ACTION NEEDED**
+- [x] T023 P0 — QR token column revoke postcheck — **VERIFIED LIVE 2026-09-15, NO OWNER ACTION NEEDED**
   - **EVIDENCE (2026-09-15, Phase B live catalog):**
     `has_column_privilege('anon','public.sessions','qr_token','SELECT')` = **false**;
     `has_column_privilege('authenticated','public.sessions','qr_token','SELECT')` =
     **false**. Pointer claim stale (same version-id reasoning as T016).
+  - **Re-runnable probe (no artifact existed — recorded here 2026-09-18, re-run at cutover):**
+    `SELECT has_column_privilege('anon','public.sessions','qr_token','SELECT'), has_column_privilege('authenticated','public.sessions','qr_token','SELECT');`
+    Expect `(false, false)`.
   - **Objective:** After `20260914200000_sessions_qr_token_column_revoke.sql`: anon and
     authenticated cannot SELECT `sessions.qr_token`; the authorized accessor path still
     works. Extend the probe script.

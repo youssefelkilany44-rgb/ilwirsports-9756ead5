@@ -84,7 +84,7 @@ One row per domain. Each produces a table: route · domain · class A/B/C/D · w
 - [x] **T007**: [P] [US1] Classify the 5 **venues and places** tabs into `inventory/venues.md`.
 - [x] **T008**: [P] [US1] Classify the 7 **analytics** tabs into `inventory/analytics.md`.
 - [x] **T009**: [P] [US1] Classify the 6 **auth and shell** tabs plus the 8 **other** tabs into `inventory/shell-and-other.md`.
-- [x] **T010**: [US1] Consolidate all nine inventories into `inventory/README.md` with the full 91-row table and per-class counts (A=62, B=27, C=1, D=1) (FR-001).
+- [x] **T010**: [US1] Consolidate all nine inventories into `inventory/README.md` with the full 116-row table and per-class counts (A=87, B=27, C=1, D=1) (FR-001). [Scope note 2026-09-18: 116 = 91 non-store tabs (analyze.mjs gate scope, A=62) + 25 store rows. Both numbers are correct in their scopes.]
 
 ## Phase 2: Truthfulness (P1)
 
