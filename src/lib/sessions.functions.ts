@@ -1011,6 +1011,9 @@ export const checkInWithQr = createServerFn({ method: "POST" })
 
     // Best-effort venue/weather enrichment — non-authoritative, cannot
     // change attendance truth. Only runs on the first real check-in.
+    // The participant guard permits these two columns write-once (migration
+    // 20260918140000); a rejection here is logged loudly, never swallowed —
+    // silent enrichment loss starved achievement queries with no signal.
     if (changed) {
       try {
         const { data: sess } = await supabase
@@ -1041,8 +1044,9 @@ export const checkInWithQr = createServerFn({ method: "POST" })
           })
           .eq("session_id", data.id)
           .eq("user_id", userId);
-      } catch {
-        /* swallow — non-blocking */
+      } catch (e: any) {
+        // Loud, never swallowed: enrichment loss is invisible otherwise.
+        console.error("[self-check-in] enrichment write failed", e?.message ?? e);
       }
 
       // Blue-tick side-effect. Idempotent; must never break check-in.
