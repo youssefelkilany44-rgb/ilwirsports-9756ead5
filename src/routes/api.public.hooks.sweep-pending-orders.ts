@@ -143,6 +143,26 @@ async function handler({ request }: { request: Request }) {
     }
   }
 
+  // Signal 3: a live provider payment page. A `ready` attempt means the user
+  // opened HitPay and may still be inside their banking app — sweeping the
+  // order at 15 min releases inventory mid-payment. Protect attempts touched
+  // within the last hour (covers slow FPX/bank flows); truly dead attempts
+  // age out and sweep normally next cycle.
+  const attemptCutoff = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const { data: attemptRows, error: attemptsError } = await supabaseAdmin
+    .from("store_payment_attempts")
+    .select("order_id")
+    .in("order_id", candidateIds)
+    .eq("state", "ready")
+    .gte("updated_at", attemptCutoff);
+  if (attemptsError) {
+    return Response.json(
+      { ok: false, error: `attempt guard unavailable, swept nothing: ${attemptsError.message}` },
+      { status: 500 },
+    );
+  }
+  for (const row of attemptRows ?? []) protectedIds.add((row as any).order_id);
+
   const sweepIds = candidateIds.filter((id) => !protectedIds.has(id));
   if (sweepIds.length === 0) {
     return Response.json({ ok: true, swept: 0, protected: protectedIds.size, cutoff });

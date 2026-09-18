@@ -406,6 +406,19 @@ export const submitDuitNowProof = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
+    // Server-side enforcement of the admin payment-method toggle: the client
+    // hides DuitNow when disabled, but only this check stops direct calls.
+    {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: flag } = await supabaseAdmin
+        .from("feature_flags")
+        .select("enabled")
+        .eq("key", "payment.duitnow_enabled")
+        .maybeSingle();
+      if ((flag as any)?.enabled !== true) {
+        throw new Error("DuitNow payments are currently disabled");
+      }
+    }
     const { data: order } = await supabase
       .from("orders")
       .select("id, total_cents, currency, user_id")
