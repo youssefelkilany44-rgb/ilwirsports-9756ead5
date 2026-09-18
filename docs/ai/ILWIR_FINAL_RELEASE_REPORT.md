@@ -38,10 +38,11 @@ TypeScript: clean · Domain tests: 1,821+ pass, 0 failures
 ## Known gaps requiring live-DB or owner action (NOT shipped)
 
 ### Owner-gated (blocked externally)
-- O1: Apply ops/owner-gated/2026-09-17-catalog-restore-obsidian-flagship.sql in production + republish Lovable (flagship PDP shows Unavailable until then).
+- O1: Apply ops/owner-gated/2026-09-17-catalog-restore-obsidian-flagship.sql in production + republish Lovable (LIVE-VERIFIED 2026-09-17: House Jersey still published/visible, Obsidian Energy still archived/invisible — restore NOT applied. Preorder semantics preserved: NO stock invention; cart-gate + availability + quote all treat preorder as purchasable without stock).
 - O2: HitPay sandbox keys for the sandbox matrix + live E2E.
-- O3: FCM device delivery proof (code path complete, needs a real device).
-- O4: pg_cron schedule for membership renewal reminders (code latched, schedule unverified).
+- O3: FCM device delivery proof (LIVE-VERIFIED 2026-09-17: 7 tokens/5 users, 0 failures — registration recovered; push_dispatch_attempts = 0, delivery UNPROVEN).
+- O4: ~~pg_cron reminder schedule~~ CLOSED LIVE 2026-09-17 — production already runs membership-reminders-daily at 0 9 * * *. DO NOT create a duplicate.
+- O5: Restock least-privilege CLOSED LIVE 2026-09-17 — authenticated execute restock_order_items = FALSE, service_role = TRUE. DO NOT reapply.
 
 ### Architectural (need live-DB verification to ship safely — fix spec'd, not applied)
 - A1 (P0): host-alone attendance — runScan accepts bare UUIDs, nonces minted but never persisted/verified. FIX: persist single-use expiring nonces server-side; verify in runScan; gate non-emergency paths on is_session_unlocked. Needs a migration + live QR test.

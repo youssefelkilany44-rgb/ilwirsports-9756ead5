@@ -183,7 +183,14 @@ type ScanRunResult = {
     | "session_ended"
     | "not_found"
     | "not_unlocked"
-    | "unknown";
+    | "unknown"
+    // Challenge-authority reasons (migration 20260918). The scanner UI maps
+    // these to "ask the player to refresh" copy; they must never be folded
+    // into a generic failure that invites a bare-UUID retry.
+    | "needs_qr"
+    | "replayed"
+    | "expired"
+    | "invalid_status";
   message?: string;
   participant?: any;
   participant_id?: string | null;
@@ -199,15 +206,42 @@ async function runScan(
   sessionId: string,
   payload: string,
 ): Promise<ScanRunResult> {
-  const m = payload.match(/ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?[^\s]*)?/i);
+  // TRUST MODEL (migration 20260918): a mutating verified scan REQUIRES a
+  // live one-time challenge credential (c=challenge id, n=nonce) minted for
+  // this participant. The query string is NOT decoration — it is the entire
+  // proof of possession. A bare participant UUID may drive the read-only
+  // lookup preview but MUST NEVER create verified attendance: any host who
+  // can see a roster can derive a UUID, and that is not proof the player
+  // stood in front of the scanner.
+  const m = payload.match(
+    /ilwir:\/\/attend\/([0-9a-f-]{36})\/([0-9a-f-]{36})(?:\?([^\s]*))?/i,
+  );
   let scannedSessionId: string;
   let participantId: string;
+  let challengeId: string | null = null;
+  let nonce: string | null = null;
   if (m) {
     scannedSessionId = m[1];
     participantId = m[2];
+    const qs = m[3] ?? "";
+    const cm = qs.match(/(?:^|&)c=([0-9a-f-]{36})(?:&|$)/i);
+    const nm = qs.match(/(?:^|&)n=([0-9a-fA-F]{32,})(?:&|$)/i);
+    challengeId = cm ? cm[1] : null;
+    nonce = nm ? nm[1] : null;
   } else if (/^[0-9a-f-]{36}$/i.test(payload)) {
-    scannedSessionId = sessionId;
-    participantId = payload;
+    // Bare UUID: explicitly NOT a scan credential. The manual-entry preview
+    // (lookupParticipantForScan) remains available for read-only lookup; the
+    // mutating path refuses so a typed UUID can never mint verified truth.
+    // Emergency attendance without a QR goes through the HOST-ATTESTED
+    // override (markParticipantAttended), which never sets attended_at and
+    // never earns verified XP.
+    return {
+      ok: false,
+      reason: "needs_qr",
+      message:
+        "A participant ID alone cannot verify attendance — scan the player's live QR or use host-attested check-in.",
+      participant_id: payload,
+    };
   } else {
     return { ok: false, reason: "invalid_qr", message: "Invalid QR code" };
   }
@@ -222,7 +256,9 @@ async function runScan(
 
   const sess = await readSessionForAuthz(
     sessionId,
-    "id, host_id, title, start_at, end_at, status, qr_token",
+    // NOTE: qr_token deliberately NOT selected — the challenge credential
+    // replaced it as the possession proof, and the token never leaves the DB.
+    "id, host_id, title, start_at, end_at, status",
   );
 
   if (!sess || !(await isAuthorizedScanner(sess, userId, supabase))) {
@@ -292,31 +328,63 @@ async function runScan(
     };
   }
 
-  // TRUST BOUNDARY (migration 20260914210000): `attended_at` is the canonical
-  // QR-verified stamp and is no longer writable by a raw PATCH — not even by
-  // the host. The stamp must come from the authorized, token-checked
-  // SECURITY DEFINER operation. We pass the session's qr_token as the
-  // possession proof; the RPC re-verifies host authority itself.
-  const { error } = await supabase.rpc("stamp_verified_attendance_by_host", {
-    _session_id: sessionId,
-    _participant_id: participantId,
-    _token: sess.qr_token,
-  });
-  if (error) {
-    // idempotent race: someone else already stamped this row
-    if (/already|changed.*false/i.test(error.message)) {
-      return {
-        ok: true,
-        already: true,
-        reason: "already",
-        participant: part,
-        participant_id: participantId,
-      };
-    }
+  // A QR URL without a live challenge credential is either an ancient pass
+  // (pre-challenge format) or a hand-typed forgery — either way it proves
+  // nothing. Refuse before touching the ledger.
+  if (!challengeId || !nonce) {
     return {
       ok: false,
-      reason: "unknown",
-      message: error.message,
+      reason: "needs_qr",
+      message:
+        "This QR has no live verification credential — ask the player to refresh their attendance pass.",
+      participant_id: participantId,
+    };
+  }
+
+  // Consume the one-time challenge + stamp, atomically, inside the trusted
+  // RPC: it re-verifies host authority, binding, expiry, single-use, unlock
+  // gate, and session liveness under row locks. No scanner-supplied secret
+  // beyond the participant-presented credential ever enters this path.
+  const { data: consumed, error } = await supabase.rpc("consume_attendance_challenge", {
+    _challenge_id: challengeId,
+    _nonce: nonce,
+    _mode: "host_scan",
+  });
+  if (error) {
+    // Map the consume RPC's distinct failure codes to scanner reasons.
+    // Replay and expiry are the security-critical ones: they must read as
+    // failures, never as silent successes.
+    const msg = error.message ?? "";
+    const reason =
+      /challenge_replayed/i.test(msg) ? "replayed"
+      : /challenge_expired/i.test(msg) ? "expired"
+      : /invalid_credential|challenge_not_found|binding_mismatch/i.test(msg)
+        ? "invalid_qr"
+      : /not_unlocked/i.test(msg) ? "not_unlocked"
+      : /invalid_status_transition/i.test(msg) ? "invalid_status"
+      : /session_cancelled/i.test(msg) ? "session_cancelled"
+      : /session_ended/i.test(msg) ? "session_ended"
+      : /not_host/i.test(msg) ? "not_host"
+      : "unknown";
+    return {
+      ok: false,
+      reason,
+      message:
+        reason === "replayed"
+          ? "This QR was already used — ask the player to refresh their pass."
+          : reason === "expired"
+            ? "This QR expired — ask the player to refresh their pass."
+            : msg,
+      participant: part,
+      participant_id: participantId,
+    };
+  }
+  if ((consumed as any)?.changed === false) {
+    // Concurrent double scan converged: already verified, no extra write.
+    return {
+      ok: true,
+      already: true,
+      reason: "already",
       participant: part,
       participant_id: participantId,
     };
@@ -418,24 +486,45 @@ export const getMyAttendancePass = createServerFn({ method: "POST" })
       }
     }
 
-    // Short-lived rotating credential — TTL keeps the QR fresh and lets the
-    // client display a live countdown / scan-readiness indicator.
+    // Server-authoritative one-time challenge (migration 20260918): the QR
+    // carries a challenge id + nonce whose SHA-256 is persisted server-side.
+    // The nonce is crypto-random (pgcrypto), bound to (session, participant,
+    // user), expires in 60s, and is atomically consumed on first verified
+    // scan. Nothing reusable is derivable from a participant UUID alone.
     const ttlSec = 60;
+    let challengeId: string | null = null;
+    let nonce: string | null = null;
+    let expiresAt: number | null = null;
+    if (unlocked) {
+      try {
+        const { data: ch, error: chErr } = await supabase.rpc(
+          "mint_attendance_challenge",
+          { _session_id: data.session_id },
+        );
+        if (!chErr && ch && (ch as any[]).length) {
+          const row = (ch as any[])[0];
+          challengeId = row.challenge_id;
+          nonce = row.nonce;
+          expiresAt = new Date(row.expires_at).getTime();
+        }
+      } catch {
+        // Mint failure degrades to no QR (never to a weak credential).
+      }
+    }
     const issuedAt = Date.now();
-    const expiresAt = issuedAt + ttlSec * 1000;
-    const nonce = Math.random().toString(36).slice(2, 10);
     return {
       unlocked,
       reason,
       participant_id: part.id,
-      payload: unlocked
-        ? `ilwir://attend/${data.session_id}/${part.id}?t=${issuedAt}&n=${nonce}`
-        : null,
+      payload:
+        unlocked && challengeId && nonce
+          ? `ilwir://attend/${data.session_id}/${part.id}?c=${challengeId}&n=${nonce}`
+          : null,
       attended: part.status === "attended",
       issued_at: issuedAt,
       expires_at: expiresAt,
       ttl_sec: ttlSec,
-      nonce,
+      challenge_id: challengeId,
     };
   });
 

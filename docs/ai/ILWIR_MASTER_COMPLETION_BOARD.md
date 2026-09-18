@@ -38,7 +38,7 @@ Statuses: [ ] NOT STARTED · [~] IN PROGRESS · [x] VERIFIED COMPLETE · [!] BLO
 | AUTH/ONBOARDING | [~] | FIXED deep-link loss for first-time onboarders wave 5; return path verified |
 | ADMIN | [?] | spec 009; button-by-button audit queued |
 | EMAIL | [x] | code-complete; FIXED silent session-confirmation drop wave 5 |
-| FCM/PUSH | [!] | device delivery owner-gated; code path exists |
+| FCM/PUSH | [~] | LIVE 2026-09-17: 7 tokens/5 users, 0 failures � registration recovered; dispatch attempts 0, delivery UNPROVEN |
 | SEO | [x] | sitemap/robots/JSON-LD PRESENT; root hreflang FIXED wave 4; store head FIXED wave 1 |
 | ADSENSE | [x] | spec 010 code-complete: publisher tag, ads.txt, CMP v2, consent gating, privacy policy |
 | PWA | [~] | manifest COMPLETE; removed never-registered precache SW + lying pill; offline shell exempt wave 5 |
