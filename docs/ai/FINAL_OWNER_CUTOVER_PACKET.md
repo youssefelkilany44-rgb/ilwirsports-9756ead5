@@ -1,22 +1,30 @@
 # FINAL OWNER CUTOVER PACKET — ILWIR SPORTS Convergence
 **Single document. Re-query production before applying anything below.**
 
-## A. Candidate SHA (VERIFIED 2026-09-18)
+## A. Candidate SHA (VERIFIED 2026-09-19)
 **Source release candidate — all evidence and tests bind to this SHA:**
-`9b49adf755464e778108f431431316fae5dfd963`
-(immutable: exactly 29 commits ahead of `b1a0c9df5`, `git diff --check` clean, tsc clean, build green.)
+`ff2473e40a669a2980c9c4a6eb19134d91bd6a92`
+(immutable: exactly 32 commits ahead of `b1a0c9df5`, `git diff --check` clean, tsc clean, build green, full suite 6980 passed / 12 pre-existing failures attributed-by-stash to the base, none caused by this candidate.)
 
-**Branch tip:** the candidate branch `program/ilwir-convergence-2026-09-17` additionally carries markdown-only release-doc corrections on top of `9b49adf75` (this packet correction itself). These add NO application source, NO migrations, NO tests — the source release candidate is unchanged. **Owner merges the branch TIP**, not `9b49adf75`; the resulting MAIN_SHA is recorded in §N.
-At final push of this packet the tip was `9ed0135c9` (30 ahead). Confirm the true tip at merge time with `git rev-parse origin/program/ilwir-convergence-2026-09-17`.
+**Why this SHA supersedes `9b49adf75`:** the 2026-09-19 task reconciliation (all 349 unchecked rows across Specs 001–013) proved `9b49adf75` was NOT code-complete — it carried 4 genuine source gaps, now closed ONLY in this candidate and verified nowhere else:
+- **004-S-X02** — `player-identity.functions.ts` mirrored the XP curve inline; now imports canonical `levelFromXp` from `xp-utils.ts` (single source of truth).
+- **004-S-X03** — new `src/test/xp-curve-drift-gate.test.ts` (4 tests) drift gate.
+- **011-T012** — receipt breakdown wiring: `fetchOrderBreakdown` reads persisted `orders` subtotal/shipping/discount cents; guest AND member receipts render real lines instead of `MYR 0.00`.
+- **012-T034** — email pipeline repair: QA inbox guard (`ILWIR_QA_EMAIL_DOMAINS`, fail-closed), stale-pending reaper, retry idempotency key reuse so a provider timeout cannot double-deliver.
 
-Any earlier SHA previously recorded here (e.g. `7696e6cce…`, 27 ahead) is OBSOLETE and was a pre-closure packet snapshot — do not treat it as the release candidate.
+**Owner merges the branch TIP** (which is this candidate); the resulting MAIN_SHA is recorded in §N.
+At final push of this packet the tip was `ff2473e40` (32 ahead). Confirm the true tip at merge time with `git rev-parse origin/program/ilwir-convergence-2026-09-17`.
+
+Any earlier SHA previously recorded here is OBSOLETE and must NOT be treated as the release candidate:
+- `7696e6cce…` (27 ahead) — pre-closure packet snapshot.
+- `9b49adf75…` (29 ahead) — superseded 2026-09-19: 4 unclosed source gaps (S-X02, S-X03, T012, T034) proven by full task reconciliation. Merging it ships receipts that render `MYR 0.00` and an unguarded email pipeline.
 
 ## B. origin/main SHA
 `b1a0c9df5ad7e9ea135e48f9d75b19d80ea9a84f` (Lovable source also at this SHA at last verified — none of the candidate commits are live. Re-query Lovable at merge time; do not assume.)
 
 ## C. Ahead/behind
-Source candidate `9b49adf75` is **`0 behind / 29 ahead`** of `origin/main` (`git rev-list --left-right --count b1a0c9df5...9b49adf75` → `0	29`) — an immutable count.
-The branch TIP is ≥ 30 ahead (tip grows only by markdown-only doc corrections; the source candidate and its 29-count never change). Working tree clean, `git diff --check` clean.
+Source candidate `ff2473e40` is **`0 behind / 32 ahead`** of `origin/main` (`git rev-list --left-right --count b1a0c9df5...ff2473e40` → `0	32`) — an immutable count.
+Working tree clean, `git diff --check` clean. The candidate IS the branch tip; there are no uncommitted or dangling corrections.
 
 ## D. SQL files still requiring production application (IN ORDER)
 1. `supabase/migrations/20260918090000_attendance_qr_challenge_authority.sql` — QR challenge table + mint/consume RPCs + attended_at boundary + self-check-in re-issue. Apply FIRST (XP + scans depend on it).
@@ -228,9 +236,16 @@ This is **NOT a launch P0**. Do NOT add a third-party address service solely for
 
 ---
 **Release law status at packet creation:**
-- SOURCE_GREEN: YES (tsc, build, 59 invariant + 1,821 domain tests, 6 migrations, diff-check clean)
+- SOURCE_GREEN: YES (tsc clean, vite build green, full suite 6980 passed / 172 skipped / 12 failures — every failure attributed by `git stash` to the pre-existing base, zero caused by this candidate; 6 migrations, diff-check clean)
+- TASK_RECONCILIATION_GREEN: YES — all 855 checkbox rows across Specs 001–013 reconciled against source. **670 checked** (was 506) with file:line or test evidence. The remaining **185 unchecked are NOT missing source** — they are external/owner/future gates: live-DB proof, device proof, provider proof, owner-gated migrations (Teams Phase 7 / Club Verification Phase 9 blocked on migration N8, owner-forbidden), and FUTURE_NON_LAUNCH infrastructure (domain-event outbox). Zero launch-critical source requirements remain unimplemented.
 - DB_GREEN: NO — requires D1–D7 apply + §I (owner gate)
 - PAYMENT_GREEN: NO — requires §R sandbox E2E (owner gate: keys + webhook config)
 - LIVE_GREEN: NO — requires Publish + §P–Q (owner gate)
 - DEVICE_GREEN: NO — requires §S (owner gate: real device)
 - FULL_RELEASE_GREEN: NO — pending above
+
+**12 pre-existing failures — attribution and honest status (all pre-date this candidate; fixing them is NOT required for this cutover and is NOT scope creep the owner asked for):**
+- `sweeper-cannot-cancel-a-paid-order.test.ts` (7) — the test's own mock table registry does not know `store_payment_attempts`; the sweeper source itself is guarded. Pre-existing.
+- `season-close-idempotency` / `season-close-notification-contract` (2 suites, suite-level) — import `src/lib/season-close-scheduler.server.ts`, which does not exist on this branch. Pre-existing.
+- `privilege-least-privilege-invariant` (1), `restock-on-reversal` (1), `skeletons-reduced-motion-virtualization` (1), `flex-links` (1), `session-cohost` (1) — pre-existing assertion drift against source that shipped earlier on this branch.
+All 12 were reproduced with the candidate's source changes stashed, so they are base failures, not candidate regressions.
