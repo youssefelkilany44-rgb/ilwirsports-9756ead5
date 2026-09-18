@@ -1438,14 +1438,17 @@ export type Database = {
       }
       club_memberships: {
         Row: {
+          amount_cents: number | null
           approved_at: string | null
           approved_by: string | null
           club_id: string
           created_at: string
+          currency: string | null
           expires_at: string | null
           id: string
           payment_method: string | null
           payment_ref: string | null
+          payment_url: string | null
           plan_id: string
           renewal_reminder_sent_at: string | null
           started_at: string | null
@@ -1454,14 +1457,17 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          amount_cents?: number | null
           approved_at?: string | null
           approved_by?: string | null
           club_id: string
           created_at?: string
+          currency?: string | null
           expires_at?: string | null
           id?: string
           payment_method?: string | null
           payment_ref?: string | null
+          payment_url?: string | null
           plan_id: string
           renewal_reminder_sent_at?: string | null
           started_at?: string | null
@@ -1470,14 +1476,17 @@ export type Database = {
           user_id: string
         }
         Update: {
+          amount_cents?: number | null
           approved_at?: string | null
           approved_by?: string | null
           club_id?: string
           created_at?: string
+          currency?: string | null
           expires_at?: string | null
           id?: string
           payment_method?: string | null
           payment_ref?: string | null
+          payment_url?: string | null
           plan_id?: string
           renewal_reminder_sent_at?: string | null
           started_at?: string | null
@@ -4318,7 +4327,9 @@ export type Database = {
           processed_at: string
           provider: Database["public"]["Enums"]["membership_provider"]
           provider_ref: string | null
+          provider_time: string | null
           receipt_sent_at: string | null
+          tier: Database["public"]["Enums"]["membership_tier"] | null
           user_id: string | null
         }
         Insert: {
@@ -4329,7 +4340,9 @@ export type Database = {
           processed_at?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
           provider_ref?: string | null
+          provider_time?: string | null
           receipt_sent_at?: string | null
+          tier?: Database["public"]["Enums"]["membership_tier"] | null
           user_id?: string | null
         }
         Update: {
@@ -4340,7 +4353,9 @@ export type Database = {
           processed_at?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
           provider_ref?: string | null
+          provider_time?: string | null
           receipt_sent_at?: string | null
+          tier?: Database["public"]["Enums"]["membership_tier"] | null
           user_id?: string | null
         }
         Relationships: []
@@ -12498,6 +12513,7 @@ export type Database = {
           _payload: Json
           _provider: Database["public"]["Enums"]["membership_provider"]
           _provider_ref: string
+          _provider_time?: string
           _status: Database["public"]["Enums"]["membership_status"]
           _tier: Database["public"]["Enums"]["membership_tier"]
           _user_id: string
