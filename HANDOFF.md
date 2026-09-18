@@ -1,4 +1,14 @@
 
+## 2026-09-18 - FINAL CLOSURE WAVE: 12 commits, cutover packet ready (c595bac7)
+
+Branch program/ilwir-convergence-2026-09-17 = 28 ahead / 0 behind main (b1a0c9df5). tsc clean, build green, diff-check clean. 6 forward migrations (QR challenges, XP gate, chat RLS, membership ordering, club-fee evidence, enrichment). 59 invariant tests + full domain suites green.
+
+P0/P1 closed in source: QR nonce authority, verified XP, chat RLS, membership ordering, club-fee HitPay rail, AdSense boundaries + banner, club-chat retry, flex withdraw, enrichment, commerce hardening, spec false-greens, catalog supersede, migration-history (clean).
+
+Single owner document: docs/ai/FINAL_OWNER_CUTOVER_PACKET.md (A–T: SHAs, ordered SQL D1–D7 with pre/post/rollback, exclusions, proof matrices, honest release-law statuses).
+
+STOPPED at the owner production gate per instructions. Next: owner applies D1–D7, publishes, runs §P–T proofs. No force-push. Single writer.
+
 ## 2026-09-17 - Convergence program: 15 commits on program/ilwir-convergence-2026-09-17 (b7b5ea271)
 
 Base origin/main b1a0c9df5. Diff: 143 files, +1,519 / -12,359. tsc clean every wave. Production build GREEN (needs NODE_OPTIONS=--max-old-space-size=8192 on this PC). 1,821+ domain tests pass, 0 failures.
