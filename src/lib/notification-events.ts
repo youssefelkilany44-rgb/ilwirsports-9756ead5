@@ -472,6 +472,18 @@ export const NOTIFICATION_EVENTS: NotificationEvent[] = [
     status: "wired",
   },
   {
+    event: "flex_player_withdrew",
+    label: "Player withdrew from flex season",
+    category: "sessions",
+    source: "src/lib/flex-leagues.functions.ts → withdrawFlexEntry",
+    recipient: "Organizer",
+    push: true,
+    emailTemplate: FALLBACK,
+    dedupePrefix: "flex_withdraw",
+    urlPattern: "/leagues",
+    status: "wired",
+  },
+  {
     event: "league_sheet_submitted",
     label: "Score sheet ready to sign",
     category: "sessions",
