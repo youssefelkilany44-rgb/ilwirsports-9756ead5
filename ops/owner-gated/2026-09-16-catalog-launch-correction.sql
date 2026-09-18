@@ -1,3 +1,14 @@
+-- ══════════════════════════════════════════════════════════════════════════
+-- SUPERSEDED — DO NOT APPLY. HISTORY PRESERVED, DECISION REVERSED.
+-- SUPERSEDED BY: ops/owner-gated/2026-09-17-catalog-restore-obsidian-flagship.sql
+-- Reason (2026-09-17): this file encodes the WRONG business decision
+-- (publish House Jersey, archive Obsidian Energy). The flagship is ILWIR
+-- Obsidian Energy (MYR 79, preorder); the House Jersey row was a placeholder.
+-- See specs/013-store-platform-expansion/decisions/catalog-correction-reversal-2026-09-17.md.
+-- The current correct owner action lives ONLY in the 2026-09-17 file, which
+-- is itself gated to the coordinated cutover packet (NOT yet applied as of
+-- 2026-09-18: production still shows House Jersey published, Obsidian archived).
+-- ══════════════════════════════════════════════════════════════════════════
 -- OWNER-GATED. Do not apply without explicit owner authorization.
 -- NOT a supabase migration. Do not put this in supabase/migrations.
 -- Do NOT DELETE any products. Historic orders/variants/audit stay intact.
