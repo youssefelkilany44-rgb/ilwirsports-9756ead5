@@ -3,8 +3,8 @@
 
 Release-control-only pass. No production action, no migration applied, no Publish, no reopened P0/P1.
 
-- Re-established truth: HEAD 9b49adf75 (unchanged), origin/main b1a0c9df5, `git rev-list --left-right --count origin/main...HEAD` = `0 29`. Working tree clean, diff-check clean. Earlier "28 ahead" was a miscount; fresh external verify = 29.
-- FINAL_OWNER_CUTOVER_PACKET.md corrected: candidate A/B/C updated from obsolete 7696e6cce (27 ahead) to 9b49adf75 (29 ahead); obsolete SHA explicitly labelled obsolete.
+- Re-established truth: origin/main b1a0c9df5; source release candidate 9b49adf75 = exactly 29 ahead (immutable, all evidence/tests bind here); branch tip carries only markdown-only doc corrections on top (tip 9ed0135c9 = 30 ahead at first push of this correction). Working tree clean, diff-check clean. Earlier "28 ahead" was a miscount; fresh external verify of the source candidate = 29.
+- FINAL_OWNER_CUTOVER_PACKET.md corrected: candidate A/B/C rebound to the immutable source candidate 9b49adf75 / 29-ahead with the branch-tip rule stated (owner merges the tip, records MAIN_SHA in N); obsolete 7696e6cce explicitly labelled obsolete.
 - Added LOVABLE_SOURCE_SYNC_GREEN mandatory PRE-SQL gate (§N) + reordered §O to the exact owner sequence: merge → record MAIN_SHA → WAIT until Lovable source == MAIN_SHA (else STOP) → D1-D6 → D7 → Publish already-synced SHA → version.json → live acceptance. Known pre-merge Lovable source b1a0c9df5; re-query at merge time.
 - §P version.json rule: documented prebuild → bump-version.mjs → verify-repo-info lifecycle; committed file is a pre-build artifact (currently 79f2dca19), deployed /version.json is the post-build proof and must report MAIN_SHA after Publish.
 - §J rollbacks made operationally precise: added §Jc pre-flight capture SQL (pg_get_functiondef per replaced object + product row state), replaced "kept in git history" hand-waving with captured-body restoration; D7 rollback is exact inverse SQL with fixed product IDs; no live definitions fabricated (no live connector).

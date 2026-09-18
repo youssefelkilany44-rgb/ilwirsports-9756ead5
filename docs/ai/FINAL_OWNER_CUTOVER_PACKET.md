@@ -2,15 +2,21 @@
 **Single document. Re-query production before applying anything below.**
 
 ## A. Candidate SHA (VERIFIED 2026-09-18)
+**Source release candidate — all evidence and tests bind to this SHA:**
 `9b49adf755464e778108f431431316fae5dfd963`
-(branch `program/ilwir-convergence-2026-09-17`, **29 commits ahead of main**)
+(immutable: exactly 29 commits ahead of `b1a0c9df5`, `git diff --check` clean, tsc clean, build green.)
+
+**Branch tip:** the candidate branch `program/ilwir-convergence-2026-09-17` additionally carries markdown-only release-doc corrections on top of `9b49adf75` (this packet correction itself). These add NO application source, NO migrations, NO tests — the source release candidate is unchanged. **Owner merges the branch TIP**, not `9b49adf75`; the resulting MAIN_SHA is recorded in §N.
+At final push of this packet the tip was `9ed0135c9` (30 ahead). Confirm the true tip at merge time with `git rev-parse origin/program/ilwir-convergence-2026-09-17`.
+
 Any earlier SHA previously recorded here (e.g. `7696e6cce…`, 27 ahead) is OBSOLETE and was a pre-closure packet snapshot — do not treat it as the release candidate.
 
 ## B. origin/main SHA
-`b1a0c9df5ad7e9ea135e48f9d75b19d80ea9a84f` (Lovable source also at this SHA at last verified — none of the 29 commits are live. Re-query Lovable at merge time; do not assume.)
+`b1a0c9df5ad7e9ea135e48f9d75b19d80ea9a84f` (Lovable source also at this SHA at last verified — none of the candidate commits are live. Re-query Lovable at merge time; do not assume.)
 
 ## C. Ahead/behind
-`0 behind / 29 ahead` (`git rev-list --left-right --count origin/main...HEAD` → `0	29`). `git diff --check` clean. Working tree clean.
+Source candidate `9b49adf75` is **`0 behind / 29 ahead`** of `origin/main` (`git rev-list --left-right --count b1a0c9df5...9b49adf75` → `0	29`) — an immutable count.
+The branch TIP is ≥ 30 ahead (tip grows only by markdown-only doc corrections; the source candidate and its 29-count never change). Working tree clean, `git diff --check` clean.
 
 ## D. SQL files still requiring production application (IN ORDER)
 1. `supabase/migrations/20260918090000_attendance_qr_challenge_authority.sql` — QR challenge table + mint/consume RPCs + attended_at boundary + self-check-in re-issue. Apply FIRST (XP + scans depend on it).
