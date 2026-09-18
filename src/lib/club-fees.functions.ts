@@ -168,16 +168,93 @@ export const submitClubMembershipPayment = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    // Confirm the plan belongs to the club and is active.
+    // Confirm the plan belongs to the club and is active — and resolve the
+    // AUTHORITATIVE fee from the DB row. The client never supplies amounts.
     const { data: plan, error: planErr } = await context.supabase
       .from("club_membership_plans")
-      .select("id, club_id, active, name")
+      .select("id, club_id, active, name, fee_cents, currency")
       .eq("id", data.planId)
       .eq("club_id", data.clubId)
       .maybeSingle();
     if (planErr) throw new Error(planErr.message);
     if (!plan || !plan.active) throw new Error("Plan not available");
 
+    // ── HitPay rail: canonical provider transaction, never a client ref ──
+    // A client-supplied paymentRef proves nothing (no money has moved yet),
+    // so for HitPay it is explicitly IGNORED. The server creates the HitPay
+    // payment request for the DB-resolved fee, persists the provider's id +
+    // URL + amount snapshot, and returns the payment URL. Activation happens
+    // ONLY via verifyClubMembershipPayment (provider GET + amount match) —
+    // the webhook and the manual admin approve remain as fallback/override.
+    if (data.paymentMethod === "hitpay") {
+      const feeCents = Number((plan as any).fee_cents ?? 0);
+      if (!Number.isSafeInteger(feeCents) || feeCents <= 0) {
+        throw new Error("This plan has no payable fee for online payment");
+      }
+      const currency = String((plan as any).currency ?? "MYR").toUpperCase();
+      const { data: ins, error } = await context.supabase
+        .from("club_memberships")
+        .insert({
+          club_id: data.clubId,
+          user_id: context.userId,
+          plan_id: data.planId,
+          status: "pending_payment",
+          payment_method: "hitpay",
+          payment_ref: null,
+          // amount_cents/currency/payment_url land via migration
+          // 20260918130000; the generated types lag until regen.
+          amount_cents: feeCents,
+          currency,
+        } as any)
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+
+      const { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode } =
+        await import("@/lib/hitpay-mode");
+      const mode = resolveHitpayMode();
+      const { apiKey } = assertHitpayReady(mode);
+      const origin = "https://ilwirsports.app";
+      let provider: any = null;
+      try {
+        const res = await fetch(hitpayPaymentRequestsUrl(mode), {
+          method: "POST",
+          signal: AbortSignal.timeout(30000),
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "X-BUSINESS-API-KEY": apiKey,
+            "X-Requested-With": "XMLHttpRequest",
+          },
+          body: new URLSearchParams({
+            amount: (feeCents / 100).toFixed(2),
+            currency,
+            reference_number: ins!.id,
+            redirect_url: `${origin}/clubs/${data.clubId}?clubFee=${ins!.id}`,
+            webhook: `${origin}/api/public/webhooks/hitpay`,
+            name: `Club fee — ${(plan as any).name ?? "membership"}`,
+            email: "",
+          }),
+        });
+        provider = await res.json().catch(() => null);
+        if (!res.ok || !provider?.id || !provider?.url) {
+          throw new Error("provider did not confirm a payment page");
+        }
+      } catch (e: any) {
+        throw new Error(
+          "Payment could not be started with the provider. No charge was made; try again.",
+        );
+      }
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin
+        .from("club_memberships")
+        .update({ payment_ref: String(provider.id), payment_url: String(provider.url) } as any)
+        .eq("id", ins!.id);
+      return { ok: true, id: ins!.id, paymentUrl: String(provider.url) };
+    }
+
+    // ── DuitNow rail (manual review, unchanged semantics) ──
+    // The client-supplied ref IS the receipt artifact here by design; a club
+    // admin reviews it before approving. Distinct status/proof from HitPay.
     const { data: ins, error } = await context.supabase
       .from("club_memberships")
       .insert({
@@ -185,9 +262,11 @@ export const submitClubMembershipPayment = createServerFn({ method: "POST" })
         user_id: context.userId,
         plan_id: data.planId,
         status: "pending_payment",
-        payment_method: data.paymentMethod,
+        payment_method: "duitnow_receipt",
         payment_ref: data.paymentRef,
-      })
+        amount_cents: Number((plan as any).fee_cents ?? 0),
+        currency: String((plan as any).currency ?? "MYR").toUpperCase(),
+      } as any)
       .select("id")
       .single();
     if (error) throw new Error(error.message);
@@ -215,7 +294,10 @@ export const submitClubMembershipPayment = createServerFn({ method: "POST" })
           userIds: Array.from(recipients),
           category: "clubs",
           title: `New paid join — ${club?.name ?? "your club"}`,
-          body: `Review the ${data.paymentMethod === "duitnow_receipt" ? "DuitNow receipt" : "HitPay payment"} and approve.`,
+          body:
+            data.paymentMethod === "duitnow_receipt"
+              ? "Review the DuitNow receipt and approve."
+              : "Member is paying via HitPay (self-verifying); approve manually only if provider verification fails.",
           url: `/clubs/${data.clubId}/manage`,
           source: "club-fees.submit",
           event: "club_membership_pending",
@@ -226,6 +308,113 @@ export const submitClubMembershipPayment = createServerFn({ method: "POST" })
       console.warn("[submitClubMembershipPayment] notify failed", (e as Error).message);
     }
     return { ok: true, id: ins!.id };
+  });
+
+/**
+ * Verify a HitPay club-fee payment and activate on provider authority.
+ * The browser return URL is NOT authority: this GETs the payment-request
+ * status from HitPay using the SERVER-held provider id, verifies paid +
+ * amount/currency against the snapshot, then activates idempotently.
+ * DuitNow rows can never activate here (manual admin review only).
+ */
+export const verifyClubMembershipPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ membershipId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error: rErr } = await supabaseAdmin
+      .from("club_memberships")
+      .select(
+        // amount_cents/currency land via migration 20260918130000; the
+        // generated types lag until regen, so the row is untyped below.
+        "id, club_id, user_id, plan_id, status, payment_method, payment_ref, amount_cents, currency, club_membership_plans(period)",
+      )
+      .eq("id", data.membershipId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (rErr) throw new Error(rErr.message);
+    const m = row as any;
+    if (!m) throw new Error("Membership not found");
+    if (m.status === "active") return { ok: true, already: true };
+    if (m.payment_method !== "hitpay") {
+      throw new Error("Manual-review payments are approved by a club admin");
+    }
+    if (!m.payment_ref) throw new Error("No provider payment to verify yet");
+
+    const { assertHitpayReady, hitpayPaymentRequestsUrl, resolveHitpayMode } =
+      await import("@/lib/hitpay-mode");
+    const mode = resolveHitpayMode();
+    const { apiKey } = assertHitpayReady(mode);
+    const res = await fetch(
+      `${hitpayPaymentRequestsUrl(mode)}/${encodeURIComponent(m.payment_ref as string)}`,
+      {
+        method: "GET",
+        signal: AbortSignal.timeout(30000),
+        headers: {
+          Accept: "application/json",
+          "X-BUSINESS-API-KEY": apiKey,
+          "X-Requested-With": "XMLHttpRequest",
+        },
+      },
+    );
+    const pr = await res.json().catch(() => null);
+    if (!res.ok || !pr) throw new Error("Provider verification unavailable — try again");
+    const st = String(pr.status ?? "").toLowerCase();
+    if (st !== "paid" && st !== "completed" && st !== "succeeded") {
+      return { ok: false, status: st || "pending" };
+    }
+    // Amount authority: provider major-units vs the server snapshot.
+    const { verifyProviderAmount } = await import("@/lib/provider-amount-check");
+    const verdict = verifyProviderAmount(pr as any, {
+      total_cents: Number(m.amount_cents ?? 0),
+      currency: String(m.currency ?? "MYR"),
+    });
+    if (verdict.state !== "match") {
+      throw new Error(`Payment amount could not be verified (${verdict.detail})`);
+    }
+
+    const period = (m.club_membership_plans?.period ?? "one_time") as z.infer<
+      typeof Period
+    >;
+    const startedAt = new Date();
+    const expiresAt = nextExpiry(period, startedAt);
+    const { error: upErr } = await supabaseAdmin
+      .from("club_memberships")
+      .update({
+        status: "active",
+        started_at: startedAt.toISOString(),
+        expires_at: expiresAt ? expiresAt.toISOString() : null,
+      })
+      .eq("id", m.id)
+      .eq("status", "pending_payment");
+    if (upErr) throw new Error(upErr.message);
+    await supabaseAdmin
+      .from("club_members")
+      .upsert(
+        { club_id: m.club_id, user_id: m.user_id, role: "member" },
+        { onConflict: "club_id,user_id" },
+      );
+    try {
+      const { data: club } = await supabaseAdmin
+        .from("clubs")
+        .select("name")
+        .eq("id", m.club_id)
+        .maybeSingle();
+      const { notifyUsers } = await import("@/lib/notify.server");
+      await notifyUsers({
+        userIds: [m.user_id as string],
+        category: "clubs",
+        title: `Welcome to ${club?.name ?? "your new club"}`,
+        body: "Your membership is active. Tap to open the club.",
+        url: `/clubs/${m.club_id}`,
+        source: "club-fees.verify",
+        event: "club_membership_approved",
+        dedupeKey: `club_membership_approved:${m.id}`,
+      });
+    } catch (e) {
+      console.warn("[verifyClubMembershipPayment] notify failed", (e as Error).message);
+    }
+    return { ok: true };
   });
 
 export const listClubMemberships = createServerFn({ method: "POST" })

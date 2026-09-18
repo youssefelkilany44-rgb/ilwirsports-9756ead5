@@ -48,20 +48,30 @@ export function ClubFeeJoinSheet({
 
   async function handleSubmit() {
     if (!selected) return;
-    if (ref.trim().length < 2) {
+    // DuitNow is the manual-proof rail (client ref = receipt artifact).
+    // HitPay needs no client ref: the server creates the provider payment
+    // for the DB-resolved fee and returns its URL — a typed ID proves
+    // nothing and is ignored server-side.
+    if (method === "duitnow_receipt" && ref.trim().length < 2) {
       toast.error(t("clubs.fee.transferReferenceRequired"));
       return;
     }
     setBusy(true);
     try {
-      await submit({
+      const res = (await submit({
         data: {
           clubId,
           planId: selected.id,
           paymentMethod: method,
-          paymentRef: ref.trim(),
+          paymentRef: method === "duitnow_receipt" ? ref.trim() : "hitpay",
         },
-      });
+      })) as any;
+      if (method === "hitpay" && res?.paymentUrl) {
+        // Leave for the provider-hosted payment page; verification runs on
+        // return (club page ?clubFee=<id> → verifyClubMembershipPayment).
+        window.location.href = res.paymentUrl as string;
+        return;
+      }
       toast.success(t("clubs.fee.submitted"));
       onSubmitted();
       onClose();
@@ -165,21 +175,26 @@ export function ClubFeeJoinSheet({
               ))}
             </div>
 
-            <label className="mt-3 block text-[10px] uppercase tracking-[0.22em] text-mist">
-              {method === "duitnow_receipt"
-                ? t("clubs.fee.transferReferenceLabel")
-                : t("clubs.fee.hitPayIdLabel")}
-            </label>
-            <input
-              value={ref}
-              onChange={(e) => setRef(e.target.value)}
-              placeholder={
-                method === "duitnow_receipt"
-                  ? t("clubs.fee.transferReferencePlaceholder")
-                  : t("clubs.fee.hitPayIdPlaceholder")
-              }
-              className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
-            />
+            {/* DuitNow alone needs a client receipt ref; HitPay is
+                provider-hosted (server creates the payment, no typed ID). */}
+            {method === "duitnow_receipt" && (
+              <>
+                <label className="mt-3 block text-[10px] uppercase tracking-[0.22em] text-mist">
+                  {t("clubs.fee.transferReferenceLabel")}
+                </label>
+                <input
+                  value={ref}
+                  onChange={(e) => setRef(e.target.value)}
+                  placeholder={t("clubs.fee.transferReferencePlaceholder")}
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-pearl placeholder:text-mist focus:border-emerald-core focus:outline-none"
+                />
+              </>
+            )}
+            {method === "hitpay" && (
+              <p className="mt-3 rounded-xl border border-border bg-background px-3 py-2 text-[12px] text-mist">
+                {t("clubs.fee.hitPayRedirectNote")}
+              </p>
+            )}
 
             <button
               onClick={handleSubmit}
