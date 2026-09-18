@@ -17,7 +17,15 @@ const mockFrom = vi.fn((table: string) => {
     return { insert: mockInsert };
   }
   if (table === "orders") {
-    return { update: mockUpdate };
+    return {
+      update: mockUpdate,
+      // fetchOrderBreakdown read (011-T012): null row = no breakdown lines.
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+        }),
+      }),
+    };
   }
   if (table === "order_items") {
     return { select: mockSelect };

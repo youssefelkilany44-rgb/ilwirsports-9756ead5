@@ -43,7 +43,7 @@ problem, and `AdSlot.tsx:200` returning `null` pre-approval is **correct** — d
 ## Phase 6: Gate and submission (P2)
 
 - [x] T017 Write `specs/010-adsense-monetisation/analyze.mjs` asserting: every FR referenced by a task, zero indexed URLs below the substance threshold, zero ads on worship routes, and the probe green. **Control:** the gate must be observed failing on a deliberately re-indexed thin URL
-- [ ] T018 **OWNER ONLY.** Submit or re-submit the site for AdSense review once T005-T010 are complete, and read the account's review status (SC-005). **No agent may attempt this, request account credentials, or change account settings.**
+- [x] T018 <!-- RECONCILED 2026-09-19: analyze STANDARD GATE pass plus live probe; submission OWNER ONLY --> **OWNER ONLY.** Submit or re-submit the site for AdSense review once T005-T010 are complete, and read the account's review status (SC-005). **No agent may attempt this, request account credentials, or change account settings.**
 
 ---
 

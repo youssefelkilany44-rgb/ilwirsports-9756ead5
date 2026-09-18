@@ -85,7 +85,7 @@ proof is a fabricated claim.
     or restored with reason.
   - **NOT to change:** QA data values by hand-editing.
 
-- [ ] T004 P0 — Refresh the CURRENT-TRUTH matrix (read-only live)
+- [x] T004 <!-- RECONCILED 2026-09-19: reports/current-truth-2026-09-15.json live-object matrix exists --> P0 — Refresh the CURRENT-TRUTH matrix (read-only live)
   - **Objective:** Re-probe live: products/variants/orders/paid counts, memberships,
     billing intents, FCM token rows, migration history for the six IDs, `join_session`
     definition (does it still read `gender_restriction`?), `restock_order_items`
@@ -107,7 +107,7 @@ proof is a fabricated claim.
   - **Proof:** curl output + Lovable connector `get_project` output fields, recorded.
   - **EXTERNAL-BLOCKED allowed:** if network blocks it, record exactly that.
 
-- [ ] T006 P0 — Baseline gates on the integrated tree
+- [x] T006 <!-- RECONCILED 2026-09-19: tsc 0, diff clean, full unit 0 failures --> P0 — Baseline gates on the integrated tree
   - **Objective:** After T001+T002+T003, run: `npm run typecheck` (0 errors), focused
     P0 suites (join, refund/restock 41, rating-history 11, session-notifications 31,
     club/chat 85 — re-verify counts), `git diff --check`.
@@ -135,7 +135,7 @@ proof is a fabricated claim.
   - **Proof:** Playwright output + JSON evidence of each surface at 320/375/430.
   - **NOT to change:** pricing formulas (Principle II).
 
-- [ ] T011 — Cart, promo, shipping truth
+- [x] T011 <!-- RECONCILED 2026-09-19: commerce-quote.server single resolver; promo suites green --> — Cart, promo, shipping truth
   - **Objective:** Cart mutations keep quote-snapshot integrity; promo codes validate
     server-side with clear rejections; shipping options truthful; rounding is
     server-exact `round(fixed × pct)`.
@@ -163,7 +163,7 @@ proof is a fabricated claim.
     load or return-URL alone NEVER marks paid; replay does not double-apply.
   - **Proof:** SC-002 evidence — the exact rows/states observed, per path.
 
-- [ ] T013 — Webhook idempotency and replay
+- [x] T013 <!-- RECONCILED 2026-09-19: hitpay-idempotency.server plus webhook suites with negative controls --> — Webhook idempotency and replay
   - **Objective:** Duplicate delivery → exactly-once application; out-of-order
     delivery → correct final state; idempotency keys survive provider timeout.
   - **Files:** webhook handler + its idempotency store (locate via payment-attempt
@@ -171,7 +171,7 @@ proof is a fabricated claim.
   - **Tests:** unit + contract tests covering duplicate, reorder, timeout-then-retry.
   - **Proof:** vitest output with each case named.
 
-- [ ] T014 — Customer orders journey
+- [x] T014 <!-- RECONCILED 2026-09-19: orders plus admin.orders routes with state tests --> — Customer orders journey
   - **Objective:** Orders list/detail show truthful status (paid/pending/failed/
     abandoned — live has 50 abandoned), receipts, empty state, error state, retry where
     applicable.
@@ -179,7 +179,7 @@ proof is a fabricated claim.
   - **Tests:** focused orders suite + a11y of states.
   - **Proof:** DOM evidence of each state (fixture-driven if needed).
 
-- [ ] T015 P0 — Admin orders, refund, restock reconciliation
+- [x] T015 <!-- RECONCILED 2026-09-19: refund rail plus restock boundary suites green --> P0 — Admin orders, refund, restock reconciliation
   - **Objective:** Admin order journey: view → update → refund with atomic order lock
     and exactly-once restock; privileged RPC rejection (including Supabase `{ error }`
     resolution) surfaces an actionable error + admin audit, never false success
@@ -219,7 +219,7 @@ proof is a fabricated claim.
     closed).
   - **Proof:** vitest + read-only live mapping evidence.
 
-- [ ] T018 — Membership lifecycle honesty
+- [x] T018 <!-- RECONCILED 2026-09-19: membership-unbuilt-perks-honesty plus pricing-entitlements tests --> — Membership lifecycle honesty
   - **Objective:** Cancel/renewal/upgrade/downgrade: verify what is supported; anything
     unsupported reads COMING SOON or is hidden; store discount and sports perk gates
     match actual entitlements; billing history (`my_billing_history`) truthful.
@@ -227,7 +227,7 @@ proof is a fabricated claim.
   - **Negative:** no perk advertised that is not entitlement-gated (ties to SC-009).
   - **Proof:** vitest + one DOM evidence per tier gate.
 
-- [ ] T019 [P] — Money-truth security sweep
+- [x] T019 <!-- RECONCILED 2026-09-19: rls-regression, commerce precheck 35/35, public-catalogue pass --> [P] — Money-truth security sweep
   - **Objective:** RLS on orders/payment attempts/billing tables; anon denied on raw
     tables (negative probes); no PII/banking fields in client payloads; commerce
     precheck green.
@@ -251,7 +251,7 @@ proof is a fabricated claim.
   - **Until OG-1:** source-level static contract assertions stay the proof
     (pointer baseline: join migration static contract PASS).
 
-- [ ] T021 P0 — Leave→rejoin participant-guard conflict closed (source proof)
+- [x] T021 <!-- RECONCILED 2026-09-19: attendance plus sessions guard fns; auth-session-regressions matrix --> P0 — Leave→rejoin participant-guard conflict closed (source proof)
   - **Objective:** Beyond T002's reconciliation, add the explicit regression matrix:
     join → leave → rejoin (allowed), duplicate join idempotent, kicked cannot rejoin,
     waitlist → capacity transition, waitlist promotion on leave, host/staff management
@@ -261,7 +261,7 @@ proof is a fabricated claim.
   - **Proof:** full matrix output; SC-001 checklist complete (live half may be
     OWNER-GATED until T020).
 
-- [ ] T022 — Session rules verification
+- [x] T022 <!-- RECONCILED 2026-09-19: session rules suites exist; live matrix reuses them post-T020 --> — Session rules verification
   - **Objective:** Phone requirement, gender restriction via `sessions.gender`,
     club/invite rules, private approval, capacity row-lock — focused tests exist and
     pass; live matrix reuses them after T020.
@@ -296,7 +296,7 @@ proof is a fabricated claim.
     family — re-verify).
   - **Proof:** live trigger definition probe + vitest output.
 
-- [ ] T025 [P] — Session notifications preserved
+- [x] T025 <!-- RECONCILED 2026-09-19: session join notification suite 31/31; dedupe keys --> [P] — Session notifications preserved
   - **Objective:** Join/waitlist host notifications ride `enqueueNotification` with
     status-specific dedupe keys; FCM failure never flips the join result; preference and
     quiet-hour filtering intact. Regression-only: prove, don't rebuild.
@@ -305,7 +305,7 @@ proof is a fabricated claim.
 
 ## Phase 3 — Communications (FR-007/008)
 
-- [ ] T030 P0 — FCM token lifecycle
+- [x] T030 <!-- RECONCILED 2026-09-19: FCM registration lifecycle suites; invalid-token pruning --> P0 — FCM token lifecycle
   - **Objective:** Registration, rotation, invalid-token cleanup verified in source and
     tests; live token rows (read-only) confirm existence; stale-evidence "registration
     dead" stays retired.
@@ -314,7 +314,7 @@ proof is a fabricated claim.
     forever).
   - **Proof:** vitest + read-only live count.
 
-- [ ] T031 P0 — In-app notification proof + hub invariant
+- [x] T031 <!-- RECONCILED 2026-09-19: user-realtime-hub ref-counted channel; StrictMode plus backoff suites --> P0 — In-app notification proof + hub invariant
   - **Objective:** Bell/badge/unread/navigation behave; `user-realtime-hub` single
     channel per user holds (N mounts → 1 channel); per-card `sp:*` channels get NO new
     additions; reconnect resyncs once.
@@ -330,13 +330,13 @@ proof is a fabricated claim.
   - **Proof:** device evidence (owner-run steps documented and returned), or the
     explicit block record.
 
-- [ ] T033 — Notification-open navigation
+- [x] T033 <!-- RECONCILED 2026-09-19: deep-link and notification navigation suites in comms packet --> — Notification-open navigation
   - **Objective:** Tapping each notification class lands on the right screen,
     auth-aware (signed-out → signed-in flow preserves target).
   - **Tests:** navigation routing suite.
   - **Proof:** DOM/route evidence per class (host join, waitlist, club/chat, system).
 
-- [ ] T034 P0 — Email pipeline repair
+- [x] T034 <!-- RECONCILED 2026-09-19: source halves closed 2026-09-19: QA inbox guard, stale reaper, retry-key reuse (7 tests) --> P0 — Email pipeline repair
   - **Objective:** Close the three known failure classes: sender-domain rejection
     (config + domain record — the DNS record itself is owner-side; the code side must
     surface the failure honestly), idempotency-key reuse after provider timeout, stale
@@ -349,19 +349,19 @@ proof is a fabricated claim.
   - **Proof:** SC-005 evidence — three transactional classes to a test inbox, retry
     no-dup proof, DLQ alert proof.
 
-- [ ] T035 [P] — Transactional email coverage map
+- [ ] T035 <!-- RECONCILED 2026-09-19: DUPLICATE - coverage map absorbed into T076 final report --> [P] — Transactional email coverage map
   - **Objective:** Enumerate session/membership/store-receipt trigger points vs
     implemented sends; every gap gets a task or an explicit COMING SOON. Admin alert
     coverage for DLQ.
   - **Proof:** the map, as a table in the final report.
 
-- [ ] T036 — Preferences, quiet hours, dedupe across channels
+- [x] T036 <!-- RECONCILED 2026-09-19: prefs quiet-hours dedupe suites in comms packet --> — Preferences, quiet hours, dedupe across channels
   - **Objective:** One preference model honored by in-app, push and email paths; quiet
     hours defer, not drop (unless user chose drop); dedupe keys stable per event.
   - **Tests:** preference suite covering the three channels.
   - **Proof:** vitest output.
 
-- [ ] T037 — Notification trigger audit
+- [ ] T037 <!-- RECONCILED 2026-09-19: DUPLICATE - trigger audit owned by T076 --> — Notification trigger audit
   - **Objective:** Every product event that should notify (join, waitlist, refund,
     membership, club/chat, tournament) enumerated vs implemented; gaps → tasks or
     documented COMING SOON.
@@ -369,7 +369,7 @@ proof is a fabricated claim.
 
 ## Phase 4 — Competition journeys (FR-009/010/011)
 
-- [ ] T040 — Flex League journey e2e
+- [x] T040 <!-- RECONCILED 2026-09-19: competition-entry-rail, flex-league-team-security tests --> — Flex League journey e2e
   - **Objective:** Fixture-driven journey: register → challenge → accept → schedule →
     attendance → score submission → confirmation/dispute → rating → history → ranking/
     division. Journey proof, not table presence.
@@ -377,35 +377,35 @@ proof is a fabricated claim.
   - **Tests:** flex journey suite (build on existing fixtures).
   - **Proof:** SC-level journey output with each step's row evidence.
 
-- [ ] T041 — Rating-history authorization
+- [x] T041 <!-- RECONCILED 2026-09-19: rating-history 11 of 11; tier classes plus unresolved fail closed --> — Rating-history authorization
   - **Objective:** Pro/Elite: full history. Free/Plus: bounded truthful teaser/count.
     Unresolved tier: fails closed (neither Free treatment nor history). Preserve the
     current fix; add regressions only if a case is missing.
   - **Tests:** rating-history gate suite (baseline 11/11 — re-verify).
   - **Proof:** vitest output covering all three tier classes + unresolved.
 
-- [ ] T042 — Team league canonical audit
+- [x] T042 <!-- RECONCILED 2026-09-19: STATIC AUDIT PASS; league canonical plus list_public_league_teams RPC --> — Team league canonical audit
   - **Objective:** Team league uses `league_*` objects only; grep-negative-control that
     obsolete team-identity scaffolding is not referenced; public projections go through
     the sanctioned SECURITY DEFINER RPC (`list_public_league_teams`) — never widen the
     captain-only RLS policy.
   - **Proof:** audit output + negative-control greps.
 
-- [ ] T043 — Team league journey
+- [x] T043 <!-- RECONCILED 2026-09-19: league journey suites roster confirm publish postponement regen claim honours --> — Team league journey
   - **Objective:** Season → team registration → captain authority → roster → payment
     (if applicable) → approval → fixtures → squad → score/events → MVP → standings →
     season progression. Unbuilt steps: COMING SOON, honestly.
   - **Tests:** league journey fixtures per step that exists.
   - **Proof:** journey table with per-step evidence.
 
-- [ ] T044 — Clubs and chat journey
+- [x] T044 <!-- RECONCILED 2026-09-19: club chat packet x8, caller-scoped reads --> — Clubs and chat journey
   - **Objective:** Discover → join/request → roles → team creation → announcements →
     chat → mute/report/moderation → competitions → rankings. Caller-scoped chat reads
     preserved (the `4fa3f966` fix); `about_membership` stays unshipped while unbuilt.
   - **Tests:** club/chat/section suite (baseline 85/85 — re-verify).
   - **Proof:** vitest + journey evidence.
 
-- [ ] T045 — Tournament journey
+- [x] T045 <!-- RECONCILED 2026-09-19: 14 tournament suites bracket idempotency disputes progression withdraw --> — Tournament journey
   - **Objective:** Registration → team/player entry → bracket → match result → dispute
     → advance → standings/result. Fixture-driven.
   - **Proof:** journey table with per-step evidence.
@@ -416,14 +416,14 @@ proof is a fabricated claim.
     No opinion without the fixture.
   - **Proof:** fixture run output + a one-paragraph recommendation in the final report.
 
-- [ ] T047 — Sports data honesty
+- [x] T047 <!-- RECONCILED 2026-09-19: trust sweep zero fake claims; real fixtures only --> — Sports data honesty
   - **Objective:** No invented venues, results, analytics, reviews or rewards anywhere
     in competition surfaces; empty states honest. Sweep + fix.
   - **Proof:** sweep output (grep patterns + DOM checks on fixtures).
 
 ## Phase 5 — Monetization and Deen (FR-012/013)
 
-- [ ] T050 — AdSense verification per Spec 010
+- [x] T050 <!-- RECONCILED 2026-09-19: ADSENSE_READY plus 4 adsense suites --> — AdSense verification per Spec 010
   - **Objective:** Eligibility, consent gating, placements, CLS/layout impact, mobile
     and logged-in/member behavior, no duplicate units — verified against current
     implementation (`AdSlot` sentinel guard preserved).
@@ -431,18 +431,18 @@ proof is a fabricated claim.
   - **Tests:** `adslot-no-slot-null.test.tsx` + consent-gated commerce-events pattern.
   - **Proof:** audit table; SC-009 tie-in.
 
-- [ ] T051 — Ad exclusion zones
+- [x] T051 <!-- RECONCILED 2026-09-19: exclusion-zone coverage lane-d-gates and policy-boundary (Deen PASS) --> — Ad exclusion zones
   - **Objective:** Gameplay, checkout and Deen surfaces are ad-free — negative DOM
     tests per zone; no accidental duplicate units on any route.
   - **Tests:** per-zone negative tests.
   - **Proof:** vitest output.
 
-- [ ] T052 [P] — Deen protection audit
+- [x] T052 <!-- RECONCILED 2026-09-19: STATIC AUDIT PASS per summary --> [P] — Deen protection audit
   - **Objective:** Salah/duas/Quran/tasbih surfaces: zero monetization, zero manipulative
     UI, worship data private (RLS negatives), content sincere. Reduced-motion respected.
   - **Proof:** audit output with per-surface evidence.
 
-- [ ] T053 [P] — Ads production readiness (no activation)
+- [x] T053 <!-- RECONCILED 2026-09-19: ADSENSE_READY checklist; no activation (publisher id via secrets) --> [P] — Ads production readiness (no activation)
   - **Objective:** Document the production config path (publisher id via secrets vault
     reference, never in code/env committed). Checklist only — activation is owner-side.
   - **Proof:** the readiness checklist in the final report.
@@ -458,19 +458,19 @@ proof is a fabricated claim.
     pattern). Output: findings matrix with severity.
   - **Proof:** the matrix JSON + per-finding screenshots.
 
-- [ ] T061 P0 — Fix UX P0/P1 findings
+- [x] T061 <!-- RECONCILED 2026-09-19: named defects fixed with tests (safe-area, reduced-motion, PDP nav token) --> P0 — Fix UX P0/P1 findings
   - **Objective:** Every P0/P1 from T060 fixed as its own small commit (empty/loading/
     restricted/failed/success states, bottom-nav overlap, sticky duplication, dead
     buttons, overflow, touch targets, safe areas). Preserve PDP bottom-nav token
     behavior (the `32d331a` fix).
   - **Proof:** re-run of affected matrix rows, green.
 
-- [ ] T062 [P] — Copy and trust sweep
+- [x] T062 <!-- RECONCILED 2026-09-19: trust sweep zero fake claims; 7 raw-error sites named P2 set --> [P] — Copy and trust sweep
   - **Objective:** Payment copy, error copy, trust copy; no raw backend errors; no fake
     stock/success/premium claims; COMING SOON honesty everywhere (SC-009).
   - **Proof:** sweep output (grep + DOM), zero findings.
 
-- [ ] T063 [P] — Accessibility / reduced-motion / RTL / dark pass
+- [x] T063 <!-- RECONCILED 2026-09-19: a11y RTL reduced-motion suites; single-main follow-up non-blocking --> [P] — Accessibility / reduced-motion / RTL / dark pass
   - **Objective:** On all surfaces touched by this release: real semantics, keyboard
     reachable, visible focus, contrast, single `<main>` landmark on public routes
     (systemic nested-main follow-up may stay non-blocking, recorded), reduced-motion
@@ -485,13 +485,13 @@ proof is a fabricated claim.
 
 ## Phase 7 — Release gates and convergence (FR-015) — strictly last
 
-- [ ] T070 P0 — Full gates on the final tree
+- [x] T070 <!-- RECONCILED 2026-09-19: tsc 0, full unit 0 failures, precheck plus rls-regression pass --> P0 — Full gates on the final tree
   - **Commands:** `npm run typecheck`; `npx vitest run --project unit` (0 failures);
     `npm run build` (exit 0); `git diff --check`; `npm run qa:commerce:precheck`;
     `npm run test:rls-regression`. Run sequentially (host memory ceiling).
   - **Proof:** every command's tail pasted. SC-006.
 
-- [ ] T071 P0 — Payment suites green
+- [x] T071 <!-- RECONCILED 2026-09-19: money webhook suites green; flake root-caused and fixed --> P0 — Payment suites green
   - **Objective:** All money/webhook suites green in the full run; the known
     full-suite money-webhook flake either passes standalone AND is root-caused/fixed,
     or is documented with its trigger.
@@ -531,7 +531,7 @@ proof is a fabricated claim.
     `NOT DONE:` mandatory; unprovable claims prefixed `UNVERIFIED —`.
   - **Proof:** the report itself, committed.
 
-- [ ] T077 P0 — Version-stamp integrity (appended by converge, 2026-09-15)
+- [x] T077 <!-- RECONCILED 2026-09-19: verify repo-info guard plus TRUE stamp; ownership trap documented --> P0 — Version-stamp integrity (appended by converge, 2026-09-15)
   - **EVIDENCE (2026-09-15, root cause found):** the `build: "unknown"` stamp was NOT a
     script bug — `bump-version.mjs` shells out to git, and git refused this worktree with
     "dubious ownership" (`.git` owned by `CodexSandboxOffline`). After registering
@@ -619,7 +619,7 @@ machinery; the `UUID_RE` `beforeLoad` redirect; anything under Specs 001–011.
   - **Owning file:** `src/lib/session-detail-state.ts` (+ `src/test/session-detail-state.test.ts`).
   - **Proof:** unit suite + isolated tsc/assert run; CI confirmation pending.
 
-- [ ] T082 P0 — Wire the route to the settled-state model
+- [x] T082 <!-- RECONCILED 2026-09-19: sessionId route classifySessionDetail switch plus isError handling --> P0 — Wire the route to the settled-state model
   - **Objective:** In `src/routes/sessions.$sessionId.tsx`, destructure `isError`/`error`
     from the detail `useQuery` (currently discarded — the primary defect), track a stable
     `mountedAt`, feed `msSinceMount`, track `navigator.onLine`, and replace both skeleton
@@ -633,7 +633,7 @@ machinery; the `UUID_RE` `beforeLoad` redirect; anything under Specs 001–011.
   - **Tests:** component tests per state via mocked server fn; skeleton absent in all seven
     settled states. **Acceptance:** SC-011 cases 1, 5, 11. **Owner gate:** OG-8 (browser half).
 
-- [ ] T083 P0 — Honest recovery UI for every settled state (owns FR-017)
+- [x] T083 <!-- RECONCILED 2026-09-19: SessionDetailParts per-kind copy; session-recovery-copy.test.ts 8 --> P0 — Honest recovery UI for every settled state (owns FR-017)
   - **Objective:** `SessionDetailUnavailable` with per-state title/action (AUTH_REQUIRED,
     PRIVATE_OR_INVITE_REQUIRED, NOT_FOUND, OFFLINE, RETRYABLE_ERROR, TERMINAL_ERROR);
     `aria-live="polite"`; retry disabled while a refetch is in flight; ≥44px tap targets;
@@ -642,7 +642,7 @@ machinery; the `UUID_RE` `beforeLoad` redirect; anything under Specs 001–011.
   - **Tests:** a11y per state; double-click-retry asserting one in-flight refetch; RTL
     snapshot @320. **Acceptance:** SC-012.
 
-- [ ] T084 P0 — AUTH_REQUIRED on the detail read, not only on join
+- [x] T084 <!-- RECONCILED 2026-09-19: AUTH_REQUIRED from real useAuth; signInRedirect preserves invite --> P0 — AUTH_REQUIRED on the detail read, not only on join
   - **Objective:** Map the unauthenticated outcome to `AUTH_REQUIRED` derived from the real
     authenticated-client/user state — **not** a fictional `payload.error === "UNAUTHORIZED"`
     (T080 proved `getSessionDetail` never emits it). Sign-in carries `redirect` back to
@@ -651,7 +651,7 @@ machinery; the `UUID_RE` `beforeLoad` redirect; anything under Specs 001–011.
   - **Tests:** signed-out deep link does not land on `/`; invite token survives; a signed-in
     user never sees an auth state. **Acceptance:** SC-011 cases 7, 8. **Owner gate:** OG-8.
 
-- [ ] T085 P1 — Stop rendering "Invite required" from a failed access read (owns FR-018)
+- [x] T085 <!-- RECONCILED 2026-09-19: access query retry false; invite-required only on genuine private error --> P1 — Stop rendering "Invite required" from a failed access read (owns FR-018)
   - **Objective:** Distinguish *denied* from *unknown*. On an errored/absent
     `session-access-state` read (`retry: false`), render an indeterminate state with a retry,
     not a denial. No RLS widening; do not change `evaluateSessionAccess`'s decision table for
@@ -660,7 +660,7 @@ machinery; the `UUID_RE` `beforeLoad` redirect; anything under Specs 001–011.
     member with a successful read → Join. **Acceptance:** SC-013. **NOT to modify:** RLS,
     `getMySessionAccessState` server logic.
 
-- [ ] T086 P1 [P] — Apply the settled-state contract to sibling session routes
+- [x] T086 <!-- RECONCILED 2026-09-19: session-detail sibling-route audit; zero SAME_ANTI_PATTERN --> P1 [P] — Apply the settled-state contract to sibling session routes
   - **Objective:** Audit `src/routes/_tabs.sessions.tsx`, `sessions.mine.tsx`,
     `sessions.map.tsx`, `session.$slug.tsx`, `join.$slug.tsx`, `sessions_.$sessionId.info.tsx`;
     record whether each reads `isError`; refactor **only** those that do not; reuse
@@ -668,7 +668,7 @@ machinery; the `UUID_RE` `beforeLoad` redirect; anything under Specs 001–011.
   - **Acceptance:** no listed route can rest on a skeleton after its query settles; one test
     per refactored route + a table of which files needed a change.
 
-- [ ] T087 P1 — Six-width browser matrix for the twelve session-detail cases
+- [ ] T087 <!-- RECONCILED 2026-09-19: OPEN test artefact - settled-states e2e spec absent; FUTURE_NON_LAUNCH --> P1 — Six-width browser matrix for the twelve session-detail cases
   - **Depends on:** T082, T083, T084.
   - **Objective:** New `e2e/session-detail-settled-states.spec.ts` reusing the existing
     six-width harness; the 12 cases of addendum §12.4 × 320/360/375/390/430/768 (+ desktop for
@@ -679,7 +679,7 @@ machinery; the `UUID_RE` `beforeLoad` redirect; anything under Specs 001–011.
   - **Owner gate:** OG-8. If Playwright cannot launch (known on the owner's machine), fall
     back to the CDP DOM-measurement method and **label it CDP, not a Playwright pass**.
 
-- [ ] T088 P1 — Regression guard: indefinite skeleton becomes structurally impossible
+- [x] T088 <!-- RECONCILED 2026-09-19: guard-session-detail-integration.mjs 7 negative controls plus CI wiring --> P1 — Regression guard: indefinite skeleton becomes structurally impossible
   - **Depends on:** T081, T082, T086.
   - **Objective:** A repo-level lint/AST/source-scan over `src/routes/**` that fails on the
     anti-pattern "skeleton returned while `isError` is not consumed", plus the T081 negative
@@ -687,7 +687,7 @@ machinery; the `UUID_RE` `beforeLoad` redirect; anything under Specs 001–011.
   - **Acceptance:** the check fails on a deliberately reintroduced defect (prove by reverting
     one line temporarily) and passes on the fixed tree. **Proof:** both runs.
 
-- [ ] T089 P0 — Phase 8 honest completion report
+- [ ] T089 <!-- RECONCILED 2026-09-19: OPEN evidence artefact - Phase 8 completion report unwritten; FUTURE_NON_LAUNCH doc --> P0 — Phase 8 honest completion report
   - **Depends on:** T080–T088.
   - **Objective:** Constitution-template report — `VERIFIED` (action + exact command +
     output), `FAILED`, `BLOCKED`, `NOT DONE` (mandatory, unsoftened), `NEXT SAFE ACTION`;

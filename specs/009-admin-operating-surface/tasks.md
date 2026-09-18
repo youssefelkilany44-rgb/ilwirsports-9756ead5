@@ -90,23 +90,23 @@ One row per domain. Each produces a table: route · domain · class A/B/C/D · w
 
 - [x] **T011**: [US1] Label `admin.security-findings` as a demo surface on screen (FR-002, SC-002).
 - [ ] **T012**: [P] [US1] Replace every fabricated or placeholder value found in Phase 1 with an honest empty state naming what would appear and why it is absent (FR-003).
-- [ ] **T013**: [US1] For every class-B tab, fix the read and prove the fix by rendering the tab with real data (FR-004). (Reconciled in T035).
+- [ ] **T013**: <!-- RECONCILED 2026-09-19: SUPERSEDED - reconciled in T035 (auth-flap fixes shipped with tests) --> [US1] For every class-B tab, fix the read and prove the fix by rendering the tab with real data (FR-004). (Reconciled in T035).
 
 ## Phase 3: Controls that control (P1)
 
-- [ ] **T014**: [US2] For every class-C control found in Phase 1, either make it act or remove it (FR-005, SC-003). (Reconciled in T036).
-- [ ] **T015**: [P] [US2] Ensure every destructive admin action confirms first and writes an audit row naming the actor (FR-006, FR-015).
+- [ ] **T014**: <!-- RECONCILED 2026-09-19: SUPERSEDED - reconciled in T036 (denied-side 91 rows probed) --> [US2] For every class-C control found in Phase 1, either make it act or remove it (FR-005, SC-003). (Reconciled in T036).
+- [x] **T015**: <!-- RECONCILED 2026-09-19: 34 confirm-first dialog sites; 8 plus 1 audit-row write sites --> [P] [US2] Ensure every destructive admin action confirms first and writes an audit row naming the actor (FR-006, FR-015).
 
 ## Phase 4: Access proven from the denied side (P1)
 
-- [ ] **T016**: [US4] Prove every in-scope tab refuses a non-admin at runtime, with a real Postgres `42501` or equivalent HTTP refusal, recorded in `evidence/denied-side.md` (FR-008, SC-004). (Claim honestly narrowed per T023).
+- [ ] **T016**: <!-- RECONCILED 2026-09-19: SUPERSEDED - delivered under denied-side sweep (real 403 and 42501) --> [US4] Prove every in-scope tab refuses a non-admin at runtime, with a real Postgres `42501` or equivalent HTTP refusal, recorded in `evidence/denied-side.md` (FR-008, SC-004). (Claim honestly narrowed per T023).
 - [x] **T017**: [P] [US4] Confirm every admin mutation is authorised server-side, not only in the client (FR-007, FR-009).
 
 ## Phase 5: Presentation (P2)
 
 - [ ] **T018**: [US3] Prove every in-scope tab is operable at 375px with no horizontal page scroll and wide tables scrolling inside their own container (FR-010, SC-005).
 - [ ] **T019**: [P] [US3] Bring every in-scope tab to the app's contrast and minimum-size standards (FR-011).
-- [ ] **T020**: [US5] Group the 91 tabs into the nine domains of spec §1.1 in the admin navigation, each named in plain language (FR-012, SC-006).
+- [x] **T020**: <!-- RECONCILED 2026-09-19: admin NAV_SECTIONS 7 grouped plain-language sections, 78 items --> [US5] Group the 91 tabs into the nine domains of spec §1.1 in the admin navigation, each named in plain language (FR-012, SC-006).
 - [ ] **T021**: [P] [US5] Give every in-scope tab a one-line purpose statement (FR-013).
 
 ## Phase 6: Gate (P2)

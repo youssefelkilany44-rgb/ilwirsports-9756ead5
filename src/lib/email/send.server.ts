@@ -32,6 +32,32 @@ export interface SendServerEmailArgs {
   recipientEmail: string;
   templateData?: Record<string, any>;
   idempotencyKey?: string;
+  /**
+   * QA mode — the send is a test and MUST reach a test inbox only.
+   * When true, the recipient domain must be on the allowlist or the send
+   * is refused (fail-closed) and an email_send_blocks audit row is written.
+   */
+  qaOnly?: boolean;
+}
+
+/**
+ * T034 QA guard — QA/test sends must never reach real inboxes.
+ * Domains come from `ILWIR_QA_EMAIL_DOMAINS` (comma-separated, lowercased).
+ * Fail-closed: an empty/missing list means NO domain is allowed.
+ */
+export function qaRecipientAllowed(recipientEmail: string | null | undefined): {
+  allowed: boolean;
+  domain: string | null;
+} {
+  const raw = (recipientEmail ?? "").trim().toLowerCase();
+  const at = raw.lastIndexOf("@");
+  const domain = at > 0 ? raw.slice(at + 1) : null;
+  const configured = (process.env.ILWIR_QA_EMAIL_DOMAINS ?? "")
+    .split(",")
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean);
+  if (!domain || configured.length === 0) return { allowed: false, domain };
+  return { allowed: configured.includes(domain), domain };
 }
 
 async function logSend(row: {
@@ -100,6 +126,40 @@ export async function sendTransactionalEmailServer(args: SendServerEmailArgs): P
 
   const recipient = (template.to || args.recipientEmail)?.trim();
   if (!recipient) return { sent: false, reason: "missing_recipient" };
+
+  // T034 QA guard — second line of defence for every transactional send.
+  if (args.qaOnly) {
+    const { allowed, domain } = qaRecipientAllowed(recipient);
+    if (!allowed) {
+      const offending = `qa recipient outside allowlist: ${redactEmail(recipient)}${
+        domain ? "" : " (no parseable domain)"
+      }`;
+      console.error(
+        JSON.stringify({
+          evt: "email.block",
+          reason: "qa_inbox_guard",
+          template: args.templateName,
+          recipient: redactEmail(recipient),
+        }),
+      );
+      try {
+        await supabaseAdmin.from("email_send_blocks").insert({
+          template_name: args.templateName,
+          recipient_email: recipient,
+          reason: "qa_inbox_guard",
+          offending_value: offending.slice(0, 1000),
+          context: {
+            idempotency_key: args.idempotencyKey ?? null,
+            qa_only: true,
+            recipient_domain: domain,
+          },
+        });
+      } catch (e) {
+        console.error("[email] failed to persist email_send_blocks row", e);
+      }
+      return { sent: false, reason: "qa_inbox_guard" };
+    }
+  }
 
   const messageId =
     typeof crypto.randomUUID === "function"

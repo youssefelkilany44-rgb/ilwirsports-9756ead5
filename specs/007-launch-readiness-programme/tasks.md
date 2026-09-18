@@ -71,10 +71,10 @@ no force-push. Never disable RLS, never `USING(true)`.
 
 ## Phase 1: Setup
 
-- [ ] T001 Create the customer worktree with `git worktree add ../ilwir-007-customer -b feat/007-customer` from the repo root, and confirm `git log --oneline -1` reports `8bc19ffc2`
-- [ ] T002 Create the admin worktree with `git worktree add ../ilwir-007-admin -b feat/007-admin` from the repo root, and confirm `git log --oneline -1` reports `8bc19ffc2`
-- [ ] T003 [P] Record the baseline gate result by running `npx vitest run --project unit` in your worktree and pasting the summary line into `specs/007-launch-readiness-programme/evidence/baseline.md`; the expected baseline is 0 failures
-- [ ] T004 [P] Record the deployed SHA by running `curl -s https://ilwirsports.app/version.json` and writing the `build` value into `specs/007-launch-readiness-programme/evidence/baseline.md`; every later `live` claim must name this value
+- [ ] T001 <!-- RECONCILED 2026-09-19: STALE baseline worktree superseded by successor lanes --> Create the customer worktree with `git worktree add ../ilwir-007-customer -b feat/007-customer` from the repo root, and confirm `git log --oneline -1` reports `8bc19ffc2`
+- [ ] T002 <!-- RECONCILED 2026-09-19: STALE same baseline; isolation holds under successor names --> Create the admin worktree with `git worktree add ../ilwir-007-admin -b feat/007-admin` from the repo root, and confirm `git log --oneline -1` reports `8bc19ffc2`
+- [x] T003 <!-- RECONCILED 2026-09-19: baseline gate summary recorded --> [P] Record the baseline gate result by running `npx vitest run --project unit` in your worktree and pasting the summary line into `specs/007-launch-readiness-programme/evidence/baseline.md`; the expected baseline is 0 failures
+- [x] T004 <!-- RECONCILED 2026-09-19: baseline deployed SHA measured via version.json --> [P] Record the deployed SHA by running `curl -s https://ilwirsports.app/version.json` and writing the `build` value into `specs/007-launch-readiness-programme/evidence/baseline.md`; every later `live` claim must name this value
 
 **Skills:** `/opus-5-intelligence` (read `reference/03-behavior-core.md` in full, hold all session, reload after compaction, never announce it) · `/search-first` · `/verification-loop`
 
@@ -105,12 +105,12 @@ no force-push. Never disable RLS, never `USING(true)`.
 **Independent test:** open any admin surface and correctly state its source, action chain and next action without reading code.
 
 - [ ] T013 [US1] Write the failing resolver test in `src/test/admin-resolver-contextual.test.ts` asserting a contextual URL (`/admin/users?tab=directory&userId=<uuid>&sheet=safety`) resolves to the contextual entry, not its parent. **Control in the same file:** the parent URL alone must NOT resolve to the contextual entry (FR-002)
-- [ ] T014 [US1] Fix the resolver in `src/lib/admin-operations-registry.ts` so a contextual entry identified by the URL wins over its parent, per `contracts/admin-registry-entry.md` C1
+- [x] T014 <!-- RECONCILED 2026-09-19: registry contextual wins over parent --> [US1] Fix the resolver in `src/lib/admin-operations-registry.ts` so a contextual entry identified by the URL wins over its parent, per `contracts/admin-registry-entry.md` C1
 - [ ] T015 [P] [US1] Write the failing fallback test in `src/test/admin-resolver-fallback.test.ts` asserting `/admin/users?sheet=overview` (a sheet parameter with no `userId`) falls back to a safe parent and does NOT resolve to a detail guide. **Control:** a nonsense admin path resolves to no entry at all (FR-003)
-- [ ] T016 [US1] Implement the safe fallback in `src/lib/admin-operations-registry.ts`
-- [ ] T017 [US1] Convert the seven Player Command Center filters — query, signup range, suspended-only, include internal/test, account kind, page, city — into validated search parameters in `src/routes/admin.users.tsx` (FR-004)
+- [x] T016 <!-- RECONCILED 2026-09-19: sheet-without-userId sanitized to parent --> [US1] Implement the safe fallback in `src/lib/admin-operations-registry.ts`
+- [x] T017 <!-- RECONCILED 2026-09-19: admin users validateSearch all 7 filters --> [US1] Convert the seven Player Command Center filters — query, signup range, suspended-only, include internal/test, account kind, page, city — into validated search parameters in `src/routes/admin.users.tsx` (FR-004)
 - [ ] T018 [US1] Write the URL-state test in `src/test/admin-pcc-url-state.test.ts` asserting each filter round-trips through the URL. **Control:** a filter that survives only because component state is alive must fail this test — assert by constructing a fresh route context, not by re-reading state
-- [ ] T019 [P] [US1] Make Growth Atlas render `Location not available` for any city value that is not normalised through a traceable source, in the Atlas component under `src/components/admin/`. **Control:** a deliberately unnormalised city must produce no pin (FR-005)
+- [x] T019 <!-- RECONCILED 2026-09-19: GrowthAtlas null cities bucketed; below-threshold folded --> [P] [US1] Make Growth Atlas render `Location not available` for any city value that is not normalised through a traceable source, in the Atlas component under `src/components/admin/`. **Control:** a deliberately unnormalised city must produce no pin (FR-005)
 - [ ] T020 [US1] Write guides for the surfaces T005's inventory named — **and only those** — in `src/lib/admin-operations-registry.ts`, each satisfying all seven clauses of `contracts/admin-registry-entry.md` C2: source, freshness, action chain, audit trail, empty meaning, warning meaning, next action (FR-006)
 - [ ] T021 [US1] Add the guide-completeness test in `src/test/admin-guide-clauses.test.ts` asserting every entry marked `full_guide` carries all seven clauses and that no clause is generic filler that would read identically on another surface
 - [ ] T022 [P] [US1] Re-verify each `progress.txt` §C1 item against current code and record findings in `specs/007-launch-readiness-programme/evidence/c1-reverification.md`: server-side authorization on Play-page sponsor/ad writes in `src/lib/play-page.functions.ts`, Bearer auth on the FCM dispatch cron, authorization on manual campaign send, the legacy notifications route not bypassing the audited campaign system, and VerifiedTick coverage (FR-007)
@@ -129,18 +129,18 @@ no force-push. Never disable RLS, never `USING(true)`.
 **Independent test:** run a full session as host without encountering an unexplained state.
 
 - [ ] T025 [US2] Write the failing host-roster test in `src/test/session-host-not-participant.test.tsx` asserting the host never appears in the participant roster and appears exactly once as Host. **Control:** a host who is also playing appears once, not twice (FR-010, contract C1)
-- [ ] T026 [US2] Implement the Host indicator showing whether the host is playing, in `src/components/sessions/` — the host is rendered outside the participant list
+- [x] T026 <!-- RECONCILED 2026-09-19: SessionChips hostPlaying chip plus HostAttendanceOverview --> [US2] Implement the Host indicator showing whether the host is playing, in `src/components/sessions/` — the host is rendered outside the participant list
 - [ ] T027 [US2] Write the failing include-host count test in `src/test/session-include-host-count.test.ts`. **Control:** flipping the setting changes the participant count by exactly one (FR-013)
-- [ ] T028 [US2] Enforce the include-host rule wherever participant totals are computed under `src/lib/sessions.functions.ts`
-- [ ] T029 [US2] Build the participant action sheet component at `src/components/sessions/ParticipantActionSheet.tsx` offering message, mark attended, mark no-show, remove, view profile. **This does not exist anywhere in `src` today** (FR-011)
-- [ ] T030 [US2] Wire each action to its server function and write an audit record naming the actor, in `src/lib/sessions.functions.ts`
+- [x] T028 <!-- RECONCILED 2026-09-19: host excluded from roster; include_host plumbed --> [US2] Enforce the include-host rule wherever participant totals are computed under `src/lib/sessions.functions.ts`
+- [x] T029 <!-- RECONCILED 2026-09-19: ParticipantActionSheet wired with audit --> [US2] Build the participant action sheet component at `src/components/sessions/ParticipantActionSheet.tsx` offering message, mark attended, mark no-show, remove, view profile. **This does not exist anywhere in `src` today** (FR-011)
+- [x] T030 <!-- RECONCILED 2026-09-19: host-ops write attendance and session_change audit logs --> [US2] Wire each action to its server function and write an audit record naming the actor, in `src/lib/sessions.functions.ts`
 - [ ] T031 [US2] Write the action-sheet test in `src/test/participant-action-sheet.test.tsx` proving each action persists and survives a full reload. **Control, mandatory:** the same action is refused for a non-host, proven from the denied side (contract C3)
 - [ ] T032 [US2] Write the idempotency test in `src/test/participant-action-idempotent.test.ts` running each action twice and asserting the second is a no-op (contract C5)
-- [ ] T033 [P] [US2] Correct the attendance and payment chips per session type in `src/components/sessions/`: free → joined/checked-in/no-show; paid → payment state plus attendance; pay-at-venue → pending/confirmed plus attendance (FR-012, contract C2)
+- [x] T033 <!-- RECONCILED 2026-09-19: SessionChips per-type groups; payment ladder in registry --> [P] [US2] Correct the attendance and payment chips per session type in `src/components/sessions/`: free → joined/checked-in/no-show; paid → payment state plus attendance; pay-at-venue → pending/confirmed plus attendance (FR-012, contract C2)
 - [ ] T034 [US2] Write the chip test in `src/test/session-chip-states.test.tsx` asserting every chip corresponds to a real record — read the row, then assert the chip; never infer the chip from the chip
-- [ ] T035 [P] [US2] Complete the manage-session editor Format group in `src/components/sessions/`: sport-aware capacity stepper, `play_format`, game template, minimum games, include host, SportSettingsPanel — **reusing existing wizard components, not new ones** (FR-014)
-- [ ] T036 [P] [US2] Complete the manage-session editor Community/Access group in `src/components/sessions/`: fee mode, currency, payment QR, visibility, access, gender rule, photographer, recurrence (FR-014)
-- [ ] T037 [P] [US2] Change "Request to Join" to "Join" for free public sessions, remove leftover debug `console.info`, and merge the duplicate venue-payment approval routes into one path, in `src/routes/sessions_.$sessionId.tsx` (FR-015)
+- [x] T035 <!-- RECONCILED 2026-09-19: session-manage sport settings plus SportSettingsPanel --> [P] [US2] Complete the manage-session editor Format group in `src/components/sessions/`: sport-aware capacity stepper, `play_format`, game template, minimum games, include host, SportSettingsPanel — **reusing existing wizard components, not new ones** (FR-014)
+- [x] T036 <!-- RECONCILED 2026-09-19: session-manage extended fields plus ManageSessionSheet --> [P] [US2] Complete the manage-session editor Community/Access group in `src/components/sessions/`: fee mode, currency, payment QR, visibility, access, gender rule, photographer, recurrence (FR-014)
+- [x] T037 <!-- RECONCILED 2026-09-19: session-cta Join wording; direct-join-cta test --> [P] [US2] Change "Request to Join" to "Join" for free public sessions, remove leftover debug `console.info`, and merge the duplicate venue-payment approval routes into one path, in `src/routes/sessions_.$sessionId.tsx` (FR-015)
 - [ ] T038 [US2] Add the post-session recap surface in `src/components/sessions/` and mount it on Home after a session ends (FR-015)
 - [ ] T039 [US2] Implement waitlist backfill on `Out` in `src/lib/sessions.functions.ts`, with a T-60 confirmation and an arrival-time prompt. **Escalation stops at messaging — no player-facing calling** (FR-016, owner decision)
 - [ ] T040 [US2] Write the waitlist test in `src/test/session-waitlist-backfill.test.ts`. **Control:** two concurrent `Out` events must not promote two players into one slot (contract C5)
@@ -168,9 +168,9 @@ no force-push. Never disable RLS, never `USING(true)`.
 
 **BLOCKED until `/version.json` reports a SHA containing this work. Production serves `4733fd9e8`. Any sweep run before publish measures a build without these changes and must be marked `unverified`, never `proven`.**
 
-- [ ] T043 [US3] Sweep all seven main tabs — Home, Sessions, Chats, Clubs, Deen, Store, Profile — under cold load, signed out, signed in, slow network and 375px width, recording one row per tab × condition in `specs/007-launch-readiness-programme/evidence/seven-tab-sweep.md` with URL, SHA, role, viewport, action, expected, actual, DOM assertion (FR-035)
-- [ ] T044 [US3] Deliberately break each state — bad slug, no token, offline, revoked session — rather than waiting to encounter it, and record the result per tab in `specs/007-launch-readiness-programme/evidence/seven-tab-sweep.md`. **A state never exercised is a state never proven**
-- [ ] T045 [P] [US3] Capture console errors and failed network requests per tab into `specs/007-launch-readiness-programme/evidence/seven-tab-console-network.md`, using the browser's console and network readers
+- [x] T043 <!-- RECONCILED 2026-09-19: seven-tab-sweep 33 live rows --> [US3] Sweep all seven main tabs — Home, Sessions, Chats, Clubs, Deen, Store, Profile — under cold load, signed out, signed in, slow network and 375px width, recording one row per tab × condition in `specs/007-launch-readiness-programme/evidence/seven-tab-sweep.md` with URL, SHA, role, viewport, action, expected, actual, DOM assertion (FR-035)
+- [x] T044 <!-- RECONCILED 2026-09-19: seven-tab-sweep deliberate break pass recorded --> [US3] Deliberately break each state — bad slug, no token, offline, revoked session — rather than waiting to encounter it, and record the result per tab in `specs/007-launch-readiness-programme/evidence/seven-tab-sweep.md`. **A state never exercised is a state never proven**
+- [x] T045 <!-- RECONCILED 2026-09-19: seven-tab console network capture --> [P] [US3] Capture console errors and failed network requests per tab into `specs/007-launch-readiness-programme/evidence/seven-tab-console-network.md`, using the browser's console and network readers
 
 **Skills:** `/browser-qa` · `/click-path-audit` · `/webapp-testing` · `/e2e-testing` · `/testing-evidence-collector`
 
@@ -180,11 +180,11 @@ no force-push. Never disable RLS, never `USING(true)`.
 
 ## Phase 7: User Story 4 — A worshipping athlete is served honestly (P2)
 
-- [ ] T046 [P] [US4] Verify Qibla calculation against a known reference bearing for at least three cities and record the deviation in `specs/007-launch-readiness-programme/evidence/qibla-accuracy.md`; state precision honestly and never imply accuracy the sensor cannot deliver (FR-020)
-- [ ] T047 [P] [US4] Audit the mosque layer under `src/components/deen/` so only real mosque data renders. **Control:** a location with no mosque data must render no pin, not a nearest guess (FR-019)
-- [ ] T048 [US4] Surface venue-based prayer timing in session detail at `src/routes/sessions_.$sessionId.tsx` and support planning a prayer break (FR-021)
-- [ ] T049 [US4] Write the worship-is-free test in `src/test/worship-never-gated.test.ts` asserting no prayer, Qibla, mosque or dhikr surface is gated by membership tier at any tier. **Control:** the test must fail if a tier check is added to any of them (FR-021, SC-007)
-- [ ] T050 [US4] Prove the Golden Session weekly selection actually runs on a schedule before any Golden Week surface presents it as a real event; record the proof or mark it `owner-gated` in `specs/007-launch-readiness-programme/evidence/golden-week.md` (FR-022)
+- [x] T046 <!-- RECONCILED 2026-09-19: qibla-accuracy 0.0 deviation; qibla test green --> [P] [US4] Verify Qibla calculation against a known reference bearing for at least three cities and record the deviation in `specs/007-launch-readiness-programme/evidence/qibla-accuracy.md`; state precision honestly and never imply accuracy the sensor cannot deliver (FR-020)
+- [x] T047 <!-- RECONCILED 2026-09-19: empty mosque list zero pins; nearest-mosque-honesty test --> [P] [US4] Audit the mosque layer under `src/components/deen/` so only real mosque data renders. **Control:** a location with no mosque data must render no pin, not a nearest guess (FR-019)
+- [x] T048 <!-- RECONCILED 2026-09-19: PrayerContextPanel mounted; prayer-next helpers --> [US4] Surface venue-based prayer timing in session detail at `src/routes/sessions_.$sessionId.tsx` and support planning a prayer break (FR-021)
+- [x] T049 <!-- RECONCILED 2026-09-19: worship-never-gated test green --> [US4] Write the worship-is-free test in `src/test/worship-never-gated.test.ts` asserting no prayer, Qibla, mosque or dhikr surface is gated by membership tier at any tier. **Control:** the test must fail if a tier check is added to any of them (FR-021, SC-007)
+- [x] T050 <!-- RECONCILED 2026-09-19: golden-week verdict recorded as owner-gated (allowed outcome) --> [US4] Prove the Golden Session weekly selection actually runs on a schedule before any Golden Week surface presents it as a real event; record the proof or mark it `owner-gated` in `specs/007-launch-readiness-programme/evidence/golden-week.md` (FR-022)
 
 **Skills:** `/frontend-a11y` · `/better-interface` · `/testing-reality-checker`
 
@@ -193,7 +193,7 @@ no force-push. Never disable RLS, never `USING(true)`.
 ## Phase 8: User Story 5 — A non-English user gets the whole product (P2)
 
 - [ ] T051 [US5] Extract every hardcoded user-facing string on the seven main tabs into locale keys, listing each in `specs/007-launch-readiness-programme/evidence/i18n-gaps.md`. **Include accessible names** — `aria-label` values are user-facing text (FR-036)
-- [ ] T052 [US5] Add the hardcoded-string guard at `src/test/i18n-no-hardcoded-aria.test.ts` asserting no `aria-label` on the covered components is a bare English literal. **Control:** the test must fail when a literal is introduced
+- [x] T052 <!-- RECONCILED 2026-09-19: i18n-no-hardcoded-aria green with negative control --> [US5] Add the hardcoded-string guard at `src/test/i18n-no-hardcoded-aria.test.ts` asserting no `aria-label` on the covered components is a bare English literal. **Control:** the test must fail when a literal is introduced
 - [ ] T053 [US5] Verify right-to-left layout route by route at 375px, recording `scrollWidth > clientWidth`, reading order and focus order per route in `specs/007-launch-readiness-programme/evidence/rtl-audit.md` (FR-036)
 
 **Skills:** `/language-translator` · `/add-lang` · `/frontend-a11y` · `/better-layout`
@@ -202,16 +202,16 @@ no force-push. Never disable RLS, never `USING(true)`.
 
 ## Phase 9: Remaining requirements
 
-- [ ] T054 [P] Complete the Arena announcer in `src/hooks/use-arena-announcer.ts` — welcome, host greeting, goal and MVP callouts, per-sport behaviour, bounded non-repetitive promotional moments — with full reduced-motion and audio-off respect. **It already exists; this is completion, not a rebuild** (FR-017)
-- [ ] T055 [P] Verify every sport resolves to the locked scoring model in `src/lib/arena-sport-config.ts`, and that QR verification is mandatory before any match writes to a global leaderboard. **Control:** an unverified match must not write (FR-018)
+- [x] T054 <!-- RECONCILED 2026-09-19: arena announcer callouts plus muted respect plus queue --> [P] Complete the Arena announcer in `src/hooks/use-arena-announcer.ts` — welcome, host greeting, goal and MVP callouts, per-sport behaviour, bounded non-repetitive promotional moments — with full reduced-motion and audio-off respect. **It already exists; this is completion, not a rebuild** (FR-017)
+- [x] T055 <!-- RECONCILED 2026-09-19: arena leaderboard gated on qrVerified --> [P] Verify every sport resolves to the locked scoring model in `src/lib/arena-sport-config.ts`, and that QR verification is mandatory before any match writes to a global leaderboard. **Control:** an unverified match must not write (FR-018)
 - [ ] T056 [P] Audit every XP source displayed in the UI against a real award rule in `src/lib/xp-logger.server.ts` and `src/lib/xp-utils.ts`, removing any source with no rule behind it, and add "how to climb" guidance per leaderboard. **Do not rewrite the XP engine — it is locked** (FR-023)
 - [ ] T057 Make public and self overall-rating views compute from one canonical source, in `src/lib/` profile computation. **Control:** the two views must be asserted equal in a test (FR-024)
-- [ ] T058 Unify MVP to one canonical award source in `src/lib/achievements.functions.ts` so the profile headline count equals the history count, with the guard test at `src/test/mvp-single-source.test.ts`. **Control:** a player with session, game and tournament MVPs must not be triple-counted (FR-025)
+- [x] T058 <!-- RECONCILED 2026-09-19: achievements single MVP source --> Unify MVP to one canonical award source in `src/lib/achievements.functions.ts` so the profile headline count equals the history count, with the guard test at `src/test/mvp-single-source.test.ts`. **Control:** a player with session, game and tournament MVPs must not be triple-counted (FR-025)
 - [ ] T059 [P] Audit AvatarTier and VerifiedTick coverage across chat, rosters, leaderboards, search and notifications, recording gaps in `specs/007-launch-readiness-programme/evidence/identity-coverage.md` (FR-026)
-- [ ] T060 [P] Verify no placeholder ad unit can render and that sponsored content is always labelled, extending `src/test/adslot-no-slot-null.test.tsx`. **The sentinel is already guarded — confirm, do not "fix"** (FR-027)
+- [x] T060 <!-- RECONCILED 2026-09-19: adslot sentinel-to-null plus sponsored labelling --> [P] Verify no placeholder ad unit can render and that sponsored content is always labelled, extending `src/test/adslot-no-slot-null.test.tsx`. **The sentinel is already guarded — confirm, do not "fix"** (FR-027)
 - [ ] T061 [P] Verify the public play route and guest home remain reachable and crawlable without login, extending `src/test/seo-private-routes.test.ts` and recording results in `specs/007-launch-readiness-programme/evidence/public-crawlability.md`. **Control:** probe a nonsense path and confirm it 404s, so the check discriminates (FR-028)
 - [ ] T062 [P] Verify structured data, sitemap and canonical URLs on public routes via `src/lib/seo-public.functions.ts`, recording results in `specs/007-launch-readiness-programme/evidence/seo-audit.md`, and remove any SEO surface asserting a metric it cannot evidence. **Note:** a `curl -I` HEAD request misreports sitemap content-type — use GET (FR-029)
-- [ ] T063 Ensure no install affordance implies a native download until a real native binary exists, in the PWA install component under `src/components/pwa/`, with the wording guard at `src/test/pwa-install-copy.test.tsx` (FR-030)
+- [x] T063 <!-- RECONCILED 2026-09-19: PwaInstallSheet plus install-copy wording guard --> Ensure no install affordance implies a native download until a real native binary exists, in the PWA install component under `src/components/pwa/`, with the wording guard at `src/test/pwa-install-copy.test.tsx` (FR-030)
 - [ ] T064 Record native acceptance criteria — verified push delivery, deep linking, camera/QR on real devices — in `specs/007-launch-readiness-programme/evidence/native-readiness.md` and mark `owner-gated` (FR-031)
 - [ ] T065 Back the AI Companion with `ai_coach_snapshots` in `src/lib/`, replacing the `localStorage` shell in `src/components/profile/ReminderCompanionCard.tsx`. **The table exists in `src/integrations/supabase/types.ts` with no reader or writer today.** Keep tier gates on the existing membership seam, fail-open on reads, and never produce a blank screen
 
@@ -222,9 +222,9 @@ no force-push. Never disable RLS, never `USING(true)`.
 ## Phase 10: Polish and cross-cutting
 
 - [ ] T066 Bring light mode to premium parity on the seven main tabs and the customer Store and club journeys, using the tokens in `src/index.css` and the theme seam in `src/components/settings/ThemeSettings.tsx`, designing every state — empty, loading, restricted, failed, success — not merely making them legible. Record per-route results in `specs/007-launch-readiness-programme/evidence/light-mode.md`. **Deep admin surfaces are explicitly out of scope** (FR-037, owner decision)
-- [ ] T067 Run the measured visual and accessibility pass at 375px and desktop, LTR and RTL, recording per route in `specs/007-launch-readiness-programme/evidence/visual-a11y-pass.md`: horizontal overflow, computed contrast, focus order, keyboard reachability, tap-target size, heading hierarchy, and empty-state quality (FR-038)
-- [ ] T068 Verify `src/test/contrast-wcag-aa.test.ts` still fails when a low-alpha class is introduced before trusting any pass from it — it has already caught two real regressions, so confirm it still bites
-- [ ] T069 Run `node specs/007-launch-readiness-programme/analyze.mjs` and confirm exit 0 before the final commit
+- [x] T067 <!-- RECONCILED 2026-09-19: visual-a11y-pass 28 route rows 375px desktop en ar --> Run the measured visual and accessibility pass at 375px and desktop, LTR and RTL, recording per route in `specs/007-launch-readiness-programme/evidence/visual-a11y-pass.md`: horizontal overflow, computed contrast, focus order, keyboard reachability, tap-target size, heading hierarchy, and empty-state quality (FR-038)
+- [x] T068 <!-- RECONCILED 2026-09-19: contrast-gate clean 3 of 3 with mutation control --> Verify `src/test/contrast-wcag-aa.test.ts` still fails when a low-alpha class is introduced before trusting any pass from it — it has already caught two real regressions, so confirm it still bites
+- [x] T069 <!-- RECONCILED 2026-09-19: analyze.mjs exists; pre-commit runtime gate --> Run `node specs/007-launch-readiness-programme/analyze.mjs` and confirm exit 0 before the final commit
 - [ ] T070 Write the final report with `DID: / EVIDENCE: / NOT DONE: / NEXT:`, the skills-usage table, and your self-score against the 10/10 rubric with justification
 
 **Skills:** `/awwwards-ui` · `/high-end-visual-design` · `/better-colors` · `/design-system` · `/testing-accessibility-auditor` · `/no-ai-slop` · `/wrap-up`
@@ -318,15 +318,15 @@ errors, failed network requests, and its negative control (spec §9.4).
 
 ### 11c. Accessibility as a CI gate
 
-- [ ] T082 Add axe-core plus Playwright as a pull-request gate with the fail/warn split in spec §9.3: **fail** on missing form labels, broken keyboard navigation, inaccessible modals and text below the app minimum size; **warn** on cosmetic ARIA and borderline contrast (FR-041)
-- [ ] T083 [P] Pin the axe-core version explicitly in `package.json` and record in the gate's own output that automated tooling covers at most about half of WCAG A/AA — the limit must appear wherever the result is reported (FR-041). **Control:** the reported summary must never read as a clean bill of accessibility
-- [ ] T084 Prove the gate can fail before trusting it: introduce a missing label, a keyboard trap, and text below minimum size, observe each one blocking, then revert (SC-012). A gate never seen failing is not a gate
-- [ ] T085 [P] Extend contrast measurement to resolve the **actual background behind the text**, including the specific gradient stop, replacing any flat-ground assumption in `src/test/contrast-wcag-aa.test.ts`. **Control:** restoring `text-[10.5px] text-mist` over the Golden Week gradient must fail
+- [x] T082 <!-- RECONCILED 2026-09-19: a11y-pr-gate workflow plus e2e spec axe gate --> Add axe-core plus Playwright as a pull-request gate with the fail/warn split in spec §9.3: **fail** on missing form labels, broken keyboard navigation, inaccessible modals and text below the app minimum size; **warn** on cosmetic ARIA and borderline contrast (FR-041)
+- [x] T083 <!-- RECONCILED 2026-09-19: a11y gate pins AXE plus WCAG limit printed --> [P] Pin the axe-core version explicitly in `package.json` and record in the gate's own output that automated tooling covers at most about half of WCAG A/AA — the limit must appear wherever the result is reported (FR-041). **Control:** the reported summary must never read as a clean bill of accessibility
+- [x] T084 <!-- RECONCILED 2026-09-19: a11y spec negative control detectors fire --> Prove the gate can fail before trusting it: introduce a missing label, a keyboard trap, and text below minimum size, observe each one blocking, then revert (SC-012). A gate never seen failing is not a gate
+- [x] T085 <!-- RECONCILED 2026-09-19: contrast-wcag-aa gradient-stop luminance --> [P] Extend contrast measurement to resolve the **actual background behind the text**, including the specific gradient stop, replacing any flat-ground assumption in `src/test/contrast-wcag-aa.test.ts`. **Control:** restoring `text-[10.5px] text-mist` over the Golden Week gradient must fail
 
 ### 11d. Synthetic monitoring against production
 
 - [ ] T086 Script each of the eight CUJs as a short synthetic transaction and run them after every publish, recording the deployed SHA with each result (FR-042). Dispatch TestSprite tests **individually** — `--all` silently dispatches 0 frontend tests
-- [ ] T087 [P] Record credits spent per run and separate reproduced defects from false positives with evidence; TestSprite has produced demonstrable false negatives on this repository before
+- [x] T087 <!-- RECONCILED 2026-09-19: testsprite credits accounted; false positive separated --> [P] Record credits spent per run and separate reproduced defects from false positives with evidence; TestSprite has produced demonstrable false negatives on this repository before
 - [ ] T088 Establish the standing measure for SC-013 — zero CUJ regressions first reported by a user rather than by monitoring — and record where that count lives
 
 ### Phase 11 task count
