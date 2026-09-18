@@ -69,6 +69,17 @@ BEGIN
   END IF;
 
   IF NEW.status IS DISTINCT FROM OLD.status THEN
+    -- Preserve the canonical guarded rejoin authorization introduced by
+    -- 20260915120000_join_session_guarded_rejoin.sql. Only join_session may
+    -- authorize left -> joined/waitlist after its eligibility + capacity checks.
+    IF OLD.status = 'left'::public.participant_status
+       AND NEW.status IN ('joined'::public.participant_status, 'waitlist'::public.participant_status)
+       AND OLD.user_id = actor
+       AND current_setting('ilwir.join_authorized', true) = OLD.session_id::text || ':' || actor::text
+    THEN
+      RETURN NEW;
+    END IF;
+
     IF NOT (
       OLD.status IN ('joined'::public.participant_status, 'waitlist'::public.participant_status)
       AND NEW.status = 'left'::public.participant_status
