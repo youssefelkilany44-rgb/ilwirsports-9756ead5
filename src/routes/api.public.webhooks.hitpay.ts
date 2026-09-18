@@ -600,7 +600,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   _provider_ref:
                     recurringBillingId ?? intent.recurring_billing_id ?? intent.provider_ref ?? providerRef ?? eventId,
                   _payload: payload as any,
-                  _provider_time: providerTime,
+                  _provider_time: providerTime ?? undefined,
                 });
                 if (rpcError || !rpcResult || (rpcResult as any).ok !== true) {
                   throw new Error(`membership event RPC failed: ${rpcError?.message ?? "no successful result"}`);
