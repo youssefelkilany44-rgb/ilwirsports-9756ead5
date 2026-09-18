@@ -1,13 +1,27 @@
 
+## 2026-09-18 - RELEASE-DOC CORRECTION: packet truth + pre-SQL Lovable gate + executable rollbacks + shipping honesty (no source change)
+
+Release-control-only pass. No production action, no migration applied, no Publish, no reopened P0/P1.
+
+- Re-established truth: HEAD 9b49adf75 (unchanged), origin/main b1a0c9df5, `git rev-list --left-right --count origin/main...HEAD` = `0 29`. Working tree clean, diff-check clean. Earlier "28 ahead" was a miscount; fresh external verify = 29.
+- FINAL_OWNER_CUTOVER_PACKET.md corrected: candidate A/B/C updated from obsolete 7696e6cce (27 ahead) to 9b49adf75 (29 ahead); obsolete SHA explicitly labelled obsolete.
+- Added LOVABLE_SOURCE_SYNC_GREEN mandatory PRE-SQL gate (§N) + reordered §O to the exact owner sequence: merge → record MAIN_SHA → WAIT until Lovable source == MAIN_SHA (else STOP) → D1-D6 → D7 → Publish already-synced SHA → version.json → live acceptance. Known pre-merge Lovable source b1a0c9df5; re-query at merge time.
+- §P version.json rule: documented prebuild → bump-version.mjs → verify-repo-info lifecycle; committed file is a pre-build artifact (currently 79f2dca19), deployed /version.json is the post-build proof and must report MAIN_SHA after Publish.
+- §J rollbacks made operationally precise: added §Jc pre-flight capture SQL (pg_get_functiondef per replaced object + product row state), replaced "kept in git history" hand-waving with captured-body restoration; D7 rollback is exact inverse SQL with fixed product IDs; no live definitions fabricated (no live connector).
+- §U shipping honesty: classified PARTIALLY_MITIGATED — region derives from client-declared country, postcode is shape-checked only (MY 5-digit, SG 6-digit, others unchecked), geography not independently validated. NOT a launch P0; no third-party address service added for paperwork.
+- D1-D7 business intent unchanged. Still excluded: 2026-09-16 catalog SQL (SUPERSEDED), restock privilege SQL (already effective), duplicate membership-reminder cron. No fake Obsidian stock; preorder semantics intact.
+
+Application source unchanged (markdown only) so the full suite was not re-run.
+
 ## 2026-09-18 - FINAL CLOSURE WAVE: 12 commits, cutover packet ready (c595bac7)
 
-Branch program/ilwir-convergence-2026-09-17 = 28 ahead / 0 behind main (b1a0c9df5). tsc clean, build green, diff-check clean. 6 forward migrations (QR challenges, XP gate, chat RLS, membership ordering, club-fee evidence, enrichment). 59 invariant tests + full domain suites green.
+Branch program/ilwir-convergence-2026-09-17 = 29 ahead / 0 behind main (b1a0c9df5), HEAD 9b49adf75. tsc clean, build green, diff-check clean. 6 forward migrations (QR challenges, XP gate, chat RLS, membership ordering, club-fee evidence, enrichment). 59 invariant tests + full domain suites green. (Earlier "28 ahead" was a miscount; fresh external verify = 29.)
 
 P0/P1 closed in source: QR nonce authority, verified XP, chat RLS, membership ordering, club-fee HitPay rail, AdSense boundaries + banner, club-chat retry, flex withdraw, enrichment, commerce hardening, spec false-greens, catalog supersede, migration-history (clean).
 
-Single owner document: docs/ai/FINAL_OWNER_CUTOVER_PACKET.md (A�T: SHAs, ordered SQL D1�D7 with pre/post/rollback, exclusions, proof matrices, honest release-law statuses).
+Single owner document: docs/ai/FINAL_OWNER_CUTOVER_PACKET.md (A�T: SHAs, ordered SQL D1�D7 with pre/post/rollback, exclusions, proof matrices, honest release-law statuses).
 
-STOPPED at the owner production gate per instructions. Next: owner applies D1�D7, publishes, runs �P�T proofs. No force-push. Single writer.
+STOPPED at the owner production gate per instructions. Next: owner applies D1�D7, publishes, runs �P�T proofs. No force-push. Single writer.
 
 ## 2026-09-17 - Convergence program: 15 commits on program/ilwir-convergence-2026-09-17 (b7b5ea271)
 

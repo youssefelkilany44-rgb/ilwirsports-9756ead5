@@ -38,7 +38,7 @@ Statuses: [ ] NOT STARTED Â· [~] IN PROGRESS Â· [x] VERIFIED COMPLETE Â· [!] BLO
 | AUTH/ONBOARDING | [~] | FIXED deep-link loss for first-time onboarders wave 5; return path verified |
 | ADMIN | [?] | spec 009; button-by-button audit queued |
 | EMAIL | [x] | code-complete; FIXED silent session-confirmation drop wave 5 |
-| FCM/PUSH | [~] | LIVE 2026-09-17: 7 tokens/5 users, 0 failures — registration recovered; dispatch attempts 0, delivery UNPROVEN |
+| FCM/PUSH | [~] | LIVE 2026-09-17: 7 tokens/5 users, 0 failures ï¿½ registration recovered; dispatch attempts 0, delivery UNPROVEN |
 | SEO | [x] | sitemap/robots/JSON-LD PRESENT; root hreflang FIXED wave 4; store head FIXED wave 1 |
 | ADSENSE | [x] | spec 010 code-complete: publisher tag, ads.txt, CMP v2, consent gating, privacy policy |
 | PWA | [~] | manifest COMPLETE; removed never-registered precache SW + lying pill; offline shell exempt wave 5 |
@@ -90,7 +90,8 @@ Statuses: [ ] NOT STARTED Â· [~] IN PROGRESS Â· [x] VERIFIED COMPLETE Â· [!] BLO
 | 9 | 2026-09-17 | money-safety: session cancel refund ledger, membership intent reuse, join/kick/club guards, 30 notify registrations, admin P0 confirms + role audit | COMMIT 446909cc3 |
 | 10 | 2026-09-17 | renewal double-apply key, absent-amount hold on initial, truthful cancel response (providerCancel) | COMMIT 3855d9d67; 18 boundary tests |
 | 11 | 2026-09-17 | admin P1s: dead host audience removed, campaign edit select fixed, broadcast audit rows, payout confirm | COMMIT cb287d936 |
-| 12 | 2026-09-18 | CLOSURE §3+§4: QR challenge authority migration + app wiring + 12-test suite; verified-XP migration promoted; 3 stale suites updated | COMMIT 074763c5e; 110 attendance/XP tests |
-| 13 | 2026-09-18 | CLOSURE §5 chat RLS narrow migration + 5-test suite; §6 membership ordering (docs evidence + migration + handler + 7 tests); §7 club-fee canonical HitPay rail + migration + client + i18n + 5 tests | COMMITS f7c43e09, 136f4b92, db1dcf00 |
-| 14 | 2026-09-18 | CLOSURE §8 AdSense boundaries (exclusions + fail-closed slot + ConsentBanner + 4 tests, fixed failing slot test); §9 club-chat retry parity + 2 tests; §10 flex withdraw flow + event + 4 tests; §11 enrichment write-once migration + 4 tests | COMMITS 593def53, 301cad31, b710d961, 331c2395 |
-| 15 | 2026-09-18 | CLOSURE §12 commerce (postcode, DuitNow flag, sweeper) + 4 tests; §13 false-green splits (007/008/009/012/006); §14 catalog supersede banner + 3-test guard; §15 migration-history investigation (clean) + contract test; §20 cutover packet | COMMITS e066e616, dc7166d1, aa09354d, 7696e6cce, c595bac7 |
+| 12 | 2026-09-18 | CLOSURE ï¿½3+ï¿½4: QR challenge authority migration + app wiring + 12-test suite; verified-XP migration promoted; 3 stale suites updated | COMMIT 074763c5e; 110 attendance/XP tests |
+| 13 | 2026-09-18 | CLOSURE ï¿½5 chat RLS narrow migration + 5-test suite; ï¿½6 membership ordering (docs evidence + migration + handler + 7 tests); ï¿½7 club-fee canonical HitPay rail + migration + client + i18n + 5 tests | COMMITS f7c43e09, 136f4b92, db1dcf00 |
+| 14 | 2026-09-18 | CLOSURE ï¿½8 AdSense boundaries (exclusions + fail-closed slot + ConsentBanner + 4 tests, fixed failing slot test); ï¿½9 club-chat retry parity + 2 tests; ï¿½10 flex withdraw flow + event + 4 tests; ï¿½11 enrichment write-once migration + 4 tests | COMMITS 593def53, 301cad31, b710d961, 331c2395 |
+| 15 | 2026-09-18 | CLOSURE ï¿½12 commerce (postcode, DuitNow flag, sweeper) + 4 tests; ï¿½13 false-green splits (007/008/009/012/006); ï¿½14 catalog supersede banner + 3-test guard; ï¿½15 migration-history investigation (clean) + contract test; ï¿½20 cutover packet | COMMITS e066e616, dc7166d1, aa09354d, 7696e6cce, c595bac7 |
+| 16 | 2026-09-18 | RELEASE-DOC CORRECTION (no source change): packet A/B/C truth refreshed to 9b49adf75 / 29-ahead (obsolete 7696e6cce labelled obsolete); LOVABLE_SOURCE_SYNC_GREEN pre-SQL gate added (N); O reordered to exact owner sequence; P version.json pre-build vs post-build rule; J rollbacks made executable via Jc pre-flight capture + exact inverse SQL; U shipping classified PARTIALLY_MITIGATED (not a launch P0) | PENDING COMMIT |

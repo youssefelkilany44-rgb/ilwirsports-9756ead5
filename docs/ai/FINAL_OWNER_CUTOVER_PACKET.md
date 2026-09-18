@@ -1,15 +1,16 @@
 # FINAL OWNER CUTOVER PACKET — ILWIR SPORTS Convergence
 **Single document. Re-query production before applying anything below.**
 
-## A. Candidate SHA
-`7696e6cce43007781194ff008f226abbb56a5efc`
-(branch `program/ilwir-convergence-2026-09-17`, 27 commits ahead of main)
+## A. Candidate SHA (VERIFIED 2026-09-18)
+`9b49adf755464e778108f431431316fae5dfd963`
+(branch `program/ilwir-convergence-2026-09-17`, **29 commits ahead of main**)
+Any earlier SHA previously recorded here (e.g. `7696e6cce…`, 27 ahead) is OBSOLETE and was a pre-closure packet snapshot — do not treat it as the release candidate.
 
 ## B. origin/main SHA
-`b1a0c9df5ad7e9ea135e48f9d75b19d80ea9a84f` (Lovable also at this SHA — none of the 27 commits are live)
+`b1a0c9df5ad7e9ea135e48f9d75b19d80ea9a84f` (Lovable source also at this SHA at last verified — none of the 29 commits are live. Re-query Lovable at merge time; do not assume.)
 
 ## C. Ahead/behind
-`0 behind / 27 ahead` (`git rev-list --left-right --count origin/main...HEAD`). `git diff --check` clean. Working tree clean.
+`0 behind / 29 ahead` (`git rev-list --left-right --count origin/main...HEAD` → `0	29`). `git diff --check` clean. Working tree clean.
 
 ## D. SQL files still requiring production application (IN ORDER)
 1. `supabase/migrations/20260918090000_attendance_qr_challenge_authority.sql` — QR challenge table + mint/consume RPCs + attended_at boundary + self-check-in re-issue. Apply FIRST (XP + scans depend on it).
@@ -76,14 +77,67 @@ SELECT slug,status,is_active,catalog_visible,price_cents,preorder FROM products 
 -- expect: house-jersey archived/invisible; obsidian published/visible, 7900, preorder true
 ```
 
-## J. Rollback (per file)
-- D1: `DROP TABLE public.attendance_qr_challenges; DROP FUNCTION public.mint_attendance_challenge(uuid); DROP FUNCTION public.consume_attendance_challenge(uuid,text,text); DROP TRIGGER trg_guard_participant_attended_at ON public.session_participants;` (self check-in reverts to prior body — keep a copy of the current def first.)
-- D2: re-run the CREATE OR REPLACE body from `supabase/migrations/20260613170122_85f4a028-575d-4703-b1fb-0bbdff82b810.sql`.
-- D3: re-run can_chat_in_session broad body + original send/reactions policies (kept in git history of 20260603 file).
-- D4: `ALTER TABLE public.membership_billing_events DROP COLUMN provider_time, DROP COLUMN tier;` + re-run prior 9-arg RPC body (kept in 20260614 file).
-- D5: `ALTER TABLE public.club_memberships DROP COLUMN amount_cents, DROP COLUMN currency, DROP COLUMN payment_url;` (app code casts tolerate absence; HitPay rail returns error until re-applied).
-- D6: re-run guard body from `supabase/migrations/20260818013401_3eb5df74-cc4f-48e7-b40a-d57e8b317a0d.sql`.
-- D7: re-run the inverse visibility flip (swap the two slugs' status/is_active/catalog_visible).
+## J. Rollback (per file) — operationally precise
+No live DB connector exists from this machine, so live definitions are NOT reproduced or guessed here. Every rollback below is either **(A) exact rollback SQL** or **(B) exact PRE-FLIGHT capture + restore**. Run the §Jc capture BEFORE applying the matching file and save each result to a named file; restore from that captured output if rollback is needed.
+
+### Jc. PRE-FLIGHT capture (run BEFORE the file; save each result)
+```sql
+-- capture-D1.sql : self-check-in body that D1 replaces
+SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = 'checkin_with_qr_self';
+-- capture-D2.sql : XP trigger body that D2 replaces
+SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = 'xp_on_participant_change';
+-- capture-D3.sql : chat predicate + session_chat policies that D3 narrows/recreates
+SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = 'can_chat_in_session';
+SELECT tablename, policyname, cmd, roles, qual, with_check FROM pg_policies WHERE tablename = 'session_chat';
+-- capture-D4.sql : 9-arg membership RPC body that D4 replaces
+SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = 'apply_membership_event';
+-- capture-D6.sql : participant guard body that D6 replaces
+SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = 'guard_session_participant_update';
+-- capture-D7.sql : full current product row state before the visibility flip
+SELECT id, slug, status, is_active, catalog_visible, archived_at, price_cents, preorder
+FROM public.products
+WHERE id IN ('fcab8016-5601-4470-92fe-851983087dfb','2bbdf75a-d8b6-475d-92b5-7c9f6ab4e92b',
+             'caaa35cb-5b47-430b-954a-8806807fa64a','eb2b627f-fadf-46e5-9692-81752ccaea8a',
+             '18bf34c7-7f67-4fa5-a441-c554d8d2fefc');
+```
+Each `pg_get_functiondef` returns 0 rows if the function is absent — then capture is a no-op and no restore is needed for that object.
+
+### Per-file rollback
+- **D1 (A+B):** exact SQL —
+  ```sql
+  DROP TRIGGER IF EXISTS trg_guard_participant_attended_at ON public.session_participants;
+  DROP FUNCTION IF EXISTS public.guard_session_participant_attended_at();
+  DROP FUNCTION IF EXISTS public.consume_attendance_challenge(uuid,text,text);
+  DROP FUNCTION IF EXISTS public.mint_attendance_challenge(uuid);
+  DROP TABLE IF EXISTS public.attendance_qr_challenges;
+  ```
+  Then re-run the captured `capture-D1.sql` body verbatim to restore the pre-D1 `checkin_with_qr_self`.
+- **D2 (B):** re-run the captured `capture-D2.sql` `xp_on_participant_change` body verbatim (restores "XP fires on any attended flip"). The migration's own CREATE OR REPLACE is not re-used because production may have drifted.
+- **D3 (B):** re-run the captured `capture-D3.sql` `can_chat_in_session` body verbatim; then DROP the D3-narrowed `session_chat` policies and recreate them from the captured `qual`/`with_check` columns.
+- **D4 (A+B):** exact SQL —
+  ```sql
+  ALTER TABLE public.membership_billing_events DROP COLUMN IF EXISTS provider_time, DROP COLUMN IF EXISTS tier;
+  ```
+  Then re-run the captured `capture-D4.sql` 9-arg `apply_membership_event` body verbatim.
+- **D5 (A):** exact SQL —
+  ```sql
+  ALTER TABLE public.club_memberships DROP COLUMN IF EXISTS amount_cents, DROP COLUMN IF EXISTS currency, DROP COLUMN IF EXISTS payment_url;
+  ```
+  (App code casts tolerate column absence; the club HitPay rail returns an error until D5 is re-applied.)
+- **D6 (B):** re-run the captured `capture-D6.sql` `guard_session_participant_update` body verbatim (restores the pre-enrichment guard).
+- **D7 (A):** exact inverse SQL —
+  ```sql
+  BEGIN;
+  -- Undo the flagship restore: re-archive Obsidian Energy, re-publish the House Jersey placeholder.
+  UPDATE public.products
+  SET status='archived', is_active=false, archived_at=COALESCE(archived_at, now()), catalog_visible=false
+  WHERE id='fcab8016-5601-4470-92fe-851983087dfb' AND slug='ilwir-obsidian-energy' AND product_kind='physical';
+  UPDATE public.products
+  SET status='published', is_active=true, archived_at=NULL, catalog_visible=true
+  WHERE id='2bbdf75a-d8b6-475d-92b5-7c9f6ab4e92b' AND slug='ilwir-house-jersey-obsidian' AND product_kind='physical';
+  COMMIT;
+  ```
+  Or restore the exact captured `capture-D7.sql` row values (status/is_active/catalog_visible/archived_at) per product. Price (`price_cents`) and `preorder` are never touched by D7 and must not be changed in rollback.
 
 ## K. Migrations that MUST NOT be re-run
 - Any `20260914*` / `20260915*` Lovable-versioned files already recorded in production history (T016 evidence: `20260914093805`, `20260914114611`, `20260914114939`, `20260915063516`, `20260915063958`). Repo timestamps ≠ production version ids — check `supabase_migrations.schema_migrations` before assuming.
@@ -98,19 +152,40 @@ SELECT slug,status,is_active,catalog_visible,price_cents,preorder FROM products 
 ## M. Production SQL that is superseded
 - `ops/owner-gated/2026-09-16-catalog-launch-correction.sql` — SUPERSEDED by the D7 file. Bannered + test-guarded (`catalog-sql-supersession.test.ts`).
 
-## N. Lovable expected SHA
+## N. Lovable expected SHA + LOVABLE_SOURCE_SYNC_GREEN gate
 After merge of this branch to main: the merge commit SHA (record here at merge time). Lovable must ingest that EXACT SHA — not an earlier one.
 
-## O. Publish procedure
-1. Merge branch → main (no-ff, no force).
-2. Record merge SHA in §N.
-3. Apply D1–D6 with §I checks.
-4. Apply D7.
-5. Lovable Publish IMMEDIATELY (minimize code↔DB skew window).
-6. Proceed to §P.
+**LOVABLE_SOURCE_SYNC_GREEN — mandatory PRE-SQL gate:**
+No production SQL (D1–D7) may be applied until Lovable source is PROVEN synced to the exact merge MAIN_SHA.
 
-## P. Deployed /version.json check
-`GET https://ilwirsports.app/version.json` must report the §N SHA and branch main. If it reports an orphan/stale SHA, STOP — do not proceed to browser acceptance.
+1. Merge branch → main (no-ff, no force). Record the exact resulting **MAIN_SHA** here: `________________`.
+2. WAIT until Lovable's source / `latest_commit_sha` reports that EXACT MAIN_SHA.
+   - Known Lovable source BEFORE merge (verified 2026-09-18): `b1a0c9df5ad7e9ea135e48f9d75b19d80ea9a84f`. **Re-query at merge time** — do not claim a newer Lovable SHA without querying it.
+3. If Lovable reports any other SHA (behind, a different commit, or still the pre-merge base): **STOP.** Do not apply D1–D6 or D7. Resolve the sync first (re-trigger the Lovable source pull / wait for ingestion) and re-verify.
+4. Only when Lovable source == MAIN_SHA exactly is `LOVABLE_SOURCE_SYNC_GREEN = YES`, and only then may D1 be applied.
+
+**Why:** applying D1–D6 while Lovable is on stale source creates a code↔DB skew window — the live app would run old code against a new schema (e.g. pre-D1 code hitting the QR-challenge table, pre-D4 code calling a 9-arg RPC that no longer exists). The Publish in §O step 8 publishes an ALREADY-SYNCED SHA; it does not introduce a fresh one.
+
+## O. Publish procedure (exact order — do not reorder)
+1. Merge branch → main (no-ff, no force).
+2. Record the exact resulting MAIN_SHA in §N.
+3. **WAIT** until Lovable source / `latest_commit_sha` == that exact MAIN_SHA. If not equal: **STOP** (§N gate).
+4. `LOVABLE_SOURCE_SYNC_GREEN = YES`. Only now proceed:
+5. Apply D1–D6, verifying §I after EACH file (one file at a time, not batched).
+6. Apply D7 (catalog flip), verify §I.
+7. Lovable Publish IMMEDIATELY — publishes the already-synced exact SHA (minimizes code↔DB skew window).
+8. Verify deployed `/version.json` (§P).
+9. Live acceptance (§Q store, §R HitPay, §S FCM, §T matrices).
+10. If any step fails: **STOP**, use §J rollback for the last applied file. Do not Publish over a partially-applied schema.
+
+## P. Deployed /version.json check (POST-BUILD deployment proof)
+`GET https://ilwirsports.app/version.json` must report the §N MAIN_SHA and branch `main`. If it reports an orphan/stale SHA, STOP — do not proceed to browser acceptance.
+
+**Lifecycle (verified in source — the committed file is NOT required to match a future merge SHA):**
+`scripts/bump-version.mjs` is wired to `prebuild`, `pretypecheck` and `predev`, and rewrites `public/version.json` with the **currently checked-out HEAD SHA** at that moment. The committed `public/version.json` is therefore a **pre-build artifact** — at packet time it reports `79f2dca19…` (an older build commit on this branch), NOT the merge SHA. That is correct behavior, not staleness.
+- Do NOT require the committed pre-build file to equal a future merge SHA — it cannot; it is regenerated at build time from whatever commit is checked out.
+- The **deployed** `/version.json` is a **POST-BUILD deployment proof**: after Publish it MUST report the actual deployed main SHA (the §N MAIN_SHA) and branch `main`. That is the binding check.
+- If the deployed file reports a branch SHA, an older commit, or `<no-branch>`: STOP — the publish did not land on the intended SHA.
 
 ## Q. Store live browser acceptance
 1. Signed-out: /store shows Obsidian Energy flagship, no House Jersey; PDP renders packages + honest preorder copy; cart → checkout → HitPay SANDBOX panel (never live).
@@ -133,6 +208,17 @@ Registration healthy (7 tokens/5 users). Send test push to a controlled device: 
 4. QR scan live multi-user proof: host scans player QR → verified; replay refused; bare UUID refused; expired refused; override stays host-attested with zero verified XP.
 5. Chat RLS live matrix: waitlisted/unpaid cannot read/send; cancelled session unpostable; host + paid joined can.
 6. Membership ordering live matrix: stale cancel after renewal skipped; fresh cancel applies; duplicates no-op (per §6 test plan).
+
+---
+## U. Shipping authority — PARTIALLY_MITIGATED (honest classification)
+The shipping-authority guard is NOT fully solved by the postcode check. Verified implementation (`src/lib/commerce-order.server.ts:65-82`):
+- The rate region (`quote.shipping_region`) is **derived from the client-declared country**. There is no address book and no independent geographic validation of the submitted address.
+- The postcode check validates **shape only**: `MY` → exactly 5 digits, `SG` → exactly 6 digits, **every other region → no check at all**.
+- Residual exposure: a customer may submit a postcode that is well-formed for the declared country but geographically wrong (e.g. a Sabah postcode under "Malaysia" passes as long as it has 5 digits), so the rate may still be wrong and the parcel may still mis-deliver.
+
+Classification: **PARTIALLY_MITIGATED** — the guard blocks the "cheapest lane on an undeliverable address" abuse and surfaces an honest user-facing error, but address geography is not independently validated.
+
+This is **NOT a launch P0**. Do NOT add a third-party address service solely for paperwork unless the owner explicitly requires it. Recorded here as a known limitation so it is a visible, owned risk rather than a hidden one.
 
 ---
 **Release law status at packet creation:**
