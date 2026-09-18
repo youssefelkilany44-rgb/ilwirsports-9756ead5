@@ -595,6 +595,54 @@ export type Database = {
           },
         ]
       }
+      attendance_qr_challenges: {
+        Row: {
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          nonce_hash: string
+          participant_id: string
+          session_id: string
+          user_id: string
+        }
+        Insert: {
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          nonce_hash: string
+          participant_id: string
+          session_id: string
+          user_id: string
+        }
+        Update: {
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          nonce_hash?: string
+          participant_id?: string
+          session_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_qr_challenges_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "session_participants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_qr_challenges_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       auth_event_log: {
         Row: {
           created_at: string
@@ -12620,6 +12668,10 @@ export type Database = {
         Args: { _fixture_id: string }
         Returns: Database["public"]["Enums"]["league_sheet_status"]
       }
+      consume_attendance_challenge: {
+        Args: { _challenge_id: string; _mode: string; _nonce: string }
+        Returns: Json
+      }
       create_notification: {
         Args: {
           _body?: string
@@ -13112,6 +13164,14 @@ export type Database = {
       mark_notification_opened: {
         Args: { _notification_id: string }
         Returns: undefined
+      }
+      mint_attendance_challenge: {
+        Args: { _session_id: string }
+        Returns: {
+          challenge_id: string
+          expires_at: string
+          nonce: string
+        }[]
       }
       my_billing_history: {
         Args: { _limit?: number }
