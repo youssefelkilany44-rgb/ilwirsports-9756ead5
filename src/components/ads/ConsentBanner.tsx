@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { setAdsConsent } from "@/components/ads/AdSenseLoader";
+import { adsEnabled } from "@/lib/ads-config";
 
 const SEEN_KEY = "ilwir.ads_consent_seen";
 
@@ -15,6 +16,11 @@ const SEEN_KEY = "ilwir.ads_consent_seen";
  * ad-free by route guards, so the banner itself carries no ad.
  */
 export function ConsentBanner() {
+  // ADS_ENABLED=false (owner decision 2026-09-19): no consent banner is shown
+  // anywhere, because no ad is ever served to ask consent for. Guarded at the
+  // mount site too, so this is belt-and-braces against a stray mount.
+  if (!adsEnabled()) return null;
+
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {

@@ -127,24 +127,24 @@ export function buildCitySeoHead(input: {
     "leicester",
   ]);
   const isUk = UK_CITIES.has(citySlugForUrl);
-  const altLinks: { rel: "alternate"; hreflang: string; href: string }[] = isUk
+  const altLinks: { rel: "alternate"; hrefLang: string; href: string }[] = isUk
     ? [
-        { rel: "alternate", hreflang: "en-GB", href: url },
-        { rel: "alternate", hreflang: "en", href: url },
+        { rel: "alternate", hrefLang: "en-GB", href: url },
+        { rel: "alternate", hrefLang: "en", href: url },
       ]
     : [
         {
           rel: "alternate",
-          hreflang: "en-MY",
+          hrefLang: "en-MY",
           href: `${APP_ORIGIN}/en-my/${sportSlugForUrl}-${citySlugForUrl}`,
         },
         {
           rel: "alternate",
-          hreflang: "ms-MY",
+          hrefLang: "ms-MY",
           href: `${APP_ORIGIN}/ms-my/${sportSlugForUrl}-${citySlugForUrl}`,
         },
       ];
-  altLinks.push({ rel: "alternate", hreflang: "x-default", href: url });
+  altLinks.push({ rel: "alternate", hrefLang: "x-default", href: url });
   return {
     meta: [
       ...meta,

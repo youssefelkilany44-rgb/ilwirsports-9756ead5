@@ -16,6 +16,7 @@
  */
 import { useEffect } from "react";
 import { track } from "@/lib/analytics";
+import { adsEnabled } from "@/lib/ads-config";
 
 const SRC =
   "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8601180242474373";
@@ -199,6 +200,16 @@ function injectOnce() {
 
 export function AdSenseLoader() {
   useEffect(() => {
+    // ADS_ENABLED=false (owner decision 2026-09-19): ads are off, so no script
+    // is injected from here either. Consent state is still honoured internally
+    // (the SSR head tag is the only other injection site and it is gated too).
+    if (!adsEnabled()) {
+      pushConsentModeUpdate("denied");
+      removeAdSenseScript();
+      setStatus("denied");
+      pushDebug({ ts: Date.now(), level: "info", message: "ads disabled (ADS_ENABLED=false)" });
+      return;
+    }
     if (getAdsConsent() !== "granted") {
       // Denied is not a no-op: the SSR head tag is already on the page, so we
       // must both tell the tag (consent mode) and take the script down.

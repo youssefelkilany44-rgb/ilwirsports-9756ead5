@@ -63,12 +63,12 @@ function buildLocalizedHead(opts: {
   // hreflang alternates — every locale supported in this country plus x-default
   const alternates = localesForCountry(locale.country).map((alt) => ({
     rel: "alternate" as const,
-    hreflang: alt.code,
+    hrefLang: alt.code,
     href: `${APP_ORIGIN}${localizedPath.sportCity(alt, sportSlug, citySlug)}`,
   }));
   alternates.push({
     rel: "alternate",
-    hreflang: "x-default",
+    hrefLang: "x-default",
     href: `${APP_ORIGIN}${localizedPath.sportCity(DEFAULT_LOCALE, sportSlug, citySlug)}`,
   });
 
@@ -93,7 +93,7 @@ function buildLocalizedHead(opts: {
     ],
     links: [
       { rel: "canonical", href: url },
-      ...alternates.map((a) => ({ rel: a.rel, hreflang: a.hreflang, href: a.href })),
+      ...alternates.map((a) => ({ rel: a.rel, hrefLang: a.hrefLang, href: a.href })),
     ],
     scripts: [
       {

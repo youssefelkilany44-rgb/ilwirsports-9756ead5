@@ -37,13 +37,13 @@ describe("legacy /$sportCity hreflang coverage", () => {
   const alts = (head.links ?? []).filter((l: any) => l.rel === "alternate");
 
   it("emits alternates for the canonical Malaysia locales", () => {
-    const codes = new Set(alts.map((a: any) => a.hreflang));
+    const codes = new Set(alts.map((a: any) => a.hrefLang));
     expect(codes.has("en-MY")).toBe(true);
     expect(codes.has("ms-MY")).toBe(true);
   });
 
   it("includes x-default", () => {
-    expect(alts.some((a: any) => a.hreflang === "x-default")).toBe(true);
+    expect(alts.some((a: any) => a.hrefLang === "x-default")).toBe(true);
   });
 
   it("legacy URL stays self-canonical", () => {

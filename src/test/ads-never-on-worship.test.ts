@@ -8,6 +8,15 @@ vi.mock("@/components/ads/AdSenseLoader", () => ({
   getAdsConsent: () => mockConsentState,
 }));
 
+// These suites exercise ad-slot rendering behaviour, which only applies while
+// ads are switched ON. Production default is ADS_ENABLED=false; here the flag
+// is explicitly enabled so the worship-suppression and non-personalized guards
+// remain under test instead of being short-circuited by the off switch.
+vi.mock("@/lib/ads-config", () => ({
+  adsEnabled: () => true,
+  adsensePublisherId: () => "ca-pub-8601180242474373",
+}));
+
 import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
 
 describe("T014 / FR-013 / SC-007: Ads never render on worship surfaces", () => {
