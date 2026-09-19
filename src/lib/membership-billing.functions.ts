@@ -166,38 +166,80 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
       "";
     if (!email) throw new Error("Email required to start subscription");
 
-    // Idempotency: a double-click, slow HitPay, or network retry must not
-    // mint a second recurring subscription (real monthly money). Reuse a
-    // recent pending intent for the same (user, tier, cycle) instead of
-    // inserting a fresh row per click.
-    const { data: recentPending } = await supabaseAdmin
+    // Issue #5 — canonical subscription binding, enforced BEFORE any HitPay
+    // call. claim_membership_checkout_slot serializes under a transaction-local
+    // advisory lock: a double-click, two tabs, or concurrent API calls converge
+    // on ONE pending intent, and an already-subscribed user (active row + live
+    // canonical recurring id + not cancelled) is refused here — never sent to
+    // a second provider subscription. The old inline check-then-insert raced.
+    const { data: claim, error: claimError } = await supabaseAdmin.rpc(
+      "claim_membership_checkout_slot",
+      {
+        _user_id: userId,
+        _tier: data.tier,
+        _cycle: data.cycle,
+        _amount_cents: amountCents,
+        _currency: tierRow.currency ?? "MYR",
+      },
+    );
+    if (claimError) throw new Error(claimError.message);
+    if (!claim || (claim as any).ok !== true) {
+      const reason = String((claim as any)?.reason ?? "unknown");
+      if (reason === "already_subscribed") {
+        throw new Error(
+          "You already have an active subscription for this tier. Manage or cancel it before starting a new one.",
+        );
+      }
+      throw new Error(`Could not start membership checkout: ${reason}`);
+    }
+    const intentId = (claim as any).intent_id as string;
+    const { data: intent, error: iErr } = await supabaseAdmin
       .from("membership_billing_intents")
       .select("id")
-      .eq("user_id", userId)
-      .eq("tier", data.tier)
-      .eq("cycle", data.cycle)
-      .eq("provider", "hitpay")
-      .eq("status", "pending")
-      .order("created_at", { ascending: false })
-      .limit(1)
+      .eq("id", intentId)
       .maybeSingle();
-    // Create intent (or reuse)
-    const { data: intent, error: iErr } = recentPending?.id
-      ? { data: { id: recentPending.id }, error: null }
-      : await supabaseAdmin
-          .from("membership_billing_intents")
-          .insert({
-            user_id: userId,
-            tier: data.tier,
-            cycle: data.cycle,
-            provider: "hitpay",
-            amount_cents: amountCents,
-            currency: tierRow.currency ?? "MYR",
-            status: "pending",
-          })
-          .select("id")
-          .single();
-    if (iErr) throw new Error((iErr as any).message ?? String(iErr));
+    if (iErr || !intent) throw new Error((iErr as any)?.message ?? "Checkout slot claimed but intent missing");
+
+    // Issue #5 H — cross-tier switch sequencing. Buying tier B while tier A
+    // is actively subscribed on HitPay must retire A's provider subscription
+    // FIRST, or A keeps billing invisibly (dual billing). Retire provider-side
+    // via DELETE, then flip A to cancel_at_period_end (paid-for perks run out
+    // naturally — nothing is stolen). A failed provider cancel aborts the
+    // whole checkout with reconciliation: no B is created and A is untouched.
+    // Manual/DuitNow siblings are admin-managed and left alone.
+    const { data: siblingSubs } = await supabaseAdmin
+      .from("memberships")
+      .select("tier, recurring_billing_id, provider, period_end")
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .neq("tier", data.tier);
+    for (const sib of (siblingSubs ?? []) as Array<{
+      tier: string; recurring_billing_id: string | null; provider: string; period_end: string | null;
+    }>) {
+      const liveHitpay =
+        sib.provider === "hitpay" &&
+        !!sib.recurring_billing_id &&
+        !!sib.period_end &&
+        new Date(sib.period_end).getTime() > Date.now();
+      if (!liveHitpay) continue;
+      const retired = await hitpayCancelRecurring(sib.recurring_billing_id as string);
+      if (!retired) {
+        // Fail halfway → reconciliation, not invisible dual billing.
+        await supabaseAdmin.from("membership_billing_intents").update({ status: "abandoned" }).eq("id", intent.id);
+        throw new Error(
+          `Could not retire your existing ${sib.tier} subscription at the provider (reconciliation required). No new subscription was created and your ${sib.tier} access is unchanged.`,
+        );
+      }
+      await supabaseAdmin
+        .from("memberships")
+        .update({ cancel_at_period_end: true })
+        .eq("user_id", userId)
+        .eq("tier", sib.tier as "plus" | "pro" | "elite");
+      await supabaseAdmin
+        .from("membership_provider_subscriptions")
+        .update({ status: "cancelled", notes: `retired by tier switch to ${data.tier} (intent ${intent.id})` })
+        .eq("recurring_billing_id", sib.recurring_billing_id as string);
+    }
 
     const { apiKey } = assertHitpayReady();
 
@@ -571,6 +613,7 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
       _status: "active",
       _provider: "hitpay",
       _provider_ref: recurringId,
+      _recurring_id: recurringId,
       _payload: {
         source: "hitpay_return_verified",
         status: normalizedStatus,
@@ -603,16 +646,18 @@ export const confirmMembershipCheckoutReturn = createServerFn({ method: "POST" }
       throw new Error(`membership intent completion update failed: ${intentUpdateError?.message ?? "no intent row"}`);
     }
 
+    // Adopt the canonical binding only when the row has none (first
+    // activation wins — Issue #5). Never overwrite: a later return must not
+    // float the binding to a different subscription.
     if (recurringId) {
-      const { data: membershipUpdate, error: membershipUpdateError } = await supabaseAdmin
+      const { error: membershipUpdateError } = await supabaseAdmin
         .from("memberships")
         .update({ recurring_billing_id: recurringId })
         .eq("user_id", intent.user_id)
         .eq("tier", intent.tier)
-        .select("id")
-        .maybeSingle();
-      if (membershipUpdateError || !membershipUpdate) {
-        throw new Error(`membership recurring id update failed: ${membershipUpdateError?.message ?? "no membership row"}`);
+        .is("recurring_billing_id", null);
+      if (membershipUpdateError) {
+        throw new Error(`membership recurring id adopt failed: ${membershipUpdateError.message}`);
       }
     }
 
