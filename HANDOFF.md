@@ -3421,3 +3421,20 @@ Lovable Publish proof is included.
 - TESTS: tsc clean, diff-check clean, build exit 0 complete. Full-suite re-run NOT done post-wave-3 (focused 111 green; full run E2E-equivalent coverage unchanged outside membership).
 - BLOCKED (stop point per directive): deployed SANDBOX acceptance cannot execute here - no HITPAY keys, no browser, no live DB connector. Exact owner actions: (1) apply migration 20260919120000 in staging/prod; (2) with sandbox keys, run the store acceptance (new checkout -> MYR29 sandbox pay -> webhook -> period_end +1mo exactly -> duplicate harmless -> cancel clean); (3) run issue-5 report SQL in prod, confirm canonical per affected user; (4) cancel non-canonical subs on HitPay dashboard; (5) reviewed period_end correction only. Refund sandbox acceptance likewise needs keys + dashboard.
 - NOT DONE: merge to main (owner PR), Lovable sync, sandbox E2E, prod report run, prod correction, device proofs. HitPay stays SANDBOX. No SEO/ads/articles touched. Store CAS untouched.
+
+## 2026-09-20 - WAVE 3.1 SHIPPED: provider-creation lease (f52b14f19)
+
+Branch program/membership-issue5-2026-09-19 pushed: 5e5905a40..f52b14f19. Issue #5 root cause closed at the money layer.
+
+WHAT: provider subscription creation is now serialized in Postgres, not trusted to the handler. claim_membership_checkout_slot takes a per-USER advisory lock (a (user,tier) lock cannot hold the cross-tier door since tiers are mutually exclusive at the provider), guards the cross-tier lane, and resolve_provider_creation CAS-persists against a lease token. Unknown outcomes (network throw, response lost after provider-side create) recover by reference - never blind POST. Both RPCs SECURITY DEFINER, pinned search_path, service_role-only; ledger RLS + partial unique active index.
+
+FIX FOUND BY THE TESTS: switch_required returns ok:false, so the old ok-gate threw before the switch path could ever run. The switch loop now runs first on !ok && reason=switch_required.
+
+PROOF (real ephemeral Postgres + real migration + counted POSTs):
+- membership-issue5-provider-lease 8/8: stale-lease reuse, POST-lost adoption, >1-match reconciliation refusal, sequential switch (1 DELETE + 1 POST, cancel_at_period_end), ready reuse, negative control (provider 500 surfaces its own text), TRUE PARALLEL DB races: 5 simultaneous claims => exactly 1 lease; 3x PLUS + 3x PRO => exactly 1 lease
+- membership-lease-migration-rls 8/8: anon/authenticated CANNOT call the claim RPC (permission denied, nothing written), service_role can, resolve is unforgeable, ledger RLS-protected, 8 parallel claims => 1 lease
+- focused 47/47; full suite 7065 passed / 164 skipped / 0 failed; tsc exit 0; vite build exit 0
+
+TESTING NOTE (do not re-litigate): same-JS-loop Promise.all does not model production concurrency and trips a vitest dynamic-import mock quirk (the 2nd+ concurrent call resolves the real client.server). The money race is raced at the DB with genuinely parallel psql connections - that is where the advisory lock contends and where production actually races.
+
+OWNER-GATED NEXT (NOT done, deliberately): review PR #6, then apply migration 20260919120000 to prod, then run ops/owner-gated/issue-5-membership-reconciliation-report.sql. No HitPay live enablement. Single writer, no force-push.
