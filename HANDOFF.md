@@ -3396,3 +3396,14 @@ Lovable Publish proof is included.
 - TESTS: full suite 6985 passed / 172 skipped / 12 failed - the exact 12 pre-existing baseline failures (stash-attributed in prior session), zero regressions. tsc clean, diff-check clean, build exit 0 with complete nitro output.
 - BLOCKED (external, single items, work continued around each): live catalog verification (no service key), live inventory concurrency proof (no service key), HitPay sandbox E2E matrix (no HITPAY keys locally), webhook registration (dashboard-only), production credentials/cutover (owner-only), device proofs. P2 SEO/geo/articles/AdSense-Phase-2 correctly sequenced after owner-gated commerce proofs - NOT started (would be scope expansion).
 - NOT DONE: all BLOCKED items above; the 12 pre-existing test failures (out of scope, owner did not ask); C: disk space (owner machine action).
+
+## 2026-09-19 - COMMERCE CONVERGENCE WAVE 2: ZERO UNEXPLAINED RED (Branch: program/commerce-convergence-2026-09-19)
+
+- SOURCE_CODE_CHECKPOINT_SHA: 79362b922 (pushed; 8d832e7bc..79362b922)
+- DID: closed all 12 baseline failures, each classified (REAL_DEFECT x4 fixed in source: season-close notification restored, NotificationListSkeleton restored+wired, flex withdraw URL helper, + season-close repoint; STALE_TEST x7 fixed in tests/mocks/baseline; OBSOLETE x2 repointed with docs). Zero assertions silenced. Full suite: 7005 passed / 172 skipped / 1 flaky (eslint-console-rule, green standalone 13/13, watch-listed).
+- DID: HitPay official skill (hit-pay/agent-skills) fetched read-only to temp, inspected, NOT installed in worktree. Confirms our URLs/headers/HMAC/redirect invariant. Added official Hitpay-Event-Object/Type header fallback (body status stays authority; recognized set cannot widen).
+- DID: capability-flags.ts centralizes risky evaluation (ads, live-money state, duitnow, auto-content, autopublish, merchant feeds), all OFF by default. 5/5 green.
+- DID: docs/ai/HITPAY_PRODUCTION_CUTOVER.md (owner actions only, no money without authorization) + docs/ai/TEST_DEBT_REGISTER.md (172 skips classified, un-skipped notifications skeleton 3/3).
+- TESTS: tsc clean, diff-check clean, secret scan clean (no values), build exit 0 with complete nitro output (TEMP on D:; C: was 0 bytes free and kills SSR transform - owner machine action, now 16GB free).
+- BLOCKED: PR to main is owner-opened (no gh CLI here; main is Lovable source, owner-merge protocol stands). Live DB, HitPay keys, dashboard webhook registration, production cutover, device proofs - all owner-side. P2 SEO/geo/articles not started (sequenced post-proofs).
+- NOT DONE: merge to main, Lovable sync to merged SHA, sandbox E2E with real keys, live acceptance, device proofs, the 1 flaky re-verification (needs 2 clean full runs), C: disk hygiene ownership.
