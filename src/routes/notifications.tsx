@@ -24,6 +24,7 @@ import { BackButton } from "@/components/navigation/BackButton";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/hooks/use-user-id";
 import { PushSubscribeCard } from "@/components/notifications/PushSubscribeCard";
+import { NotificationListSkeleton } from "@/components/notifications/NotificationListSkeleton";
 import { FriendRequestsCard } from "@/components/social/FriendRequestsCard";
 import { isClubNotification, matchesFilter, type FilterTab } from "@/lib/notifications-filter";
 import { track } from "@/lib/analytics";
@@ -280,7 +281,7 @@ function NotificationsPage() {
           </div>
         )}
         {rows === null ? (
-          <div className="py-20 text-center text-mist text-sm">Loading…</div>
+          <NotificationListSkeleton />
         ) : rows.length === 0 ? (
           <div className="mt-12 flex flex-col items-center text-center">
             <Inbox className="h-10 w-10 text-mist mb-3" />

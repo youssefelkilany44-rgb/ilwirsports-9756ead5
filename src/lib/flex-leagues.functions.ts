@@ -509,7 +509,9 @@ export const withdrawFlexEntry = createServerFn({ method: "POST" })
           category: "sessions",
           title: "Player withdrew from flex season",
           body: "An open match may have been voided — check the fixtures.",
-          url: `/leagues`,
+          // 2026-09-19: was a hand-built `/leagues` literal (flex-links invariant).
+          // The league is resolved right above, so link the organizer there.
+          url: flexLeaguePath((sRow as any)?.league_id ?? null),
           source: "flex-leagues.withdraw",
           event: "flex_player_withdrew",
           dedupeKey: `flex_withdraw:${data.season_id}:${userId}`,

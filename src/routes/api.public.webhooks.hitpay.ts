@@ -340,10 +340,21 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         }
         const signatureVerified = valid || validHeader;
         const orderId = payload.reference_number || payload.reference || null;
+        // Official HitPay headers (docs.hitpayapp.com + hit-pay/agent-skills):
+        // Hitpay-Event-Object (charge, payment_request, …) + Hitpay-Event-Type
+        // (created, updated). Body `status` stays the decision authority; the
+        // headers are a fallback signal when the body carries no status, plus
+        // diagnostics. Only the bare type word feeds the topic sets — the
+        // combined `object.type` form is logged, never added as a new
+        // recognized topic, so the accepted set cannot silently widen.
+        const headerObject = (request.headers.get("hitpay-event-object") || "").toLowerCase().trim();
+        const headerType = (request.headers.get("hitpay-event-type") || "").toLowerCase().trim();
+        const headerTopic = headerObject && headerType ? `${headerObject}.${headerType}` : null;
         const eventType = (
           payload.status ||
           payload.event ||
           payload.topic ||
+          (headerObject === "payment_request" || headerObject === "charge" || headerObject === "payment" ? headerType : null) ||
           request.headers.get("hitpay-topic") ||
           ""
         ).toLowerCase().trim() || null;
