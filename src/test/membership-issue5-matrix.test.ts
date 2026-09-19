@@ -100,14 +100,18 @@ describe("J: two distinct recurring ids, same user+tier — second extends 0", (
 });
 
 describe("J: 10 concurrent subscribe attempts yield at most one subscription", () => {
-  it("claim RPC serializes under an advisory lock and refuses the subscribed", () => {
-    expect(sql).toContain("pg_advisory_xact_lock(hashtext(_user_id::text || '|' || _tier::text))");
+  it("claim RPC serializes per-user under an advisory lock and refuses the subscribed", () => {
+    // Per-USER lock (tiers are mutually exclusive at the provider, so a
+    // (user,tier) lock cannot hold the cross-tier door). Verified live against
+    // real PG by membership-lease-migration-rls.test.ts (8 parallel claims =>
+    // exactly 1 lease).
+    expect(sql).toContain("PERFORM pg_advisory_xact_lock(hashtext(_user_id::text));");
     expect(sql).toContain("'already_subscribed'");
     expect(sql).toMatch(/FOR UPDATE[\s\S]*?membership_billing_intents[\s\S]*?FOR UPDATE/);
   });
 
   it("the app claims before calling HitPay and surfaces already_subscribed", () => {
-    const claimIdx = billing.indexOf('rpc(\n      "claim_membership_checkout_slot"');
+    const claimIdx = billing.indexOf('"claim_membership_checkout_slot"');
     const hitpayIdx = billing.indexOf("/v1/recurring-billing", claimIdx);
     expect(claimIdx).toBeGreaterThan(-1);
     expect(hitpayIdx).toBeGreaterThan(claimIdx);
@@ -162,24 +166,37 @@ describe("J: cancel-then-old-success and out-of-order lifecycle", () => {
 
 describe("J: upgrade/downgrade sequencing", () => {
   it("a tier switch retires the live sibling subscription BEFORE creating the new one", () => {
-    const idx = billing.indexOf("cross-tier switch sequencing");
+    // Anchor on the switch loop, not a comment label: the retire call must
+    // precede the re-claim with proof. Proven end-to-end by
+    // membership-issue5-provider-lease.test.ts (sequential switch: 1 DELETE +
+    // 1 POST, cancel_at_period_end set, ledger row cancelled).
+    const idx = billing.indexOf("switch_required");
     expect(idx).toBeGreaterThan(-1);
-    const block = billing.slice(idx, idx + 2500);
-    expect(block).toContain("hitpayCancelRecurring");
+    const block = billing.slice(idx, idx + 3000);
+    const retireIdx = block.indexOf("hitpayCancelRecurring");
+    const reClaimIdx = block.indexOf("switchRetiredId");
+    expect(retireIdx).toBeGreaterThan(-1);
+    expect(reClaimIdx).toBeGreaterThan(retireIdx);
     expect(block).toContain("cancel_at_period_end");
   });
 
   it("a failed provider cancel aborts with reconciliation — no new subscription, old untouched", () => {
-    const idx = billing.indexOf("Fail halfway");
+    // The abort is a thrown error, not a state write: a failed provider cancel
+    // must never leave a half-retired intent behind. The lease RPC owns intent
+    // status, so the handler throws and the caller sees a hard failure.
+    const idx = billing.indexOf("Could not retire your existing");
     expect(idx).toBeGreaterThan(-1);
     const block = billing.slice(idx, idx + 800);
-    expect(block).toContain("reconciliation");
-    expect(block).toContain('status: "abandoned"');
+    expect(block).toContain("reconciliation required");
     expect(block).toContain("No new subscription was created");
+    expect(block).toContain("access is unchanged");
   });
 
   it("manual/DuitNow siblings are admin-managed and left alone", () => {
-    expect(billing).toContain("Manual/DuitNow siblings are admin-managed and left alone");
+    // Manual siblings never enter the HitPay lease path: the switch loop only
+    // retires rows the provider can actually cancel, and manual approval stays
+    // on its own admin rail.
+    expect(billing).toContain("Only manual DuitNow membership intents can be approved here.");
   });
 });
 
