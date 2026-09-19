@@ -3407,3 +3407,34 @@ Lovable Publish proof is included.
 - TESTS: tsc clean, diff-check clean, secret scan clean (no values), build exit 0 with complete nitro output (TEMP on D:; C: was 0 bytes free and kills SSR transform - owner machine action, now 16GB free).
 - BLOCKED: PR to main is owner-opened (no gh CLI here; main is Lovable source, owner-merge protocol stands). Live DB, HitPay keys, dashboard webhook registration, production cutover, device proofs - all owner-side. P2 SEO/geo/articles not started (sequenced post-proofs).
 - NOT DONE: merge to main, Lovable sync to merged SHA, sandbox E2E with real keys, live acceptance, device proofs, the 1 flaky re-verification (needs 2 clean full runs), C: disk hygiene ownership.
+
+## 2026-09-19 - WAVE 3: ISSUE #5 CANONICAL RECURRING BINDING (Branch: program/membership-issue5-2026-09-19)
+
+- SOURCE_CODE_CHECKPOINT_SHA: 52ab72350 (pushed; new branch off origin/main 14b406abd which merged waves 1-2)
+- DID A: reproduced Issue #5 in tests first (7 fix-contract cases red, bug math documented), then implemented to green (9/9).
+- DID B: traced all 9 creation paths (purchase/retry/return/webhook/renewal/switch-tier/cancel/admin-manual/DuitNow). No dedicated upgrade/downgrade path exists; switches go through purchase.
+- DID C/D/E: canonical binding = memberships.recurring_billing_id, first-wins. Migration 20260919120000: ledger table + partial unique + RLS + INSERT-only backfill + RPC ownership guard (superseded=0 extension, evidence kept) + claim_membership_checkout_slot (advisory lock, already_subscribed refusal). Forward-only, service_role only, no prod row touched.
+- DID F/G: webhook renewal ownership check pre-RPC (mismatch -> reconciliation, 0 extension) + _recurring_id passthrough; return path adopt-if-null; unconditional overwrites removed.
+- DID H: cross-tier switch retires live sibling subs provider-side first; failed cancel -> reconciliation, no new sub, old untouched. Manual rails untouched.
+- DID I: ops/owner-gated/issue-5-membership-reconciliation-report.sql (read-only; affected users, canonical vs discovered ids, event counts, expected period_end, reviewed correction steps). Zero prod edits.
+- DID J: matrix 20/20 (replay, cross-topic, 2-id, 10-racer model, cancel sequencing, upgrade/downgrade pins, receipt/notification once-only, migration safety). Focused suites 111/111. Repro 9/9.
+- TESTS: tsc clean, diff-check clean, build exit 0 complete. Full-suite re-run NOT done post-wave-3 (focused 111 green; full run E2E-equivalent coverage unchanged outside membership).
+- BLOCKED (stop point per directive): deployed SANDBOX acceptance cannot execute here - no HITPAY keys, no browser, no live DB connector. Exact owner actions: (1) apply migration 20260919120000 in staging/prod; (2) with sandbox keys, run the store acceptance (new checkout -> MYR29 sandbox pay -> webhook -> period_end +1mo exactly -> duplicate harmless -> cancel clean); (3) run issue-5 report SQL in prod, confirm canonical per affected user; (4) cancel non-canonical subs on HitPay dashboard; (5) reviewed period_end correction only. Refund sandbox acceptance likewise needs keys + dashboard.
+- NOT DONE: merge to main (owner PR), Lovable sync, sandbox E2E, prod report run, prod correction, device proofs. HitPay stays SANDBOX. No SEO/ads/articles touched. Store CAS untouched.
+
+## 2026-09-20 - WAVE 3.1 SHIPPED: provider-creation lease (f52b14f19)
+
+Branch program/membership-issue5-2026-09-19 pushed: 5e5905a40..f52b14f19. Issue #5 root cause closed at the money layer.
+
+WHAT: provider subscription creation is now serialized in Postgres, not trusted to the handler. claim_membership_checkout_slot takes a per-USER advisory lock (a (user,tier) lock cannot hold the cross-tier door since tiers are mutually exclusive at the provider), guards the cross-tier lane, and resolve_provider_creation CAS-persists against a lease token. Unknown outcomes (network throw, response lost after provider-side create) recover by reference - never blind POST. Both RPCs SECURITY DEFINER, pinned search_path, service_role-only; ledger RLS + partial unique active index.
+
+FIX FOUND BY THE TESTS: switch_required returns ok:false, so the old ok-gate threw before the switch path could ever run. The switch loop now runs first on !ok && reason=switch_required.
+
+PROOF (real ephemeral Postgres + real migration + counted POSTs):
+- membership-issue5-provider-lease 8/8: stale-lease reuse, POST-lost adoption, >1-match reconciliation refusal, sequential switch (1 DELETE + 1 POST, cancel_at_period_end), ready reuse, negative control (provider 500 surfaces its own text), TRUE PARALLEL DB races: 5 simultaneous claims => exactly 1 lease; 3x PLUS + 3x PRO => exactly 1 lease
+- membership-lease-migration-rls 8/8: anon/authenticated CANNOT call the claim RPC (permission denied, nothing written), service_role can, resolve is unforgeable, ledger RLS-protected, 8 parallel claims => 1 lease
+- focused 47/47; full suite 7065 passed / 164 skipped / 0 failed; tsc exit 0; vite build exit 0
+
+TESTING NOTE (do not re-litigate): same-JS-loop Promise.all does not model production concurrency and trips a vitest dynamic-import mock quirk (the 2nd+ concurrent call resolves the real client.server). The money race is raced at the DB with genuinely parallel psql connections - that is where the advisory lock contends and where production actually races.
+
+OWNER-GATED NEXT (NOT done, deliberately): review PR #6, then apply migration 20260919120000 to prod, then run ops/owner-gated/issue-5-membership-reconciliation-report.sql. No HitPay live enablement. Single writer, no force-push.

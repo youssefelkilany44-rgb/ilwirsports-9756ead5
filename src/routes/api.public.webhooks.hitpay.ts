@@ -600,6 +600,34 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                   : providerRef
                     ? `hitpay:${dedupeRef}`
                     : `hitpay:${dedupeRef}:${eventType}`;
+                // Issue #5 — canonical recurring ownership (renewals only).
+                // A renewal charge for a provider subscription that is NOT the
+                // membership row's canonical recurring_billing_id must NOT
+                // extend entitlement: it is a superseded/duplicate subscription
+                // still billing on the provider side. Park it for
+                // reconciliation (money evidence already in webhook_events);
+                // the RPC guard below is defense-in-depth for the same rule.
+                if (!isMembershipInitial && status === "active" && recurringBillingId) {
+                  const { data: canonicalRow, error: canonicalError } = await supabaseAdmin
+                    .from("memberships")
+                    .select("recurring_billing_id")
+                    .eq("user_id", intent.user_id)
+                    .eq("tier", intent.tier)
+                    .maybeSingle();
+                  if (canonicalError) throw new Error(`membership canonical lookup failed: ${canonicalError.message}`);
+                  const canonical = String((canonicalRow as any)?.recurring_billing_id ?? "").trim();
+                  if (canonical && canonical !== recurringBillingId) {
+                    return acknowledgeReconciliation({
+                      event_type: eventType,
+                      order_id: orderId ?? recurringBillingId,
+                      payment_id: providerRef,
+                      signature_valid: true,
+                      http_status: 200,
+                      payload,
+                      error: `membership_superseded_recurring: event subscription ${recurringBillingId} is not canonical ${canonical}; held with 0 extension`,
+                    }, "Membership renewal from superseded subscription held for reconciliation", dedupeKey, eventType);
+                  }
+                }
                 const { data: rpcResult, error: rpcError } = await supabaseAdmin.rpc("apply_membership_event", {
                   _event_id: eventId,
                   _event_type: eventType ?? "unknown",
@@ -612,23 +640,27 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                     recurringBillingId ?? intent.recurring_billing_id ?? intent.provider_ref ?? providerRef ?? eventId,
                   _payload: payload as any,
                   _provider_time: providerTime ?? undefined,
+                  // Issue #5 defense-in-depth: the RPC withholds extension
+                  // when this id differs from the row's canonical binding.
+                  _recurring_id: recurringBillingId ?? undefined,
                 });
                 if (rpcError || !rpcResult || (rpcResult as any).ok !== true) {
                   throw new Error(`membership event RPC failed: ${rpcError?.message ?? "no successful result"}`);
                 }
 
-                // Keep the recurring_billing_id on the membership row so
-                // cancelMyAutoRenew can later call HitPay DELETE.
+                // Adopt the recurring_billing_id on the membership row ONLY
+                // when the row has none (first activation wins). Never
+                // overwrite: that was the last-writer-wins half of Issue #5.
+                // cancelMyAutoRenew reads this column for HitPay DELETE.
                 if (recurringBillingId && status === "active") {
-                  const { data: membershipRow, error: membershipUpdateError } = await supabaseAdmin
+                  const { error: membershipUpdateError } = await supabaseAdmin
                     .from("memberships")
                     .update({ recurring_billing_id: recurringBillingId })
                     .eq("user_id", intent.user_id)
                     .eq("tier", intent.tier)
-                    .select("id")
-                    .maybeSingle();
-                  if (membershipUpdateError || !membershipRow) {
-                    throw new Error(`membership recurring id update failed: ${membershipUpdateError?.message ?? "no row"}`);
+                    .is("recurring_billing_id", null);
+                  if (membershipUpdateError) {
+                    throw new Error(`membership recurring id adopt failed: ${membershipUpdateError.message}`);
                   }
                 }
 

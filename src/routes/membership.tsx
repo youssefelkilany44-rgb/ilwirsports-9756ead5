@@ -317,7 +317,14 @@ function MembershipLanding() {
     setBusy(`${tier}-${cycle}`);
     setHandoff({ tier, cycle });
     try {
-      const r = await checkoutFn({ data: { tier, cycle } });
+      let r = await checkoutFn({ data: { tier, cycle } });
+      // Another tab/device just started this checkout (fresh provider-creation
+      // lease). Wait briefly and retry once — the holder usually finishes in
+      // seconds. Never fire a parallel provider subscription from here.
+      if (r && (r as any).state === "in_progress" && !(r as any).url) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        r = await checkoutFn({ data: { tier, cycle } });
+      }
       if (!r?.url) throw new Error("Checkout couldn't start — please try again");
       // Brief intentional pause so the user perceives the secure handoff before redirecting.
       await new Promise((resolve) => setTimeout(resolve, 650));
