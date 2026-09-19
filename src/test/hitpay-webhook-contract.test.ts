@@ -32,4 +32,14 @@ describe("T003-033 / FR-003-033: HitPay webhook idempotency and security contrac
   it("guards against missing HITPAY_SALT fail-closed with 500", () => {
     expect(webhookRouteSrc).toContain('return new Response("Not configured", { status: 500 });');
   });
+
+  it("parses official Hitpay-Event-Object/Type headers as a body-status fallback (hit-pay/agent-skills)", () => {
+    // Official docs: Hitpay-Event-Object (payment_request, charge, …) +
+    // Hitpay-Event-Type (created, updated). Body `status` stays first; the
+    // headers feed the topic sets only as bare type words for known payment
+    // objects, so the recognized set cannot silently widen.
+    expect(webhookRouteSrc).toContain('request.headers.get("hitpay-event-object")');
+    expect(webhookRouteSrc).toContain('request.headers.get("hitpay-event-type")');
+    expect(webhookRouteSrc).toContain('headerObject === "payment_request"');
+  });
 });

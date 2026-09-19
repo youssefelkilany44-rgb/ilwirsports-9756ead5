@@ -6,6 +6,51 @@
 
 import { compareStandings, buildHeadToHeadIndex, type StandingRow } from "./standings-order";
 
+export type SeasonCloseNotificationStatus =
+  | { status: "sent"; notificationId: string }
+  | { status: "skipped"; reason: "no_organizer" | "no_league" }
+  | { status: "failed"; error: string };
+
+/**
+ * T003-031 / FR-003-031: organizer season-closed notification.
+ *
+ * Enqueues one `season_closed` notification to the league organizer with a
+ * per-season dedupe key, so a retried close can never double-notify. Returns
+ * an observable status — failures carry the error message, never throw into
+ * the close path.
+ */
+export async function enqueueSeasonCloseNotification(
+  sb: any,
+  input: { seasonId: string; leagueId: string | null; seasonName: string | null },
+): Promise<SeasonCloseNotificationStatus> {
+  const { seasonId, leagueId, seasonName } = input;
+  try {
+    if (!leagueId) return { status: "skipped", reason: "no_league" };
+    const { data: league } = await sb
+      .from("leagues")
+      .select("organizer_user_id, name")
+      .eq("id", leagueId)
+      .maybeSingle();
+    const organizerUserId = (league as { organizer_user_id?: string | null } | null)?.organizer_user_id ?? null;
+    if (!organizerUserId) return { status: "skipped", reason: "no_organizer" };
+    const { enqueueNotification } = await import("@/lib/notify.server");
+    const res = await enqueueNotification({
+      userId: organizerUserId,
+      category: "tournament",
+      type: "season_closed",
+      title: "Season closed",
+      body: `${(league as { name?: string | null } | null)?.name ?? "Your league"} — ${seasonName ?? seasonId} is now closed. Final standings and playoff brackets are ready.`,
+      link: "/leagues",
+      dedupKey: `season.close.notif:${seasonId}`,
+    });
+    if (res.sent) return { status: "sent", notificationId: res.notificationId };
+    return { status: "failed", error: res.reason };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { status: "failed", error: message };
+  }
+}
+
 export interface SeasonCloseOptions {
   seasonId: string;
   leagueId?: string;
@@ -268,6 +313,21 @@ export async function executeSeasonCloseWorkflow(
     } catch {
       // best effort
     }
+  }
+
+  // T003-031 / FR-003-031: organizer season-closed notification.
+  // Restored 2026-09-19 — the dead-island removal (75bc3d9ce) dropped
+  // enqueueSeasonCloseNotification while its spec task stayed checked, so the
+  // close ran silent. Best-effort: a notification failure never fails the close.
+  try {
+    const closeNotif = await enqueueSeasonCloseNotification(sb, {
+      seasonId,
+      leagueId: (season as { league_id?: string | null } | null)?.league_id ?? options.leagueId ?? null,
+      seasonName: (season as { name?: string | null } | null)?.name ?? null,
+    });
+    if (closeNotif.status === "sent") notifCount++;
+  } catch {
+    // best effort
   }
 
   return {

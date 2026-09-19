@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getAdsConsent } from "./AdSenseLoader";
+import { adsEnabled } from "@/lib/ads-config";
 
 type AdSlotProps = {
   /** Horizontal padding override (e.g. 24 to match a page's section padding). */
@@ -161,6 +162,12 @@ export function isWorshipSurface(pathname?: string): boolean {
 type BlockReason = "no-slot" | "blocked" | null;
 
 export function AdSlot({ paddingX, className, slotId }: AdSlotProps) {
+  // ADS_ENABLED=false (owner decision 2026-09-19): no ad slot renders anywhere
+  // even if a mount site forgets to check the flag. Belt-and-braces with the
+  // `adsEnabled() &&` guards at every mount site.
+  if (!adsEnabled()) {
+    return null;
+  }
   // FR-013 / SC-007: Worship routes are never monetized.
   if (typeof window !== "undefined" && isWorshipSurface(window.location.pathname)) {
     return null;

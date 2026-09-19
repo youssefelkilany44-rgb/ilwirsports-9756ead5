@@ -12,6 +12,7 @@ import { Toaster } from "sonner";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { AdSlot, isWorshipSurface } from "@/components/ads/AdSlot";
 import { ConsentBanner } from "@/components/ads/ConsentBanner";
+import { adsEnabled } from "@/lib/ads-config";
 import { isArenaRoute } from "@/lib/arena-routes";
 
 import { reportClientError } from "@/lib/error-reporter";
@@ -287,9 +288,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     const stripped = raw.replace(/^\/(en|ms)-my(?=\/|$)/, "");
     const canonPath = stripped === "" ? "/" : stripped;
     const alternateLinks = [
-      { rel: "alternate" as const, hreflang: "en-MY", href: `${APP_ORIGIN}/en-my${canonPath === "/" ? "" : canonPath}` },
-      { rel: "alternate" as const, hreflang: "ms-MY", href: `${APP_ORIGIN}/ms-my${canonPath === "/" ? "" : canonPath}` },
-      { rel: "alternate" as const, hreflang: "x-default", href: `${APP_ORIGIN}${canonPath}` },
+      { rel: "alternate" as const, hrefLang: "en-MY", href: `${APP_ORIGIN}/en-my${canonPath === "/" ? "" : canonPath}` },
+      { rel: "alternate" as const, hrefLang: "ms-MY", href: `${APP_ORIGIN}/ms-my${canonPath === "/" ? "" : canonPath}` },
+      { rel: "alternate" as const, hrefLang: "x-default", href: `${APP_ORIGIN}${canonPath}` },
     ];
     return {
     meta: [
@@ -782,7 +783,7 @@ function RootComponent() {
                 <main id="main-content" className="min-w-0 overflow-x-hidden">
                   <Outlet />
                 </main>
-                {!hideAdSlot && <AdSlot />}
+                {!hideAdSlot && adsEnabled() && <AdSlot />}
                 <SiteFooterLinks />
               </QueryErrorBoundary>
             </ReportingErrorBoundary>
@@ -796,7 +797,7 @@ function RootComponent() {
             <PerfLoggerOverlay />
             <BackendErrorsOverlay />
             <SessionExpiredSheet />
-            <ConsentBanner />
+            {adsEnabled() && <ConsentBanner />}
             <IntroSplash />
             <RealtimeNotifications />
             <XpRealtimeWatcher />

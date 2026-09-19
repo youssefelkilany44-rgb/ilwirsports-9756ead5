@@ -22,11 +22,14 @@ describe("orders + notifications loading skeletons", () => {
     expect(src).not.toMatch(/<div className="p-8 text-mist">Loading…<\/div>/);
   });
 
-  it.skip("/notifications imports and renders NotificationListSkeleton in the loading branch", () => {
+  // 2026-09-19: un-skipped — NotificationListSkeleton was restored and wired
+  // into the notifications loading branch. The route loads via `rows === null`
+  // (not an `isLoading` flag), so the assertion matches that condition.
+  it("/notifications imports and renders NotificationListSkeleton in the loading branch", () => {
     const src = read("src/routes/notifications.tsx");
     expect(src).toContain('from "@/components/notifications/NotificationListSkeleton"');
-    expect(src).toMatch(/isLoading \? \(\s*<NotificationListSkeleton \/>/);
-    expect(src).not.toMatch(/text-center text-sm text-mist">Loading…/);
+    expect(src).toMatch(/rows === null \? \(\s*<NotificationListSkeleton \/>/);
+    expect(src).not.toContain("Loading…</div>");
   });
 
   it("OrderListSkeleton mirrors the order card shape (id row, items, total)", () => {

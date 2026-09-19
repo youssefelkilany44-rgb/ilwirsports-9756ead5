@@ -143,7 +143,9 @@ describe("admin UI exposes the explicit restock control", () => {
   it("renders the opt-in checkbox and threads it into cancel + refund", () => {
     expect(ui).toContain("Restock items on cancel / refund");
     expect(ui).toContain("restock: restockOnReverse");
-    expect(ui).toContain('e.target.value === "refunded" ? restockOnReverse : undefined');
+    // 2026-09-19: the select handler was refactored to a `next` variable
+    // (was `e.target.value` inline); the restock-only-on-refund rule is unchanged.
+    expect(ui).toContain('restock: next === "refunded" ? restockOnReverse : undefined');
   });
   it("defaults OFF (no phantom restock)", () => {
     expect(ui).toContain("useState(false)");

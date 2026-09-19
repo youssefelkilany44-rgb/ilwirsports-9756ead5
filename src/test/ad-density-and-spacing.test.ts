@@ -1,6 +1,15 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import React from "react";
+
+// Ad-density/spacing guards only apply while ads are switched ON. Production
+// default is ADS_ENABLED=false; this suite explicitly enables the flag so the
+// 20px-spacing and 375px-density rules remain under test for Phase 2.
+vi.mock("@/lib/ads-config", () => ({
+  adsEnabled: () => true,
+  adsensePublisherId: () => "ca-pub-8601180242474373",
+}));
+
 import { AdSlot } from "@/components/ads/AdSlot";
 
 describe("T016 / FR-016: Ad density and safe interactive control spacing", () => {

@@ -3384,3 +3384,26 @@ Lovable Publish proof is included.
 - REMAINING 185 UNCHECKED ARE NOT MISSING SOURCE: live-DB proof, device proof, provider proof, owner-gated migrations (Teams Phase 7 T091-T099 / Club Verification Phase 9 T121-T128 blocked on owner-forbidden migration N8), FUTURE_NON_LAUNCH infrastructure (S-K09 domain-event outbox). Zero launch-critical source requirements remain unimplemented.
 - BLOCKER: production cutover cannot run from this machine (no live DB connector, no Lovable API access, no device). DB_GREEN / PAYMENT_GREEN / LIVE_GREEN / DEVICE_GREEN stay owner-side. Owner production authorization for live SQL apply is not demonstrable from this session.
 - NOT DONE: live D1-D7 apply and acceptance, Lovable Publish, sandbox E2E with real keys, FCM device delivery, and the 12 pre-existing test failures (left untouched - out of scope for this cutover, and the owner did not ask for them).
+
+## 2026-09-19 - COMMERCE/HITPAY PRODUCTION CONVERGENCE, WAVE 1 (Branch: program/commerce-convergence-2026-09-19)
+
+- SOURCE_CODE_CHECKPOINT_SHA: bc197619e (pushed; branch program/commerce-convergence-2026-09-19 off origin/main 288ff6784)
+- BASE_TRUTH: origin/main absorbed the prior release branch (ff2473e40 contained in main). Main carries the production cutover + applied D-migrations. New commerce work branches from main, not the old release line.
+- DID P0a: fixed the React DOM hreflang warning (proven root cause: React 19 possibleStandardNames maps hreflang->hrefLang + TanStack Asset.js spreads head-config links into jsx(link)). 6 head-config files now emit hrefLang; sitemap XML emitters untouched (raw XML, lowercase correct); root + coverage tests updated.
+- DID P0b: ADS_ENABLED=false implemented (src/lib/ads-config.ts isomorphic, default off). Gated SSR adsbygoogle injection, ConsentBanner, AdSlot, loader runtime injection. Consent Mode + gtag preserved. ads-disabled-invariant.test.tsx pins the off-state (4 tests); worship + density suites mock flag-on.
+- DID P0c: diagnosed 'Build unsuccessful' as environmental - C: at 0 bytes free kills the Vite SSR transform with STATUS_STACK_BUFFER_OVERRUN. Proven NOT code: old commit, merge, and main all build exit 0 with TEMP on D: (52GB free). Owner action: free C:.
+- DID P1 audit: commerce kernel already implemented (server quote, atomic reserve guarded UPDATE, paid CAS, webhook HMAC/idempotency, exactly-once restock, provider-confirmed refunds, membership ordering, feeds). Nothing rebuilt. Added commerce-final-unit-race.test.ts: 10 concurrent racers, exactly 1 winner, losers get sold-out surface.
+- TESTS: full suite 6985 passed / 172 skipped / 12 failed - the exact 12 pre-existing baseline failures (stash-attributed in prior session), zero regressions. tsc clean, diff-check clean, build exit 0 with complete nitro output.
+- BLOCKED (external, single items, work continued around each): live catalog verification (no service key), live inventory concurrency proof (no service key), HitPay sandbox E2E matrix (no HITPAY keys locally), webhook registration (dashboard-only), production credentials/cutover (owner-only), device proofs. P2 SEO/geo/articles/AdSense-Phase-2 correctly sequenced after owner-gated commerce proofs - NOT started (would be scope expansion).
+- NOT DONE: all BLOCKED items above; the 12 pre-existing test failures (out of scope, owner did not ask); C: disk space (owner machine action).
+
+## 2026-09-19 - COMMERCE CONVERGENCE WAVE 2: ZERO UNEXPLAINED RED (Branch: program/commerce-convergence-2026-09-19)
+
+- SOURCE_CODE_CHECKPOINT_SHA: 79362b922 (pushed; 8d832e7bc..79362b922)
+- DID: closed all 12 baseline failures, each classified (REAL_DEFECT x4 fixed in source: season-close notification restored, NotificationListSkeleton restored+wired, flex withdraw URL helper, + season-close repoint; STALE_TEST x7 fixed in tests/mocks/baseline; OBSOLETE x2 repointed with docs). Zero assertions silenced. Full suite: 7005 passed / 172 skipped / 1 flaky (eslint-console-rule, green standalone 13/13, watch-listed).
+- DID: HitPay official skill (hit-pay/agent-skills) fetched read-only to temp, inspected, NOT installed in worktree. Confirms our URLs/headers/HMAC/redirect invariant. Added official Hitpay-Event-Object/Type header fallback (body status stays authority; recognized set cannot widen).
+- DID: capability-flags.ts centralizes risky evaluation (ads, live-money state, duitnow, auto-content, autopublish, merchant feeds), all OFF by default. 5/5 green.
+- DID: docs/ai/HITPAY_PRODUCTION_CUTOVER.md (owner actions only, no money without authorization) + docs/ai/TEST_DEBT_REGISTER.md (172 skips classified, un-skipped notifications skeleton 3/3).
+- TESTS: tsc clean, diff-check clean, secret scan clean (no values), build exit 0 with complete nitro output (TEMP on D:; C: was 0 bytes free and kills SSR transform - owner machine action, now 16GB free).
+- BLOCKED: PR to main is owner-opened (no gh CLI here; main is Lovable source, owner-merge protocol stands). Live DB, HitPay keys, dashboard webhook registration, production cutover, device proofs - all owner-side. P2 SEO/geo/articles not started (sequenced post-proofs).
+- NOT DONE: merge to main, Lovable sync to merged SHA, sandbox E2E with real keys, live acceptance, device proofs, the 1 flaky re-verification (needs 2 clean full runs), C: disk hygiene ownership.

@@ -23,12 +23,12 @@ import { localizedPath } from "@/lib/seo-i18n";
 function hreflangLinks(slug: string) {
   const links = ALL_LOCALES.map((l) => ({
     rel: "alternate" as const,
-    hreflang: l.code,
+    hrefLang: l.code,
     href: `${APP_ORIGIN}${localizedPath.session(l, slug)}`,
   }));
   links.push({
     rel: "alternate",
-    hreflang: "x-default",
+    hrefLang: "x-default",
     href: `${APP_ORIGIN}${localizedPath.session(DEFAULT_LOCALE, slug)}`,
   });
   return links;

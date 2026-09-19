@@ -27,6 +27,9 @@ const state = vi.hoisted(() => ({
   }>,
   paymentsError: null as { message: string } | null,
   webhooksError: null as { message: string } | null,
+  /** live provider payment pages (Signal 3): order_ids with a `ready` attempt. */
+  attempts: [] as Array<{ order_id: string }>,
+  attemptsError: null as { message: string } | null,
   /** ids actually handed to the UPDATE. This is the assertion that matters. */
   sweptIds: [] as string[],
   updateGuardedOnPending: false,
@@ -89,6 +92,20 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         };
         return b;
       }
+      // Signal 3 (added after this suite was written — the mock predates the
+      // source): live `ready` provider attempts protect their orders. Same
+      // chainable shape the route uses: select/in/eq/gte/then.
+      if (table === "store_payment_attempts") {
+        const b: any = {
+          select: () => b,
+          in: () => b,
+          eq: () => b,
+          gte: () => b,
+          then: (resolve: any) =>
+            resolve({ data: state.attempts, error: state.attemptsError }),
+        };
+        return b;
+      }
       throw new Error(`unexpected table ${table}`);
     },
   },
@@ -113,6 +130,8 @@ describe("the sweeper cannot cancel an order somebody paid for", () => {
     state.webhooks = [];
     state.paymentsError = null;
     state.webhooksError = null;
+    state.attempts = [];
+    state.attemptsError = null;
     state.sweptIds = [];
     state.updateGuardedOnPending = false;
     vi.resetModules();
@@ -188,6 +207,33 @@ describe("the sweeper cannot cancel an order somebody paid for", () => {
     await runSweep();
 
     expect(state.sweptIds).toEqual(["created-only"]);
+  });
+
+  it("spares an order with a live ready payment attempt — user inside banking app", async () => {
+    // Signal 3: a `ready` attempt means the user opened HitPay and may still
+    // be inside their banking app. Sweeping at 15 min would release inventory
+    // mid-payment. No payment row and no webhook — the attempt alone protects.
+    state.candidates = [{ id: "in-banking-app" }, { id: "genuinely-stale" }];
+    state.payments = [];
+    state.webhooks = [];
+    state.attempts = [{ order_id: "in-banking-app" }];
+
+    const { body } = await runSweep();
+
+    expect(state.sweptIds).toEqual(["genuinely-stale"]);
+    expect(state.sweptIds).not.toContain("in-banking-app");
+    expect(body.protected).toBe(1);
+  });
+
+  it("fails closed and sweeps nothing when the attempt guard cannot be read", async () => {
+    state.candidates = [{ id: "anything" }];
+    state.attemptsError = { message: "connection reset" };
+
+    const { res, body } = await runSweep();
+
+    expect(res.status).toBe(500);
+    expect(state.sweptIds).toEqual([]);
+    expect(body.error).toContain("swept nothing");
   });
 
   it("fails closed and sweeps nothing when the payment guard cannot be read", async () => {

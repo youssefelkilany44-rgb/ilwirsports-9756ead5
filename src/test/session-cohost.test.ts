@@ -190,6 +190,11 @@ function stubCaller(opts: { cohostRow?: any; sessionStatus?: string }) {
       // table UPDATE. See reports/session4/LIVE_FINDINGS.md (F-02).
       if (name === "stamp_verified_attendance_by_host")
         return Promise.resolve({ data: { ok: true, changed: true }, error: null });
+      // D1 challenge authority (migration 20260918): the mutating scan consumes
+      // the one-time credential via consume_attendance_challenge. The mock
+      // accepts the test credential the same way the RPC accepts a live one.
+      if (name === "consume_attendance_challenge")
+        return Promise.resolve({ data: { ok: true, changed: true }, error: null });
       throw new Error(`unexpected rpc: ${name}`);
     },
   };
@@ -306,7 +311,12 @@ describe("Packet S1 — session co-host management", () => {
   it("s1-cohost-checkin-allowed: an active co-host can scan/check-in a participant", async () => {
     stubAdminSession();
     const caller = stubCaller({ cohostRow: ACTIVE_COHOST_ROW });
-    const payload = `ilwir://attend/${SESSION_ID}/${PARTICIPANT_ID}`;
+    // D1 challenge authority: the mutating scan REQUIRES a live credential
+    // (c=challenge id, n=nonce). A bare UUID is refused by design — it proves
+    // nothing about the player standing in front of the scanner.
+    const CHALLENGE_ID = "88888888-8888-4888-8888-888888888888";
+    const NONCE = "abcdef0123456789abcdef0123456789";
+    const payload = `ilwir://attend/${SESSION_ID}/${PARTICIPANT_ID}?c=${CHALLENGE_ID}&n=${NONCE}`;
 
     expect(
       await isAuthorizedScanner({ id: SESSION_ID, host_id: HOST }, COHOST, caller),
