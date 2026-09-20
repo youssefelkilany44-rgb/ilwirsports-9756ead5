@@ -233,10 +233,17 @@ describe("J: migration safety (forward-only, least privilege, audit)", () => {
     expect(sql).toContain("ON CONFLICT (recurring_billing_id) DO NOTHING");
   });
 
-  it("both functions are service_role only", () => {
+  it("membership money functions are service_role only", () => {
     expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.apply_membership_event\([\s\S]*?FROM PUBLIC, anon, authenticated/);
     expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.apply_membership_event\([\s\S]*?TO service_role/);
     expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.claim_membership_checkout_slot[\s\S]*?FROM PUBLIC, anon, authenticated/);
     expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.claim_membership_checkout_slot[\s\S]*?TO service_role/);
+    const retireSql = readFileSync(
+      "supabase/migrations/20260920121500_membership_provider_subscriptions_service_role_grants.sql",
+      "utf8",
+    );
+    expect(retireSql).toMatch(/REVOKE ALL ON FUNCTION public\.retire_membership_provider_subscription[\s\S]*?FROM PUBLIC, anon, authenticated/);
+    expect(retireSql).toMatch(/GRANT EXECUTE ON FUNCTION public\.retire_membership_provider_subscription[\s\S]*?TO service_role/);
+    expect(retireSql).not.toMatch(/GRANT\s+(?:SELECT|INSERT|UPDATE|DELETE|ALL)[\s\S]*?ON TABLE public\.membership_provider_subscriptions[\s\S]*?TO service_role/i);
   });
 });
