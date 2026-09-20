@@ -23,6 +23,8 @@ const PG_PASSWORD = "mem_rls_test_pw_1";
 const TEST_USER = "22222222-2222-2222-2222-222222222222";
 const MIGRATION =
   "20260919120000_membership_canonical_recurring_binding.sql";
+const RETIRE_MIGRATION =
+  "20260920121500_membership_provider_subscriptions_service_role_grants.sql";
 
 const DOCKER_OK: boolean = (() => {
   try {
@@ -195,6 +197,15 @@ describePg("Wave 3.1 P0-4: lease migration security posture (real Postgres)", ()
         ["exec", "-i", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-v", "ON_ERROR_STOP=1", "-f", "-"],
         { input: migration, stdio: "pipe" },
       );
+      const retireMigration = readFileSync(
+        join(process.cwd(), "supabase", "migrations", RETIRE_MIGRATION),
+        "utf8",
+      );
+      execFileSync(
+        "docker",
+        ["exec", "-i", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-v", "ON_ERROR_STOP=1", "-f", "-"],
+        { input: retireMigration, stdio: "pipe" },
+      );
     },
     180_000,
   );
@@ -314,6 +325,31 @@ describePg("Wave 3.1 P0-4: lease migration security posture (real Postgres)", ()
     // owner). A stray GRANT here would be the escalation path.
     const svcRes = psqlAs("service_role", `SELECT count(*) FROM public.membership_provider_subscriptions;`);
     expect(svcRes.ok).toBe(false);
+  });
+
+  it("service_role retires an exact provider subscription through RPC without raw ledger grants", () => {
+    psql(`
+      INSERT INTO public.membership_provider_subscriptions
+        (user_id,tier,recurring_billing_id,status,notes)
+      VALUES
+        ('22222222-2222-2222-2222-222222222222'::uuid,'pro','rb_retire_me','active','seed');
+    `);
+    const res = psqlAs(
+      "service_role",
+      `SELECT public.retire_membership_provider_subscription(
+         '22222222-2222-2222-2222-222222222222'::uuid,
+         'rb_retire_me',
+         'provider cancel confirmed');`,
+    );
+    expect(res.ok, `service_role retire RPC failed: ${res.text}`).toBe(true);
+    expect(
+      psqlT(`SELECT status FROM public.membership_provider_subscriptions
+              WHERE recurring_billing_id='rb_retire_me';`),
+    ).toBe("cancelled");
+    expect(
+      psqlT(`SELECT notes FROM public.membership_provider_subscriptions
+              WHERE recurring_billing_id='rb_retire_me';`),
+    ).toContain("provider cancel confirmed");
   });
 
   it("resolve_provider_creation is service_role-only (token CAS cannot be forged by a client)", () => {
