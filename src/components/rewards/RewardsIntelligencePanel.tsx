@@ -8,6 +8,7 @@ import {
   type MomentumStatus,
   type RewardsIntelligence,
 } from "@/lib/rewards-intelligence.functions";
+import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
 import { track, trackOnce } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -73,9 +74,11 @@ const MOMENTUM_STYLE: Record<
 
 export const RewardsIntelligencePanel = memo(function RewardsIntelligencePanel() {
   const reduced = useReducedMotion();
+  const { user } = useAuth();
   const fn = useServerFn(getRewardsIntelligence);
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["rewards", "intelligence"],
+    queryKey: ["rewards", "intelligence", user?.id ?? null],
+    enabled: !!user,
     // The server fn is auth-gated and throws a raw `Response` (401) for
     // signed-out / expired sessions. Swallow it here so it never escapes as
     // an unhandled "[object Response]" runtime error / blank screen — the

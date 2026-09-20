@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { TrendingUp, Activity, Target, Zap } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 import { getEtaAccuracy } from "@/lib/eta-accuracy.functions";
 import { cn } from "@/lib/utils";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -27,12 +28,24 @@ function fmtShort(iso: string) {
  */
 export function EtaAccuracyChart() {
   const reduced = useReducedMotion();
+  const { user } = useAuth();
   const fn = useServerFn(getEtaAccuracy);
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["eta", "accuracy"],
-    queryFn: () => fn({}),
+    queryKey: ["eta", "accuracy", user?.id ?? null],
+    enabled: !!user,
+    // Auth-gated server fn: signed-out / expired sessions throw a raw
+    // `Response` (401). Swallow it so it never escapes as an unhandled
+    // "[object Response]" runtime error — the chart shows its onboarding
+    // state instead.
+    queryFn: async () => {
+      try {
+        return await fn({});
+      } catch {
+        return null;
+      }
+    },
     staleTime: 60_000,
-    retry: 1,
+    retry: false,
     throwOnError: false,
   });
 
