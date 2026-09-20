@@ -82,10 +82,17 @@ export const RewardsIntelligencePanel = memo(function RewardsIntelligencePanel()
     throwOnError: false,
   });
 
+  // The server fn is auth-gated: signed-out/expired sessions surface as an
+  // error (or a non-conforming payload). Never assume `momentum` exists.
+  const intel: RewardsIntelligence | null =
+    data && typeof data === "object" && (data as RewardsIntelligence).momentum
+      ? (data as RewardsIntelligence)
+      : null;
+
   // Haptic on status improvement (e.g. moving to locked_in / strong_rise).
   const lastStatus = useRef<MomentumStatus | null>(null);
   useEffect(() => {
-    const s = data?.momentum.status;
+    const s = intel?.momentum?.status;
     if (!s) return;
     if (
       lastStatus.current &&
@@ -95,12 +102,12 @@ export const RewardsIntelligencePanel = memo(function RewardsIntelligencePanel()
       haptic([8, 30, 14]);
     }
     lastStatus.current = s;
-  }, [data?.momentum.status]);
+  }, [intel?.momentum?.status]);
 
   // Analytics: streak milestones + positive XP delta (once/day).
   useEffect(() => {
-    if (!data) return;
-    const { streakDays, deltaPct, last7Xp } = data.momentum;
+    if (!intel?.momentum) return;
+    const { streakDays, deltaPct, last7Xp } = intel.momentum;
     for (const m of STREAK_MILESTONES) {
       if (streakDays >= m) {
         trackOnce(`rewards_streak_hit:${m}`, "rewards_streak_hit", {
@@ -114,10 +121,10 @@ export const RewardsIntelligencePanel = memo(function RewardsIntelligencePanel()
       trackOnce(`rewards_xp_gain:${dayKey}`, "rewards_xp_gain", {
         deltaPct,
         last7Xp,
-        prev7Xp: data.momentum.prev7Xp,
+        prev7Xp: intel.momentum.prev7Xp,
       });
     }
-  }, [data]);
+  }, [intel]);
 
   if (isLoading) {
     return <IntelligenceSkeleton />;
