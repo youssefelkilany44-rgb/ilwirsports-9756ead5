@@ -4408,6 +4408,45 @@ export type Database = {
         }
         Relationships: []
       }
+      membership_provider_subscriptions: {
+        Row: {
+          created_at: string
+          id: string
+          intent_id: string | null
+          notes: string | null
+          recurring_billing_id: string
+          status: string
+          superseded_at: string | null
+          superseded_by: string | null
+          tier: Database["public"]["Enums"]["membership_tier"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          intent_id?: string | null
+          notes?: string | null
+          recurring_billing_id: string
+          status?: string
+          superseded_at?: string | null
+          superseded_by?: string | null
+          tier: Database["public"]["Enums"]["membership_tier"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          intent_id?: string | null
+          notes?: string | null
+          recurring_billing_id?: string
+          status?: string
+          superseded_at?: string | null
+          superseded_by?: string | null
+          tier?: Database["public"]["Enums"]["membership_tier"]
+          user_id?: string
+        }
+        Relationships: []
+      }
       membership_tiers: {
         Row: {
           active: boolean
@@ -12514,9 +12553,21 @@ export type Database = {
           _provider: Database["public"]["Enums"]["membership_provider"]
           _provider_ref: string
           _provider_time?: string
+          _recurring_id?: string
           _status: Database["public"]["Enums"]["membership_status"]
           _tier: Database["public"]["Enums"]["membership_tier"]
           _user_id: string
+        }
+        Returns: Json
+      }
+      claim_membership_checkout_slot: {
+        Args: {
+          _amount_cents: number
+          _currency: string
+          _cycle: string
+          _tier: Database["public"]["Enums"]["membership_tier"]
+          _user_id: string
+          _switch_retired_id?: string
         }
         Returns: Json
       }
@@ -13324,6 +13375,16 @@ export type Database = {
         Returns: undefined
       }
       reserve_order_stock: { Args: { _order_id: string }; Returns: undefined }
+      resolve_provider_creation: {
+        Args: {
+          _intent_id: string
+          _lease_token: string
+          _outcome: string
+          _recurring_id?: string
+          _checkout_url?: string
+        }
+        Returns: Json
+      }
       restock_order_items: { Args: { _order_id: string }; Returns: number }
       restore_album: { Args: { _album_id: string }; Returns: undefined }
       revoke_session_mvp: { Args: { _award_id: string }; Returns: boolean }

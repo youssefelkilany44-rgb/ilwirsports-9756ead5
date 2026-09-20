@@ -17,6 +17,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion, LayoutGroup, AnimatePresence } from "framer-motion";
 import { useDebounce } from "@/hooks/use-debounce";
+import { useAskPillAboveFab } from "@/hooks/use-ask-pill-above-fab";
 import { Search, MapPinned, Loader2, X as XIcon } from "lucide-react";
 import { Segmented } from "@/components/ui/ilwir/Segmented";
 import { cn } from "@/lib/utils";
@@ -183,21 +184,9 @@ function SessionsPage() {
   const navigate = useNavigate({ from: "/sessions" });
   const { highlight, sport: sportSlug, skill: skillFromUrl, gender: genderFromUrl, tag } = search;
 
-  // The compact sessions FAB occupies the standard action zone. Lift the
-  // global Ask pill above that FAB only while this route is mounted.
-  useEffect(() => {
-    if (typeof document === "undefined") return;
-    const rootStyle = document.documentElement.style;
-    const previous = rootStyle.getPropertyValue("--floating-safe-bottom");
-    rootStyle.setProperty(
-      "--floating-safe-bottom",
-      "calc(var(--fab-offset) + 3.5rem + 0.75rem)",
-    );
-    return () => {
-      if (previous) rootStyle.setProperty("--floating-safe-bottom", previous);
-      else rootStyle.removeProperty("--floating-safe-bottom");
-    };
-  }, []);
+  // Shared floating-action layout policy: the compact sessions FAB occupies
+  // the standard action zone, so lift the global Ask pill above it.
+  useAskPillAboveFab();
 
   // Unified mode model: nearby | trending | mine
   const primaryTab: PrimaryTab = search.tab === "mine" ? "mine" : "nearby";

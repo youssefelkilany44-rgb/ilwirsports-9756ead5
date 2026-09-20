@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __resetCommerceEventsForTests,
+  trackAddPaymentInfo,
+  trackAddShippingInfo,
   trackAddToCart,
   trackBeginCheckout,
   trackPurchase,
+  trackRefund,
+  trackRemoveFromCart,
+  trackSelectItem,
+  trackViewCart,
   trackViewItem,
+  trackViewItemList,
 } from "@/lib/commerce-events";
 
 const gtag = vi.fn();
@@ -98,5 +105,42 @@ describe("commerce analytics dispatch", () => {
 
     expect(gtag).toHaveBeenCalledTimes(1);
     expect(fbq).toHaveBeenCalledTimes(1);
+  });
+
+  it("covers the full canonical funnel with real GA4 names (Meta only where a pixel exists)", () => {
+    trackViewItemList([item]);
+    trackSelectItem(item);
+    trackRemoveFromCart(item);
+    trackViewCart({ items: [item], value: 259.8, currency: "MYR" });
+    trackAddShippingInfo({ items: [item], value: 259.8, currency: "MYR" });
+    trackAddPaymentInfo({ items: [item], value: 259.8, currency: "MYR" });
+    trackRefund({ transaction_id: "order-1", items: [item], value: 259.8, currency: "MYR" });
+
+    // GA4 carries the whole funnel alone; Meta has no matching pixel events
+    // for list/select/remove/cart/shipping/payment/refund and must stay silent.
+    expect(gtag.mock.calls.map(([command, name]) => [command, name])).toEqual([
+      ["event", "view_item_list"],
+      ["event", "select_item"],
+      ["event", "remove_from_cart"],
+      ["event", "view_cart"],
+      ["event", "add_shipping_info"],
+      ["event", "add_payment_info"],
+      ["event", "refund"],
+    ]);
+    expect(fbq.mock.calls.map(([command, name]) => [command, name])).toEqual([
+      ["track", "ViewContent"],
+    ]);
+    for (const call of gtag.mock.calls) {
+      expect(call[2]).toEqual(expect.objectContaining({ value: 259.8, currency: "MYR" }));
+    }
+    // The refund references the ORIGINAL purchase transaction id.
+    const refundPayload = gtag.mock.calls.find(([, name]) => name === "refund")![2];
+    expect(refundPayload.transaction_id).toBe("order-1");
+  });
+
+  it("refuses a refund event without a transaction id (never nets out the wrong purchase)", () => {
+    trackRefund({ transaction_id: "", items: [item], value: 259.8, currency: "MYR" });
+    expect(gtag).not.toHaveBeenCalled();
+    expect(fbq).not.toHaveBeenCalled();
   });
 });

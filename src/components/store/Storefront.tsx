@@ -16,6 +16,7 @@ import { WishlistButton } from "@/components/store/WishlistButton";
 import { PersonalMotivation } from "@/components/PersonalMotivation";
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { track } from "@/lib/analytics";
+import { trackViewItemList, trackSelectItem } from "@/lib/commerce-events";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
 import {
   useStorefrontHome,
@@ -195,6 +196,15 @@ export function Storefront({ source, mode }: StorefrontProps) {
       track("storefront_loaded", { source, mode, count: products.length });
       // Commerce funnel — directional store_view (once per mount).
       track("store_view", { source, mode });
+      // Canonical GA4 list view: real item IDs, real prices, real currency.
+      trackViewItemList(
+        products.slice(0, 30).map((p) => ({
+          item_id: p.id,
+          item_name: p.title,
+          price: (p.price_cents ?? 0) / 100,
+          currency: p.currency ?? "MYR",
+        })),
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, isFetching, isError, products.length]);
@@ -886,22 +896,29 @@ function ProductLink({
   source,
   slug,
   className,
+  onNavigate,
   children,
 }: {
   source: StorefrontSource;
   slug: string;
   className?: string;
+  onNavigate?: () => void;
   children: React.ReactNode;
 }) {
   if (source === "preview") {
     return (
-      <Link to="/admin/store/preview/product/$slug" params={{ slug }} className={className}>
+      <Link
+        to="/admin/store/preview/product/$slug"
+        params={{ slug }}
+        className={className}
+        onClick={onNavigate}
+      >
         {children}
       </Link>
     );
   }
   return (
-    <Link to="/product/$slug" params={{ slug }} className={className}>
+    <Link to="/product/$slug" params={{ slug }} className={className} onClick={onNavigate}>
       {children}
     </Link>
   );
@@ -967,7 +984,19 @@ export function StorefrontProductCard({
 
   return (
     <div className="group relative overflow-hidden rounded-2xl border border-border bg-card shadow-depth-1 transition-[border-color,transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:border-gold/40 hover:glow-gold-sm">
-      <ProductLink source={source} slug={p.slug} className="block">
+      <ProductLink
+        source={source}
+        slug={p.slug}
+        className="block"
+        onNavigate={() =>
+          trackSelectItem({
+            item_id: p.id,
+            item_name: p.title,
+            price: (p.price_cents ?? 0) / 100,
+            currency: p.currency ?? "MYR",
+          })
+        }
+      >
         <div className="relative aspect-[4/5] w-full overflow-hidden bg-graphite">
         {videoCover ? (
           <StorefrontVideoCover

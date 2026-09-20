@@ -1,6 +1,7 @@
 import { calculateCommerceQuote, hashCommerceQuote, type CommerceLineInput, type CommerceQuoteInput, type HashedCommerceQuote } from "@/lib/commerce-quote";
 import { resolveActiveMembershipTier } from "@/lib/membership.functions";
 import { resolveShippingRegion } from "@/lib/store-shipping";
+import { resolveProductCapabilities } from "@/lib/product-capabilities";
 
 type QueryError = { message: string } | null;
 type QuoteClient = {
@@ -66,11 +67,15 @@ export async function resolveCommerceQuote(
   const lines: CommerceLineInput[] = variants.map((variant: any) => {
     const product = variant.products;
     const quantity = quantityByVariant.get(variant.id)!;
+    // §6 seam: capability checks replace the inline product_kind switch.
+    // Semantics preserved exactly (power_up bypasses visibility; physical
+    // non-preorder is stock-gated).
+    const caps = resolveProductCapabilities(product);
     if (!product?.is_active || product.status !== "published" || product.archived_at || product.draft_of ||
-        (!product.catalog_visible && product.product_kind !== "power_up")) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
+        (!product.catalog_visible && !caps.catalogBypass)) throw new Error("QUOTE_ITEMS_UNAVAILABLE");
     if (product.slug === "ilwir-obsidian-energy" && !variant.package_id) throw new Error("QUOTE_PACKAGE_UNAVAILABLE");
     if (tier === "free" && product.early_access_until && Date.parse(product.early_access_until) > Date.now()) throw new Error("QUOTE_MEMBERSHIP_REQUIRED");
-    if (product.product_kind === "physical" && product.preorder !== true) {
+    if (caps.needsStockGate) {
       if (!Number.isSafeInteger(variant.stock) || !Number.isSafeInteger(variant.reserved) ||
           variant.stock - variant.reserved < quantity) throw new Error("QUOTE_INSUFFICIENT_STOCK");
     }
@@ -105,7 +110,7 @@ export async function resolveCommerceQuote(
     const permitted = rotation.length ? rotation : giftOffer.gift_variant_id ? [giftOffer.gift_variant_id] : null;
     const gift = gifts?.find((v: any) => (!permitted || permitted.includes(v.id)) && !quantityByVariant.has(v.id) &&
       v.products?.is_active && v.products.status === "published" && v.products.currency === lines[0].currency &&
-      (v.products.product_kind === "power_up" || v.products.preorder === true || v.stock - v.reserved >= 1));
+      (resolveProductCapabilities(v.products).catalogBypass || v.products.preorder === true || v.stock - v.reserved >= 1));
     if (!gift) throw new Error("QUOTE_GIFT_UNAVAILABLE");
     lines.push({ variant_id: gift.id, product_id: gift.products.id, product_kind: gift.products.product_kind,
       currency: gift.products.currency, preorder: gift.products.preorder === true, quantity: 1, unit_price_cents: 0,
@@ -113,7 +118,7 @@ export async function resolveCommerceQuote(
   }
   const region = resolveShippingRegion(request.shipping_country ?? "MY");
   let shipping: CommerceQuoteInput["shipping"] = null;
-  if (lines.some((line) => line.product_kind === "physical")) {
+  if (lines.some((line) => resolveProductCapabilities({ product_kind: line.product_kind }).needsShipping)) {
     const { data: rate, error } = await client.from("shipping_rates")
       .select("region, rate_cents, free_above_cents, currency").eq("region", region).maybeSingle();
     requireRead(error, "shipping");

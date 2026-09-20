@@ -103,6 +103,8 @@ CREATE TABLE public.memberships (
   period_end timestamptz,
   provider public.membership_provider NOT NULL DEFAULT 'manual',
   provider_ref text,
+  recurring_billing_id text,
+  cancel_at_period_end boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (user_id, tier)
@@ -114,6 +116,7 @@ CREATE TABLE public.membership_billing_intents (
   cycle text NOT NULL CHECK (cycle IN ('monthly','yearly')),
   provider public.membership_provider NOT NULL DEFAULT 'hitpay',
   provider_ref text,
+  recurring_billing_id text,
   amount_cents integer NOT NULL DEFAULT 0,
   currency text NOT NULL DEFAULT 'MYR',
   status text NOT NULL DEFAULT 'pending'
@@ -170,6 +173,22 @@ describePg("Wave 3.1 P0-4: lease migration security posture (real Postgres)", ()
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
       }
       psql(PARENT_DDL);
+      // Production-like legacy pile-up: the real database can already have
+      // multiple active paid tiers for one user. The migration must be able
+      // to backfill those rows, demote extras to needs_review, and only THEN
+      // create the active-per-user unique index.
+      psql(`
+        INSERT INTO public.memberships
+          (user_id,tier,status,period_start,period_end,provider,provider_ref,recurring_billing_id)
+        VALUES
+          ('33333333-3333-3333-3333-333333333333','plus','active',now()-interval '1 day',now()+interval '30 days','hitpay','rb_legacy_plus','rb_legacy_plus'),
+          ('33333333-3333-3333-3333-333333333333','pro','active',now()-interval '1 day',now()+interval '30 days','hitpay','rb_legacy_pro','rb_legacy_pro');
+        INSERT INTO public.membership_billing_intents
+          (user_id,tier,cycle,provider,provider_ref,recurring_billing_id,amount_cents,currency,status)
+        VALUES
+          ('33333333-3333-3333-3333-333333333333','plus','monthly','hitpay','rb_legacy_plus','rb_legacy_plus',1200,'MYR','completed'),
+          ('33333333-3333-3333-3333-333333333333','pro','monthly','hitpay','rb_legacy_pro','rb_legacy_pro',2900,'MYR','completed');
+      `);
       const migration = readFileSync(join(process.cwd(), "supabase", "migrations", MIGRATION), "utf8");
       execFileSync(
         "docker",
@@ -204,6 +223,31 @@ describePg("Wave 3.1 P0-4: lease migration security posture (real Postgres)", ()
     expect(
       psqlT(`SELECT count(*) FROM pg_proc WHERE proname = 'resolve_provider_creation';`),
     ).toBe("1");
+  });
+
+  it("production-like multi-active legacy backfill converges before the unique index is enforced", () => {
+    expect(
+      psqlT(`SELECT count(*) FROM public.membership_provider_subscriptions
+             WHERE user_id = '33333333-3333-3333-3333-333333333333' AND status = 'active';`),
+    ).toBe("1");
+    expect(
+      psqlT(`SELECT count(*) FROM public.membership_provider_subscriptions
+             WHERE user_id = '33333333-3333-3333-3333-333333333333' AND status = 'needs_review';`),
+    ).toBe("1");
+    expect(
+      psqlT(`SELECT count(*) FROM pg_indexes
+             WHERE schemaname='public'
+               AND indexname='membership_provider_subscriptions_user_active_uq';`),
+    ).toBe("1");
+    // Scoped cleanup: the pile-up seed served its purpose. Remove ONLY the
+    // seeded user's rows (child → parent FK order) so downstream tests keep
+    // their zero-state global-count assertions.
+    psql(`DELETE FROM public.membership_provider_subscriptions
+          WHERE user_id = '33333333-3333-3333-3333-333333333333';
+          DELETE FROM public.membership_billing_intents
+          WHERE user_id = '33333333-3333-3333-3333-333333333333';
+          DELETE FROM public.memberships
+          WHERE user_id = '33333333-3333-3333-3333-333333333333';`);
   });
 
   it("claim RPC is SECURITY DEFINER with pinned search_path (no privilege escalation)", () => {
@@ -286,7 +330,8 @@ describePg("Wave 3.1 P0-4: lease migration security posture (real Postgres)", ()
   it(
     "PARALLEL money race at the DB: 8 simultaneous claims => exactly 1 lease (advisory lock)",
     async () => {
-      psql(`DELETE FROM public.membership_billing_intents; DELETE FROM public.membership_provider_subscriptions;`);
+      // FK order: subscriptions reference intents — delete child first.
+      psql(`DELETE FROM public.membership_provider_subscriptions; DELETE FROM public.membership_billing_intents;`);
       const sql =
         `SELECT public.claim_membership_checkout_slot('${TEST_USER}'::uuid, 'pro', 'monthly', 2900, 'MYR', NULL);`;
       const kids = [];

@@ -11,6 +11,7 @@
  * quote engine skips their stock check, and so does this gate.
  */
 import { availableUnits, type AvailabilityInput } from "@/lib/store-availability";
+import { resolveProductCapabilities } from "@/lib/product-capabilities";
 
 /** Paid-history statuses used by the quote engine for welcome eligibility. */
 export const CART_PAID_HISTORY_STATUSES = [
@@ -58,16 +59,17 @@ function isSellableProduct(product: CartProductGate): boolean {
   if (product.status !== "published") return false;
   if (product.archived_at) return false;
   if (product.draft_of) return false;
-  if (product.product_kind === "power_up") return true;
+  // §6 seam: power_up bypasses catalog visibility; everything else needs it.
+  if (resolveProductCapabilities(product).catalogBypass) return true;
   return product.catalog_visible === true;
 }
 
 /**
  * Decide whether `quantity` units of this variant may sit in a bag.
  *
- * Physical non-preorder lines are gated on sellable units (stock - reserved).
- * `power_up` and preorder skip the stock gate, matching `resolveCommerceQuote`.
- * Unknown kinds are refused rather than guessed.
+ * Capability-driven (§6): power_up and preorder skip the stock gate (matching
+ * `resolveCommerceQuote`); unknown non-null kinds are refused rather than
+ * guessed; null kind keeps the legacy stock-check path.
  */
 export function evaluateCartStockGate(input: CartStockGateInput): CartStockGateResult {
   const product = input.product;
@@ -80,9 +82,11 @@ export function evaluateCartStockGate(input: CartStockGateInput): CartStockGateR
     return { ok: false, code: "UNAVAILABLE", message: "This item is no longer available." };
   }
 
-  const kind = product.product_kind;
-  if (kind === "power_up" || product.preorder === true) return { ok: true };
-  if (kind != null && kind !== "physical") {
+  const caps = resolveProductCapabilities(product);
+  // Legacy order preserved exactly: bypass/preorder skip first, unknown
+  // non-null kinds are refused, physical AND null-kind fall to the check.
+  if (caps.catalogBypass || product.preorder === true) return { ok: true };
+  if (!caps.supported && product.product_kind != null) {
     return { ok: false, code: "UNAVAILABLE", message: "This item is no longer available." };
   }
 

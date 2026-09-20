@@ -1,4 +1,24 @@
 
+## 2026-09-20 - FINAL RELEASE CONVERGENCE: one releasable branch from origin/main 161e4c812
+
+Branch `release/final-store-hitpay-2026-09-20` (base origin/main 161e4c812). All executable release work done in source; stopped at owner/provider/device gates per §15.
+
+SHIPPED (each with gate evidence):
+- Surgical convergence: store tip e6bcdab6c (PDP gallery, GA4 funnel, share) cherry-picked conflict-free + PR#7 hotfix ordering (migration 36b2524e7, test 6d440d71c) — byte-identical to sources.
+- §3 types loop closed permanently: restored 50 Lovable-deleted lines, completed claim `_switch_retired_id` + missing `resolve_provider_creation` against migration SQL; new `supabase-types-membership-guard.test.ts` (compile-time keyof + index-after-backfill ordering). tsc 0.
+- DEF-02 fixed: shared `useAskPillAboveFab` hook; sessions migrated, clubs wired; DEF-04 fixed: PDP FAQ → public /contact link (i18n x7). Tests 8/8. DEF-01/DEF-03 verified source-fixed (deploy proof owner-gated). P2s triaged (no source defect found for watchdog/0x0-button; banner/cart/PWA/tap-targets/price-flicker pre-existing non-P0).
+- ilwir-product-media-standard skill in canonical .claude/skills (grounded: rehost is bytes-as-is).
+- §6 seam: product-capabilities.ts; cart-stock-gate + quote rewired with exact legacy semantics (null-kind per-caller paths preserved); 2 stale source-content assertions re-pinned to seam.
+- §7 seam: entitlements.ts (tier RPC + xp_boosts real schema); issuableVia forbids native digital via HitPay; Apple/Google flags off.
+- §8: official hit-pay/agent-skills in canonical dir (+ skills-lock.json); MCP hitpay/ilwirsports/lovable/github/ilwir-graph connected.
+- RLS suite isolation fix: pile-up seed cleaned post-assert; FK delete order fixed. PG 9/9 + 8/8.
+
+GATES on release tree: tsc 0; full 812 files / 7104 passed / 164 skipped / 0 failed; build green (1m21s).
+
+OWNER-GATED (exact actions): merge branch → apply migration 20260919120000 once → verify ledger/RPCs/index/grants → regenerate Supabase types → Lovable publish → deploy proofs (PDP gallery e2e, DEF-01/03 regression) → HitPay sandbox gate (§11 matrix) → production cutover (§12) → FCM device proofs, email/GA4 verification, TestSprite + AntiGravity red-team on deployed build.
+
+READY_FOR_WEB_HITPAY_LIVE=NO (sandbox gate + production cutover pending owner). No force-push. No secrets in git.
+
 ## 2026-09-18 - RELEASE-DOC CORRECTION: packet truth + pre-SQL Lovable gate + executable rollbacks + shipping honesty (no source change)
 
 Release-control-only pass. No production action, no migration applied, no Publish, no reopened P0/P1.

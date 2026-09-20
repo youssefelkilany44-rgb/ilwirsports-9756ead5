@@ -108,17 +108,16 @@ CREATE TABLE IF NOT EXISTS public.membership_provider_subscriptions (
   CONSTRAINT membership_provider_subscriptions_rb_uq UNIQUE (recurring_billing_id)
 );
 
--- Wave 3.1 P0-2: at most one ACTIVE (still-billing) provider subscription PER
--- USER, not per tier. Paid tiers are mutually exclusive at the provider layer;
--- already-paid local entitlement still runs to period_end (that lives on the
--- memberships row, untouched by this index).
-DROP INDEX IF EXISTS public.membership_provider_subscriptions_active_uq;
-CREATE UNIQUE INDEX IF NOT EXISTS membership_provider_subscriptions_user_active_uq
-  ON public.membership_provider_subscriptions (user_id)
-  WHERE status = 'active';
-
+-- Non-unique lookup index may exist before backfill.
 CREATE INDEX IF NOT EXISTS membership_provider_subscriptions_user_idx
   ON public.membership_provider_subscriptions (user_id, tier, status);
+
+-- IMPORTANT: the UNIQUE active-per-user index is created only AFTER the
+-- legacy backfill is inserted and duplicate active rows are demoted below.
+-- Production can already contain multiple active tier rows for one user;
+-- creating the unique index before backfill makes the migration fail before
+-- the remediation UPDATE has a chance to run.
+DROP INDEX IF EXISTS public.membership_provider_subscriptions_active_uq;
 
 -- Service-role only: no client policies (deny by default under RLS).
 ALTER TABLE public.membership_provider_subscriptions ENABLE ROW LEVEL SECURITY;
@@ -176,6 +175,13 @@ SET status = 'needs_review',
       'demoted 2026-09-19: per-user active invariant (Issue #5 review required)'
 FROM ranked r
 WHERE s.id = r.id AND r.rn > 1;
+
+-- Enforce the per-user provider invariant only after legacy pile-ups have
+-- been demoted to needs_review. This order is required for real production
+-- data where one user can currently have multiple active tier rows.
+CREATE UNIQUE INDEX IF NOT EXISTS membership_provider_subscriptions_user_active_uq
+  ON public.membership_provider_subscriptions (user_id)
+  WHERE status = 'active';
 
 -- ---------------------------------------------------------------------------
 -- 3. apply_membership_event: recurring-ownership guard + first-wins canonical.

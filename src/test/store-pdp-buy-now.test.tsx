@@ -72,6 +72,8 @@ vi.mock("@/lib/analytics", () => ({
 
 vi.mock("@/lib/commerce-events", () => ({
   trackViewItem: vi.fn(),
+  trackViewItemList: vi.fn(),
+  trackSelectItem: vi.fn(),
 }));
 
 vi.mock("@/lib/share-analytics", () => ({
