@@ -225,6 +225,12 @@ function rpcCall(name: string, args: Record<string, unknown>): Promise<{ data: a
         return { data: first ? JSON.parse(first) : null, error: null };
       }
       if (name === "retire_membership_provider_subscription") {
+        // Harness-level fault injection for the ledger-failure path: simulate
+        // the retire RPC failing AFTER the provider cancel succeeded.
+        if (hp.retireBehavior === "fail-once" && !hp.retireThrown) {
+          hp.retireThrown = true;
+          return { data: { ok: false, reason: "simulated retire failure" }, error: null };
+        }
         const sql =
           `SELECT public.retire_membership_provider_subscription(` +
           `${lit(args._user_id)}::uuid, ${lit(args._recurring_id)}, ${lit(args._note)});`;
@@ -278,6 +284,9 @@ const hp = vi.hoisted(() => ({
   seq: 0,
   postBehavior: "ok" as "ok" | "throw-once" | "create-then-throw-once" | "500",
   thrown: false,
+  deleteBehavior: "ok" as "ok" | "500",
+  retireBehavior: "ok" as "ok" | "fail-once",
+  retireThrown: false,
 }));
 
 function fakeSub(id: string, body: any) {
@@ -299,6 +308,9 @@ function installFakeHitPay() {
   hp.seq = 0;
   hp.postBehavior = "ok";
   hp.thrown = false;
+  hp.deleteBehavior = "ok";
+  hp.retireBehavior = "ok";
+  hp.retireThrown = false;
   vi.stubGlobal(
     "fetch",
     async (url: any, init: any) => {
@@ -340,6 +352,11 @@ function installFakeHitPay() {
       }
       if (single && method === "DELETE") {
         hp.deletes.push(single[1]);
+        if (hp.deleteBehavior === "500") {
+          // Provider refused the cancel: attempt recorded, subscription stays
+          // live provider-side (no silent success).
+          return new Response(JSON.stringify({ message: "provider cancel exploded" }), { status: 500 });
+        }
         const sub = hp.subs.get(single[1]);
         if (sub) sub.status = "cancelled";
         return new Response(JSON.stringify({}), { status: 200 });
@@ -685,6 +702,82 @@ describePg("Wave 3.1 P0-3: provider-creation lease (real handler + real PG + cou
           `SELECT tier::text FROM public.membership_provider_subscriptions WHERE status = 'active';`,
         ),
       ).toBe("pro");
+    },
+    120_000,
+  );
+
+  it(
+    "switch with provider DELETE failure => checkout throws, 0 POSTs, sibling untouched (no half-retired intent)",
+    async () => {
+      psqlExec(
+        `INSERT INTO public.memberships (user_id, tier, status, period_end, provider, recurring_billing_id)
+         VALUES ('${TEST_USER}', 'plus', 'active', now() + interval '30 days', 'hitpay', 'rb_plus_live');`,
+      );
+      psqlExec(
+        `INSERT INTO public.membership_provider_subscriptions (user_id, tier, recurring_billing_id, status, notes)
+         VALUES ('${TEST_USER}', 'plus', 'rb_plus_live', 'active', 'seeded live sibling');`,
+      );
+      hp.subs.set("rb_plus_live", {
+        id: "rb_plus_live",
+        reference: "mem_seed_plus",
+        status: "active",
+        currency: "MYR",
+        amount: 12.0,
+        customer_email: TEST_EMAIL,
+        checkout_url: "https://sandbox.hit-pay.com/checkout/rb_plus_live",
+      });
+      hp.deleteBehavior = "500";
+      await expect(checkout("pro", "monthly")).rejects.toThrow(/retire your existing plus subscription/);
+      // The DELETE was attempted (counted) but refused: nothing new was POSTed,
+      // the sibling membership was NOT flipped, and its ledger row is still active.
+      expect(hp.deletes).toEqual(["rb_plus_live"]);
+      expect(hp.posts.length).toBe(0);
+      expect(q1(`SELECT cancel_at_period_end FROM public.memberships WHERE tier = 'plus';`)).not.toBe("t");
+      expect(
+        q1(
+          `SELECT status FROM public.membership_provider_subscriptions WHERE recurring_billing_id = 'rb_plus_live';`,
+        ),
+      ).toBe("active");
+      expect(count("membership_provider_subscriptions", "status = 'active'")).toBe(1);
+    },
+    120_000,
+  );
+
+  it(
+    "switch with ledger-retirement failure after provider cancel => reconciliation error, 0 POSTs, no new subscription",
+    async () => {
+      psqlExec(
+        `INSERT INTO public.memberships (user_id, tier, status, period_end, provider, recurring_billing_id)
+         VALUES ('${TEST_USER}', 'plus', 'active', now() + interval '30 days', 'hitpay', 'rb_plus_live');`,
+      );
+      psqlExec(
+        `INSERT INTO public.membership_provider_subscriptions (user_id, tier, recurring_billing_id, status, notes)
+         VALUES ('${TEST_USER}', 'plus', 'rb_plus_live', 'active', 'seeded live sibling');`,
+      );
+      hp.subs.set("rb_plus_live", {
+        id: "rb_plus_live",
+        reference: "mem_seed_plus",
+        status: "active",
+        currency: "MYR",
+        amount: 12.0,
+        customer_email: TEST_EMAIL,
+        checkout_url: "https://sandbox.hit-pay.com/checkout/rb_plus_live",
+      });
+      hp.retireBehavior = "fail-once";
+      await expect(checkout("pro", "monthly")).rejects.toThrow(/reconciliation required/);
+      // Provider cancel DID happen (attempt counted, provider-side cancelled),
+      // but the local ledger retire failed: no new subscription was created.
+      expect(hp.deletes).toEqual(["rb_plus_live"]);
+      expect(hp.posts.length).toBe(0);
+      expect(
+        q1(
+          `SELECT status FROM public.membership_provider_subscriptions WHERE recurring_billing_id = 'rb_plus_live';`,
+        ),
+      ).toBe("active");
+      expect(count("membership_provider_subscriptions", "status = 'active'")).toBe(1);
+      expect(
+        q1(`SELECT tier::text FROM public.membership_provider_subscriptions WHERE status = 'active';`),
+      ).toBe("plus");
     },
     120_000,
   );

@@ -1,7 +1,7 @@
 {
-  "build": "3208b0fb6e164b5426f625a07c63b71833d55df9",
-  "timestamp": 1789904446,
-  "branch": "release/final-store-hitpay-2026-09-20",
+  "build": "ed6bf5f14ad1b1d328f920e315372f79f6702693",
+  "timestamp": 1789906220,
+  "branch": "hotfix/membership-ledger-service-role-grants-2026-09-20",
   "repo_owner": "youssefelkilany44-rgb",
   "repo_name": "ilwirsports-9756ead5"
 }
