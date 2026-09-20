@@ -133,7 +133,7 @@ export const RewardsIntelligencePanel = memo(function RewardsIntelligencePanel()
   // On error or empty result, still render a useful onboarding shell so the
   // page never goes dark.
   const safe: RewardsIntelligence =
-    data ??
+    intel ??
     ({
       momentum: {
         status: "warming_up",
