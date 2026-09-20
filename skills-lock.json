@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "hitpay": {
+      "source": "hit-pay/agent-skills",
+      "sourceType": "github",
+      "skillPath": "skills/hitpay/SKILL.md",
+      "computedHash": "300fa0adf016852f5f1e1e54b085078d0cd1e42488bf361eec90c36779e033f0"
+    }
+  }
+}
