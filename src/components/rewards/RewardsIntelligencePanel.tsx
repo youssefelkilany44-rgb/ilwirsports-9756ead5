@@ -76,9 +76,19 @@ export const RewardsIntelligencePanel = memo(function RewardsIntelligencePanel()
   const fn = useServerFn(getRewardsIntelligence);
   const { data, isLoading, isError } = useQuery({
     queryKey: ["rewards", "intelligence"],
-    queryFn: () => fn({}),
+    // The server fn is auth-gated and throws a raw `Response` (401) for
+    // signed-out / expired sessions. Swallow it here so it never escapes as
+    // an unhandled "[object Response]" runtime error / blank screen — the
+    // panel falls back to its onboarding shell instead.
+    queryFn: async () => {
+      try {
+        return await fn({});
+      } catch {
+        return null;
+      }
+    },
     staleTime: 60_000,
-    retry: 1,
+    retry: false,
     throwOnError: false,
   });
 
