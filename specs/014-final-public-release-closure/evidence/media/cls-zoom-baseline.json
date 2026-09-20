@@ -1,0 +1,466 @@
+{
+  "url": "https://ilwirsports.app/product/ilwir-obsidian-energy",
+  "measuredAt": "2026-09-20T20:17:11.939Z",
+  "clsPass": false,
+  "results": [
+    {
+      "width": "320",
+      "viewport": "320x800",
+      "cls": 0.0055256640625,
+      "topShifts": [
+        {
+          "value": 0.0055,
+          "sources": [
+            {
+              "tag": "H1",
+              "testid": null,
+              "cls": "mt-8 font-display text-[22px] font-bold uppercase text-pearl sm:text-2xl",
+              "rect": "426->442",
+              "detail": "ILWIR SPORTS"
+            },
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": "relative",
+              "rect": "247->264",
+              "detail": ""
+            }
+          ]
+        }
+      ],
+      "inline": null,
+      "zoom": null,
+      "zoomNote": "no viewer control found",
+      "imagesFetched": 1,
+      "largestImage": {
+        "url": "https://ilwirsports.app/icon-512.png",
+        "type": "image/png",
+        "bytes": 429453,
+        "format": "png",
+        "width": 512,
+        "height": 512
+      }
+    },
+    {
+      "width": "360",
+      "viewport": "360x800",
+      "cls": 0.052566666666666664,
+      "topShifts": [
+        {
+          "value": 0.0526,
+          "sources": [
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": "pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellip",
+              "rect": "105->57",
+              "detail": ""
+            }
+          ]
+        }
+      ],
+      "inline": {
+        "currentSrc": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb",
+        "naturalWidth": 0,
+        "naturalHeight": 0
+      },
+      "zoom": null,
+      "zoomNote": "no viewer control found",
+      "imagesFetched": 1,
+      "largestImage": {
+        "url": "https://ilwirsports.app/icon-512.png",
+        "type": "image/png",
+        "bytes": 429453,
+        "format": "png",
+        "width": 512,
+        "height": 512
+      }
+    },
+    {
+      "width": "375",
+      "viewport": "375x812",
+      "cls": 0.2104454414792076,
+      "topShifts": [
+        {
+          "value": 0.1571,
+          "sources": [
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": null,
+              "rect": "445->712",
+              "detail": "ILWIR EditionPopular this monthILWIR Obs"
+            },
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": "pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-betwee",
+              "rect": "376->643",
+              "detail": "Tap to unmute"
+            },
+            {
+              "tag": "P",
+              "testid": null,
+              "cls": "mt-2 inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] te",
+              "rect": "605->0",
+              "detail": " Be the first to represent"
+            }
+          ]
+        },
+        {
+          "value": 0.0524,
+          "sources": [
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": "pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellip",
+              "rect": "105->57",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "value": 0.0006,
+          "sources": [
+            {
+              "tag": "H1",
+              "testid": null,
+              "cls": "mt-8 font-display text-[22px] font-bold uppercase text-pearl sm:text-2xl",
+              "rect": "445->442",
+              "detail": "ILWIR SPORTS"
+            }
+          ]
+        }
+      ],
+      "inline": {
+        "currentSrc": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb",
+        "naturalWidth": 720,
+        "naturalHeight": 1280
+      },
+      "zoom": null,
+      "zoomNote": "no viewer control found",
+      "imagesFetched": 5,
+      "largestImage": {
+        "url": "https://ilwirsports.app/store/ilwir-home-kit/match-kit.png",
+        "type": "image/png",
+        "bytes": 2592939,
+        "format": "png",
+        "width": 1254,
+        "height": 1254
+      }
+    },
+    {
+      "width": "390",
+      "viewport": "390x844",
+      "cls": 0.2083234925617067,
+      "topShifts": [
+        {
+          "value": 0.1583,
+          "sources": [
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": null,
+              "rect": "460->738",
+              "detail": "ILWIR EditionPopular this monthILWIR Obs"
+            },
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": "pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-betwee",
+              "rect": "391->669",
+              "detail": "Tap to unmute"
+            },
+            {
+              "tag": "P",
+              "testid": null,
+              "cls": "mt-2 inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] te",
+              "rect": "620->0",
+              "detail": " Be the first to represent"
+            }
+          ]
+        },
+        {
+          "value": 0.0497,
+          "sources": [
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": "pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellip",
+              "rect": "105->57",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "value": 0.0003,
+          "sources": [
+            {
+              "tag": "H1",
+              "testid": null,
+              "cls": "mt-8 font-display text-[22px] font-bold uppercase text-pearl sm:text-2xl",
+              "rect": "461->459",
+              "detail": "ILWIR SPORTS"
+            }
+          ]
+        }
+      ],
+      "inline": {
+        "currentSrc": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb",
+        "naturalWidth": 720,
+        "naturalHeight": 1280
+      },
+      "zoom": null,
+      "zoomNote": "no viewer control found",
+      "imagesFetched": 5,
+      "largestImage": {
+        "url": "https://ilwirsports.app/store/ilwir-home-kit/match-kit.png",
+        "type": "image/png",
+        "bytes": 2592939,
+        "format": "png",
+        "width": 1254,
+        "height": 1254
+      }
+    },
+    {
+      "width": "430",
+      "viewport": "430x932",
+      "cls": 0.20519935974920184,
+      "topShifts": [
+        {
+          "value": 0.1617,
+          "sources": [
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": null,
+              "rect": "500->810",
+              "detail": "ILWIR EditionPopular this monthILWIR Obs"
+            },
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": "pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-betwee",
+              "rect": "431->741",
+              "detail": "Tap to unmute"
+            },
+            {
+              "tag": "P",
+              "testid": null,
+              "cls": "mt-2 inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] te",
+              "rect": "660->0",
+              "detail": " Be the first to represent"
+            }
+          ]
+        },
+        {
+          "value": 0.0435,
+          "sources": [
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": "pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellip",
+              "rect": "105->57",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "value": 0,
+          "sources": [
+            {
+              "tag": "SPAN",
+              "testid": "pdp-sticky-price",
+              "cls": "shrink-0 font-mono text-[13px] font-bold tabular-nums opacity-80",
+              "rect": "872->872",
+              "detail": "· MYR 79.00"
+            },
+            {
+              "tag": "SPAN",
+              "testid": null,
+              "cls": "min-w-0 truncate",
+              "rect": "871->871",
+              "detail": "Buy now"
+            },
+            {
+              "tag": "svg",
+              "testid": null,
+              "cls": "lucide lucide-shopping-bag h-4 w-4 shrink-0",
+              "rect": "873->873",
+              "detail": ""
+            }
+          ]
+        }
+      ],
+      "inline": {
+        "currentSrc": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb",
+        "naturalWidth": 720,
+        "naturalHeight": 1280
+      },
+      "zoom": null,
+      "zoomNote": "no viewer control found",
+      "imagesFetched": 5,
+      "largestImage": {
+        "url": "https://ilwirsports.app/store/ilwir-home-kit/match-kit.png",
+        "type": "image/png",
+        "bytes": 2592939,
+        "format": "png",
+        "width": 1254,
+        "height": 1254
+      }
+    },
+    {
+      "width": "768-tablet",
+      "viewport": "768x1024",
+      "cls": 0.14732819066072503,
+      "topShifts": [
+        {
+          "value": 0.1304,
+          "sources": [
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": null,
+              "rect": "751->0",
+              "detail": "ILWIR EditionPopular this monthILWIR Obs"
+            },
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": "pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-betwee",
+              "rect": "682->0",
+              "detail": "Tap to unmute"
+            }
+          ]
+        },
+        {
+          "value": 0.0169,
+          "sources": [
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": "pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellip",
+              "rect": "114->66",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "value": 0,
+          "sources": [
+            {
+              "tag": "SPAN",
+              "testid": "pdp-sticky-price",
+              "cls": "shrink-0 font-mono text-[13px] font-bold tabular-nums opacity-80",
+              "rect": "963->963",
+              "detail": "· MYR 79.00"
+            },
+            {
+              "tag": "SPAN",
+              "testid": null,
+              "cls": "min-w-0 truncate",
+              "rect": "962->962",
+              "detail": "Buy now"
+            },
+            {
+              "tag": "svg",
+              "testid": null,
+              "cls": "lucide lucide-shopping-bag h-4 w-4 shrink-0",
+              "rect": "964->964",
+              "detail": ""
+            }
+          ]
+        }
+      ],
+      "inline": {
+        "currentSrc": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb",
+        "naturalWidth": 720,
+        "naturalHeight": 1280
+      },
+      "zoom": null,
+      "zoomNote": "no viewer control found",
+      "imagesFetched": 5,
+      "largestImage": {
+        "url": "https://ilwirsports.app/store/ilwir-home-kit/match-kit.png",
+        "type": "image/png",
+        "bytes": 2592939,
+        "format": "png",
+        "width": 1254,
+        "height": 1254
+      }
+    },
+    {
+      "width": "1440-desktop",
+      "viewport": "1440x900",
+      "cls": 0.02212304891787766,
+      "topShifts": [
+        {
+          "value": 0.0167,
+          "sources": [
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": "pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellip",
+              "rect": "114->66",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "value": 0.0053,
+          "sources": [
+            {
+              "tag": "DIV",
+              "testid": null,
+              "cls": "pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-betwee",
+              "rect": "531->899",
+              "detail": "Tap to unmute"
+            },
+            {
+              "tag": "BUTTON",
+              "testid": null,
+              "cls": "pointer-events-auto flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1",
+              "rect": "544->0",
+              "detail": "Tap to unmute"
+            },
+            {
+              "tag": "BUTTON",
+              "testid": null,
+              "cls": "pointer-events-auto rounded-full bg-black/50 p-2 text-pearl backdrop-blur-sm rin",
+              "rect": "542->0",
+              "detail": ""
+            }
+          ]
+        },
+        {
+          "value": 0.0001,
+          "sources": [
+            {
+              "tag": "H1",
+              "testid": null,
+              "cls": "mt-8 font-display text-[22px] font-bold uppercase text-pearl sm:text-2xl",
+              "rect": "494->491",
+              "detail": "ILWIR SPORTS"
+            }
+          ]
+        }
+      ],
+      "inline": {
+        "currentSrc": "https://ilwirsports.app/store/ilwir-home-kit/home-kit-poster.webp?v=fcab8016-5601-4470-92fe-851983087dfb",
+        "naturalWidth": 720,
+        "naturalHeight": 1280
+      },
+      "zoom": null,
+      "zoomNote": "no viewer control found",
+      "imagesFetched": 5,
+      "largestImage": {
+        "url": "https://ilwirsports.app/store/ilwir-home-kit/match-kit.png",
+        "type": "image/png",
+        "bytes": 2592939,
+        "format": "png",
+        "width": 1254,
+        "height": 1254
+      }
+    }
+  ]
+}
