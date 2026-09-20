@@ -59,9 +59,27 @@ function normalizePayload(input: CommerceEventInput): CommercePayload | null {
   }
 }
 
+type Ga4EventName =
+  | "view_item"
+  | "view_item_list"
+  | "select_item"
+  | "add_to_cart"
+  | "remove_from_cart"
+  | "view_cart"
+  | "begin_checkout"
+  | "add_shipping_info"
+  | "add_payment_info"
+  | "purchase"
+  | "refund";
+type MetaEventName =
+  | "ViewContent"
+  | "AddToCart"
+  | "InitiateCheckout"
+  | "Purchase";
+
 function dispatchCommerceEvent(
-  ga4EventName: "view_item" | "add_to_cart" | "begin_checkout" | "purchase",
-  metaEventName: "ViewContent" | "AddToCart" | "InitiateCheckout" | "Purchase",
+  ga4EventName: Ga4EventName,
+  metaEventName: MetaEventName | null,
   input: CommerceEventInput,
 ): boolean {
   if (typeof window === "undefined" || getAdsConsent() !== "granted") return false;
@@ -79,7 +97,7 @@ function dispatchCommerceEvent(
     // Analytics must never break commerce UI.
   }
   try {
-    if (typeof w.fbq === "function") {
+    if (typeof w.fbq === "function" && metaEventName !== null) {
       w.fbq("track", metaEventName, payload);
       dispatched = true;
     }
@@ -93,12 +111,45 @@ export function trackViewItem(item: CommerceItemInput): void {
   dispatchCommerceEvent("view_item", "ViewContent", { items: [item] });
 }
 
+export function trackViewItemList(items: CommerceItemInput[]): void {
+  if (!items.length) return;
+  dispatchCommerceEvent("view_item_list", null, { items });
+}
+
+export function trackSelectItem(item: CommerceItemInput): void {
+  dispatchCommerceEvent("select_item", "ViewContent", { items: [item] });
+}
+
 export function trackAddToCart(item: CommerceItemInput): void {
   dispatchCommerceEvent("add_to_cart", "AddToCart", { items: [item] });
 }
 
+export function trackRemoveFromCart(item: CommerceItemInput): void {
+  // Meta has no remove-from-cart pixel event; GA4 carries it alone.
+  dispatchCommerceEvent("remove_from_cart", null, { items: [item] });
+}
+
+export function trackViewCart(input: CommerceEventInput): void {
+  dispatchCommerceEvent("view_cart", null, input);
+}
+
 export function trackBeginCheckout(input: CommerceEventInput): void {
   dispatchCommerceEvent("begin_checkout", "InitiateCheckout", input);
+}
+
+export function trackAddShippingInfo(input: CommerceEventInput): void {
+  dispatchCommerceEvent("add_shipping_info", null, input);
+}
+
+export function trackAddPaymentInfo(input: CommerceEventInput): void {
+  dispatchCommerceEvent("add_payment_info", null, input);
+}
+
+export function trackRefund(input: CommerceEventInput & { transaction_id: string }): void {
+  // GA4 refund must reference the ORIGINAL transaction_id so it nets out the
+  // purchase. Fired from the post-refund admin view, never the browser cart.
+  if (!input.transaction_id) return;
+  dispatchCommerceEvent("refund", null, input);
 }
 
 const purchaseKeys = new Set<string>();

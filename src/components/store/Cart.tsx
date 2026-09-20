@@ -1,6 +1,6 @@
 // Single source of truth for the storefront — rendered live (public) and preview (admin).
 // Never fork.
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -46,6 +46,7 @@ import { getStoreOffersPublic } from "@/lib/store-offers.functions";
 import { computeGwpState, computeVolumeDiscount, formatMoney } from "@/lib/store-offers";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
+import { trackRemoveFromCart, trackViewCart } from "@/lib/commerce-events";
 
 import { useI18n } from "@/lib/i18n";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -306,7 +307,20 @@ export function Cart({ source, mode }: CartProps) {
     },
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey });
-      if (v.quantity === 0) toast.success(t("store.cart.removed"));
+      if (v.quantity === 0) {
+        toast.success(t("store.cart.removed"));
+        // Canonical GA4 removal: the removed line's real identity.
+        const gone = (data?.items ?? []).find((it) => it.id === v.id);
+        if (gone && source === "live") {
+          trackRemoveFromCart({
+            item_id: gone.product.id ?? gone.id ?? "unknown",
+            item_name: gone.product.title,
+            price: (gone.line_cents ?? 0) / 100 / Math.max(1, gone.quantity),
+            quantity: gone.quantity,
+            currency: currency,
+          });
+        }
+      }
     },
     onError: (e: any) => toast.error(e?.message ?? t("store.cart.updateFailed")),
   });
@@ -321,6 +335,22 @@ export function Cart({ source, mode }: CartProps) {
     },
     onSuccess: () => qc.invalidateQueries({ queryKey }),
   });
+
+  // Canonical GA4 view_cart: once per cart load, real lines only (live mode).
+  const viewCartSent = useRef(false);
+  if (!viewCartSent.current && source === "live" && (data?.items ?? []).length > 0) {
+    viewCartSent.current = true;
+    trackViewCart({
+      items: data.items.map((it) => ({
+        item_id: it.product.id ?? it.id ?? "unknown",
+        item_name: it.product.title,
+        price: (it.unit_price_cents ?? 0) / 100,
+        quantity: it.quantity,
+        currency: it.product.currency ?? "MYR",
+      })),
+      currency: data.currency ?? "MYR",
+    });
+  }
 
   if (isLoading) {
     return (
