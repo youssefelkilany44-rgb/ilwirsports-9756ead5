@@ -224,6 +224,14 @@ function rpcCall(name: string, args: Record<string, unknown>): Promise<{ data: a
         const first = out.split("\n").filter(Boolean)[0] ?? "";
         return { data: first ? JSON.parse(first) : null, error: null };
       }
+      if (name === "retire_membership_provider_subscription") {
+        const sql =
+          `SELECT public.retire_membership_provider_subscription(` +
+          `${lit(args._user_id)}::uuid, ${lit(args._recurring_id)}, ${lit(args._note)});`;
+        const out = psqlQuery(sql);
+        const first = out.split("\n").filter(Boolean)[0] ?? "";
+        return { data: first ? JSON.parse(first) : null, error: null };
+      }
       return { data: null, error: { message: `unknown rpc ${name}` } };
     } catch (err: any) {
       const text = [err?.stderr, err?.stdout, err?.message].filter(Boolean).map(String).join("\n");
@@ -453,6 +461,20 @@ describePg("Wave 3.1 P0-3: provider-creation lease (real handler + real PG + cou
         "docker",
         ["exec", "-i", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-v", "ON_ERROR_STOP=1", "-f", "-"],
         { input: migration, stdio: "pipe" },
+      );
+      const retireMigration = readFileSync(
+        join(
+          process.cwd(),
+          "supabase",
+          "migrations",
+          "20260920121500_membership_provider_subscriptions_service_role_grants.sql",
+        ),
+        "utf8",
+      );
+      execFileSync(
+        "docker",
+        ["exec", "-i", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-v", "ON_ERROR_STOP=1", "-f", "-"],
+        { input: retireMigration, stdio: "pipe" },
       );
     },
     180_000,
