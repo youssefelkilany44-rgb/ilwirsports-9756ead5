@@ -8,6 +8,7 @@ import {
   type MomentumStatus,
   type RewardsIntelligence,
 } from "@/lib/rewards-intelligence.functions";
+import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
 import { track, trackOnce } from "@/lib/analytics";
 import { cn } from "@/lib/utils";

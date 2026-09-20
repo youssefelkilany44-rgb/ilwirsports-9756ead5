@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { TrendingUp, Activity, Target, Zap } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 import { getEtaAccuracy } from "@/lib/eta-accuracy.functions";
 import { cn } from "@/lib/utils";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
