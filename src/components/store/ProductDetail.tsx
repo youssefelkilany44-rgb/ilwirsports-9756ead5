@@ -1692,6 +1692,20 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             });
           })()}
         </div>
+        {/* DEF-04: anonymous pre-purchase support surface. Buyers without an
+            account cannot reach authenticated Chats; route sizing / shipping /
+            order questions to the public /contact page instead. Plain anchor:
+            /contact is declared `as never` in the route tree so a typed Link
+            cannot infer search params; a full navigation is correct here. */}
+        <p className="mt-4 text-center text-sm text-pearl/70">
+          {t("store.pdp.support.prompt")}{" "}
+          <a
+            href="/contact"
+            className="font-semibold text-amber-300 underline underline-offset-2 hover:text-amber-200"
+          >
+            {t("store.pdp.support.cta")}
+          </a>
+        </p>
       </motion.section>
 
       {/* === Purchase clarity === */}

@@ -12,6 +12,7 @@ import { AuthLapseEmpty } from "@/components/AuthLapseEmpty";
 import { ClubCardSkeleton } from "@/components/clubs/ClubCardSkeleton";
 import { ClubCard } from "@/components/clubs/ClubCard";
 import { useDebounce } from "@/hooks/use-debounce";
+import { useAskPillAboveFab } from "@/hooks/use-ask-pill-above-fab";
 import { ReportingErrorBoundary } from "@/components/ReportingErrorBoundary";
 import { TabErrorFallback } from "@/components/TabErrorFallback";
 import { MembershipInlineBanner } from "@/components/membership/MembershipEntry";
@@ -86,6 +87,11 @@ function ClubsPage() {
   // One clock for the whole render pass: two cards must never disagree about
   // whether the same session is "today".
   const now = useMemo(() => new Date(), []);
+
+  // Shared floating-action layout policy (Anti-Gravity DEF-02): the clubs
+  // "Found" FAB occupies the standard action zone, so lift the global Ask
+  // pill above it while this route is mounted — same as sessions.
+  useAskPillAboveFab();
 
   const { data: myClubs, isLoading: loadingMine } = useQuery({
     queryKey: ["my-clubs"],
