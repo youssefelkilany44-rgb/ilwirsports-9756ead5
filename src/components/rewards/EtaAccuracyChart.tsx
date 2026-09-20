@@ -30,9 +30,19 @@ export function EtaAccuracyChart() {
   const fn = useServerFn(getEtaAccuracy);
   const { data, isLoading, isError } = useQuery({
     queryKey: ["eta", "accuracy"],
-    queryFn: () => fn({}),
+    // Auth-gated server fn: signed-out / expired sessions throw a raw
+    // `Response` (401). Swallow it so it never escapes as an unhandled
+    // "[object Response]" runtime error — the chart shows its onboarding
+    // state instead.
+    queryFn: async () => {
+      try {
+        return await fn({});
+      } catch {
+        return null;
+      }
+    },
     staleTime: 60_000,
-    retry: 1,
+    retry: false,
     throwOnError: false,
   });
 
