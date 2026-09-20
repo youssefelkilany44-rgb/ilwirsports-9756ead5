@@ -67,18 +67,26 @@ export function ProductGallery({
   const panRef = useRef({ x: 0, y: 0, sx: 0, sy: 0, active: false });
 
   // The parent owns the canonical selected image (variant/media relationship).
-  // Resolve it to an index; fall back to 0.
-  const selected = useMemo(() => {
-    if (images.length === 0) return 0;
+  // Resolve it to an index.
+  //
+  // T-014-023: a package with NO distinct media resolves to `null` (or to a url
+  // outside the set). Both mean "keep the current frame". The previous
+  // `return 0` fallback was a silent reset-to-first-image, which is the exact
+  // 013 T122 negative control.
+  const matchedIndex = useMemo(() => {
+    if (images.length === 0 || !activeExternalUrl) return null;
     const i = images.findIndex((m) => m.url === activeExternalUrl);
-    return i >= 0 ? i : 0;
+    return i >= 0 ? i : null;
   }, [images, activeExternalUrl]);
-  useEffect(() => setIndex(selected), [selected]);
 
   useEffect(() => {
-    if (!embla) return;
-    embla.scrollTo(selected, true);
-  }, [embla, selected]);
+    if (matchedIndex !== null) setIndex(matchedIndex);
+  }, [matchedIndex]);
+
+  useEffect(() => {
+    if (!embla || matchedIndex === null) return;
+    embla.scrollTo(matchedIndex, true);
+  }, [embla, matchedIndex]);
 
   useEffect(() => {
     if (!embla) return;
@@ -243,8 +251,32 @@ export function ProductGallery({
 
   const current = images[index] ?? images[0] ?? null;
   const showArrows = images.length > 1;
+  // T-014-022: clamp, do not go inert. `index === 0 && images.length <= 1` was
+  // unreachable whenever the arrows render (showArrows requires length > 1), so
+  // neither arrow ever disabled — a silently inert control.
+  const atStart = index <= 0;
+  const atEnd = index >= images.length - 1;
   const labelled = (i: number) =>
     t("store.product.galleryImageLabel", { title, current: i + 1, total: images.length });
+
+  // T-014-021: a rail that clips must signpost the overflow. Five items on a
+  // 320px viewport is exactly the clipping range, and Baymard's finding is that
+  // truncating thumbnails without an indicator makes users miss visuals.
+  const thumbsRef = useRef<HTMLDivElement>(null);
+  const [thumbsOverflow, setThumbsOverflow] = useState(false);
+  const measureThumbs = useCallback(() => {
+    const el = thumbsRef.current;
+    if (!el) return;
+    setThumbsOverflow(el.scrollWidth - el.clientWidth > 2);
+  }, []);
+  useEffect(() => {
+    measureThumbs();
+    const el = thumbsRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measureThumbs);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measureThumbs, images.length, videoThumb]);
 
   return (
     <div data-testid="pdp-gallery">
@@ -322,18 +354,18 @@ export function ProductGallery({
                 <button
                   type="button"
                   onClick={() => goTo(index - 1)}
-                  disabled={index === 0 && images.length <= 1}
+                  disabled={atStart}
                   aria-label={t("store.product.prevImage")}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40"
+                  className="hidden h-11 w-11 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40 md:inline-flex"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={() => goTo(index + 1)}
-                  disabled={index === images.length - 1 && images.length <= 1}
+                  disabled={atEnd}
                   aria-label={t("store.product.nextImage")}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40"
+                  className="hidden h-11 w-11 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40 md:inline-flex"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -346,6 +378,8 @@ export function ProductGallery({
       {/* Thumbnail rail: real buttons with selected state exposed to SR. */}
       {(videoThumb || images.length > 1) && (
         <div
+          ref={thumbsRef}
+          onScroll={measureThumbs}
           className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]"
           role="group"
           aria-label={t("store.product.thumbnailsLabel")}
@@ -413,6 +447,17 @@ export function ProductGallery({
             );
           })}
         </div>
+      )}
+      {thumbsOverflow && (videoThumb || images.length > 1) && (
+        <p
+          data-testid="pdp-thumb-overflow"
+          className="mt-1 text-[11px] tabular-nums text-mist"
+          aria-hidden="true"
+        >
+          {t("store.product.moreThumbs", {
+            count: (videoThumb ? images.length + 1 : images.length) - (videoThumb ? 5 : 4),
+          })}
+        </p>
       )}
 
       {/* Immersive viewer. */}
