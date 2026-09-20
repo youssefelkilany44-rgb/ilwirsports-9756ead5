@@ -12567,6 +12567,7 @@ export type Database = {
           _cycle: string
           _tier: Database["public"]["Enums"]["membership_tier"]
           _user_id: string
+          _switch_retired_id?: string
         }
         Returns: Json
       }
@@ -13374,6 +13375,16 @@ export type Database = {
         Returns: undefined
       }
       reserve_order_stock: { Args: { _order_id: string }; Returns: undefined }
+      resolve_provider_creation: {
+        Args: {
+          _intent_id: string
+          _lease_token: string
+          _outcome: string
+          _recurring_id?: string
+          _checkout_url?: string
+        }
+        Returns: Json
+      }
       restock_order_items: { Args: { _order_id: string }; Returns: number }
       restore_album: { Args: { _album_id: string }; Returns: undefined }
       revoke_session_mvp: { Args: { _award_id: string }; Returns: boolean }
