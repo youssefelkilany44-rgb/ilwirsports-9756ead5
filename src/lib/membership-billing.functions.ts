@@ -389,10 +389,19 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
           .eq("user_id", userId)
           .eq("tier", sibTier as "plus" | "pro" | "elite");
       }
-      await supabaseAdmin
-        .from("membership_provider_subscriptions")
-        .update({ status: "cancelled", notes: `retired by tier switch to ${data.tier}` })
-        .eq("recurring_billing_id", sibId);
+      const { data: retireResult, error: retireError } = await supabaseAdmin.rpc(
+        "retire_membership_provider_subscription",
+        {
+          _user_id: userId,
+          _recurring_id: sibId,
+          _note: `retired by tier switch to ${data.tier}`,
+        },
+      );
+      if (retireError || !(retireResult as any)?.ok) {
+        throw new Error(
+          `Provider subscription was cancelled, but the local membership ledger could not be retired (reconciliation required). No new subscription was created.`,
+        );
+      }
       claim = await claimSlot(supabaseAdmin, { ...claimArgs, switchRetiredId: sibId });
     }
     if (!claim.ok) {

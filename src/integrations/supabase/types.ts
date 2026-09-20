@@ -12571,6 +12571,14 @@ export type Database = {
         }
         Returns: Json
       }
+      retire_membership_provider_subscription: {
+        Args: {
+          _note?: string
+          _recurring_id: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       approve_club_join_request: {
         Args: { _request_id: string }
         Returns: undefined

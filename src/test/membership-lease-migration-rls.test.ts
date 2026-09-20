@@ -23,6 +23,8 @@ const PG_PASSWORD = "mem_rls_test_pw_1";
 const TEST_USER = "22222222-2222-2222-2222-222222222222";
 const MIGRATION =
   "20260919120000_membership_canonical_recurring_binding.sql";
+const RETIRE_MIGRATION =
+  "20260920121500_membership_provider_subscriptions_service_role_grants.sql";
 
 const DOCKER_OK: boolean = (() => {
   try {
@@ -195,6 +197,15 @@ describePg("Wave 3.1 P0-4: lease migration security posture (real Postgres)", ()
         ["exec", "-i", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-v", "ON_ERROR_STOP=1", "-f", "-"],
         { input: migration, stdio: "pipe" },
       );
+      const retireMigration = readFileSync(
+        join(process.cwd(), "supabase", "migrations", RETIRE_MIGRATION),
+        "utf8",
+      );
+      execFileSync(
+        "docker",
+        ["exec", "-i", CONTAINER, "psql", "-U", PG_USER, "-d", PG_DB, "-v", "ON_ERROR_STOP=1", "-f", "-"],
+        { input: retireMigration, stdio: "pipe" },
+      );
     },
     180_000,
   );
@@ -314,6 +325,106 @@ describePg("Wave 3.1 P0-4: lease migration security posture (real Postgres)", ()
     // owner). A stray GRANT here would be the escalation path.
     const svcRes = psqlAs("service_role", `SELECT count(*) FROM public.membership_provider_subscriptions;`);
     expect(svcRes.ok).toBe(false);
+  });
+
+  it("service_role retires an exact provider subscription through RPC without raw ledger grants", () => {
+    psql(`
+      INSERT INTO public.membership_provider_subscriptions
+        (user_id,tier,recurring_billing_id,status,notes)
+      VALUES
+        ('22222222-2222-2222-2222-222222222222'::uuid,'pro','rb_retire_me','active','seed');
+    `);
+    const res = psqlAs(
+      "service_role",
+      `SELECT public.retire_membership_provider_subscription(
+         '22222222-2222-2222-2222-222222222222'::uuid,
+         'rb_retire_me',
+         'provider cancel confirmed');`,
+    );
+    expect(res.ok, `service_role retire RPC failed: ${res.text}`).toBe(true);
+    expect(
+      psqlT(`SELECT status FROM public.membership_provider_subscriptions
+              WHERE recurring_billing_id='rb_retire_me';`),
+    ).toBe("cancelled");
+    expect(
+      psqlT(`SELECT notes FROM public.membership_provider_subscriptions
+              WHERE recurring_billing_id='rb_retire_me';`),
+    ).toContain("provider cancel confirmed");
+    // Scoped cleanup: the retired seed row served its purpose. Remove it so
+    // downstream tests keep their zero-state global-count assertions.
+    psql(`DELETE FROM public.membership_provider_subscriptions
+          WHERE recurring_billing_id='rb_retire_me';`);
+  });
+
+  it("duplicate retirement is idempotent (second call reports duplicate, row stays cancelled)", () => {
+    psql(`
+      INSERT INTO public.membership_provider_subscriptions
+        (user_id,tier,recurring_billing_id,status,notes)
+      VALUES
+        ('22222222-2222-2222-2222-222222222222'::uuid,'pro','rb_retire_twice','active','seed');
+    `);
+    const first = psqlAs(
+      "service_role",
+      `SELECT public.retire_membership_provider_subscription(
+         '22222222-2222-2222-2222-222222222222'::uuid,
+         'rb_retire_twice',
+         'first');`,
+    );
+    expect(first.ok, `first retire failed: ${first.text}`).toBe(true);
+    expect(first.text).toContain("changed");
+    const second = psqlAs(
+      "service_role",
+      `SELECT public.retire_membership_provider_subscription(
+         '22222222-2222-2222-2222-222222222222'::uuid,
+         'rb_retire_twice',
+         'second');`,
+    );
+    expect(second.ok, `duplicate retire failed: ${second.text}`).toBe(true);
+    expect(second.text).toContain("duplicate");
+    expect(
+      psqlT(`SELECT status FROM public.membership_provider_subscriptions
+              WHERE recurring_billing_id='rb_retire_twice';`),
+    ).toBe("cancelled");
+    expect(
+      psqlT(`SELECT count(*) FROM public.membership_provider_subscriptions
+              WHERE recurring_billing_id='rb_retire_twice';`),
+    ).toBe("1");
+    psql(`DELETE FROM public.membership_provider_subscriptions
+          WHERE recurring_billing_id='rb_retire_twice';`);
+  });
+
+  it("NEGATIVE CONTROL: retire RPC touches only the exact user's exact id (wrong identity => not_found, row untouched)", () => {
+    psql(`
+      INSERT INTO public.membership_provider_subscriptions
+        (user_id,tier,recurring_billing_id,status,notes)
+      VALUES
+        ('22222222-2222-2222-2222-222222222222'::uuid,'pro','rb_retire_exact','active','seed');
+    `);
+    const wrongUser = psqlAs(
+      "service_role",
+      `SELECT public.retire_membership_provider_subscription(
+         '99999999-9999-9999-9999-999999999999'::uuid,
+         'rb_retire_exact',
+         'wrong user');`,
+    );
+    expect(wrongUser.ok, `wrong-user retire call errored: ${wrongUser.text}`).toBe(true);
+    expect(wrongUser.text).toContain("not_found");
+    const wrongId = psqlAs(
+      "service_role",
+      `SELECT public.retire_membership_provider_subscription(
+         '22222222-2222-2222-2222-222222222222'::uuid,
+         'rb_no_such_id',
+         'wrong id');`,
+    );
+    expect(wrongId.ok, `wrong-id retire call errored: ${wrongId.text}`).toBe(true);
+    expect(wrongId.text).toContain("not_found");
+    // The real row is untouched and still active.
+    expect(
+      psqlT(`SELECT status FROM public.membership_provider_subscriptions
+              WHERE recurring_billing_id='rb_retire_exact';`),
+    ).toBe("active");
+    psql(`DELETE FROM public.membership_provider_subscriptions
+          WHERE recurring_billing_id='rb_retire_exact';`);
   });
 
   it("resolve_provider_creation is service_role-only (token CAS cannot be forged by a client)", () => {
