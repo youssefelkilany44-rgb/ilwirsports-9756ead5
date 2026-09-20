@@ -24,6 +24,12 @@ export interface GalleryMedia {
 export interface ProductGalleryProps {
   images: GalleryMedia[];
   title: string;
+  /**
+   * @deprecated T-014-024 replaced this single-sibling lookup with the generated
+   * width ladder (`ladderSrcSet`). The prop is retained so existing callers and
+   * tests keep compiling; the gallery no longer reads it. Remove only alongside
+   * its call site in `ProductDetail.tsx`.
+   */
   webpSiblingOf: (url: string) => string | null;
   videoThumb?: {
     poster: string | null;
@@ -39,6 +45,43 @@ export interface ProductGalleryProps {
 function clamp(n: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, n));
 }
+
+/**
+ * T-014-024 — delivery ladder resolution.
+ *
+ * The generated rungs are predictable siblings: `<name>-<w>.webp` / `.avif`.
+ * Sources are 1254x1254, so only 320/480/640/960 exist; 1280/1600/2048 were
+ * deliberately NOT generated because they would upscale (never upscale).
+ *
+ * The full-size `<name>.webp` (1254 wide) is the top rung — it already existed
+ * and is what `webpSiblingOf` resolves to, so the widest descriptor stays
+ * truthful without inventing resolution.
+ *
+ * Returns null for any url that is not a ladder-managed PNG, so non-flagship
+ * media keeps the plain `<picture>` path unchanged.
+ */
+const LADDER_WIDTHS = [320, 480, 640, 960] as const;
+
+function ladderSiblingOf(url: string | null | undefined, width: number, fmt: "webp" | "avif"): string | null {
+  if (!url) return null;
+  if (!/\.png(\?|#|$)/i.test(url)) return null;
+  return url.replace(/\.png(\?|#|$)/i, `-${width}.${fmt}$1`);
+}
+
+function ladderSrcSet(url: string | null | undefined, fmt: "webp" | "avif"): string | null {
+  if (!url || !/\.png(\?|#|$)/i.test(url)) return null;
+  const parts = LADDER_WIDTHS.map((w) => {
+    const s = ladderSiblingOf(url, w, fmt);
+    return s ? `${s} ${w}w` : null;
+  }).filter(Boolean) as string[];
+  // Top rung: the full-size sibling (1254px for the flagship sources).
+  const full = url.replace(/\.png(\?|#|$)/i, `.${fmt}$1`);
+  parts.push(`${full} 1254w`);
+  return parts.join(", ");
+}
+
+/** Honest `sizes`: the hero is full-bleed on mobile, half-width from md up. */
+const GALLERY_SIZES = "(max-width: 767px) 100vw, 50vw";
 
 export function ProductGallery({
   images,
@@ -308,8 +351,22 @@ export function ProductGallery({
                     className="block h-full w-full cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                   >
                     <picture className="pointer-events-none block h-full w-full">
-                      {webpSiblingOf(m.url) && (
-                        <source srcSet={webpSiblingOf(m.url)!} type="image/webp" />
+                      {/* T-014-024: AVIF → WebP → PNG. Each source carries the
+                          truthful width ladder; a browser that supports none
+                          falls back to the PNG `src` below. */}
+                      {ladderSrcSet(m.url, "avif") && (
+                        <source
+                          srcSet={ladderSrcSet(m.url, "avif")!}
+                          sizes={GALLERY_SIZES}
+                          type="image/avif"
+                        />
+                      )}
+                      {ladderSrcSet(m.url, "webp") && (
+                        <source
+                          srcSet={ladderSrcSet(m.url, "webp")!}
+                          sizes={GALLERY_SIZES}
+                          type="image/webp"
+                        />
                       )}
                       <img
                         src={m.url}
@@ -432,8 +489,13 @@ export function ProductGallery({
                 }`}
               >
                 <picture className="block h-full w-full">
-                  {webpSiblingOf(m.url) && (
-                    <source srcSet={webpSiblingOf(m.url)!} type="image/webp" />
+                  {/* Thumbnails render at 64px — the 320w rung is already
+                      generous, so pin it rather than shipping a 1254px file. */}
+                  {ladderSiblingOf(m.url, 320, "avif") && (
+                    <source srcSet={ladderSiblingOf(m.url, 320, "avif")!} type="image/avif" />
+                  )}
+                  {ladderSiblingOf(m.url, 320, "webp") && (
+                    <source srcSet={ladderSiblingOf(m.url, 320, "webp")!} type="image/webp" />
                   )}
                   <img
                     src={m.url}
