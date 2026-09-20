@@ -77,3 +77,41 @@ A product image set ships when: source master archived → primary meets §2 →
 apparel/detail per §3–§4 → delivery ladder per §6 exists → gallery contract
 per §7 passes at 320/375/430 + desktop. Missing rungs are recorded as catalog
 debt on the draft, never silently waived.
+
+## 9. Acceptance matrix (FD-2 — run this before claiming a gallery ships)
+
+Each row is a behaviour, how to measure it, the pass condition, and the negative
+control that proves the check can fail. A row with no failing negative control has
+not been tested.
+
+| # | Behaviour | How to measure | Pass condition | Negative control |
+|---|---|---|---|---|
+| 1 | **Still heroes over video** | Load a product with `primary_media='video'` and ≥1 still; inspect the first painted frame | Hero is an `<img>`, not a `<video>` | Product with **only** a video still renders a working hero (no empty box) |
+| 2 | **Video stays discoverable** | Count rail buttons vs media items | Rail contains a video thumb **plus** every still; tapping the thumb shows the film | Removing the video thumb must make the count assertion fail |
+| 3 | **All media reachable at 320px** | Set viewport to 320; count reachable thumbs | Every item reachable; if the rail clips, an overflow signpost is visible | Widen until nothing clips → signpost must be **absent** |
+| 4 | **Arrows clamp, never inert** | At index 0 and at last index, read `disabled` | `prev` disabled at 0; `next` disabled at last; both enabled mid-set | A single-image product hides rail + arrows + counter and still renders |
+| 5 | **Arrows are desktop-only** | At 375px, check arrow visibility | Arrows hidden on mobile (swipe + rail carry it); visible ≥ `md` | Asserting `hidden md:inline-flex` catches a width-blind regression |
+| 6 | **Package focus, no reset** | Select a package **with** distinct media, then one **without** | With media → focuses it; without → **keeps the current frame** | A package with no media must never blank or reset to image 1 |
+| 7 | **Zoom loads real resolution** | Compare zoom asset bytes/dimensions to the inline frame | Zoom asset is strictly larger, or the UI honestly declares no higher-res source | A 512 thumbnail scaled up must fail the dimension comparison |
+| 8 | **CLS = 0** | Measure at 320/360/375/390/430/768/desktop with a named tool | CLS = 0 at every width | Remove one aspect-box reservation and confirm CLS becomes **non-zero** |
+| 9 | **Adjacent preload, lazy rest** | Network panel per width | Hero may be `eager`; adjacent frames preload; others `lazy` | A 375px viewport must NOT download the desktop-sized hero |
+| 10 | **Touch targets ≥44px** | Measure every gallery control | ≥44px on touch surfaces | A 36px control must fail the measurement |
+| 11 | **Reduced motion** | Emulate `prefers-reduced-motion: reduce` | No autoplay, no scroll animation; viewer still opens | Asserting `motion-reduce:` classes catches a regression |
+| 12 | **Alt text is asset-specific** | Read every `alt` | Describes that asset, not a generic title | Repeating one alt across four images must fail the uniqueness check |
+
+### Intrinsic dimensions are part of the contract
+
+`video_width`, `video_height` and `video_aspect` must be **populated** for any
+product whose `primary_media` is `video`. A NULL set cannot reserve space before
+metadata loads, which is the most likely source of a non-zero CLS on a
+video-primary PDP. Measured on 2026-09-20: the live flagship's film is
+**720×1280 (9:16)** while all three columns are **NULL** in production. Treat
+"aspect columns NULL on a video-primary product" as a **review-gate failure**, not
+a cosmetic gap.
+
+### Evidence discipline
+
+Source-shape and unit tests prove the component contract. They **never** prove
+deployed behaviour. A gallery row is `VERIFIED` only with `DEPLOYED_BROWSER`
+evidence at the widths named above on a published SHA; until then it is
+`CODE_READY` and must be reported as such.
