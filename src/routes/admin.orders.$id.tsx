@@ -13,6 +13,7 @@ import {
   updatePaymentStatus,
 } from "@/lib/admin.functions";
 import { refundOrder } from "@/lib/refund/refund-order";
+import { trackRefund } from "@/lib/commerce-events";
 import { CARRIERS, summariseShipment } from "@/lib/shipping-carriers";
 import { orderPaymentMode, paymentModeBadge } from "@/lib/payment-mode";
 import {
@@ -170,6 +171,26 @@ function OrderDetailPage() {
         toast.warning("Refund recorded as UNVERIFIED (provider reference missing)");
       } else {
         toast.success("Order refunded successfully");
+        // Canonical GA4 refund: nets out the original purchase. Same
+        // transaction_id the purchase event used — never a new id.
+        const o: any = data?.order ?? data;
+        const refundItems = Array.isArray(o?.order_items)
+          ? o.order_items.map((it: any) => ({
+              item_id: String(it.product_id ?? it.variant_id ?? it.id ?? "unknown"),
+              item_name: String(it.title ?? it.product_title ?? "Item"),
+              price: Number(it.unit_price_cents ?? 0) / 100,
+              quantity: Number(it.quantity ?? 1),
+              currency: String(o?.currency ?? "MYR"),
+            }))
+          : [];
+        if (refundItems.length > 0) {
+          trackRefund({
+            transaction_id: String(o?.id ?? id),
+            items: refundItems,
+            value: Number(res?.amount_cents ?? o?.grand_total_cents ?? 0) / 100,
+            currency: String(o?.currency ?? "MYR"),
+          });
+        }
       }
     },
     onError: (e: any) => toast.error(e?.message ?? "Could not refund order"),

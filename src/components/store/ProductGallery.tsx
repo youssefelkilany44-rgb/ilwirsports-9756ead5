@@ -1,0 +1,490 @@
+// P0 Store convergence — premium PDP media gallery.
+//
+// Replaces the hero-image + unlabelled thumbnails with a real gallery:
+// embla swipe with momentum + deterministic snap (same in-repo pattern as
+// DuaSheet), adjacent-image preload, counter, accessible thumbnail buttons,
+// keyboard arrows, reduced-motion behaviour, and an immersive viewer with
+// pinch/double-tap zoom, pan, swipe-between-only-when-unzoomed, Escape/back
+// close, and focus discipline. No dots-only nav.
+//
+// Media source of truth stays the product payload (url + position). Alt text
+// derives from product metadata (title + index); hi-res zoom reuses the same
+// source URL (the catalog serves full-resolution files).
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import useEmblaCarousel from "embla-carousel-react";
+import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
+import { useMotionPreference } from "@/hooks/use-motion-preference";
+
+export interface GalleryMedia {
+  url: string;
+  alt: string;
+}
+
+export interface ProductGalleryProps {
+  images: GalleryMedia[];
+  title: string;
+  webpSiblingOf: (url: string) => string | null;
+  videoThumb?: {
+    poster: string | null;
+    active: boolean;
+    playLabel: string;
+    onSelect: () => void;
+  } | null;
+  activeExternalUrl: string | null;
+  onSelectImage: (url: string) => void;
+  heroEager?: boolean;
+}
+
+function clamp(n: number, lo: number, hi: number) {
+  return Math.max(lo, Math.min(hi, n));
+}
+
+export function ProductGallery({
+  images,
+  title,
+  webpSiblingOf,
+  videoThumb,
+  activeExternalUrl,
+  onSelectImage,
+  heroEager = true,
+}: ProductGalleryProps) {
+  const { t } = useI18n();
+  const reduced = useMotionPreference();
+  const [emblaRef, embla] = useEmblaCarousel(
+    useMemo(
+      () => ({ loop: images.length > 1, align: "center" as const, skipSnaps: false }),
+      [images.length],
+    ),
+  );
+  const [index, setIndex] = useState(0);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const heroWrapRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const pinchRef = useRef({ dist: 0, zoom: 1 });
+  const panRef = useRef({ x: 0, y: 0, sx: 0, sy: 0, active: false });
+
+  // The parent owns the canonical selected image (variant/media relationship).
+  // Resolve it to an index; fall back to 0.
+  const selected = useMemo(() => {
+    if (images.length === 0) return 0;
+    const i = images.findIndex((m) => m.url === activeExternalUrl);
+    return i >= 0 ? i : 0;
+  }, [images, activeExternalUrl]);
+  useEffect(() => setIndex(selected), [selected]);
+
+  useEffect(() => {
+    if (!embla) return;
+    embla.scrollTo(selected, true);
+  }, [embla, selected]);
+
+  useEffect(() => {
+    if (!embla) return;
+    const onSelect = () => {
+      const i = embla.selectedScrollSnap();
+      setIndex(i);
+      const m = images[i];
+      if (m && m.url !== activeExternalUrl) onSelectImage(m.url);
+    };
+    embla.on("select", onSelect);
+    embla.on("reInit", onSelect);
+    return () => {
+      embla.off("select", onSelect);
+      embla.off("reInit", onSelect);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embla, images]);
+
+  const goTo = useCallback(
+    (i: number) => {
+      const clamped = clamp(i, 0, images.length - 1);
+      if (embla) {
+        embla.scrollTo(clamped, reduced ? true : false);
+      } else {
+        setIndex(clamped);
+        const m = images[clamped];
+        if (m) onSelectImage(m.url);
+      }
+    },
+    [embla, images, onSelectImage, reduced],
+  );
+
+  // Preload previous/next assets so swipes never show a blank frame.
+  useEffect(() => {
+    if (images.length < 2 || typeof Image === "undefined") return;
+    for (const d of [-1, 1]) {
+      const m = images[(index + d + images.length) % images.length];
+      if (m) {
+        const im = new Image();
+        im.decoding = "async";
+        im.src = m.url;
+      }
+    }
+  }, [images, index]);
+
+  // Viewer: keyboard, body scroll lock, focus.
+  useEffect(() => {
+    if (!viewerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeBtnRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setViewerOpen(false);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        if (zoom <= 1) goTo(index + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        if (zoom <= 1) goTo(index - 1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    // History back closes the viewer before leaving the PDP.
+    const onPop = () => setViewerOpen(false);
+    window.addEventListener("popstate", onPop);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("popstate", onPop);
+    };
+  }, [viewerOpen, goTo, index, zoom]);
+
+  const resetZoom = useCallback(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+    panRef.current = { x: 0, y: 0, sx: 0, sy: 0, active: false };
+  }, []);
+
+  const openViewer = useCallback(
+    (i: number) => {
+      setIndex(i);
+      resetZoom();
+      setViewerOpen(true);
+    },
+    [resetZoom],
+  );
+
+  const toggleZoom = useCallback(
+    (e: React.MouseEvent) => {
+      if (zoom > 1) {
+        resetZoom();
+        return;
+      }
+      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width - 0.5) * -100;
+      const y = ((e.clientY - rect.top) / rect.height - 0.5) * -100;
+      setPan({ x, y });
+      setZoom(2.5);
+    },
+    [zoom, resetZoom],
+  );
+
+  const onTouchStart = useCallback((e: React.TouchEvent) => {
+    const t = e.touches;
+    if (t.length === 2) {
+      const d = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+      pinchRef.current = { dist: d, zoom };
+    } else if (t.length === 1 && zoom > 1) {
+      panRef.current = {
+        x: pan.x,
+        y: pan.y,
+        sx: t[0].clientX,
+        sy: t[0].clientY,
+        active: true,
+      };
+    }
+  }, [zoom, pan]);
+
+  const onTouchMove = useCallback(
+    (e: React.TouchEvent) => {
+      const t = e.touches;
+      if (t.length === 2 && pinchRef.current.dist > 0) {
+        const d = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+        const next = clamp((pinchRef.current.zoom * d) / pinchRef.current.dist, 1, 4);
+        setZoom(next);
+        if (next <= 1) setPan({ x: 0, y: 0 });
+        return;
+      }
+      if (t.length === 1 && panRef.current.active && zoom > 1) {
+        const dx = ((t[0].clientX - panRef.current.sx) / 200) * 100;
+        const dy = ((t[0].clientY - panRef.current.sy) / 200) * 100;
+        const nx = clamp(panRef.current.x + dx, -80, 80);
+        const ny = clamp(panRef.current.y + dy, -80, 80);
+        setPan({ x: nx, y: ny });
+      }
+    },
+    [zoom],
+  );
+
+  const onTouchEnd = useCallback(() => {
+    pinchRef.current.dist = 0;
+    panRef.current.active = false;
+  }, []);
+
+  const onHeroKey = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        goTo(index + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goTo(index - 1);
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openViewer(index);
+      }
+    },
+    [goTo, index, openViewer],
+  );
+
+  const current = images[index] ?? images[0] ?? null;
+  const showArrows = images.length > 1;
+  const labelled = (i: number) =>
+    t("store.product.galleryImageLabel", { title, current: i + 1, total: images.length });
+
+  return (
+    <div data-testid="pdp-gallery">
+      {/* Hero carousel: native-feeling swipe, deterministic snap, no CLS. */}
+      <div
+        ref={heroWrapRef}
+        className="aspect-square w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border"
+      >
+        {images.length === 0 ? (
+          <div className="grid h-full place-items-center" role="img" aria-label={title}>
+            <span className="text-mist" aria-hidden="true">◆</span>
+          </div>
+        ) : (
+          <div className="embla h-full" ref={emblaRef}>
+            <div className="flex h-full touch-pan-y">
+              {images.map((m, i) => (
+                <div
+                  key={`${m.url}-${i}`}
+                  className="relative h-full min-w-0 flex-[0_0_100%]"
+                  aria-hidden={i !== index}
+                >
+                  <button
+                    type="button"
+                    onClick={() => openViewer(i)}
+                    onKeyDown={onHeroKey}
+                    aria-label={labelled(i)}
+                    aria-current={i === index}
+                    tabIndex={i === index ? 0 : -1}
+                    className="block h-full w-full cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  >
+                    <picture className="pointer-events-none block h-full w-full">
+                      {webpSiblingOf(m.url) && (
+                        <source srcSet={webpSiblingOf(m.url)!} type="image/webp" />
+                      )}
+                      <img
+                        src={m.url}
+                        alt={i === index ? m.alt : ""}
+                        loading={heroEager && i === 0 ? "eager" : "lazy"}
+                        fetchPriority={heroEager && i === 0 ? "high" : "auto"}
+                        decoding="async"
+                        draggable={false}
+                        className="h-full w-full object-cover"
+                      />
+                    </picture>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Counter + arrows + zoom affordance. */}
+      {images.length > 0 && (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <p
+            className="text-xs tabular-nums text-mist"
+            role="status"
+            aria-live="polite"
+            data-testid="pdp-gallery-counter"
+          >
+            {t("store.product.galleryCounter", { current: index + 1, total: images.length })}
+          </p>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => openViewer(index)}
+              aria-label={t("store.product.openViewer")}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400"
+            >
+              <ZoomIn className="h-4 w-4" aria-hidden="true" />
+            </button>
+            {showArrows && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => goTo(index - 1)}
+                  disabled={index === 0 && images.length <= 1}
+                  aria-label={t("store.product.prevImage")}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goTo(index + 1)}
+                  disabled={index === images.length - 1 && images.length <= 1}
+                  aria-label={t("store.product.nextImage")}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40"
+                >
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Thumbnail rail: real buttons with selected state exposed to SR. */}
+      {(videoThumb || images.length > 1) && (
+        <div
+          className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]"
+          role="group"
+          aria-label={t("store.product.thumbnailsLabel")}
+          data-testid="pdp-gallery-thumbs"
+        >
+          {videoThumb && (
+            <button
+              key="video-thumb"
+              type="button"
+              onClick={videoThumb.onSelect}
+              aria-label={videoThumb.playLabel}
+              aria-pressed={videoThumb.active}
+              className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg ring-2 transition focus-visible:ring-amber-400 ${
+                videoThumb.active ? "ring-amber-400" : "ring-border hover:ring-amber-400/40"
+              }`}
+            >
+              {videoThumb.poster ? (
+                <img
+                  src={videoThumb.poster}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
+              )}
+              <span className="absolute inset-0 grid place-items-center bg-black/40">
+                <span className="rounded-full bg-black/60 p-1.5 ring-1 ring-white/20">
+                  <svg viewBox="0 0 24 24" className="h-3 w-3 fill-pearl" aria-hidden="true">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                </span>
+              </span>
+            </button>
+          )}
+          {images.map((m, i) => {
+            const active = i === index;
+            return (
+              <button
+                key={`${m.url}-${i}`}
+                type="button"
+                onClick={() => goTo(i)}
+                aria-label={labelled(i)}
+                aria-pressed={active}
+                aria-current={active}
+                data-testid={active ? "pdp-thumb-active" : undefined}
+                className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg ring-2 transition focus-visible:ring-amber-400 ${
+                  active ? "ring-amber-400" : "ring-border hover:ring-amber-400/40"
+                }`}
+              >
+                <picture className="block h-full w-full">
+                  {webpSiblingOf(m.url) && (
+                    <source srcSet={webpSiblingOf(m.url)!} type="image/webp" />
+                  )}
+                  <img
+                    src={m.url}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover"
+                  />
+                </picture>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Immersive viewer. */}
+      {viewerOpen && current && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={labelled(index)}
+          data-testid="pdp-viewer"
+          className="fixed inset-0 z-[100] flex flex-col bg-black/95"
+          style={{ paddingTop: "env(safe-area-inset-top, 0px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+        >
+          <div className="flex items-center justify-between px-4 py-3">
+            <p className="text-xs tabular-nums text-pearl/80" role="status" aria-live="polite">
+              {t("store.product.galleryCounter", { current: index + 1, total: images.length })}
+            </p>
+            <button
+              ref={closeBtnRef}
+              type="button"
+              onClick={() => setViewerOpen(false)}
+              aria-label={t("store.product.closeViewer")}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-pearl ring-1 ring-white/20 transition hover:ring-gold/50 focus-visible:ring-2 focus-visible:ring-amber-400"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+          <div
+            className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden"
+            onTouchStart={onTouchStart}
+            onTouchMove={onTouchMove}
+            onTouchEnd={onTouchEnd}
+          >
+            <img
+              key={current.url}
+              src={current.url}
+              alt={current.alt}
+              draggable={false}
+              onClick={toggleZoom}
+              onDoubleClick={toggleZoom}
+              className="max-h-full max-w-full object-contain transition-transform duration-150 motion-reduce:transition-none"
+              style={{
+                transform: `translate(${pan.x}%, ${pan.y}%) scale(${zoom})`,
+                touchAction: zoom > 1 ? "none" : "pan-y",
+                cursor: zoom > 1 ? "grab" : "zoom-in",
+              }}
+            />
+            {zoom <= 1 && images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => { resetZoom(); goTo(index - 1); }}
+                  aria-label={t("store.product.prevImage")}
+                  className="absolute left-2 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-pearl ring-1 ring-white/20 focus-visible:ring-2 focus-visible:ring-amber-400"
+                >
+                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { resetZoom(); goTo(index + 1); }}
+                  aria-label={t("store.product.nextImage")}
+                  className="absolute right-2 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-pearl ring-1 ring-white/20 focus-visible:ring-2 focus-visible:ring-amber-400"
+                >
+                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </>
+            )}
+          </div>
+          <p className="px-4 pb-4 pt-2 text-center text-[11px] text-pearl/60">
+            {t("store.product.viewerHint")}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -244,7 +244,7 @@ vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ user: pdpMocks.user }),
 }));
 vi.mock("@/lib/analytics", () => ({ track: pdpMocks.track }));
-vi.mock("@/lib/commerce-events", () => ({ trackViewItem: vi.fn() }));
+vi.mock("@/lib/commerce-events", () => ({ trackViewItem: vi.fn(), trackViewItemList: vi.fn(), trackSelectItem: vi.fn() }));
 vi.mock("@/lib/share-analytics", () => ({ trackShareEvent: vi.fn() }));
 vi.mock("@/hooks/use-motion-preference", () => ({
   useMotionPreference: () => ({ reduced: true }),

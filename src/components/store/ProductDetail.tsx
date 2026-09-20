@@ -17,10 +17,11 @@ import { useStorefrontProduct } from "./useStorefrontData";
 import { track } from "@/lib/analytics";
 import { trackViewItem } from "@/lib/commerce-events";
 import { trackShareEvent } from "@/lib/share-analytics";
+import { ProductGallery } from "./ProductGallery";
 import { ProductSpinViewer } from "./ProductSpinViewer";
 import { ProductVideo } from "./ProductVideo";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
-import { DevPdpDebugPanel, useDevNow, reportPdpPerf } from "./DevPdpTools";
+import { DevPdpDebugPanel, useDevNow } from "./DevPdpTools";
 import { WishlistButton } from "./WishlistButton";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
@@ -627,7 +628,6 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const appliedBenefitLabelKey = dominantBenefitLabelKey(quoted);
   const displayTitle = cleanImportedProductTitle(product.title) || product.title;
   const productCopy = parseProductCopy(product.description);
-  const heroUrl = activeImage ?? images[0]?.url;
   const cartHref = source === "live" ? "/cart" : "/admin/store/preview/cart";
   const primaryImageUrl = images[0]?.url ?? "";
   const canonicalUrl = `https://ilwirsports.app/product/${product.slug}`;
@@ -642,6 +642,33 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   });
   const manualShareText = `${shareCaption}\n${canonicalUrl}`;
   const handleShare = async () => {
+    // Native app shell first: the Capacitor share plugin opens the real
+    // SYSTEM share sheet (WhatsApp appears as a target only if installed —
+    // never hardcode app assumptions). Cancel returns to the PDP silently;
+    // no fake "Shared!" toast.
+    try {
+      const { Capacitor } = await import("@capacitor/core");
+      if (Capacitor.isNativePlatform()) {
+        const { Share } = await import("@capacitor/share");
+        await Share.share({
+          title: displayTitle,
+          text: shareCaption,
+          url: canonicalUrl,
+          dialogTitle: displayTitle,
+        });
+        trackShareEvent("share_clicked", {
+          channel: "product",
+          ok: true,
+          product_id: product.id,
+          slug: product.slug,
+        });
+        return;
+      }
+    } catch (shareError) {
+      if (shareError instanceof Error && /cancel/i.test(shareError.message ?? "")) return;
+      if (shareError instanceof Error && shareError.name === "AbortError") return;
+    }
+
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         await navigator.share({ title: displayTitle, text: shareCaption, url: canonicalUrl });
@@ -871,124 +898,29 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
           ) : hasSpin ? (
             <ProductSpinViewer frames={product.spin_frames!} alt={product.title} />
           ) : (
-            <div className="aspect-square w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border">
-              {heroUrl ? (
-                <picture className="block h-full w-full">
-                {webpSiblingOf(heroUrl) && (
-                  <source srcSet={webpSiblingOf(heroUrl)!} type="image/webp" />
-                )}
-                <img
-                  src={heroUrl}
-                  alt={product.title}
-                  loading="eager"
-                  fetchPriority="high"
-                  decoding="async"
-                  className="h-full w-full object-cover"
-                  onLoad={(e) => {
-                    if (import.meta.env.DEV && typeof performance !== "undefined") {
-                      const img = e.currentTarget as HTMLImageElement;
-                      const nav = performance.getEntriesByType("navigation")[0] as
-                        | PerformanceNavigationTiming
-                        | undefined;
-                      const since = nav
-                        ? Math.round(performance.now() - nav.startTime)
-                        : Math.round(performance.now());
-                      reportPdpPerf({ kind: "hero", ms: since, naturalWidth: img.naturalWidth });
-                      const t0 = performance.now();
-                      img
-                        .decode?.()
-                        .then(() => {
-                          reportPdpPerf({
-                            kind: "decode",
-                            ms: Math.round(performance.now() - t0),
-                            url: img.currentSrc,
-                          });
-                        })
-                        .catch(() => {
-                          /* ignore */
-                        });
+            <ProductGallery
+              images={images.map((img, i) => ({
+                url: img.url,
+                alt: t("store.product.imageAlt", { title: displayTitle ?? product.title }),
+              }))}
+              title={displayTitle ?? product.title}
+              webpSiblingOf={webpSiblingOf}
+              videoThumb={
+                hasVideo
+                  ? {
+                      poster: videoPoster ?? images[0]?.url ?? null,
+                      active: showVideoHero,
+                      playLabel: t("store.product.playVideo"),
+                      onSelect: () => setMediaFocus("video"),
                     }
-                  }}
-                />
-                </picture>
-              ) : (
-                <div className="grid h-full place-items-center">
-                  <DiamondIcon className="h-10 w-10 text-mist" />
-                </div>
-              )}
-            </div>
-          )}
-          {(hasVideo || images.length > 1) && (
-            <div className="mt-3 flex gap-2 overflow-x-auto">
-              {hasVideo && (
-                <button
-                  key="video-thumb"
-                  onClick={() => setMediaFocus("video")}
-                  aria-label={t("store.product.playVideo")}
-                  className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-lg ring-1 transition ${
-                    showVideoHero ? "ring-amber-400" : "ring-border hover:ring-amber-400/40"
-                  }`}
-                >
-                  {videoPoster ? (
-                    <img
-                      src={videoPoster}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="h-full w-full bg-gradient-to-br from-graphite to-card" />
-                  )}
-                  <span className="absolute inset-0 grid place-items-center bg-black/40">
-                    <span className="rounded-full bg-black/60 p-1.5 ring-1 ring-white/20">
-                      <svg viewBox="0 0 24 24" className="h-3 w-3 fill-pearl">
-                        <path d="M8 5v14l11-7z" />
-                      </svg>
-                    </span>
-                  </span>
-                </button>
-              )}
-              {images.map((img, i) => (
-                <button
-                  key={`${img.url}-${i}`}
-                  onClick={() => {
-                    setMediaFocus(null);
-                    setActiveImage(img.url);
-                  }}
-                  className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg ring-1 transition ${
-                    !showVideoHero && (activeImage ?? images[0]?.url) === img.url
-                      ? "ring-amber-400"
-                      : "ring-border hover:ring-amber-400/40"
-                  }`}
-                >
-                  <picture className="block h-full w-full">
-                  {webpSiblingOf(img.url) && (
-                    <source srcSet={webpSiblingOf(img.url)!} type="image/webp" />
-                  )}
-                  <img
-                    src={img.url}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover"
-                    onLoad={(e) => {
-                      if (import.meta.env.DEV && typeof performance !== "undefined") {
-                        const el = e.currentTarget as HTMLImageElement;
-                        const nav = performance.getEntriesByType("navigation")[0] as
-                          | PerformanceNavigationTiming
-                          | undefined;
-                        const since = nav
-                          ? Math.round(performance.now() - nav.startTime)
-                          : Math.round(performance.now());
-                        reportPdpPerf({ kind: "lazy", ms: since, url: el.currentSrc });
-                      }
-                    }}
-                  />
-                  </picture>
-                </button>
-              ))}
-            </div>
+                  : null
+              }
+              activeExternalUrl={showVideoHero ? null : (activeImage ?? images[0]?.url ?? null)}
+              onSelectImage={(url) => {
+                setMediaFocus(null);
+                setActiveImage(url);
+              }}
+            />
           )}
         </div>
 

@@ -57,7 +57,7 @@ import { TIER_LABEL, type MembershipTier } from "@/lib/membership-perks";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { usePaymentSettings } from "@/lib/store-payment-settings";
-import { trackBeginCheckout } from "@/lib/commerce-events";
+import { trackBeginCheckout, trackAddShippingInfo, trackAddPaymentInfo } from "@/lib/commerce-events";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
 
@@ -358,6 +358,19 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
         toast.error(t("commerce.quote.wait"));
         return;
       }
+      // Canonical GA4: valid shipping/contact info submitted (live only,
+      // server quote value — the same number the server will charge).
+      trackAddShippingInfo({
+        items: (cart?.items ?? []).map((item) => ({
+          item_id: item.id,
+          item_name: item.title,
+          price: item.quantity > 0 ? item.line_cents / item.quantity / 100 : 0,
+          quantity: item.quantity,
+          currency: cart?.currency ?? "MYR",
+        })),
+        value: (quoteQuery.data.grand_total_cents ?? 0) / 100,
+        currency: cart?.currency ?? "MYR",
+      });
       liveOrderMut.mutate({
         ...parsed.data,
         reward_code: appliedReward?.code ?? null,
@@ -975,6 +988,22 @@ function RealPaymentStep({
     // last-resort if the drop-in fields are missing.
     onSuccess: (res: any) => {
       if (res?.url && res?.payment_request_id && res?.order_id && res?.mode) {
+        // Canonical GA4: payment method presented to the shopper (HitPay
+        // rail). Identity/values come from the server-created order items +
+        // quote — the same numbers the server will charge, never cart math.
+        const q: any = order?.commerce_quote ?? {};
+        const payItems: any[] = Array.isArray(order?.order_items) ? order.order_items : [];
+        trackAddPaymentInfo({
+          items: payItems.map((oi: any) => ({
+            item_id: String(oi.product_id ?? oi.variant_id ?? "unknown"),
+            item_name: String(oi.product_title ?? "Item"),
+            price: Number(oi.unit_price_cents ?? 0) / 100,
+            quantity: Number(oi.quantity ?? 1),
+            currency: String(q.currency ?? order?.currency ?? "MYR"),
+          })),
+          value: Number(q.grand_total_cents ?? order?.grand_total_cents ?? 0) / 100,
+          currency: String(q.currency ?? order?.currency ?? "MYR"),
+        });
         setEmbed({
           url: res.url,
           id: res.payment_request_id,
