@@ -239,6 +239,15 @@ describePg("Wave 3.1 P0-4: lease migration security posture (real Postgres)", ()
              WHERE schemaname='public'
                AND indexname='membership_provider_subscriptions_user_active_uq';`),
     ).toBe("1");
+    // Scoped cleanup: the pile-up seed served its purpose. Remove ONLY the
+    // seeded user's rows (child → parent FK order) so downstream tests keep
+    // their zero-state global-count assertions.
+    psql(`DELETE FROM public.membership_provider_subscriptions
+          WHERE user_id = '33333333-3333-3333-3333-333333333333';
+          DELETE FROM public.membership_billing_intents
+          WHERE user_id = '33333333-3333-3333-3333-333333333333';
+          DELETE FROM public.memberships
+          WHERE user_id = '33333333-3333-3333-3333-333333333333';`);
   });
 
   it("claim RPC is SECURITY DEFINER with pinned search_path (no privilege escalation)", () => {
@@ -321,7 +330,8 @@ describePg("Wave 3.1 P0-4: lease migration security posture (real Postgres)", ()
   it(
     "PARALLEL money race at the DB: 8 simultaneous claims => exactly 1 lease (advisory lock)",
     async () => {
-      psql(`DELETE FROM public.membership_billing_intents; DELETE FROM public.membership_provider_subscriptions;`);
+      // FK order: subscriptions reference intents — delete child first.
+      psql(`DELETE FROM public.membership_provider_subscriptions; DELETE FROM public.membership_billing_intents;`);
       const sql =
         `SELECT public.claim_membership_checkout_slot('${TEST_USER}'::uuid, 'pro', 'monthly', 2900, 'MYR', NULL);`;
       const kids = [];
