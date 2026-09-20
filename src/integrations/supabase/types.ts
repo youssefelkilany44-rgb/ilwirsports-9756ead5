@@ -4369,6 +4369,9 @@ export type Database = {
           cycle: string
           id: string
           provider: Database["public"]["Enums"]["membership_provider"]
+          provider_creation_started_at: string | null
+          provider_creation_state: string | null
+          provider_creation_token: string | null
           provider_ref: string | null
           recurring_billing_id: string | null
           status: string
@@ -4384,6 +4387,9 @@ export type Database = {
           cycle: string
           id?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
+          provider_creation_started_at?: string | null
+          provider_creation_state?: string | null
+          provider_creation_token?: string | null
           provider_ref?: string | null
           recurring_billing_id?: string | null
           status?: string
@@ -4399,6 +4405,9 @@ export type Database = {
           cycle?: string
           id?: string
           provider?: Database["public"]["Enums"]["membership_provider"]
+          provider_creation_started_at?: string | null
+          provider_creation_state?: string | null
+          provider_creation_token?: string | null
           provider_ref?: string | null
           recurring_billing_id?: string | null
           status?: string
@@ -4445,7 +4454,15 @@ export type Database = {
           tier?: Database["public"]["Enums"]["membership_tier"]
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "membership_provider_subscriptions_intent_id_fkey"
+            columns: ["intent_id"]
+            isOneToOne: false
+            referencedRelation: "membership_billing_intents"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       membership_tiers: {
         Row: {
@@ -12560,25 +12577,6 @@ export type Database = {
         }
         Returns: Json
       }
-      claim_membership_checkout_slot: {
-        Args: {
-          _amount_cents: number
-          _currency: string
-          _cycle: string
-          _tier: Database["public"]["Enums"]["membership_tier"]
-          _user_id: string
-          _switch_retired_id?: string
-        }
-        Returns: Json
-      }
-      retire_membership_provider_subscription: {
-        Args: {
-          _note?: string
-          _recurring_id: string
-          _user_id: string
-        }
-        Returns: Json
-      }
       approve_club_join_request: {
         Args: { _request_id: string }
         Returns: undefined
@@ -12685,6 +12683,17 @@ export type Database = {
           _max_tries: number
           _session_id: string
           _try_number: number
+          _user_id: string
+        }
+        Returns: Json
+      }
+      claim_membership_checkout_slot: {
+        Args: {
+          _amount_cents: number
+          _currency: string
+          _cycle: string
+          _switch_retired_id?: string
+          _tier: Database["public"]["Enums"]["membership_tier"]
           _user_id: string
         }
         Returns: Json
@@ -13385,16 +13394,20 @@ export type Database = {
       reserve_order_stock: { Args: { _order_id: string }; Returns: undefined }
       resolve_provider_creation: {
         Args: {
+          _checkout_url?: string
           _intent_id: string
           _lease_token: string
           _outcome: string
           _recurring_id?: string
-          _checkout_url?: string
         }
         Returns: Json
       }
       restock_order_items: { Args: { _order_id: string }; Returns: number }
       restore_album: { Args: { _album_id: string }; Returns: undefined }
+      retire_membership_provider_subscription: {
+        Args: { _note?: string; _recurring_id: string; _user_id: string }
+        Returns: Json
+      }
       revoke_session_mvp: { Args: { _award_id: string }; Returns: boolean }
       rollback_store_version: { Args: { _version_id: string }; Returns: Json }
       season_mvp_counts: {
