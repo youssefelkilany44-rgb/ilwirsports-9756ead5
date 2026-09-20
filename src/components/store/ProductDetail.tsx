@@ -479,15 +479,18 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   useEffect(() => {
     if (mediaFocus === "video" && !hasProductVideo) {
       setMediaFocus(null);
-    } else if (mediaFocus === null && hasProductVideo && productPrimaryMedia === "video") {
-      // Video is the admin-declared cover — hero it by default.
-      setMediaFocus("video");
     }
+    // T-014-020: deliberately NO auto-focus of the video here. The previous
+    // `else if (mediaFocus === null && hasProductVideo && primary_media === 'video')`
+    // branch set mediaFocus='video' on mount, which is the "video locks the
+    // hero" defect FD-2 names: the first painted frame became a video player and
+    // the four stills sat behind it. `primary_media` is now expressed by the
+    // video thumb's presence, and the still heroes by default.
     if (activeImage && !productImageUrls.includes(activeImage)) {
       setActiveImage(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasProductVideo, activeImage, productImageUrls, productPrimaryMedia]);
+  }, [hasProductVideo, activeImage, productImageUrls]);
 
   // Commerce funnel — directional product_view (once per product per mount).
   useEffect(() => {
@@ -828,7 +831,14 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const videoUrl = withVer((product as any).video_url as string | null | undefined);
   const videoPoster = withVer((product as any).video_poster_url as string | null | undefined);
   const hasVideo = typeof videoUrl === "string" && videoUrl.length > 0;
-  const showVideoHero = hasVideo && mediaFocus === "video";
+  // T-014-020 (FD-2): a high-quality STILL is the discoverable hero, and video
+  // must never LOCK it. Two rules:
+  //   1. The hero is a still unless the user explicitly chooses the video.
+  //   2. A video-ONLY product still heroes the video, so the frame is never an
+  //      empty box (the task's explicit negative control).
+  // The admin's `primary_media = 'video'` intent is honoured by the video thumb
+  // being present and first in the rail, not by pre-empting the merchandise.
+  const showVideoHero = hasVideo && (mediaFocus === "video" || images.length === 0);
 
   // === Admin-authored metadata (benefits / limited / seo) — fail silently ===
   const meta: any = product.metadata ?? {};
