@@ -189,7 +189,10 @@ describe("Digital product auto-delivery", () => {
     const quote = src("src/lib/commerce-quote.server.ts");
     const trigger = src("supabase/migrations/20260708195642_dee770d6-cec5-4a2c-9de3-ef2248cb9e8a.sql");
     expect(quote).toContain("product_kind: product.product_kind");
-    expect(quote).toContain('product.product_kind !== "power_up"');
+    // §6 seam: the power_up catalog-visibility bypass now reads through
+    // resolveProductCapabilities (same intent, single source of truth).
+    expect(quote).toContain("resolveProductCapabilities");
+    expect(quote).toContain("!caps.catalogBypass");
     expect(trigger).toContain("COALESCE(p.product_kind, 'physical') = 'power_up'");
     expect(trigger).toContain("orders_activate_xp_boosts");
   });
