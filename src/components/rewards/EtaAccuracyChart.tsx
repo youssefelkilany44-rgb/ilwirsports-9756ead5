@@ -28,9 +28,11 @@ function fmtShort(iso: string) {
  */
 export function EtaAccuracyChart() {
   const reduced = useReducedMotion();
+  const { user } = useAuth();
   const fn = useServerFn(getEtaAccuracy);
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["eta", "accuracy"],
+    queryKey: ["eta", "accuracy", user?.id ?? null],
+    enabled: !!user,
     // Auth-gated server fn: signed-out / expired sessions throw a raw
     // `Response` (401). Swallow it so it never escapes as an unhandled
     // "[object Response]" runtime error — the chart shows its onboarding
