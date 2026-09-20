@@ -40,9 +40,14 @@ describe("T-014-030 legacy snapshot — rows declaring no capability columns", (
         needsShipping: got.needsShipping,
         catalogBypass: got.catalogBypass,
       }).toEqual(want);
-      // Legacy rows never carry refusal metadata.
-      expect(got.refused).toBe(false);
+      // Legacy rows are byte-identical to the pre-014 resolver: they expose
+      // EXACTLY the original four keys. `refused` is deliberately ABSENT
+      // (undefined), not `false` — that absence IS the snapshot guarantee, so
+      // asserting `false` here would be asserting the wrong contract.
+      expect(got.refused).toBeUndefined();
+      expect(got.refusalReason).toBeUndefined();
       expect(got.billingModel).toBeUndefined();
+      expect(got.fulfillmentType).toBeUndefined();
     });
   }
 
@@ -107,7 +112,9 @@ describe("T-014-030 the eleven FD-3 combinations", () => {
     {
       name: "power-up (legacy kind, no capability columns)",
       input: { product_kind: "power_up" },
-      want: { supported: true, refused: false, needsStockGate: false, needsShipping: false, catalogBypass: true },
+      // A legacy row carries no `refused` key at all — asserted separately in
+      // the legacy snapshot block, so it is omitted here deliberately.
+      want: { supported: true, needsStockGate: false, needsShipping: false, catalogBypass: true },
     },
   ];
 
