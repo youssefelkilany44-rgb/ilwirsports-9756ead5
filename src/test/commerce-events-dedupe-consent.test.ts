@@ -12,6 +12,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Gtag = (...args: unknown[]) => void;
 
+/** Minimal sessionStorage stub with a typed backing map. */
+function makeStorageStub() {
+  const data: Record<string, string> = {};
+  return {
+    getItem: (k: string) => data[k] ?? null,
+    setItem: (k: string, v: string) => {
+      data[k] = v;
+    },
+    removeItem: (k: string) => {
+      delete data[k];
+    },
+    clear: () => {
+      for (const k of Object.keys(data)) delete data[k];
+    },
+  };
+}
+
 function freshModule() {
   vi.resetModules();
   return import("@/lib/commerce-events");
@@ -39,21 +56,7 @@ describe("T-014-070: server-authoritative purchase dedupe", () => {
     gtag = vi.fn();
     (globalThis as unknown as { window: unknown }).window = globalThis;
     (globalThis as unknown as { gtag?: Gtag }).gtag = gtag as unknown as Gtag;
-    (globalThis as unknown as { sessionStorage: unknown }).sessionStorage = {
-      _d: {} as Record<string, string>,
-      getItem(k: string) {
-        return (this._d as Record<string, string>)[k] ?? null;
-      },
-      setItem(k: string, v: string) {
-        (this._d as Record<string, string>)[k] = v;
-      },
-      removeItem(k: string) {
-        delete (this._d as Record<string, string>)[k];
-      },
-      clear() {
-        this._d = {};
-      },
-    };
+    (globalThis as unknown as { sessionStorage: unknown }).sessionStorage = makeStorageStub();
   });
 
   afterEach(() => {
@@ -131,21 +134,7 @@ describe("T-014-071: consent is not the measurement switch", () => {
     (globalThis as unknown as { window: unknown }).window = globalThis;
     (globalThis as unknown as { gtag?: Gtag }).gtag = gtag as unknown as Gtag;
     (globalThis as unknown as { fbq?: Gtag }).fbq = fbq as unknown as Gtag;
-    (globalThis as unknown as { sessionStorage: unknown }).sessionStorage = {
-      _d: {} as Record<string, string>,
-      getItem(k: string) {
-        return (this._d as Record<string, string>)[k] ?? null;
-      },
-      setItem(k: string, v: string) {
-        (this._d as Record<string, string>)[k] = v;
-      },
-      removeItem(k: string) {
-        delete (this._d as Record<string, string>)[k];
-      },
-      clear() {
-        this._d = {};
-      },
-    };
+    (globalThis as unknown as { sessionStorage: unknown }).sessionStorage = makeStorageStub();
     // Consent REFUSED (the default when nothing is stored).
     (globalThis as unknown as { localStorage: unknown }).localStorage = {
       getItem: () => null,
