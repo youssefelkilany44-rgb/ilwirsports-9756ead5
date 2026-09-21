@@ -808,7 +808,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Browser/runtime proof:** PROVIDER_VERIFIED.
 - **Definition of done:** SC-221.
 - **Evidence path:** `evidence/analytics/ga4-funnel.md`
-- **Status:** BLOCKED(OG-204)
+- **Status:** BLOCKED(OG-204) — executable half DONE, see `evidence/analytics/ga4-money-authority.md`
 
 ## [ ] T-014-073 — Refund references the original transaction
 
@@ -826,7 +826,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Browser/runtime proof:** PROVIDER_VERIFIED.
 - **Definition of done:** FR-243 refund half.
 - **Evidence path:** `evidence/analytics/refund-event.md`
-- **Status:** BLOCKED(OG-202)
+- **Status:** BLOCKED(OG-202) — executable half DONE, see `evidence/analytics/ga4-money-authority.md`
 
 ## [ ] T-014-074 — Prove real device push receipt
 
