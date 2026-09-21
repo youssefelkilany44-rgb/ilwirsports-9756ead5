@@ -640,7 +640,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/admin/lifecycle.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-054 — Preview parity with the published PDP
+## [x] T-014-054 — Preview parity with the published PDP
 
 - **Priority:** P0
 - **Objective:** `admin.store.preview.product.$slug` renders a draft exactly as the public PDP will, including the new gallery.
