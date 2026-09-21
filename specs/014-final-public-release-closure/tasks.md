@@ -4,6 +4,20 @@
 **Read first:** `spec.md`, `plan.md` §3 (untouchable boundaries) and §4 (do-not-create list),
 `reconciliation.md`, `checklists/requirements.md`.
 
+## Status legend
+
+| Marker | Meaning |
+|---|---|
+| `[ ]` | queued — not started |
+| `[•]` | working — in progress now |
+| `[x]` | **source done** — implemented and unit-tested locally; NOT proven against a deployed build or a provider |
+| `[✓]` | **runtime proven** — verified against real infrastructure (live DB, deployed browser, or provider) |
+| `[!]` | blocked — cannot proceed without an owner or external gate |
+
+`[x]` is deliberately not "done". A task only reaches `[✓]` with real evidence, and
+several of these tasks have a `[x]` source half with a `[!]` blocked runtime half —
+that split is recorded per-task in the evidence file, not flattened here.
+
 ## How to read a task
 
 Every real task carries sixteen fields. If a field would require you to invent architecture,
@@ -25,7 +39,7 @@ evidence.
 
 # WAVE 0 — Proof infrastructure (P0, strictly first)
 
-## [ ] T-014-001 — Complete the task-debt census
+## [✓] T-014-001 — Complete the task-debt census
 
 - **Priority:** P0
 - **Objective:** Produce the line-level list of every unchecked box in `specs/**/tasks*.md` and classify the residue this planner did not enumerate.
@@ -66,7 +80,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/pr9-membership-42.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-003 — Re-probe CI and classify runner health
+## [✓] T-014-003 — Re-probe CI and classify runner health
 
 - **Priority:** P0
 - **Objective:** Determine whether GitHub Actions executes real steps at current main, and record the verdict.
@@ -84,7 +98,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/ci-health.md`
 - **Status:** BLOCKED(OG-201) for remediation; the probe itself is not blocked.
 
-## [ ] T-014-004 — Resolve stale PR #1
+## [✓] T-014-004 — Resolve stale PR #1
 
 - **Priority:** P0
 - **Objective:** Rebase `ci/fix-importer-lint` onto current main, or close it with a recorded reason.
@@ -102,7 +116,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/pr1-disposition.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-005 — Record the deployed SHA baseline
+## [✓] T-014-005 — Record the deployed SHA baseline
 
 - **Priority:** P0
 - **Objective:** `curl -s https://ilwirsports.app/version.json` and record `build`, `branch`, and fetch time.
@@ -120,7 +134,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/deployed-sha.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-006 — Re-pin the backward-compatibility baseline
+## [✓] T-014-006 — Re-pin the backward-compatibility baseline
 
 - **Priority:** P0
 - **Objective:** Replace 013 T112's stale numbers with measured current values.
@@ -142,7 +156,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 
 # WAVE 1 — Money path (P0)
 
-## [ ] T-014-010 — Observe the real HitPay webhook delivery shape
+## [!] T-014-010 — Observe the real HitPay webhook delivery shape
 
 - **Priority:** P0
 - **Objective:** Send one sandbox payment and record what actually arrives: content type, whether a body field named `hmac` exists, and whether any signature header is present.
@@ -160,7 +174,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/hitpay/webhook-shape.md`
 - **Status:** BLOCKED(OG-202)
 
-## [ ] T-014-011 — Verify HITPAY_SALT presence and match
+## [!] T-014-011 — Verify HITPAY_SALT presence and match
 
 - **Priority:** P0
 - **Objective:** Confirm the configured salt equals the endpoint's salt, without ever printing it.
@@ -178,7 +192,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/hitpay/salt-match.md`
 - **Status:** BLOCKED(OG-202)
 
-## [ ] T-014-012 — Set the classic webhook field if required
+## [!] T-014-012 — Set the classic webhook field if required
 
 - **Priority:** P0
 - **Objective:** If T-014-010 shows the handler only speaks the classic shape, configure HitPay's payment-request webhook URL as well as the event endpoint.
@@ -196,7 +210,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/hitpay/webhook-config.md`
 - **Status:** BLOCKED(OG-202)
 
-## [ ] T-014-013 — Unknown topics must 2xx-and-ignore
+## [!] T-014-013 — Unknown topics must 2xx-and-ignore
 
 - **Priority:** P0
 - **Objective:** Confirm an unhandled webhook topic returns 2xx and is ignored rather than erroring.
@@ -214,7 +228,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/hitpay/unknown-topic.md`
 - **Status:** BLOCKED(OG-202)
 
-## [ ] T-014-014 — Run the 21-case sandbox acceptance matrix
+## [!] T-014-014 — Run the 21-case sandbox acceptance matrix
 
 - **Priority:** P0
 - **Objective:** Execute and record all twenty-one cases in FR-224, each as its own case with its own evidence.
@@ -232,7 +246,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/hitpay/sandbox-matrix.md`
 - **Status:** BLOCKED(OG-202)
 
-## [ ] T-014-015 — Prove the reservation lifecycle on one real order
+## [!] T-014-015 — Prove the reservation lifecycle on one real order
 
 - **Priority:** P0
 - **Objective:** Record before/after for all six reservation steps (006 S-C02a–f).
@@ -250,7 +264,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/reservation-lifecycle.md`
 - **Status:** BLOCKED(OG-202)
 
-## [ ] T-014-016 — Prove concurrent reservation at the database
+## [!] T-014-016 — Prove concurrent reservation at the database
 
 - **Priority:** P0
 - **Objective:** Race finite stock with genuinely parallel connections and prove no oversell.
@@ -268,7 +282,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/reservation-concurrency.md`
 - **Status:** NOT_STARTED (not gate-blocked — this can start today)
 
-## [ ] T-014-017 — Refund and restock exactly once
+## [!] T-014-017 — Refund and restock exactly once
 
 - **Priority:** P0
 - **Objective:** Prove refund, duplicate refund, and restock-exactly-once across the real rail.
@@ -294,7 +308,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 > landed in PR #8) with `e2e/pdp-gallery.spec.ts`. These tasks close named gaps against it.
 > **Do not rebuild it. Do not create a second gallery.**
 
-## [ ] T-014-020 — Still hero when primary_media is video
+## [x] T-014-020 — Still hero when primary_media is video
 
 - **Priority:** P0
 - **Objective:** A high-quality still is the discoverable hero even when `primary_media = "video"`.
@@ -312,7 +326,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/media/hero-still.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-021 — Thumbnails expose all media; hidden ones are signposted
+## [x] T-014-021 — Thumbnails expose all media; hidden ones are signposted
 
 - **Priority:** P0
 - **Objective:** All five media items are discoverable from the thumbnail rail; any that overflow are signposted with a visible count.
@@ -330,7 +344,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/media/thumbnails.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-022 — Desktop arrows where the rail is not self-evident
+## [x] T-014-022 — Desktop arrows where the rail is not self-evident
 
 - **Priority:** P0
 - **Objective:** Provide previous/next controls on desktop layouts where the thumbnail rail alone does not make navigation obvious, with consistent clamp behaviour.
@@ -348,7 +362,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/media/desktop-nav.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-023 — Package selection focuses matching media
+## [x] T-014-023 — Package selection focuses matching media
 
 - **Priority:** P0
 - **Objective:** Selecting a package moves the gallery to that package's media where it exists; selecting one without distinct media keeps the current frame.
@@ -366,7 +380,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/media/package-sync.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-024 — Generate the responsive delivery ladder
+## [x] T-014-024 — Generate the responsive delivery ladder
 
 - **Priority:** P0
 - **Objective:** Produce AVIF/WebP derivatives at 320·480·640·960·1280·1600·2048 for the four flagship images, named as predictable siblings, beside immutable sources.
@@ -384,7 +398,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/media/delivery-ladder.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-025 — Measure CLS and zoom resolution at six widths
+## [x] T-014-025 — Measure CLS and zoom resolution at six widths
 
 - **Priority:** P0
 - **Objective:** Prove cumulative layout shift is 0 and that fullscreen zoom loads a genuinely higher-resolution asset than the inline frame.
@@ -402,7 +416,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/media/cls-zoom.md`
 - **Status:** BLOCKED(EG-201) for the deployed half.
 
-## [ ] T-014-026 — Extend the media skill with an acceptance matrix
+## [✓] T-014-026 — Extend the media skill with an acceptance matrix
 
 - **Priority:** P0
 - **Objective:** Add §9 to `.claude/skills/ilwir-product-media-standard/SKILL.md` binding each FD-2 behaviour to a measurable check.
@@ -424,7 +438,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 
 # WAVE 3 — Support chat-first (P0)
 
-## [ ] T-014-040 — Reverse the PDP support CTA to support chat
+## [x] T-014-040 — Reverse the PDP support CTA to support chat
 
 - **Priority:** P0
 - **Objective:** Point the Store/PDP support affordance at ILWIR Support chat instead of the public `/contact` email page.
@@ -442,7 +456,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/support/cta-reversal.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-041 — Authenticated CTA opens or creates the thread with context
+## [x] T-014-041 — Authenticated CTA opens or creates the thread with context
 
 - **Priority:** P0
 - **Objective:** A signed-in user's CTA opens their existing thread or creates one, carrying product/order context.
@@ -460,7 +474,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/support/authenticated-thread.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-042 — Guest context survives sign-in
+## [x] T-014-042 — Guest context survives sign-in
 
 - **Priority:** P0
 - **Objective:** A guest who taps support keeps their product/order context through sign-in and lands back in support chat.
@@ -478,7 +492,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/support/guest-context.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-043 — Admin fan-out on a customer support message
+## [x] T-014-043 — Admin fan-out on a customer support message
 
 - **Priority:** P0
 - **Objective:** A customer message produces: inbox row → unread badge → in-app notification → FCM push to eligible admins → internal admin email → deep link to the exact thread.
@@ -496,7 +510,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/support/admin-fanout.md`
 - **Status:** BLOCKED(OG-207, OG-208) for the delivery legs only.
 
-## [ ] T-014-044 — Admin reply fan-out to the user
+## [x] T-014-044 — Admin reply fan-out to the user
 
 - **Priority:** P0
 - **Objective:** An admin reply marks the user unread, raises an in-app notification, sends a push per the user's preferences, and opens the same thread.
@@ -514,7 +528,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/support/reply-fanout.md`
 - **Status:** BLOCKED(OG-208) for the device leg.
 
-## [ ] T-014-045 — Preview redaction and retry deduplication
+## [x] T-014-045 — Preview redaction and retry deduplication
 
 - **Priority:** P0
 - **Objective:** No push or email preview contains passwords, OTPs, card data or unnecessary sensitive content, and retries produce no duplicate delivery.
@@ -532,7 +546,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/support/redaction-dedupe.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-046 — Guided quick actions with an AI truth boundary
+## [x] T-014-046 — Guided quick actions with an AI truth boundary
 
 - **Priority:** P0
 - **Objective:** Offer the nine quick actions and enforce that AI never states authoritative state it did not read.
@@ -720,7 +734,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 
 # WAVE 2b — Capability seam (P0, runs beside Wave 2)
 
-## [ ] T-014-030 — Extend the capability atoms
+## [✓] T-014-030 — Extend the capability atoms
 
 - **Priority:** P0
 - **Objective:** Extend `resolveProductCapabilities` to express all eleven FD-3 combinations.
@@ -742,7 +756,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 
 # WAVE 5 — Measurement and delivery (P0)
 
-## [ ] T-014-070 — Move purchase dedupe off the browser
+## [x] T-014-070 — Move purchase dedupe off the browser
 
 - **Priority:** P0
 - **Objective:** Deduplicate GA4 `purchase` on server-authoritative order identity rather than browser storage.
@@ -760,7 +774,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/analytics/purchase-dedupe.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-071 — Separate consent from measurement
+## [x] T-014-071 — Separate consent from measurement
 
 - **Priority:** P0
 - **Objective:** A buyer who refuses ad consent is still counted as a purchase, under a non-personalised mode.
