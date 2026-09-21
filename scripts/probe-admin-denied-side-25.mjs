@@ -122,6 +122,10 @@ const SERVER_FN_ROWS = [
   ["admin.wishlist-alerts-preview.tsx", "src/lib/admin/wishlist-alert-preview.functions.ts", "sendWishlistAlertPreview", { kind: "back_in_stock", recipientEmail: "probe@example.com" }],
   ["admin.xp-audit.tsx", "src/lib/admin/xp-audit.functions.ts", "getUserXpAudit", { userId: ZERO }],
   ["admin.xp-audit.tsx", "src/lib/admin/xp-audit.functions.ts", "backfillMissionXp", { userId: ZERO }],
+  // T-014-055 negative control at the REAL boundary: the admin order console's
+  // status mutation. A member must be refused by the handler's own staff gate,
+  // not merely by RLS hiding rows.
+  ["admin.orders.$id.tsx", "src/lib/admin.functions.ts", "updateOrderStatus", { id: ZERO, status: "delivered" }],
 ];
 
 function fnId(filename, name) {
@@ -162,6 +166,9 @@ const REST_ROWS = [
   ["admin.forgot-password.tsx", "profiles UPDATE (other user)", "PATCH", `/rest/v1/profiles?id=eq.${ZERO_UUID}`, { display_name: "probe" }],
   ["admin.reset-password.tsx", "profiles_private UPDATE (other user)", "PATCH", `/rest/v1/profiles_private?id=eq.${ZERO_UUID}`, { glow_mode: true }],
   ["admin.import-verify.tsx", "ai_call_config UPDATE", "PATCH", `/rest/v1/ai_call_config?id=eq.${ZERO_UUID}`, { voice: "probe" }],
+  // T-014-055 negative control: the order status mutation the admin console
+  // drives. A member must not be able to move ANY order's status.
+  ["admin.orders.$id.tsx", "orders UPDATE (status)", "PATCH", `/rest/v1/orders?id=eq.${ZERO_UUID}`, { status: "delivered" }],
 ];
 
 const SCHEMA_CODES = ["PGRST204", "PGRST205", "22P02", "PGRST202", "42703", "42P01", "PGRST203"];

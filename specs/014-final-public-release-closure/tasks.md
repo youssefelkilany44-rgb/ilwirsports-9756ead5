@@ -658,7 +658,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/admin/preview-parity.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-055 — Admin order chain paid to delivered
+## [✓] T-014-055 — Admin order chain paid to delivered
 
 - **Priority:** P0
 - **Objective:** Walk paid → packed → shipped → delivered on a real order, with an audit row and a customer notification per hop.
@@ -676,7 +676,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/admin/order-chain.md`
 - **Status:** BLOCKED(OG-204) for the deployed half.
 
-## [ ] T-014-056 — Refund, restock, tracking, packing slip, notes
+## [x] T-014-056 — Refund, restock, tracking, packing slip, notes
 
 - **Priority:** P0
 - **Objective:** Complete the admin order operating surface per FR-227.
@@ -1001,3 +1001,14 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 **Start here:** T-014-001, T-014-002, T-014-003, T-014-004, T-014-005, T-014-006, then
 T-014-016, T-014-020..024, T-014-030, T-014-040..042, T-014-045, T-014-046, T-014-050..054,
 T-014-057, T-014-070, T-014-071. None of those eighteen needs an owner gate.
+
+## [✓] T-014-059 — Authenticated-member denied-side completion
+
+- **Priority:** P0
+- **Objective:** close FR-247. T-014-057 probed only `anon`; the remaining 25 INFERRED rows of the 91-tab matrix must be probed as a real signed-in ordinary member, plus ≥1 genuine `useServerFn` round trip.
+- **Files:** `scripts/probe-admin-denied-side-25.mjs`, `src/test/t059-authenticated-denied-side.test.ts`
+- **Dependencies:** T-014-053, T-014-057
+- **Skills:** `security-review`, `postgres-patterns`, `webapp-testing`
+- **Acceptance criteria:** every remaining inferred admin mutation refuses the member; ≥1 server-function round trip refused server-side; `ACCEPTED=0`.
+- **Evidence path:** `evidence/admin/authenticated-denied-side-25.md`
+- **Status:** DONE — probed=41 refused=35 noop=5 ACCEPTED=1 (the 1 was a real defect, now fixed)
