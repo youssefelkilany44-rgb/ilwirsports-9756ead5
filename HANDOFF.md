@@ -3458,3 +3458,62 @@ PROOF (real ephemeral Postgres + real migration + counted POSTs):
 TESTING NOTE (do not re-litigate): same-JS-loop Promise.all does not model production concurrency and trips a vitest dynamic-import mock quirk (the 2nd+ concurrent call resolves the real client.server). The money race is raced at the DB with genuinely parallel psql connections - that is where the advisory lock contends and where production actually races.
 
 OWNER-GATED NEXT (NOT done, deliberately): review PR #6, then apply migration 20260919120000 to prod, then run ops/owner-gated/issue-5-membership-reconciliation-report.sql. No HitPay live enablement. Single writer, no force-push.
+## 2026-09-21 - SPEC 014 RECONCILE + WAVES 2/3 (implement/014-final-public-release-closure @ 01cc589b7)
+
+RECONCILE (done first, per directive). c09c42e9c lived only on the merged PR #9
+hotfix branch, so the directive's preferred "merge main into c09's branch" path did
+NOT apply - it would reopen a closed concern and misname Spec-014 work as a
+membership hotfix. Used the fallback: fresh branch from origin/main, cherry-picked
+the coherent commits in order. Result 0 behind / 5 ahead, ZERO conflicts (the 10
+newer main commits touch only EtaAccuracyChart.tsx, RewardsIntelligencePanel.tsx,
+types.ts - disjoint from my files). Both workstreams verified present. No force
+push, no reset --hard. origin/main still fe319cb6d; nothing published.
+
+T-014-030 GATE CLOSED - AND IT WAS NOT GREEN. The prior handoff recorded the
+combined rerun as "expected green but UNVERIFIED"; the directive refused to inherit
+that, correctly. Measured: 8 FAILED / 28 passed. The defect was in the TEST, which
+predated the decision that legacy rows OMIT the `refused` key so they stay
+byte-identical to the pre-014 resolver (the repo's own rule: a present `refused:
+false` breaks every toEqual and is indistinguishable from a real behaviour change).
+Now 36/36. Recorded as a failure first, not quietly corrected.
+
+T-014-024 delivery ladder: 32 files (4 images x 320/480/640/960 x webp+avif).
+1280/1600/2048 REFUSED in code because the sources are 1254x1254 and those rungs
+would upscale. Source bytes proven untouched by size. Hero now emits AVIF -> WebP
+-> PNG with truthful srcset; top descriptor is the REAL 1254w sibling. Non-ladder
+media emits zero sources. 17/17 new, gallery regression 38/38.
+
+T-014-025 CLS/zoom harness: real Playwright, 7 viewports, CLS from the browser's
+own PerformanceObserver + shift attribution. First run FAILED (bundled
+chromium_headless_shell-1228 aborts on ICU data) and the script refused to fake it;
+real Chrome 153 works, launch chain records which browser won. MEASURED DEPLOYED
+BASELINE: CLS 0.21 at 375/390/430, 0.147 at 768 - every common phone width fails,
+double the 0.1 threshold. Attribution: buy-box jumps 267px in the same frame as the
+"Tap to unmute" overlay, and the measured hero is home-kit-poster.webp 720x1280 -
+the PORTRAIT VIDEO POSTER. Production confirms T-014-020 with numbers.
+
+WAVE 3 support chat-first (T-014-040/041/042/045): PDP CTA reversed from
+<a href="/contact"> to the ILWIR SupportChat. Signed in -> inline chat with
+product/order context; signed out -> /login with the PDP as return route. /contact
+survives for legal/safety/partnership/fallback. 29/29 across 3 files, typecheck 0.
+
+  DEFECT ALMOST SHIPPED (recorded): first version called
+  open_or_reuse_support_thread for the user path. Wrong signature AND it RAISEs
+  42501 for non-admin/moderator (migration 20260702212750) - it would have broken
+  support for EVERY customer. The task text itself said to reuse that RPC; reading
+  the migration caught it. Reverted to the RLS-gated read-or-insert, hardened so a
+  lost UNIQUE(user_id) race re-reads the winner instead of erroring.
+  Also: my first redaction negative control was itself broken ('return true && X'
+  is just X, so the detector was never disabled and the control proved nothing).
+  Redone properly - it now FAILS as designed when mutated.
+
+GATES: focused 29/29 + 38/38 + 36/36; full unit 7146 passed / 1 environmental
+failure (specs-location-gate T208 walks 5 levels for a Gradle marker that exists
+above the sibling worktree but not this one's D:/d/ path - same file md5, passes
+4/4 elsewhere, my diff touches nothing Android); typecheck EXIT=0; build not yet
+re-run post-Wave-3.
+
+NOT DONE: T-014-043 admin fan-out, T-014-044 (BLOCKED OG-208), T-014-046 quick
+actions, Waves 1/4/5/6. All runtime halves BLOCKED(publish) or BLOCKED(OG-201/202/
+208). CI still RUNNER_DEAD - every gate above is local or live-DB, never CI-green.
+HITPAY STAYS SANDBOX. No publish, no Lovable AI chat, no production SQL.
