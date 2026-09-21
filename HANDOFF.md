@@ -3640,3 +3640,50 @@ NOT DONE: T-014-053..058, T-014-072/073, Waves 1/4/6. Every admin task's
 DEPLOYED_BROWSER half is blocked on the same gate: the deployed build predates this
 work (GIT != LIVE). No real save round trip for the three new fields; not verified
 at 375px.
+
+====================================================================
+T-014-057 DENIED-SIDE — LIVE PROOF (OpenCode, 2026-09-21)
+====================================================================
+BRANCH implement/014-final-public-release-closure @ a3e109aa4 (local == remote)
+origin/main UNCHANGED fe319cb6d · 0 behind / 21 ahead · nothing published
+
+MEASURED, not inferred. scripts/probe-admin-denied-side.mjs probes production
+PostgREST with the PUBLISHABLE key as a real non-admin principal:
+  probed=24  refused=24 (HTTP 401 + 42501)  ACCEPTED=0
+Covers every admin store/order mutation: products I/U/D, product_variants,
+product_images, product_packages, product_seo_drafts, product_ai_drafts,
+store_versions, store_audit_log, store_collections, store_homepage_sections,
+store_deployment, shipping_rates, orders U/D, order_items, order_notes,
+payments, webhook_events, hitpay_webhook_events, admin_audit_log, user_roles,
+profiles_private.
+
+THE FLIP CONTROL IS PROVEN: a disposable postgres:16-alpine reproduces the
+production RLS shape; the IDENTICAL insert is refused for the member ('new row
+violates row-level security policy') and ACCEPTED for the admin, exactly 1 row
+landing. 'CONTROL PASSED - the probe refuses a member and ACCEPTS an admin.' The
+task's literal version is impossible here: no ephemeral Supabase branch is
+reachable, and the same task forbids granting a real admin role in production.
+Container destroyed; production containers untouched.
+Second anchor on every run: GET /products -> 200 (if the key were dead this would
+also refuse and the script exits non-zero, so it cannot report refusals while
+measuring nothing).
+
+THREE PROBE BUGS FOUND AND FIXED, each would have produced a false result:
+6 payloads used wrong column names -> 400 PGRST204 'column not found', which LOOKS
+like a refusal and is not; store_deployment.id is a boolean not a uuid -> 400 22P02.
+Only caught because the script prints SQLSTATE + message instead of pass/fail.
+
+KNOWN STALE TEST (recorded, not rewritten): src/test/admin-91-tabs-denied-side.test.ts
+asserts expect(adminShell).toContain("requireAdminSession") - a SOURCE assertion,
+exactly what the task forbids - and its network test silently returns (passes) when
+offline. Left untouched; the finding is in the evidence file.
+
+GATES: full unit 7248 passed / 1 environmental (T208) / 164 skipped (838 files).
+typecheck EXIT=0 (last run, before this packet which adds no src/ changes).
+CI still RUNNER_DEAD - never CI-green.
+
+NOT DONE: only `anon` is probed; the `authenticated` (signed-in member) principal
+is NOT, and that is the more important role for a member-facing surface. Only
+store/order tables probed - the 91-tab matrix's other 25 inferred rows stay
+inferred. No server-function round trip. S-Z30 closable for the store/order
+surface only. T-014-053..058 (except 057), 072/073, Waves 1/4/6 remain.

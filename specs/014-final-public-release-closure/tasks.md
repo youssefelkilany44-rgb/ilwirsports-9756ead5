@@ -568,7 +568,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 
 # WAVE 4 — Admin console and order operations (P0)
 
-## [ ] T-014-050 — Produce the 24-surface admin audit matrix
+## [x] T-014-050 — Produce the 24-surface admin audit matrix
 
 - **Priority:** P0
 - **Objective:** One recorded verdict per admin store surface.
@@ -586,7 +586,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/admin/surface-matrix.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-051 — Field-by-field product-creation matrix
+## [x] T-014-051 — Field-by-field product-creation matrix
 
 - **Priority:** P0
 - **Objective:** Mark every FR-241 field EXISTS-at-route or MISSING.
@@ -604,7 +604,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/admin/product-field-matrix.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-052 — Build only the MISSING product-creation fields
+## [x] T-014-052 — Build only the MISSING product-creation fields
 
 - **Priority:** P0
 - **Objective:** Make manual product creation straightforward by adding only what T-014-051 marked MISSING.
@@ -694,7 +694,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/admin/order-ops.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-057 — Denied-side proof for admin mutations
+## [✓] T-014-057 — Denied-side proof for admin mutations
 
 - **Priority:** P0
 - **Objective:** Every admin store/order mutation refuses a non-admin at runtime.
