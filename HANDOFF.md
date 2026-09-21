@@ -3594,3 +3594,49 @@ DEPLOYED_BROWSER half are both blocked on the same gate: the deployed build
 predates this work (GIT != LIVE).
 OWNER: apply 20260921090000 (support fan-out) and COMMIT it before any support
 message is processed; apply 20260921093000 (purchase claim); restore CI; publish.
+
+====================================================================
+WAVE 5 — T-014-050/051/052 ADMIN STORE (OpenCode, 2026-09-21)
+====================================================================
+BRANCH implement/014-final-public-release-closure @ e2c86e86f (local == remote)
+origin/main UNCHANGED fe319cb6d · 0 behind / 20 ahead · nothing published
+
+T-014-050 SURFACE MATRIX (30674fd99): 28/28 named paths exist, 0 missing. All
+numbers from scripts/admin-surface-facts.mjs (read-only, reproducible). The script
+caught TWO OF ITS OWN BUGS: 15 false 'reads nothing' verdicts (admin routes go
+useServerFn -> @/lib/x.functions -> .from(), so a route-file-only grep finds
+nothing), then one hop was still not enough. DIRECT vs HELPER counts split because
+a merged count made thin surfaces look like they read 14 tables. Zero Class D
+surfaces. Three surfaces genuinely read no tables, each confirmed by opening it.
+NOT DONE: the DEPLOYED_BROWSER half; 'what its controls do' stays partial.
+
+T-014-051 FIELD MATRIX (b263b388d): 15 EXISTS / 2 MISSING of the 17 groups FR-241
+actually lists (the task says 18 - flagged, not guessed).
+TWO MORE SELF-CORRECTIONS: I searched for shadcn components but the dialog uses RAW
+<input>/<select>/<textarea>/<label>; and 'compare' is a false friend - all 11 hits
+are the version-snapshot diff. Group 9 shipping/digital was FIRST marked EXISTS on
+9 hits that are all incidental prose ('Digital: no shipping', probeVideoDimensions);
+no weight/dimension column exists -> corrected to PARTIAL.
+THE FINDING: compare_at_price_cents, preorder and unlock_level are all ACTIVELY
+READ by the storefront (ProductDetail.tsx:636 branches its purchase flow on
+preorder; Storefront.tsx:478 renders a ladder keyed on unlock_level; store-badges
+computes a 'sale' badge from compare price) with NO admin path that could set them.
+Live columns with no writer.
+
+T-014-052 BUILT THE TWO (e2c86e86f): the trap was that upsertProduct validates with
+productSchema.parse(d) and ZOD STRIPS UNKNOWN KEYS - form-only fields would have
+looked like they worked, reported success, and silently written nothing. Declared in
+the schema; first test asserts it. Visibility now driven by resolveProductCapabilities
+via new product-field-visibility.ts, not the inline product_kind switch. A logic bug
+my own test caught: gating preorder on needsStockGate (= physical && !preorder)
+would hide the control from an already-preorder product, making it impossible to
+turn back off; gate is now needsStockGate || needsShipping.
+19/19. Shipping negative control PROVEN to fire by mutation (1F/18P), restored.
+
+GATES: typecheck EXIT=0 · full unit 7248 passed / 1 environmental (T208) / 164
+skipped (838 files) · CI still RUNNER_DEAD, never CI-green.
+
+NOT DONE: T-014-053..058, T-014-072/073, Waves 1/4/6. Every admin task's
+DEPLOYED_BROWSER half is blocked on the same gate: the deployed build predates this
+work (GIT != LIVE). No real save round trip for the three new fields; not verified
+at 375px.
