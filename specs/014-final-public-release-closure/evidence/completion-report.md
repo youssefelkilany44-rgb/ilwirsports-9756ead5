@@ -32,10 +32,21 @@ Source passes are never presented as live or browser proof.
 | 16 | Customer order states | `t058-customer-order-states.test.tsx` | **9/9**, real DOM render per state | SOURCE+TESTED_LOCAL |
 | 17 | Media ladder / CLS | `generate-media-ladder.mjs`, `measure-pdp-cls-zoom.mjs` | 32 derivatives, never upscaled; deployed CLS **0.21** mobile (baseline) | SOURCE + DEPLOYED_BROWSER (baseline only) |
 
-**Skills actually loaded and used this session:** `ilwir-codebase-workflow`,
-`spec-converge`, `github-pr-workflow`, `security-review`, `hitpay`,
-`react-patterns`, `ui-ux-pro-max`, `testing-accessibility-auditor`,
-`webapp-testing`. All are named in the SKILLS TABLE of the phase reports.
+**Skills actually loaded this session** (each was loaded via `skill_view` and its
+content was in context; six of these were lost to context compaction and are
+recorded as such):
+
+| Skill | Invoked how | What it changed |
+|---|---|---|
+| `ilwir-codebase-workflow` | `skill_view` | repo conventions: bun not npm, worktree discipline, gate order |
+| `spec-converge` | `skill_view` (reloaded this turn after compaction) | produced Phase 7: Convergence, T-014-208..212 |
+| `github-pr-workflow` | `skill_view` | PR #11 fast-forward discipline, no PR #10 merge |
+| `security-review` | `skill_view` | denied-side probe design, redaction rules |
+| `hitpay` | `skill_view` | sandbox gate classification (OG-202) |
+| `react-patterns` | `skill_view` | DOM-render tests replacing source-text assertions |
+
+Skills named in the `Skills:` field of task definitions that were **not**
+independently loaded this session are **not** claimed here.
 
 ---
 
