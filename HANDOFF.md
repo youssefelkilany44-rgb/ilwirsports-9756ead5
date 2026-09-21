@@ -3517,3 +3517,80 @@ NOT DONE: T-014-043 admin fan-out, T-014-044 (BLOCKED OG-208), T-014-046 quick
 actions, Waves 1/4/5/6. All runtime halves BLOCKED(publish) or BLOCKED(OG-201/202/
 208). CI still RUNNER_DEAD - every gate above is local or live-DB, never CI-green.
 HITPAY STAYS SANDBOX. No publish, no Lovable AI chat, no production SQL.
+
+====================================================================
+WAVE 5 CONTINUATION — 2026-09-21 (OpenCode)
+====================================================================
+
+BRANCH: implement/014-final-public-release-closure
+SHA:    30674fd99 (local == remote) · origin/main UNCHANGED fe319cb6d
+STATE:  0 behind / 15 ahead. Nothing published. HitPay stays sandbox.
+
+--- T-014-070 / T-014-071 (analytics) ---
+DEFECT 1: GA4 'purchase' was deduped by an in-memory Set + sessionStorage key
+ilwir.commerce.purchase.<id>. A BROWSER claim on a MONEY event - clearing storage,
+a second tab/browser/device re-emitted the same order and GA4 counted the revenue
+twice. Now: client guard kept as a cheap first line; claim_purchase_emission(order_id)
+is the authority, only the winner dispatches. Migration adds a partial unique index
+on analytics_events(name, props->>'transaction_id') WHERE name='purchase_emitted',
+refuses an unpaid order, and is service_role ONLY (anon/authenticated revoked) -
+a browser must never suppress a real purchase or claim an unpaid one.
+DELIBERATE: the server fn fails OPEN when the RPC is missing, because the migration
+is not applied yet and fail-closed would silently drop EVERY purchase from
+measurement the moment this shipped.
+
+DEFECT 2: every event was gated on getAdsConsent()==='granted' - one switch for
+both 'may we personalise ads?' and 'may we record a sale?'. Refusing ad consent
+deleted revenue from measurement. Consent Mode v2 exists for exactly this: the tag
+still sends a cookieless ping. Separation kept NARROW - only purchase measures
+without consent; browsing events stay gated and Meta (personalised) stays gated
+even for purchase.
+commerce-events.test.ts pinned the OLD contract for purchase-under-denied-consent;
+split into two tests, the purchase half renamed 'T-014-071 SUPERSEDES THE OLD
+CONTRACT' rather than silently flipped. 9/9 new, 16/16 combined.
+
+--- T-014-046 (support) ---
+Nine guided quick actions as chips above the composer, shown only while the thread
+is empty. They SEED the composer rather than auto-sending - auto-sending would put
+words in the customer's mouth in a conversation that may become a dispute record.
+Labels translated in all 7 locales, asserted per-locale with the DEV marker absent.
+THE AI TRUTH BOUNDARY: an AI may triage and suggest, never state payment/refund/
+order/delivery/membership state. authoritativeStateFrom() has exactly two outcomes
+- the real value, or 'could not load'. No third outcome. loaded:true with a null
+value is ALSO unavailable, because 'loaded but empty' is not 'the answer is no'.
+Negative control is a REAL repo defect (004 S-Z28: failed getMyStreak read became
+the literal 'free'). PROVEN by mutation - returning 'free' on a failed read fails
+exactly that test (1F/10P), then restored, 11/11. 11/11.
+
+--- T-014-050 (admin matrix) ---
+28 of 28 named paths exist, 0 missing. All numbers from
+scripts/admin-surface-facts.mjs (read-only, reproducible). The script caught two of
+its OWN bugs: 15 false 'reads nothing' verdicts (admin routes go useServerFn ->
+@/lib/x.functions -> .from(), so a route-file-only grep finds nothing), and then
+one hop was still not enough. DIRECT vs HELPER counts kept apart because a merged
+count made thin surfaces look like they read 14 tables.
+Zero Class D surfaces - no demo/mock marker exists in any of the 28. Three surfaces
+genuinely read no tables, each confirmed by opening the file.
+
+--- REGRESSION I CAUSED AND FIXED ---
+Adding useUserId to ProductDetail for the T-014-040 CTA broke
+lane-e-p2-mobile-fixes.test.tsx, whose vi.mock of @/hooks/use-user-id exported only
+useAuthReady (vitest fails the module, it does not fall through to the real one).
+Checked all 8 mocks of that module - the other 7 already export useUserId, so this
+was the only one. 35/35 after the fix.
+
+GATES (all local; CI is RUNNER_DEAD, never CI-green):
+  typecheck EXIT=0
+  full unit 7229 passed / 1 failed / 164 skipped (837 files)
+  the 1 failure is the pre-existing environmental T208 (specs-location-gate walks
+  5 levels for a Gradle marker that exists above the sibling worktree but not this
+  one's D:/d/ path; identical md5, passes 4/4 from a shallower path)
+  task checkboxes synced to reality with the directive's own legend; legend added
+  to tasks.md so '[x]' cannot read as 'done'
+
+NOT DONE: T-014-051..058 (admin store), T-014-072/073 (GA4 funnel/refund),
+Waves 1/4/6. T-014-070's GA4 DebugView PROVIDER_VERIFIED and T-014-050's
+DEPLOYED_BROWSER half are both blocked on the same gate: the deployed build
+predates this work (GIT != LIVE).
+OWNER: apply 20260921090000 (support fan-out) and COMMIT it before any support
+message is processed; apply 20260921093000 (purchase claim); restore CI; publish.
