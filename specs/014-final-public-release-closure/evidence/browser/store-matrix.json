@@ -1,0 +1,2081 @@
+{
+  "task": "T-014-091",
+  "generatedAt": "2026-09-21T15:11:37.147Z",
+  "targetKind": "LOCAL",
+  "base": "http://127.0.0.1:4319",
+  "widths": [
+    320,
+    360,
+    375,
+    390,
+    430,
+    768,
+    1280
+  ],
+  "surfaces": [
+    "/",
+    "/store",
+    "/cart",
+    "/checkout",
+    "/orders",
+    "/profile",
+    "/admin"
+  ],
+  "note": "LOCAL build. The local worker has no Supabase env vars, so data-driven states (product rows, order history) do not render here. This validates the shell: structure, navigation, overflow, targets, raw errors, skeletons. It is NOT a DEPLOYED_BROWSER proof and must never be reported as one.",
+  "rows": [
+    {
+      "surface": "/",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 2
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 320,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 2,
+        "targets": {
+          "checked": 42,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/store",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 320,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 45,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/cart",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 320,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/checkout",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(1/29)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 320,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 1,
+          "sample": [
+            {
+              "tag": "a",
+              "text": "Sign in",
+              "w": 101,
+              "h": 34
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/orders",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 320,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/profile",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "FAIL({\"present\":false,\"navCount\":0})",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/admin",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(4/18)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 4,
+          "sample": [
+            {
+              "tag": "input",
+              "text": "",
+              "w": 206,
+              "h": 36
+            },
+            {
+              "tag": "input",
+              "text": "",
+              "w": 206,
+              "h": 36
+            },
+            {
+              "tag": "button",
+              "text": "Sign in",
+              "w": 206,
+              "h": 36
+            },
+            {
+              "tag": "button",
+              "text": "Continue with Google",
+              "w": 206,
+              "h": 36
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(5/41)",
+        "skeletonAt1s5": 2
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 360,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 2,
+        "targets": {
+          "checked": 41,
+          "smallCount": 5,
+          "sample": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36
+            },
+            {
+              "tag": "a",
+              "text": "About",
+              "w": 34,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Contact",
+              "w": 45,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Privacy",
+              "w": 40,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Terms",
+              "w": 34,
+              "h": 18
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/store",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 360,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 45,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/cart",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 360,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/checkout",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(1/29)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 360,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 1,
+          "sample": [
+            {
+              "tag": "a",
+              "text": "Sign in",
+              "w": 101,
+              "h": 34
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/orders",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 360,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/profile",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "FAIL({\"present\":false,\"navCount\":0})",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/admin",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(4/18)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 4,
+          "sample": [
+            {
+              "tag": "input",
+              "text": "",
+              "w": 246,
+              "h": 36
+            },
+            {
+              "tag": "input",
+              "text": "",
+              "w": 246,
+              "h": 36
+            },
+            {
+              "tag": "button",
+              "text": "Sign in",
+              "w": 246,
+              "h": 36
+            },
+            {
+              "tag": "button",
+              "text": "Continue with Google",
+              "w": 246,
+              "h": 36
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(5/41)",
+        "skeletonAt1s5": 2
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 375,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 2,
+        "targets": {
+          "checked": 41,
+          "smallCount": 5,
+          "sample": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36
+            },
+            {
+              "tag": "a",
+              "text": "About",
+              "w": 34,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Contact",
+              "w": 45,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Privacy",
+              "w": 40,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Terms",
+              "w": 34,
+              "h": 18
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/store",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 375,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 45,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/cart",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 375,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/checkout",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(1/29)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 375,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 1,
+          "sample": [
+            {
+              "tag": "a",
+              "text": "Sign in",
+              "w": 101,
+              "h": 34
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/orders",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 375,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/profile",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "FAIL({\"present\":false,\"navCount\":0})",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/admin",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(4/18)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 4,
+          "sample": [
+            {
+              "tag": "input",
+              "text": "",
+              "w": 261,
+              "h": 36
+            },
+            {
+              "tag": "input",
+              "text": "",
+              "w": 261,
+              "h": 36
+            },
+            {
+              "tag": "button",
+              "text": "Sign in",
+              "w": 261,
+              "h": 36
+            },
+            {
+              "tag": "button",
+              "text": "Continue with Google",
+              "w": 261,
+              "h": 36
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(5/41)",
+        "skeletonAt1s5": 2
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 390,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 2,
+        "targets": {
+          "checked": 41,
+          "smallCount": 5,
+          "sample": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36
+            },
+            {
+              "tag": "a",
+              "text": "About",
+              "w": 34,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Contact",
+              "w": 45,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Privacy",
+              "w": 40,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Terms",
+              "w": 34,
+              "h": 18
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/store",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 390,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 45,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/cart",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 390,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/checkout",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(1/29)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 390,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 1,
+          "sample": [
+            {
+              "tag": "a",
+              "text": "Sign in",
+              "w": 101,
+              "h": 34
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/orders",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 390,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/profile",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "FAIL({\"present\":false,\"navCount\":0})",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/admin",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(4/18)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 4,
+          "sample": [
+            {
+              "tag": "input",
+              "text": "",
+              "w": 276,
+              "h": 36
+            },
+            {
+              "tag": "input",
+              "text": "",
+              "w": 276,
+              "h": 36
+            },
+            {
+              "tag": "button",
+              "text": "Sign in",
+              "w": 276,
+              "h": 36
+            },
+            {
+              "tag": "button",
+              "text": "Continue with Google",
+              "w": 276,
+              "h": 36
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(5/41)",
+        "skeletonAt1s5": 2
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 430,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 2,
+        "targets": {
+          "checked": 41,
+          "smallCount": 5,
+          "sample": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36
+            },
+            {
+              "tag": "a",
+              "text": "About",
+              "w": 34,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Contact",
+              "w": 45,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Privacy",
+              "w": 40,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Terms",
+              "w": 34,
+              "h": 18
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/store",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 430,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 45,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/cart",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 430,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/checkout",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(1/29)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 430,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 1,
+          "sample": [
+            {
+              "tag": "a",
+              "text": "Sign in",
+              "w": 101,
+              "h": 34
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/orders",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 430,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/profile",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "FAIL({\"present\":false,\"navCount\":0})",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/admin",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(4/18)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 4,
+          "sample": [
+            {
+              "tag": "input",
+              "text": "",
+              "w": 316,
+              "h": 36
+            },
+            {
+              "tag": "input",
+              "text": "",
+              "w": 316,
+              "h": 36
+            },
+            {
+              "tag": "button",
+              "text": "Sign in",
+              "w": 316,
+              "h": 36
+            },
+            {
+              "tag": "button",
+              "text": "Continue with Google",
+              "w": 316,
+              "h": 36
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(5/41)",
+        "skeletonAt1s5": 2
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 768,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 2,
+        "targets": {
+          "checked": 41,
+          "smallCount": 5,
+          "sample": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36
+            },
+            {
+              "tag": "a",
+              "text": "About",
+              "w": 34,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Contact",
+              "w": 45,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Privacy",
+              "w": 40,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Terms",
+              "w": 34,
+              "h": 18
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/store",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 768,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 46,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/cart",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 768,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/checkout",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(1/29)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 768,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 1,
+          "sample": [
+            {
+              "tag": "a",
+              "text": "Sign in",
+              "w": 101,
+              "h": 34
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/orders",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 768,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/profile",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "FAIL({\"present\":false,\"navCount\":0})",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/admin",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(4/18)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 4,
+          "sample": [
+            {
+              "tag": "input",
+              "text": "",
+              "w": 382,
+              "h": 36
+            },
+            {
+              "tag": "input",
+              "text": "",
+              "w": 382,
+              "h": 36
+            },
+            {
+              "tag": "button",
+              "text": "Sign in",
+              "w": 382,
+              "h": 36
+            },
+            {
+              "tag": "button",
+              "text": "Continue with Google",
+              "w": 382,
+              "h": 36
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(5/41)",
+        "skeletonAt1s5": 2
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 1280,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 2,
+        "targets": {
+          "checked": 41,
+          "smallCount": 5,
+          "sample": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36
+            },
+            {
+              "tag": "a",
+              "text": "About",
+              "w": 34,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Contact",
+              "w": 45,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Privacy",
+              "w": 40,
+              "h": 18
+            },
+            {
+              "tag": "a",
+              "text": "Terms",
+              "w": 34,
+              "h": 18
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/store",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 1280,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 46,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/cart",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 1280,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/checkout",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(1/29)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 1280,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 1,
+          "sample": [
+            {
+              "tag": "a",
+              "text": "Sign in",
+              "w": 101,
+              "h": 34
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/orders",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": true,
+          "w": 1280,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/profile",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      }
+    },
+    {
+      "surface": "/admin",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "FAIL(1/15)",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 15,
+          "smallCount": 1,
+          "sample": [
+            {
+              "tag": "a",
+              "text": "Go to admin sign-in",
+              "w": 148,
+              "h": 24
+            }
+          ]
+        },
+        "dir": "ltr"
+      }
+    }
+  ],
+  "skeletonLong": [
+    {
+      "surface": "/store",
+      "after9s": 0,
+      "verdict": "PASS"
+    },
+    {
+      "surface": "/",
+      "after9s": 0,
+      "verdict": "PASS"
+    }
+  ],
+  "reducedMotion": {
+    "renders": true,
+    "mainCount": 1,
+    "skeleton": 7,
+    "verdict": "PASS"
+  },
+  "summary": {
+    "rows": 49,
+    "pass": 23,
+    "withFailures": 26,
+    "unreachable": 0
+  }
+}

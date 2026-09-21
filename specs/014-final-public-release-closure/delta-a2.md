@@ -271,7 +271,7 @@ Only real skills. `agent-context/skills/*` unless prefixed `repo:` (= `.claude/s
 
 ## 7. New tasks (ten-field format)
 
-### `[ ] T-014-059` — Authenticated-member denied-side completion · **P0**
+### `[✓] T-014-059` — Authenticated-member denied-side completion · **P0**
 - **PURPOSE:** close FR-247. `T-014-057` probed only `anon`; a member-facing surface leaks to
   *members*, so the important principal is the signed-in ordinary member.
 - **EXACT FILE/AREA:** `scripts/probe-admin-denied-side.mjs` (extend, do not fork),
@@ -312,9 +312,11 @@ Only real skills. `agent-context/skills/*` unless prefixed `repo:` (= `.claude/s
 - **DEFINITION OF DONE:** harness runs unattended, emits per-surface JSON, and its own negative
   control is demonstrated to fire.
 
-### `[ ] T-014-141..147` — Seven-destination acceptance · **P1** (P0 for STORE)
+### `[!] T-014-141..147` — Seven-destination acceptance · **P1** (P0 for STORE)
 One task per destination: `141` HOME · `142` SESSIONS · `143` CHATS · `144` CLUBS · `145` DEEN ·
 `146` STORE · `147` PROFILE.
+- **STATUS:** BLOCKED(OG-204) — `DEPLOYED_BROWSER` proof requires a published candidate.
+  No walk can be recorded against a build that does not contain T-014-140's fixes.
 - **PURPOSE:** FR-246 / SC-225. A tab that renders is not a tab that works.
 - **EXACT FILE/AREA:** `e2e/seven-destinations.spec.ts` (new), one describe block per tab.
 - **DEPENDENCIES:** `T-014-140`; OG-204; EG-202.
@@ -332,7 +334,8 @@ One task per destination: `141` HOME · `142` SESSIONS · `143` CHATS · `144` C
 - **DEFINITION OF DONE:** seven recorded walks, each with its five assertions and its signed-out
   counterpart.
 
-### `[ ] T-014-148` — Competition journeys acceptance · **P1**
+### `[!] T-014-148` — Competition journeys acceptance · **P1**
+- **STATUS:** BLOCKED(OG-204) — same gate as T-014-141..147.
 - **PURPOSE:** SC-232 — Flex League, Team League, Tournaments, club creation/join, session
   host/join/check-in, membership purchase.
 - **EXACT FILE/AREA:** `e2e/competition-journeys.spec.ts` (new); reads only, plus seeded personas.

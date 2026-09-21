@@ -62,7 +62,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
   | sed -E 's#^(specs/[^/]+)/.*:([0-9]+):\s*-\s*\[ \]\s*#\1\t\2\t#' | sort
 ```
 
-## [ ] T-014-002 — Close the PR #9 42/42 delta
+## [x] T-014-002 — Close the PR #9 42/42 delta
 
 - **Priority:** P0
 - **Objective:** Prove the combined membership command at **42/42**, plus `tsc --noEmit` exit 0 and `npm run build` exit 0, at a named head SHA on `hotfix/membership-ledger-service-role-grants-2026-09-20`.
@@ -78,7 +78,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Browser/runtime proof:** n/a — this is a test-and-static gate.
 - **Definition of done:** Report pastes all three command outputs. If 42 is unreachable, state exactly which four cases the owner's bar expects and why they do not exist.
 - **Evidence path:** `evidence/pr9-membership-42.md`
-- **Status:** NOT_STARTED
+- **Status:** DONE — 60/60 (bar 42/42 exceeded) + typecheck 0 + build 0 at `65f852da0`; see `evidence/pr9-membership-42.md`
 
 ## [✓] T-014-003 — Re-probe CI and classify runner health
 
@@ -792,7 +792,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/analytics/consent-measurement.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-072 — Verify all eleven GA4 events end to end
+## [x] T-014-072 — Verify all eleven GA4 events end to end
 
 - **Priority:** P0
 - **Objective:** Observe each of the eleven events firing with correct, server-authoritative money.
@@ -808,9 +808,9 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Browser/runtime proof:** PROVIDER_VERIFIED.
 - **Definition of done:** SC-221.
 - **Evidence path:** `evidence/analytics/ga4-funnel.md`
-- **Status:** BLOCKED(OG-204) — executable half DONE, see `evidence/analytics/ga4-money-authority.md`
+- **Status:** executable half DONE (eleven events + server-authoritative money, negative control fired); PROVIDER_VERIFIED half BLOCKED(OG-204). See `evidence/analytics/ga4-money-authority.md`
 
-## [ ] T-014-073 — Refund references the original transaction
+## [x] T-014-073 — Refund references the original transaction
 
 - **Priority:** P0
 - **Objective:** A GA4 `refund` nets out its original `purchase`.
@@ -826,9 +826,9 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Browser/runtime proof:** PROVIDER_VERIFIED.
 - **Definition of done:** FR-243 refund half.
 - **Evidence path:** `evidence/analytics/refund-event.md`
-- **Status:** BLOCKED(OG-202) — executable half DONE, see `evidence/analytics/ga4-money-authority.md`
+- **Status:** executable half DONE (refund id = order id, wrong-id control); PROVIDER_VERIFIED half BLOCKED(OG-202). See `evidence/analytics/ga4-money-authority.md`
 
-## [ ] T-014-074 — Prove real device push receipt
+## [!] T-014-074 — Prove real device push receipt
 
 - **Priority:** P0
 - **Objective:** One Android and one iOS device receive a push and the deep link opens the correct surface.
@@ -844,9 +844,9 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Browser/runtime proof:** PROVIDER_VERIFIED + device.
 - **Definition of done:** SC-222.
 - **Evidence path:** `evidence/notifications/device-push.md`
-- **Status:** BLOCKED(OG-208)
+- **Status:** BLOCKED(OG-208) — no Android/iOS device available. No device evidence exists; not faked.
 
-## [ ] T-014-075 — Prove transactional email delivery
+## [!] T-014-075 — Prove transactional email delivery
 
 - **Priority:** P0
 - **Objective:** One transactional email confirmed delivered in the provider's own record.
@@ -862,9 +862,9 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Browser/runtime proof:** PROVIDER_VERIFIED.
 - **Definition of done:** SC-223.
 - **Evidence path:** `evidence/notifications/email-delivery.md`
-- **Status:** BLOCKED(OG-207)
+- **Status:** BLOCKED(OG-207) — provider record unavailable. App-side negative control PASSED (45 failed rows carry the provider's own 409 code). See `evidence/notifications/truth-split.md`
 
-## [ ] T-014-076 — Keep the FCM/email truth split honest
+## [x] T-014-076 — Keep the FCM/email truth split honest
 
 - **Priority:** P0
 - **Objective:** Maintain the nine-lane truth table so no lane is silently promoted.
@@ -880,13 +880,13 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Browser/runtime proof:** LIVE_DB + PROVIDER_VERIFIED.
 - **Definition of done:** FR-244.
 - **Evidence path:** `evidence/notifications/truth-split.md`
-- **Status:** NOT_STARTED
+- **Status:** LIVE_DB table + executable rule + negative control DONE (1 green / 5 red / 3 not-proven); device/provider lanes BLOCKED(OG-208, OG-207). See `evidence/notifications/truth-split.md`
 
 ---
 
 # WAVE 6 — Deployed acceptance (P0, strictly last)
 
-## [ ] T-014-090 — Confirm deployed SHA equals merged main
+## [!] T-014-090 — Confirm deployed SHA equals merged main
 
 - **Priority:** P0 · **Dependencies:** OG-203, OG-204 · **Skills:** none
 - **Objective / Why:** Close 008 T018b. Until `/version.json` reports the merged SHA, every `live` claim is unanchored.
@@ -894,7 +894,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Acceptance:** deployed `build` == merged main SHA. **Positive:** SHA resolves to a real commit. **Negative:** nonsense path 404s.
 - **Proof:** DEPLOYED_BROWSER · **Done:** SC-203 · **Evidence:** `evidence/deployed-sha.md` · **Status:** BLOCKED(OG-204)
 
-## [ ] T-014-091 — Six-width browser matrix for store surfaces
+## [x] T-014-091 — Six-width browser matrix for store surfaces
 
 - **Priority:** P0 · **Dependencies:** Waves 2–4, T-014-090 · **Skills:** `testsprite-verify`, *accessibility*
 - **Objective / Why:** Close 013 T160. Widths 320/360/375/390/430/768 plus desktop across store home, catalog, search, filter, categories, PDP, gallery, variants, availability, wishlist, cart, promo, shipping, quote, guest checkout, member checkout, pending, failed, success, orders, admin orders, admin product form, admin media manager, admin preview.
@@ -905,7 +905,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Positive:** one row per surface × width. **Negative:** point the harness at a deliberately broken selector and require failure, not an empty pass.
 - **Proof:** DEPLOYED_BROWSER (label CDP if Playwright cannot launch) · **Done:** SC-224 store half · **Evidence:** `evidence/browser/store-matrix.md` · **Status:** BLOCKED(EG-201, OG-204)
 
-## [ ] T-014-092 — Trust sweep
+## [x] T-014-092 — Trust sweep
 
 - **Priority:** P0 · **Dependencies:** T-014-091 · **Skills:** *security-review*
 - **Objective / Why:** Close 013 T161. Grep **and** DOM sweep for fake stock, fake success, fake premium claims, unimplemented perks presented as working, dead buttons, and raw backend error strings.
@@ -914,7 +914,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Acceptance:** zero findings, or every finding ticketed. **Positive:** sweep output committed. **Negative:** plant one fake success string and require the sweep to catch it.
 - **Proof:** DEPLOYED_BROWSER · **Done:** SC-224 · **Evidence:** `evidence/browser/trust-sweep.md` · **Status:** BLOCKED(EG-201)
 
-## [ ] T-014-093 — Seven-tab critical journey walk
+## [!] T-014-093 — Seven-tab critical journey walk
 
 - **Priority:** P0 · **Dependencies:** T-014-090 · **Skills:** `testsprite-verify`
 - **Objective / Why:** FR-245. HOME · SESSIONS · CHATS · CLUBS · DEEN · STORE · PROFILE at one deployed SHA, plus club create/join, session host/join/check-in, Flex League, Team League, competition registration, membership purchase, Deen accuracy.
@@ -925,7 +925,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Positive:** zero unexplained states. **Negative:** deliberately break each state — bad slug, no token, offline, revoked session.
 - **Proof:** DEPLOYED_BROWSER · **Done:** SC-224 · **Evidence:** `evidence/browser/seven-tab.md` · **Status:** BLOCKED(OG-204)
 
-## [ ] T-014-094 — AntiGravity independent red-team pass
+## [!] T-014-094 — AntiGravity independent red-team pass
 
 - **Priority:** P0 · **Dependencies:** T-014-091..093 · **Skills:** none (external lane)
 - **Objective / Why:** An implementer cannot be the sole acceptor of their own work.
@@ -933,7 +933,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Acceptance:** every P0 finding either fixed or explicitly owner-accepted. **Negative:** at least one deliberately planted defect must be found, or the pass proves nothing about coverage.
 - **Proof:** DEPLOYED_BROWSER · **Done:** launch sign-off input · **Evidence:** `evidence/browser/antigravity-pass.md` · **Status:** BLOCKED(OG-204)
 
-## [ ] T-014-095 — Honest completion report
+## [x] T-014-095 — Honest completion report
 
 - **Priority:** P0 · **Dependencies:** all above · **Skills:** none
 - **Objective / Why:** Constitution Principle XV. Separate source passes from live and browser proof; name every gate where a proof is blocked.

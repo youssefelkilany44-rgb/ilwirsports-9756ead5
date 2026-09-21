@@ -1,0 +1,38 @@
+{
+  "readAt": "2026-09-21T10:30:00Z",
+  "source": "live Supabase project 30f83fcd-12f5-4c50-9ee3-df47d5332543 (read-only selects)",
+  "readTool": "mcp ilwirsports admin_select",
+  "fcmTokens": {
+    "count": 9,
+    "distinctUsers": 5,
+    "platforms": { "android-pwa": 3, "desktop": 4, "web": 2, "native-android": 0, "ios": 0 },
+    "lastSeenRange": { "oldest": "2026-09-01T03:21:37Z", "newest": "2026-09-21T10:14:25Z" },
+    "freshWithin7d": 7,
+    "staleBeyond7d": 2,
+    "sampleUserIds": [
+      "beec6fe1-25ac-46bc-bc80-9fcb9a0de285",
+      "c4e67932-ac7a-4510-a21e-050992e5aaa7",
+      "244d91a3-751f-4400-93ae-b8a6117e0449",
+      "5715da0a-4e46-45a9-ace0-0037226cbb52",
+      "ffbc9108-17b2-4d15-b9ec-49ee3ee26931"
+    ]
+  },
+  "pushDispatchAttempts": { "count": 0, "note": "no dispatch has ever been attempted" },
+  "notificationDeliveries": {
+    "sampledRows": 20,
+    "openedAtNonNull": 0,
+    "skippedPrefDisabled": 1,
+    "note": "in-app notification ledger, not a push delivery receipt"
+  },
+  "emailSendLog": {
+    "sent": 62,
+    "failed": 45,
+    "blocks": 0,
+    "failureSample": {
+      "status": "failed",
+      "error": "Email API error: 409 run_failed — This email send already failed. Send again with a new idempotency key.",
+      "providerRequestId": "317ab769ecf103f6ef900a249b231736",
+      "note": "provider error code and request id are recorded in the app's own state — failures do NOT read as success"
+    }
+  }
+}

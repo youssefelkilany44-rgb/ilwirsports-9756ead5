@@ -1,0 +1,490 @@
+{
+  "task": "T-014-092",
+  "generatedAt": "2026-09-21T14:40:26.936Z",
+  "mode": "grep",
+  "filesScanned": 1578,
+  "buckets": {
+    "ERROR_HANDLING": 16,
+    "COMMENT": 19,
+    "NUMERIC_FALLBACK": 11,
+    "ADMIN_OR_DEV_SURFACE": 5,
+    "VALIDATION_HINT": 2,
+    "DETECTOR_LIST": 2,
+    "INPUT_ATTRIBUTE": 4
+  },
+  "reviewCount": 0,
+  "findings": [
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\components\\home\\CarouselDeniedNotice.tsx",
+      "line": 16,
+      "match": "PGRST301",
+      "context": "if (anyErr.code === \"42501\" || anyErr.code === \"PGRST301\") return true;",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\components\\home\\CarouselDeniedNotice.tsx",
+      "line": 16,
+      "match": "42501",
+      "context": "if (anyErr.code === \"42501\" || anyErr.code === \"PGRST301\") return true;",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\components\\leagues\\LeagueSeasonCelebrationsHost.tsx",
+      "line": 103,
+      "match": "42501",
+      "context": "(error as { code?: string }).code === \"42501\" ||",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\components\\sessions\\DropPinPanel.tsx",
+      "line": 79,
+      "match": "duplicate key value",
+      "context": "* for table venues\" / \"duplicate key value violates unique constraint\" onto",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\components\\sessions\\DropPinPanel.tsx",
+      "line": 79,
+      "match": "violates unique constraint",
+      "context": "* for table venues\" / \"duplicate key value violates unique constraint\" onto",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\components\\sessions\\ManageSessionSheet.tsx",
+      "line": 736,
+      "match": "NaN",
+      "context": "const capNum = capacity === \"\" ? NaN : Number(capacity);",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\components\\sessions\\SessionDetailParts.tsx",
+      "line": 378,
+      "match": "NaN",
+      "context": "const startMs = startIso ? new Date(startIso).getTime() : NaN;",
+      "triage": "NUMERIC_FALLBACK"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\components\\store\\ProductDetail.tsx",
+      "line": 2395,
+      "match": "NaN",
+      "context": "const end = untilIso ? Date.parse(normalizeIso(untilIso)) : NaN;",
+      "triage": "NUMERIC_FALLBACK"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\components\\store\\Storefront.tsx",
+      "line": 737,
+      "match": "NaN",
+      "context": "const end = endsAt ? Date.parse(normalizeIsoTz(endsAt)) : NaN;",
+      "triage": "NUMERIC_FALLBACK"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\components\\support\\SupportChat.tsx",
+      "line": 139,
+      "match": "42501",
+      "context": "// and RAISEs 42501 for a normal authenticated user (verified in",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\hooks\\use-session-participation.ts",
+      "line": 121,
+      "match": "PGRST100",
+      "context": "const isBadRequest = status === 400 || pgCode === \"22P02\" || pgCode === \"PGRST100\";",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\lib\\admin\\wishlist-alert-preview.functions.ts",
+      "line": 88,
+      "match": "Sample product",
+      "context": "const title = data.title?.trim() || \"Sample product\";",
+      "triage": "ADMIN_OR_DEV_SURFACE"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\admin-operations-registry.ts",
+      "line": 1022,
+      "match": "42501",
+      "context": "\"Refresh error toast surfaces the Postgres error from refresh_venue_signals; check /admin/venue-signals for the failed run row and stack. Fl",
+      "triage": "ADMIN_OR_DEV_SURFACE"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\admin.functions.ts",
+      "line": 128,
+      "match": "PGRST204",
+      "context": "code === \"PGRST204\" ||",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\lib\\admin.functions.ts",
+      "line": 941,
+      "match": "example.com",
+      "context": "z.union([z.string().url(\"Must be a valid URL (e.g. https://example.com)\"), z.null()]),",
+      "triage": "VALIDATION_HINT"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\lib\\article-validator.ts",
+      "line": 37,
+      "match": "lorem ipsum",
+      "context": "\"lorem ipsum\",",
+      "triage": "DETECTOR_LIST"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\lib\\automation-jobs.ts",
+      "line": 46,
+      "match": "NaN",
+      "context": "const createdAtMs = row.created_at ? Date.parse(row.created_at) : Number.NaN;",
+      "triage": "NUMERIC_FALLBACK"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\cart.functions.ts",
+      "line": 43,
+      "match": "42501",
+      "context": "//     signed-in customer's cart read would 42501 without this.",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\club-sections.ts",
+      "line": 74,
+      "match": "PGRST200",
+      "context": "// C2 row 4 — an FK-pending embed (PGRST200): the read embeds",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\clubs.functions.ts",
+      "line": 1064,
+      "match": "PGRST202",
+      "context": "* Requires migration 20260822020000 in prod (else the RPC surfaces PGRST202).",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\data-errors.ts",
+      "line": 49,
+      "match": "SQLSTATE",
+      "context": "/** Extract a Postgres SQLSTATE code from a raw supabase/pg error object. */",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\data-errors.ts",
+      "line": 61,
+      "match": "42501",
+      "context": "// Auth must be checked BEFORE the generic 42501/permission-denied branch:",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\lib\\email-templates\\send-email.ts",
+      "line": 10,
+      "match": "example.com",
+      "context": "// SENDER_DOMAIN is the verified sender subdomain FQDN (e.g., \"notify.example.com\").",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\hitpay-idempotency.server.ts",
+      "line": 9,
+      "match": "SQLSTATE",
+      "context": "* which has a UNIQUE constraint. Postgres returns SQLSTATE 23505 on duplicate",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\host-ops.functions.ts",
+      "line": 773,
+      "match": "PGRST202",
+      "context": "if (![\"PGRST202\", \"42883\", \"42704\"].includes(code)) {",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\lib\\i18n.tsx",
+      "line": 6273,
+      "match": "example.com",
+      "context": "\"store.wishlist.emailPlaceholder\": [\"you@example.com\", \"anda@contoh.com\", \"you@example.com\", \"anda@contoh.com\", \"siz@ornek.com\", \"you@exampl",
+      "triage": "INPUT_ATTRIBUTE"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\permission-denied-analytics.ts",
+      "line": 4,
+      "match": "42501",
+      "context": "* often each 42501 sub-case fires and on which route over time.",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\lib\\product-import-reader.ts",
+      "line": 101,
+      "match": "NaN",
+      "context": "const price = priceMatch ? Number(priceMatch[1].replace(\",\", \".\")) : NaN;",
+      "triage": "NUMERIC_FALLBACK"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\lib\\product-source-adapters.server.ts",
+      "line": 307,
+      "match": "NaN",
+      "context": "const n = p ? Number(p) : NaN;",
+      "triage": "NUMERIC_FALLBACK"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\lib\\provider-amount-check.ts",
+      "line": 84,
+      "match": "NaN",
+      "context": "if (!Number.isSafeInteger(expectedCents ?? NaN) || !expectedCurrency) {",
+      "triage": "NUMERIC_FALLBACK"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\lib\\qr-validator.ts",
+      "line": 43,
+      "match": "example.com",
+      "context": "\"example.com\",",
+      "triage": "DETECTOR_LIST"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\query-client.ts",
+      "line": 16,
+      "match": "PGRST301",
+      "context": "// with PostgREST sqlstate codes like \"PGRST301\" (those go through the",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\query-client.ts",
+      "line": 16,
+      "match": "sqlstate",
+      "context": "// with PostgREST sqlstate codes like \"PGRST301\" (those go through the",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\query-client.ts",
+      "line": 36,
+      "match": "42501",
+      "context": "\"42501\", // insufficient_privilege (RLS denial)",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\lib\\referral-link-target.ts",
+      "line": 65,
+      "match": "NaN",
+      "context": "const t = s.startAt ? Date.parse(s.startAt) : NaN;",
+      "triage": "NUMERIC_FALLBACK"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\role-grant.ts",
+      "line": 6,
+      "match": "duplicate key value",
+      "context": "* constraint text (\"duplicate key value violates unique constraint",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\role-grant.ts",
+      "line": 6,
+      "match": "violates unique constraint",
+      "context": "* constraint text (\"duplicate key value violates unique constraint",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\sessions.functions.ts",
+      "line": 551,
+      "match": "PGRST202",
+      "context": "if (![\"PGRST202\", \"42883\", \"42704\"].includes(code)) {",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\lib\\sessions.functions.ts",
+      "line": 1108,
+      "match": "NaN",
+      "context": "// is partially malformed (e.g. NaN coords from stale localStorage, or",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\signed-action.server.ts",
+      "line": 467,
+      "match": "PGRST202",
+      "context": "if (promoErr && ![\"PGRST202\", \"42883\", \"42704\"].includes(code)) {",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\store-admin.functions.ts",
+      "line": 89,
+      "match": "PGRST204",
+      "context": "const isMissingPaidAt = code === \"PGRST204\" || code === \"42703\" || msg.includes(\"paid_at\");",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\store-public-catalogue.server.ts",
+      "line": 52,
+      "match": "PGRST204",
+      "context": "if (error.code === \"42703\" || error.code === \"PGRST204\") return true;",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\supabase-errors.ts",
+      "line": 28,
+      "match": "PGRST200",
+      "context": "* missing — PGRST200 (relationship error). This is the FK-pending window: the",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\venues.functions.ts",
+      "line": 936,
+      "match": "42501",
+      "context": "if ((error as any).code === \"42501\") {",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\lib\\wizard\\drafts.functions.ts",
+      "line": 10,
+      "match": "PGRST205",
+      "context": "* directive; runtime calls fail with PGRST205 until the owner applies M4.",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\routes\\admin.analytics.tsx",
+      "line": 1179,
+      "match": "NaN",
+      "context": "const s = Number(e.props?.step ?? NaN);",
+      "triage": "NUMERIC_FALLBACK"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\routes\\admin.dm-security.tsx",
+      "line": 534,
+      "match": "example.com",
+      "context": "placeholder=\"https://hooks.example.com/dm-security\"",
+      "triage": "INPUT_ATTRIBUTE"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\routes\\admin.permission-denied-analytics.tsx",
+      "line": 60,
+      "match": "42501",
+      "context": "42501 / RLS denials, bucketed by route + sub-case over the last {days} days.",
+      "triage": "ADMIN_OR_DEV_SURFACE"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\routes\\admin.prayer-tz-debug.tsx",
+      "line": 87,
+      "match": "NaN",
+      "context": "if (!m) return new Date(NaN);",
+      "triage": "NUMERIC_FALLBACK"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\routes\\admin.roles.tsx",
+      "line": 130,
+      "match": "example.com",
+      "context": "placeholder=\"email@example.com\"",
+      "triage": "INPUT_ATTRIBUTE"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\routes\\admin.sponsors.tsx",
+      "line": 182,
+      "match": "example.com",
+      "context": "return \"Enter a valid URL (e.g. https://example.com)\";",
+      "triage": "VALIDATION_HINT"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\routes\\admin.users.tsx",
+      "line": 137,
+      "match": "NaN",
+      "context": ": NaN;",
+      "triage": "NUMERIC_FALLBACK"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\routes\\admin.venues.tsx",
+      "line": 67,
+      "match": "42501",
+      "context": "// Server maps Postgres 42501 → \"Forbidden: admin role required\".",
+      "triage": "COMMENT"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\routes\\admin.wishlist-alerts-preview.tsx",
+      "line": 150,
+      "match": "example.com",
+      "context": "placeholder=\"you@example.com\"",
+      "triage": "INPUT_ATTRIBUTE"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\routes\\admin.wishlist-alerts-preview.tsx",
+      "line": 39,
+      "match": "Sample product",
+      "context": "const [title, setTitle] = useState(\"Sample product\");",
+      "triage": "ADMIN_OR_DEV_SURFACE"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\routes\\dev.permission-denied.tsx",
+      "line": 20,
+      "match": "42501",
+      "context": "return Object.assign(new Error(message), { code: \"42501\" });",
+      "triage": "ADMIN_OR_DEV_SURFACE"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\routes\\dm.$userId.tsx",
+      "line": 691,
+      "match": "42501",
+      "context": "const isRls = e.code === \"42501\" || /row-level security/i.test(e.message);",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "RAW_BACKEND_ERROR",
+      "file": "src\\routes\\onboarding.tsx",
+      "line": 181,
+      "match": "42501",
+      "context": "if (err.code === \"42501\" || /permission denied|unauthorized|forbidden|not allowed|rls/i.test(msg))",
+      "triage": "ERROR_HANDLING"
+    },
+    {
+      "class": "PLACEHOLDER",
+      "file": "src\\routes\\__root.tsx",
+      "line": 200,
+      "match": "NaN",
+      "context": "Number(raw.match(/\\b(4\\d{2}|5\\d{2})\\b/)?.[1] ?? NaN);",
+      "triage": "ERROR_HANDLING"
+    }
+  ]
+}
