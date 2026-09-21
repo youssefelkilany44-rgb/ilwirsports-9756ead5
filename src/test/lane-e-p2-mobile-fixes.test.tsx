@@ -292,6 +292,11 @@ vi.mock("@/lib/sport-icons", () => ({
 }));
 vi.mock("@/hooks/use-user-id", () => ({
   useAuthReady: () => ({ user: null, isReady: true }),
+  // Spec 014 T-014-040: ProductDetail now reads the signed-in user to decide
+  // between opening the support chat inline and routing a guest through
+  // /login with a return path. A mock that omits this export breaks the
+  // module with "No useUserId export is defined".
+  useUserId: () => null,
 }));
 
 import { ProductDetail } from "@/components/store/ProductDetail";
