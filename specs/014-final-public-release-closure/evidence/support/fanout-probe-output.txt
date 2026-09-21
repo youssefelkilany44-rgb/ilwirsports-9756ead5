@@ -1,0 +1,87 @@
+BEGIN
+INSERT 0 1
+INSERT 0 1
+CREATE FUNCTION
+DROP TRIGGER
+psql:/work/fanout-probe.sql:58: NOTICE:  trigger "support_after_message_trg" for relation "public.support_messages" does not exist, skipping
+CREATE TRIGGER
+INSERT 0 1
+
+### OLD-1: raw body reached the admin notification?
+                    notification_body                    | leaked_otp | leaked_card 
+---------------------------------------------------------+------------+-------------
+ my otp is 483920 and card 4111111111111111 was declined | t          | t
+(1 row)
+
+### OLD-2: delivery-ledger rows written (preference ladder)?
+ delivery_rows 
+---------------
+             0
+(1 row)
+
+### OLD-3: admin unread incremented?
+ admin_unread_count 
+--------------------
+                  1
+(1 row)
+
+ROLLBACK
+BEGIN
+INSERT 0 1
+INSERT 0 1
+COMMIT
+DO
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+psql:/work/20260921090000_support_notification_fanout_repair.sql:146: NOTICE:  trigger "support_after_message_trg" for relation "public.support_messages" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+REVOKE
+REVOKE
+GRANT
+GRANT
+REVOKE
+
+### MIGRATION APPLIED AND COMMITTED — now send the SAME adversarial message
+BEGIN
+INSERT 0 1
+### NEW-1: raw body still in the admin notification?
+                         notification_body                         | leaked_otp | leaked_card |                      deep_link                      
+-------------------------------------------------------------------+------------+-------------+-----------------------------------------------------
+ New support message (may contain sensitive details — open in app) | f          | f           | /admin/support/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+(1 row)
+
+### NEW-2: delivery-ledger row written (preference ladder engaged)?
+ category |                    dedup_key                     | priority |              thread_id               | sensitive 
+----------+--------------------------------------------------+----------+--------------------------------------+-----------
+ support  | support_msg:a685784c-30c3-4927-a4a4-1ca9aff0196c |        7 | aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa | true
+(1 row)
+
+### NEW-3: admin unread incremented?
+ admin_unread_count 
+--------------------
+                  1
+(1 row)
+
+### NEW-4: RETRY SAFETY — replay the identical message id
+INSERT 0 1
+DELETE 1
+ admin_notification_rows_after_two_messages 
+--------------------------------------------
+                                          1
+(1 row)
+
+### NEW-5: ADMIN REPLY -> user leg, exact-thread deep link
+INSERT 0 1
+                 body                  |                                 link                                  
+---------------------------------------+-----------------------------------------------------------------------
+ ILWIR Support replied to your message | /settings/support/contact?thread=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+(1 row)
+
+ user_unread_count 
+-------------------
+                 1
+(1 row)
+
+ROLLBACK
