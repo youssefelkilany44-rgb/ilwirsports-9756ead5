@@ -115,6 +115,27 @@ revision rather than new work.
 **`UNKNOWN_NEW = 0`.** No tracked or staged change in any worktree is
 unaccounted for.
 
+> **Note on the classifier's buckets.** The mechanical pass emits
+> `ALREADY_IN_IMPLEMENTATION` / `HISTORICAL_SUPERSEDED` / `UNKNOWN_NEW`.
+> `UNKNOWN_NEW` means *no commit in any ref contains this exact blob* — which is
+> also the signature of a **freshly generated** artifact, because a brand-new
+> output has no history yet. Each `UNKNOWN_NEW` was therefore resolved by hand
+> rather than reported as a risk. All 4 in this repo are generated (below).
+
+### `GENERATED_DISPOSABLE` — the 4 files in `impl-014-closure` itself
+
+These are Codex's build/QA output living in the same worktree, not release work:
+
+| File | Proof it is generated |
+|---|---|
+| `public/version.json` | Written by `scripts/bump-version.mjs:112` on every `prebuild`. The `build` field is a **pure function of HEAD** — verified: `build == git rev-parse HEAD` exactly (`d1abfaf6d`). Regenerated, never authored. |
+| `public/sport-hub-qa-report.json` | Byte-identical to `reports/sport-hub-qa.json`; both written in the same instant (mtime `03:41:52.667769` on both), same 38 rows. Same generator, mirrored output. |
+| `reports/sport-hub-qa.json` | As above. |
+| `public/sport-hub-qa-history.json` | Bounded **rolling window of 90 entries**. Worktree vs HEAD: 9 dropped, 9 added. The dropped 9 are the **oldest** (`2026-08-24T08:49`–`12:01`); the added 9 are the **newest** (`2026-09-20T19:59`–`2026-09-21T19:41`). Proved ordered: every dropped entry predates every added entry. Retention window, not lost work. |
+
+None of these four are release work. None are staged. Nothing was discarded —
+they are left exactly as found.
+
 ### What the non-trivial ones actually are
 
 **release-notifications-0915** (6 files, 148 insertions) and
@@ -150,7 +171,7 @@ build stamp naming an older branch/SHA. Disposable.
 
 | Gate | Result |
 |---|---|
-| `LOST_PATCHES` | **none** — `UNKNOWN_NEW=0`; all 22 release-final staged deletions still exist in impl HEAD |
+| `LOST_PATCHES` | **none** — `UNKNOWN_NEW=0`; all 22 release-final staged deletions still exist in impl HEAD; the 4 generated blobs proved to be regeneration |
 | `DIRTY_UNACCOUNTED_WORKTREES` | **none** — 8/8 worktrees fully classified |
 
 **FINAL_PR_SAFE: YES** (for the source-close PR as a review artifact).
