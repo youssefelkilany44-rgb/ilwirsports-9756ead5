@@ -23,6 +23,20 @@
 - NEXT: review commit `b119d97f9`, then push only the feature branch if authorized; owner
   applies the two Spec 014 migrations and publishes the candidate before deployed proofs.
 
+## 2026-09-22 - Feature-only push verification (Codex)
+
+- PUSHED: `implement/014-final-public-release-closure` fast-forwarded from
+  `5075d12acd483caf82c195d81bf86b8b9f44f510` to
+  `61de8e6dc30c704b8a74daa662007c04b308cc01`.
+- EVIDENCE: direct `git ls-remote` verification returned the same
+  `61de8e6dc30c704b8a74daa662007c04b308cc01` for the remote feature ref. No main
+  ref, Lovable publish, production SQL, or credentials were touched.
+- LOCAL_ONLY: the three generated sport-hub QA reports remain unstaged in the
+  isolated worktree and were intentionally excluded from the push.
+- NOT DONE: owner/deployed gates remain unchanged: production migrations, deployed
+  TestSprite, HitPay settlement, authenticated browser acceptance, email delivery,
+  and physical-device FCM proof.
+
 ## 2026-09-15 - current read-only convergence checkpoint
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
