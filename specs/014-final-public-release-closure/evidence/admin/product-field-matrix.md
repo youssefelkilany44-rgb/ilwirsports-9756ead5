@@ -36,7 +36,7 @@ recording 17 and flagging the off-by-one rather than inventing an eighteenth.
 | 6 | pricing | **EXISTS** | `value={v.price_cents}` | `price_cents`, `currency` |
 | 7 | **compare price** | **MISSING** | see proof below | `compare_at_price_cents` |
 | 8 | **inventory/preorder/unlimited** | **MISSING** | see proof below | `preorder`, `unlock_level` |
-| 9 | shipping/digital fulfilment | **EXISTS** | `-product-dialog.tsx:704,714,733,802`; `value={v.pu_duration_hours}`, `value={v.pu_multiplier}` | `metadata` |
+| 9 | shipping/digital fulfilment | **PARTIAL** | see correction below | `metadata` only — no weight/dimension columns exist |
 | 10 | SEO | **EXISTS** | `value={v.seo_title}`, `value={v.seo_description}`, `value={v.seo_keywords_text}`; `SeoPreviewPanel` | `product_seo_drafts` |
 | 11 | structured data | **EXISTS** | `value={v.gtin}`, `value={v.mpn}`, `value={v.material}`, `value={v.product_type}`, `value={v.google_product_category}` | `metadata` |
 | 12 | collections | **EXISTS** | `value={v.collection_id \|\| ""}` | `collection_id` |
@@ -80,6 +80,26 @@ currently only be set by writing the database directly.
 purchase flow, and `Storefront.tsx:478` renders an unlock ladder keyed on
 `unlock_level` — **neither can be set from the admin.** These are not dead columns:
 the storefront actively depends on them and no admin path populates them.
+
+# Group 9 correction — "EXISTS" was partly wrong
+
+My first verdict for group 9 was EXISTS, based on `/shipping|weight|dimension/`
+returning 9 hits. Opening them showed **none is a shipping field**: they are the
+word "shipping" inside help text ("Digital: no shipping, excluded from stock
+gating", "honesty warnings before shipping to the storefront"), plus
+`probeVideoDimensions` — which is about video intrinsic size, not parcel size.
+
+Checked directly:
+
+    products columns matching /weight|dimension|shipping/  -> NONE
+
+So group 9 is **PARTIAL**: digital fulfilment is genuinely covered (the product_kind
+toggle plus `pu_multiplier` / `pu_duration_hours`), but there is no weight or
+dimension field anywhere, and no column to hold one. This does not change the
+T-014-052 build set — inventing weight/dimension columns would be new architecture
+the task did not specify, and `plan.md` §4 forbids creating architecture. It is
+recorded as PARTIAL so the next agent does not read "EXISTS" and assume parcels can
+be weighed.
 
 # Consequence for T-014-052 — the build set is now known and minimal
 

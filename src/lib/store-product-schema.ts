@@ -30,6 +30,13 @@ export const productSchema = z.object({
     .default("MYR"),
   is_active: z.boolean().optional(),
   product_kind: z.enum(["physical", "power_up"]).optional(),
+  // Spec 014 T-014-052 — the three columns the storefront already reads but no
+  // admin control could set. They MUST be declared here: upsertProduct validates
+  // with `productSchema.parse(d)`, and zod strips keys it does not know, so a
+  // field added to the form alone would be silently dropped before the insert.
+  compare_at_price_cents: z.number().int().min(0).nullable().optional(),
+  preorder: z.boolean().optional(),
+  unlock_level: z.number().int().min(0).nullable().optional(),
   validation_intent: z.enum(["edit", "publish"]).optional(),
   club_id: z.string().uuid().nullable().optional(),
   collection_id: z.string().uuid().nullable().optional(),
