@@ -4,6 +4,8 @@ import { Send, Loader2, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
 import { useUserId } from "@/hooks/use-user-id";
+import { useI18n } from "@/lib/i18n";
+import { SUPPORT_QUICK_ACTIONS } from "@/lib/support-quick-actions";
 
 type Msg = {
   id: string;
@@ -102,7 +104,9 @@ export function SupportChat({
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { t: translate } = useI18n();
 
   // Bootstrap: ensure thread + load messages
   useEffect(() => {
@@ -405,8 +409,34 @@ export function SupportChat({
         </div>
       )}
 
+      {/* Spec 014 T-014-046: nine guided quick actions, shown only while the
+          conversation is empty so they never crowd an active thread. They seed
+          the composer rather than sending immediately — the customer stays in
+          control of what is actually sent. */}
+      {asRole === "user" && messages.length === 0 && (
+        <div className="border-t border-border/40 px-3 pt-3">
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {SUPPORT_QUICK_ACTIONS.map((action) => (
+              <button
+                key={action.id}
+                type="button"
+                onClick={() => {
+                  const label = translate(action.labelKey);
+                  setText((prev) => (prev.trim() ? prev : label));
+                  composerRef.current?.focus();
+                }}
+                className="rounded-full border border-border/60 bg-card/60 px-3 py-1.5 text-xs text-pearl transition hover:border-emerald-glow/60 hover:text-emerald-glow"
+              >
+                {translate(action.labelKey)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="sticky bottom-0 z-10 flex items-end gap-2 border-t border-border/60 bg-black/95 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] backdrop-blur-md">
         <textarea
+          ref={composerRef}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
