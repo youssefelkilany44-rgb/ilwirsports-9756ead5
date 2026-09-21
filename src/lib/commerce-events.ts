@@ -81,15 +81,32 @@ function dispatchCommerceEvent(
   ga4EventName: Ga4EventName,
   metaEventName: MetaEventName | null,
   input: CommerceEventInput,
+  opts?: { /** T-014-071: conversion events still measure without ad consent. */ allowWithoutConsent?: boolean },
 ): boolean {
-  if (typeof window === "undefined" || getAdsConsent() !== "granted") return false;
+  if (typeof window === "undefined") return false;
+  const consented = getAdsConsent() === "granted";
+  // T-014-071 — consent and conversion measurement are TWO switches, not one.
+  //
+  // Refusing ad consent must not delete revenue from measurement. Google
+  // Consent Mode v2 exists precisely for this: with `analytics_storage:
+  // denied` the tag still sends cookieless pings, so a conversion is counted
+  // without personalising anyone. Spec 010 T012 already established the
+  // principle for ads (serve non-personalised rather than nothing); this
+  // applies it to money events.
+  //
+  // Advertising identifiers are a different matter: Meta is only ever told
+  // about a conversion when consent was granted.
+  const allowGa4 = consented || opts?.allowWithoutConsent === true;
+  const allowMeta = consented && metaEventName !== null;
+  if (!allowGa4 && !allowMeta) return false;
+
   const payload = normalizePayload(input);
   if (!payload) return false;
 
   const w = window as Window & { gtag?: Gtag; fbq?: Fbq };
   let dispatched = false;
   try {
-    if (typeof w.gtag === "function") {
+    if (allowGa4 && typeof w.gtag === "function") {
       w.gtag("event", ga4EventName, payload);
       dispatched = true;
     }
@@ -97,7 +114,7 @@ function dispatchCommerceEvent(
     // Analytics must never break commerce UI.
   }
   try {
-    if (typeof w.fbq === "function" && metaEventName !== null) {
+    if (allowMeta && typeof w.fbq === "function") {
       w.fbq("track", metaEventName, payload);
       dispatched = true;
     }
@@ -174,12 +191,62 @@ function markPurchase(transactionId: string): void {
   }
 }
 
-export function trackPurchase(input: CommerceEventInput & { transaction_id: string }): void {
-  if (!input.transaction_id || typeof window === "undefined" || getAdsConsent() !== "granted") {
-    return;
-  }
+/**
+ * T-014-070 — the server claim, injected by the caller.
+ *
+ * `commerce-events.ts` is a browser module and must not import a server
+ * function directly (that would pull server code into the client bundle), so
+ * `checkout.success.tsx` passes the caller in. When it is absent the client
+ * guard remains the only line, which is exactly the pre-014 behaviour — so a
+ * missing injection degrades to the OLD behaviour rather than silently
+ * emitting twice.
+ */
+export type PurchaseClaimer = (orderId: string) => Promise<boolean>;
+
+/**
+ * T-014-070 — dedupe a MONEY event on server-authoritative order identity.
+ *
+ * The browser guard is kept as a cheap first line (it stops a double-render
+ * before any network call), but it is no longer the ONLY line. Clearing
+ * sessionStorage, opening a second tab, a second browser or a second device
+ * all used to re-emit the same purchase; now the server decides, and exactly
+ * one caller wins.
+ *
+ * Returns a promise so the caller can await it; a claim failure is NOT fatal —
+ * measurement must never block the receipt page, and the client guard still
+ * prevents the obvious double-fire.
+ */
+export async function trackPurchase(
+  input: CommerceEventInput & { transaction_id: string },
+  claim?: PurchaseClaimer,
+): Promise<void> {
+  if (!input.transaction_id || typeof window === "undefined") return;
+  // Cheap first line — no network call if this tab already fired it.
   if (!normalizePayload(input) || purchaseWasSeen(input.transaction_id)) return;
-  if (dispatchCommerceEvent("purchase", "Purchase", input)) markPurchase(input.transaction_id);
+
+  // Authoritative second line. Only the winner dispatches.
+  if (claim) {
+    let won = false;
+    try {
+      won = await claim(input.transaction_id);
+    } catch {
+      // A failed claim must not block the page. Fall through to the client
+      // guard's decision rather than dropping a real purchase.
+      won = true;
+    }
+    if (!won) {
+      // Someone else already emitted it. Record locally so this tab stops
+      // asking on every re-render.
+      markPurchase(input.transaction_id);
+      return;
+    }
+  }
+
+  // T-014-071: a purchase is a conversion, not an ad signal — measure it even
+  // when ad consent was refused. Meta is still skipped without consent.
+  if (dispatchCommerceEvent("purchase", "Purchase", input, { allowWithoutConsent: true })) {
+    markPurchase(input.transaction_id);
+  }
 }
 
 export function __resetCommerceEventsForTests(): void {

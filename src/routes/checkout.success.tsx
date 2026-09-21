@@ -11,7 +11,8 @@ import { ReceiptStatusIndicator } from "@/components/ReceiptStatusIndicator";
 import { getOrderByToken, resendGuestSignInLink } from "@/lib/guest-checkout.functions";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { getOrderReceiptStatus } from "@/lib/payment-debug.functions";
-import { trackPurchase } from "@/lib/commerce-events";
+import { trackPurchase, type PurchaseClaimer } from "@/lib/commerce-events";
+import { claimPurchaseEmission } from "@/lib/commerce-events.functions";
 import { useMembership } from "@/hooks/use-membership";
 import { computeMembershipUpsell, formatPriceCents } from "@/lib/store-pricing";
 import { CommerceQuoteSummary } from "@/components/store/CommerceQuoteSummary";
@@ -100,22 +101,44 @@ function SuccessPage() {
   const purchaseOrder = (isGuestView ? guestOrder.data : signedInReceipt.data) as
     | PurchaseOrder
     | undefined;
+
+  // T-014-070: the server is the dedupe authority for the money event. The
+  // browser guard in commerce-events.ts stays as a cheap first line, but this
+  // is what stops a cleared sessionStorage, a second tab, a second browser or a
+  // second device from re-emitting the same purchase into GA4.
+  const claimEmission = useServerFn(claimPurchaseEmission);
+  const claimPurchase: PurchaseClaimer = async (orderId) => {
+    try {
+      const res = await claimEmission({ data: { order_id: orderId } });
+      return res?.claimed !== false;
+    } catch {
+      // Never drop a real purchase because the claim call failed.
+      return true;
+    }
+  };
+
   useEffect(() => {
     if (!order_id || !purchaseOrder) return;
     const status = String(purchaseOrder.payment_status ?? purchaseOrder.status ?? "").toLowerCase();
     if (status !== "paid" && status !== "succeeded") return;
-    trackPurchase({
-      transaction_id: order_id,
-      value: Number(purchaseOrder.total_cents ?? 0) / 100,
-      currency: purchaseOrder.currency ?? "MYR",
-      items: (purchaseOrder.order_items ?? []).map((item) => ({
-        item_id: item.id ?? item.variant_id ?? order_id,
-        item_name: item.product_title ?? "Item",
-        price: Number(item.unit_price_cents ?? 0) / 100,
-        quantity: Number(item.quantity ?? 1),
+    void trackPurchase(
+      {
+        transaction_id: order_id,
+        value: Number(purchaseOrder.total_cents ?? 0) / 100,
         currency: purchaseOrder.currency ?? "MYR",
-      })),
-    });
+        items: (purchaseOrder.order_items ?? []).map((item) => ({
+          item_id: item.id ?? item.variant_id ?? order_id,
+          item_name: item.product_title ?? "Item",
+          price: Number(item.unit_price_cents ?? 0) / 100,
+          quantity: Number(item.quantity ?? 1),
+          currency: purchaseOrder.currency ?? "MYR",
+        })),
+      },
+      claimPurchase,
+    );
+    // `claimPurchase` is recreated each render but only calls the server; it is
+    // deliberately not a dependency, or the effect would refire on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [order_id, purchaseOrder]);
 
   const ref = order_id ? order_id.slice(0, 8) : null;
