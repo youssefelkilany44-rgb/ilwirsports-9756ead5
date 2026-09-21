@@ -1,4 +1,43 @@
 
+## 2026-09-21 - SPEC 014 FINAL PUBLIC RELEASE CLOSURE: executable backlog at zero, converge run
+
+Branch `implement/014-final-public-release-closure`. Head **`f93807471`** (pushed).
+origin/main `fe319cb6d` unchanged. PR #11 fast-forwarded at `80bd2c622`; PR #10 NOT merged (planning only).
+
+TASK CENSUS after this pass: **0 queued**, 13 blocked (each naming its gate), 28 source-done, 11 runtime-proven.
+Closed this pass: T-014-002, T-014-076, T-014-091, T-014-092, T-014-095.
+Converge appended Phase 7 with five uncovered gaps: T-014-208 (CRITICAL, Constitution XIV sub-44px
+tap targets), T-014-209 (signed-out /profile drops the tab bar), T-014-210 (mailstats guard runtime
+re-proof), T-014-211 (RTL never run), T-014-212 (offline/retry, slow response, double-click, deep-link).
+
+VERIFIED (commands + outputs in `specs/014-final-public-release-closure/evidence/completion-report.md`):
+- T-014-002: five named membership files **60/60** at code byte-identical to PR #9 head `910e13a2`
+  (42/42 bar exceeded, not missed); all ten membership suites 132/132; typecheck 0; build 0.
+- T-014-091: `scripts/store-matrix.mjs` 49 rows (7 widths x 7 surfaces), 0 unreachable; overflow 0,
+  one-main 0, raw-error 0; negative control fires on a planted-broken page.
+- T-014-092: `scripts/trust-sweep.mjs` grep 1,578 files / 59 raw hits / **REVIEW 0**; DOM 7 surfaces
+  0 findings; negative control catches every planted class.
+- T-014-076: `scripts/notification-truth-split.mjs` 9 lanes **1 green / 5 red / 3 not-proven**;
+  live reads: fcm_tokens 9/5 users, push_dispatch_attempts **0**, email 62 sent / 45 failed.
+- T-014-095: honest completion report with VERIFIED / FAILED / BLOCKED / NOT DONE / NEXT SAFE ACTION.
+- Real Postgres: both Wave-4 migrations apply clean on a disposable postgres:16-alpine; purchase-claim
+  post-apply checks all pass; membership lease/RLA suites provision their own container.
+
+SEVEN HARNESS BUGS were caught by the harnesses' own negative controls and fixed: unreachable-target
+false pass (exit 5 now), arg parsing, alpha compositing, `:focus` pseudo returning empty strings in
+Chrome 153, oklab/oklch/lab not normalized, `querySelector("nav")` picking a footer list, and
+skeleton-at-1.5s scored as "indefinite".
+
+BLOCKED, unchanged: OG-201 (CI runners dead, 100/100 fail in ~1s), OG-202 (HitPay sandbox creds),
+OG-204 (publish owner-gated - deployed `fe319cb6d` predates all Wave 2-5 work, **GIT != LIVE**),
+OG-207 (email provider), OG-208 (FCM device).
+
+OWNER ACTIONS OUTSTANDING: (1) apply + COMMIT `20260921090000_support_notification_fanout_repair.sql`
+before any support message is processed; (2) apply `20260921093000_purchase_emission_claim.sql`;
+(3) ROTATE the credential exposed in `skills-external.zip` (path reported only, value never printed);
+(4) restore CI runners; (5) publish a candidate, then run the deployed acceptance lane.
+
+NEXT SAFE ACTION: publish `f93807471`. Every remaining P0 is blocked on the same thing.
 ## 2026-09-20 - FINAL RELEASE CONVERGENCE: one releasable branch from origin/main 161e4c812
 
 Branch `release/final-store-hitpay-2026-09-20` (base origin/main 161e4c812). All executable release work done in source; stopped at owner/provider/device gates per §15.
