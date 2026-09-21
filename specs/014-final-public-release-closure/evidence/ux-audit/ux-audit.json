@@ -1,0 +1,1894 @@
+{
+  "task": "T-014-140",
+  "generatedAt": "2026-09-21T13:32:39.085Z",
+  "base": "http://127.0.0.1:4319",
+  "targetKind": "LOCAL",
+  "browser": "chrome 153.0.8010.48",
+  "mode": "PLAYWRIGHT",
+  "widths": [
+    375,
+    768
+  ],
+  "checks": [
+    "overflow",
+    "targets",
+    "contrast",
+    "focus",
+    "states",
+    "deadControls"
+  ],
+  "surfaces": [
+    {
+      "surface": "/",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 41,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "About",
+              "w": 34,
+              "h": 18,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Contact",
+              "w": 45,
+              "h": 18,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Privacy",
+              "w": 40,
+              "h": 18,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Terms",
+              "w": 34,
+              "h": 18,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 35,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 14
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 1,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 41,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "About",
+              "w": 34,
+              "h": 18,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Contact",
+              "w": 45,
+              "h": 18,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Privacy",
+              "w": 40,
+              "h": 18,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Terms",
+              "w": 34,
+              "h": 18,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 35,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 14
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 1,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 41,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "About",
+              "w": 34,
+              "h": 18,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Contact",
+              "w": 45,
+              "h": 18,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Privacy",
+              "w": 40,
+              "h": 18,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Terms",
+              "w": 34,
+              "h": 18,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 37,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 14
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 1,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 41,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "About",
+              "w": 34,
+              "h": 18,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Contact",
+              "w": 45,
+              "h": 18,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Privacy",
+              "w": 40,
+              "h": 18,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Terms",
+              "w": 34,
+              "h": 18,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 37,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 14
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 1,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 44,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 52,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 14
+            },
+            {
+              "tag": "button",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 11
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 44,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 52,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 14
+            },
+            {
+              "tag": "button",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 11
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 45,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Locker",
+              "w": 90,
+              "h": 35,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 14
+            },
+            {
+              "tag": "button",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 11
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 45,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "div",
+              "text": "",
+              "w": 36,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "a",
+              "text": "Locker",
+              "w": 90,
+              "h": 35,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 14
+            },
+            {
+              "tag": "button",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 11
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 14
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 14
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "button",
+              "text": "Sign in",
+              "w": 188,
+              "h": 44,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "Sign up",
+              "w": 188,
+              "h": 44,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 14
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 14
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/orders",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 30,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "a",
+              "text": "Message support",
+              "w": 138,
+              "h": 31,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 30,
+          "withVisibleRing": 30,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 1,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/orders",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 30,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "a",
+              "text": "Message support",
+              "w": 138,
+              "h": 31,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 30,
+          "withVisibleRing": 30,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 1,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/orders",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 30,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "a",
+              "text": "Message support",
+              "w": 138,
+              "h": 31,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 30,
+          "withVisibleRing": 30,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 1,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/orders",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 30,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "a",
+              "text": "Message support",
+              "w": 138,
+              "h": 31,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 30,
+          "withVisibleRing": 30,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 1,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/cart",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 30,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 26,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 30,
+          "withVisibleRing": 30,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 1,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/cart",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 30,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 26,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 30,
+          "withVisibleRing": 30,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 1,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/cart",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 30,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 26,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 30,
+          "withVisibleRing": 30,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 1,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/cart",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 30,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 26,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 30,
+          "withVisibleRing": 30,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 1,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/checkout",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 29,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "a",
+              "text": "Sign in",
+              "w": 101,
+              "h": 34,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 29,
+          "withVisibleRing": 29,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 0,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/checkout",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 29,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "a",
+              "text": "Sign in",
+              "w": 101,
+              "h": 34,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 29,
+          "withVisibleRing": 29,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 0,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/checkout",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 29,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "a",
+              "text": "Sign in",
+              "w": 101,
+              "h": 34,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 29,
+          "withVisibleRing": 29,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 0,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/checkout",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 29,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "a",
+              "text": "Sign in",
+              "w": 101,
+              "h": 34,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 1,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 29,
+          "withVisibleRing": 29,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 0,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/admin",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 18,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "input",
+              "text": "",
+              "w": 261,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "input",
+              "text": "",
+              "w": 261,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "Sign in",
+              "w": 261,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "Continue with Google",
+              "w": 261,
+              "h": 36,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 4,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 21,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 18,
+          "withVisibleRing": 18,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 2,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/admin",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 18,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "input",
+              "text": "",
+              "w": 261,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "input",
+              "text": "",
+              "w": 261,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "Sign in",
+              "w": 261,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "Continue with Google",
+              "w": 261,
+              "h": 36,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 4,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 21,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 18,
+          "withVisibleRing": 18,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 2,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/admin",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 18,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "input",
+              "text": "",
+              "w": 382,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "input",
+              "text": "",
+              "w": 382,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "Sign in",
+              "w": 382,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "Continue with Google",
+              "w": 382,
+              "h": 36,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 4,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 21,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 18,
+          "withVisibleRing": 18,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 2,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/admin",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 18,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "input",
+              "text": "",
+              "w": 382,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "input",
+              "text": "",
+              "w": 382,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "Sign in",
+              "w": 382,
+              "h": 36,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "Continue with Google",
+              "w": 382,
+              "h": 36,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 4,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 21,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "focus": {
+          "checked": 18,
+          "withVisibleRing": 18,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 2,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    }
+  ],
+  "summary": {
+    "surfacesMeasured": 28,
+    "surfacesAttempted": 28,
+    "surfacesUnreachable": 0,
+    "surfacesWithFindings": 24,
+    "totalFindings": 37
+  }
+}

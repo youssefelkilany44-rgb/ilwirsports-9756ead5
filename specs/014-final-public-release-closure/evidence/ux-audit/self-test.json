@@ -1,0 +1,282 @@
+{
+  "task": "T-014-140",
+  "generatedAt": "2026-09-21T13:30:35.564Z",
+  "base": null,
+  "targetKind": "FIXTURE",
+  "browser": "chrome 153.0.8010.48",
+  "mode": "PLAYWRIGHT",
+  "widths": [
+    375
+  ],
+  "checks": [
+    "overflow",
+    "targets",
+    "contrast",
+    "focus",
+    "states",
+    "deadControls"
+  ],
+  "surfaces": [
+    {
+      "surface": "SELF_TEST_FIXTURE",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 900,
+          "viewportWidth": 375,
+          "ok": false
+        },
+        "targets": {
+          "checked": 6,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "button",
+              "text": "tiny target",
+              "w": 30,
+              "h": 30,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "no focus ring",
+              "w": 57,
+              "h": 21,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "default ua ring",
+              "w": 75,
+              "h": 21,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "deco pseudo small",
+              "w": 30,
+              "h": 30,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 4,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 10,
+          "offenders": [
+            {
+              "tag": "p",
+              "text": "low contrast body copy",
+              "color": "rgba(245, 245, 245, 0.4)",
+              "background": "rgb(11, 11, 12)",
+              "ratio": 3.56,
+              "need": 4.5,
+              "fontSize": 14
+            },
+            {
+              "tag": "p",
+              "text": "oklch low contrast copy",
+              "color": "oklch(0.3 0.01 250)",
+              "background": "rgb(8, 15, 11)",
+              "ratio": 1.42,
+              "need": 4.5,
+              "fontSize": 14
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 6,
+          "withVisibleRing": 5,
+          "missingRing": [
+            {
+              "tag": "button",
+              "text": "no focus ring",
+              "outline": "none 3px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [
+            "bare failure with no recovery"
+          ],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": false
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [
+            {
+              "tag": "button",
+              "text": "tiny target"
+            },
+            {
+              "tag": "button",
+              "text": "no focus ring"
+            },
+            {
+              "tag": "button",
+              "text": "default ua ring"
+            },
+            {
+              "tag": "button",
+              "text": "tap expanded"
+            },
+            {
+              "tag": "button",
+              "text": "deco pseudo small"
+            },
+            {
+              "tag": "div",
+              "text": "dead control"
+            }
+          ],
+          "deadCount": 6,
+          "ok": false
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "SELF_TEST_FIXTURE",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 900,
+          "viewportWidth": 375,
+          "ok": false
+        },
+        "targets": {
+          "checked": 6,
+          "minPx": 44,
+          "offenders": [
+            {
+              "tag": "button",
+              "text": "tiny target",
+              "w": 30,
+              "h": 30,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "no focus ring",
+              "w": 57,
+              "h": 21,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "default ua ring",
+              "w": 75,
+              "h": 21,
+              "via": "box"
+            },
+            {
+              "tag": "button",
+              "text": "deco pseudo small",
+              "w": 30,
+              "h": 30,
+              "via": "box"
+            }
+          ],
+          "offenderCount": 4,
+          "ok": false
+        },
+        "contrast": {
+          "checked": 10,
+          "offenders": [
+            {
+              "tag": "p",
+              "text": "low contrast body copy",
+              "color": "rgba(245, 245, 245, 0.4)",
+              "background": "rgb(11, 11, 12)",
+              "ratio": 3.56,
+              "need": 4.5,
+              "fontSize": 14
+            },
+            {
+              "tag": "p",
+              "text": "oklch low contrast copy",
+              "color": "oklch(0.3 0.01 250)",
+              "background": "rgb(8, 15, 11)",
+              "ratio": 1.42,
+              "need": 4.5,
+              "fontSize": 14
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 6,
+          "withVisibleRing": 5,
+          "missingRing": [
+            {
+              "tag": "button",
+              "text": "no focus ring",
+              "outline": "none 3px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [
+            "bare failure with no recovery"
+          ],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": false
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [
+            {
+              "tag": "button",
+              "text": "tiny target"
+            },
+            {
+              "tag": "button",
+              "text": "no focus ring"
+            },
+            {
+              "tag": "button",
+              "text": "default ua ring"
+            },
+            {
+              "tag": "button",
+              "text": "tap expanded"
+            },
+            {
+              "tag": "button",
+              "text": "deco pseudo small"
+            },
+            {
+              "tag": "div",
+              "text": "dead control"
+            }
+          ],
+          "deadCount": 6,
+          "ok": false
+        }
+      },
+      "consoleErrors": []
+    }
+  ],
+  "summary": {
+    "surfacesMeasured": 2,
+    "surfacesAttempted": 2,
+    "surfacesUnreachable": 0,
+    "surfacesWithFindings": 2,
+    "totalFindings": 12
+  }
+}

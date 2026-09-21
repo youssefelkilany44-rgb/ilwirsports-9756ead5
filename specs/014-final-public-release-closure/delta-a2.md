@@ -294,7 +294,7 @@ Only real skills. `agent-context/skills/*` unless prefixed `repo:` (= `.claude/s
   the second anchor read returns 200, the flip control passes, and the stale source-asserting
   test is either repaired or deleted with a recorded reason.
 
-### `[ ] T-014-140` — UI/Product Experience Auditor harness · **P0**
+### `[x] T-014-140` — UI/Product Experience Auditor harness · **P0**
 - **PURPOSE:** make FR-248 executable and repeatable instead of a matter of taste.
 - **EXACT FILE/AREA:** new `scripts/ux-audit.mjs` + `specs/014-.../evidence/ux-audit/*.json`.
   Reuse the launch chain from `T-014-025` (bundled chromium ICU-aborts; real Chrome 153 works).
