@@ -1,3 +1,72 @@
+## 2026-09-22 - SPEC 014: Phase 7 gaps closed (T-208/209/211/212); final source close
+
+Branch `implement/014-final-public-release-closure`. Head **`74ca8960e`** (pushed).
+origin/main `fe319cb6d` unchanged; branch 0 behind / 39 ahead. PR #10 NOT merged (planning only).
+
+TASK CENSUS: **0 queued**, 14 blocked (each naming its gate), 32 source-done, 11 runtime-proven.
+Phase 7 is now fully closed except T-014-210, the only task genuinely gated on OG-204.
+
+CLOSED THIS PASS:
+- **T-014-208** (P0 CRITICAL, Constitution XIV): 13 sub-44px controls fixed across 9 components.
+  Two strategies, chosen per surface so density is preserved: `tap-44` (hit-area only, via
+  pseudo-element) inside dense rows; `min-h-[44px]`/`h-11` where the control has room.
+  `TopBar` motion wrapper was a focusable 36px phantom tab stop -> `tabIndex={-1}`.
+  store-matrix **42/42 rows**, ux-audit **0/72 target offenders**, RTL **30/30**.
+- **T-014-209**: NO product defect. `/login` is deliberately nav-free (`__root.tsx:667`);
+  measured **15 same-origin exits**. The harness was judging a correct design wrong: it now
+  judges nav-free routes on exits, not on a tab bar that was never meant to be there.
+- **T-014-211**: RTL **is** in scope (LOCALES `ar`+`ur` `dir:'rtl'`; `$locale.tsx` sets
+  `documentElement.dir`; codes are `{lang}-{country}` -> `/ar-ae`, `/ur-pk`). New
+  `scripts/rtl-matrix.mjs`: 30 rows, 5 RTL surfaces x 6 widths, 0 failures, negative control
+  PASSED, `rtlPagesMeasured: 30` proving it really rendered RTL. One real defect fixed
+  (`Back home` link 140x40). Deployed half BLOCKED(OG-204).
+- **T-014-212**: new `scripts/interaction-matrix.mjs`, 6 checks -> **4 PASS, 2 honestly
+  `not-exercised`**, 0 FAIL, negative control PASSED. Deployed half BLOCKED(OG-204).
+
+EVIDENCE-INTEGRITY FIX (self-reported): `wrangler dev` serves the built `public/index.html`
+(2,027-byte native-app shell) at `/`, which runs `window.location.replace("https://ilwirsports.app/?source=native")`.
+Every earlier `/` measurement in BOTH harnesses was silently measuring **PRODUCTION** while the
+report said LOCAL. Both harnesses now hard-fail a row that lands off-origin; a control proves the
+guard fires on `https://ilwirsports.app/?source=native`. `/` was removed from the default surface
+lists. This invalidated the previously reported "20 target findings on `/`" and the
+`HomeIntro.tsx:77-80` claim as *measured* evidence (the code fix stands on its own merits).
+
+TWO FALSE PASS VERDICTS IN MY OWN NEW HARNESS, caught by reading raw measurements not verdicts:
+- offline check had scored PASS on **Chrome's own offline error page** ("Checking the network
+  cables") - the app never rendered. Now `not-exercised`.
+- double-click check had scored PASS on **0 navigations** - the click never fired. Zero effects
+  proves nothing. Now `not-exercised`; a real proof needs a mutating action on live data.
+
+FOUR HARNESS DEFECTS FIXED (each had been producing wrong numbers): cross-origin measurement,
+sub-pixel rounding (`min-height:44px` measuring 43.9999 rejected correct controls), gradient
+backgrounds (`backgroundColor` is transparent under `background-image`; the contrast walker now
+scores against every declared gradient stop), `querySelector("nav")` picking a static footer list.
+
+ORPHAN-BRANCH AUDIT (patch-equivalence, not commit counts): 6 branches classified,
+**ACTUALLY_MISSING: none**. `hotfix/membership-ledger-*` = all 4 commits already upstream
+(`git cherry` all `-`); `program/membership-issue5` = `+` by SHA but its content is in HEAD via
+`d025b8def` (`merge-base --is-ancestor` confirms, all files present); `release/final-store-hitpay`
+and `implement/spec-kit-phase-b` = `ahead=0`; PR #10 = PLANNING_ONLY (its raw diff shows
+`-26,087` which is its OLDER BASE missing this branch's work, not work of its own).
+No branch or worktree deleted, per directive.
+
+GATES: typecheck **EXIT=0**; build **EXIT=0**; focused **46/46**; full suite **7295 passed /
+1 failed / 165 skipped** - the single failure is the pre-existing environmental T208
+(`androidRoot` null on Windows, `specs-location-gate.test.ts:94`); real-Postgres membership
+**22/22**; migration gates **33/33**; 3 DB suites skipped because `psql` is not on PATH (they
+skip loudly by design - never fake-passed).
+
+BLOCKED, unchanged: OG-201 (CI runners dead), OG-202 (HitPay sandbox creds), OG-204 (publish
+owner-gated - **GIT != LIVE**), OG-207 (email provider), OG-208 (FCM device).
+
+OWNER ACTIONS OUTSTANDING: (1) apply + COMMIT `20260921090000_support_notification_fanout_repair.sql`
+before any support message is processed; (2) apply `20260921093000_purchase_emission_claim.sql`;
+(3) ROTATE the credential exposed in `skills-external.zip` (path reported only, value never printed);
+(4) restore CI runners; (5) publish a candidate, then run the deployed acceptance lane.
+
+NEXT SAFE ACTION: publish `74ca8960e`. T-014-210 is the only task left, and it is blocked on
+exactly that.
+
 
 ## 2026-09-21 - SPEC 014 FINAL PUBLIC RELEASE CLOSURE: executable backlog at zero, converge run
 
