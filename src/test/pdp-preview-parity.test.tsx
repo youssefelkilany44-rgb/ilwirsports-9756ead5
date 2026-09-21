@@ -28,20 +28,12 @@ afterEach(cleanup);
 function flagshipMedia(): GalleryMedia[] {
   return [
     {
-      id: "m1",
       url: "/store/ilwir-home-kit/signal-jersey.png",
       alt: "Signal jersey front",
-      position: 0,
-      is_primary: true,
-      media_kind: "image",
     },
     {
-      id: "m2",
       url: "/store/ilwir-home-kit/match-kit.png",
       alt: "Match kit",
-      position: 1,
-      is_primary: false,
-      media_kind: "image",
     },
   ];
 }
@@ -135,12 +127,8 @@ describe("T-014-054 — gallery output is identical for preview and live data", 
     const second = renderGallery({
       images: [
         {
-          id: "m2",
           url: "/store/ilwir-home-kit/match-kit.png",
           alt: "Match kit",
-          position: 0,
-          is_primary: true,
-          media_kind: "image",
         },
       ],
       activeExternalUrl: "/store/ilwir-home-kit/match-kit.png",

@@ -712,7 +712,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/admin/denied-side.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-058 — Customer order journey states
+## [x] T-014-058 — Customer order journey states
 
 - **Priority:** P0
 - **Objective:** purchase · payment handoff · processing · paid · receipt · order detail · tracking · refund state · support, each honest.
