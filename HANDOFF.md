@@ -1,3 +1,54 @@
+## 2026-09-22 - SPEC 014: ASTRA lossless-convergence reconciled; candidate FINAL_PR_SAFE
+
+Branch `implement/014-final-public-release-closure`. Candidate **`b7f3f6fd6`** (pushed,
+remote == local). origin/main `fe319cb6d` unchanged; branch **0 behind / 44 ahead**.
+PR #12 open, DRAFT, DO NOT MERGE. PR #10 NOT merged (planning only).
+
+ASTRA's four pre-release findings, all resolved by measurement (full write-up:
+`specs/014-final-public-release-closure/evidence/astra-reconciliation.md`):
+
+1. **`9cfa0939` LOW_STOCK_THRESHOLD — ACTUALLY_REQUIRED, patched.** `git cherry` said
+   `+`; `ProductDetail.tsx:1307` reads the symbol from the mocked `store-badges`, and
+   `pdp-restock-notify.test.tsx` mocked it without the key, so the low-stock branch ran
+   against `undefined` instead of `10`. Smallest correct patch applied to that file and
+   `store-quick-add.test.tsx` (value `10`, matching `store-badges.ts:15`). Not a
+   cherry-pick — the commit's other 5 files already had it, and its
+   `commerce-events.test.ts` hunk is a consent seed already present.
+2. **`ba9abce7` attendance — DOCUMENTATION STALE, description only.** The registry
+   still called the retired direct PostgREST `attended_at` write canonical. Live path is
+   `consume_attendance_challenge` (`attendance.functions.ts:348`) stamping inside the
+   SECURITY DEFINER RPC (migration `20260918090000`). Updated that one entry's
+   `auditDestination` + `notes` text. No RPC/source/test behaviour touched.
+3. **Worktree audit — 8/8 classified, `UNKNOWN_NEW=0`.** notifications-0915 (6 files)
+   and refunds-0915 (3 files) dirty code is **byte-identical** to files already in this
+   branch. release-final-2026-09-20's staged 11-file diff *reduces* 675 lines and reverts
+   T-014-023/T-014-030; all 22 of its staged deletions still exist in this branch.
+   convergence-0917 = QA output; hitpay-cas-patch = build stamp. The 4 dirty files in
+   `impl-014-closure` are GENERATED_DISPOSABLE (version.json `build` == HEAD exactly;
+   the sport-hub-qa pair are byte-identical mirrors; the history file is a bounded
+   90-entry rolling window where every dropped entry predates every added one).
+   **Nothing was cleaned, reset, stashed or deleted.**
+4. **`LOST_PATCHES=none`, `DIRTY_UNACCOUNTED_WORKTREES=none` → FINAL_PR_SAFE=YES.**
+
+PRE-MERGE VERIFICATION (all 10 checks, on `b7f3f6fd6`):
+`fetch --all --prune` run · origin/main **not advanced** · **0 behind** ·
+`git diff --check` clean (range-check flags only vendored `agent-context/` docs +
+captured evidence `.txt`; **0 source/migration/script files**) · typecheck **EXIT=0** ·
+build **EXIT=0** · focused suites **23 files / 232 tests pass** · the two production
+migrations byte-identical to the tested files (`a284e0c05` / `c556fdac7`) ·
+no dirty tracked worktree holds release work · PR #10 contributes no missing patch.
+
+ALSO THIS PASS: PR #10's only non-deletion asset — its 22-row §9 gallery acceptance
+matrix + 9.23 external-practice grounding + 9.24 limits — adopted into
+`.claude/skills/ilwir-product-media-standard/SKILL.md`, while **keeping** this branch's
+measured intrinsic-dimensions gate (720×1280 film, NULL aspect columns) and the
+evidence-discipline rule that PR #10's older base never had.
+
+READY_FOR_OWNER_MIGRATIONS=YES · READY_FOR_PR12_MERGE=YES. Merge/publish still
+owner-gated (OG-203/OG-204) — not performed.
+
+---
+
 ## 2026-09-22 - SPEC 014: Phase 7 gaps closed (T-208/209/211/212); final source close
 
 Branch `implement/014-final-public-release-closure`. Head **`74ca8960e`** (pushed).
