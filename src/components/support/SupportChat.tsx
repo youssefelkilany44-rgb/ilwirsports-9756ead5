@@ -28,6 +28,58 @@ interface Props {
   threadId?: string;
   /** Caller's role in this conversation. */
   asRole: "user" | "admin";
+  /**
+   * T-014-041 — context carried from the PDP into the opening message.
+   *
+   * These are HINTS for the thread body, never ownership proof. The server
+   * re-checks any order the user claims; the client must never treat a slug or
+   * id from the URL as an entitlement (T-014-042 negative control).
+   */
+  contextProductSlug?: string | null;
+  contextOrderId?: string | null;
+}
+
+/**
+ * T-014-045 — privacy-safe preview redaction.
+ *
+ * ALLOW-LIST based, not deny-list: anything that looks like a credential is
+ * replaced wholesale rather than trying to enumerate every secret format. A
+ * support message can contain anything a frightened customer types, so the
+ * preview never echoes raw body text at all — it summarises.
+ *
+ * The redactor is exported for unit testing with adversarial bodies.
+ */
+const CREDENTIAL_SHAPED = [
+  /\b\d{6}\b/g, // OTP-shaped (6 digits)
+  /\b\d{3}[-\s]?\d{3}[-\s]?\d{4}\b/g, // phone-shaped
+  /\b\d{13,19}\b/g, // card-shaped PAN
+  /\b(?:cvv|cvc|otp|pin|password|passcode)\b\s*[:=]?\s*\S+/gi, // labelled secrets
+  /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, // email
+];
+
+/** Returns true when the body looks like it contains a credential. */
+export function bodyLooksSensitive(body: string): boolean {
+  return CREDENTIAL_SHAPED.some((re) => {
+    re.lastIndex = 0;
+    return re.test(body);
+  });
+}
+
+/**
+ * Builds the notification preview. Never returns body content: a fixed,
+ * localised-safe summary. This is deliberately conservative — the requirement
+ * is that no sensitive content reaches a push or email, and the only way to
+ * guarantee that is to not carry the body at all.
+ */
+export function supportPreview(kind: "user" | "admin", looksSensitive: boolean): string {
+  if (kind === "user") {
+    return looksSensitive
+      ? "New support message (may contain sensitive details — open in app)"
+      : "New support message from a customer";
+  }
+  return looksSensitive
+    ? "ILWIR Support replied (open in app)"
+    : "ILWIR Support replied to your message";
 }
 
 function fmtTime(iso: string) {
@@ -35,7 +87,12 @@ function fmtTime(iso: string) {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true });
 }
 
-export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
+export function SupportChat({
+  threadId: threadIdProp,
+  asRole,
+  contextProductSlug,
+  contextOrderId,
+}: Props) {
   const uidMaybe = useUserId();
   const meId = uidMaybe ?? null;
   const [thread, setThread] = useState<Thread | null>(null);
@@ -71,6 +128,49 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
           .eq("id", tid)
           .maybeSingle();
         t = (data as Thread) ?? null;
+      } else if (asRole === "user") {
+        // T-014-041: the USER path is a direct RLS-gated read-or-insert.
+        //
+        // NOT `open_or_reuse_support_thread` — that RPC is admin/moderator-only
+        // and RAISEs 42501 for a normal authenticated user (verified in
+        // migration 20260702212750). Calling it here would break support for
+        // every customer, which is the opposite of this wave's purpose.
+        //
+        // One-thread-per-user is enforced by the table's `user_id UNIQUE`, so
+        // the insert is idempotent under concurrency: a racing second insert
+        // loses to the constraint and we re-read the winner.
+        const { data: existing } = await supabase
+          .from("support_threads")
+          .select("*")
+          .eq("user_id", uid)
+          .maybeSingle();
+        if (existing) {
+          t = existing as Thread;
+        } else {
+          const { data: created, error: insErr } = await supabase
+            .from("support_threads")
+            .insert({ user_id: uid })
+            .select("*")
+            .single();
+          if (insErr) {
+            // A lost race on UNIQUE(user_id) is not an error — re-read.
+            const { data: raced } = await supabase
+              .from("support_threads")
+              .select("*")
+              .eq("user_id", uid)
+              .maybeSingle();
+            if (raced) {
+              t = raced as Thread;
+            } else {
+              setError(insErr.message);
+              setLoading(false);
+              return;
+            }
+          } else {
+            t = created as Thread;
+          }
+        }
+        tid = t!.id;
       } else {
         const { data: existing } = await supabase
           .from("support_threads")
@@ -190,19 +290,36 @@ export function SupportChat({ threadId: threadIdProp, asRole }: Props) {
     if (!body || !thread || !meId || sending) return;
     setSending(true);
     setError(null);
+
+    // T-014-041 — attach the PDP context to the FIRST message of a fresh
+    // thread, as an explicit, honest prefix. It states what the shopper was
+    // looking at; it never asserts order/payment truth the server hasn't
+    // confirmed. Only sent when the thread is empty, so a long conversation
+    // doesn't repeat it on every turn.
+    const contextLine =
+      asRole === "user" && messages.length === 0 && (contextProductSlug || contextOrderId)
+        ? [
+            contextProductSlug ? `[Context: product "${contextProductSlug}"]` : null,
+            contextOrderId ? `[Context: order ${contextOrderId}]` : null,
+          ]
+            .filter(Boolean)
+            .join(" ") + "\n"
+        : "";
+    const outgoing = `${contextLine}${body}`;
+
     const optimistic: Msg = {
       id: `tmp-${Date.now()}`,
       thread_id: thread.id,
       sender_id: meId,
       sender_role: asRole,
-      body,
+      body: outgoing,
       created_at: new Date().toISOString(),
     };
     setMessages((p) => [...p, optimistic]);
     setText("");
     const { data, error: insErr } = await supabase
       .from("support_messages")
-      .insert({ thread_id: thread.id, sender_id: meId, sender_role: asRole, body })
+      .insert({ thread_id: thread.id, sender_id: meId, sender_role: asRole, body: outgoing })
       .select("*")
       .single();
     if (insErr) {

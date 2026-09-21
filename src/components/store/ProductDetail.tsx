@@ -25,6 +25,8 @@ import { DevPdpDebugPanel, useDevNow } from "./DevPdpTools";
 import { WishlistButton } from "./WishlistButton";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
+import { SupportChat } from "@/components/support/SupportChat";
+import { useUserId } from "@/hooks/use-user-id";
 import { dominantBenefit, dominantBenefitLabelKey } from "@/lib/commerce-benefit-label";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
@@ -295,6 +297,37 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   }, []);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [autoApplied, setAutoApplied] = useState(false);
+
+  // T-014-040/041/042 — support chat-first entry.
+  // `supportOpen` mounts the inline chat; `supportContext` is what we hand it.
+  // A guest is sent to /login with THIS PDP as the return route (plus the order
+  // hint if one is in the URL), so the context survives the auth boundary —
+  // the single most common way a support entry point becomes decorative.
+  const supportUserId = useUserId();
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [supportContext, setSupportContext] = useState<{
+    slug: string | null;
+    orderId: string | null;
+  }>({ slug: null, orderId: null });
+
+  const openSupport = () => {
+    // The order hint is whatever the shopper already had in their URL. It is a
+    // HINT for the thread body, never proof of ownership — the server re-checks.
+    const orderHint =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("order")
+        : null;
+
+    if (supportUserId === undefined) return; // auth still hydrating
+
+    if (!supportUserId) {
+      const returnTo = `/product/${slug}${orderHint ? `?order=${encodeURIComponent(orderHint)}` : ""}`;
+      navigate({ to: "/login", search: { redirect: returnTo } as never });
+      return;
+    }
+    setSupportContext({ slug, orderId: orderHint });
+    setSupportOpen(true);
+  };
   const [upsell, setUpsell] = useState<{
     id: string;
     title: string;
@@ -1702,20 +1735,34 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             });
           })()}
         </div>
-        {/* DEF-04: anonymous pre-purchase support surface. Buyers without an
-            account cannot reach authenticated Chats; route sizing / shipping /
-            order questions to the public /contact page instead. Plain anchor:
-            /contact is declared `as never` in the route tree so a typed Link
-            cannot infer search params; a full navigation is correct here. */}
+        {/* T-014-040: FD-6 — STORE SUPPORT IS THE ILWIR SUPPORT CHAT.
+            This is a REVERSAL of DEF-04, which routed shoppers to the public
+            email-only /contact page. That page survives for legal, safety,
+            partnership and fallback, but it is no longer the shopper path.
+
+            Signed in  -> open the chat inline (no navigation, no context loss).
+            Signed out -> go to /login with the PDP as the return route, so the
+            shopper lands back here and the chat opens with product context. */}
         <p className="mt-4 text-center text-sm text-pearl/70">
           {t("store.pdp.support.prompt")}{" "}
-          <a
-            href="/contact"
+          <button
+            type="button"
+            onClick={openSupport}
             className="font-semibold text-amber-300 underline underline-offset-2 hover:text-amber-200"
           >
             {t("store.pdp.support.cta")}
-          </a>
+          </button>
         </p>
+
+        {supportOpen && (
+          <div className="mt-4">
+            <SupportChat
+              asRole="user"
+              contextProductSlug={supportContext.slug}
+              contextOrderId={supportContext.orderId}
+            />
+          </div>
+        )}
       </motion.section>
 
       {/* === Purchase clarity === */}
