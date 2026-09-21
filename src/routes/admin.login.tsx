@@ -162,7 +162,7 @@ function AdminLoginPage() {
             placeholder="Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="bg-card border-border text-foreground placeholder:text-muted-foreground"
+            className="h-11 bg-card border-border text-foreground placeholder:text-muted-foreground"
             required
           />
           <Input
@@ -170,13 +170,13 @@ function AdminLoginPage() {
             placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="bg-card border-border text-foreground placeholder:text-muted-foreground"
+            className="h-11 bg-card border-border text-foreground placeholder:text-muted-foreground"
             required
           />
           <Button
             type="submit"
             disabled={busy}
-            className="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-semibold"
+            className="h-11 w-full bg-emerald-500 hover:bg-emerald-400 text-black font-semibold"
           >
             {busy ? "Signing in…" : "Sign in"}
           </Button>
@@ -192,7 +192,7 @@ function AdminLoginPage() {
           type="button"
           variant="outline"
           onClick={google}
-          className="w-full border-border bg-card text-foreground hover:bg-emerald-500/10"
+          className="h-11 w-full border-border bg-card text-foreground hover:bg-emerald-500/10"
         >
           Continue with Google
         </Button>

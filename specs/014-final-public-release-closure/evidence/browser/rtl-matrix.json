@@ -1,0 +1,831 @@
+{
+  "task": "T-014-211",
+  "generatedAt": "2026-09-21T19:34:06.070Z",
+  "targetKind": "LOCAL",
+  "base": "http://127.0.0.1:4319",
+  "scopeDecision": {
+    "rtlInScope": true,
+    "evidence": "src/lib/i18n.tsx LOCALES = en,ms,ar,id,tr,ur,fr; LOCALE_META gives ar+ur dir:'rtl'; src/routes/$locale.tsx sets documentElement.dir per route; locale codes are {lang}-{country} per src/lib/locales.ts."
+  },
+  "widths": [
+    320,
+    360,
+    375,
+    390,
+    430,
+    768
+  ],
+  "rows": [
+    {
+      "surface": "/ar-ae/store",
+      "width": 320,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 320,
+        "viewportWidth": 320,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/store"
+    },
+    {
+      "surface": "/ar-ae/store",
+      "width": 360,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 360,
+        "viewportWidth": 360,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/store"
+    },
+    {
+      "surface": "/ar-ae/store",
+      "width": 375,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 375,
+        "viewportWidth": 375,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/store"
+    },
+    {
+      "surface": "/ar-ae/store",
+      "width": 390,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 390,
+        "viewportWidth": 390,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/store"
+    },
+    {
+      "surface": "/ar-ae/store",
+      "width": 430,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 430,
+        "viewportWidth": 430,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/store"
+    },
+    {
+      "surface": "/ar-ae/store",
+      "width": 768,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 768,
+        "viewportWidth": 768,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 0
+      },
+      "landedPath": "/ar-ae/store"
+    },
+    {
+      "surface": "/ar-ae/sessions",
+      "width": 320,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 320,
+        "viewportWidth": 320,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/sessions"
+    },
+    {
+      "surface": "/ar-ae/sessions",
+      "width": 360,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 360,
+        "viewportWidth": 360,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/sessions"
+    },
+    {
+      "surface": "/ar-ae/sessions",
+      "width": 375,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 375,
+        "viewportWidth": 375,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/sessions"
+    },
+    {
+      "surface": "/ar-ae/sessions",
+      "width": 390,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 390,
+        "viewportWidth": 390,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/sessions"
+    },
+    {
+      "surface": "/ar-ae/sessions",
+      "width": 430,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 430,
+        "viewportWidth": 430,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/sessions"
+    },
+    {
+      "surface": "/ar-ae/sessions",
+      "width": 768,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 768,
+        "viewportWidth": 768,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 0
+      },
+      "landedPath": "/ar-ae/sessions"
+    },
+    {
+      "surface": "/ar-ae/clubs",
+      "width": 320,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 320,
+        "viewportWidth": 320,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/clubs"
+    },
+    {
+      "surface": "/ar-ae/clubs",
+      "width": 360,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 360,
+        "viewportWidth": 360,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/clubs"
+    },
+    {
+      "surface": "/ar-ae/clubs",
+      "width": 375,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 375,
+        "viewportWidth": 375,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/clubs"
+    },
+    {
+      "surface": "/ar-ae/clubs",
+      "width": 390,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 390,
+        "viewportWidth": 390,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/clubs"
+    },
+    {
+      "surface": "/ar-ae/clubs",
+      "width": 430,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 430,
+        "viewportWidth": 430,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ar-ae/clubs"
+    },
+    {
+      "surface": "/ar-ae/clubs",
+      "width": 768,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ar-AE",
+        "mainCount": 1,
+        "bodyScrollWidth": 768,
+        "viewportWidth": 768,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 0
+      },
+      "landedPath": "/ar-ae/clubs"
+    },
+    {
+      "surface": "/ur-pk/store",
+      "width": 320,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ur-PK",
+        "mainCount": 1,
+        "bodyScrollWidth": 320,
+        "viewportWidth": 320,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ur-pk/store"
+    },
+    {
+      "surface": "/ur-pk/store",
+      "width": 360,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ur-PK",
+        "mainCount": 1,
+        "bodyScrollWidth": 360,
+        "viewportWidth": 360,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ur-pk/store"
+    },
+    {
+      "surface": "/ur-pk/store",
+      "width": 375,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ur-PK",
+        "mainCount": 1,
+        "bodyScrollWidth": 375,
+        "viewportWidth": 375,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ur-pk/store"
+    },
+    {
+      "surface": "/ur-pk/store",
+      "width": 390,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ur-PK",
+        "mainCount": 1,
+        "bodyScrollWidth": 390,
+        "viewportWidth": 390,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ur-pk/store"
+    },
+    {
+      "surface": "/ur-pk/store",
+      "width": 430,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ur-PK",
+        "mainCount": 1,
+        "bodyScrollWidth": 430,
+        "viewportWidth": 430,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ur-pk/store"
+    },
+    {
+      "surface": "/ur-pk/store",
+      "width": 768,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ur-PK",
+        "mainCount": 1,
+        "bodyScrollWidth": 768,
+        "viewportWidth": 768,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 0
+      },
+      "landedPath": "/ur-pk/store"
+    },
+    {
+      "surface": "/ur-pk/sessions",
+      "width": 320,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ur-PK",
+        "mainCount": 1,
+        "bodyScrollWidth": 320,
+        "viewportWidth": 320,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ur-pk/sessions"
+    },
+    {
+      "surface": "/ur-pk/sessions",
+      "width": 360,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ur-PK",
+        "mainCount": 1,
+        "bodyScrollWidth": 360,
+        "viewportWidth": 360,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ur-pk/sessions"
+    },
+    {
+      "surface": "/ur-pk/sessions",
+      "width": 375,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ur-PK",
+        "mainCount": 1,
+        "bodyScrollWidth": 375,
+        "viewportWidth": 375,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ur-pk/sessions"
+    },
+    {
+      "surface": "/ur-pk/sessions",
+      "width": 390,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ur-PK",
+        "mainCount": 1,
+        "bodyScrollWidth": 390,
+        "viewportWidth": 390,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ur-pk/sessions"
+    },
+    {
+      "surface": "/ur-pk/sessions",
+      "width": 430,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ur-PK",
+        "mainCount": 1,
+        "bodyScrollWidth": 430,
+        "viewportWidth": 430,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 1
+      },
+      "landedPath": "/ur-pk/sessions"
+    },
+    {
+      "surface": "/ur-pk/sessions",
+      "width": 768,
+      "verdicts": {
+        "isRtl": "PASS",
+        "oneMain": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS"
+      },
+      "measure": {
+        "dir": "rtl",
+        "lang": "ur-PK",
+        "mainCount": 1,
+        "bodyScrollWidth": 768,
+        "viewportWidth": 768,
+        "rawErrors": [],
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "startOverflow": 0
+      },
+      "landedPath": "/ur-pk/sessions"
+    }
+  ],
+  "negativeControl": {
+    "verdict": "PASSED",
+    "note": "LTR pages of the same surfaces must fail the isRtl check. If they passed, this harness would be scoring RTL and LTR identically — i.e. doing nothing.",
+    "control": [
+      {
+        "surface": "/store",
+        "dir": "ltr",
+        "isRtl": "FAIL(dir=ltr)",
+        "caught": true
+      },
+      {
+        "surface": "/sessions",
+        "dir": "ltr",
+        "isRtl": "FAIL(dir=ltr)",
+        "caught": true
+      },
+      {
+        "surface": "/clubs",
+        "dir": "ltr",
+        "isRtl": "FAIL(dir=ltr)",
+        "caught": true
+      }
+    ]
+  },
+  "summary": {
+    "rows": 30,
+    "pass": 30,
+    "withFailures": 0,
+    "rtlPagesMeasured": 30,
+    "noOp": false
+  }
+}

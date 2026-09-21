@@ -742,7 +742,7 @@ function SessionsPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("sessions.search")}
-              className="w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
+              className="h-11 w-full bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
               aria-label={t("sessions.search")}
             />
             {query && (
@@ -761,7 +761,7 @@ function SessionsPage() {
             onClick={() => setFilterSheetOpen(true)}
             aria-label={t("sessions.filter.title")}
             className={cn(
-              "relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-md hairline-soft transition active:scale-[0.94] hover:text-emerald-glow",
+              "relative grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-md hairline-soft transition active:scale-[0.94] hover:text-emerald-glow",
               activeAdvanced > 0 && "text-emerald-glow border border-emerald-glow/50",
             )}
           >
@@ -785,7 +785,7 @@ function SessionsPage() {
             aria-label={
               isMineTab ? t("sessions.discoveryMapHosting") : t("sessions.discoveryMap")
             }
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-md hairline-soft transition active:scale-[0.94] hover:text-emerald-glow hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--surface-glass)] text-pearl/85 backdrop-blur-md hairline-soft transition active:scale-[0.94] hover:text-emerald-glow hover:shadow-[0_0_22px_-6px_color-mix(in_oklab,var(--emerald-glow)_55%,transparent)]"
           >
             <MapPinned className="h-4 w-4" />
           </Link>
@@ -1353,7 +1353,7 @@ function SessionsList({
                   if (onRetry) onRetry();
                   else if (typeof window !== "undefined") window.location.reload();
                 }}
-                className="inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+                className="inline-flex min-h-[44px] items-center rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
               >
                 {t("sessions.action.tryAgain")}
               </button>
@@ -1382,7 +1382,7 @@ function SessionsList({
               <button
                 type="button"
                 onClick={onClearGender}
-                className="inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+                className="inline-flex min-h-[44px] items-center rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
               >
                 {t("sessions.action.showAllGenders")}
               </button>
@@ -1410,7 +1410,7 @@ function SessionsList({
               <button
                 type="button"
                 onClick={onResetFilters}
-                className="inline-flex rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
+                className="inline-flex min-h-[44px] items-center rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:outline-none"
               >
                 {t("sessions.action.resetFilters")}
               </button>

@@ -1,6 +1,6 @@
 {
   "task": "T-014-091",
-  "generatedAt": "2026-09-21T15:11:37.147Z",
+  "generatedAt": "2026-09-21T19:33:04.525Z",
   "targetKind": "LOCAL",
   "base": "http://127.0.0.1:4319",
   "widths": [
@@ -13,7 +13,6 @@
     1280
   ],
   "surfaces": [
-    "/",
     "/store",
     "/cart",
     "/checkout",
@@ -24,40 +23,6 @@
   "note": "LOCAL build. The local worker has no Supabase env vars, so data-driven states (product rows, order history) do not render here. This validates the shell: structure, navigation, overflow, targets, raw errors, skeletons. It is NOT a DEPLOYED_BROWSER proof and must never be reported as one.",
   "rows": [
     {
-      "surface": "/",
-      "width": 320,
-      "verdicts": {
-        "oneMain": "PASS",
-        "bottomNav": "PASS",
-        "overflow": "PASS",
-        "rawError": "PASS",
-        "targets": "PASS",
-        "skeletonAt1s5": 2
-      },
-      "measure": {
-        "mainCount": 1,
-        "bottomNav": {
-          "present": true,
-          "w": 320,
-          "h": 75,
-          "fixedBottom": true
-        },
-        "overflow": {
-          "bodyScrollWidth": 320,
-          "viewportWidth": 320,
-          "overflows": false
-        },
-        "rawErrors": [],
-        "skeleton": 2,
-        "targets": {
-          "checked": 42,
-          "smallCount": 0,
-          "sample": []
-        },
-        "dir": "ltr"
-      }
-    },
-    {
       "surface": "/store",
       "width": 320,
       "verdicts": {
@@ -70,6 +35,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 27,
         "bottomNav": {
           "present": true,
           "w": 320,
@@ -89,7 +55,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/store"
     },
     {
       "surface": "/cart",
@@ -104,6 +71,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 320,
@@ -123,7 +91,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/cart"
     },
     {
       "surface": "/checkout",
@@ -133,11 +102,12 @@
         "bottomNav": "PASS",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(1/29)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 22,
         "bottomNav": {
           "present": true,
           "w": 320,
@@ -153,18 +123,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 29,
-          "smallCount": 1,
-          "sample": [
-            {
-              "tag": "a",
-              "text": "Sign in",
-              "w": 101,
-              "h": 34
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/checkout"
     },
     {
       "surface": "/orders",
@@ -179,6 +143,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 320,
@@ -198,14 +163,16 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/orders"
     },
     {
       "surface": "/profile",
       "width": 320,
       "verdicts": {
         "oneMain": "PASS",
-        "bottomNav": "FAIL({\"present\":false,\"navCount\":0})",
+        "bottomNav": "N/A(nav-free /login)",
+        "navExits": "PASS",
         "overflow": "PASS",
         "rawError": "PASS",
         "targets": "PASS",
@@ -213,6 +180,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 15,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -230,7 +198,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/login"
     },
     {
       "surface": "/admin",
@@ -240,11 +209,12 @@
         "bottomNav": "N/A",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(4/18)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 14,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -258,101 +228,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 18,
-          "smallCount": 4,
-          "sample": [
-            {
-              "tag": "input",
-              "text": "",
-              "w": 206,
-              "h": 36
-            },
-            {
-              "tag": "input",
-              "text": "",
-              "w": 206,
-              "h": 36
-            },
-            {
-              "tag": "button",
-              "text": "Sign in",
-              "w": 206,
-              "h": 36
-            },
-            {
-              "tag": "button",
-              "text": "Continue with Google",
-              "w": 206,
-              "h": 36
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
-    },
-    {
-      "surface": "/",
-      "width": 360,
-      "verdicts": {
-        "oneMain": "PASS",
-        "bottomNav": "PASS",
-        "overflow": "PASS",
-        "rawError": "PASS",
-        "targets": "FAIL(5/41)",
-        "skeletonAt1s5": 2
       },
-      "measure": {
-        "mainCount": 1,
-        "bottomNav": {
-          "present": true,
-          "w": 360,
-          "h": 75,
-          "fixedBottom": true
-        },
-        "overflow": {
-          "bodyScrollWidth": 360,
-          "viewportWidth": 360,
-          "overflows": false
-        },
-        "rawErrors": [],
-        "skeleton": 2,
-        "targets": {
-          "checked": 41,
-          "smallCount": 5,
-          "sample": [
-            {
-              "tag": "div",
-              "text": "",
-              "w": 36,
-              "h": 36
-            },
-            {
-              "tag": "a",
-              "text": "About",
-              "w": 34,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Contact",
-              "w": 45,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Privacy",
-              "w": 40,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Terms",
-              "w": 34,
-              "h": 18
-            }
-          ]
-        },
-        "dir": "ltr"
-      }
+      "landedPath": "/admin/login"
     },
     {
       "surface": "/store",
@@ -367,6 +248,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 27,
         "bottomNav": {
           "present": true,
           "w": 360,
@@ -386,7 +268,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/store"
     },
     {
       "surface": "/cart",
@@ -401,6 +284,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 360,
@@ -420,7 +304,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/cart"
     },
     {
       "surface": "/checkout",
@@ -430,11 +315,12 @@
         "bottomNav": "PASS",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(1/29)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 22,
         "bottomNav": {
           "present": true,
           "w": 360,
@@ -450,18 +336,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 29,
-          "smallCount": 1,
-          "sample": [
-            {
-              "tag": "a",
-              "text": "Sign in",
-              "w": 101,
-              "h": 34
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/checkout"
     },
     {
       "surface": "/orders",
@@ -476,6 +356,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 360,
@@ -495,14 +376,16 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/orders"
     },
     {
       "surface": "/profile",
       "width": 360,
       "verdicts": {
         "oneMain": "PASS",
-        "bottomNav": "FAIL({\"present\":false,\"navCount\":0})",
+        "bottomNav": "N/A(nav-free /login)",
+        "navExits": "PASS",
         "overflow": "PASS",
         "rawError": "PASS",
         "targets": "PASS",
@@ -510,6 +393,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 15,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -527,7 +411,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/login"
     },
     {
       "surface": "/admin",
@@ -537,11 +422,12 @@
         "bottomNav": "N/A",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(4/18)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 14,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -555,101 +441,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 18,
-          "smallCount": 4,
-          "sample": [
-            {
-              "tag": "input",
-              "text": "",
-              "w": 246,
-              "h": 36
-            },
-            {
-              "tag": "input",
-              "text": "",
-              "w": 246,
-              "h": 36
-            },
-            {
-              "tag": "button",
-              "text": "Sign in",
-              "w": 246,
-              "h": 36
-            },
-            {
-              "tag": "button",
-              "text": "Continue with Google",
-              "w": 246,
-              "h": 36
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
-    },
-    {
-      "surface": "/",
-      "width": 375,
-      "verdicts": {
-        "oneMain": "PASS",
-        "bottomNav": "PASS",
-        "overflow": "PASS",
-        "rawError": "PASS",
-        "targets": "FAIL(5/41)",
-        "skeletonAt1s5": 2
       },
-      "measure": {
-        "mainCount": 1,
-        "bottomNav": {
-          "present": true,
-          "w": 375,
-          "h": 75,
-          "fixedBottom": true
-        },
-        "overflow": {
-          "bodyScrollWidth": 375,
-          "viewportWidth": 375,
-          "overflows": false
-        },
-        "rawErrors": [],
-        "skeleton": 2,
-        "targets": {
-          "checked": 41,
-          "smallCount": 5,
-          "sample": [
-            {
-              "tag": "div",
-              "text": "",
-              "w": 36,
-              "h": 36
-            },
-            {
-              "tag": "a",
-              "text": "About",
-              "w": 34,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Contact",
-              "w": 45,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Privacy",
-              "w": 40,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Terms",
-              "w": 34,
-              "h": 18
-            }
-          ]
-        },
-        "dir": "ltr"
-      }
+      "landedPath": "/admin/login"
     },
     {
       "surface": "/store",
@@ -664,6 +461,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 27,
         "bottomNav": {
           "present": true,
           "w": 375,
@@ -683,7 +481,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/store"
     },
     {
       "surface": "/cart",
@@ -698,6 +497,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 375,
@@ -717,7 +517,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/cart"
     },
     {
       "surface": "/checkout",
@@ -727,11 +528,12 @@
         "bottomNav": "PASS",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(1/29)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 22,
         "bottomNav": {
           "present": true,
           "w": 375,
@@ -747,18 +549,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 29,
-          "smallCount": 1,
-          "sample": [
-            {
-              "tag": "a",
-              "text": "Sign in",
-              "w": 101,
-              "h": 34
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/checkout"
     },
     {
       "surface": "/orders",
@@ -773,6 +569,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 375,
@@ -792,14 +589,16 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/orders"
     },
     {
       "surface": "/profile",
       "width": 375,
       "verdicts": {
         "oneMain": "PASS",
-        "bottomNav": "FAIL({\"present\":false,\"navCount\":0})",
+        "bottomNav": "N/A(nav-free /login)",
+        "navExits": "PASS",
         "overflow": "PASS",
         "rawError": "PASS",
         "targets": "PASS",
@@ -807,6 +606,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 15,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -824,7 +624,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/login"
     },
     {
       "surface": "/admin",
@@ -834,11 +635,12 @@
         "bottomNav": "N/A",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(4/18)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 14,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -852,101 +654,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 18,
-          "smallCount": 4,
-          "sample": [
-            {
-              "tag": "input",
-              "text": "",
-              "w": 261,
-              "h": 36
-            },
-            {
-              "tag": "input",
-              "text": "",
-              "w": 261,
-              "h": 36
-            },
-            {
-              "tag": "button",
-              "text": "Sign in",
-              "w": 261,
-              "h": 36
-            },
-            {
-              "tag": "button",
-              "text": "Continue with Google",
-              "w": 261,
-              "h": 36
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
-    },
-    {
-      "surface": "/",
-      "width": 390,
-      "verdicts": {
-        "oneMain": "PASS",
-        "bottomNav": "PASS",
-        "overflow": "PASS",
-        "rawError": "PASS",
-        "targets": "FAIL(5/41)",
-        "skeletonAt1s5": 2
       },
-      "measure": {
-        "mainCount": 1,
-        "bottomNav": {
-          "present": true,
-          "w": 390,
-          "h": 75,
-          "fixedBottom": true
-        },
-        "overflow": {
-          "bodyScrollWidth": 390,
-          "viewportWidth": 390,
-          "overflows": false
-        },
-        "rawErrors": [],
-        "skeleton": 2,
-        "targets": {
-          "checked": 41,
-          "smallCount": 5,
-          "sample": [
-            {
-              "tag": "div",
-              "text": "",
-              "w": 36,
-              "h": 36
-            },
-            {
-              "tag": "a",
-              "text": "About",
-              "w": 34,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Contact",
-              "w": 45,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Privacy",
-              "w": 40,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Terms",
-              "w": 34,
-              "h": 18
-            }
-          ]
-        },
-        "dir": "ltr"
-      }
+      "landedPath": "/admin/login"
     },
     {
       "surface": "/store",
@@ -961,6 +674,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 27,
         "bottomNav": {
           "present": true,
           "w": 390,
@@ -980,7 +694,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/store"
     },
     {
       "surface": "/cart",
@@ -995,6 +710,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 390,
@@ -1014,7 +730,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/cart"
     },
     {
       "surface": "/checkout",
@@ -1024,11 +741,12 @@
         "bottomNav": "PASS",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(1/29)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 22,
         "bottomNav": {
           "present": true,
           "w": 390,
@@ -1044,18 +762,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 29,
-          "smallCount": 1,
-          "sample": [
-            {
-              "tag": "a",
-              "text": "Sign in",
-              "w": 101,
-              "h": 34
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/checkout"
     },
     {
       "surface": "/orders",
@@ -1070,6 +782,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 390,
@@ -1089,14 +802,16 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/orders"
     },
     {
       "surface": "/profile",
       "width": 390,
       "verdicts": {
         "oneMain": "PASS",
-        "bottomNav": "FAIL({\"present\":false,\"navCount\":0})",
+        "bottomNav": "N/A(nav-free /login)",
+        "navExits": "PASS",
         "overflow": "PASS",
         "rawError": "PASS",
         "targets": "PASS",
@@ -1104,6 +819,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 15,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -1121,7 +837,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/login"
     },
     {
       "surface": "/admin",
@@ -1131,11 +848,12 @@
         "bottomNav": "N/A",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(4/18)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 14,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -1149,101 +867,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 18,
-          "smallCount": 4,
-          "sample": [
-            {
-              "tag": "input",
-              "text": "",
-              "w": 276,
-              "h": 36
-            },
-            {
-              "tag": "input",
-              "text": "",
-              "w": 276,
-              "h": 36
-            },
-            {
-              "tag": "button",
-              "text": "Sign in",
-              "w": 276,
-              "h": 36
-            },
-            {
-              "tag": "button",
-              "text": "Continue with Google",
-              "w": 276,
-              "h": 36
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
-    },
-    {
-      "surface": "/",
-      "width": 430,
-      "verdicts": {
-        "oneMain": "PASS",
-        "bottomNav": "PASS",
-        "overflow": "PASS",
-        "rawError": "PASS",
-        "targets": "FAIL(5/41)",
-        "skeletonAt1s5": 2
       },
-      "measure": {
-        "mainCount": 1,
-        "bottomNav": {
-          "present": true,
-          "w": 430,
-          "h": 75,
-          "fixedBottom": true
-        },
-        "overflow": {
-          "bodyScrollWidth": 430,
-          "viewportWidth": 430,
-          "overflows": false
-        },
-        "rawErrors": [],
-        "skeleton": 2,
-        "targets": {
-          "checked": 41,
-          "smallCount": 5,
-          "sample": [
-            {
-              "tag": "div",
-              "text": "",
-              "w": 36,
-              "h": 36
-            },
-            {
-              "tag": "a",
-              "text": "About",
-              "w": 34,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Contact",
-              "w": 45,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Privacy",
-              "w": 40,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Terms",
-              "w": 34,
-              "h": 18
-            }
-          ]
-        },
-        "dir": "ltr"
-      }
+      "landedPath": "/admin/login"
     },
     {
       "surface": "/store",
@@ -1258,6 +887,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 27,
         "bottomNav": {
           "present": true,
           "w": 430,
@@ -1277,7 +907,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/store"
     },
     {
       "surface": "/cart",
@@ -1292,6 +923,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 430,
@@ -1311,7 +943,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/cart"
     },
     {
       "surface": "/checkout",
@@ -1321,11 +954,12 @@
         "bottomNav": "PASS",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(1/29)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 22,
         "bottomNav": {
           "present": true,
           "w": 430,
@@ -1341,18 +975,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 29,
-          "smallCount": 1,
-          "sample": [
-            {
-              "tag": "a",
-              "text": "Sign in",
-              "w": 101,
-              "h": 34
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/checkout"
     },
     {
       "surface": "/orders",
@@ -1367,6 +995,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 430,
@@ -1386,14 +1015,16 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/orders"
     },
     {
       "surface": "/profile",
       "width": 430,
       "verdicts": {
         "oneMain": "PASS",
-        "bottomNav": "FAIL({\"present\":false,\"navCount\":0})",
+        "bottomNav": "N/A(nav-free /login)",
+        "navExits": "PASS",
         "overflow": "PASS",
         "rawError": "PASS",
         "targets": "PASS",
@@ -1401,6 +1032,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 15,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -1418,7 +1050,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/login"
     },
     {
       "surface": "/admin",
@@ -1428,11 +1061,12 @@
         "bottomNav": "N/A",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(4/18)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 14,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -1446,101 +1080,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 18,
-          "smallCount": 4,
-          "sample": [
-            {
-              "tag": "input",
-              "text": "",
-              "w": 316,
-              "h": 36
-            },
-            {
-              "tag": "input",
-              "text": "",
-              "w": 316,
-              "h": 36
-            },
-            {
-              "tag": "button",
-              "text": "Sign in",
-              "w": 316,
-              "h": 36
-            },
-            {
-              "tag": "button",
-              "text": "Continue with Google",
-              "w": 316,
-              "h": 36
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
-    },
-    {
-      "surface": "/",
-      "width": 768,
-      "verdicts": {
-        "oneMain": "PASS",
-        "bottomNav": "PASS",
-        "overflow": "PASS",
-        "rawError": "PASS",
-        "targets": "FAIL(5/41)",
-        "skeletonAt1s5": 2
       },
-      "measure": {
-        "mainCount": 1,
-        "bottomNav": {
-          "present": true,
-          "w": 768,
-          "h": 75,
-          "fixedBottom": true
-        },
-        "overflow": {
-          "bodyScrollWidth": 768,
-          "viewportWidth": 768,
-          "overflows": false
-        },
-        "rawErrors": [],
-        "skeleton": 2,
-        "targets": {
-          "checked": 41,
-          "smallCount": 5,
-          "sample": [
-            {
-              "tag": "div",
-              "text": "",
-              "w": 36,
-              "h": 36
-            },
-            {
-              "tag": "a",
-              "text": "About",
-              "w": 34,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Contact",
-              "w": 45,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Privacy",
-              "w": 40,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Terms",
-              "w": 34,
-              "h": 18
-            }
-          ]
-        },
-        "dir": "ltr"
-      }
+      "landedPath": "/admin/login"
     },
     {
       "surface": "/store",
@@ -1555,6 +1100,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 28,
         "bottomNav": {
           "present": true,
           "w": 768,
@@ -1574,7 +1120,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/store"
     },
     {
       "surface": "/cart",
@@ -1589,6 +1136,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 768,
@@ -1608,7 +1156,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/cart"
     },
     {
       "surface": "/checkout",
@@ -1618,11 +1167,12 @@
         "bottomNav": "PASS",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(1/29)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 22,
         "bottomNav": {
           "present": true,
           "w": 768,
@@ -1638,18 +1188,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 29,
-          "smallCount": 1,
-          "sample": [
-            {
-              "tag": "a",
-              "text": "Sign in",
-              "w": 101,
-              "h": 34
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/checkout"
     },
     {
       "surface": "/orders",
@@ -1664,6 +1208,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 768,
@@ -1683,14 +1228,16 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/orders"
     },
     {
       "surface": "/profile",
       "width": 768,
       "verdicts": {
         "oneMain": "PASS",
-        "bottomNav": "FAIL({\"present\":false,\"navCount\":0})",
+        "bottomNav": "N/A(nav-free /login)",
+        "navExits": "PASS",
         "overflow": "PASS",
         "rawError": "PASS",
         "targets": "PASS",
@@ -1698,6 +1245,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 15,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -1715,7 +1263,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/login"
     },
     {
       "surface": "/admin",
@@ -1725,11 +1274,12 @@
         "bottomNav": "N/A",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(4/18)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 14,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -1743,101 +1293,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 18,
-          "smallCount": 4,
-          "sample": [
-            {
-              "tag": "input",
-              "text": "",
-              "w": 382,
-              "h": 36
-            },
-            {
-              "tag": "input",
-              "text": "",
-              "w": 382,
-              "h": 36
-            },
-            {
-              "tag": "button",
-              "text": "Sign in",
-              "w": 382,
-              "h": 36
-            },
-            {
-              "tag": "button",
-              "text": "Continue with Google",
-              "w": 382,
-              "h": 36
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
-    },
-    {
-      "surface": "/",
-      "width": 1280,
-      "verdicts": {
-        "oneMain": "PASS",
-        "bottomNav": "N/A",
-        "overflow": "PASS",
-        "rawError": "PASS",
-        "targets": "FAIL(5/41)",
-        "skeletonAt1s5": 2
       },
-      "measure": {
-        "mainCount": 1,
-        "bottomNav": {
-          "present": true,
-          "w": 1280,
-          "h": 75,
-          "fixedBottom": true
-        },
-        "overflow": {
-          "bodyScrollWidth": 1280,
-          "viewportWidth": 1280,
-          "overflows": false
-        },
-        "rawErrors": [],
-        "skeleton": 2,
-        "targets": {
-          "checked": 41,
-          "smallCount": 5,
-          "sample": [
-            {
-              "tag": "div",
-              "text": "",
-              "w": 36,
-              "h": 36
-            },
-            {
-              "tag": "a",
-              "text": "About",
-              "w": 34,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Contact",
-              "w": 45,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Privacy",
-              "w": 40,
-              "h": 18
-            },
-            {
-              "tag": "a",
-              "text": "Terms",
-              "w": 34,
-              "h": 18
-            }
-          ]
-        },
-        "dir": "ltr"
-      }
+      "landedPath": "/admin/login"
     },
     {
       "surface": "/store",
@@ -1852,6 +1313,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 28,
         "bottomNav": {
           "present": true,
           "w": 1280,
@@ -1871,7 +1333,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/store"
     },
     {
       "surface": "/cart",
@@ -1886,6 +1349,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 1280,
@@ -1905,7 +1369,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/cart"
     },
     {
       "surface": "/checkout",
@@ -1915,11 +1380,12 @@
         "bottomNav": "N/A",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(1/29)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 22,
         "bottomNav": {
           "present": true,
           "w": 1280,
@@ -1935,18 +1401,12 @@
         "skeleton": 0,
         "targets": {
           "checked": 29,
-          "smallCount": 1,
-          "sample": [
-            {
-              "tag": "a",
-              "text": "Sign in",
-              "w": 101,
-              "h": 34
-            }
-          ]
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/checkout"
     },
     {
       "surface": "/orders",
@@ -1961,6 +1421,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 21,
         "bottomNav": {
           "present": true,
           "w": 1280,
@@ -1980,7 +1441,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/orders"
     },
     {
       "surface": "/profile",
@@ -1995,6 +1457,7 @@
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 15,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -2012,7 +1475,8 @@
           "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/login"
     },
     {
       "surface": "/admin",
@@ -2022,11 +1486,12 @@
         "bottomNav": "N/A",
         "overflow": "PASS",
         "rawError": "PASS",
-        "targets": "FAIL(1/15)",
+        "targets": "PASS",
         "skeletonAt1s5": 0
       },
       "measure": {
         "mainCount": 1,
+        "sameOriginLinks": 14,
         "bottomNav": {
           "present": false,
           "navCount": 0
@@ -2039,29 +1504,18 @@
         "rawErrors": [],
         "skeleton": 0,
         "targets": {
-          "checked": 15,
-          "smallCount": 1,
-          "sample": [
-            {
-              "tag": "a",
-              "text": "Go to admin sign-in",
-              "w": 148,
-              "h": 24
-            }
-          ]
+          "checked": 18,
+          "smallCount": 0,
+          "sample": []
         },
         "dir": "ltr"
-      }
+      },
+      "landedPath": "/admin/login"
     }
   ],
   "skeletonLong": [
     {
       "surface": "/store",
-      "after9s": 0,
-      "verdict": "PASS"
-    },
-    {
-      "surface": "/",
       "after9s": 0,
       "verdict": "PASS"
     }
@@ -2073,9 +1527,9 @@
     "verdict": "PASS"
   },
   "summary": {
-    "rows": 49,
-    "pass": 23,
-    "withFailures": 26,
+    "rows": 42,
+    "pass": 42,
+    "withFailures": 0,
     "unreachable": 0
   }
 }

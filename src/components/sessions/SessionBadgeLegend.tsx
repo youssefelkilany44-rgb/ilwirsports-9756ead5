@@ -91,7 +91,7 @@ export function SessionBadgeLegend({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 px-4 py-3 text-left"
+        className="flex min-h-[44px] w-full items-center gap-2 px-4 py-3 text-left"
       >
         <Info className="h-4 w-4 text-emerald-glow" aria-hidden="true" />
         <span className="flex-1 text-[12px] font-semibold uppercase tracking-[0.16em] text-pearl">

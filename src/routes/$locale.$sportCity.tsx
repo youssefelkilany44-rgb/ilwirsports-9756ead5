@@ -188,7 +188,7 @@ export const Route = createFileRoute("/$locale/$sportCity")({
         <p className="mt-2 text-sm text-mist">This city or sport isn't on ILWIR yet.</p>
         <a
           href="/"
-          className="mt-6 inline-block rounded-full bg-gold px-6 py-3 text-xs font-bold uppercase tracking-[0.2em] text-background"
+          className="mt-6 inline-flex min-h-[44px] items-center rounded-full bg-gold px-6 py-3 text-xs font-bold uppercase tracking-[0.2em] text-background"
         >
           Back home
         </a>

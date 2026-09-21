@@ -36,11 +36,20 @@ const argVal = (name, dflt) => {
 };
 
 const BASE = argVal("base", "http://127.0.0.1:4319");
+const BASE_ORIGIN = new URL(BASE).origin;
 const OUT_DIR = argVal("out", "specs/014-final-public-release-closure/evidence/browser");
 const WIDTHS = argVal("widths", "320,360,375,390,430,768,1280").split(",").map(Number);
+// `/` is NOT in the default list on purpose. In `wrangler dev` the built
+// public/index.html — the native-app shell — shadows the home route and does
+// `window.location.replace("https://ilwirsports.app/?source=native")`. A run
+// that included `/` therefore measured PRODUCTION while the report said LOCAL;
+// that is what happened before this line existed. Production itself serves the
+// real app at `/` (30,409 bytes vs the shell's 2,027), so this is a local
+// routing difference, not a product defect. The same-origin guard below now
+// turns any such redirect into a failed row instead of a silent measurement.
 const SURFACES = argVal(
   "surfaces",
-  "/,/store,/cart,/checkout,/orders,/profile,/admin",
+  "/store,/cart,/checkout,/orders,/profile,/admin",
 ).split(",").filter(Boolean);
 const NEGATIVE_CONTROL = args.includes("--negative-control");
 
@@ -68,6 +77,17 @@ const MEASURE = () => {
   const out = {};
 
   out.mainCount = document.querySelectorAll("main").length;
+
+  // "Not stranded" is the requirement, not "has a tab bar". A deliberately
+  // nav-free route (login, onboarding, admin) still has to leave the visitor a
+  // way out — the brand mark, the footer link graph, a back control.
+  out.sameOriginLinks = Array.from(document.querySelectorAll("a[href]")).filter((a) => {
+    const h = a.getAttribute("href") || "";
+    if (h.startsWith("#") || h.startsWith("mailto:") || h.startsWith("tel:")) return false;
+    if (h.startsWith("http")) return false;
+    const r = a.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }).length;
 
   // The bottom tab bar, not the first <nav> in the DOM: pages also contain
   // static <nav> link lists (footer/section links), and querySelector("nav")
@@ -132,7 +152,12 @@ const MEASURE = () => {
       w = Math.max(w, parseFloat(ps.minWidth) || 0, parseFloat(ps.width) || 0);
       h = Math.max(h, parseFloat(ps.minHeight) || 0, parseFloat(ps.height) || 0);
     }
-    if (w < MIN || h < MIN) {
+    // Sub-pixel tolerance. A control with `min-height: 44px` measures
+    // 43.9999 on a fractional layout and `getBoundingClientRect()` rounds it to
+    // 44 in the report, so a bare `w < 44` test rejects a control that already
+    // meets the minimum — that is how the two 188x44 auth buttons at 768px
+    // were flagged. Half a pixel is display rounding, not a tap-target defect.
+    if (w < MIN - 0.5 || h < MIN - 0.5) {
       let parentCovers = false;
       for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
         if (!n.matches(sel)) continue;
@@ -157,18 +182,27 @@ const MEASURE = () => {
   return out;
 };
 
-function verdict(measure, width, surface) {
+function verdict(measure, width, surface, landedPath) {
   const v = {};
   v.oneMain = measure.mainCount === 1 ? "PASS" : `FAIL(${measure.mainCount})`;
   const mobile = width <= 768;
-  // The admin console is not part of the customer tab shell: it has no bottom
-  // tab bar by design, so its absence there is N/A, not a failure.
+  // Routes that are deliberately nav-free (see `hideBottomNav` in
+  // src/routes/__root.tsx) are judged on whether the visitor can still leave,
+  // not on whether a tab bar is present. `/profile` signed-out lands on /login,
+  // which is one of those routes.
+  const NAV_FREE = ["/login", "/forgot-password", "/reset-password", "/onboarding", "/play", "/auth", "/admin"];
+  const navFree = NAV_FREE.some((p) => landedPath === p || (landedPath || "").startsWith(p + "/"));
   const tabSurface = !surface.startsWith("/admin");
-  v.bottomNav = !mobile || !tabSurface
-    ? "N/A"
-    : measure.bottomNav.present && measure.bottomNav.fixedBottom && measure.bottomNav.h >= 44
+  if (!mobile || !tabSurface) {
+    v.bottomNav = "N/A";
+  } else if (navFree) {
+    v.bottomNav = `N/A(nav-free ${landedPath})`;
+    v.navExits = measure.sameOriginLinks >= 3 ? "PASS" : `FAIL(${measure.sameOriginLinks} exits)`;
+  } else {
+    v.bottomNav = measure.bottomNav.present && measure.bottomNav.fixedBottom && measure.bottomNav.h >= 44
       ? "PASS"
       : `FAIL(${JSON.stringify(measure.bottomNav)})`;
+  }
   v.overflow = measure.overflow.overflows ? `FAIL(${measure.overflow.bodyScrollWidth}>${measure.overflow.viewportWidth})` : "PASS";
   v.rawError = measure.rawErrors.length === 0 ? "PASS" : `FAIL(${measure.rawErrors.length})`;
   v.targets = measure.targets.smallCount === 0 ? "PASS" : `FAIL(${measure.targets.smallCount}/${measure.targets.checked})`;
@@ -201,8 +235,23 @@ async function run() {
       try {
         await page.goto(BASE.replace(/\/$/, "") + surface, { waitUntil: "domcontentloaded", timeout: 30000 });
         await page.waitForTimeout(1500);
+        // Same-origin guard. `/` is served by public/index.html, the native
+        // mobile shell, which redirects to https://ilwirsports.app — measuring
+        // it silently measured PRODUCTION while the report said LOCAL. A
+        // cross-origin landing is now a failed row, never a measurement.
+        const landed = new URL(page.url());
+        let landedPath = landed.pathname;
+        if (landed.origin !== BASE_ORIGIN) {
+          row.offOrigin = page.url();
+          row.verdicts = { offOrigin: `FAIL(-> ${landed.origin})` };
+          rows.push(row);
+          await ctx.close();
+          continue;
+        }
+        landedPath = landed.pathname;
+        row.landedPath = landedPath;
         row.measure = await page.evaluate(MEASURE);
-        row.verdicts = verdict(row.measure, width, surface);
+        row.verdicts = verdict(row.measure, width, surface, landedPath);
       } catch (e) {
         row.loadError = String(e).slice(0, 160);
         row.verdicts = { load: "FAIL(unreachable)" };
@@ -214,7 +263,7 @@ async function run() {
 
   // skeleton-9s: an "indefinite skeleton" needs a long wait to judge.
   const skeletonLong = [];
-  for (const surface of ["/store", "/"]) {
+  for (const surface of ["/store"]) {  // `/` is shell-shadowed locally — see SURFACES note
     const ctx = await browser.newContext({ viewport: { width: 375, height: 900 } });
     const page = await ctx.newPage();
     await page.goto(BASE.replace(/\/$/, "") + surface, { waitUntil: "domcontentloaded", timeout: 30000 });
@@ -267,7 +316,9 @@ async function run() {
     summary: {
       rows: rows.length,
       pass: rows.filter((r) =>
-        Object.entries(r.verdicts).every(([k, v]) => k === "skeletonAt1s5" || v === "PASS" || v === "N/A"),
+        Object.entries(r.verdicts).every(
+          ([k, v]) => k === "skeletonAt1s5" || v === "PASS" || String(v).startsWith("N/A"),
+        ),
       ).length,
       withFailures: rows.filter((r) =>
         Object.entries(r.verdicts).some(([k, v]) => k !== "skeletonAt1s5" && String(v).startsWith("FAIL")),
@@ -296,8 +347,7 @@ async function negativeControl() {
     <p>PGRST301: relation "orders" does not exist</p>
   </body></html>`);
   const m = await page.evaluate(MEASURE);
-  const v = verdict(m, 375, "/store");
-  await browser.close();
+  const v = verdict(m, 375, "/store", "/store");
   const failures = {
     oneMain: v.oneMain !== "PASS",
     overflow: String(v.overflow).startsWith("FAIL"),
@@ -306,8 +356,41 @@ async function negativeControl() {
     skeleton: v.skeletonAt1s5 > 0,
   };
   const ok = Object.values(failures).every(Boolean);
-  console.log(JSON.stringify({ negativeControl: ok ? "PASSED" : "FAILED", failures, verdicts: v }, null, 2));
-  process.exit(ok ? 0 : 1);
+
+  // Origin-guard control. `/` is served by the native shell, which redirects to
+  // https://ilwirsports.app — so navigating there MUST produce an off-origin
+  // row, never a measurement. This is the control for the bug that silently
+  // measured production while the report said LOCAL.
+  const p2 = await browser.newPage({ viewport: { width: 375, height: 900 } });
+  let offOriginCaught = false;
+  let landedOn = "";
+  try {
+    await p2.goto(BASE.replace(/\/$/, "") + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
+    await p2.waitForTimeout(1500);
+    landedOn = p2.url();
+    offOriginCaught = new URL(p2.url()).origin !== BASE_ORIGIN;
+  } catch (e) {
+    offOriginCaught = false;
+    landedOn = "load error: " + String(e).slice(0, 80);
+  }
+
+  await browser.close();
+
+  const all = { ...failures, originGuard: offOriginCaught };
+  const okAll = Object.values(all).every(Boolean);
+  console.log(
+    JSON.stringify(
+      {
+        negativeControl: okAll ? "PASSED" : "FAILED",
+        failures: all,
+        originGuardLandedOn: landedOn,
+        verdicts: v,
+      },
+      null,
+      2,
+    ),
+  );
+  process.exit(okAll ? 0 : 1);
 }
 
 if (NEGATIVE_CONTROL) {

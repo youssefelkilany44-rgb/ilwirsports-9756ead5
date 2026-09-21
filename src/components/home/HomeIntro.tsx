@@ -67,17 +67,18 @@ export function HomeIntro() {
             never)`, so their search type is `never` and a typed <Link> cannot
             satisfy it. Removing that cast is the real fix and it cascades into
             auth-shell's typed navigate() — not a change to make on the way past
-            a trust row. A crawler follows an href identically either way. */}
-        <a href="/about" className="underline-offset-4 hover:text-pearl hover:underline">
+            a trust row. A crawler follows an href identically either way.
+            `tap-44` grows only the hit area to 44px; the 12px type stays put. */}
+        <a href="/about" className="tap-44 underline-offset-4 hover:text-pearl hover:underline">
           About
         </a>
-        <a href="/contact" className="underline-offset-4 hover:text-pearl hover:underline">
+        <a href="/contact" className="tap-44 underline-offset-4 hover:text-pearl hover:underline">
           Contact
         </a>
-        <Link to="/privacy" className="underline-offset-4 hover:text-pearl hover:underline">
+        <Link to="/privacy" className="tap-44 underline-offset-4 hover:text-pearl hover:underline">
           Privacy
         </Link>
-        <Link to="/terms" className="underline-offset-4 hover:text-pearl hover:underline">
+        <Link to="/terms" className="tap-44 underline-offset-4 hover:text-pearl hover:underline">
           Terms
         </Link>
       </nav>

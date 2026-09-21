@@ -40,6 +40,7 @@ const argVal = (n, d = null) => {
 };
 const SELF_TEST = args.includes("--self-test");
 const BASE = argVal("base", "http://127.0.0.1:4319");
+const BASE_ORIGIN = new URL(BASE).origin;
 const OUT_DIR = argVal("out", "specs/014-final-public-release-closure/evidence/ux-audit");
 const WIDTHS = argVal("widths", "320,360,375,390,430,768")
   .split(",")
@@ -47,7 +48,11 @@ const WIDTHS = argVal("widths", "320,360,375,390,430,768")
   .filter(Boolean);
 
 /** The seven destinations plus the two money surfaces. */
-const DEFAULT_SURFACES = ["/", "/sessions", "/chats", "/clubs", "/deen", "/store", "/profile"];
+// `/` is deliberately absent: in `wrangler dev` the built public/index.html
+// native shell shadows the home route and redirects to https://ilwirsports.app,
+// so auditing `/` audited PRODUCTION while the report said local. The same-origin
+// guard below now turns any such redirect into a failed surface.
+const DEFAULT_SURFACES = ["/sessions", "/chats", "/clubs", "/deen", "/store", "/profile"];
 const SURFACES = argVal("surfaces") ? argVal("surfaces").split(",").map((s) => s.trim()) : DEFAULT_SURFACES;
 
 /** A local build is NOT a deployed build. This is recorded, not assumed. */
@@ -107,7 +112,11 @@ const CHECK_TARGETS = () => {
     // its own 44px box: the parent is the hit target. The app's tab bar uses
     // a 36x36 icon span inside a min-h-[44px] anchor; flagging the span alone
     // double-counts a control that already meets the minimum.
-    if (hit.w < MIN || hit.h < MIN) {
+    // Sub-pixel tolerance: `min-height: 44px` can measure 43.9999 on a
+    // fractional layout and then round to 44 in the report, so a bare `< 44`
+    // rejects a control that meets the minimum. Half a pixel is display
+    // rounding, not a defect.
+    if (hit.w < MIN - 0.5 || hit.h < MIN - 0.5) {
       let parentCovers = false;
       for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
         if (!n.matches(sel)) continue;
@@ -207,6 +216,45 @@ const CHECK_CONTRAST = () => {
     b: fg.b * fg.a + bg.b * (1 - fg.a),
     a: 1,
   });
+  /** Does this element or any ancestor paint a background-image? */
+  const hasBgImage = (el) => {
+    let n = el;
+    while (n && n !== document.documentElement) {
+      if (getComputedStyle(n).backgroundImage !== "none") return true;
+      n = n.parentElement;
+    }
+    return false;
+  };
+
+  /**
+   * Background candidates behind this element when a background-image is in
+   * play. NOTE ON METHOD: this reads the gradient's DECLARED colour stops from
+   * the computed style — it does not sample rendered pixels (which would need a
+   * DOM-to-canvas pass this harness does not have). That is strictly better
+   * than the flat walk, which measured the colour BEHIND the gradient, but it
+   * is an approximation and the field name in the JSON says so. Text is scored
+   * against every stop, so a gradient cannot hide a failing pair behind a
+   * comfortable average.
+   */
+  const bgStopsFromImage = (el) => {
+    let n = el;
+    while (n && n !== document.documentElement) {
+      const cs = getComputedStyle(n);
+      const img = cs.backgroundImage;
+      if (img && img !== "none") {
+        const raw = String(img).match(/(?:rgba?|oklab|oklch|lab|color)\([^)]*\)/g);
+        if (raw) {
+          const parsed = raw.map(parse).filter(Boolean);
+          if (parsed.length) return parsed;
+        }
+      }
+      const c = parse(cs.backgroundColor);
+      if (c && c.a > 0.5) return [c];
+      n = n.parentElement;
+    }
+    return null;
+  };
+
   /** Walk up for the first sufficiently opaque background. */
   const bgOf = (el) => {
     let n = el;
@@ -232,7 +280,20 @@ const CHECK_CONTRAST = () => {
 
     const fgRaw = parse(st.color);
     if (!fgRaw) continue;
-    const bg = bgOf(el);
+    // Background: if any ancestor paints a background-IMAGE (gradient, photo),
+    // that ancestor's backgroundColor is rgba(0,0,0,0), so walking colours up
+    // the tree lands on whatever flat colour sits BEHIND the gradient and
+    // measures the wrong pair. Every one of the 168 findings this harness
+    // produced on 2026-09-22 was that: near-black text on a near-black
+    // `bg-background`, while the real badge underneath was a bright gradient.
+    // When a background-image is in play, score against its declared colour
+    // stops instead. The flat walk stays as the fallback.
+    let bg = bgOf(el);
+    if (hasBgImage(el)) {
+      const sampled = bgStopsFromImage(el);
+      if (sampled && sampled.length) bg = sampled;
+    }
+    const bgs = Array.isArray(bg) ? bg : [bg];
     // Effective opacity = the element's own opacity x the colour's alpha.
     const elemOpacity = parseFloat(st.opacity || "1");
     const effAlpha = fgRaw.a * elemOpacity;
@@ -248,17 +309,25 @@ const CHECK_CONTRAST = () => {
     const large = size >= 24 || (bold && size >= 18.66);
     const need = large ? 3 : 4.5;
 
-    const cr = ratio(fg, bg);
+    // Worst case over every candidate background: text that fails against any
+    // colour it can sit on fails.
+    let cr = Infinity;
+    let worst = bgs[0];
+    for (const cand of bgs) {
+      const c = ratio(over({ ...fgRaw, a: effAlpha }, cand), cand);
+      if (c < cr) { cr = c; worst = cand; }
+    }
     checked++;
     if (cr < need) {
       offenders.push({
         tag: el.tagName.toLowerCase(),
         text: text.slice(0, 48),
         color: st.color,
-        background: `rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)})`,
+        background: `rgb(${Math.round(worst.r)}, ${Math.round(worst.g)}, ${Math.round(worst.b)})`,
         ratio: Math.round(cr * 100) / 100,
         need,
         fontSize: size,
+        gradientSampled: Array.isArray(bg),
       });
     }
   }
@@ -526,6 +595,17 @@ async function main() {
             await page.goto(t.url, { waitUntil: "domcontentloaded", timeout: 30000 });
             // Let client data settle without waiting forever on a skeleton.
             await page.waitForTimeout(1200);
+            // Same-origin guard: a cross-origin landing is a failed surface, not
+            // a measurement. See the DEFAULT_SURFACES note.
+            const landed = new URL(page.url());
+            if (landed.origin !== BASE_ORIGIN) {
+              entry.offOrigin = page.url();
+              entry.unreachable = true;
+              entry.loadError = "redirected off-origin to " + landed.origin;
+              report.surfaces.push(entry);
+              await ctx.close();
+              continue;
+            }
           }
         } catch (e) {
           // A surface that never loaded was NOT audited. Counting it as clean

@@ -442,7 +442,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
         <Link
           to="/login"
           search={{ redirect: "/checkout" }}
-          className="mt-4 inline-block rounded-full border border-gold/40 bg-gold/10 px-5 py-2 text-xs font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
+          className="tap-44 mt-4 inline-block rounded-full border border-gold/40 bg-gold/10 px-5 py-2 text-xs font-bold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
         >
           {t("common.signIn")}
         </Link>
