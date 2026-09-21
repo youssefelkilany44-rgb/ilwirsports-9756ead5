@@ -1012,3 +1012,70 @@ T-014-057, T-014-070, T-014-071. None of those eighteen needs an owner gate.
 - **Acceptance criteria:** every remaining inferred admin mutation refuses the member; ≥1 server-function round trip refused server-side; `ACCEPTED=0`.
 - **Evidence path:** `evidence/admin/authenticated-denied-side-25.md`
 - **Status:** DONE — probed=41 refused=35 noop=5 ACCEPTED=1 (the 1 was a real defect, now fixed)
+
+## Phase 7: Convergence
+
+Appended by `/spec-converge` after the implement pass on `65f852da0`/`0f6c5182e`.
+Every finding below is a gap the artifacts require and **no existing task covers**.
+Assessed against `spec.md`, `plan.md`, `tasks.md`, and the constitution
+(`.specify/memory/constitution.md`); no git history or diff was used.
+
+## [!] T-014-208 — CRITICAL: fix sub-44px tap targets on three surfaces
+
+- **Priority:** P0 — **CRITICAL**, constitution violation
+- **Objective:** fix sub-44px tap targets per `Constitution XIV` (`contradicts`). Principle XIV: *"Premium styling MUST NOT be paid for with contrast, tap-target size, or keyboard and screen-reader access."* Two independent harnesses agree on the offenders.
+- **Files:** `src/components/home/HomeIntro.tsx:77-80` (footer legal links `34x18 a About`, `45x18 a Contact`, `40x18 a Privacy`), the `/checkout` signed-out `Sign in` control (`101x34`), `src/routes/admin.tsx` inputs and buttons (`206x36` x4). Plus the `36x36 div` on `/`.
+- **Dependencies:** none — startable today, no owner gate.
+- **Skills:** `testing-accessibility-auditor`, `ui-ux-pro-max`, `react-patterns`
+- **Acceptance criteria:** `node scripts/store-matrix.mjs --base http://127.0.0.1:4319` reports **0** `targets` failures across all 49 rows; `node scripts/ux-audit.mjs` agrees; the six-check self-test still fires.
+- **Negative control:** re-introduce one 34x18 link and require the matrix to flag it again.
+- **Evidence path:** `evidence/ux-audit/ux-audit.md`, `evidence/browser/store-matrix.md`
+- **Status:** `[!]` OPEN — recorded by T-014-140 and T-014-091, never fixed.
+
+## [!] T-014-209 — Signed-out `/profile` drops the bottom tab bar
+
+- **Priority:** P1
+- **Objective:** the signed-out `/profile` renders the auth gate with `navCount: 0` — a customer on that screen loses tab navigation entirely and can only leave via browser-back. Restore the tab bar (or give the gate an explicit exit) per `T-014-091` acceptance `bottom nav intact` (`partial`) and `Constitution IX` (Shipped Means Reachable).
+- **Files:** `src/routes/_tabs.profile.tsx`, `src/components/layout/BottomNav.tsx`
+- **Dependencies:** none — startable today.
+- **Skills:** `react-patterns`, `ui-ux-pro-max`
+- **Acceptance criteria:** `store-matrix.json` shows `bottomNav.present: true` for `/profile` at all six mobile widths, with the signed-out gate still shown.
+- **Negative control:** the signed-in `/profile` must keep the same bar (no regression to the auth-gate fix).
+- **Evidence path:** `evidence/browser/store-matrix.md`
+- **Status:** `[!]` OPEN — 6 rows, all six mobile widths.
+
+## [!] T-014-210 — Re-prove the `getMailDomainStats` guard at runtime
+
+- **Priority:** P1
+- **Objective:** the T-014-059 fix added `assertAdmin` to `getMailDomainStats` but its runtime re-proof is impossible locally (no `SUPABASE_SERVICE_ROLE_KEY`, correctly absent). Re-run the authenticated member probe against a **published** candidate and require the guard to refuse, per `Constitution IV` (Verify With Live Evidence) (`missing`).
+- **Files:** `scripts/probe-admin-denied-side-25.mjs`, `src/lib/email/dual-domain-health.functions.ts`
+- **Dependencies:** OG-204 (publish). Cannot start before a candidate is live.
+- **Skills:** `security-review`, `webapp-testing`
+- **Acceptance criteria:** the probe's `getMailDomainStats` row returns a guard refusal (not data) for a non-admin member; `ACCEPTED=0` across all rows.
+- **Negative control:** the same call as an admin must still return the stats.
+- **Evidence path:** `evidence/admin/authenticated-denied-side-25.md`
+- **Status:** `[!]` BLOCKED(OG-204).
+
+## [!] T-014-211 — RTL pass on the store surfaces
+
+- **Priority:** P2
+- **Objective:** `T-014-091` acceptance lists `LTR/RTL`; no RTL pass has ever run, and the app declares LTR only. Determine whether RTL is in scope, and if so run the six-width matrix under `dir="rtl"` (`missing`).
+- **Files:** `scripts/store-matrix.mjs`, `src/routes/__root.tsx`
+- **Dependencies:** none for the local pass; the deployed pass needs OG-204.
+- **Skills:** `testing-accessibility-auditor`, `ui-ux-pro-max`
+- **Acceptance criteria:** either a recorded decision that RTL is out of scope for this release, or a matrix run at all six widths with 0 overflow findings under RTL.
+- **Negative control:** a deliberately reversed `dir` fixture must produce a measurable difference, proving the pass is not a no-op.
+- **Evidence path:** `evidence/browser/store-matrix.md` ("Not covered" section)
+- **Status:** `[!]` OPEN — never tested.
+
+## [!] T-014-212 — Interaction states: offline/retry, slow response, double-click, deep-link
+
+- **Priority:** P2
+- **Objective:** four of `T-014-091`'s acceptance criteria are exercised by no harness: offline/retry, slow response, double click, and back/refresh/deep-link. Build the harness that exercises them (`missing`).
+- **Files:** `scripts/store-matrix.mjs` (new interaction mode), `e2e/` (if Playwright is preferred)
+- **Dependencies:** the local pass needs none; deployed behaviour needs OG-204.
+- **Skills:** `e2e-testing`, `webapp-testing`
+- **Acceptance criteria:** per surface — an offline load offers a retry that works; a throttled load shows a distinct loading state (never a raw error); a double-tapped primary action produces **one** side effect; a deep link and a hard refresh both land on the same state.
+- **Negative control:** a double-tap on a deliberately un-guarded action must produce two side effects, proving the check can fail.
+- **Evidence path:** `evidence/browser/store-matrix.md` ("Not covered" section)
+- **Status:** `[!]` OPEN — never exercised.
