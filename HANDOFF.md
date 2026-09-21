@@ -3846,3 +3846,21 @@ is NOT, and that is the more important role for a member-facing surface. Only
 store/order tables probed - the 91-tab matrix's other 25 inferred rows stay
 inferred. No server-function round trip. S-Z30 closable for the store/order
 surface only. T-014-053..058 (except 057), 072/073, Waves 1/4/6 remain.
+## 2026-09-22 - Release accelerator checkpoint (Codex)
+
+This bounded checkpoint is based on candidate `5075d12acd483caf82c195d81bf86b8b9f44f510`
+in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
+
+- Fixed the ESM test-config defect in commit `b119d97f9`: `vitest.config.ts` now derives
+  the `@` alias from `import.meta.url`, so the runner loader does not depend on Node's
+  undefined `__dirname` global.
+- Focused commerce/boundary tests: **5 files / 64 passed** without a preload shim.
+- Full unit project: **823 files / 7,267 passed / 194 skipped / 0 failed**.
+- Disposable commerce precheck: **35 behavior cases passed**. Public-view repair chain
+  applied and replayed in disposable PGlite; no production database was contacted.
+- No production SQL, Lovable Publish, main merge/push, HitPay settlement, deployed
+  TestSprite, email-provider delivery, or physical-device FCM proof was performed.
+- Ruflo executable is not installed/discoverable; `ilwir-codebase-workflow` is absent
+  from the local skill index. Neither is claimed as executed.
+
+## 2026-09-22 - SPEC 014: ASTRA lossless-convergence reconciled; candidate FINAL_PR_SAFE

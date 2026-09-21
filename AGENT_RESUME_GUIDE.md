@@ -1,5 +1,28 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
+## 2026-09-22 - Release accelerator checkpoint (Codex)
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`
+- BRANCH: `codex/release-accelerator-0922`, based on candidate
+  `implement/014-final-public-release-closure` at `5075d12acd483caf82c195d81bf86b8b9f44f510`.
+- DID: fixed `vitest.config.ts` to derive its alias root from `import.meta.url`; the
+  ESM-safe loader no longer depends on the undefined Node `__dirname` global.
+- EVIDENCE: focused commerce/boundary suite **5 files / 64 tests PASS** with
+  `node node_modules/vitest/vitest.mjs run --configLoader runner --project unit ...`
+  and no preload shim; direct `node node_modules/typescript/bin/tsc --noEmit` completed
+  without diagnostics; `git diff --check` passed. The full unit project on the parent
+  candidate completed **823 files / 7,267 passed / 194 skipped / 0 failed**. The
+  disposable commerce precheck completed **35 behavior cases PASS**, and the public
+  view repair chain applied and replayed successfully in the disposable PGlite database.
+- TOOLING LIMIT: the local Ruflo skill is present, but no `ruflo` executable is installed
+  or discoverable; `ilwir-codebase-workflow` is absent from the local skill index. Neither
+  capability is claimed as executed.
+- NOT DONE: no production SQL, Lovable Publish, main merge/push, HitPay sandbox settlement,
+  deployed TestSprite run, authenticated browser acceptance, email-provider delivery, or
+  physical-device FCM proof. Those remain owner/deployment gates, not source-green claims.
+- NEXT: review commit `b119d97f9`, then push only the feature branch if authorized; owner
+  applies the two Spec 014 migrations and publishes the candidate before deployed proofs.
+
 ## 2026-09-15 - current read-only convergence checkpoint
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`
