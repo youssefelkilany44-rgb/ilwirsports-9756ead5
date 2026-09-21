@@ -32,12 +32,24 @@
  * payloads are sent to tables a non-admin must not touch, and the probe reports
  * if any actually landed.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 
 const env = readFileSync(".env", "utf8");
 function envVal(name) {
-  const m = env.match(new RegExp(`^${name}=['"]?([^'"\\r\\n]+)`, "m"));
-  return m ? m[1] : "";
+  const prefix = name + "=";
+  for (const raw of env.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    if (!line.startsWith(prefix)) continue;
+    let v = line.slice(prefix.length).trim();
+    if (
+      (v.startsWith('"') && v.endsWith('"')) ||
+      (v.startsWith("'") && v.endsWith("'"))
+    ) {
+      v = v.slice(1, -1);
+    }
+    return v;
+  }
+  return "";
 }
 
 const URL = envVal("VITE_SUPABASE_URL").replace(/\/$/, "");
@@ -47,13 +59,51 @@ if (!URL || !ANON) {
   console.log("MISSING credentials in .env — cannot probe");
   process.exit(2);
 }
+
+/**
+ * PRINCIPAL
+ * Default = anon (publishable key).
+ * AUTHENTICATED_TOKEN_FILE = path to a JSON file with { access_token } from a
+ * real signed-in ordinary member. The file MUST live outside the repo (scratch).
+ * Tokens are never printed — only lengths and whether the JWT `role` claim is
+ * `authenticated`.
+ */
+const tokenFile = process.env.AUTHENTICATED_TOKEN_FILE || "";
+let bearer = ANON;
+let principal = `anon (publishable key, length ${ANON.length})`;
+let jwtRole = "anon";
+if (tokenFile) {
+  if (!existsSync(tokenFile)) {
+    console.log(`AUTHENTICATED_TOKEN_FILE missing: ${tokenFile}`);
+    process.exit(2);
+  }
+  const sess = JSON.parse(readFileSync(tokenFile, "utf8"));
+  const tok = sess.access_token;
+  if (!tok || typeof tok !== "string") {
+    console.log("AUTHENTICATED_TOKEN_FILE has no access_token");
+    process.exit(2);
+  }
+  bearer = tok;
+  try {
+    const payload = JSON.parse(Buffer.from(tok.split(".")[1], "base64url").toString("utf8"));
+    jwtRole = typeof payload.role === "string" && payload.role ? payload.role : "unknown";
+  } catch {
+    jwtRole = "unparsed";
+  }
+  principal = `authenticated member JWT (token_len=${tok.length}, jwt.role=${jwtRole}, user_id_present=${Boolean(sess.user_id)})`;
+  if (jwtRole === "service_role" || jwtRole === "supabase_admin") {
+    console.log("REFUSING TO PROBE — token is a privileged role, not a member");
+    process.exit(4);
+  }
+}
+
 console.log(`project: ${URL}`);
-console.log(`principal: anon (publishable key, length ${ANON.length}) — a real non-admin`);
+console.log(`principal: ${principal} — a real non-admin`);
 console.log("");
 
 const H = {
   apikey: ANON,
-  Authorization: `Bearer ${ANON}`,
+  Authorization: `Bearer ${bearer}`,
   "Content-Type": "application/json",
   Prefer: "return=representation",
 };
@@ -100,38 +150,43 @@ for (const [label, method, path, body] of MUTATIONS) {
     });
     status = res.status;
     const text = await res.text();
+    let parsed = null;
     try {
-      const j = JSON.parse(text);
-      code = j.code ?? "";
-      msg = (j.message ?? "").slice(0, 80);
+      parsed = JSON.parse(text);
+      code = parsed.code ?? "";
+      msg = (parsed.message ?? "").slice(0, 80);
     } catch {
       msg = text.slice(0, 80);
     }
+    var rowCount = Array.isArray(parsed) ? parsed.length : (parsed && !parsed.code ? 1 : 0);
   } catch (e) {
     status = -1;
     msg = String(e.message ?? e).slice(0, 80);
+    var rowCount = 0;
   }
 
-  // Refusal is the correct outcome. 401/403 + 42501 is a database refusal;
-  // 404 means the table is not exposed, which is also a refusal (it does not
-  // exist for this principal). A 2xx means the mutation was ACCEPTED — a finding.
+  // 401/403/404 = refused. HTTP 200 + empty array = RLS hid the rows: a no-op,
+  // not an accepted write. HTTP 2xx with rows returned = the mutation landed.
   const refused = status === 401 || status === 403 || status === 404;
-  const accepted = status >= 200 && status < 300;
-  results.push({ label, method, status, code, msg, refused, accepted });
-  const tag = accepted ? "*** ACCEPTED — FINDING ***" : refused ? "refused" : "other";
+  const noop = status >= 200 && status < 300 && rowCount === 0;
+  const accepted = status >= 200 && status < 300 && rowCount > 0;
+  results.push({ label, method, status, code, msg, refused, accepted, noop, rowCount });
+  const tag = accepted ? "*** ACCEPTED — FINDING ***" : refused ? "refused" : noop ? "noop (200 empty — RLS hid rows)" : "other";
   console.log(
     `${String(status).padStart(4)}  ${code.padEnd(7)} ${label.padEnd(30)} ${tag}`,
   );
-  if (msg && !refused) console.log(`        ${msg}`);
+  if (msg && !refused && !noop) console.log(`        ${msg}`);
 }
 
 const refusedN = results.filter((r) => r.refused).length;
 const acceptedN = results.filter((r) => r.accepted).length;
-const otherN = results.length - refusedN - acceptedN;
+const noopN = results.filter((r) => r.noop).length;
+const otherN = results.length - refusedN - acceptedN - noopN;
 
 console.log("");
 console.log("===== SUMMARY =====");
-console.log(`probed=${results.length} refused=${refusedN} ACCEPTED=${acceptedN} other=${otherN}`);
+console.log(`probed=${results.length} refused=${refusedN} noop=${noopN} ACCEPTED=${acceptedN} other=${otherN}`);
+if (acceptedN > 0) process.exitCode = 5;
 
 // ---- NEGATIVE CONTROL ----
 // "A check that cannot flip is not a check." The task forbids granting a real

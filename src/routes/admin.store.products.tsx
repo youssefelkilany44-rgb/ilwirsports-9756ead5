@@ -11,6 +11,9 @@ import {
   listProducts,
   upsertProduct,
   deleteProduct,
+  archiveProduct,
+  restoreProduct,
+  duplicateProduct,
   publishProductContent,
   getProductDraftContent,
   listPendingDraftProductIds,
@@ -21,6 +24,7 @@ import {
   Trash2,
   Archive,
   ArchiveRestore,
+  Copy,
   ChevronDown,
   ChevronRight,
   Loader2,
@@ -82,6 +86,9 @@ function ProductsPage() {
   const list = useServerFn(listProducts);
   const upsert = useServerFn(upsertProduct);
   const del = useServerFn(deleteProduct);
+  const archiveFn = useServerFn(archiveProduct);
+  const restoreFn = useServerFn(restoreProduct);
+  const duplicateFn = useServerFn(duplicateProduct);
   const publishContent = useServerFn(publishProductContent);
   const listDrafts = useServerFn(listPendingDraftProductIds);
   const auditFn = useServerFn(auditProductSeo);
@@ -131,6 +138,30 @@ function ProductsPage() {
     onError: (e: any) => {
       toast.error(e?.message ?? "Failed to remove product");
     },
+  });
+  const archiveMut = useMutation({
+    mutationFn: (id: string) => archiveFn({ data: { id } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+      toast.success("Product archived — hidden from the storefront, not deleted.");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Archive failed"),
+  });
+  const restoreMut = useMutation({
+    mutationFn: (id: string) => restoreFn({ data: { id } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+      toast.success("Restored as a draft. Publish separately to go live.");
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Restore failed"),
+  });
+  const duplicateMut = useMutation({
+    mutationFn: (id: string) => duplicateFn({ data: { id } }),
+    onSuccess: (row: any) => {
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+      toast.success(`Duplicated as ${row?.slug ?? "draft"} — unpublished.`);
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Duplicate failed"),
   });
 
   const rawProducts = (data ?? []) as any[];
@@ -434,32 +465,12 @@ function ProductsPage() {
                         <span
                           onClick={(e) => {
                             e.stopPropagation();
-                            // upsertProduct validates the full product shape, so the
-                            // availability toggle must resend the identity fields.
-                            const base = {
-                              id: p.id,
-                              title: p.title,
-                              slug: p.slug,
-                              description: p.description ?? "",
-                              price_cents: p.price_cents,
-                              currency: p.currency ?? "MYR",
-                            };
-                            if (p.is_active) {
-                              if (confirm(`Archive ${p.title}?`)) {
-                                save.mutate({
-                                  ...base,
-                                  is_active: false,
-                                  validation_intent: "edit",
-                                });
+                            if (p.archived_at || p.status === "archived" || !p.is_active) {
+                              if (confirm(`Restore ${p.title} as a draft? It will not go live until you publish.`)) {
+                                restoreMut.mutate(p.id);
                               }
-                            } else {
-                              if (confirm(`Unarchive ${p.title}?`)) {
-                                save.mutate({
-                                  ...base,
-                                  is_active: true,
-                                  validation_intent: "publish",
-                                });
-                              }
+                            } else if (confirm(`Archive ${p.title}? Shoppers will no longer see it.`)) {
+                              archiveMut.mutate(p.id);
                             }
                           }}
                           className={`cursor-pointer rounded-full p-1.5 ring-1 ${
@@ -467,7 +478,7 @@ function ProductsPage() {
                               ? "bg-amber-500/15 text-amber-200 ring-amber-400/30 hover:bg-amber-500/25"
                               : "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30 hover:bg-emerald-500/25"
                           }`}
-                          title={p.is_active ? `Archive ${p.title}` : `Unarchive ${p.title}`}
+                          title={p.is_active ? `Archive ${p.title}` : `Restore ${p.title} as draft`}
                         >
                           {p.is_active ? (
                             <Archive className="h-4 w-4" />
@@ -478,10 +489,28 @@ function ProductsPage() {
                         <span
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (confirm(`Delete ${p.title}?`)) remove.mutate(p.id);
+                            if (confirm(`Duplicate ${p.title}? The copy is unpublished and gets a new slug.`)) {
+                              duplicateMut.mutate(p.id);
+                            }
+                          }}
+                          className="cursor-pointer rounded-full bg-sky-500/15 p-1.5 text-sky-200 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
+                          title={`Duplicate ${p.title}`}
+                        >
+                          <Copy className="h-4 w-4" />
+                        </span>
+                        <span
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (
+                              confirm(
+                                `Delete ${p.title}? Products with orders cannot be deleted — they must be archived.`,
+                              )
+                            ) {
+                              remove.mutate(p.id);
+                            }
                           }}
                           className="cursor-pointer rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
-                          title={`Delete ${p.title}`}
+                          title={`Delete ${p.title} (refused if it has orders)`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </span>
