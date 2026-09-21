@@ -622,7 +622,7 @@ rg -n '^\s*-\s*\[ \]' specs --glob 'tasks*.md' --glob '!specs/014-*' \
 - **Evidence path:** `evidence/admin/product-create.md`
 - **Status:** NOT_STARTED
 
-## [ ] T-014-053 — Lifecycle actions with safety refusals
+## [✓] T-014-053 — Lifecycle actions with safety refusals
 
 - **Priority:** P0
 - **Objective:** create · save draft · edit · preview · publish · unpublish · archive · duplicate · delete-where-safe · restore-where-safe, each audited.
