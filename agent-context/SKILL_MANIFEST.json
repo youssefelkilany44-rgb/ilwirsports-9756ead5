@@ -1,0 +1,44 @@
+{
+  "source_zip": "C:\\\\Users\\\\joo\\\\.claude\\\\skills-external.zip",
+  "zip_entries": 6649,
+  "skills_extracted": [
+    "accessibility",
+    "android-clean-architecture",
+    "apple-design",
+    "better-accessibility",
+    "database-migrations",
+    "e2e-testing",
+    "email-ops",
+    "engineering-mobile-app-builder",
+    "engineering-mobile-release-engineer",
+    "engineering-payments-billing-engineer",
+    "postgres-patterns",
+    "react-patterns",
+    "react-performance",
+    "react-testing",
+    "security-review",
+    "spec-analyze",
+    "spec-checklist",
+    "spec-clarify",
+    "spec-converge",
+    "spec-implement",
+    "spec-kit",
+    "spec-plan",
+    "spec-tasks",
+    "testing-accessibility-auditor",
+    "testing-performance-benchmarker",
+    "unified-notifications-ops",
+    "webapp-testing"
+  ],
+  "file_count": 28,
+  "excluded": [
+    "skills-archive/** (deduped)",
+    "api_keys.json / .env / private keys / mcp-auth",
+    "tokenlayer-gpt5-sol/api_keys.json (ROTATION_REQUIRED)",
+    "custom-api-router/config.json (ROTATION_REQUIRED)"
+  ],
+  "rotation_required": [
+    "skills/tokenlayer-gpt5-sol/api_keys.json",
+    "skills/custom-api-router/config.json"
+  ]
+}
