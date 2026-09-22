@@ -3,9 +3,12 @@
 -- tables are intentionally revoked. Restore the owner-evaluated
 -- security_barrier contract defined in 20260912100000.
 
-create or replace view public.store_public_products
-  with (security_barrier = true, security_invoker = false) as
-select * from public.store_public_products;
+-- Do not recreate this view from itself. PostgreSQL accepts that statement but
+-- leaves an infinitely recursive rule until a later migration replaces it.
+-- The projection already belongs to 20260912100000; this repair only restores
+-- the intended owner-evaluated barrier options on that existing definition.
+alter view public.store_public_products
+  set (security_barrier = true, security_invoker = false);
 
 drop view if exists public.store_public_product_variants;
 

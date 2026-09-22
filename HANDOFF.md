@@ -58,6 +58,19 @@
   reached the intentional sign-in fallback because backend environment values
   are absent. No authenticated/deployed proof is claimed.
 
+## 2026-09-22 - Catalogue migration-chain continuity (local, not pushed)
+
+- DID: replaced the self-referential `CREATE OR REPLACE VIEW` in historical
+  migration `20260914114611_9e70aca5-1d6f-4274-b922-90d69f016948.sql` with the
+  intended `ALTER VIEW` options. PostgreSQL accepted the former but any query
+  against the view then failed with infinite recursion until its successor.
+- VERIFIED: the PGlite catalogue verifier now applies the repaired migration,
+  reads the public view, and applies `20260914114939` afterward; a source
+  contract rejects the bad self-reference.
+- NOT PROVEN: no production migration history was queried or changed. Existing
+  databases at the historical intermediate state still need the already-present
+  `20260914114939` successor; the edit makes fresh replays safe.
+
 ## 2026-09-22 - Full local regression gate (not deployed)
 
 - VERIFIED: `npm.cmd test` completed **836 passed / 20 skipped** test files and

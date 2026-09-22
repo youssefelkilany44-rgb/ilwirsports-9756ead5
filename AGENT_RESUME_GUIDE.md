@@ -70,6 +70,21 @@
   the local Worker lacks Supabase variables. This is not authenticated journey
   or production proof.
 
+## 2026-09-22 - Catalogue migration-chain continuity (local, not pushed)
+
+- DID: repaired the historical source for
+  `20260914114611_9e70aca5-1d6f-4274-b922-90d69f016948.sql`. Its self-referential
+  `CREATE OR REPLACE VIEW ... SELECT * FROM same_view` applied but produced an
+  infinitely recursive PostgreSQL rule until the subsequent migration replaced
+  it. The migration now changes only the intended view options.
+- VERIFIED: the disposable PGlite precheck completes the exact repaired step,
+  reads the parent public view, then applies its successor. The source contract
+  rejects the self-referential form. No production migration was replayed.
+- NOT PROVEN: live migration-history state remains owner/database evidence. A
+  database already recorded at the bad intermediate step still needs the
+  existing `20260914114939` successor; this source correction affects fresh
+  migration replays only.
+
 ## 2026-09-22 - Full local regression gate (Codex, not deployed)
 
 - VERIFIED: `npm.cmd test` completed with **836 passed / 20 skipped** test
