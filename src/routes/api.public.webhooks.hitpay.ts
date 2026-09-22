@@ -750,6 +750,202 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         }
         // ---- End membership branch ----
 
+        // ---- Club-membership branch ----
+        // A club-fee payment request is created with
+        // reference_number = club_memberships.id (a bare UUID, no mem_ prefix
+        // and no recurring_billing_id). Without this branch the delivery fell
+        // through to the store-order path, the orders lookup missed, and the
+        // handler answered 500 forever while the membership sat at
+        // pending_payment: paying members were never auto-activated unless
+        // they hit the return page (verifyClubMembershipPayment) or an admin
+        // approved manually. The return page stays a valid authority; this
+        // branch is the automatic one. Both activate idempotently through the
+        // same pending_payment → active compare-and-set.
+        if (orderId) {
+          const { data: clubRow, error: clubLookupError } = await supabaseAdmin
+            .from("club_memberships")
+            .select(
+              "id, club_id, user_id, plan_id, status, payment_method, payment_ref, amount_cents, currency",
+            )
+            .eq("id", orderId)
+            .maybeSingle();
+          if (clubLookupError) {
+            await logEvent({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 500,
+              payload,
+              error: `club_membership_lookup_failed: ${clubLookupError.message}`,
+            });
+            if (dedupeKey && eventType) {
+              await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
+            }
+            return new Response("Club membership lookup failed", { status: 500 });
+          }
+          const club = clubRow as any | null;
+          if (club) {
+            try {
+              // DuitNow rows are manual-review by design and must never
+              // auto-activate from a webhook.
+              if (club.payment_method !== "hitpay") {
+                await logEvent({
+                  event_type: eventType,
+                  order_id: orderId,
+                  payment_id: providerRef,
+                  signature_valid: true,
+                  http_status: 200,
+                  payload,
+                  error: "club_membership_manual_rail: webhook ignored, admin review only",
+                }, true);
+                return new Response("ok");
+              }
+              // Already active: the return page won the race. Ack without
+              // rerunning activation side effects.
+              if (club.status === "active") {
+                await logEvent({
+                  event_type: eventType,
+                  order_id: orderId,
+                  payment_id: providerRef,
+                  signature_valid: true,
+                  http_status: 200,
+                  payload,
+                  error: "club_membership_already_active: delivery ignored",
+                });
+                return new Response("ok");
+              }
+              const clubPaid =
+                eventType === "completed" || eventType === "succeeded";
+              if (!clubPaid) {
+                // failed/pending: leave pending_payment so the member can
+                // retry or the admin can reject; record the signal durably.
+                await logEvent({
+                  event_type: eventType,
+                  order_id: orderId,
+                  payment_id: providerRef,
+                  signature_valid: true,
+                  http_status: 200,
+                  payload,
+                  error: `club_membership_not_paid: status '${eventType ?? "unknown"}' leaves pending_payment`,
+                }, true);
+                return new Response("ok");
+              }
+              // Provider-reference binding: the delivery must name the exact
+              // provider payment id persisted at submit time.
+              const storedClubRef = String(club.payment_ref ?? "").trim();
+              if (!storedClubRef || !providerRef || storedClubRef !== providerRef) {
+                return acknowledgeReconciliation({
+                  event_type: eventType,
+                  order_id: orderId,
+                  payment_id: providerRef,
+                  signature_valid: true,
+                  http_status: 200,
+                  payload,
+                  error: `club_membership_reference_unverified: ${!storedClubRef ? "no persisted provider reference" : `delivery ${providerRef ?? "missing"} != persisted ${storedClubRef}`}`,
+                }, "Club payment reference held for reconciliation", dedupeKey, eventType);
+              }
+              // Amount authority: provider evidence vs the server snapshot.
+              const clubVerdict = verifyProviderAmount(payload, {
+                total_cents: Number(club.amount_cents ?? 0),
+                currency: String(club.currency ?? "MYR"),
+              });
+              if (clubVerdict.state !== "match") {
+                return acknowledgeReconciliation({
+                  event_type: eventType,
+                  order_id: orderId,
+                  payment_id: providerRef,
+                  signature_valid: true,
+                  http_status: 200,
+                  payload,
+                  error: `club_membership_${clubVerdict.state}: ${clubVerdict.detail}`,
+                }, "Club payment held for reconciliation", dedupeKey, eventType);
+              }
+              // Expiry from the plan period (mirrors nextExpiry in
+              // club-fees.functions.ts: monthly +1mo, yearly +1yr, else none).
+              const { data: clubPlan } = await supabaseAdmin
+                .from("club_membership_plans")
+                .select("period")
+                .eq("id", club.plan_id)
+                .maybeSingle();
+              const clubPeriod = String((clubPlan as any)?.period ?? "one_time");
+              const clubStarted = new Date();
+              const clubExpires =
+                clubPeriod === "monthly"
+                  ? new Date(new Date(clubStarted).setMonth(clubStarted.getMonth() + 1))
+                  : clubPeriod === "yearly"
+                    ? new Date(new Date(clubStarted).setFullYear(clubStarted.getFullYear() + 1))
+                    : null;
+              const { data: clubActivated, error: clubActivateError } = await supabaseAdmin
+                .from("club_memberships")
+                .update({
+                  status: "active",
+                  started_at: clubStarted.toISOString(),
+                  expires_at: clubExpires ? clubExpires.toISOString() : null,
+                })
+                .eq("id", club.id)
+                .eq("status", "pending_payment")
+                .select("id")
+                .maybeSingle();
+              if (clubActivateError) {
+                throw new Error(`club membership activation failed: ${clubActivateError.message}`);
+              }
+              if (clubActivated) {
+                await supabaseAdmin
+                  .from("club_members")
+                  .upsert(
+                    { club_id: club.club_id, user_id: club.user_id, role: "member" },
+                    { onConflict: "club_id,user_id" },
+                  );
+                try {
+                  const { notifyUsers } = await import("@/lib/notify.server");
+                  const notifyResult = await notifyUsers({
+                    userIds: [club.user_id as string],
+                    category: "clubs",
+                    title: "Membership active 🎉",
+                    body: "Your club payment cleared — welcome in.",
+                    url: `/clubs/${club.club_id}`,
+                    source: "webhooks.hitpay",
+                    event: "club_membership_approved",
+                    dedupeKey: `club_membership_approved:${club.id}`,
+                  });
+                  if (notifyResult && (notifyResult as any).ok === false) {
+                    await reportNonFatal("club membership notification", club.id, (notifyResult as any).error ?? "notification failed", eventType);
+                  }
+                } catch (e) {
+                  await reportNonFatal("club membership notification", club.id, e, eventType);
+                }
+              }
+            } catch (e) {
+              console.warn("[hitpay/club] failed", (e as Error).message);
+              await logEvent({
+                event_type: eventType,
+                order_id: orderId,
+                payment_id: providerRef,
+                signature_valid: true,
+                http_status: 500,
+                payload,
+                error: `club_membership_fulfilment_failed: ${(e as Error).message}`,
+              });
+              if (dedupeKey && eventType) {
+                await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
+              }
+              return new Response("Club membership event failed", { status: 500 });
+            }
+            await logEvent({
+              event_type: eventType,
+              order_id: orderId,
+              payment_id: providerRef,
+              signature_valid: true,
+              http_status: 200,
+              payload,
+            }, true);
+            return new Response("ok");
+          }
+          // No club_memberships row: fall through to the store-order path.
+        }
+        // ---- End club-membership branch ----
+
         if (!orderId) {
           await logEvent({
             event_type: eventType,
