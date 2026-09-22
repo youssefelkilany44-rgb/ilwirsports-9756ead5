@@ -4182,3 +4182,38 @@ in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
   from the local skill index. Neither is claimed as executed.
 
 ## 2026-09-22 - SPEC 014: ASTRA lossless-convergence reconciled; candidate FINAL_PR_SAFE
+## 2026-09-22 - Article super-admin authorization + Terra reconciliation (pushed)
+
+- DID: `assertAdmin` in `require-admin.server.ts` now routes through the single
+  pure `hasAdminAuthority(roles)` predicate over `ADMIN_AUTHORITY_ROLES =
+  ["admin", "super_admin"]`. The five Article admin server modules and the
+  bearer-token `generate-hero` route import the shared truth instead of
+  re-deriving it. `super_admin` no longer gets a false denial; `moderator`,
+  `store_manager`, `tournament_manager`, `user`, and anonymous still do.
+- VERIFIED: `article-admin-authority` 33/33, plus the four dependent suites
+  (security-four-findings, admin-article-list-transition,
+  admin-article-publish-gate, admin-routes-role-access) 36/36; TypeScript
+  EXIT=0; `git diff --check` clean. Committed `2796d44bb`.
+- DID: reconciled all six Terra accelerator commits onto the canonical branch
+  by cherry-pick in chronological order: `a9514b3d9` (slim client shell),
+  `5135cdf64` (coalesce UI chunks), `df5db3f2a` (catalogue migration
+  continuity), `65c5bd37f` (join release evidence), `cb15bd86b` (fail-closed
+  PDP preview audit), `3beb04faa` (restore bundles admin journey). The two
+  doc conflicts resolved by taking the newer accelerator version.
+- BLOCKED-CATCH: `a9514b3d9` had silently deleted six of the seven locale
+  dictionaries from `i18n.tsx` and mojibaked the Arabic/Turkish/Urdu store
+  copy, failing 13 locale-contract tests. Confirmed the same failures exist on
+  the Terra branch itself (pre-existing, not introduced by the pick).
+  Reverted only `i18n.tsx` to the pre-patch state. Committed `275822200`.
+- VERIFIED: after the i18n revert, 73/73 across the seven affected locale and
+  route suites; TypeScript EXIT=0; production build EXIT=0 (built in 1m16s);
+  all 32 spec-014 tasks remain `[x]`.
+- NOT PROVEN: A2-5 deployed CLS (0.2104 at 375px vs 0.1 budget) needs a
+  deployed re-measure after publish - the still-hero + eager/fetchPriority
+  mitigation is in the source, expected not proven. The Postgres-backed
+  suites (hitpay, membership-lease) pass in isolation but fail intermittently
+  under full parallel load (connection contention), counts vary 3-14 by run.
+  T208 remains the one stable failure (androidRoot null on Windows).
+- PUSHED: `6ac65149..275822200` to origin; PR #12 head confirmed
+  `275822200`. Still DRAFT, still DO NOT MERGE / DO NOT PUBLISH.
+
