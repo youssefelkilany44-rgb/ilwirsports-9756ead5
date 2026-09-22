@@ -17,7 +17,7 @@ timestamp prefix). Nothing here is destructive; every file is forward-only.
 | 1 | `20260921090000_support_notification_fanout_repair.sql` | Adds `notification_category` value `'support'`, replaces the support fan-out trigger, adds the redaction helper. | **⚠ ENUM HAZARD — see §Boundary. Must be its OWN transaction.** |
 | 2 | `20260921093000_purchase_emission_claim.sql` | Purchase emission claim. | No enum change. Independent transaction. |
 | 3 | `20260922090000_public_variant_available_restore.sql` | Restores `available` on the public variant view (fixes the oversell regression). | No enum change. Depends on #0's view definition existing. |
-| 4 | `20260922091000_sessions_grant_self_maintaining.sql` | Table `GRANT` + `qr_token REVOKE` after the frozen column-list grant. | No enum change. May be applied in the same transaction as #3 if desired, but keep separate for clean rollback. |
+| 4 | `20260922091000_sessions_grant_self_maintaining.sql` | Revokes table SELECT, then grants a **column allowlist excluding `qr_token`** (built at apply time from `information_schema`), then re-asserts the `qr_token` column REVOKE. **No table-level SELECT is ever granted** (see §Astra P1 repair below). | No enum change. May be applied in the same transaction as #3 if desired, but keep separate for clean rollback. |
 | 5 | `20260922092000_telemetry_retention_session_views.sql` | Prunes `session_views` > 180 d: function + one-shot + guarded cron + index. | No enum change. Independent transaction. |
 
 Ordering constraints that are real:
@@ -79,6 +79,55 @@ Idempotency: the `ALTER TYPE` is guarded by `IF NOT EXISTS` and the surrounding
 a partial failure is safe. The later `CREATE OR REPLACE` statements are
 re-runnable. A second run of the whole file is therefore safe.
 
+## Astra P1 repair — sessions.qr_token effective privilege (2026-09-23)
+
+**Finding (P1, real, live-reproducible):** the original body of file #4 was:
+
+```sql
+GRANT SELECT ON public.sessions TO anon, authenticated;
+REVOKE SELECT (qr_token) ON public.sessions FROM anon, authenticated, public;
+```
+
+and its own comment claimed "No privilege widened today" and "qr_token stays
+revoked". **That was false.** PostgreSQL evaluates table privileges and column
+privileges as **independent ACL entries** (docs 5.8 "Privileges": a table-level
+`SELECT` "allows SELECT from any column"). A later column-level `REVOKE`
+removes only the column ACL; it does **not** subtract a column from an existing
+table-level grant. So `qr_token` stayed selectable wherever RLS permitted the
+row — and RLS is a row boundary, never a column secrecy mechanism.
+
+Reproduced on a disposable `postgres:16` before the repair:
+
+```
+has_column_privilege('anon','public.sessions','qr_token','SELECT') = true
+SET ROLE anon; SELECT qr_token FROM public.sessions;  -> LEAKED: SUPER-SECRET-TOKEN
+```
+
+**Strategy: EDIT_UNAPPLIED.** File #4 was introduced on this branch (commit
+`c55b0c845`); it exists in **neither** `main` nor `origin/main`, and it was
+**never applied to any shared or persistent environment** (this packet is
+derive-only; `POSTGRES=NOT APPLIED`). Repo convention permits amending a PR's
+own unapplied migration (`424aad0ed` did exactly that). So the file body was
+corrected in place rather than adding a forward-repair migration.
+
+**Repair:** revoke table `SELECT`, grant a column allowlist excluding
+`qr_token` (generated at apply time from `information_schema`, mirroring
+`20260915063958`), then re-assert the column `REVOKE` as belt-and-braces. No
+table-level grant is issued at any point.
+
+Note the design principle: this is **not** "every future sessions column is
+automatically public". A future column could itself be sensitive, so new
+columns require explicit privilege classification. Security wins over automatic
+readability.
+
+**Proof (disposable `postgres:16-alpine`, real privilege evaluation):**
+`src/test/sessions-effective-privilege-postgres.test.ts` (7 tests, incl. a
+control that fails-closed on the old unsafe body) and
+`src/test/sessions-authorized-qr-path-postgres.test.ts` (5 tests). Effective
+result: `has_table_privilege(anon|authenticated, sessions, SELECT) = false`,
+`has_column_privilege(..., 'qr_token', 'SELECT') = false`, safe columns `true`,
+role-scoped `SELECT qr_token` → `permission denied`.
+
 ## Verify after each file
 
 ```sql
@@ -86,8 +135,13 @@ re-runnable. A second run of the whole file is therefore safe.
 SELECT 'support' = ANY(enum_range(NULL::public.notification_category)::text[]);
 -- #3 availability restored (expect the sellable number, not NULL)
 SELECT available FROM public.store_public_product_variants LIMIT 5;
--- #4 token column no longer selectable by anon/authenticated
---    (expect a permission error, NOT an empty result set)
+-- #4 token column no longer selectable by anon/authenticated AND no table grant
+SELECT has_table_privilege('anon','public.sessions','SELECT');                      -- expect f
+SELECT has_column_privilege('anon','public.sessions','qr_token','SELECT');           -- expect f
+SELECT has_column_privilege('authenticated','public.sessions','qr_token','SELECT');  -- expect f
+SELECT has_column_privilege('anon','public.sessions','id','SELECT');                 -- expect t
+-- #4 authorized QR path still works (as the host): expect the token, not an error
+SELECT public.get_session_qr_token('<session-uuid>');
 -- #5 retention function + index exist
 SELECT proname FROM pg_proc WHERE proname = 'prune_session_views_180d';
 ```

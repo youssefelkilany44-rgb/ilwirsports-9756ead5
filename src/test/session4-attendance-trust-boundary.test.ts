@@ -35,11 +35,14 @@ function allMigrations(): string[] {
 }
 
 describe("S4-A · qr_token is not client-readable (F-01)", () => {
-  it("a column-level REVOKE of sessions.qr_token is re-asserted after every table-level GRANT", () => {
+  it("a table-wide sessions GRANT is revoked, not merely followed by a column REVOKE", () => {
     const files = allMigrations();
 
-    // Find the last migration that grants table-wide SELECT on sessions to
-    // client roles, then assert a column revoke exists at or after it.
+    // PostgreSQL evaluates table and column privileges as INDEPENDENT ACL
+    // entries (docs 5.8). A column REVOKE does NOT subtract qr_token from an
+    // existing table-level GRANT, so the only safe repair is to revoke the
+    // TABLE grant itself. Find the last table-wide grant, then require a later
+    // `REVOKE SELECT ON public.sessions` (no column list) for client roles.
     const lastTableGrant = [...files]
       .reverse()
       .find((f) => {
@@ -47,17 +50,18 @@ describe("S4-A · qr_token is not client-readable (F-01)", () => {
         return /GRANT\s+SELECT\s+ON\s+public\.sessions\s+TO\s+[^;]*\b(anon|authenticated)\b/i.test(src);
       });
 
-    const revokeFiles = files.filter((f) =>
-      /REVOKE\s+SELECT\s*\(\s*qr_token\s*\)\s+ON\s+public\.sessions/i.test(migration(f)),
+    const tableRevokeFiles = files.filter((f) =>
+      /REVOKE\s+SELECT\s+ON\s+public\.sessions\s+FROM[^;]*\b(anon|authenticated)\b/i.test(migration(f)),
     );
 
-    expect(revokeFiles.length).toBeGreaterThan(0);
+    expect(tableRevokeFiles.length).toBeGreaterThan(0);
     if (lastTableGrant) {
-      const laterRevoke = revokeFiles.some((f) => f >= lastTableGrant);
+      const laterRevoke = tableRevokeFiles.some((f) => f >= lastTableGrant);
       expect(
         laterRevoke,
-        `sessions.qr_token is granted table-wide by ${lastTableGrant} with no later column REVOKE — ` +
-          `any authenticated user can read the check-in token (see LIVE_FINDINGS.md F-01)`,
+        `sessions has a table-wide GRANT (${lastTableGrant}) with no later TABLE REVOKE — ` +
+          `a column-level qr_token REVOKE cannot subtract from it, so any authenticated ` +
+          `user can read the check-in token (see LIVE_FINDINGS.md F-01, Astra P1)`,
       ).toBe(true);
     }
   });

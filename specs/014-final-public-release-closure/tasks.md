@@ -1188,3 +1188,31 @@ Only STILL_PRESENT items were implemented. Nothing deployed, no production SQL.
 - **Scope:** derive the ordered forward migration list; document the `20260921090000` enum transaction boundary.
 - **Result:** `deliverables/PHASE8_MIGRATION_ORDER.md`. The `ALTER TYPE ADD VALUE` of the support category is consumed later in the same file and the file has no explicit BEGIN/COMMIT, so it must not be wrapped in a single-transaction runner.
 - **Status:** DONE (DOC). Applying the SQL is BLOCKED(OG-205).
+
+## [x] T-014-315 (Astra P1) — sessions.qr_token effective privilege (defect C regression)
+- **Finding (P1, security):** `supabase/migrations/20260922091000_sessions_grant_self_maintaining.sql` shipped
+  `GRANT SELECT ON public.sessions TO anon, authenticated` followed by `REVOKE SELECT (qr_token) …` and
+  claimed "no privilege widened / qr_token stays revoked". **False.** PostgreSQL evaluates table privileges and
+  column privileges as independent ACL entries (docs 5.8: a table-level SELECT "allows SELECT from any column"),
+  so a column REVOKE cannot subtract from a table GRANT. qr_token stayed selectable wherever RLS allowed the row.
+  Reproduced on disposable postgres:16 — `has_column_privilege('anon','public.sessions','qr_token','SELECT')=true`
+  and `SET ROLE anon; SELECT qr_token …` returned the token.
+- **Classification:** STILL_PRESENT (was mislabelled DONE via a false-green source test).
+- **Strategy:** EDIT_UNAPPLIED. File introduced on this branch (commit `c55b0c845`), present in neither main nor
+  origin/main, never applied to any shared/persistent environment, and repo convention already amends a PR's own
+  unapplied migrations (`424aad0ed`). Corrected in place — no forward-repair migration, no history rewrite.
+- **Fix:** revoke table SELECT; grant a column allowlist EXCLUDING qr_token generated at apply time from
+  `information_schema` (mirrors `20260915063958`); re-assert the column REVOKE as belt-and-braces. No table-wide
+  grant is issued at any point. New columns are deliberately NOT auto-granted (explicit classification required).
+- **False-green test removed:** the old `src/test/session-grant-boundary.test.ts` asserted "the last sessions grant
+  is table-level" — the unsafe contract. Replaced with static invariants that forbid a table-wide grant and pin the
+  token exclusion; the matching clause in `session4-attendance-trust-boundary.test.ts` was repaired to require a
+  TABLE revoke, not merely a column revoke.
+- **Real-Postgres effective-privilege proof:** `src/test/sessions-effective-privilege-postgres.test.ts` (7, incl. a
+  fail-closed control that reproduces the old leak) + `src/test/sessions-authorized-qr-path-postgres.test.ts` (5:
+  host accessor returns the token; participant and anon refused; direct read denied; safe columns readable).
+- **Authorized QR path:** unchanged. `get_session_qr_token(uuid)`, `consume_attendance_challenge(…)`,
+  `mint_attendance_challenge(uuid)`, `checkin_with_qr_self(uuid,text)` are all SECURITY DEFINER, so removing caller
+  column SELECT does not affect the host/scanner flow. No app path selects `sessions.qr_token` directly.
+- **Evidence path:** two postgres suites above (12 real-PG tests) + repaired static suites.
+- **Status:** DONE (LOCAL). Applying the SQL and deployed re-probe remain BLOCKED(OG-205/OG-204).

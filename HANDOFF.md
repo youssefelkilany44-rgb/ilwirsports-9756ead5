@@ -105,9 +105,23 @@
   sessions (admin/play counts, 2× staff cancel audit) that expand to revoked
   qr_token and fail whole reads; replaced with explicit projections. Scan path
   itself verified clean (narrow service-role reads + consume_attendance_challenge,
-  zero token projections repo-wide). Forward-only migration 20260922091000 swaps
-  the frozen column-list grant for table GRANT + qr_token REVOKE after it.
-  5 grant-boundary tests (the select(*) ban caught all 4 live sites pre-fix).
+  0 token projections repo-wide). 5 grant-boundary tests (the select(*) ban
+  caught all 4 live sites pre-fix).
+- CORRECTED (Astra P1, 2026-09-23): migration 20260922091000 originally shipped
+  `GRANT SELECT ON sessions TO anon, authenticated` + column `REVOKE (qr_token)`
+  and claimed "no privilege widened / qr_token stays revoked". That claim was
+  FALSE — PostgreSQL treats table and column privileges as independent ACL
+  entries, so a column REVOKE cannot subtract from a table GRANT; qr_token
+  stayed readable (live-reproduced on PG16). File was UNAPPLIED anywhere and is
+  not on main, so it was corrected in place (EDIT_UNAPPLIED) to: revoke table
+  SELECT, grant a column allowlist EXCLUDING qr_token (information_schema-
+  generated), re-assert the column REVOKE. No table-wide grant remains.
+  Proven with real Postgres privilege evaluation, not source parsing:
+  `sessions-effective-privilege-postgres.test.ts` (7, incl. fail-closed control
+  on the old body) + `sessions-authorized-qr-path-postgres.test.ts` (5: host
+  accessor works, participant/anon denied, direct read denied). The old
+  `session-grant-boundary.test.ts` table-GRANT contract and the matching clause
+  in `session4-attendance-trust-boundary.test.ts` were removed/repaired.
 - DID defect E (auth wall race): route walled on !authLoading && !authUser but
   loading clears on the 900ms boot / 1200ms watchdog timeouts — unknown read as
   anonymous. authBoot gains authConfirmed (set only on real answers), pure

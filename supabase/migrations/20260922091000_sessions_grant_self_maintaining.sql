@@ -1,50 +1,89 @@
 -- ============================================================================
--- Make the sessions read boundary self-maintaining (defect C hardening).
+-- sessions read boundary — column allowlist, qr_token EXCLUDED (Astra P1).
 --
 -- HISTORY
 --
---   * 20260702061659 granted table-wide SELECT on sessions, which re-exposed
---     the check-in token qr_token (column REVOKEs do not survive a later
---     table-level GRANT).
---   * 20260914200000 re-revoked the column and gave hosts/scanners the
+--   * 20260526194109 / 20260702061659 granted TABLE-wide SELECT on sessions
+--     and thereby re-exposed the check-in token qr_token.
+--   * 20260914200000 re-revoked the column and routed token reads through the
 --     authorization-checked SECURITY DEFINER accessor get_session_qr_token.
---   * 20260915063958 revoked table SELECT and re-granted an explicit
---     COLUMN LIST built from information_schema AT APPLY TIME (all columns
---     except qr_token).
+--   * 20260915063958 revoked the TABLE grant and re-granted an explicit COLUMN
+--     LIST built at apply time from information_schema (all columns except
+--     qr_token). That is the current effective (and SAFE) boundary.
 --
--- THE LANDMINE
+-- THE DEFECT THIS FILE FIRST SHIPPED (now repaired)
 --
---   A column-list grant is a FROZEN snapshot. Every column added to sessions
---   by a later migration is silently NOT granted, and the first client query
---   that touches the new column fails with `permission denied for table
---   sessions` — the exact symptom class reported against the scanner. A
---   table-level GRANT applies to subsequently added columns automatically;
---   the column-level REVOKE on qr_token persists regardless.
+--   The original body of THIS migration was:
 --
--- WHAT THIS CHANGES
+--       GRANT SELECT ON public.sessions TO anon, authenticated;
+--       REVOKE SELECT (qr_token) ON public.sessions FROM anon, authenticated, public;
 --
---   Table-level GRANT SELECT to anon/authenticated, then the column REVOKE
---   for qr_token AFTER it (order is the whole fix — a table GRANT issued
---   after a column REVOKE would re-expose the token, which is how the leak
---   happened in the first place). Effective privilege set is IDENTICAL to
---   the frozen list today; the difference is that future columns are
---   readable on arrival instead of permission-denied until someone notices.
+--   and claimed "no privilege widened". That claim was FALSE. PostgreSQL
+--   evaluates column privileges and table privileges as INDEPENDENT ACL
+--   entries (see PostgreSQL docs 5.8 "Privileges": a table-level SELECT
+--   "allows SELECT from any column"). A later column-level REVOKE removes only
+--   the column ACL entry; it does NOT subtract a column from an existing
+--   TABLE-level grant. So under that body qr_token remained selectable
+--   wherever RLS permitted the row, and RLS is a ROW boundary, never a COLUMN
+--   secrecy mechanism.
 --
---   The scan path itself needs no change: it reads narrow projections
---   through service-role plus the consume_attendance_challenge RPC and never
---   selects the token (pinned by attendance-challenge-authority.test.ts).
---   This migration only guarantees the grant layer can never again produce
---   the reported scanner failure for a newly added column.
+--   Reproduced on a disposable postgres:16 before this repair:
+--       has_column_privilege('anon','public.sessions','qr_token','SELECT') = true
+--       SET ROLE anon; SELECT qr_token FROM public.sessions;  -> LEAKED
+--
+-- THE FIX
+--
+--   Do NOT grant table-level SELECT. Grant SELECT on an explicit COLUMN LIST
+--   generated at apply time from information_schema, EXCLUDING qr_token. No
+--   table-wide grant exists at any point, so there is no table privilege for a
+--   column REVOKE to fail to subtract from. The column REVOKE is kept as a
+--   belt-and-braces assertion (and to neutralise any pre-existing table ACL on
+--   a database that arrived here from the older, unsafe lineage).
+--
+--   This mirrors the 20260915063958 convention. It is intentionally NOT
+--   "every future sessions column is automatically public": a future column
+--   could itself be sensitive, so new columns must be consciously classified
+--   safe/private. Security wins over automatic readability.
+--
+-- AUTHORIZED QR PATH (unchanged, does not need column SELECT)
+--
+--   get_session_qr_token(uuid)      SECURITY DEFINER, authorization-checked
+--   consume_attendance_challenge(…) SECURITY DEFINER
+--   mint_attendance_challenge(uuid) SECURITY DEFINER
+--   checkin_with_qr_self(uuid,text) SECURITY DEFINER
+--   Because these run with the definer's privileges, removing caller column
+--   SELECT on qr_token does not affect the legitimate host/scanner flow.
 --
 -- SAFETY
 --
---   * No privilege widened today: same columns readable as the frozen list.
---   * qr_token stays revoked for anon, authenticated and PUBLIC.
---   * RLS policies are untouched; row visibility still governs every read.
+--   * No table-level SELECT for anon/authenticated on public.sessions.
+--   * qr_token NOT selectable by anon, authenticated or PUBLIC.
+--   * Safe columns remain selectable subject to RLS (row visibility governs).
+--   * RLS policies untouched.
 --   * Re-runnable (GRANT/REVOKE are idempotent fixed points).
---   * No history edited.
+--   * No history edited (this migration was never applied anywhere).
 -- ============================================================================
 
-grant select on public.sessions to anon, authenticated;
+revoke select on public.sessions from anon, authenticated;
 
+do $$
+declare
+  cols text;
+begin
+  select string_agg(format('%I', column_name), ', ' order by ordinal_position)
+    into cols
+    from information_schema.columns
+   where table_schema = 'public'
+     and table_name = 'sessions'
+     and column_name <> 'qr_token';
+
+  if cols is null or cols = '' then
+    raise exception 'sessions column allowlist empty — refusing to grant';
+  end if;
+
+  execute format('grant select (%s) on public.sessions to anon, authenticated', cols);
+end $$;
+
+-- Belt-and-braces: assert the token column is not selectable even if a
+-- pre-existing table ACL survives from the older lineage.
 revoke select (qr_token) on public.sessions from anon, authenticated, public;
