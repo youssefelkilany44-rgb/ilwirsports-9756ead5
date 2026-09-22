@@ -1,3 +1,86 @@
+## 2026-09-23 - Spec 014 Phase 8: final red-team closure before merge
+
+- DID: reconciled the independent red-team findings (RT-01..RT-08 + the QA-lead
+  P2 list) against implementation head `9168802aa`, classified every item before
+  touching code (ALREADY_FIXED / STILL_PRESENT / SUPERSEDED / ENV_ONLY /
+  LIVE_ONLY / FALSE_POSITIVE), and implemented only the STILL_PRESENT ones. No
+  production SQL, no merge, no publish.
+- DID RT-01 (prod diagnostics gate): `BackendErrorsOverlay` could be switched on
+  in production via `localStorage.ilwir.debug.backend` or `?debug=backend`. New
+  pure `shouldEnableDiagnostics({isDev})` is DEV-only; every client-controlled
+  activation path removed. 3 tests incl. a negative control that greps the
+  source for localStorage / location.search / URLSearchParams.
+- DID RT-02 (PDP video gallery): ALREADY_FIXED at head — verified the
+  `heroOverride` slot plays the video inside the shell with rail/counter/viewer
+  intact and Escape exiting. No change; 10 tests (gallery + geometry) confirm.
+- DID RT-03 (contract + raw internals): `FriendRequestsCard` coerces a non-array
+  payload via `Array.isArray`; raw error text (401/Postgres) on compete /
+  country / dm / walkthrough + `TabErrorFallback` is now DEV-only with generic
+  prod copy. `RouteErrorFallback` verified already-safe. 4 tests.
+- DID RT-04 (profile during AUTH_LOADING): `/profile` no longer paints Rookie /
+  LV1 / 0 XP while auth is resolving. Pure `resolveProfileIdentityState`
+  (pending/signed-out/ready); route shows a neutral skeleton until ready and a
+  sign-in prompt when signed-out; 4 strings across all 7 locales. 6 tests +
+  session-auth-wall lane 15/15.
+- DID RT-05 (PDP CLS): loading skeleton was `aspect-[4/5]` against a `1 / 1`
+  hero. Skeleton is now `aspect-square`; video default `1 / 1`. 4 tests.
+- DID RT-06 (429 KB LCP icon): `IntroSplash` painted `/icon-512.png` (429,453 B).
+  Generated `icon-192.display.webp` (9,722 B) + `.png` (81,073 B) via sharp;
+  splash uses the webp with a PNG onError fallback; arena uses the display PNG.
+  3 tests.
+- DID RT-07 (home feed waterfall): `getHomeFeed` ran five serial phases. The
+  product-image / participant-count / host-profile reads now chain onto their own
+  input query and overlap the rest of the 10-query batch — same queries, same
+  RLS, one request each, same fallbacks. The 7 s client cap was deliberately NOT
+  touched. 5 tests + home lanes 21 pass.
+- DID RT-08 (a11y criticals): root cause was `role="tab"` with no
+  `role="tablist"` parent on the sign-in method switcher, plus sub-44px reward
+  dots. Added `role="tablist" aria-label`; dots are 24px buttons with an inner
+  visual span. Repo-wide scan test asserts no orphan `role="tab"`. 4 tests.
+- DID P2 STILL_PRESENT (3): shared `STORE_OFFERS_KEY` ends the duplicate
+  `getStoreOffersPublic` fetch (2 tests); `capContextForTransport` stops
+  oversized guest error reports being rejected (5 tests); mobile-only 16px guard
+  removes the iOS focus-zoom reflow on `.input`/`.premium-input` (3 tests).
+- DID P2 FALSE_POSITIVE (1): the "MY locale default" finding — registry order
+  puts MY before SG, so `ms` resolves to `ms-MY` and `en-MY` is unchanged. No
+  change; 7 tests pin the correct behaviour.
+- DID P2 DEFERRED (1): the Google Fonts stylesheet is render-blocking but
+  already carries `display=swap` + both preconnects, so text paints with
+  fallbacks. Moving it off the critical path needs an onload-swap or
+  self-hosting change; deferred past this release. 3 tests pin the mitigations.
+- DID Lovable-7 regression: re-ran defects A (club HitPay activation), B/D
+  (oversell + view chain), C (scanner grants), E (auth wall race), F (card
+  realtime), G (PDP video) plus load/viewport guards — 12 files / 100 tests, all
+  green at the Phase-8 head.
+- DID owner migration packet: `deliverables/PHASE8_MIGRATION_ORDER.md`. Ordered
+  forward list from the branch diff, and the `20260921090000` enum boundary:
+  `ALTER TYPE notification_category ADD VALUE 'support'` is consumed later in the
+  same file, and the file has no explicit BEGIN/COMMIT, so it MUST NOT be wrapped
+  in a single-transaction runner — split into commit-then-use steps.
+- DID living spec: appended 15 Phase 8 entries to
+  `specs/014-final-public-release-closure/tasks.md`; `/spec-analyze` found
+  0 critical/high (2 low path nits, fixed); `/spec-implement` verified all 15
+  tasks realized; `/spec-converge` reported **converged** with 0 gaps across 16
+  source-level checks.
+- VERIFIED at `HEAD` (13 Phase-8 commits over `9168802aa`): tsc 0;
+  `git diff --check` clean; the 14 Phase-8 test files 55/55; the shared-boundary
+  regression lanes 60 passed/1 skipped; the FULL suite **7450 passed / 1 failed
+  / 165 skipped** (+49 vs the pre-Phase-8 7401). The single failure is the
+  pre-existing T208 `specs-location-gate` "no specs under Android root"
+  assertion, which is environmental on Windows (`androidRoot` null) — its own
+  negative control passes. Production build green (client + server + prerender);
+  the first attempt OOM'd the default V8 heap and passed with
+  `NODE_OPTIONS=--max-old-space-size=8192`, which is a machine-memory condition,
+  not a code defect.
+- NOT PROVEN: deployed SHA/behaviour, production migration apply (OG-205 incl.
+  the enum boundary), CLS/LCP/axe re-measure on the deployed build (OG-204),
+  sandbox creds (OG-202), device push (OG-208), email delivery (OG-207), prod
+  counts. Browser-only findings remain UNVERIFIED until the owner publishes.
+- NEXT: owner applies migrations in the documented order (file 1 split at the
+  enum boundary), publishes, then re-measures CLS/LCP/axe and walks the
+  seven-tab journey at the deployed SHA; then OG-203/OG-204 for PR #12.
+
+
 ## 2026-09-23 - Final release execution: main reconciled, 7 Lovable defects fixed, gates green (pushed)
 
 - DID: fetched remote truth (main advanced fe319cb6d→14cc53caf: only the
