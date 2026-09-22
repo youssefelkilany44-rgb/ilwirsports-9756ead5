@@ -607,7 +607,14 @@ function LoginPage() {
         </div>
       }
     >
-      <div className="relative flex gap-1 rounded-full border border-white/10 bg-black/30 p-1">
+      {/* role=tab buttons require a role=tablist parent (axe
+          aria-required-parent): without it every render is a critical
+          violation. See tab-roles-have-parents contract test. */}
+      <div
+        className="relative flex gap-1 rounded-full border border-white/10 bg-black/30 p-1"
+        role="tablist"
+        aria-label="Sign-in method"
+      >
         {(["signin", "signup"] as Tab[]).map((t) => (
           <button
             key={t}
