@@ -60,6 +60,33 @@ export function buildDedupeKey(source: string, message: string, stack?: string |
   return `${source}::${msg}::${norm}`;
 }
 
+/**
+ * Mirror of the public endpoint's per-field caps (api.public.log-error.ts).
+ * Capping HERE keeps an oversized-but-useful report ingestible: the endpoint
+ * rejects only malformed payloads, so an unbounded context sent by this
+ * client used to waste the whole report (useful signal lost with the noise).
+ * Objects and arrays are flattened to a marker — the endpoint skips them
+ * server-side too, and a multi-KB nested blob is not worth shipping.
+ */
+export function capContextForTransport(
+  context: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(context ?? {})) {
+    if (v === null || v === undefined) continue;
+    if (typeof v === "object") {
+      out[k] = "[object]";
+      continue;
+    }
+    if (typeof v === "string" && v.length > 500) {
+      out[k] = v.slice(0, 500) + "…";
+      continue;
+    }
+    out[k] = v;
+  }
+  return out;
+}
+
 async function postFallback(
   p: ReportPayload,
   dedupeKey: string,
@@ -79,7 +106,7 @@ async function postFallback(
         phase: "runtime",
         dedupeKey,
         browserInstanceHash: hash,
-        context: p.context ?? {},
+        context: capContextForTransport(p.context),
       }),
     });
   } catch {
@@ -118,7 +145,10 @@ export async function reportClientError(p: ReportPayload): Promise<void> {
       _route: p.route ?? (typeof window !== "undefined" ? window.location.pathname : null),
       _user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
       _session_id: sessionId,
-      _context: { ...(p.context ?? {}), lastServerFnBreadcrumb: breadcrumb } as any,
+      _context: {
+        ...(capContextForTransport(p.context) as Record<string, unknown>),
+        lastServerFnBreadcrumb: breadcrumb,
+      } as any,
       _dedupe_key: dedupeKey,
     };
     const { error } = await supabase.rpc("report_client_occurrence", {
