@@ -931,14 +931,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       {/* === Hero: viewer + gallery + buy box === */}
       <section className="relative grid gap-10 px-4 pb-12 pt-8 lg:grid-cols-[1.1fr_1fr] lg:px-10 lg:pt-12">
         <div>
-          {showVideoHero ? (
-            <ProductVideo
-              src={videoUrl!}
-              poster={videoPoster ?? images[0]?.url ?? null}
-              title={product.title}
-              aspectRatio={(product as any).video_aspect ?? null}
-            />
-          ) : hasSpin ? (
+          {/* Gallery shell stays mounted across media selection: choosing the
+              video swaps the ACTIVE hero frame only (heroOverride) and must
+              never unmount the still collection — otherwise the shopper loses
+              every image thumbnail with no way back. hasSpin stays a separate
+              media mode with its own viewer. */}
+          {hasSpin ? (
             <ProductSpinViewer frames={product.spin_frames!} alt={product.title} />
           ) : (
             <ProductGallery
@@ -948,6 +946,18 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               }))}
               title={displayTitle ?? product.title}
               webpSiblingOf={webpSiblingOf}
+              heroOverride={
+                showVideoHero ? (
+                  <ProductVideo
+                    src={videoUrl!}
+                    poster={videoPoster ?? images[0]?.url ?? null}
+                    title={product.title}
+                    aspectRatio={(product as any).video_aspect ?? null}
+                  />
+                ) : null
+              }
+              heroOverrideLabel={showVideoHero ? t("store.product.playVideo") : null}
+              onExitOverride={showVideoHero ? () => setMediaFocus(null) : undefined}
               videoThumb={
                 hasVideo
                   ? {

@@ -10,7 +10,7 @@
 // Media source of truth stays the product payload (url + position). Alt text
 // derives from product metadata (title + index); hi-res zoom reuses the same
 // source URL (the catalog serves full-resolution files).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
@@ -40,6 +40,18 @@ export interface ProductGalleryProps {
   activeExternalUrl: string | null;
   onSelectImage: (url: string) => void;
   heroEager?: boolean;
+  /**
+   * Video hero override. When set, the hero frame renders this node (the
+   * product video player) INSTEAD of the still carousel — but the gallery
+   * shell (thumbnail rail, counter, viewer) stays mounted. Selecting the
+   * video must change the active media ONLY; it must never replace or
+   * filter the media collection, or the shopper cannot return to stills.
+   */
+  heroOverride?: ReactNode | null;
+  /** Label shown in the counter slot while the override hero is active. */
+  heroOverrideLabel?: string | null;
+  /** Escape/back while the override hero is active returns to stills. */
+  onExitOverride?: () => void;
 }
 
 function clamp(n: number, lo: number, hi: number) {
@@ -91,6 +103,9 @@ export function ProductGallery({
   activeExternalUrl,
   onSelectImage,
   heroEager = true,
+  heroOverride = null,
+  heroOverrideLabel = null,
+  onExitOverride,
 }: ProductGalleryProps) {
   const { t } = useI18n();
   const reduced = useMotionPreference();
@@ -203,6 +218,20 @@ export function ProductGallery({
       window.removeEventListener("popstate", onPop);
     };
   }, [viewerOpen, goTo, index, zoom]);
+
+  // Override hero (product video): Escape returns to stills. The viewer owns
+  // Escape while open, so this listener yields to it.
+  useEffect(() => {
+    if (!heroOverride || viewerOpen || !onExitOverride) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onExitOverride();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [heroOverride, viewerOpen, onExitOverride]);
 
   const resetZoom = useCallback(() => {
     setZoom(1);
@@ -323,12 +352,16 @@ export function ProductGallery({
 
   return (
     <div data-testid="pdp-gallery">
-      {/* Hero carousel: native-feeling swipe, deterministic snap, no CLS. */}
+      {/* Hero: override (video) or still carousel. The collection behind the
+          hero never changes with the selection — only the active frame does. */}
       <div
         ref={heroWrapRef}
         className="aspect-square w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border"
+        data-testid={heroOverride ? "pdp-gallery-hero-video" : "pdp-gallery-hero-stills"}
       >
-        {images.length === 0 ? (
+        {heroOverride ? (
+          heroOverride
+        ) : images.length === 0 ? (
           <div className="grid h-full place-items-center" role="img" aria-label={title}>
             <span className="text-mist" aria-hidden="true">◆</span>
           </div>
@@ -386,8 +419,9 @@ export function ProductGallery({
         )}
       </div>
 
-      {/* Counter + arrows + zoom affordance. */}
-      {images.length > 0 && (
+      {/* Counter + arrows + zoom affordance. In override mode the slot names
+          the active media instead of counting stills. */}
+      {(images.length > 0 || heroOverride) && (
         <div className="mt-2 flex items-center justify-between gap-2">
           <p
             className="text-xs tabular-nums text-mist"
@@ -395,17 +429,24 @@ export function ProductGallery({
             aria-live="polite"
             data-testid="pdp-gallery-counter"
           >
-            {t("store.product.galleryCounter", { current: index + 1, total: images.length })}
+            {heroOverride
+              ? (heroOverrideLabel ?? videoThumb?.playLabel ?? title)
+              : t("store.product.galleryCounter", { current: index + 1, total: images.length })}
           </p>
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => openViewer(index)}
-              aria-label={t("store.product.openViewer")}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400"
-            >
-              <ZoomIn className="h-4 w-4" aria-hidden="true" />
-            </button>
+            {/* No still-viewer affordance while the video heroes: opening a
+                still viewer over a playing video strands its audio behind an
+                overlay. Stills are one thumb tap away. */}
+            {!heroOverride && (
+              <button
+                type="button"
+                onClick={() => openViewer(index)}
+                aria-label={t("store.product.openViewer")}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
+                <ZoomIn className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
             {showArrows && (
               <>
                 <button
