@@ -34,10 +34,13 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { authBoot } from "@/lib/auth-boot";
 import { isContentLandingPath } from "@/lib/intro-splash-scope";
 // The splash renders from the root layout on EVERY route, so its asset ships on
-// first paint app-wide. Use the official optimized PWA icon (~420KB) instead of
-// the 2.5MB source PNG that previously imported into the initial chunk. Same
-// crest — this IS the canonical app icon (public/icon-512.png).
-const appIcon = "/icon-512.png";
+// first paint app-wide. RT-06: the 512px PWA icon (429KB) was the LCP element
+// on home + store. The cinematic renders at most 176 CSS px (352 @2x), so the
+// display-size WebP (~10KB, 192px — comfortably above the largest render) is
+// the visual first-paint asset, with the optimized PNG as fallback. The PWA
+// 512 icon stays in the manifest for installation; it is never the LCP image.
+const appIcon = "/icon-192.display.webp";
+const appIconFallback = "/icon-192.display.png";
 
 const SESSION_KEY = "ilwir:intro-shown";
 // Total scripted duration — never exit before the cinematic completes.
@@ -131,6 +134,10 @@ export function IntroSplash() {
           >
             <img
               src={appIcon}
+              onError={(e) => {
+                const el = e.currentTarget;
+                if (el.src !== appIconFallback) el.src = appIconFallback;
+              }}
               alt="ILWIR SPORTS"
               width={144}
               height={144}
@@ -249,6 +256,10 @@ export function IntroSplash() {
               />
               <img
                 src={appIcon}
+                onError={(e) => {
+                  const el = e.currentTarget;
+                  if (el.src !== appIconFallback) el.src = appIconFallback;
+                }}
                 alt="ILWIR SPORTS"
                 width={168}
                 height={168}
