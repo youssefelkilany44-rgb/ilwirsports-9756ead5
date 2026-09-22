@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { throwFriendlyDataError } from "@/lib/data-errors";
-import { localDateInTz } from "@/lib/prayer-reference";
+import { localDateInTz } from "@/lib/time-zone";
 import { currentDayStreak } from "@/lib/day-streak";
 import { z } from "zod";
 

@@ -1,3 +1,241 @@
+## 2026-09-22 - Browser-runtime and client-budget repair (local, not pushed)
+
+- DID: scope `scripts/check-bundle-size.mjs` to browser assets, excluding the
+  Worker/SSR runtime. It now truthfully reports **732** client assets against
+  the 400 limit and a **2.14 MiB** main asset against the 2 MiB limit; thresholds
+  remain unchanged.
+- DID: remove obsolete synthetic server-function IDs from the public runtime
+  endpoint. Its inventory is explicitly unprobed; `e2e/serverfn-smoke.spec.ts`
+  reads the built server manifest and rejects lookup/method failures even when
+  the soft fallback uses HTTP 200.
+- DID: make `npm run preview` run the generated Cloudflare Worker locally, then
+  strengthen the visual harness to fail on real overflow, target, keyboard,
+  H1, and thin-state regressions. System Chrome passed the six non-Home public
+  routes across 375px LTR/RTL and desktop (**18/18**). Loopback Home is excluded
+  because the Capacitor asset shell shadows the Worker root route.
+- VERIFIED: targeted bundle/debug contracts **3/3**, TypeScript, and a fresh
+  Worker build passed. Gradient/translucent contrast is still diagnostic rather
+  than a false green.
+- NOT PROVEN: no candidate deploy, TestSprite run, live credentials, mutation,
+  payment, RLS, or production migration action occurred.
+
+## 2026-09-22 - Shared-shell and fallback-heading follow-up (local, not pushed)
+
+- DID: extracted generic timezone helpers from the JAKIM-backed prayer
+  reference module and redirected client-reachable helper imports. Final
+  browser source-map evidence confirms that neither JAKIM geometry nor the
+  prayer resolver is in `main`; the resolver remains a lazy asset.
+- DID: compacted base translation dictionaries while preserving lookup
+  contracts. Browser QA then found and fixed missing route headings in Chats
+  and Deen fallback states.
+- VERIFIED: targeted timezone/JAKIM/i18n/bundle tests passed **48/48**;
+  TypeScript and the Worker build passed. Browser `main` is **1,995.2 KiB** and
+  total browser JS is **10.98 MiB**, within unchanged 2 MiB/12 MiB thresholds.
+  Focused local Chrome artifacts record one H1, zero overflow, zero undersized
+  controls, and no keyboard dead end for Chats and Deen at 375px LTR/RTL and
+  desktop.
+- NOT GREEN: browser chunk count is **733** against the unchanged 400 limit.
+  A route-family manual-chunk experiment created circular dependencies and a
+  2.43 MiB admin chunk, so it was removed. Playwright completed the focused
+  rows but leaked instead of exiting; keep the saved rows as evidence, not as
+  a terminal suite pass.
+- NOT PROVEN: no deployment, remote TestSprite run, real auth/data, mutation,
+  payment, RLS, or production SQL occurred.
+
+## 2026-09-22 - Full local regression gate (not deployed)
+
+- VERIFIED: `npm.cmd test` completed **836 passed / 20 skipped** test files and
+  **7,313 passed / 185 skipped** tests in 157.52 seconds. TypeScript, focused
+  Profile (**24/24**), and Store-admin/article (**29/29**) contracts are green.
+- SKIPPED, NOT PASSED: Docker is unavailable for HitPay paid-webhook and
+  membership RLS/lease proofs; other skipped suites need their own integration
+  setup. This is not payment, RLS, concurrency, or provider evidence.
+- NOT PROVEN: branch remains local and un-deployed. Real admin mutations,
+  checkout/HitPay, live RLS, and TestSprite candidate-build validation remain
+  open.
+
+## 2026-09-22 - TestSprite evidence inventory (local only; no remote run)
+
+- DID: confirmed TestSprite CLI 0.6.0, authenticated access, and the ILWIR
+  Sports frontend project; inspected saved tests only.
+- FINDING: saved Store/cart/checkout/membership/admin coverage exists, but it
+  includes stale or non-green cases: the retired Home Kit guest funnel failed,
+  and payment toggle, fixed promo, physical fulfilment, several admin-order
+  mutations, and performance are failed or blocked. Stored results predate
+  this local branch.
+- NOT PROVEN: v3 frontend routing ignores `--target-url` and uses the configured
+  project environment. This unpushed branch is absent there, so no TestSprite
+  run was sent against an older build. Fresh candidate-deployment evidence is
+  required before a TestSprite pass has release value.
+
+## 2026-09-22 - Profile mobile-target repair and Store-admin source audit (local, not pushed)
+
+- DID: retained up to 100 mobile-target findings in the UX audit, then repaired
+  all measured Profile controls at 375px. Row actions use a real 44px minimum;
+  isolated inline actions use the established `tap-44` hit area. The fix
+  covers header controls, profile actions, XP chips, reminder controls, and
+  legal acceptance.
+- VERIFIED: Profile light and dark local rows now have **0** target offenders,
+  overflow, missing focus rings, dishonest states, and inert controls. Focused
+  Profile tests passed **24/24**; TypeScript passed. Read-only Store-admin
+  facts found **28/28** declared surfaces and no missing one. All but the
+  deliberate `admin.store.pdp-check.tsx` preview checklist trace to data/RPC
+  helpers within the two-hop source inspection. Focused Store-admin/article
+  contracts passed **29/29**, including five state behavior, access handling,
+  article publish positive/negative controls, and Playbook suppression on
+  admin routes.
+- NOT PROVEN: source facts and unit contracts are not authenticated runtime
+  evidence. The existing 25-route Store-admin sweep is blocked behind the
+  owner-provisioned QA auth plus a candidate deployment and was not run. No
+  credentials, deployment, production SQL, or mutation occurred.
+
+## 2026-09-22 - Public focus and gold-token accessibility checkpoint (local, not pushed)
+
+- DID: added a visible keyboard-focus baseline for raw text-like fields,
+  deduplicated native date/time field focus samples in `scripts/ux-audit.mjs`,
+  and lifted the shared gold gradient's darkest stop from `oklch(0.55 0.12 82)`
+  to `oklch(0.58 0.12 82)`. This removes the active Store `All` filter's
+  black-on-gold contrast failure at the token's darkest sampled point.
+- VERIFIED: local 375px `/sessions`, `/clubs`, `/store`, and `/profile` rows
+  in both themes report zero missing focus rings; Sessions, Clubs, and Store
+  have no measured small targets, dishonest error states, or inert controls.
+  Store-only rerun no longer flags its active category filter. The UX-audit
+  negative fixture fired all six detectors; Home tap-target unit test passed
+  **5/5**; admin-login axe gate passed **3/3**, including the 4.12.1 engine
+  pin and its negative control.
+- NOT PROVEN: no deployed, authenticated, checkout, admin-operation, or
+  provider proof follows. The subsequent Profile repair resolved the measured
+  375px target offenders; do not add a global overlapping hit-area patch.
+  Contrast
+  sampling cannot establish final paint for sibling gradient layers or
+  translucent panels. `scripts/ux-audit.mjs` retains pre-existing repository
+  Prettier debt; use its passing executable self-test rather than calling a
+  repo-wide lint result green.
+
+## 2026-09-22 - Seven-tab public local sweep checkpoint (local, not pushed)
+
+- DID: removed the malformed deep-link tests' arbitrary 2.5-second sample.
+  They now wait up to 15 seconds for the real visible empty state, then still
+  require zero fatal console patterns. This distinguishes a temporarily slow
+  data path from an absent graceful-error surface.
+- VERIFIED: stable Chrome local-source sweep **24/24 PASS**: seven cold loads,
+  seven signed-out paths, seven 375px overflow checks, two malformed deep
+  links, and a forged-session control. The local command used `--trace=off`
+  because this host's Chrome trace lifecycle is unstable; CI's retained trace
+  configuration was not changed.
+- NOT PROVEN: local source does not identify or validate a deployed candidate.
+  Authenticated, slow/offline settled-data, mutating, checkout, admin,
+  provider, and TestSprite proof remain pending deployment plus QA data.
+
+## 2026-09-22 - Seven-tab keyboard journey checkpoint (local, not pushed)
+
+- DID: added an anonymous browser journey that keyboard-focuses and activates
+  every direct bottom-nav item. Every hop must reach its exact route, set
+  `aria-current="page"`, and preserve `#main-content` at 360px.
+- VERIFIED: stable Chrome local E2E **1/1** across all seven sequential
+  keyboard transitions; TypeScript, scoped ESLint, and `git diff --check`
+  passed.
+- NOT PROVEN: no authenticated, mutating, checkout, or deployed proof follows
+  from this navigation-only run.
+
+## 2026-09-22 - Seven-tab false-green sweep checkpoint (local, not pushed)
+
+- DID: `e2e/seven-tab-sweep.spec.ts` now rejects a permanent busy state and
+  fatal console patterns under slow network, rejects browser-generated offline
+  pages, and requires the actual `Club not found` / `Piece unavailable`
+  surfaces for malformed routes. The forged-session row also fails on fatal
+  errors rather than merely logging them.
+- VERIFIED: the two exact malformed-route rows passed **2/2** in stable Chrome
+  on local source. Negative controls behaved correctly: Home offline failed on
+  a Chrome network page, and Home slow-network failed with `busy=2`, so neither
+  can become a body-length-only pass again.
+- NOT PROVEN: these strict rows need a deployed candidate and owner-provisioned
+  QA account/data to produce release evidence. Local has no service-role
+  backend, so no full seven-tab green claim is valid.
+
+## 2026-09-22 - Browser-contract reliability checkpoint (local, not pushed)
+
+- DID: fixed the interaction matrix's two false-green paths: its slow-network
+  assertion now requires a visible loading affordance, and its double-tap
+  measurement uses only toast changes caused by the clicks. The probe no
+  longer crashes when a throttled navigation has no body yet, and its throttle
+  is calibrated to deliver the SSR shell before judging the app. The primary
+  navigation E2E now matches the current owner-approved implementation: seven
+  direct tabs, no empty More drawer, 44px targets, real gaps, and a 360px
+  supported floor.
+- VERIFIED: local interaction matrix **4 PASS / 2 not-exercised / 0 FAIL**;
+  negative control passed. Stable Chrome E2E **4/4 PASS** across 360px, 390px,
+  desktop hard-refreshes, and three Ask ILWIR-to-Connect paths. TypeScript,
+  scoped ESLint, and `git diff --check` passed.
+- TEST HOST NOTE: the bundled Playwright headless shell exits before page
+  creation with its Windows ICU file-descriptor error. `PLAYWRIGHT_BROWSER_CHANNEL=chrome`
+  is explicitly opt-in and preserves the default CI browser.
+- NOT PROVEN: offline app shell, mutating double-tap idempotency,
+  authenticated/admin/store/checkout paths, provider delivery, and deployed
+  browser proof remain separate runtime gates. No deployment, production SQL,
+  or credentials were touched.
+
+## 2026-09-22 - Purchase-emission authority hardening (local, not pushed)
+
+- DID: the old public `claimPurchaseEmission(order_id)` server boundary gave a
+  service-role RPC an unverified order UUID. It is now two receipt-authorized
+  boundaries: signed-in order owner and unexpired guest receipt token. The
+  browser can no longer use a known UUID to consume another order's analytics
+  claim, and raw RPC errors no longer cross the browser boundary.
+- DID: `20260921093000_purchase_emission_claim.sql` now replaces the broad
+  public analytics INSERT policy with one that permits ordinary telemetry but
+  rejects the reserved `purchase_emitted` event. The migration halts on
+  duplicate historical purchase claims instead of deleting or merging data.
+- VERIFIED: focused four-file packet **24/24 PASS**; TypeScript passed; scoped
+  ESLint passed. `node scripts/verify-purchase-emission-claim.mjs` passed four
+  disposable PGlite cases. Support outbox disposable proof remains **7/7
+  PASS**.
+- OWNER PRECHECK: before applying `20260921093000_purchase_emission_claim.sql`,
+  inspect duplicate `analytics_events` rows where `name = 'purchase_emitted'`
+  and `props->>'transaction_id'` is present, plus every existing INSERT/ALL
+  RLS policy on that table. If duplicates or an unknown broad policy exist,
+  stop and preserve evidence for review; do not delete telemetry to make the
+  migration run.
+- NOT PROVEN: production RLS/grants, deployed guest and signed-in receipts,
+  GA4 DebugView, provider settlement, and multi-session Postgres concurrency.
+  No production SQL or deployment occurred.
+
+## 2026-09-22 - Support notification preference checkpoint (local, not pushed)
+
+- LOCAL COMMIT: `7cece7dab` on `codex/release-accelerator-0922`.
+- DID: `20260921100000_support_notification_preference.sql` adds a default-on
+  `notif_support` field and maps the `support` enum to it in the existing
+  security-definer category gate. The customer settings row, reset path, schema
+  types, and both TypeScript preference readers match it.
+- VERIFIED: focused **52/52**; disposable PGlite migration probe passed
+  `false -> denied`, `true -> allowed`, and `minimal -> denied`; full unit
+  **825 files / 7,279 passed / 185 skipped / 0 failed**.
+- OWNER SQL ORDER: `20260921090000_support_notification_fanout_repair.sql` ->
+  `20260921093000_purchase_emission_claim.sql` ->
+  `20260921100000_support_notification_preference.sql`; commit each migration
+  before corresponding app traffic. No SQL was run here.
+- NOT PROVEN: FCM and email provider delivery. The database enqueue proves the
+  in-app preference ladder only; it cannot invoke TypeScript provider dispatch
+  by itself. Keep this as a deployed/provider acceptance item.
+
+## 2026-09-22 - Local release-test integrity checkpoint (not pushed)
+
+- LOCAL COMMIT: `f8aed5160` on `codex/release-accelerator-0922`; no remote ref,
+  main ref, Lovable deployment, credential, or SQL mutation was touched.
+- DID: hardened six release tests against silent source-file absence and stale
+  assumptions; an opted-in live RLS check now reports an unreachable database as a
+  failure rather than a passing return.
+- VERIFIED: feed-focused **32/32**, admin/invite-focused **51/51** plus one
+  intentionally environment-gated live probe, and full unit **7,276 passed /
+  185 skipped / 0 failed** across **824** passing files. TypeScript and
+  `git diff --check` passed.
+- DEPLOYMENT NOTE: candidate source excludes the membership Playbook pill on all
+  `/admin` paths. The previously captured live-admin pill is therefore a deployed
+  version verification gap; it does not justify reverting the source guard.
+- NOT DONE: push approval for this new branch/ref, production migrations,
+  deployment, TestSprite, authenticated browser acceptance, HitPay, email, and
+  physical-device FCM remain owner/runtime gates.
+
 ## 2026-09-22 - Release accelerator feature push
 
 - `implement/014-final-public-release-closure` was fast-forwarded from

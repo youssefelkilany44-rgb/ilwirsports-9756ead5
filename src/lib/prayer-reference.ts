@@ -20,6 +20,7 @@
  */
 
 import { JAKIM_STATE_POLYGONS } from "./prayer-jakim-states.data";
+export { hourInTz, localDateInTz, weekdayInTz } from "./time-zone";
 
 export type PrayerReferenceState =
   | "official_zone_reference"
@@ -167,48 +168,6 @@ export function isValidIanaTimezone(tz: string | null | undefined): tz is string
   } catch {
     return false;
   }
-}
-
-/** Compact YYYY-MM-DD in a given IANA timezone. */
-export function localDateInTz(d: Date, tz: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(d);
-  const y = parts.find((p) => p.type === "year")?.value ?? "";
-  const m = parts.find((p) => p.type === "month")?.value ?? "";
-  const day = parts.find((p) => p.type === "day")?.value ?? "";
-  return `${y}-${m}-${day}`;
-}
-
-const WEEKDAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-] as const;
-
-/** Local day-of-week (0=Sunday … 6=Saturday) of an instant in a given IANA timezone. */
-export function weekdayInTz(d: Date, tz: string): number {
-  const name = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long" }).format(d);
-  const i = WEEKDAY_NAMES.indexOf(name as (typeof WEEKDAY_NAMES)[number]);
-  return i >= 0 ? i : d.getUTCDay();
-}
-
-/** Local hour (0–23) of an instant in a given IANA timezone. */
-export function hourInTz(d: Date, tz: string): number {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: tz,
-    hour: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(d);
-  const h = parseInt(parts.find((p) => p.type === "hour")?.value ?? "", 10);
-  return Number.isFinite(h) ? ((h % 24) + 24) % 24 : 0;
 }
 
 // ── Batch 1D · Malaysia JAKIM zone mapping ─────────────────────────────

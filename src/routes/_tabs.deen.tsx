@@ -742,25 +742,29 @@ function DeenPage() {
 
   const weekly = data?.weekly ?? [];
   const weekMax = useMemo(() => Math.max(5, ...weekly.map((w: any) => w.count)), [weekly]);
+  const fallbackHeading = <h1 className="sr-only">{t("deen.title")}</h1>;
 
-  if (isLoading) return <DeenSkeleton />;
-  if (lapsed && !data) return <AuthLapseEmpty />;
+  if (isLoading) return <>{fallbackHeading}<DeenSkeleton /></>;
+  if (lapsed && !data) return <>{fallbackHeading}<AuthLapseEmpty /></>;
 
   if (isError) {
     return (
-      <EmptyState
-        icon={AlertTriangle}
-         title={t("deen.error.loadTitle")}
-         description={(error as Error)?.message ?? t("deen.error.loadDescription")}
-        action={
-          <button
-            onClick={() => refetch()}
-            className="rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
-          >
-             {t("deen.action.retry")}
-          </button>
-        }
-      />
+      <>
+        {fallbackHeading}
+        <EmptyState
+          icon={AlertTriangle}
+          title={t("deen.error.loadTitle")}
+          description={(error as Error)?.message ?? t("deen.error.loadDescription")}
+          action={
+            <button
+              onClick={() => refetch()}
+              className="rounded-full bg-gradient-emerald px-5 py-2 text-[11px] font-bold uppercase tracking-[0.22em] text-primary-foreground shadow-emerald-soft"
+            >
+              {t("deen.action.retry")}
+            </button>
+          }
+        />
+      </>
     );
   }
 

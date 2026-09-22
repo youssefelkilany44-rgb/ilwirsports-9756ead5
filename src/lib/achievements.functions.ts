@@ -10,7 +10,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { hourInTz } from "@/lib/prayer-reference";
+import { hourInTz } from "@/lib/time-zone";
 
 type Progress = { current: number; target: number };
 

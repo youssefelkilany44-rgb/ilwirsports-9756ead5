@@ -19,7 +19,7 @@
  * rendered page — the Clubs tab is behind auth and cannot be opened in a
  * verification pass.
  */
-import { localDateInTz } from "@/lib/prayer-reference";
+import { localDateInTz } from "@/lib/time-zone";
 
 export const CLUB_TABS = ["mine", "explore", "hubs"] as const;
 export type ClubTab = (typeof CLUB_TABS)[number];
@@ -275,4 +275,3 @@ export function qualifiesAsMyClub(membership: {
       : membership.listing_kind;
   return belongsInMyClubs({ role: membership.role, listing_kind });
 }
-
