@@ -10,11 +10,12 @@ import {
   deleteBundle,
   listBundleProductOptions,
 } from "@/lib/store-bundles.functions";
+import { getMyStorePerms } from "@/lib/store-admin.functions";
 import { Button } from "@/components/ui/button";
 import { Plus, Trash2, Save } from "lucide-react";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 
-export const Route = createFileRoute("/_authenticated/admin/store/bundles" as any)({
+export const Route = createFileRoute("/admin/store/bundles")({
   component: BundlesAdmin,
 });
 
@@ -32,10 +33,19 @@ function BundlesAdmin() {
   const upsert = useServerFn(upsertBundle);
   const del = useServerFn(deleteBundle);
   const listProductOptions = useServerFn(listBundleProductOptions);
+  const getPerms = useServerFn(getMyStorePerms);
+
+  const permissions = useQuery({
+    queryKey: ["store-perms"],
+    queryFn: () => getPerms(),
+  });
+  const canView = permissions.data?.perms.view ?? false;
+  const canEdit = permissions.data?.perms.edit ?? false;
 
   const bundles = useQuery({
     queryKey: ["admin-bundles"],
     queryFn: () => list({}),
+    enabled: canView,
   });
 
   const products = useQuery({
@@ -44,6 +54,7 @@ function BundlesAdmin() {
     // but a table grant every signed-in user held. Now a staff-gated server
     // function.
     queryFn: () => listProductOptions({}),
+    enabled: canView,
   });
 
   const save = useMutation({
@@ -64,10 +75,13 @@ function BundlesAdmin() {
     active: true,
   });
 
-  const loadError = bundles.error ?? products.error;
+  const loadError = permissions.error ?? (canView ? bundles.error ?? products.error : null);
   const retry = () => {
-    void bundles.refetch();
-    void products.refetch();
+    void permissions.refetch();
+    if (canView) {
+      void bundles.refetch();
+      void products.refetch();
+    }
   };
 
   return (
@@ -83,30 +97,40 @@ function BundlesAdmin() {
       <StoreAdminSurfaceState
         surfaceId="admin-store-bundles"
         surfaceName="bundles"
-        isLoading={bundles.isLoading || products.isLoading}
+        isLoading={permissions.isLoading || (canView && (bundles.isLoading || products.isLoading))}
+        isRestricted={!permissions.isLoading && !permissions.error && !canView}
         error={loadError}
         onRetry={retry}
       >
-        <section className="rounded-2xl border border-border bg-card p-4">
-          <h2 className="mb-3 font-semibold">New bundle</h2>
-          <BundleEditor value={draft} products={products.data ?? []} onChange={setDraft} />
-          <Button
-            className="mt-3"
-            disabled={
-              save.isPending ||
-              products.data?.length === 0 ||
-              !(draft.name && (draft.product_ids?.length ?? 0) >= 2)
-            }
-            onClick={() =>
-              save.mutate(draft, {
-                onSuccess: () =>
-                  setDraft({ name: "", product_ids: [], discount_pct: 10, active: true }),
-              })
-            }
+        {canEdit ? (
+          <section className="rounded-2xl border border-border bg-card p-4">
+            <h2 className="mb-3 font-semibold">New bundle</h2>
+            <BundleEditor value={draft} products={products.data ?? []} onChange={setDraft} />
+            <Button
+              className="mt-3"
+              disabled={
+                save.isPending ||
+                products.data?.length === 0 ||
+                !(draft.name && (draft.product_ids?.length ?? 0) >= 2)
+              }
+              onClick={() =>
+                save.mutate(draft, {
+                  onSuccess: () =>
+                    setDraft({ name: "", product_ids: [], discount_pct: 10, active: true }),
+                })
+              }
+            >
+              <Plus className="mr-2 h-4 w-4" /> Create bundle
+            </Button>
+          </section>
+        ) : (
+          <p
+            data-testid="admin-store-bundles-read-only"
+            className="rounded-2xl border border-border bg-card p-4 text-sm text-mist"
           >
-            <Plus className="mr-2 h-4 w-4" /> Create bundle
-          </Button>
-        </section>
+            Your Store role has read-only access to bundles.
+          </p>
+        )}
 
         <section className="space-y-3">
           <h2 className="font-semibold">Existing bundles</h2>
@@ -123,6 +147,7 @@ function BundlesAdmin() {
                 onSave={(next) => save.mutate({ ...next, id: b.id })}
                 onDelete={() => remove.mutate(b.id)}
                 saving={save.isPending}
+                canEdit={canEdit}
               />
             ))
           )}
@@ -136,10 +161,12 @@ function BundleEditor({
   value,
   products,
   onChange,
+  disabled = false,
 }: {
   value: Partial<Row>;
   products: { id: string; title: string; slug: string }[];
   onChange: (v: Partial<Row>) => void;
+  disabled?: boolean;
 }) {
   const selected = useMemo(() => new Set(value.product_ids ?? []), [value.product_ids]);
   return (
@@ -149,6 +176,7 @@ function BundleEditor({
         placeholder="Bundle name (e.g. Matchday Kit)"
         value={value.name ?? ""}
         onChange={(e) => onChange({ ...value, name: e.target.value })}
+        disabled={disabled}
       />
       <div className="flex items-center gap-3">
         <label className="text-xs uppercase tracking-widest text-mist">Discount %</label>
@@ -159,12 +187,14 @@ function BundleEditor({
           className="w-20 rounded-xl border border-border bg-onyx p-2 text-sm"
           value={value.discount_pct ?? 10}
           onChange={(e) => onChange({ ...value, discount_pct: Number(e.target.value) })}
+          disabled={disabled}
         />
         <label className="ml-4 flex items-center gap-2 text-xs uppercase tracking-widest text-mist">
           <input
             type="checkbox"
             checked={!!value.active}
             onChange={(e) => onChange({ ...value, active: e.target.checked })}
+            disabled={disabled}
           />
           Active
         </label>
@@ -177,6 +207,7 @@ function BundleEditor({
               <input
                 type="checkbox"
                 checked={on}
+                disabled={disabled}
                 onChange={(e) => {
                   const next = new Set(selected);
                   if (e.target.checked) next.add(p.id);
@@ -200,12 +231,14 @@ function BundleRow({
   onSave,
   onDelete,
   saving,
+  canEdit,
 }: {
   row: Row;
   products: { id: string; title: string; slug: string }[];
   onSave: (v: Partial<Row>) => void;
   onDelete: () => void;
   saving: boolean;
+  canEdit: boolean;
 }) {
   const [edit, setEdit] = useState<Partial<Row>>({
     name: row.name,
@@ -215,15 +248,17 @@ function BundleRow({
   });
   return (
     <div className="rounded-2xl border border-border bg-card p-4">
-      <BundleEditor value={edit} products={products} onChange={setEdit} />
-      <div className="mt-3 flex gap-2">
-        <Button size="sm" onClick={() => onSave(edit)} disabled={saving}>
-          <Save className="mr-2 h-4 w-4" /> Save
-        </Button>
-        <Button size="sm" variant="destructive" onClick={onDelete}>
-          <Trash2 className="mr-2 h-4 w-4" /> Delete
-        </Button>
-      </div>
+      <BundleEditor value={edit} products={products} onChange={setEdit} disabled={!canEdit} />
+      {canEdit && (
+        <div className="mt-3 flex gap-2">
+          <Button size="sm" onClick={() => onSave(edit)} disabled={saving}>
+            <Save className="mr-2 h-4 w-4" /> Save
+          </Button>
+          <Button size="sm" variant="destructive" onClick={onDelete} disabled={saving}>
+            <Trash2 className="mr-2 h-4 w-4" /> Delete
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

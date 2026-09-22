@@ -1,3 +1,15 @@
+## 2026-09-22 - Store Bundles admin-journey repair (local, not pushed)
+
+- DID: `/admin/store/bundles` is now generated beneath `AdminStoreRoute`, not
+  the generic authenticated route. It inherits the Store admin shell and route
+  gate. Bundle server functions use the central Store permission policy and
+  writes record best-effort before/after audit entries.
+- VERIFIED: focused Store contracts passed **42/42**; direct TypeScript,
+  `git diff --check`, and a fresh Vite build passed. The generated-route
+  contract checks all **22** Store shell destinations inherit `AdminStoreRoute`.
+- NOT PROVEN: no authenticated staff mutation, audit-row readback, deployed
+  Store shell, RLS verification, or TestSprite candidate-build run occurred.
+
 ## 2026-09-22 - Store PDP audit false-green repair (local, not pushed)
 
 - DID: `/admin/store/pdp-check` now requires the loaded PDP, authoritative

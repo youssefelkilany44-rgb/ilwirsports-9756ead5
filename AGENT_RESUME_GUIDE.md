@@ -1,5 +1,23 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
+## 2026-09-22 - Store Bundles admin-journey repair (local, not pushed)
+
+- DID: moved `/admin/store/bundles` from the generic authenticated route tree
+  into the Store admin subtree. The generated router now makes it a child of
+  `AdminStoreRoute`, so it inherits the Store shell and the admin route gate.
+- DID: aligned Bundle reads and mutations with the central Store role policy:
+  `admin`/`super_admin` have full access, `store_manager` can read and edit,
+  and `moderator` can read only. Successful create, update, and delete actions
+  now record best-effort before/after admin-audit entries. Read-only staff see
+  existing bundles without unusable create, save, or delete controls.
+- VERIFIED: focused Store contracts passed **42/42**. Direct TypeScript,
+  `git diff --check`, and a fresh Vite build passed. The generated-route guard
+  checks all **22** Store-shell destinations and confirms every one inherits
+  `AdminStoreRoute`.
+- NOT PROVEN: no authenticated staff session, Bundle mutation, audit row,
+  deployed Store shell, database RLS policy, or TestSprite candidate-build run
+  occurred. This is a local source and generated-router checkpoint only.
+
 ## 2026-09-22 - Store PDP audit false-green repair (local, not pushed)
 
 - DID: tightened `/admin/store/pdp-check` so a phone-frame preview can pass

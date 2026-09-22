@@ -5,6 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { isVariantPurchasable } from "@/lib/store-availability";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { storePermissionsForRoles } from "@/lib/store-admin-permissions";
 
 export type BundleRow = {
   id: string;
@@ -173,19 +174,41 @@ export const addBundleToCart = createServerFn({ method: "POST" })
   });
 
 // -------- Admin CRUD --------
-async function assertAdmin(supabase: any, userId: string) {
-  const { data } = await supabase.rpc("has_role", {
-    _user_id: userId,
-    _role: "admin",
-  });
-  if (!data) throw new Error("Forbidden");
+async function assertStorePermission(
+  supabase: any,
+  userId: string,
+  permission: "view" | "edit",
+) {
+  const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId);
+  if (error) throw new Error(error.message);
+
+  const roles = (data ?? []).map((row: any) => row.role);
+  if (!storePermissionsForRoles(roles)[permission]) {
+    throw new Error(`Not authorized: requires "${permission}" permission`);
+  }
+}
+
+async function auditSafe(args: {
+  actorUserId: string;
+  action: string;
+  targetTable: string;
+  targetId?: string | null;
+  before?: unknown;
+  after?: unknown;
+}) {
+  try {
+    const { writeAdminAudit } = await import("@/lib/admin-audit.server");
+    await writeAdminAudit(args);
+  } catch (error) {
+    console.warn("[store-bundles.audit] failed", error);
+  }
 }
 
 export const listAllBundles = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertStorePermission(supabase, userId, "view");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("product_bundles")
@@ -208,7 +231,7 @@ export const listBundleProductOptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertStorePermission(supabase, userId, "view");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("products")
@@ -232,10 +255,15 @@ export const upsertBundle = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => BundleInput.parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertStorePermission(supabase, userId, "edit");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (data.id) {
-      const { error } = await supabaseAdmin
+      const { data: before } = await supabaseAdmin
+        .from("product_bundles")
+        .select("*")
+        .eq("id", data.id)
+        .maybeSingle();
+      const { data: row, error } = await supabaseAdmin
         .from("product_bundles")
         .update({
           name: data.name,
@@ -243,8 +271,18 @@ export const upsertBundle = createServerFn({ method: "POST" })
           discount_pct: data.discount_pct,
           active: data.active,
         })
-        .eq("id", data.id);
+        .eq("id", data.id)
+        .select()
+        .single();
       if (error) throw new Error(error.message);
+      await auditSafe({
+        actorUserId: userId,
+        action: "store.bundle_update",
+        targetTable: "product_bundles",
+        targetId: row.id as string,
+        before,
+        after: row,
+      });
       return { ok: true, id: data.id };
     }
     const { data: row, error } = await supabaseAdmin
@@ -255,9 +293,17 @@ export const upsertBundle = createServerFn({ method: "POST" })
         discount_pct: data.discount_pct,
         active: data.active,
       })
-      .select("id")
+      .select()
       .single();
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.bundle_create",
+      targetTable: "product_bundles",
+      targetId: row.id as string,
+      before: null,
+      after: row,
+    });
     return { ok: true, id: row.id as string };
   });
 
@@ -266,9 +312,22 @@ export const deleteBundle = createServerFn({ method: "POST" })
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    await assertAdmin(supabase, userId);
+    await assertStorePermission(supabase, userId, "edit");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: before } = await supabaseAdmin
+      .from("product_bundles")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await supabaseAdmin.from("product_bundles").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.bundle_delete",
+      targetTable: "product_bundles",
+      targetId: data.id,
+      before,
+      after: null,
+    });
     return { ok: true };
   });
