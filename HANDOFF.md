@@ -1,3 +1,62 @@
+## 2026-09-23 - Final release execution: main reconciled, 7 Lovable defects fixed, gates green (pushed)
+
+- DID: fetched remote truth (main advanced fe319cb6d→14cc53caf: only the
+  @lovable.dev/vite-tanstack-config 2.13.1→2.23.1 bump + generated
+  version.json/bun.lock). Merged origin/main (BEHIND=0, no force, no Phase-B
+  loss), npm installed 2.23.1, and pushed the branch through fb2a2fde8→ab3e5074a.
+- DID defect A (club HitPay auto-activation): webhook had no club branch —
+  club refs (bare UUIDs) fell into the store path, missed, 500-retried while
+  memberships sat pending_payment. New branch looks club_memberships up
+  first, binds provider ref + amount, activates via the same
+  pending_payment→active CAS as the return page; DuitNow never auto-activates.
+  UUID-gated so free-form store refs skip the query (caught a 500 regression
+  in the docker money suites with the gate). 11 contract tests.
+- DID defects B+D (available oversell + view chain): 20260914114939 recreated
+  the public variant view WITHOUT `available`, so final applied state lost the
+  sellable number. Forward-only repair 20260922090000 restores it from base
+  tables. Proven on disposable PG16: absent after 14114939, exact after
+  restore (10−4=6, 1−1=0, 5−0=5), idempotent. No committed migration ever
+  self-referenced (historical draft already repaired). 6 chain tests + 36
+  availability/boundary tests.
+- DID defect C (scanner permission-denied class): found 4 live select("*") on
+  sessions (admin/play counts, 2× staff cancel audit) that expand to revoked
+  qr_token and fail whole reads; replaced with explicit projections. Scan path
+  itself verified clean (narrow service-role reads + consume_attendance_challenge,
+  zero token projections repo-wide). Forward-only migration 20260922091000 swaps
+  the frozen column-list grant for table GRANT + qr_token REVOKE after it.
+  5 grant-boundary tests (the select(*) ban caught all 4 live sites pre-fix).
+- DID defect E (auth wall race): route walled on !authLoading && !authUser but
+  loading clears on the 900ms boot / 1200ms watchdog timeouts — unknown read as
+  anonymous. authBoot gains authConfirmed (set only on real answers), pure
+  shouldShowAuthWall() owns the predicate, route + invite.$code (which also had
+  a stuck needs-auth) use it. 9 tests incl. behavioral timeout/late-event proofs.
+- DID defect F (card realtime death): realtime-js channel(topic) returns the
+  dying channel while listed + removeChannel teardowns async — reconnect built
+  onto the corpse. Hub rewritten (serialized teardown, generation counter,
+  stable listener sets, thenable-aware); card refresh does one reconstruction.
+  5 hub tests; negative control (2 refresh tests FAIL on old hub); full suite
+  caught + fixed a sync-mock regression (10/10 both hub suites).
+- DID defect G (PDP video ate stills, release-critical): gallery unmounted on
+  video select. Gallery gains heroOverride slot — video plays inside the shell,
+  rail/counter/viewer stay, Escape exits, still heroes by default. 6 tests;
+  contract test FAILS on old ProductDetail.
+- DID step 4 (load): trophy polls already 300s+gated (added missing 42501 stop
+  to tournament host); chats-unread N+1 fan-out trailing-debounced + hidden-tab
+  deferred; retention migration prunes session_views >180d only (function +
+  one-shot + guarded cron + index; proven on disposable PG16 4→3 rows).
+  Absolute counts UNVERIFIED (no prod DB). 14 load-guard tests.
+- DID step 5 (narrow viewport): product grids 1-col below 360px, compact prices
+  wrap tighter (digits never truncated), PDP nudge wraps, sticky bar pinned.
+  Browser proof UNVERIFIED. 5 viewport tests.
+- VERIFIED at ab3e5074a: tsc 0, build 0, git diff --check clean, FULL suite
+  **7401 passed / 1 failed** — the single failure is T208 specs-location-gate
+  (androidRoot null on Windows, environmental, pre-existing). tasks.md: 0 unchecked.
+- NOT PROVEN: deployed SHA/behavior, prod migration apply (incl. 2 OG-205 files
+  + 3 new repair/retention/grant migrations), CLS re-measure, sandbox creds,
+  browser passes, prod counts.
+- NEXT: owner applies migrations in order, publishes, re-measures CLS +
+  viewports on device, then OG-203/OG-204 for PR #12.
+
 ## 2026-09-22 - Store Bundles admin-journey repair (local, not pushed)
 
 - DID: `/admin/store/bundles` is now generated beneath `AdminStoreRoute`, not
