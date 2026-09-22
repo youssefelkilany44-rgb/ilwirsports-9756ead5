@@ -43,9 +43,15 @@ export const Route = createFileRoute("/country/$code")({
       ],
     };
   },
-  errorComponent: ({ error }) => (
-    <div className="p-8 text-rose-300">Failed to load: {error.message}</div>
-  ),
+    errorComponent: ({ error }) => (
+      <div className="p-8 text-rose-300">
+        Failed to load this page — please try again.
+        {/* RT-03: raw loader messages can carry backend internals; DEV only. */}
+        {import.meta.env?.DEV && (
+          <pre className="mt-2 max-w-full overflow-hidden text-[10px]">{error.message}</pre>
+        )}
+      </div>
+    ),
   notFoundComponent: () => (
     <div className="p-8 text-muted-foreground">No content for this country yet.</div>
   ),

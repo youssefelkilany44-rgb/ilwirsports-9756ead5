@@ -36,7 +36,10 @@ function WalkthroughError({ error, reset }: { error: Error; reset: () => void })
     <main className="mx-auto max-w-md p-6 text-center" role="alert" aria-live="assertive">
       <AlertTriangle className="mx-auto h-6 w-6 text-amber-400" aria-hidden />
       <h1 className="mt-3 font-display text-xl font-bold text-pearl">Guide failed to load</h1>
-      <p className="mt-2 text-sm text-mist">{error.message || "Something went wrong."}</p>
+      {/* RT-03: raw messages can carry backend internals; DEV only. */}
+      <p className="mt-2 text-sm text-mist">
+        {import.meta.env?.DEV ? error.message || "Something went wrong." : "Something went wrong."}
+      </p>
       <button
         type="button"
         onClick={() => {

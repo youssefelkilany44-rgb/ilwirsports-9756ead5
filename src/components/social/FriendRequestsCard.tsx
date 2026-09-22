@@ -19,11 +19,20 @@ export function FriendRequestsCard() {
   const respondFn = useServerFn(respondFriend);
   const openPlayer = useOpenPlayer();
 
-  const { data: rows } = useQuery<FriendRequestRow[]>({
+  // Runtime contract (RT-03): the server fn types Promise<FriendRequestRow[]>
+  // and throws on failure, but the client transport may still resolve an
+  // error-shaped / non-array value (middleware 401 payload, envelope change).
+  // A truthy non-array here used to crash on rows.length / rows.map for
+  // anonymous + expired-auth visitors. Coerce: only a real array renders.
+  // All other states (loading, empty, unauthorized, transient error) collapse
+  // to null — this card stays out of the way; the notifications list itself
+  // owns error display.
+  const { data: rowsRaw } = useQuery<unknown>({
     queryKey: ["friend-requests-incoming"],
     queryFn: () => listFn(),
     staleTime: 30_000,
   });
+  const rows = Array.isArray(rowsRaw) ? (rowsRaw as FriendRequestRow[]) : [];
 
   const respondMut = useMutation({
     mutationFn: (vars: { userId: string; accept: boolean }) => respondFn({ data: vars }),
