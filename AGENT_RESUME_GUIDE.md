@@ -85,6 +85,19 @@
   existing `20260914114939` successor; this source correction affects fresh
   migration replays only.
 
+## 2026-09-22 - Join-session evidence reconciliation (local, not pushed)
+
+- DID: corrected the server wrapper's stale migration reference. Kicked-user
+  protection belongs to `20260915100000_join_session_current_gender_and_kicked_guard.sql`;
+  the older 20260909 draft is superseded and must not be replayed.
+- VERIFIED: focused join/current-schema and waitlist integrity coverage passed
+  **32/32**. The source repair reads `sessions.gender`, rejects a kicked row,
+  and leaves left-to-rejoin authorization to the guarded successor migration.
+- NOT PROVEN: historical release notes conflict on the current live routine.
+  `docs/ai/RELEASE_POINTER.md` now contains the required read-only owner probe;
+  until it runs, live join status is **UNVERIFIED**, not fixed or broken by
+  inference.
+
 ## 2026-09-22 - Full local regression gate (Codex, not deployed)
 
 - VERIFIED: `npm.cmd test` completed with **836 passed / 20 skipped** test

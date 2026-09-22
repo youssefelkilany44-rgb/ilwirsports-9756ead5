@@ -71,6 +71,17 @@
   databases at the historical intermediate state still need the already-present
   `20260914114939` successor; the edit makes fresh replays safe.
 
+## 2026-09-22 - Join-session evidence reconciliation (local, not pushed)
+
+- DID: replaced the wrapper's stale `20260909` migration reference with the
+  current guarded join repair. The historical draft stays explicitly excluded.
+- VERIFIED: current-schema join and waitlist integrity coverage passed
+  **32/32**; source reads `sessions.gender` and rejects kicked reactivation.
+- NOT PROVEN: older records disagree about the current live function. Treat
+  join live state as **UNVERIFIED** until the read-only probe added to
+  `docs/ai/RELEASE_POINTER.md` returns all expected booleans. Do not reapply a
+  migration based on historical filenames or prose.
+
 ## 2026-09-22 - Full local regression gate (not deployed)
 
 - VERIFIED: `npm.cmd test` completed **836 passed / 20 skipped** test files and

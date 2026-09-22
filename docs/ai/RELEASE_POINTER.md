@@ -1,5 +1,45 @@
 # ILWIR SPORTS - FINAL MAIN CONVERGENCE POINTER
 
+## 2026-09-22 - Join-session live-state reconciliation required
+
+- `SOURCE`: `20260915100000_join_session_current_gender_and_kicked_guard.sql`
+  reads `sessions.gender`, rejects kicked reactivation, and has focused source
+  coverage. The guarded left-to-rejoin successor is
+  `20260915120000_join_session_guarded_rejoin.sql`.
+- `LIVE_STATE`: **UNVERIFIED**. Earlier 2026-09-15 read-only evidence records a
+  function that still referenced `gender_restriction`; a later handoff records
+  that exact defect as fixed live. This checkpoint did not query the database,
+  so neither historical statement is current proof.
+- `OWNER PROBE BEFORE ANY SQL`: run the following read-only query in the
+  approved database console. Apply no migration merely because a filename is
+  present.
+
+```sql
+SELECT
+  EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'sessions'
+      AND column_name = 'gender'
+  ) AS sessions_has_gender,
+  position(
+    'gender_restriction'
+    IN pg_get_functiondef('public.join_session(uuid)'::regprocedure)
+  ) = 0 AS join_uses_current_column,
+  position(
+    'You were removed from this session'
+    IN pg_get_functiondef('public.join_session(uuid)'::regprocedure)
+  ) > 0 AS join_rejects_kicked_reactivation,
+  has_function_privilege(
+    'authenticated', 'public.join_session(uuid)', 'EXECUTE'
+  ) AS authenticated_can_join;
+```
+
+- `DECISION`: only a result with all four booleans true closes this specific
+  join gate. Otherwise follow the existing owner migration packet and run its
+  postchecks; do not replay the stale 20260909 draft.
+
 ## 2026-09-15 - current read-only convergence checkpoint
 
 - `LOCAL_HEAD`: `9a0b3bf67d113b56ff3abfa3b92d3366d08af905`
