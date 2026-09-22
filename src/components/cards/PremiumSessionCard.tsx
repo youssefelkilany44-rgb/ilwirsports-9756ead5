@@ -431,11 +431,16 @@ function PremiumSessionCardImpl({
       setRetryAttempt(0);
       setNextRetryAt(null);
       track("session_card.capacity_manual_refresh", { session_id: s.id });
+      // Recycle the SHARED channel (all cards for this session resume on the
+      // replacement) plus an authoritative count fetch. Do NOT bump
+      // refreshNonce here: the nonce path tears this card's subscription down
+      // and rebuilds it, which on top of the reconnect is a second
+      // reconstruction per click — the old hub rebuilt onto the dying channel
+      // object and the card silently stopped receiving updates.
       reconnectSessionCapacity(s.id);
-      // Bump nonce so this card also performs its authoritative count fetch.
-      setRefreshNonce((n) => n + 1);
+      void fetchCount();
     },
-    [liveCount, s.id],
+    [liveCount, s.id, fetchCount],
   );
 
   // Derived numbers via shared pure helper (unit-tested separately).
