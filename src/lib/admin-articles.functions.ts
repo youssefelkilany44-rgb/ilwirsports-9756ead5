@@ -7,21 +7,13 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { recordAdminAudit, recordAdminAuditWithResult } from "@/lib/admin-audit.server";
+import { assertAdmin } from "@/lib/require-admin.server";
 import {
   articleKind,
   usesGeographyChecks,
   pdpLinksInBody,
   primaryProductSlug,
 } from "@/lib/article-kind";
-
-async function assertAdmin(userId: string) {
-  const { data, error } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
-  if (error) throw new Error(error.message);
-  if (!(data ?? []).some((r: any) => r.role === "admin")) throw new Error("Admin access required");
-}
 
 const FaqItem = z.object({ q: z.string().min(1).max(300), a: z.string().min(1).max(2000) });
 

@@ -9,11 +9,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { APP_ORIGIN, APP_BRAND } from "@/lib/routes";
 import { buildArticleJsonLd, buildBreadcrumbJsonLd } from "@/lib/seo-jsonld";
-
-async function assertAdmin(userId: string) {
-  const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", userId);
-  if (!(data ?? []).some((r: any) => r.role === "admin")) throw new Error("Admin only");
-}
+import { assertAdmin } from "@/lib/require-admin.server";
 
 const Input = z.object({
   slug: z.string().min(1),

@@ -17,15 +17,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { SPORTS, COUNTRIES } from "@/lib/seo-taxonomy";
 import { generateArticleDraft } from "@/lib/admin-articles-ai.functions";
 import { validateGroundedDraft } from "@/lib/article-validator";
-
-async function assertAdmin(userId: string) {
-  const { data, error } = await supabaseAdmin
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", userId);
-  if (error) throw new Error(error.message);
-  if (!(data ?? []).some((r: any) => r.role === "admin")) throw new Error("Admin access required");
-}
+import { assertAdmin } from "@/lib/require-admin.server";
 
 const PRIORITY_SPORTS = [
   "football",
