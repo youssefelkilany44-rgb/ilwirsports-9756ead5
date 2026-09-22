@@ -1,3 +1,19 @@
+## 2026-09-22 - Store PDP audit false-green repair (local, not pushed)
+
+- DID: `/admin/store/pdp-check` now requires the loaded PDP, authoritative
+  price, primary purchase action, reviews, FAQ, trust region, and no measured
+  page/region overflow before showing `Pass`. Missing regions are failures,
+  not silent skips.
+- DID: stable PDP test identifiers and a pure inspection helper make this
+  browser-admin tool testable. The Store shell source trace confirms `Preview`
+  navigates to the preview route; `Deploy live` reaches the authenticated,
+  permission-gated deployment server function and RPC; homepage mutations use
+  their list/upsert/delete server functions.
+- VERIFIED: PDP, Store-admin five-state, and Store-flow tests passed **58/58**;
+  TypeScript and `git diff --check` passed.
+- NOT PROVEN: no admin session, product fixture, deployment, payment, RLS, or
+  candidate-deployment browser proof was run.
+
 ## 2026-09-22 - Browser-runtime and client-budget repair (local, not pushed)
 
 - DID: scope `scripts/check-bundle-size.mjs` to browser assets, excluding the

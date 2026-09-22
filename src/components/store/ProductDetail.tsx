@@ -1056,7 +1056,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   </p>
                 </div>
               ) : (
-                <MemberPrice priceCents={price} currency={product.currency} />
+                <div data-testid="pdp-price">
+                  <MemberPrice priceCents={price} currency={product.currency} />
+                </div>
               )
             ) : (
               <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-amber-200">
@@ -1401,6 +1403,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               )}
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
+                  data-testid="pdp-primary-cta"
                   data-psych={psych.effect}
                   onClick={(e) => addSelected(e.currentTarget)}
                   disabled={!priceReady || !isPurchasable || addFlow.isPending}
@@ -1642,7 +1645,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       </motion.section>
 
       {/* === Reviews (read-only list) === */}
-      <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
+      <motion.section {...reveal} data-testid="pdp-reviews" className="relative mx-4 mt-10 md:mx-10">
         <div className="flex items-baseline justify-between">
           <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
             {t("product.reviews")}
@@ -1699,7 +1702,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       </motion.section>
 
       {/* === FAQ === */}
-      <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
+      <motion.section {...reveal} data-testid="pdp-faq" className="relative mx-4 mt-10 md:mx-10">
         <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
           {t("product.faq")}
         </h2>
@@ -1910,6 +1913,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             </div>
           )}
           <button
+            data-testid="pdp-primary-cta"
             data-psych={psych.effect}
             onClick={(e) => addSelected(e.currentTarget)}
             disabled={!priceReady || !isPurchasable || addFlow.isPending}
@@ -2273,7 +2277,7 @@ function TopPhotoReview({ reviews }: { reviews: StorefrontReview[] }) {
 function TrustCluster() {
   const { t } = useI18n();
   return (
-    <div className="mt-4 rounded-2xl border border-border bg-card/60 p-3">
+    <div data-testid="pdp-trust" className="mt-4 rounded-2xl border border-border bg-card/60 p-3">
       <div className="flex items-center gap-2 text-xs font-semibold text-pearl">
         <ListChecks className="h-3.5 w-3.5 text-emerald-300" />
          {t("store.product.packageConfirmed")}

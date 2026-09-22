@@ -1,5 +1,22 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
+## 2026-09-22 - Store PDP audit false-green repair (local, not pushed)
+
+- DID: tightened `/admin/store/pdp-check` so a phone-frame preview can pass
+  only after it finds the loaded PDP, an authoritative price, a primary purchase
+  control, reviews, FAQ, and trust regions, with no page or region overflow.
+  Missing evidence now reports a failure instead of silently passing.
+- DID: added stable PDP test identifiers and a pure DOM-inspection contract with
+  positive, missing-primary-CTA, overflow, and wiring coverage. A source trace
+  also confirms the Store shell's `Preview` is a route link and `Deploy live`
+  calls the authenticated, permission-gated deployment server function/RPC;
+  homepage save, reorder, and delete controls call their respective server
+  functions.
+- VERIFIED: focused PDP, Store-admin five-state, and Store-flow tests passed
+  **58/58**; direct TypeScript and `git diff --check` passed.
+- NOT PROVEN: no authenticated Store-admin mutation, rendered product fixture,
+  real deployment, payment, RLS, or candidate-deployment browser run occurred.
+
 ## 2026-09-22 - Browser-runtime and client-budget repair (local, not pushed)
 
 - DID: corrected the release bundle gate to inspect browser assets only. TanStack

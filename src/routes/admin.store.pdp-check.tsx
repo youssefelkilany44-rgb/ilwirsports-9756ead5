@@ -10,6 +10,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { inspectPdpDocument } from "@/lib/pdp-audit";
 
 export const Route = createFileRoute("/admin/store/pdp-check")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -98,19 +99,7 @@ function PdpFrame({ width, slug }: { width: number; slug: string }) {
         setIssues(["Preview blocked — open in a new tab"]);
         return;
       }
-      const problems: string[] = [];
-      const scrollW = doc.documentElement.scrollWidth;
-      if (scrollW > width + 1) problems.push(`Horizontal scroll: ${scrollW}px > ${width}px`);
-      const zones = [
-        { sel: "[data-pdp='reviews'], [data-testid='reviews']", label: "Reviews" },
-        { sel: "[data-pdp='faq'], [data-testid='faq']", label: "FAQ" },
-        { sel: "[data-pdp='trust'], [data-testid='trust-badges']", label: "Trust badges" },
-      ];
-      for (const z of zones) {
-        const el = doc.querySelector(z.sel) as HTMLElement | null;
-        if (!el) continue;
-        if (el.scrollWidth > el.clientWidth + 1) problems.push(`${z.label} clips horizontally`);
-      }
+      const problems = inspectPdpDocument(doc, width);
       setIssues(problems);
       setStatus(problems.length ? "fail" : "pass");
     } catch {
