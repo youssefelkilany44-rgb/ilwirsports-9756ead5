@@ -1079,3 +1079,112 @@ Assessed against `spec.md`, `plan.md`, `tasks.md`, and the constitution
 - **Negative control:** a double-tap on a deliberately un-guarded action must produce two side effects, proving the check can fail.
 - **Evidence path:** `evidence/browser/store-matrix.md` ("Not covered" section)
 - **Status:** DONE (LOCAL) — `scripts/interaction-matrix.mjs`: 6 checks, 4 PASS / 2 honestly `not-exercised` (offline needs an app-level offline shell; double-click needs a mutating action on live data). Negative control PASSED. Deployed half BLOCKED(OG-204).
+
+## Phase 8: Final Red-Team Closure
+
+Source: independent red-team audit
+`_codex_work/workspace-move-recovery/deliverables/gstack/red-team-frontend-audit-2026-09-22.md`
+(read-only reference in the recovery worktree; the QA evidence bundle is under the same
+worktree at `deliverables/redteam-evidence/qa-lead/`).
+Each finding is reconciled against the implementation head and classified before any
+change: ALREADY_FIXED / STILL_PRESENT / SUPERSEDED / ENV_ONLY / LIVE_ONLY / FALSE_POSITIVE.
+Only STILL_PRESENT items were implemented. Nothing deployed, no production SQL.
+
+## [x] T-014-300 (RT-01) — Production backend diagnostics gate
+- **Finding:** `BackendErrorsOverlay` could be activated in production via `localStorage.ilwir.debug.backend` or `?debug=backend`.
+- **Classification:** STILL_PRESENT.
+- **Fix:** new pure `shouldEnableDiagnostics({isDev})` returns DEV-only; all localStorage/query activation removed. Mount in `src/routes/__root.tsx` unchanged.
+- **Negative control:** the test asserts the source contains no localStorage / location.search / URLSearchParams / `?debug` activation path.
+- **Evidence path:** `src/test/backend-overlay-prod-gate.test.ts` (3 tests).
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-301 (RT-02) — PDP video gallery hero override
+- **Finding:** selecting a video unmounted the stills gallery.
+- **Classification:** ALREADY_FIXED at head.
+- **Fix carried forward:** `ProductGallery` `heroOverride` slot plays the video inside the shell; rail/counter/viewer stay; Escape exits via `onExitOverride`.
+- **Evidence path:** `src/test/pdp-video-gallery.test.tsx` (6 tests) + `src/test/pdp-media-geometry.test.ts` (4 tests).
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-302 (RT-03) — Notifications contract + raw 401 internals
+- **Finding:** `FriendRequestsCard` assumed an array; several routes rendered raw error internals (401/Postgres) to users.
+- **Classification:** STILL_PRESENT.
+- **Fix:** runtime `Array.isArray` contract; raw error detail gated behind `import.meta.env?.DEV` with generic prod copy on compete/country/dm/walkthrough + `TabErrorFallback`. `RouteErrorFallback` verified already-safe.
+- **Evidence path:** `src/test/error-internals-gate.test.ts` (4 tests).
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-303 (RT-04) — Profile identity shown during AUTH_LOADING
+- **Finding:** `/profile` could render Rookie / LV1 / 0 XP while auth was still resolving.
+- **Classification:** STILL_PRESENT.
+- **Fix:** pure `resolveProfileIdentityState({authConfirmed,userId,identityLoading})` to pending/signed-out/ready; route renders a neutral skeleton until ready, with a sign-in prompt when signed-out. 4 new strings across all 7 locales via `PROFILE_ROWS`.
+- **Evidence path:** `src/test/profile-identity-state.test.ts` (6 tests) + session-auth-wall lane 15/15.
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-304 (RT-05) — PDP CLS: skeleton/hero aspect mismatch
+- **Finding:** loading skeleton reserved `aspect-[4/5]` while the hero renders `1 / 1`, causing a layout shift.
+- **Classification:** STILL_PRESENT.
+- **Fix:** skeleton now `aspect-square`; gallery hero `aspect-square`; `ProductVideo` default `aspectRatio: "1 / 1"`.
+- **Evidence path:** `src/test/pdp-media-geometry.test.ts` (4 tests).
+- **Status:** DONE (LOCAL). Deployed CLS re-measure BLOCKED(OG-204).
+
+## [x] T-014-305 (RT-06) — 429 KB LCP icon
+- **Finding:** `IntroSplash` painted `/icon-512.png` (429,453 B) as its LCP element.
+- **Classification:** STILL_PRESENT.
+- **Fix:** generated `icon-192.display.webp` (9,722 B) + `icon-192.display.png` (81,073 B); splash uses the webp with a PNG `onError` fallback; arena route uses the display PNG.
+- **Evidence path:** `src/test/lcp-display-asset.test.ts` (3 tests).
+- **Status:** DONE (LOCAL). Production LCP re-measure BLOCKED(OG-204).
+
+## [x] T-014-306 (RT-07) — Home feed serial waterfall
+- **Finding:** `getHomeFeed` ran five serial phases (auth to 10-query batch to product images to participant counts to host profiles).
+- **Classification:** STILL_PRESENT (scheduling only; the 7 s client cap is NOT the fix and was not touched).
+- **Fix:** each follow-up chains onto its own input query via `Promise.resolve(q).then(...).catch(fallback)` and overlaps the rest of the batch. Same queries, same RLS, one request each.
+- **Evidence path:** `src/test/home-feed-waterfall.test.ts` (5 tests) + home lanes 21 pass.
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-307 (RT-08) — Accessibility criticals
+- **Finding:** a11y audit reported aria-required-parent critical on `/deen` + `/profile` and target-size serious on `/compete` + `/rewards`.
+- **Classification:** STILL_PRESENT (root cause was `role="tab"` without a `role="tablist"` parent, and sub-44px dots).
+- **Fix:** sign-in method container gains `role="tablist" aria-label`; rewards insight dots to 24px buttons with an inner visual span. `/compete` dots were already 24px.
+- **Negative control:** repo-wide scan asserts no `role="tab"` exists without a `role="tablist"` in the same file.
+- **Evidence path:** `src/test/tab-roles-have-parents.test.ts` (2) + `src/test/touch-target-dots.test.ts` (2).
+- **Status:** DONE (LOCAL). Deployed axe re-run BLOCKED(OG-204).
+
+## [x] T-014-308 (P2) — Store offers duplicate query key
+- **Classification:** STILL_PRESENT.
+- **Fix:** shared `STORE_OFFERS_KEY`; Cart and PromoBanner no longer fetch the same payload under two keys.
+- **Evidence path:** `src/test/store-offers-key.test.ts` (2).
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-309 (P2) — Oversized error reports rejected
+- **Classification:** STILL_PRESENT.
+- **Fix:** `capContextForTransport` mirrors the public endpoint caps client-side so an oversized context arrives truncated, not rejected.
+- **Evidence path:** `src/test/error-report-context-cap.test.ts` (5).
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-310 (P2) — iOS focus zoom on sub-16px inputs
+- **Classification:** STILL_PRESENT.
+- **Fix:** mobile-only 16px guard on `.input` and `.premium-input`; desktop density unchanged.
+- **Evidence path:** `src/test/ios-input-zoom-guard.test.ts` (3).
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-311 (P2) — MY locale default
+- **Classification:** FALSE_POSITIVE at head (registry order puts MY before SG, so `ms` resolves to `ms-MY`; `en-MY` unchanged).
+- **Outcome:** no change; 7 regression tests pin the correct behaviour so a future reorder cannot silently regress it.
+- **Evidence path:** `src/test/locale-negotiation-my.test.ts` (7).
+- **Status:** DONE (LOCAL).
+
+## [~] T-014-312 (P2) — Render-blocking Google Fonts stylesheet
+- **Classification:** P2, DEFERRED (NOT a release blocker).
+- **Reason:** already mitigated by `display=swap` + both preconnects, so text paints with fallbacks; moving it off the critical path needs an onload-swap or self-hosting change deferred past this release.
+- **Outcome:** no source change; 3 tests pin the existing mitigations.
+- **Evidence path:** `src/test/font-loading-mitigations.test.ts` (3).
+- **Status:** DEFERRED (documented).
+
+## [x] T-014-313 — Lovable-7 regression lane re-run
+- **Scope:** defects A (club HitPay activation), B/D (oversell + view chain), C (scanner grants), E (auth wall race), F (card realtime), G (PDP video), plus load/viewport guards.
+- **Result:** 12 files / 100 tests, all green at the Phase-8 head.
+- **Status:** DONE (LOCAL).
+
+## [~] T-014-314 — Owner production migration order
+- **Scope:** derive the ordered forward migration list; document the `20260921090000` enum transaction boundary.
+- **Result:** `deliverables/PHASE8_MIGRATION_ORDER.md`. The `ALTER TYPE ADD VALUE` of the support category is consumed later in the same file and the file has no explicit BEGIN/COMMIT, so it must not be wrapped in a single-transaction runner.
+- **Status:** DONE (DOC). Applying the SQL is BLOCKED(OG-205).
