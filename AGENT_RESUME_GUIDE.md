@@ -54,6 +54,22 @@
   TestSprite execution, real user data, admin mutation, HitPay, RLS, or
   production migration action occurred.
 
+## 2026-09-22 - Route UI-state asset coalescing (local, not pushed)
+
+- DID: configured TanStack Router's supported `defaultBehavior` so a route's
+  component, pending, error, and not-found UI states share one lazy asset. This
+  preserves loader placement and avoids the unsafe route-family manual chunking
+  experiment that created circular dependencies.
+- VERIFIED: fresh Worker build and TypeScript passed; the focused
+  timezone/JAKIM/i18n/bundle packet remains **48/48**. Browser assets reduced
+  **733 -> 703** with total JS **10.97 MiB** and `main` **1,996.4 KiB**; source
+  maps still exclude JAKIM geometry and `prayer-reference` from `main`.
+- NOT GREEN: the unchanged 400-asset gate still fails at **703**. Local direct
+  requests to `/chats` and `/deen` returned 200 with no client page errors or
+  horizontal overflow, but they entered the expected sign-in fallback because
+  the local Worker lacks Supabase variables. This is not authenticated journey
+  or production proof.
+
 ## 2026-09-22 - Full local regression gate (Codex, not deployed)
 
 - VERIFIED: `npm.cmd test` completed with **836 passed / 20 skipped** test

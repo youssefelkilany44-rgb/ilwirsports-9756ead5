@@ -42,6 +42,22 @@
 - NOT PROVEN: no deployment, remote TestSprite run, real auth/data, mutation,
   payment, RLS, or production SQL occurred.
 
+## 2026-09-22 - Route UI-state asset coalescing (local, not pushed)
+
+- DID: set TanStack Router's supported global split behavior to group each
+  route's component, pending, error, and not-found UI states in one lazy asset.
+  Loaders remain in the critical route configuration; this is not the rejected
+  manual Vite route-family chunk strategy.
+- VERIFIED: production Worker build, direct TypeScript, and the targeted
+  timezone/JAKIM/i18n/bundle packet (**48/48**) passed. Browser assets reduced
+  **733 -> 703**; total browser JS is **10.97 MiB**, `main` is **1,996.4 KiB**,
+  and the source map still excludes JAKIM geometry and `prayer-reference` from
+  the shared shell.
+- NOT GREEN: the 400-asset gate remains red at **703**. Direct local `/chats`
+  and `/deen` requests returned 200 with no page errors or overflow, but only
+  reached the intentional sign-in fallback because backend environment values
+  are absent. No authenticated/deployed proof is claimed.
+
 ## 2026-09-22 - Full local regression gate (not deployed)
 
 - VERIFIED: `npm.cmd test` completed **836 passed / 20 skipped** test files and
