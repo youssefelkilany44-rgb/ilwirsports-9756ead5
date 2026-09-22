@@ -80,4 +80,14 @@ describe("club membership webhook auto-activation branch", () => {
     expect(fees).toContain("verifyClubMembershipPayment");
     expect(fees).toContain("verifyProviderAmount");
   });
+
+  it("UUID-gates the club branch so free-form store references skip its query", () => {
+    const src = readFileSync("src/routes/api.public.webhooks.hitpay.ts", "utf8");
+    // Store order ids are free-form text (e.g. ord_money_1); against a
+    // uuid-typed id column they would only raise invalid-input, and against
+    // schemas without the table they would fail a lookup the store path
+    // must survive. The gate keeps both failures from ever happening.
+    expect(src).toContain("UUID_RE.test(orderId)");
+    expect(src).toMatch(/if \(orderId && UUID_RE\.test\(orderId\)\)/);
+  });
 });

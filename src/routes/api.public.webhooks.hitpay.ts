@@ -108,6 +108,13 @@ const RECOGNIZED_MEMBERSHIP_TOPICS = new Set([
   "canceled",
 ]);
 
+/** Club-membership rows carry UUID primary keys, and submitClubMembershipPayment
+ * stores that id as the HitPay reference_number. A non-UUID reference can
+ * never name a club row, so it skips the club branch (and its query)
+ * entirely — store order references are free-form text. */
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function logEvent(row: {
   event_type?: string | null;
   order_id?: string | null;
@@ -761,7 +768,13 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // approved manually. The return page stays a valid authority; this
         // branch is the automatic one. Both activate idempotently through the
         // same pending_payment → active compare-and-set.
-        if (orderId) {
+        //
+        // UUID gate: club rows are UUID-keyed, store references are
+        // free-form text. A non-UUID reference skips the branch (and its
+        // query) entirely — against a uuid-typed id column it would only
+        // produce an invalid-input error, and against older schemas without
+        // the table it would fail a lookup the store path must survive.
+        if (orderId && UUID_RE.test(orderId)) {
           const { data: clubRow, error: clubLookupError } = await supabaseAdmin
             .from("club_memberships")
             .select(
