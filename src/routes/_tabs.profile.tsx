@@ -70,6 +70,7 @@ function ProfileBellLink() {
 import { SponsorDock } from "@/components/sponsors/SponsorDock";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { resolveProfileIdentityState } from "@/lib/profile-identity-state";
 import { useI18n } from "@/lib/i18n";
 import { useApp } from "@/lib/store";
 import {
@@ -227,7 +228,9 @@ export const Route = createFileRoute("/_tabs/profile")({
 function ProfilePage() {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  // RT-04: gate identity rendering on authConfirmed, never on !loading — the
+  // boot/watchdog timeouts manufacture "not loading" out of "still unknown".
+  const { user, authConfirmed } = useAuth();
   const barakah = useApp((s) => s.barakah);
   const reduced = useReducedMotion();
   const fn = useServerFn(getIdentity);
@@ -403,6 +406,60 @@ function ProfilePage() {
   if (!isLoading && error && !data) {
     return (
       <ProfileServerFnError error={error} isFetching={isFetching} onRetry={() => void refetch()} />
+    );
+  }
+
+  // RT-04: unresolved auth renders a neutral skeleton — never a manufactured
+  // identity ("Your Identity" / Rookie / LV1 / 0 XP). A confirmed signed-out
+  // visitor gets a sign-in prompt instead of default stats.
+  const identityState = resolveProfileIdentityState({
+    authConfirmed,
+    userId: user?.id,
+    identityLoading: isLoading,
+  });
+  if (identityState !== "ready") {
+    return (
+      <div
+        className="pb-[calc(env(safe-area-inset-bottom)+6rem)]"
+        suppressHydrationWarning
+        data-testid="profile-identity-pending"
+        role="status"
+        aria-busy="true"
+        aria-label={t("profile.identity.loading")}
+      >
+        <div className="px-5 pt-5">
+          <div className="h-11 w-40 animate-pulse rounded-2xl bg-card/60 motion-reduce:animate-none" />
+        </div>
+        <section className="relative px-5 pt-4">
+          <div className="relative overflow-hidden rounded-[28px] border border-border/70 bg-card/70 p-5">
+            <div className="flex items-center gap-3">
+              <div className="h-20 w-20 animate-pulse rounded-full bg-card/60 motion-reduce:animate-none" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-6 w-2/3 animate-pulse rounded-lg bg-card/60 motion-reduce:animate-none" />
+                <div className="h-3 w-1/3 animate-pulse rounded-lg bg-card/40 motion-reduce:animate-none" />
+                <div className="h-5 w-1/4 animate-pulse rounded-full bg-card/40 motion-reduce:animate-none" />
+              </div>
+            </div>
+            <div className="mt-5 h-3 w-full animate-pulse rounded-full bg-card/40 motion-reduce:animate-none" />
+          </div>
+        </section>
+        {identityState === "signed-out" && (
+          <div className="mx-5 mt-4 rounded-2xl border border-emerald-core/25 bg-card/60 p-5 text-center">
+            <p className="font-display text-base font-bold text-pearl">
+              {t("profile.identity.signInTitle")}
+            </p>
+            <p className="mx-auto mt-1.5 max-w-xs text-[12px] leading-snug text-mist">
+              {t("profile.identity.signInBody")}
+            </p>
+            <Link
+              to="/login"
+              className="mt-4 inline-flex items-center justify-center rounded-full border border-emerald-glow/40 bg-emerald-core/15 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-glow hover:bg-emerald-core/25"
+            >
+              {t("profile.identity.signInCta")}
+            </Link>
+          </div>
+        )}
+      </div>
     );
   }
 

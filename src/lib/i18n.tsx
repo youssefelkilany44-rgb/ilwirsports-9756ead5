@@ -6497,6 +6497,10 @@ const STORE_MESSAGES: Record<Locale, Dict> = Object.fromEntries(
 const PROFILE_ROWS: Record<string, readonly [string, string, string, string, string, string, string]> = {
   "common.close": ["Close", "Tutup", "إغلاق", "Tutup", "Kapat", "بند کریں", "Fermer"],
   "profile.identity.title": ["Athlete Identity", "Identiti Atlet", "هوية الرياضي", "Identitas Atlet", "Sporcu kimliği", "کھلاڑی کی شناخت", "Identité de l’athlète"],
+  "profile.identity.loading": ["Loading your identity", "Memuatkan identiti anda", "جارٍ تحميل هويتك", "Memuat identitasmu", "Kimliğin yükleniyor", "آپ کی شناخت لوڈ ہو رہی ہے", "Chargement de ton identité"],
+  "profile.identity.signInTitle": ["Sign in to see your identity", "Log masuk untuk melihat identiti anda", "سجّل الدخول لرؤية هويتك", "Masuk untuk melihat identitasmu", "Kimliğini görmek için giriş yap", "اپنی شناخت دیکھنے کے لیے سائن ان کریں", "Connecte-toi pour voir ton identité"],
+  "profile.identity.signInBody": ["Your athlete profile, XP and honours live behind sign-in.", "Profil atlet, XP dan penghormatan anda memerlukan log masuk.", "ملفك الرياضي ونقاطك وأوسمتك تتطلب تسجيل الدخول.", "Profil atlet, XP, dan penghormatanmu memerlukan masuk.", "Sporcu profilin, XP ve onurların giriş gerektirir.", "آپ کا ایتھلیٹ پروفائل، XP اور اعزازات سائن ان کے بغیر نہیں۔", "Ton profil d’athlète, tes XP et honneurs nécessitent une connexion."],
+  "profile.identity.signInCta": ["Sign in", "Log masuk", "تسجيل الدخول", "Masuk", "Giriş yap", "سائن ان", "Se connecter"],
   "profile.identity.rookie": ["Rookie", "Pendatang baharu", "مبتدئ", "Pemula", "Çaylak", "نیا کھلاڑی", "Débutant"],
   "profile.identity.progression": ["Progression", "Perkembangan", "التقدم", "Perkembangan", "İlerleme", "پیش رفت", "Progression"],
   "profile.identity.xpToNext": ["{remaining} XP to Lv {next}", "{remaining} XP ke Tahap {next}", "{remaining} XP للوصول إلى المستوى {next}", "{remaining} XP ke Level {next}", "{remaining} XP ile {next}. Seviyeye", "لیول {next} تک {remaining} XP", "{remaining} XP avant le niv. {next}"],
