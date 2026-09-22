@@ -37,8 +37,13 @@ type Entry = {
 };
 
 const entries = new Map<string, Entry>();
-/** In-flight channel removals, keyed by session. Creation waits on these. */
-const removals = new Map<string, Promise<unknown>>();
+/**
+ * In-flight channel removals, keyed by session. Creation waits on these.
+ * A record exists only while the client's teardown reports pending (a
+ * thenable): a synchronous removeChannel means teardown already happened
+ * and there is nothing to wait for.
+ */
+const removals = new Map<string, { promise: Promise<unknown>; settled: boolean }>();
 
 function topicFor(sessionId: string): string {
   return `session-capacity:${sessionId}`;
@@ -46,21 +51,30 @@ function topicFor(sessionId: string): string {
 
 function scheduleRemoval(sessionId: string, channel: RealtimeChannel | null): void {
   if (!channel) return;
-  const p: Promise<unknown> = Promise.resolve(supabase.removeChannel(channel)).catch(
-    () => {},
-  );
-  removals.set(sessionId, p);
-  void p.finally(() => {
-    if (removals.get(sessionId) === p) removals.delete(sessionId);
+  let result: unknown;
+  try {
+    result = supabase.removeChannel(channel);
+  } catch {
+    return;
+  }
+  if (!result || typeof (result as Promise<unknown>).then !== "function") return;
+  const record = {
+    promise: Promise.resolve(result).catch(() => {}),
+    settled: false,
+  };
+  removals.set(sessionId, record);
+  void record.promise.finally(() => {
+    record.settled = true;
+    if (removals.get(sessionId) === record) removals.delete(sessionId);
   });
 }
 
 async function attachSessionChannel(sessionId: string, entry: Entry): Promise<void> {
   const gen = entry.generation;
   const pending = removals.get(sessionId);
-  if (pending) {
+  if (pending && !pending.settled) {
     try {
-      await pending;
+      await pending.promise;
     } catch {
       /* teardown failure must not wedge reattach */
     }
@@ -184,4 +198,5 @@ export function __resetSessionCapacityHubForTests() {
     entry.channel = null;
   }
   entries.clear();
+  removals.clear();
 }
