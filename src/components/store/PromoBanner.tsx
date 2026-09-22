@@ -13,6 +13,7 @@ import { X, ArrowRight, Megaphone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { getStoreOffersPublic, logPromoBannerEvent } from "@/lib/store-offers.functions";
+import { STORE_OFFERS_KEY } from "@/lib/store-offers-key";
 import { isBannerLive, type PromoBanner as PromoBannerT } from "@/lib/store-offers";
 
 const FLAG_KEY = "store_promo_banner";
@@ -43,8 +44,10 @@ export function PromoBanner() {
     };
   }, []);
 
+  // STORE_OFFERS_KEY is shared with Cart: one key, one request for the same
+  // getStoreOffersPublic payload (see store-offers-key contract test).
   const { data } = useQuery({
-    queryKey: ["store-offers-banner"],
+    queryKey: STORE_OFFERS_KEY,
     queryFn: () => fetchOffers(),
     staleTime: 60_000,
   });
