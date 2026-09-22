@@ -554,7 +554,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         className="mx-auto max-w-6xl px-5 py-12 motion-reduce:animate-none"
       >
         <div className="grid gap-8 md:grid-cols-2">
-          <div className="aspect-[4/5] animate-pulse rounded-3xl border border-border/40 bg-card/40 motion-reduce:animate-none" />
+          {/* Loading skeleton reserves the exact gallery hero geometry
+              (aspect-square, rounded-3xl): the loaded gallery must not move
+              layout. See pdp-media-geometry contract test. */}
+          <div className="aspect-square animate-pulse rounded-3xl border border-border/40 bg-card/40 motion-reduce:animate-none" />
           <div className="space-y-4">
             <div className="h-6 w-1/3 animate-pulse rounded-lg bg-card/60 motion-reduce:animate-none" />
             <div className="h-10 w-3/4 animate-pulse rounded-lg bg-card/60 motion-reduce:animate-none" />
