@@ -60,6 +60,7 @@ import {
 } from "@/lib/sessions.functions";
 import {
   classifySessionDetail,
+  shouldShowAuthWall,
   SESSION_DETAIL_SETTLE_DEADLINE_MS,
 } from "@/lib/session-detail-state";
 import { sessionSignInRedirect } from "@/lib/session-access-gate";
@@ -196,7 +197,7 @@ function SessionDetailPageInner() {
   // T084 — real auth state. `getSessionDetail` has a closed error set that
   // never includes UNAUTHORIZED (T080), so "you need to sign in" can only
   // be told truthfully by the auth layer itself.
-  const { user: authUser, loading: authLoading } = useAuth();
+  const { user: authUser, authConfirmed } = useAuth();
   const signInRedirect = sessionSignInRedirect({ sessionId, invite: invite ?? null });
   const [showDua, setShowDua] = useState(false);
   const [acting, setActing] = useState(false);
@@ -604,11 +605,16 @@ function SessionDetailPageInner() {
   // page; the servingStale banner below covers STALE_SERVING. Only the
   // no-session states resolve to a skeleton or an honest recovery screen.
   if (!s) {
-    // T084 — auth truth first. beforeLoad normally redirects a signed-out
-    // visitor, but a session that expires while the page is open, or a
-    // hydration where the redirect has not run yet, must say "sign in" and
-    // carry the deep link + invite instead of showing a generic failure.
-    if (!authLoading && !authUser) {
+    // T084 — auth truth first, but only EXPLICIT anonymity walls. beforeLoad
+    // normally redirects a signed-out visitor, but a session that expires
+    // while the page is open, or a hydration where the redirect has not run
+    // yet, must say "sign in" and carry the deep link + invite instead of
+    // showing a generic failure. shouldShowAuthWall holds the skeleton while
+    // the auth answer is still unknown (AUTH_LOADING != ANONYMOUS): the old
+    // `!authLoading && !authUser` check treated the boot/watchdog timeouts
+    // ("gave up waiting") as "anonymous" and flashed the wall at signed-in
+    // players on slow restores.
+    if (shouldShowAuthWall({ authConfirmed: authConfirmed ?? false, authUser })) {
       return <SessionDetailRecovery kind="AUTH_REQUIRED" signInRedirect={signInRedirect} />;
     }
     switch (detailState.kind) {

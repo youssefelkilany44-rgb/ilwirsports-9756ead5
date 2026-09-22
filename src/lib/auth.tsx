@@ -86,6 +86,14 @@ export function useAuth() {
     session,
     user,
     loading: !snapshot.ready && !watchdogReady,
+    /**
+     * True only when the auth client actually answered. Gate sign-in WALLS
+     * on this, never on `loading`: the 1200ms watchdog (and the 900ms boot
+     * timeout) manufacture "not loading" out of "still unknown", and a wall
+     * rendered from unknown is the signed-in-player flash. See
+     * shouldShowAuthWall in session-detail-state.ts.
+     */
+    authConfirmed: !!snapshot.authConfirmed,
     isAuthenticated: !!user || optimisticAuthenticated,
     isConfirmedAuthenticated: !!user,
     signOut: () => supabase.auth.signOut(),
