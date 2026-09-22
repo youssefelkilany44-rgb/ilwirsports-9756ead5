@@ -126,16 +126,115 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
     return (v?.data as T) ?? fallback;
   };
 
+  const sessionsQ = supabase
+    .from("sessions")
+    .select(
+      "id,title,venue_name,venue_address,city,lat,lng,start_at,capacity,fee_cents,currency,status,sport_id,host_id,joins_locked,visibility,access,venue_type,sports(name,slug)",
+    )
+    .gte("start_at", nowIso)
+    .neq("status", "cancelled")
+    .order("start_at", { ascending: true })
+    .limit(8);
+
+  const productsQ = supabase
+    .from("store_public_products")
+    .select("id,slug,title,price_cents,currency")
+    .order("created_at", { ascending: false })
+    .limit(4);
+
+  // RT-07 — collapse the serial waterfall. The follow-up reads (product
+  // images, participant counts, host profiles) used to wait for the ENTIRE
+  // 10-query batch before starting, adding three serial Supabase hops to
+  // every feed load. They are chained onto their own input query instead:
+  // each starts the moment its input lands and overlaps the rest of the
+  // batch (sponsors, whatsapp, stats, tournament). Same queries, same RLS
+  // semantics, same single request each — only the scheduling changes.
+  // All three carry their own fallback so a partial failure degrades to a
+  // card without artwork / without capacity hints / without host row, never
+  // a failed feed.
+  const productImagesQ: Promise<Map<string, any[]>> = Promise.resolve(productsQ)
+    .then(({ data: productRows }) => {
+      const rows = (productRows ?? []) as any[];
+      if (rows.length === 0) return new Map<string, any[]>();
+      return supabase
+        .from("store_public_product_images")
+        .select("product_id,url,position")
+        .in(
+          "product_id",
+          rows.map((p: any) => String(p.id)),
+        )
+        .then(({ data: images }) => {
+          const byProduct = new Map<string, any[]>();
+          for (const image of images ?? []) {
+            if (!image.product_id) continue;
+            const bucket = byProduct.get(image.product_id) ?? [];
+            bucket.push(image);
+            byProduct.set(image.product_id, bucket);
+          }
+          return byProduct;
+        });
+    })
+    .catch((err) => {
+      console.error("[home-feed] product images error", err);
+      return new Map<string, any[]>();
+    });
+
+  const participantCountsQ: Promise<Record<string, number>> = Promise.resolve(sessionsQ)
+    .then(({ data: sessionRows }) => {
+      const ids = ((sessionRows ?? []) as any[]).map((s: any) => s?.id).filter(Boolean);
+      if (ids.length === 0) return {};
+      return supabase
+        .from("session_participants")
+        .select("session_id")
+        .in("session_id", ids)
+        .in("status", ["joined", "attended"])
+        .then(({ data: parts }) => {
+          const joinedCounts: Record<string, number> = {};
+          for (const p of parts ?? []) {
+            const sid = (p as any).session_id as string;
+            if (sid) joinedCounts[sid] = (joinedCounts[sid] ?? 0) + 1;
+          }
+          return joinedCounts;
+        });
+    })
+    .catch((err) => {
+      console.error("[home-feed] joinedCounts error", err);
+      return {};
+    });
+
+  const hostProfilesQ: Promise<Record<string, { name: string | null; avatar: string | null; tier: string | null; verified: boolean }>> = Promise.resolve(sessionsQ)
+    .then(({ data: sessionRows }) => {
+      const hostIds = Array.from(
+        new Set(((sessionRows ?? []) as any[]).map((s: any) => s?.host_id).filter(Boolean)),
+      ) as string[];
+      if (hostIds.length === 0) return {};
+      return supabase
+        .from("profiles")
+        .select("id,display_name,username,avatar_url,display_tier,is_verified")
+        .in("id", hostIds)
+        .then(({ data: hostRows }) => {
+          const hostMap: Record<
+            string,
+            { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
+          > = {};
+          for (const p of hostRows ?? []) {
+            hostMap[(p as any).id] = {
+              name: (p as any).display_name ?? (p as any).username ?? null,
+              avatar: (p as any).avatar_url ?? null,
+              tier: (p as any).display_tier ?? null,
+              verified: !!(p as any).is_verified,
+            };
+          }
+          return hostMap;
+        });
+    })
+    .catch((err) => {
+      console.error("[home-feed] host profiles error", err);
+      return {};
+    });
+
   const results = await Promise.allSettled([
-    supabase
-      .from("sessions")
-      .select(
-        "id,title,venue_name,venue_address,city,lat,lng,start_at,capacity,fee_cents,currency,status,sport_id,host_id,joins_locked,visibility,access,venue_type,sports(name,slug)",
-      )
-      .gte("start_at", nowIso)
-      .neq("status", "cancelled")
-      .order("start_at", { ascending: true })
-      .limit(8),
+    sessionsQ,
 
     supabase
       .from("clubs")
@@ -144,13 +243,9 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
       .order("member_count", { ascending: false })
       .limit(8),
     // Public catalogue contract, not the raw table (migration 20260907040000).
-    // The embed is gone with it: images are hydrated below, so a home page can
+    // The embed is gone with it: images are hydrated above, so a home page can
     // never render a product card with a silently empty image array.
-    supabase
-      .from("store_public_products")
-      .select("id,slug,title,price_cents,currency")
-      .order("created_at", { ascending: false })
-      .limit(4),
+    productsQ,
     supabase
       .from("sponsors")
       .select("id,name,logo_url,website,tier")
@@ -194,29 +289,15 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
   const sessions = safe<any[]>("sessions", results[0], []);
   const clubs = safe<any[]>("clubs", results[1], []);
   const productRows = safe<any[]>("products", results[2], []);
-  // The home rail renders p.product_images. That used to arrive as a PostgREST
-  // embed; the public catalogue contract has no embed, so hydrate it here. A
-  // failure degrades to a card without artwork rather than to no rail at all —
-  // the home page is not the storefront and must not 500 for a missing image.
-  let products = productRows.map((p) => ({ ...p, product_images: [] as any[] }));
-  if (productRows.length > 0) {
-    try {
-      const { data: images } = await supabase
-        .from("store_public_product_images")
-        .select("product_id,url,position")
-        .in("product_id", productRows.map((p: any) => String(p.id)));
-      const byProduct = new Map<string, any[]>();
-      for (const image of images ?? []) {
-        if (!image.product_id) continue;
-        const bucket = byProduct.get(image.product_id) ?? [];
-        bucket.push(image);
-        byProduct.set(image.product_id, bucket);
-      }
-      products = productRows.map((p: any) => ({ ...p, product_images: byProduct.get(p.id) ?? [] }));
-    } catch {
-      /* artwork is decoration here; the product link still works */
-    }
-  }
+  // Follow-up hydration already raced the batch (see RT-07 note above) —
+  // await the three chained promises here. Each resolved to its fallback on
+  // failure, so no extra try/catch is needed.
+  const [byProduct, joinedCounts, hostMap] = await Promise.all([
+    productImagesQ,
+    participantCountsQ,
+    hostProfilesQ,
+  ]);
+  const products = productRows.map((p: any) => ({ ...p, product_images: byProduct.get(p.id) ?? [] }));
   const sponsors = safe<any[]>("sponsors", results[3], []);
   const whatsapp = safe<any[]>("whatsapp", results[4], []);
   const profile = safe<any>("profile", results[5], null);
@@ -232,55 +313,6 @@ export const getHomeFeed = createServerFn({ method: "POST" }).handler(async () =
   // live sessions = starting within next 90 minutes
   const cutoff = Date.now() + 90 * 60 * 1000;
   const live = sessions.filter((s: any) => s?.start_at && new Date(s.start_at).getTime() <= cutoff);
-
-  // Compute joinedCounts for these sessions. Wrapped too — a failure here
-  // just means capacity chips render without "almost full" hints.
-  const sessionIds = sessions.map((s: any) => s?.id).filter(Boolean);
-  const joinedCounts: Record<string, number> = {};
-  if (sessionIds.length > 0) {
-    try {
-      const { data: parts } = await supabase
-        .from("session_participants")
-        .select("session_id")
-        .in("session_id", sessionIds)
-        .in("status", ["joined", "attended"]);
-      for (const p of parts ?? []) {
-        const sid = (p as any).session_id as string;
-        if (sid) joinedCounts[sid] = (joinedCounts[sid] ?? 0) + 1;
-      }
-    } catch (err) {
-      console.error("[home-feed] joinedCounts error", err);
-    }
-  }
-
-  // Enrich sessions with host display info so home cards show the same
-  // host row + AvatarTier + verified tick as the sessions list. Presentation
-  // only — no ranking/filter changes.
-  const hostIds = Array.from(
-    new Set(sessions.map((s: any) => s?.host_id).filter(Boolean)),
-  ) as string[];
-  const hostMap: Record<
-    string,
-    { name: string | null; avatar: string | null; tier: string | null; verified: boolean }
-  > = {};
-  if (hostIds.length > 0) {
-    try {
-      const { data: hostRows } = await supabase
-        .from("profiles")
-        .select("id,display_name,username,avatar_url,display_tier,is_verified")
-        .in("id", hostIds);
-      for (const p of hostRows ?? []) {
-        hostMap[(p as any).id] = {
-          name: (p as any).display_name ?? (p as any).username ?? null,
-          avatar: (p as any).avatar_url ?? null,
-          tier: (p as any).display_tier ?? null,
-          verified: !!(p as any).is_verified,
-        };
-      }
-    } catch (err) {
-      console.error("[home-feed] host profiles error", err);
-    }
-  }
 
   const enrichedSessions = sessions.map((s: any) => {
     const h = s?.host_id ? hostMap[s.host_id] : null;
