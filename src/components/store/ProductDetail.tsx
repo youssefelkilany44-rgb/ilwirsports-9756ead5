@@ -1324,7 +1324,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       data-variant-id={selected.id}
                       data-stock={displayStock}
                       aria-live="polite"
-                      className={`mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200 ${isRefetching ? "opacity-70" : ""}`}
+                      // Narrow-viewport safe: long size/color labels wrap
+                      // inside the line instead of overflowing the buy box
+                      // (inline-flex never wraps — the 320px clip).
+                      className={`mt-3 inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200 [overflow-wrap:anywhere] ${isRefetching ? "opacity-70" : ""}`}
                     >
                       <Flame className="h-3 w-3" />
                       {t("store.pdp.lowStock", { count: displayStock, size: sizeLabel })}

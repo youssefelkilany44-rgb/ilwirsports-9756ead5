@@ -417,7 +417,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
             <p className="mt-1 text-xs">{t("store.filteredEmptyBody")}</p>
           </div>
         ) : (
-          <div className="mt-3 grid grid-cols-2 gap-3 px-5">
+          <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 px-5">
             {filtered.map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
                 <StorefrontProductCard p={p} source={source} mode={mode} />
@@ -426,7 +426,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
           </div>
         )
       ) : (
-        <div className="mt-3 grid grid-cols-2 gap-3 px-5">
+        <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 px-5">
           {dropProducts.map((p, i) => (
             <Reveal key={p.id} reduced={reduced} delay={i * 0.04}>
               <StorefrontProductCard p={p} source={source} mode={mode} />
@@ -450,7 +450,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
       {!filtering && collections.length > 0 && (
         <>
           <SectionHeader eyebrow={t("store.curated")} title={t("store.collections")} />
-          <div className="mt-3 grid grid-cols-2 gap-3 px-5">
+          <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 px-5">
             {collections.slice(0, 6).map((c, i) => (
               <Reveal key={c.id} reduced={reduced} delay={i * 0.04}>
                 <CollectionTile c={c} />
@@ -480,7 +480,7 @@ export function Storefront({ source, mode }: StorefrontProps) {
       {!filtering && physical.length > 6 && (
         <>
           <SectionHeader eyebrow={t("store.atelier")} title={t("store.allPieces")} />
-          <div className="mt-3 grid grid-cols-2 gap-3 px-5 lg:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 px-5 lg:grid-cols-3">
             {physical.slice(6).map((p, i) => (
               <Reveal key={p.id} reduced={reduced} delay={i * 0.03}>
                 <StorefrontProductCard p={p} source={source} mode={mode} />
@@ -880,7 +880,7 @@ function StorefrontSkeleton() {
       aria-label={t("store.loadingProducts")}
       className="mt-3 px-5 motion-reduce:animate-none"
     >
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
         {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}
