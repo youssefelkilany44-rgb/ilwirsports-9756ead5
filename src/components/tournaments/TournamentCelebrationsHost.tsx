@@ -84,7 +84,16 @@ export function TournamentCelebrationsHost() {
         .limit(20);
       if (!alive) return;
       if (error) {
-        // Silent — auth-lapse 401s are expected on sign-out / token refresh.
+        // Permission-denied means the table's grant/RLS isn't deployed — a
+        // persistent config issue, not a transient blip. Stop polling
+        // entirely so every signed-in user doesn't hammer the backend
+        // forever; resumes next session once the policy is live. (Same guard
+        // as LeagueSeasonCelebrationsHost.) Silent otherwise — auth-lapse
+        // 401s are expected on sign-out / token refresh.
+        const denied =
+          (error as { code?: string }).code === "42501" ||
+          /permission denied/i.test(error.message ?? "");
+        if (denied) return;
         timer = setTimeout(tick, POLL_MS);
         return;
       }

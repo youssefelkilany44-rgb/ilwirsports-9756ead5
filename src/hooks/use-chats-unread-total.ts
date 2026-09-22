@@ -150,7 +150,17 @@ export function useChatsUnreadTotal(): number {
       return;
     }
     let cancelled = false;
-    const refresh = async () => {
+    // Load guard: computeTotal fans out to 2 queries per thread + 2 per
+    // session, and the unfiltered `sessions` UPDATE subscription below fires
+    // on EVERY session update system-wide. Without coalescing, one busy
+    // minute replays the whole fan-out per user per event (~18k badge-query
+    // class). Trailing debounce collapses bursts into one recompute;
+    // correctness is eventual (~1.5s), never lost. Hidden tabs defer and
+    // reconcile on visible (bounded reconciliation, not polling).
+    const DEBOUNCE_MS = 1500;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let hiddenPending = false;
+    const runRefresh = async () => {
       try {
         const n = await computeTotal(uid);
         if (!cancelled) setTotal(n);
@@ -158,7 +168,37 @@ export function useChatsUnreadTotal(): number {
         /* fail silently */
       }
     };
-    void refresh();
+    const flush = () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      void runRefresh();
+    };
+    const scheduleRefresh = () => {
+      if (cancelled) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        hiddenPending = true;
+        return;
+      }
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        void runRefresh();
+      }, DEBOUNCE_MS);
+    };
+    const onVisible = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        if (hiddenPending) {
+          hiddenPending = false;
+          flush();
+        }
+      }
+    };
+    void runRefresh();
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisible);
+    }
 
     const cleanup = createSafeChannel(`chat-unread:${uid}`, (ch) =>
       ch
@@ -166,19 +206,19 @@ export function useChatsUnreadTotal(): number {
           "postgres_changes",
           { event: "INSERT", schema: "public", table: "dm_messages" },
           (p: any) => {
-            if (p?.new?.sender_id && p.new.sender_id !== uid) void refresh();
+            if (p?.new?.sender_id && p.new.sender_id !== uid) void scheduleRefresh();
           },
         )
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "dm_reads", filter: `user_id=eq.${uid}` },
-          () => void refresh(),
+          () => void scheduleRefresh(),
         )
         .on(
           "postgres_changes",
           { event: "INSERT", schema: "public", table: "session_chat_messages" },
           (p: any) => {
-            if (p?.new?.user_id && p.new.user_id !== uid) void refresh();
+            if (p?.new?.user_id && p.new.user_id !== uid) void scheduleRefresh();
           },
         )
         .on(
@@ -186,7 +226,7 @@ export function useChatsUnreadTotal(): number {
           // so the badge ticks down live without a cold refetch.
           "postgres_changes",
           { event: "UPDATE", schema: "public", table: "session_chat_messages" },
-          () => void refresh(),
+          () => void scheduleRefresh(),
         )
         .on(
           "postgres_changes",
@@ -196,27 +236,33 @@ export function useChatsUnreadTotal(): number {
             table: "session_chat_reads",
             filter: `user_id=eq.${uid}`,
           },
-          () => void refresh(),
+          () => void scheduleRefresh(),
         )
         .on(
           // Lock / unlock / end / cancel changes which sessions count toward
           // the badge under classifyLifecycle — refresh on any sessions row
-          // update so the badge stays accurate without a refresh.
+          // update so the badge stays accurate without a refresh. Unfiltered
+          // by necessity (the relevant set is per-user and dynamic); the
+          // trailing debounce above keeps global update bursts cheap.
           "postgres_changes",
           { event: "UPDATE", schema: "public", table: "sessions" },
-          () => void refresh(),
+          () => void scheduleRefresh(),
         )
         .on(
           // Incoming friend request created / accepted / declined — keep
           // the chats badge live without a refresh.
           "postgres_changes",
           { event: "*", schema: "public", table: "friendships", filter: `addressee_id=eq.${uid}` },
-          () => void refresh(),
+          () => void scheduleRefresh(),
         ),
     );
 
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisible);
+      }
       cleanup();
     };
   }, [uid]);
