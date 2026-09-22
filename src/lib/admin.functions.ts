@@ -2586,7 +2586,10 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
         timed("sessions_7d", () =>
           supabaseAdmin
             .from("sessions")
-            .select("*", { count: "exact", head: true })
+            // Never select("*"): sessions.qr_token is column-revoked and a
+            // star projection fails the whole query with permission denied.
+            // A count needs only one column.
+            .select("id", { count: "exact", head: true })
             .gte("created_at", since7),
         ),
         timed("total_tournaments", () =>

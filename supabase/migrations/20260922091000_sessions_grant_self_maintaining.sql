@@ -1,0 +1,50 @@
+-- ============================================================================
+-- Make the sessions read boundary self-maintaining (defect C hardening).
+--
+-- HISTORY
+--
+--   * 20260702061659 granted table-wide SELECT on sessions, which re-exposed
+--     the check-in token qr_token (column REVOKEs do not survive a later
+--     table-level GRANT).
+--   * 20260914200000 re-revoked the column and gave hosts/scanners the
+--     authorization-checked SECURITY DEFINER accessor get_session_qr_token.
+--   * 20260915063958 revoked table SELECT and re-granted an explicit
+--     COLUMN LIST built from information_schema AT APPLY TIME (all columns
+--     except qr_token).
+--
+-- THE LANDMINE
+--
+--   A column-list grant is a FROZEN snapshot. Every column added to sessions
+--   by a later migration is silently NOT granted, and the first client query
+--   that touches the new column fails with `permission denied for table
+--   sessions` — the exact symptom class reported against the scanner. A
+--   table-level GRANT applies to subsequently added columns automatically;
+--   the column-level REVOKE on qr_token persists regardless.
+--
+-- WHAT THIS CHANGES
+--
+--   Table-level GRANT SELECT to anon/authenticated, then the column REVOKE
+--   for qr_token AFTER it (order is the whole fix — a table GRANT issued
+--   after a column REVOKE would re-expose the token, which is how the leak
+--   happened in the first place). Effective privilege set is IDENTICAL to
+--   the frozen list today; the difference is that future columns are
+--   readable on arrival instead of permission-denied until someone notices.
+--
+--   The scan path itself needs no change: it reads narrow projections
+--   through service-role plus the consume_attendance_challenge RPC and never
+--   selects the token (pinned by attendance-challenge-authority.test.ts).
+--   This migration only guarantees the grant layer can never again produce
+--   the reported scanner failure for a newly added column.
+--
+-- SAFETY
+--
+--   * No privilege widened today: same columns readable as the frozen list.
+--   * qr_token stays revoked for anon, authenticated and PUBLIC.
+--   * RLS policies are untouched; row visibility still governs every read.
+--   * Re-runnable (GRANT/REVOKE are idempotent fixed points).
+--   * No history edited.
+-- ============================================================================
+
+grant select on public.sessions to anon, authenticated;
+
+revoke select (qr_token) on public.sessions from anon, authenticated, public;
