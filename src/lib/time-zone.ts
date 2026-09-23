@@ -30,6 +30,43 @@ const WEEKDAY_NAMES = [
   "Saturday",
 ] as const;
 
+/**
+ * The device's own IANA zone (browser `resolvedOptions`). Never throws —
+ * falls back to UTC when Intl is unavailable or reports nothing usable.
+ */
+export function deviceTimeZone(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (typeof tz === "string" && tz.length > 0) {
+      // Probe: unknown zones must not escape (fail closed to UTC).
+      Intl.DateTimeFormat(undefined, { timeZone: tz }).format(new Date(0));
+      return tz;
+    }
+  } catch {
+    /* fall through to UTC */
+  }
+  return "UTC";
+}
+
+/**
+ * DEF-07 — browser-local calendar date key (YYYY-MM-DD).
+ *
+ * `new Date().toISOString().slice(0, 10)` is a UTC date, not a local one: at
+ * 00:05 in Kuala Lumpur it yields YESTERDAY, so prayer schedules, cache keys
+ * and once-per-day latches anchored on it all land on the wrong calendar day
+ * for ~8h every morning. This helper anchors on an explicit IANA zone
+ * (default: the device zone) through the same `localDateInTz` primitive the
+ * server composer uses, so client and server agree on "today".
+ */
+export function browserLocalDateKey(now: Date = new Date(), tz?: string | null): string {
+  const zone = tz && tz.length > 0 ? tz : deviceTimeZone();
+  try {
+    return localDateInTz(now, zone);
+  } catch {
+    return localDateInTz(now, "UTC");
+  }
+}
+
 /** Local day-of-week (0=Sunday ... 6=Saturday) of an instant in an IANA timezone. */
 export function weekdayInTz(d: Date, tz: string): number {
   const name = new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long" }).format(d);

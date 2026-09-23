@@ -26,6 +26,7 @@ import {
   type JakimZone,
   type PrayerMethod,
 } from "@/lib/prayer-reference";
+import { browserLocalDateKey } from "@/lib/time-zone";
 import { getPrayerTimes } from "@/lib/prayer-times.functions";
 
 export type PrayerAuthority =
@@ -121,7 +122,13 @@ export async function getCanonicalPrayerTimes(input: {
 }): Promise<CanonicalPrayerResult> {
   const ref = input.at ? new Date(input.at) : new Date();
   const validRef = Number.isNaN(ref.getTime()) ? new Date() : ref;
-  const isoDate = validRef.toISOString().slice(0, 10);
+  // DEF-07: anchor "today" on the browser-local calendar date, not the UTC
+  // date. The server re-derives the venue-local day from this anchor at noon
+  // UTC, which lands on the same venue day for every packet zone — while a
+  // UTC-sliced anchor is already yesterday for ~8h each MYT morning.
+  const isoDate = input.at
+    ? validRef.toISOString().slice(0, 10)
+    : browserLocalDateKey(validRef);
   const result = await getPrayerTimes({
     data: { lat: input.lat, lng: input.lng, date: isoDate },
   } as any);

@@ -11,6 +11,7 @@ import {
 } from "@/lib/deen.functions";
 import { type PrayerTime } from "@/lib/prayer-times.functions";
 import { getCanonicalPrayerTimes, buildCanonicalPrayerCacheKey } from "@/lib/prayer-canonical";
+import { browserLocalDateKey } from "@/lib/time-zone";
 import { resolveJakimZoneDetailed } from "@/lib/prayer-reference";
 import { useStaffLens } from "@/hooks/use-staff-lens";
 
@@ -162,7 +163,9 @@ function useDailyReminders(settings: DeenSettings | undefined) {
     if (Notification.permission !== "granted") return;
 
     const fire = () => {
-      const today = new Date().toISOString().slice(0, 10);
+      // DEF-07: the once-per-day latch must flip at LOCAL midnight, not at
+      // 08:00 MYT (UTC date). Otherwise a 06:30 Fajr reminder can fire twice.
+      const today = browserLocalDateKey();
       let fired: Record<string, string> = {};
       try {
         fired = JSON.parse(localStorage.getItem(REMINDER_STORAGE_KEY) || "{}");
@@ -653,7 +656,10 @@ function DeenPage() {
   const { coords, request: requestLocation, clear: clearLocation } = usePrayerLocation();
   const PRAYER_MAX_RETRIES = 4;
   const prayerRetryDelay = (attempt: number) => Math.min(8_000, 500 * 2 ** attempt);
-  const localDateKey = new Date().toISOString().slice(0, 10);
+  // DEF-07: the schedule anchor is the browser-LOCAL calendar date, not the
+  // UTC date. At 00:05 MYT the UTC slice is still yesterday, which fetched
+  // yesterday's timetable and keyed the cache on it for the whole morning.
+  const localDateKey = browserLocalDateKey();
   const prayerQuery = useQuery({
     queryKey: coords
       ? buildCanonicalPrayerCacheKey({ lat: coords.lat, lng: coords.lng, at: localDateKey })
