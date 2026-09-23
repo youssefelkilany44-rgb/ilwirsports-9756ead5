@@ -616,8 +616,7 @@ function PlayerCommandCenterPage() {
                   return (
                     <TableRow
                       key={r.id}
-                      className="cursor-pointer hover:bg-emerald-900/20"
-                      onClick={() => setOpenUserId(r.id)}
+                      className="hover:bg-emerald-900/20"
                     >
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -842,14 +841,14 @@ function PlayerCommandSheet({
   const [suspendOpen, setSuspendOpen] = useState(false);
 
   const detailQ = useQuery({
-    enabled: open,
+    enabled: open && Boolean(userId),
     queryKey: ["admin-user-detail", userId],
-    queryFn: () => detailFn({ data: { userId: userId! } }),
+    queryFn: () => (userId ? detailFn({ data: { userId } }) : Promise.resolve(null)),
   });
   const extrasQ = useQuery({
-    enabled: open,
+    enabled: open && Boolean(userId),
     queryKey: ["admin-user-extras", userId],
-    queryFn: () => extrasFn({ data: { userId: userId! } }),
+    queryFn: () => (userId ? extrasFn({ data: { userId } }) : Promise.resolve(null)),
   });
 
   const detail: any = detailQ.data;
@@ -905,6 +904,22 @@ function PlayerCommandSheet({
 
           {detailQ.isLoading || extrasQ.isLoading ? (
             <div className="py-8 text-center text-sm text-muted-foreground">Loading…</div>
+          ) : detailQ.isError || extrasQ.isError ? (
+            <div className="space-y-3 py-8 text-center">
+              <p className="text-sm text-destructive">Failed to load this player.</p>
+              <p className="text-xs text-muted-foreground">
+                Nothing was changed. Try the request again.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  void Promise.all([detailQ.refetch(), extrasQ.refetch()])
+                }
+              >
+                Try again
+              </Button>
+            </div>
           ) : !detail ? (
             <div className="py-8 text-center text-sm text-destructive">
               Could not load this player.

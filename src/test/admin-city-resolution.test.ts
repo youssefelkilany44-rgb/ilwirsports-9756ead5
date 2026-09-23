@@ -8,7 +8,13 @@
  * and was dropped from the map.
  */
 import { describe, expect, it } from "vitest";
-import { lookupCity, normalizeCity, CITY_INDEX } from "@/lib/admin-cities";
+import {
+  lookupCity,
+  normalizeCity,
+  normalizeCountryName,
+  resolveCity,
+  CITY_INDEX,
+} from "@/lib/admin-cities";
 
 describe("normalizeCity", () => {
   it("strips administrative tails, however many are stacked", () => {
@@ -38,6 +44,7 @@ describe("lookupCity", () => {
     }
     expect(lookupCity("PJ")?.lat).toBeCloseTo(3.1073, 2);
     expect(lookupCity("JB")?.lat).toBeCloseTo(1.4927, 2);
+    expect(lookupCity("Subang")?.country).toBe("Malaysia");
   });
 
   it("maps the Klang Valley towns people actually play in", () => {
@@ -83,6 +90,20 @@ describe("lookupCity", () => {
     // An unknown neighbourhood should still place the user in their city
     // rather than dropping them entirely.
     expect(lookupCity("Taman Melati, Setapak")).not.toBeNull();
+  });
+
+  it("canonicalizes aliases to one aggregation key", () => {
+    expect(resolveCity("KL")?.key).toBe("kuala lumpur");
+    expect(resolveCity("Kuala Lumpur, Malaysia")?.key).toBe("kuala lumpur");
+    expect(resolveCity("Subang")?.key).toBe("subang jaya");
+  });
+
+  it("uses only an explicit Malaysian country signal for unmapped places", () => {
+    expect(normalizeCountryName("MY")).toBe("Malaysia");
+    expect(normalizeCountryName("Malaysia")).toBe("Malaysia");
+    expect(normalizeCountryName("MYS")).toBe("Malaysia");
+    expect(normalizeCountryName("Singapore")).toBeNull();
+    expect(normalizeCountryName(null)).toBeNull();
   });
 
   it("returns null for input it genuinely cannot place", () => {

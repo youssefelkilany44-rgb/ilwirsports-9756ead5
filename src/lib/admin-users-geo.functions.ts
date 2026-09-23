@@ -25,7 +25,7 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     const includeInternalTest = !!data?.includeInternalTest;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { lookupCity } = await import("@/lib/admin-cities");
+    const { normalizeCountryName, resolveCity } = await import("@/lib/admin-cities");
 
     const now = Date.now();
     const ONLINE_NOW_WINDOW_MS = 5 * 60 * 1000;
@@ -41,6 +41,7 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
       classRes,
       profilesCountRes,
       realCountRes,
+      privatePrefsRes,
     ] = await Promise.all([
       supabaseAdmin.from("profiles").select("id, city, created_at").limit(50000),
       supabaseAdmin.from("sports").select("id, name"),
@@ -56,6 +57,7 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
         .from("account_classifications")
         .select("user_id", { count: "exact", head: true })
         .eq("account_kind", "real"),
+      supabaseAdmin.from("profiles_private").select("id, preferred_country").limit(50000),
     ]);
     const totalProfilesCount = profilesCountRes.count ?? 0;
     const totalRealCount = realCountRes.count ?? 0;
@@ -66,6 +68,9 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
     // explicitly passes includeInternalTest=true.
     const kindByUser = new Map<string, string>(
       ((classRes as any).data ?? []).map((r: any) => [r.user_id, r.account_kind]),
+    );
+    const preferredCountryByUser = new Map<string, string | null>(
+      (privatePrefsRes.data ?? []).map((row) => [row.id, row.preferred_country]),
     );
     const profiles = includeInternalTest
       ? rawProfiles
@@ -113,18 +118,21 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
         const key = p.created_at.slice(0, 7); // YYYY-MM
         monthGrowth.set(key, (monthGrowth.get(key) ?? 0) + 1);
       }
-      const coord = lookupCity(p.city);
+      const coord = resolveCity(p.city);
       if (!coord) {
+        const explicitCountry = normalizeCountryName(
+          preferredCountryByUser.get(p.id),
+        );
+        if (explicitCountry) countrySet.add(explicitCountry);
         unmapped++;
         continue;
       }
       countrySet.add(coord.country);
-      const key = (p.city as string).trim();
-      const lower = key.toLowerCase();
-      let b = buckets.get(lower);
+      const key = coord.key;
+      let b = buckets.get(key);
       if (!b) {
         b = {
-          city: key,
+          city: key.replace(/\b\w/g, (letter) => letter.toUpperCase()),
           country: coord.country,
           lat: coord.lat,
           lng: coord.lng,
@@ -133,7 +141,7 @@ export const getAdminUsersGeo = createServerFn({ method: "GET" })
           new30d: 0,
           sportTally: {},
         };
-        buckets.set(lower, b);
+        buckets.set(key, b);
       }
       b.count++;
       if (activeIds.has(p.id)) b.active7d++;

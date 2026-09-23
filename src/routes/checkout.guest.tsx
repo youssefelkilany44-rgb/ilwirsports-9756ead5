@@ -496,16 +496,82 @@ function GuestCheckoutPage() {
             submit.mutate();
           }}
         >
-          <Field label="Email" value={email} onChange={setEmail} type="email" required disabled={!!orderAttempt} />
-          <Field label="Full name" value={shippingName} onChange={setShippingName} required disabled={!!orderAttempt} />
-          <Field label="Phone" value={phone} onChange={setPhone} required disabled={!!orderAttempt} />
+          <GuestCheckoutField
+            id="guest-email"
+            name="email"
+            label="Email"
+            autoComplete="email"
+            value={email}
+            onChange={setEmail}
+            type="email"
+            required
+            disabled={!!orderAttempt}
+          />
+          <GuestCheckoutField
+            id="guest-name"
+            name="name"
+            label="Full name"
+            autoComplete="shipping name"
+            value={shippingName}
+            onChange={setShippingName}
+            required
+            disabled={!!orderAttempt}
+          />
+          <GuestCheckoutField
+            id="guest-phone"
+            name="phone"
+            label="Phone"
+            autoComplete="shipping tel"
+            inputMode="tel"
+            value={phone}
+            onChange={setPhone}
+            required
+            disabled={!!orderAttempt}
+          />
           {!digitalOnly && <>
-          <Field label="Address" value={address} onChange={setAddress} required disabled={!!orderAttempt} />
+          <GuestCheckoutField
+            id="guest-address"
+            name="address"
+            label="Address"
+            autoComplete="shipping address-line1"
+            value={address}
+            onChange={setAddress}
+            required
+            disabled={!!orderAttempt}
+          />
           <div className="grid grid-cols-2 gap-3">
-            <Field label="City" value={city} onChange={setCity} required disabled={!!orderAttempt} />
-            <Field label="Postcode" value={postcode} onChange={setPostcode} required disabled={!!orderAttempt} />
+            <GuestCheckoutField
+              id="guest-city"
+              name="city"
+              label="City"
+              autoComplete="shipping address-level2"
+              value={city}
+              onChange={setCity}
+              required
+              disabled={!!orderAttempt}
+            />
+            <GuestCheckoutField
+              id="guest-postcode"
+              name="postcode"
+              label="Postcode"
+              autoComplete="shipping postal-code"
+              inputMode="numeric"
+              value={postcode}
+              onChange={setPostcode}
+              required
+              disabled={!!orderAttempt}
+            />
           </div>
-          <Field label="Country" value={country} onChange={setCountry} required disabled={!!orderAttempt} />
+          <GuestCheckoutField
+            id="guest-country"
+            name="country"
+            label="Country"
+            autoComplete="shipping country"
+            value={country}
+            onChange={setCountry}
+            required
+            disabled={!!orderAttempt}
+          />
           </>}
 
           {/* Guest promo redemption. The signed-in checkout has had this since
@@ -520,6 +586,8 @@ function GuestCheckoutPage() {
             <div className="mt-1 flex gap-2">
               <input
                 id="guest-reward"
+                name="promo-code"
+                autoComplete="off"
                 value={rewardInput}
                 disabled={!!appliedReward || !!orderAttempt}
                 placeholder="ILWIR10"
@@ -596,15 +664,23 @@ function GuestCheckoutPage() {
   );
 }
 
-function Field({
+export function GuestCheckoutField({
+  id,
+  name,
   label,
+  autoComplete,
+  inputMode,
   value,
   onChange,
   type = "text",
   required,
   disabled,
 }: {
+  id: string;
+  name: string;
   label: string;
+  autoComplete: string;
+  inputMode?: "text" | "tel" | "email" | "numeric";
   value: string;
   onChange: (v: string) => void;
   type?: string;
@@ -612,15 +688,19 @@ function Field({
   disabled?: boolean;
 }) {
   return (
-    <label className="block">
+    <label htmlFor={id} className="block">
       <span className="mb-1 block text-xs text-pearl/60">{label}</span>
       <input
+        id={id}
+        name={name}
+        autoComplete={autoComplete}
+        inputMode={inputMode}
         type={type}
         value={value}
         required={required}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-pearl outline-none focus:border-amber-400/40"
+        className="min-h-11 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-pearl outline-none focus:border-amber-400/40"
       />
     </label>
   );

@@ -36,13 +36,11 @@ describe("admin orders_today boundary", () => {
   });
 
   it("23:55 MYT and 00:05 MYT fall on different business days", () => {
-    const late = businessDayStartIso(new Date("2026-09-22T15:55:00.000Z")); // 23:55 MYT
-    const early = businessDayStartIso(new Date("2026-09-21T16:05:00.000Z")); // 00:05 MYT next day
+    const late = businessDayStartIso(new Date("2026-09-22T15:55:00.000Z"));
+    const early = businessDayStartIso(new Date("2026-09-22T16:05:00.000Z"));
     expect(late).toBe("2026-09-22T00:00:00+08:00");
-    expect(early).toBe("2026-09-22T00:00:00+08:00");
-    // Both are inside the same rolling 24h window — the old query could not
-    // tell them apart; the boundary can.
-    expect(new Date("2026-09-22T15:55:00.000Z").getTime() - new Date("2026-09-21T16:05:00.000Z").getTime())
+    expect(early).toBe("2026-09-23T00:00:00+08:00");
+    expect(new Date("2026-09-22T16:05:00.000Z").getTime() - new Date("2026-09-22T15:55:00.000Z").getTime())
       .toBeLessThan(86_400_000);
   });
 

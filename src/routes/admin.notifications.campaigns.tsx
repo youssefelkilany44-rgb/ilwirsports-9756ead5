@@ -696,6 +696,10 @@ function CampaignCenter() {
             const row = c as unknown as {
               id: string;
               title: string;
+              // Persisted message copy: must be bound into the editor —
+              // updateCampaign overwrites the row, so dropping this field
+              // here would wipe the body on the next unrelated edit.
+              body?: string | null;
               status: string;
               scheduled_at: string | null;
               audience: AudienceInput;
@@ -720,7 +724,9 @@ function CampaignCenter() {
                       loadForEdit({
                         id: row.id,
                         title: row.title,
-                        body: "",
+                        // Bind persisted copy: a hardcoded "" here would
+                        // overwrite the message body on save (C1 data loss).
+                        body: row.body ?? "",
                         category: (CATEGORIES.includes(row.category as (typeof CATEGORIES)[number])
                           ? row.category
                           : "general") as (typeof CATEGORIES)[number],
