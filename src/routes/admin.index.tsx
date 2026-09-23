@@ -199,7 +199,7 @@ function KpiCards() {
           label: "Orders today",
           value: fmt(data.orders_today),
           icon: ShoppingBag,
-          hint: "Past 24h",
+          hint: "Today (MYT)",
         },
         {
           key: "gmv_7d_cents",
