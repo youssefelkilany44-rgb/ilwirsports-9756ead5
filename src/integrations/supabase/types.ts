@@ -4372,6 +4372,7 @@ export type Database = {
           provider_creation_started_at: string | null
           provider_creation_state: string | null
           provider_creation_token: string | null
+          provider_outcome_proven_absent: boolean
           provider_ref: string | null
           recurring_billing_id: string | null
           status: string
@@ -4390,6 +4391,7 @@ export type Database = {
           provider_creation_started_at?: string | null
           provider_creation_state?: string | null
           provider_creation_token?: string | null
+          provider_outcome_proven_absent?: boolean
           provider_ref?: string | null
           recurring_billing_id?: string | null
           status?: string
@@ -4408,6 +4410,7 @@ export type Database = {
           provider_creation_started_at?: string | null
           provider_creation_state?: string | null
           provider_creation_token?: string | null
+          provider_outcome_proven_absent?: boolean
           provider_ref?: string | null
           recurring_billing_id?: string | null
           status?: string
@@ -12340,6 +12343,7 @@ export type Database = {
       }
       store_public_product_variants: {
         Row: {
+          available: number | null
           color: string | null
           gtin: string | null
           id: string | null
@@ -12353,6 +12357,7 @@ export type Database = {
           stock: number | null
         }
         Insert: {
+          available?: never
           color?: string | null
           gtin?: string | null
           id?: string | null
@@ -12366,6 +12371,7 @@ export type Database = {
           stock?: number | null
         }
         Update: {
+          available?: never
           color?: string | null
           gtin?: string | null
           id?: string | null
@@ -12556,10 +12562,6 @@ export type Database = {
         Returns: boolean
       }
       _wishlist_alerts_notify: { Args: never; Returns: undefined }
-      fulfil_order_entitlement: {
-        Args: { _order_id: string }
-        Returns: Json
-      }
       activate_xp_boosts_for_order: {
         Args: { _order_id: string }
         Returns: undefined
@@ -12752,6 +12754,7 @@ export type Database = {
         }
         Returns: Json
       }
+      claim_purchase_emission: { Args: { _order_id: string }; Returns: Json }
       claim_receipt_ocr: { Args: { _payment_id: string }; Returns: boolean }
       claim_season_close_job: {
         Args: { _worker_id: string }
@@ -13019,6 +13022,7 @@ export type Database = {
         }
         Returns: Json
       }
+      fulfil_order_entitlement: { Args: { _order_id: string }; Returns: Json }
       gen_participant_reference: {
         Args: { _session_id: string }
         Returns: string
@@ -13299,6 +13303,10 @@ export type Database = {
         }
         Returns: string
       }
+      mark_intent_provider_absent: {
+        Args: { _intent_id: string; _lease_token: string }
+        Returns: Json
+      }
       mark_notification_opened: {
         Args: { _notification_id: string }
         Returns: undefined
@@ -13357,6 +13365,7 @@ export type Database = {
       }
       prune_client_error_occurrences: { Args: never; Returns: number }
       prune_personal_motivation_errors: { Args: never; Returns: undefined }
+      prune_stale_session_views: { Args: never; Returns: number }
       purge_expired_albums: { Args: never; Returns: number }
       realtime_topic_authorized: { Args: { p_topic: string }; Returns: boolean }
       recompute_league_standings: {
@@ -13539,6 +13548,14 @@ export type Database = {
           user_id: string
         }[]
       }
+      support_body_looks_sensitive: {
+        Args: { _body: string }
+        Returns: boolean
+      }
+      support_notification_preview: {
+        Args: { _audience: string; _body: string }
+        Returns: string
+      }
       sync_profile_display_tier: {
         Args: { _user_id: string }
         Returns: undefined
@@ -13663,6 +13680,7 @@ export type Database = {
         | "promo"
         | "security"
         | "achievement"
+        | "support"
       order_status:
         | "pending"
         | "paid"
@@ -13980,6 +13998,7 @@ export const Constants = {
         "promo",
         "security",
         "achievement",
+        "support",
       ],
       order_status: [
         "pending",
