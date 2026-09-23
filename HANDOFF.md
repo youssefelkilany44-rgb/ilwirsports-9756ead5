@@ -1,3 +1,28 @@
+## 2026-09-24 - RELEASE TRAIN CORRECTION (owner directive; acceptance strategy locked)
+
+- CORRECTION ACCEPTED: the Lovable branch-switch plan from the previous turn is ABANDONED. Lovable project stays on
+  main. No PR-branch preview. No Lovable agent invocation. No credit spend on branch-switch reproduction.
+- Locked plan: repair/deployed-defects-0924 remains the ONLY repair train (no new branches). All remaining CONFIRMED
+  findings from the running Antigravity audit of the EXISTING live deployment are consumed here: reproduce vs source,
+  classify (CONFIRMED/ALREADY_FIXED/FALSE_POSITIVE/SUPERSEDED/ENVIRONMENT_ONLY), ECC skill per cluster or
+  SENIOR_ENGINEER_FALLBACK, root-cause fix, regression + negative-control test, affected-cluster rerun.
+- No merge while Antigravity has untriaged findings. When audit is COMPLETE and all source-fixable findings closed:
+  rebase/reconcile vs main if needed, rerun full source gate (focused, money/inventory, memberships,
+  sessions/attendance, notifications, auth/onboarding, store/PDP, Deen/timezone, admin, a11y, typecheck, diff-check,
+  full unit, prod build, DB proof only where persistence/RLS/RPC changed), manual final-diff inspect, HANDOFF + PR13
+  evidence update. STOP with PR13 ready; merge/publish only on owner release command.
+- Post-merge sequence (owner-driven): Lovable syncs MAIN (never the repair branch) -> verify Lovable SHA == merged
+  main SHA -> publish that exact SHA -> verify production (ilwirsports.app, x-deployment-id, /version.json,
+  fingerprint) -> ONLY then final Antigravity acceptance against LIVE URL as REAL RUNTIME (full matrix in directive:
+  anon/signup/onboarding/session-expiry, tiers, clubs, sessions + realtime contention, QR auth, store + HitPay SANDBOX
+  full lifecycle, admin tabs end-to-end with DB truth, Flex/Team/Tournaments, chats, support round-trip, notifications
+  + FCM, Deen boundaries, rewards/XP, nav/back/refresh/keyboard/safe-area, states, touch, RTL, a11y, widths,
+  LCP/CLS/INP, slow/offline, 401/403/500, double-click/rapid/duplicate/multi-tab, console/network, N+1/polling/stale).
+- Standing rules reaffirmed: no intermediate gates, no extra branches, no intermediate publishes, UI repairs preserve
+  ILWIR premium restrained character (obsidian/graphite, gold, emerald-only-when-active), skills via C:\Users\joo\ecc
+  scout per cluster (never bulk-load), web research where external behavior matters, repo truth authoritative.
+- Awaiting Antigravity findings. No findings triaged this turn; no source changes made.
+
 ## 2026-09-24 - FINAL RELEASE CONVERGENCE (one-writer mode; PR #13 still draft, unmerged/unpublished)
 
 - State reverified: branch repair/deployed-defects-0924, HEAD 6d5f45543 (= remote, ahead 12 / behind 0), tree clean,
