@@ -1216,3 +1216,124 @@ Only STILL_PRESENT items were implemented. Nothing deployed, no production SQL.
   column SELECT does not affect the host/scanner flow. No app path selects `sessions.qr_token` directly.
 - **Evidence path:** two postgres suites above (12 real-PG tests) + repaired static suites.
 - **Status:** DONE (LOCAL). Applying the SQL and deployed re-probe remain BLOCKED(OG-205/OG-204).
+
+## [x] T-014-316 (P1-1) — Customer notes as competition fulfilment authority
+- **Finding (P1, security):** `orders.notes` is customer-controlled free text (store checkout), but the HitPay
+  webhook treated `flex_entry:<season>:<div>` / `league_entry:<team>` / `tournament_entry:<reg>` prefixes as
+  fulfilment authority (flex_players INSERT; league_teams / tournament_registrations confirm). Amount gates bind to
+  the purchased CART, never to the domain fee named in the tag — a cheap cart + forged notes passed every gate.
+- **Strategy:** forward-only. New immutable server-owned `order_entitlements` binding
+  (`20260923090000_order_entitlements_fulfilment_binding.sql`: UNIQUE order_id, payer/target/price/currency
+  write-once via guard trigger, RLS on with no client policies, `fulfil_order_entitlement` CAS RPC, least-privilege
+  grants). Trusted writers (`startEntryCheckout`, flex checkout) insert the binding at order creation; the webhook
+  consumes ONLY the binding and matches payer + amount + currency against the paid order. Notes stay display text.
+- **Fix:** webhook fulfilment rewritten to `fulfilCompetitionEntitlement` (binding claim → match checks → idempotent
+  effects); notes-parse paths deleted; `parseEntryTag` retained display-only; types.ts extended (table + RPC).
+- **Tests:** `order-entitlement-binding.test.ts` (7: malformed-tag refusal, binding-failure-before-payment-page,
+  exact binding row, no notes parsing, convergence-path wiring, match checks), `order-entitlement-binding-postgres.test.ts`
+  (docker; PGlite LOCAL_RUNTIME transcript recorded: NO_BINDING → FIRST_CLAIM ok → SECOND_CLAIM already_fulfilled,
+  MUTATE_REFUSED, CLIENT_INSERT_REFUSED), `entry-checkout.test.ts` ratchet updated to the binding contract.
+- **Status:** DONE (LOCAL). Migration apply BLOCKED(OG-205).
+
+## [x] T-014-317 (P1-2) — Club verifier zero-row activation grants roster
+- **Finding (P1, security):** `verifyClubMembershipPayment` checked only the UPDATE error; a cancelled / expired /
+  concurrently-transitioned row matches zero rows with NO error, then unconditionally upserted `club_members`.
+  Webhook club branch had the same shape plus an ignored roster-upsert error (paid-but-no-access).
+- **Fix:** return page uses `{ count: "exact" }` — anything but exactly 1 activated row throws before the roster
+  write; roster failure rolls back to pending_payment (retryable) or throws reconciliation-required. Webhook: zero-row
+  miss is an audited durable 200 with NO roster write (`club_membership_not_payable`); roster failure rolls back +
+  500 + dedupe release so the retry converges.
+- **Tests:** `club-zero-row-activation.test.ts` (7: exact-count gate, gate-before-roster ordering, rollback,
+  webhook miss/rollback/revive-refusal).
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-318 (P1-3) — Self-minted QR challenge forges attendance + XP
+- **Findings (P1, security, 4x):** (a) mint allowed attended rows + consume's already-attended branch returned ok
+  BEFORE the unlock gate (locked payer kept verified attendance); (b) mint had no time window (future/ended sessions
+  minted); (c) consume host_scan accepted host/admin only while the app contract allows active co-hosts (every co-host
+  scan failed); (d) NULL mode refused only by three-valued accident. Bonus liveness defect: mint's bare column names
+  bind ambiguously under RETURNING-INTO-record scope (`expires_at is ambiguous` aborts EVERY mint — proven on engine).
+- **Strategy:** forward-only repair `20260923091000_attendance_challenge_p1_repair.sql` (CREATE OR REPLACE mint /
+  consume / get_session_qr_token; no table/RLS/grant changes) + scan-page gate host→scanner (RPC remains trust anchor).
+- **Fix:** mint refuses non-joined + enforces check-in window; consume rejects NULL mode explicitly, gates unlock
+  before early-return, re-checks window start, admits active co-hosts (revoked_at IS NULL); token accessor shares the
+  co-host rule. Self mode retained: the 256-bit 60s single-use nonce + unlock + window IS the independent authority.
+- **Tests:** `attendance-challenge-p1-pglite.test.ts` (3, real engine, real bodies: OLD attended/future mint MINTED →
+  NEW refused; NULL/co-host/revoked/replay/locked/token matrix green), `attendance-challenge-p1-postgres.test.ts`
+  (docker: applies OLD then REPAIR bodies), `attendance-challenge-p1-repair.test.ts` (8 shape pins). Supersedes the
+  toy `sessions-authorized-qr-path-postgres.test.ts` as the authority (kept, documented as superseded).
+- **Status:** DONE (LOCAL). Migration apply BLOCKED(OG-205).
+
+## [x] T-014-319 (P1-4) — Cross-tier recurring recovery duplicates billing
+- **Findings (P1, money):** claim RPC marked stale OTHER-lane in_progress leases `failed` with no proof the POST never
+  landed (unknown ≠ failed → second POST while first may bill); same RPC demoted active ledger rows to needs_review on
+  stale-local membership without provider cancel (demoted row stops blocking → second POST while first bills).
+- **Strategy:** forward-only repair `20260923092000_membership_recurring_p1_repair.sql` (production bodies untouched):
+  `provider_outcome_proven_absent` marker + service_role-only CAS-guarded `mark_intent_provider_absent`; claim
+  re-issued (stale OTHER-lane release gated on marker; sibling loop returns switch_required for ANY other active row,
+  auto-demote removed); `recoverByReference` records proven-absence on zero live matches (best-effort, lease-token
+  threaded). IF-guarded grants keep bare-Postgres verifiability.
+- **Tests:** `membership-recurring-p1-repair.test.ts` (9 shape + caller-contract pins) + PGlite transcript (OLD stale
+  `failed`/demoted → NEW lane holds without marker, releases with it, no demote, marker CAS-guarded). POST-count
+  proofs remain `membership-issue5-provider-lease.test.ts` (docker, CI).
+- **Status:** DONE (LOCAL). Migration apply BLOCKED(OG-205).
+
+## [x] T-014-320 (RISK-A) — Competition fulfilment retry crash-safety
+- **Verdict:** CONFIRMED/HARDENED. Fulfilment effects are idempotent (binding-claim CAS; flex insert-if-absent;
+  conditional confirm UPDATEs); unmatched targets park durably instead of 500-looping; the already_fulfilled CAS path
+  now re-runs the SAME helper to convergence (receipt/notify emails intentionally not rerun). Claim-RPC failure is
+  non-fatal skip; effect failure throws → 500 + dedupe release → HitPay retry converges.
+- **Tests:** order-entitlement-binding.test.ts RISK-A block + webhook-background-failures-are-visible.test.ts fatal-step pin.
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-321 (RISK-B) — Club webhook partial success
+- **Verdict:** CONFIRMED/FIXED (same patch as T-014-317 webhook half): roster failure rolls back to pending_payment
+  and answers 500 + dedupe release; rollback failure is audited reconciliation-required. Paid-but-no-access is no
+  longer a reachable steady state.
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-322 (RISK-C) — Event claim before effects
+- **Verdict:** DISPROVED as a live defect; HARDENED by pin. Claim-before-effects is correct (stops double-fulfil);
+  every post-claim money failure path releases the claim (store paid/ledger/entitlement, club, membership) or parks
+  via acknowledgeReconciliation (which always releases); release failure is durably logged; release never throws.
+  Residual crash-between-claim-and-release window is bounded, visible in webhook_events, and money writes are
+  CAS/idempotent so redelivery converges.
+- **Tests:** `hitpay-webhook-crash-recovery.test.ts` (7) + live-23505 `hitpay-webhook-idempotency-sandbox.test.ts` (docker, CI).
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-323 (RISK-D) — Refund/restock purchase snapshot
+- **Verdict:** CONFIRMED/FIXED. `restock_order_items` (20260916120000 body) read CURRENT product_kind/preorder:
+  reproduced physical-at-purchase→digital-today restores NOTHING (n=0) and digital→physical restores PHANTOM (n=1).
+- **Fix:** forward-only re-issue `20260923093000_restock_purchase_snapshot_repair.sql` (applied body untouched):
+  snapshot-first (commerce_quote line inventory_policy='stock' restores regardless of today's catalogue; snapshot
+  digital/preorder never restores); legacy NULL-quote keeps catalogue fallback (NULL kind fails closed); latch,
+  grants, return contract preserved.
+- **Tests:** `restock-purchase-snapshot.test.ts` (6) + PGlite transcript (both defects reproduced, all six repair
+  cases green incl. latch).
+- **Status:** DONE (LOCAL). Migration apply BLOCKED(OG-205).
+
+## [x] T-014-324 (RISK-E) — Purchase emission claim authorization
+- **Verdict:** CONFIRMED/FIXED. `claimPurchaseEmission` accepted any order UUID unauthenticated straight into the
+  service_role RPC (existence/paid-state oracle + cross-customer claim/suppress) and failed OPEN on RPC error.
+- **Fix (no migration change):** order-visibility proof BEFORE the RPC — signed-in owner via caller's own RLS-scoped
+  client, or guest via guest_token (same secret as receipt page); else `{ claimed:false, not_authorized }`.
+  RPC errors fail CLOSED; client honors refusal (`=== true`) and forwards guest_token.
+- **Tests:** `purchase-emission-auth.test.ts` (6) + t072 suite still green.
+- **Status:** DONE (LOCAL).
+
+## [x] T-014-325 (RISK-F) — Migration packet accuracy
+- **Verdict:** CONFIRMED two inaccuracies, CORRECTED in `deliverables/PHASE8_MIGRATION_ORDER.md`: (1) "nothing
+  destructive" withdrawn — #5 deletes bounded telemetry (session_views > 180 d, policy-gated, pinned to one table);
+  rollback section now states the deletion is unrecoverable-by-rollback. (2) "`db push` autocommits per statement"
+  withdrawn — current CLI applies one transaction per file (Supabase pg-delta 4407659); the no-split escape hatch
+  removed. Packet extended with repair files #6–#9.
+- **Status:** DONE (DOC).
+
+## [x] T-014-326 (RISK-G) — Enum migration semantics
+- **Verdict:** SPLIT INSTRUCTION RETAINED on reproduced evidence; Astra's narrow note CONFIRMED. PGlite transcript:
+  CREATE FUNCTION with same-txn ADD VALUE succeeds (casts inert at DDL time — Astra correct), but FIRING the trigger
+  in the same transaction fails byte-identical `unsafe use of new value "support"`. Under `db push` (one txn/file)
+  the file's DDL applies cleanly but any same-txn execution (verification SELECT, concatenated runners, live trigger
+  traffic during the push window) fails and aborts. Split procedure (Step A COMMIT, then Step B) remains REQUIRED;
+  only `psql -f` without `-1` is a no-split path. Packet §Boundary rewritten to fact.
+- **Status:** DONE (DOC).

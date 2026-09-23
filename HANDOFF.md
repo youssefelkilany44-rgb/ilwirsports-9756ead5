@@ -1,3 +1,53 @@
+## 2026-09-23 - P1 release-blocker closure: 4 confirmed P1s + 7 risks fixed, proved, gates green (local, not pushed)
+
+- DID P1-1 (forged notes → competition entitlement): webhook no longer parses `orders.notes` (customer-controlled).
+  New forward-only `20260923090000` creates immutable server-owned `order_entitlements` (UNIQUE order_id, write-once
+  guard trigger, RLS no-client-policies, `fulfil_order_entitlement` CAS RPC); `startEntryCheckout` + flex checkout
+  insert the binding at order creation; webhook consumes ONLY the binding with payer+amount+currency match checks and
+  idempotent effects. `parseEntryTag` retained display-only; types.ts extended.
+- DID P1-2 (club zero-row activation → roster): return-page verifier uses `{ count: "exact" }` — non-1 activation
+  throws before the roster write; roster failure rolls back to pending_payment or throws reconciliation-required.
+  Webhook club branch: zero-row miss is an audited durable 200 with NO roster write; roster failure rolls back + 500
+  + dedupe release for retry convergence (RISK-B closed by the same patch).
+- DID P1-3 (self-minted QR forgery, 4 findings): forward-only `20260923091000` re-issues mint (refuses non-joined,
+  enforces check-in window, table-qualified columns fixing the `expires_at is ambiguous` mint-killer), consume
+  (explicit NULL-mode refusal, unlock gate before early-return, window-start recheck, active co-hosts admitted),
+  get_session_qr_token (shared co-host rule); scan page gate widened host→scanner (RPC stays trust anchor). Self mode
+  retained: 256-bit 60s single-use nonce + unlock + window is the independent authority. Supersedes the toy QR test.
+- DID P1-4 (cross-tier recurring duplicate): forward-only `20260923092000` (production bodies untouched):
+  `provider_outcome_proven_absent` marker + CAS-guarded service_role-only `mark_intent_provider_absent`; claim
+  re-issued (stale OTHER-lane release gated on proven absence; sibling loop refuses instead of auto-demoting);
+  `recoverByReference` records proven-absence on zero live matches (best-effort, lease-token threaded).
+- DID RISK-A (competition retry): idempotent effects + unmatched-target parking + already_fulfilled convergence path
+  re-running the same helper; claim failure non-fatal, effect failure 500+release+retry.
+- DID RISK-C (claim-before-effects): disproved as live defect; pinned by `hitpay-webhook-crash-recovery.test.ts` (7).
+  Every post-claim money failure releases the claim or parks via acknowledgeReconciliation (always releases).
+- DID RISK-D (restock snapshot): confirmed both directions on engine; forward-only `20260923093000` re-issues
+  `restock_order_items` snapshot-first (legacy NULL-quote fallback + latch + grants preserved).
+- DID RISK-E (emission auth): confirmed; `claimPurchaseEmission` now proves order visibility (owner RLS client or
+  guest_token) BEFORE the service_role RPC, fails CLOSED on refusal/RPC error; client honors refusal + forwards
+  guest proof.
+- DID RISK-F/G (packet accuracy): withdrew "nothing destructive" (#5 deletes bounded telemetry, now stated +
+  rollback-noted); withdrew "`db push` autocommits per statement" (current CLI: one txn/file); split procedure
+  RETAINED on reproduced `unsafe use of new value "support"` (ONE_TXN_FIRE fails, SPLIT_TXN_FIRE ok; DDL-time casts
+  confirmed inert). Packet extended with repairs #6–#9, verify lines, rollback notes.
+- DID migration chain: #0–#9 ordered in packet; no cross-file object collisions; #6–#9 carry no txn-control/enum
+  statements (safe under one-txn-per-file); each new file applied clean on a real engine (PGlite transcripts).
+- DID tests: 10 new files + entry-checkout ratchet + visibility-step update (flex/entry steps → binding steps,
+  competition_entitlement pinned as the intentional fatal-retry step). Focused 82/82; regression lanes 108 passed;
+  FULL suite **7476 passed / 1 failed / 217 skipped** — the 1 failure is pre-existing environmental T208
+  (proven failing on clean base via stash). Docker-gated suites skip loudly (daemon down); their semantics are
+  covered LOCAL_RUNTIME by PGlite transcripts recorded in-file.
+- DID living spec: appended T-014-316…T-014-326 to tasks.md. No spec-kit skills installed in this environment
+  (`/spec-analyze`, `/spec-implement`, `/spec-converge` unavailable) — convergence verified manually: every new
+  task has its fix + test + evidence entry, zero unchecked source-executable blockers, blocked items name OG gates.
+- VERIFIED at HEAD: tsc 0; `git diff --check` clean; production build exit 0 (NODE_OPTIONS=8192).
+- NOT PROVEN: production migration apply (OG-205, now 10 files #0–#9), deployed SHA/behaviour, CLS/LCP/axe re-measure
+  (OG-204), sandbox creds (OG-202), device push (OG-208), email (OG-207), prod counts. Docker-dependent suites
+  (23505 idempotency, paid-order money, lease POST-counts, privilege grants) re-prove in CI.
+- NEXT: commit + push branch + update PR #12 (no merge, no publish, no prod SQL); owner applies #0–#9 per packet
+  (file #1 split; #5 retention accepted); then OG-204 re-measure; then OG-203 merge.
+
 ## 2026-09-23 - Spec 014 Phase 8: final red-team closure before merge
 
 - DID: reconciled the independent red-team findings (RT-01..RT-08 + the QA-lead
