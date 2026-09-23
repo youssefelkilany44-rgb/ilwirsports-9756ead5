@@ -378,22 +378,52 @@ export const verifyClubMembershipPayment = createServerFn({ method: "POST" })
     >;
     const startedAt = new Date();
     const expiresAt = nextExpiry(period, startedAt);
-    const { error: upErr } = await supabaseAdmin
+    const { error: upErr, count: activatedCount } = await supabaseAdmin
       .from("club_memberships")
       .update({
         status: "active",
         started_at: startedAt.toISOString(),
         expires_at: expiresAt ? expiresAt.toISOString() : null,
-      })
+      },
+      // P1-2: the row count is the AUTHORITY, not the error. A cancelled /
+      // expired / rejected row (or any concurrent transition out of
+      // pending_payment) matches zero rows: the update "succeeds" with no
+      // error and must NEVER continue to the roster upsert below. Supabase
+      // returns the affected count when { count: "exact" } is set; treat
+      // missing/unexpected counts as zero (fail closed, never roster-first).
+      { count: "exact" } as any)
       .eq("id", m.id)
       .eq("status", "pending_payment");
     if (upErr) throw new Error(upErr.message);
-    await supabaseAdmin
+    if ((activatedCount ?? 0) !== 1) {
+      throw new Error(
+        "Membership is no longer payable — it was cancelled, expired, or already handled. Ask a club admin if you believe this is wrong.",
+      );
+    }
+    const { error: rosterErr } = await supabaseAdmin
       .from("club_members")
       .upsert(
         { club_id: m.club_id, user_id: m.user_id, role: "member" },
         { onConflict: "club_id,user_id" },
       );
+    // P1-2/RISK-B: the roster row is the paid-access half of ONE transition.
+    // A failed upsert after activation must not leave paid-but-no-access: the
+    // membership is rolled back to pending_payment (the only state the retry
+    // path can re-enter) and the caller answers retryable, so the next
+    // verification converges instead of stranding the customer.
+    if (rosterErr) {
+      const { error: rbErr } = await supabaseAdmin
+        .from("club_memberships")
+        .update({ status: "pending_payment", started_at: null, expires_at: null })
+        .eq("id", m.id)
+        .eq("status", "active");
+      if (rbErr) {
+        throw new Error(
+          `Membership activated but roster access failed and could not be rolled back (reconciliation required): ${rosterErr.message}`,
+        );
+      }
+      throw new Error(`Membership roster could not be written — try again: ${rosterErr.message}`);
+    }
     try {
       const { data: club } = await supabaseAdmin
         .from("clubs")
