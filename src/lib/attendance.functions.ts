@@ -70,15 +70,21 @@ export async function isAuthorizedScanner(
   if (session.host_id === userId) return true;
   if (!coHostCan("check_in")) return false;
   if (!supabase) return false;
-  const { data, error } = await supabase
-    .from("session_co_hosts")
-    .select("user_id")
-    .eq("session_id", session.id)
-    .eq("user_id", userId)
-    .is("revoked_at", null)
-    .maybeSingle();
-  if (error) return false;
-  return !!data;
+  // DEF-06 fail-closed literally: a client-construction throw must deny, not
+  // reject into the caller (the docstring promises lookup errors deny).
+  try {
+    const { data, error } = await supabase
+      .from("session_co_hosts")
+      .select("user_id")
+      .eq("session_id", session.id)
+      .eq("user_id", userId)
+      .is("revoked_at", null)
+      .maybeSingle();
+    if (error) return false;
+    return !!data;
+  } catch {
+    return false;
+  }
 }
 
 /**
