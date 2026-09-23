@@ -4,6 +4,7 @@ import type { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { addToCart } from "@/lib/cart.functions";
+import { supabase } from "@/integrations/supabase/client";
 import { track } from "@/lib/analytics";
 import { trackAddToCart } from "@/lib/commerce-events";
 import { addPreviewCartItem } from "@/lib/store-preview.functions";
@@ -192,6 +193,39 @@ export function useAddToCartFlow({ source, mode, user, navigate, qc }: AddToCart
       // Surfacing it here — rather than at each call site — means every
       // placement is covered by one fix, and the typed `failed` result lets a
       // caller add its own affordance later without changing this contract.
+      //
+      // DEF-02 lapsed-session recovery: a truthy-but-dead identity skips the
+      // guest branch above and dies inside the authenticated mutation. To the
+      // shopper this is a rejection with no way forward. When there is
+      // provably no live session, route back through sign-in (PDP return when
+      // the placement carries a slug) instead of stranding them — re-auth
+      // restores member pricing/cart, which a silent guest-checkout dump would
+      // forfeit. A live session means a genuine refusal: keep shopper copy.
+      if (source === "live" && mode === "real" && user) {
+        try {
+          const { data } = await supabase.auth.getSession();
+          if (!data.session) {
+            const returnTo =
+              placement === "pdp" && slug ? `/product/${slug}` : null;
+            if (returnTo) {
+              navigate({
+                to: "/login" as never,
+                search: { redirect: returnTo } as never,
+              } as never);
+            } else {
+              toast.error("Your session expired. Please sign in again.", {
+                action: {
+                  label: "Sign in",
+                  onClick: () => navigate({ to: "/login" as never } as never),
+                },
+              });
+            }
+            return { status: "failed", variantId };
+          }
+        } catch {
+          /* session probe failed — fall through to the generic error */
+        }
+      }
       toast.error(addToCartErrorMessage(error));
       return { status: "failed", variantId };
     } finally {
