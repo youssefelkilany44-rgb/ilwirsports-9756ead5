@@ -9,9 +9,11 @@
  * without the code.
  *
  * These tests pin the two halves of the contract: the checkout call itself, and
- * the `orders.notes` tag the webhook settles the entry from. The last block is
- * a ratchet on the screens, because the defect was never in a helper — it was a
- * submit handler that simply did not call one.
+ * the server-owned `order_entitlements` binding the webhook settles the entry
+ * from (P1-1: `orders.notes` is customer-controlled display text, never
+ * fulfilment authority). The last block is a ratchet on the screens, because
+ * the defect was never in a helper — it was a submit handler that simply did
+ * not call one.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
@@ -96,7 +98,7 @@ describe("startEntryCheckout", () => {
     expect(res.payment_request_id).toBe("pr-9");
   });
 
-  it("writes the entry tag into orders.notes — the webhook's only handle on the entry", async () => {
+  it("writes the entry tag into orders.notes as display text (not authority)", async () => {
     globalThis.fetch = vi.fn(async () => ({
       ok: true,
       status: 200,
@@ -274,12 +276,17 @@ describe("ratchet: the paid rail actually starts a payment", () => {
     expect(src).toMatch(/window\.location\.href\s*=/);
   });
 
-  it("the webhook can settle both entry kinds", () => {
+  it("the webhook settles both entry kinds from the server-owned binding", () => {
     const src = readFileSync(
       resolve(process.cwd(), "src/routes/api.public.webhooks.hitpay.ts"),
       "utf8",
     );
-    expect(src).toContain("parseEntryTag");
+    // P1-1: notes are customer-controlled display text; the webhook NEVER
+    // parses them for authority. The only competition handle is the
+    // order_entitlements claim RPC.
+    expect(src).toContain("fulfil_order_entitlement");
+    expect(src).not.toContain("parseEntryTag(");
+    expect(src).not.toContain('startsWith("flex_entry:")');
     expect(src).toContain("league_teams");
     expect(src).toContain("tournament_registrations");
   });
@@ -289,8 +296,11 @@ describe("ratchet: the paid rail actually starts a payment", () => {
       resolve(process.cwd(), "src/routes/api.public.webhooks.hitpay.ts"),
       "utf8",
     );
-    // A tag alone must never be enough to confirm someone else's entry.
-    expect(src).toMatch(/\.eq\("captain_user_id", order\.user_id as string\)/);
-    expect(src).toMatch(/\.eq\("user_id", order\.user_id as string\)/);
+    // A binding alone must never be enough to confirm someone else's entry:
+    // the binding payer is matched against the paid order's payer, and the
+    // confirm UPDATE is additionally scoped to the owner/captain.
+    expect(src).toMatch(/payer !== bindingUser/);
+    expect(src).toMatch(/\.eq\("captain_user_id", payer\)/);
+    expect(src).toMatch(/\.eq\("user_id", payer\)/);
   });
 });

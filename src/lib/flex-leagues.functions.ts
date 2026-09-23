@@ -595,6 +595,26 @@ export const startFlexEntryCheckout = createServerFn({ method: "POST" })
       .single();
     if (oErr || !order) throw new Error(oErr?.message ?? "order_create_failed");
 
+    // P1-1: server-owned fulfilment binding. The webhook consumes ONLY this
+    // row — never orders.notes. The tag stays in `notes` as display text for
+    // operators and receipts, but it is not authority anymore.
+    const flexParts = notesTag.split(":");
+    const flexKind = flexParts[0] === "flex_entry" ? "flex_entry" : null;
+    if (!flexKind || !flexParts[1]) throw new Error("entry_tag_invalid");
+    const { error: flexBindErr } = await supabaseAdmin
+      .from("order_entitlements")
+      .insert({
+        order_id: order.id as string,
+        kind: flexKind,
+        target_id: flexParts[1],
+        division_code: flexParts[2] ?? null,
+        user_id: userId,
+        amount_cents: entry,
+        currency,
+        state: "pending",
+      });
+    if (flexBindErr) throw new Error(flexBindErr?.message ?? "entitlement_binding_failed");
+
     // Record the payment environment. Without this the row keeps the column
     // default of 'sandbox', so under live keys a real flex entry reads as
     // TEST ORDER in the admin — the one label an operator acts on by
