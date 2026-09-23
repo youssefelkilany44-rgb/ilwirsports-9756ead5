@@ -62,6 +62,11 @@ export function useAuth() {
     });
     void authBoot.ready();
     const t = window.setTimeout(() => {
+      // DEF-04: a resolved auth must never pay the watchdog tax. Without this
+      // guard every useAuth mount — however fast auth answered — logged a
+      // "forcing ready" line at 1200ms, burying real hang signals in noise.
+      // The hang-recovery path (setWatchdogReady) is preserved verbatim.
+      if (lastReadyRef.current || authBoot.getState().ready) return;
       navLog("auth", "watchdog forcing ready after 1200ms");
       setWatchdogReady(true);
     }, 1200);
