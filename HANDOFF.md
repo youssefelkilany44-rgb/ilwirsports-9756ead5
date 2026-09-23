@@ -1,3 +1,25 @@
+## 2026-09-24 - FINAL RELEASE CONVERGENCE (one-writer mode; PR #13 still draft, unmerged/unpublished)
+
+- State reverified: branch repair/deployed-defects-0924, HEAD 6d5f45543 (= remote, ahead 12 / behind 0), tree clean,
+  main = c8793d5d, PR #13 OPEN/DRAFT/MERGEABLE. 90 focused tests re-run green (79 Phase-2 + 11 prior batch).
+- Lovable linkage established READ-ONLY via MCP: production project ILWIRSPORTS.APP
+  (30f83fcd-12f5-4c50-9ee3-df47d5332543, workspace "yusuf's Lovable") is synced at c8793d5d (= main) —
+  preview https://id-preview--30f83fcd-12f5-4c50-9ee3-df47d5332543.lovable.app. NO MCP tool can switch the
+  synced Git branch; NOT attempted via agent chat (credit-spend + AGENTS.md rule). Single owner action required:
+  open the project → Settings → GitHub → change synced branch main → repair/deployed-defects-0924, then confirm
+  Lovable reports HEAD 6d5f45543 before Antigravity touches it. Lovable agent NOT invoked.
+- Local runtime probe (vite dev :8080 + system Chrome + playwright-core, anonymous, read-only): home/store 200 with
+  ZERO console/page errors; /chats + /deen correctly bounce to /login?redirect=; bell + bottom nav render; PDP shows
+  the designed premium error state (no blank, no crash). LIMIT: data surfaces can't load locally — server fns need
+  SUPABASE_SERVICE_ROLE_KEY, an owner-held Lovable Cloud secret that was correctly NOT pursued. Dev server stopped
+  afterwards; version.json artifact restored; tree clean. Probe scripts live only in Temp/opencode (never in repo).
+- Visual check (375px screenshots): store is premium/on-brand (nav, filters, sticky SHOP THE DROP bar above bottom nav);
+  PDP error state is clean with working Try-again/Browse actions. BackendErrorsOverlay is DEV-only (import.meta.env.DEV
+  + prod negative test) — does NOT ship to production. Dead-control scan of src/components: zero empty/undefined
+  handlers, zero hard-disabled controls.
+- NOT DONE: Lovable branch switch (owner gate above), Antigravity browser validation, merge/sync/publish, HitPay live,
+  prod SQL. NEXT: owner flips Lovable branch → Antigravity validation → release command.
+
 ## 2026-09-24 - PR #13 PHASE-2 DEEP REPAIR TRAIN (base c8793d5d, branch repair/deployed-defects-0924, draft, unmerged/unpublished)
 
 - Dispositions: DEF-01 CONFIRMED+fixed, DEF-02 CONFIRMED (lapsed-session gap)+fixed, DEF-03 CONFIRMED (decidePayment retry dup)+fixed,
