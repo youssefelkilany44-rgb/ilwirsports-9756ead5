@@ -9,6 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { UserPlus2, Check } from "lucide-react";
 import { toast } from "sonner";
 import { suggestPeopleYouMightKnow, type SuggestedPerson } from "@/lib/social-extras.functions";
+import { withAuthFallbackArray } from "@/lib/query-client";
 import { requestFriend } from "@/lib/social.functions";
 import { PlayerAvatar } from "@/components/identity/PlayerAvatar";
 import { TierName } from "@/components/identity/TierName";
@@ -26,7 +27,10 @@ export function PeopleYouMightKnowRail() {
 
   const { data: people } = useQuery<SuggestedPerson[]>({
     queryKey: ["people-you-might-know"],
-    queryFn: () => fetchSuggested(),
+    // Auth-gated server fns can RESOLVE (not reject) with a non-array error
+    // payload for guests / lapsed sessions after a 401 — the wrapper coerces
+    // that to [] so the failure never becomes render data.
+    queryFn: withAuthFallbackArray(() => fetchSuggested()),
     staleTime: 5 * 60_000,
   });
 
@@ -40,7 +44,11 @@ export function PeopleYouMightKnowRail() {
     onError: (e: any) => toast.error(e?.message ?? "Couldn't send"),
   });
 
-  const visible = (people ?? []).filter((p) => !dismissed.has(p.user_id));
+  // Second layer: whatever the query yields (error payload, junk, undefined
+  // while loading) is narrowed here, so render can never call .filter on a
+  // non-array. Guests / failures resolve to the empty state (rail hidden).
+  const list = Array.isArray(people) ? people : [];
+  const visible = list.filter((p) => !dismissed.has(p.user_id));
   if (!visible.length) return null;
 
   return (

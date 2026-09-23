@@ -478,7 +478,11 @@ export function ProductGallery({
         <div
           ref={thumbsRef}
           onScroll={measureThumbs}
-          className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]"
+          // Axe scrollable-region-focusable: a scrollable rail must be
+          // keyboard-focusable so keyboard users can scroll it with arrows.
+          // Focus token matches the gallery's existing amber-400 ring.
+          tabIndex={0}
+          className="mt-3 flex gap-2 overflow-x-auto rounded-lg pb-1 [scrollbar-width:thin] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
           role="group"
           aria-label={t("store.product.thumbnailsLabel")}
           data-testid="pdp-gallery-thumbs"

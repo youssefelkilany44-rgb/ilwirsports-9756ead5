@@ -1,3 +1,30 @@
+## 2026-09-24 - FAST DEPLOYED DEFECT REPAIR BATCH (base c8793d5d, branch repair/deployed-defects-0924, local only)
+
+- DID defect 1 (P1 /chats unauth crash): `PeopleYouMightKnowRail` called `(people ?? []).filter` on the
+  non-array error payload the auth-gated `suggestPeopleYouMightKnow` server fn RESOLVES (not rejects) with
+  after a 401 (middleware throws `Response`, client receives error object as data). Two layers, same
+  established pattern as the TestSprite `ActiveOrderNudge` guest crash: queryFn wrapped in
+  `withAuthFallbackArray` (401-resolve → `[]`, 401-reject → `[]` via lapse marking) + render-site
+  `Array.isArray(people) ? people : []` narrowing. Guests/failures render the empty state (rail hidden);
+  no exception, no console error, no 401 internals shown; success path typed `SuggestedPerson[]` unchanged.
+- DID defect 2 (PDP rail Axe scrollable-region-focusable): `ProductGallery` thumbnail rail
+  (`pdp-gallery-thumbs`, already `role="group"` + meaningful `thumbnailsLabel`, thumbs already real
+  buttons) is now `tabIndex={0}` with the file's existing focus token
+  (`focus-visible:ring-2 focus-visible:ring-amber-400`, no one-off styling). Swipe/scroll physics,
+  overflow classes, and video/stills coexistence logic untouched.
+- EVIDENCE: red proof on original code via stash — new rail test fails 3/5 with byte-identical
+  production error `(people ?? []).filter is not a function`; with fix 5/5 green. Focused files 8/8
+  (57 tests) green: rail crash, rail keyboard (6), pdp-gallery, pdp-video-gallery (coexistence),
+  pdp-gallery-p0-gaps, social-rails-null-contract, chats-new-message, active-order-nudge. Wider sweep
+  33/33 files, 213 passed / 4 skipped (one earlier run showed 1 file failing on ECONNREFUSED :3000
+  live-server probe with 0 test failures; identical rerun fully green — flake, unrelated: edits dial
+  no network). `git diff --check` clean; `tsc --noEmit` exit 0; nitro production build exit 0
+  (NODE_OPTIONS=8192). Diff inspected: 2 source files + 2 new test files only (build-regenerated
+  `public/version.json` restored to HEAD).
+- NOT DONE: commit, push, PR, publish — no authorization given; branch holds uncommitted repairs.
+- NEXT: owner reviews diff → commit + push `repair/deployed-defects-0924` → PR → republish → rerun
+  Antigravity acceptance on /chats (signed-out) + PDP media rail keyboard pass.
+
 ## 2026-09-23 - P1 release-blocker closure: 4 confirmed P1s + 7 risks fixed, proved, gates green (local, not pushed)
 
 - DID P1-1 (forged notes → competition entitlement): webhook no longer parses `orders.notes` (customer-controlled).
