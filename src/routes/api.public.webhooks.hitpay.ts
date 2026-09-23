@@ -904,13 +904,73 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
               if (clubActivateError) {
                 throw new Error(`club membership activation failed: ${clubActivateError.message}`);
               }
-              if (clubActivated) {
-                await supabaseAdmin
+              // P1-2: a zero-row CAS miss means the row left pending_payment
+              // (cancelled / expired / concurrently transitioned). The update
+              // reports NO error — only the missing row proves it. Roster
+              // access must NEVER follow a transition that did not happen.
+              // Retries from the member converge here; a non-payable row is a
+              // durable 200 (not a 500 loop), so the member gets told to see
+              // an admin instead of retrying forever.
+              if (!clubActivated) {
+                await logAudit({
+                  actor_id: club.user_id as string,
+                  action: "club_membership_not_payable",
+                  previous_status: String((club as any)?.status ?? ""),
+                  new_status: String((club as any)?.status ?? ""),
+                  reason: `membership ${club.id}: paid delivery arrived but the row is not pending_payment (cancelled/expired/handled). No roster access granted.`,
+                  payment_id: providerRef,
+                });
+                await logEvent({
+                  event_type: eventType,
+                  order_id: orderId,
+                  payment_id: providerRef,
+                  signature_valid: true,
+                  http_status: 200,
+                  payload,
+                  error: "club_membership_not_payable: held for reconciliation",
+                }, true);
+                return new Response("ok");
+              }
+              {
+                // P1-2/RISK-B: roster upsert failure after activation must not
+                // leave paid-but-no-access. Roll the membership back to
+                // pending_payment (the only re-enterable state) and answer
+                // 500 with the dedupe claim released, so the retry converges
+                // instead of stranding the customer. Notify failure stays
+                // best-effort below — it never touches access state.
+                const { error: rosterErr } = await supabaseAdmin
                   .from("club_members")
                   .upsert(
                     { club_id: club.club_id, user_id: club.user_id, role: "member" },
                     { onConflict: "club_id,user_id" },
                   );
+                if (rosterErr) {
+                  const { error: rbErr } = await supabaseAdmin
+                    .from("club_memberships")
+                    .update({ status: "pending_payment", started_at: null, expires_at: null })
+                    .eq("id", club.id)
+                    .eq("status", "active");
+                  if (rbErr) {
+                    await logAudit({
+                      actor_id: club.user_id as string,
+                      action: "club_membership_roster_rollback_failed",
+                      previous_status: "active",
+                      new_status: "active",
+                      reason: `membership ${club.id}: roster write failed AND rollback failed (reconciliation required): ${rosterErr.message} / ${rbErr.message}`,
+                      payment_id: providerRef,
+                    });
+                  } else {
+                    await logAudit({
+                      actor_id: club.user_id as string,
+                      action: "club_membership_roster_rolled_back",
+                      previous_status: "active",
+                      new_status: "pending_payment",
+                      reason: `membership ${club.id}: roster write failed; membership returned to pending_payment for retry: ${rosterErr.message}`,
+                      payment_id: providerRef,
+                    });
+                  }
+                  throw new Error(`club roster write failed: ${rosterErr.message}`);
+                }
                 try {
                   const { notifyUsers } = await import("@/lib/notify.server");
                   const notifyResult = await notifyUsers({
