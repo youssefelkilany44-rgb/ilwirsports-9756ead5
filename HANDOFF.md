@@ -1,3 +1,30 @@
+## 2026-09-24 - PR #13 PHASE-2 DEEP REPAIR TRAIN (base c8793d5d, branch repair/deployed-defects-0924, draft, unmerged/unpublished)
+
+- Dispositions: DEF-01 CONFIRMED+fixed, DEF-02 CONFIRMED (lapsed-session gap)+fixed, DEF-03 CONFIRMED (decidePayment retry dup)+fixed,
+  DEF-04 CONFIRMED+fixed, DEF-05 ALREADY_FIXED (latched state machine; gates pinned), DEF-06 CONFIRMED (route/allowlist drift risk)+fixed,
+  DEF-07 CONFIRMED (UTC schedule anchor)+fixed, DEF-08 SUPERSEDED (token offsets already correct; contract pinned),
+  ADMIN_ANALYTICS CONFIRMED (rolling-24h vs "today")+fixed. FALSE_POSITIVE: none needed — every other traced surface already
+  implemented its contract (guest checkout, bell/center/hub unity, RPC latches). No BLOCKED source items.
+- Source fixes (13 files): redirect-allowlist.buildInternalTarget + _tabs onboarding use; useAddToCartFlow lapsed-session
+  sign-in recovery; decidePayment same-decision early return; auth.tsx watchdog silence-after-resolve; scan.tsx coHostCan gate +
+  isAuthorizedScanner try/catch; time-zone.browserLocalDateKey/deviceTimeZone + prayer-canonical default anchor + deen key/latch;
+  business-day.ts KL day start + admin orders_today + hint; (prior batch: rail crash + gallery rail).
+- EVIDENCE (source-only + local runtime; no prod runtime claims): 9 new regression files, 79/79 green, EACH red-proven via
+  stash (DEF-01:14 incl. bug-shape assert; DEF-02:5; DEF-03:9, 1-fail w/o guard; DEF-04:6, 3-fail w/o fix; DEF-05:10 pins;
+  DEF-06:7, 2-fail w/o fix; DEF-07:12+-boundary, 12-fail w/o fix; DEF-08:10 pins; admin:6, 2-fail w/o fix).
+  Clusters: money/inventory/member 896 passed; session/attendance/scan/notif/auth 994 passed; store/pdp/deen-tz/a11y 976 passed.
+  tsc exit 0 (one test type-narrow fix committed). git diff --check clean. FULL unit: 866 files / 7566 tests passed / 217 skipped;
+  single failure = T208 specs-location-gate, pre-existing ENVIRONMENTAL (findAndroidWorkspaceRoot() null on this box — fails at
+  root discovery before reading any file; unrelated to this train). Nitro production build exit 0 (NODE_OPTIONS=8192).
+  POSTGRES: unavailable (docker daemon down; money/RLS suites self-skip) — no migration/RLS/RPC changes in this train, so no
+  persistence proof is owed; decidePayment guard is write-skipping logic covered by contract tests.
+- Hygiene incidents (recovered, no residue): a `git stash pop` once applied a PRE-EXISTING foreign stash (STEPZERO-wip) —
+  foreign paths restored to HEAD, pre-existing stashes left untouched (still @{0},@{1}). Full-suite runs regenerate
+  sport-hub QA JSONs + version.json — restored, never committed. Rule learned: single-quote `$` paths in PowerShell; verify
+  `git stash list` before any pop.
+- Diff vs c8793d5d: 27 files, +1496/-19, all under src/{lib,routes,components,test} + HANDOFF. No artifacts.
+- NOT DONE: merge, Lovable sync, publish, HitPay live, prod SQL (all owner-gated). NEXT: await Antigravity validation/release command.
+
 ## 2026-09-24 - FAST DEPLOYED DEFECT REPAIR BATCH (base c8793d5d, branch repair/deployed-defects-0924, local only)
 
 - DID defect 1 (P1 /chats unauth crash): `PeopleYouMightKnowRail` called `(people ?? []).filter` on the
