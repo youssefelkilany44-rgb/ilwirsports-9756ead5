@@ -97,11 +97,11 @@ function Harness({
 }
 
 async function getApi(user: unknown) {
-  let api: ReturnType<typeof useAddToCartFlow> | null = null;
-  render(<Harness user={user} onReady={(a) => (api = a)} />);
+  const box: { api: ReturnType<typeof useAddToCartFlow> | null } = { api: null };
+  render(<Harness user={user} onReady={(a) => (box.api = a)} />);
   await act(async () => {});
-  if (!api) throw new Error("harness did not mount");
-  return api!;
+  if (!box.api) throw new Error("harness did not mount");
+  return box.api;
 }
 
 const INPUT = {
