@@ -31,3 +31,34 @@ export function isSafeInternalPath(input: unknown): input is string {
 export function safeRedirectOr(input: unknown, fallback = "/"): string {
   return isSafeInternalPath(input) ? input : fallback;
 }
+
+/**
+ * Compose a same-origin redirect target from TanStack Router location parts.
+ *
+ * Root-cause guard for the production `[object Object]` onboarding redirect:
+ * `location.search` is the PARSED search object (always truthy, `{}` when
+ * empty), so `pathname + location.search` stringifies to
+ * `/<path>[object Object]`. That corrupted-but-internal string PASSES
+ * `isSafeInternalPath` and reaches the browser.
+ *
+ * This helper accepts ONLY the string forms (`searchStr` with leading `?`,
+ * `hash` without leading `#`) and never coerces a non-string — an object in
+ * any slot is ignored, never `String()`-ified. The composed target is gated
+ * by `isSafeInternalPath` before return; anything abnormal falls back.
+ */
+export function buildInternalTarget(
+  pathname: unknown,
+  searchStr?: unknown,
+  hash?: unknown,
+  fallback = "/",
+): string {
+  const path = typeof pathname === "string" ? pathname : "";
+  let out = path;
+  if (typeof searchStr === "string" && searchStr.startsWith("?")) {
+    out += searchStr;
+  }
+  if (typeof hash === "string" && hash.length > 0) {
+    out += `#${hash}`;
+  }
+  return isSafeInternalPath(out) ? out : fallback;
+}

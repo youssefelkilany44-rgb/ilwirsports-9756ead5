@@ -18,6 +18,7 @@ import { VerificationJourneyStrip } from "@/components/identity/VerificationJour
 import { PushPromptBanner } from "@/components/notifications/PushPromptBanner";
 
 import { evaluateTabsAuthGuard, isPublicTabPath } from "@/lib/tabs-auth-guard";
+import { buildInternalTarget } from "@/lib/redirect-allowlist";
 
 function TabsPending() {
   return (
@@ -161,8 +162,14 @@ function TabsLayout() {
         // session/QR/chat link must land back on it after onboarding, not
         // on Home. onboarding.tsx finish() reads search.redirect and
         // isSafeInternalPath gates the receiving end.
-        const target =
-          location.pathname + (location.search ? location.search : "");
+        // NOTE: location.search is the PARSED search OBJECT (truthy even when
+        // empty) — concatenating it produced "/<path>[object Object]" in
+        // production. Always use the string forms via buildInternalTarget.
+        const target = buildInternalTarget(
+          location.pathname,
+          location.searchStr,
+          location.hash,
+        );
         navigate({ to: "/onboarding", search: { redirect: target } });
       }
     };
