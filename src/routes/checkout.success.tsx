@@ -109,8 +109,17 @@ function SuccessPage() {
   const claimEmission = useServerFn(claimPurchaseEmission);
   const claimPurchase: PurchaseClaimer = async (orderId) => {
     try {
-      const res = await claimEmission({ data: { order_id: orderId } });
-      return res?.claimed !== false;
+      // RISK-E: the server claim requires order visibility (signed-in owner
+      // or guest_token proof, forwarded here). A refusal (claimed:false)
+      // means "do not emit": emitting without the server claim re-opens the
+      // double-count the claim exists to close, and the refusal itself must
+      // not leak paid-state. The catch arm below is transport failure only
+      // (the request never reached the server), where the pre-014 client
+      // guard remains the fallback.
+      const res = await claimEmission({
+        data: { order_id: orderId, ...(token ? { guest_token: token } : {}) },
+      });
+      return res?.claimed === true;
     } catch {
       // Never drop a real purchase because the claim call failed.
       return true;
