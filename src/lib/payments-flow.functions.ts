@@ -813,6 +813,14 @@ export const decidePayment = createServerFn({ method: "POST" })
       .single();
     if (!pay || (pay as any).sessions.host_id !== userId) throw new Error("Not the host");
     const previousStatus = pay.status as string;
+    // DEF-03 retry idempotency: a host double-tap or a retried request for the
+    // SAME decision must not rewrite state, append a second audit row, or fan
+    // a duplicate bell row. The notifyUsers leg dedupes via its dedupe key,
+    // but the direct in-app insert has no ledger — so a repeat of the current
+    // state is a no-op across ALL legs. A changed decision still flows fully.
+    if (previousStatus === data.decision) {
+      return { ok: true as const, deduped: true as const };
+    }
     const patch: any = {
       status: data.decision,
       approved_by: userId,
