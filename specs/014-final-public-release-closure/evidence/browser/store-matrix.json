@@ -1,0 +1,1535 @@
+{
+  "task": "T-014-091",
+  "generatedAt": "2026-09-21T19:33:04.525Z",
+  "targetKind": "LOCAL",
+  "base": "http://127.0.0.1:4319",
+  "widths": [
+    320,
+    360,
+    375,
+    390,
+    430,
+    768,
+    1280
+  ],
+  "surfaces": [
+    "/store",
+    "/cart",
+    "/checkout",
+    "/orders",
+    "/profile",
+    "/admin"
+  ],
+  "note": "LOCAL build. The local worker has no Supabase env vars, so data-driven states (product rows, order history) do not render here. This validates the shell: structure, navigation, overflow, targets, raw errors, skeletons. It is NOT a DEPLOYED_BROWSER proof and must never be reported as one.",
+  "rows": [
+    {
+      "surface": "/store",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 27,
+        "bottomNav": {
+          "present": true,
+          "w": 320,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 45,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/store"
+    },
+    {
+      "surface": "/cart",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 320,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/cart"
+    },
+    {
+      "surface": "/checkout",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 22,
+        "bottomNav": {
+          "present": true,
+          "w": 320,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/checkout"
+    },
+    {
+      "surface": "/orders",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 320,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/orders"
+    },
+    {
+      "surface": "/profile",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A(nav-free /login)",
+        "navExits": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 15,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/login"
+    },
+    {
+      "surface": "/admin",
+      "width": 320,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 14,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/admin/login"
+    },
+    {
+      "surface": "/store",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 27,
+        "bottomNav": {
+          "present": true,
+          "w": 360,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 45,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/store"
+    },
+    {
+      "surface": "/cart",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 360,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/cart"
+    },
+    {
+      "surface": "/checkout",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 22,
+        "bottomNav": {
+          "present": true,
+          "w": 360,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/checkout"
+    },
+    {
+      "surface": "/orders",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 360,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/orders"
+    },
+    {
+      "surface": "/profile",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A(nav-free /login)",
+        "navExits": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 15,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/login"
+    },
+    {
+      "surface": "/admin",
+      "width": 360,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 14,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/admin/login"
+    },
+    {
+      "surface": "/store",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 27,
+        "bottomNav": {
+          "present": true,
+          "w": 375,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 45,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/store"
+    },
+    {
+      "surface": "/cart",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 375,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/cart"
+    },
+    {
+      "surface": "/checkout",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 22,
+        "bottomNav": {
+          "present": true,
+          "w": 375,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/checkout"
+    },
+    {
+      "surface": "/orders",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 375,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/orders"
+    },
+    {
+      "surface": "/profile",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A(nav-free /login)",
+        "navExits": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 15,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/login"
+    },
+    {
+      "surface": "/admin",
+      "width": 375,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 14,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/admin/login"
+    },
+    {
+      "surface": "/store",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 27,
+        "bottomNav": {
+          "present": true,
+          "w": 390,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 45,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/store"
+    },
+    {
+      "surface": "/cart",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 390,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/cart"
+    },
+    {
+      "surface": "/checkout",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 22,
+        "bottomNav": {
+          "present": true,
+          "w": 390,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/checkout"
+    },
+    {
+      "surface": "/orders",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 390,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/orders"
+    },
+    {
+      "surface": "/profile",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A(nav-free /login)",
+        "navExits": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 15,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/login"
+    },
+    {
+      "surface": "/admin",
+      "width": 390,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 14,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/admin/login"
+    },
+    {
+      "surface": "/store",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 27,
+        "bottomNav": {
+          "present": true,
+          "w": 430,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 45,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/store"
+    },
+    {
+      "surface": "/cart",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 430,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/cart"
+    },
+    {
+      "surface": "/checkout",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 22,
+        "bottomNav": {
+          "present": true,
+          "w": 430,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/checkout"
+    },
+    {
+      "surface": "/orders",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 430,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/orders"
+    },
+    {
+      "surface": "/profile",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A(nav-free /login)",
+        "navExits": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 15,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/login"
+    },
+    {
+      "surface": "/admin",
+      "width": 430,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 14,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/admin/login"
+    },
+    {
+      "surface": "/store",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 28,
+        "bottomNav": {
+          "present": true,
+          "w": 768,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 46,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/store"
+    },
+    {
+      "surface": "/cart",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 768,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/cart"
+    },
+    {
+      "surface": "/checkout",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 22,
+        "bottomNav": {
+          "present": true,
+          "w": 768,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/checkout"
+    },
+    {
+      "surface": "/orders",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 768,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/orders"
+    },
+    {
+      "surface": "/profile",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A(nav-free /login)",
+        "navExits": "PASS",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 15,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/login"
+    },
+    {
+      "surface": "/admin",
+      "width": 768,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 14,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/admin/login"
+    },
+    {
+      "surface": "/store",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 7
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 28,
+        "bottomNav": {
+          "present": true,
+          "w": 1280,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 7,
+        "targets": {
+          "checked": 46,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/store"
+    },
+    {
+      "surface": "/cart",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 1280,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/cart"
+    },
+    {
+      "surface": "/checkout",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 22,
+        "bottomNav": {
+          "present": true,
+          "w": 1280,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 29,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/checkout"
+    },
+    {
+      "surface": "/orders",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 1
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 21,
+        "bottomNav": {
+          "present": true,
+          "w": 1280,
+          "h": 75,
+          "fixedBottom": true
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 1,
+        "targets": {
+          "checked": 28,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/orders"
+    },
+    {
+      "surface": "/profile",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 15,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 23,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/login"
+    },
+    {
+      "surface": "/admin",
+      "width": 1280,
+      "verdicts": {
+        "oneMain": "PASS",
+        "bottomNav": "N/A",
+        "overflow": "PASS",
+        "rawError": "PASS",
+        "targets": "PASS",
+        "skeletonAt1s5": 0
+      },
+      "measure": {
+        "mainCount": 1,
+        "sameOriginLinks": 14,
+        "bottomNav": {
+          "present": false,
+          "navCount": 0
+        },
+        "overflow": {
+          "bodyScrollWidth": 1280,
+          "viewportWidth": 1280,
+          "overflows": false
+        },
+        "rawErrors": [],
+        "skeleton": 0,
+        "targets": {
+          "checked": 18,
+          "smallCount": 0,
+          "sample": []
+        },
+        "dir": "ltr"
+      },
+      "landedPath": "/admin/login"
+    }
+  ],
+  "skeletonLong": [
+    {
+      "surface": "/store",
+      "after9s": 0,
+      "verdict": "PASS"
+    }
+  ],
+  "reducedMotion": {
+    "renders": true,
+    "mainCount": 1,
+    "skeleton": 7,
+    "verdict": "PASS"
+  },
+  "summary": {
+    "rows": 42,
+    "pass": 42,
+    "withFailures": 0,
+    "unreachable": 0
+  }
+}

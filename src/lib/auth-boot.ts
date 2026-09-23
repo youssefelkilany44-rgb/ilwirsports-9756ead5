@@ -64,6 +64,16 @@ export type AuthBootState = {
   user: User | null;
   /** Last-known user from before this tab was opened. Survives reloads. */
   optimisticUser: Snapshot | null;
+  /**
+   * True only when the auth client actually answered (getSession resolved)
+   * or an auth event arrived. The BOOT_TIMEOUT_MS fallback sets `ready`
+   * WITHOUT this flag: a timeout means "we gave up waiting", never
+   * "the visitor is anonymous". Consumers that wall on anonymity must gate
+   * on this flag, not on `ready` — otherwise a signed-in player on slow
+   * auth sees a sign-in wall for a session that was still resolving.
+   * AUTH_LOADING != ANONYMOUS.
+   */
+  authConfirmed: boolean;
 };
 
 function safeStorage(): Storage | null {
@@ -138,6 +148,7 @@ const state: AuthBootState = {
   session: null,
   user: null,
   optimisticUser: initialSnapshot,
+  authConfirmed: false,
 };
 
 const listeners = new Set<Listener>();
@@ -193,7 +204,7 @@ function startBoot(): Promise<void> {
       .then(({ data }) => {
         const session = data.session ?? null;
         const user = session?.user ?? null;
-        setState({ session, user });
+        setState({ session, user, authConfirmed: true });
         writeSnapshot(user);
         window.clearTimeout(timer);
         finish();
@@ -223,7 +234,7 @@ function startBoot(): Promise<void> {
     if (typeof supabase.auth?.onAuthStateChange === "function") {
       supabase.auth.onAuthStateChange((event, session) => {
         const user = session?.user ?? null;
-        setState({ session: session ?? null, user });
+        setState({ session: session ?? null, user, authConfirmed: true });
         writeSnapshot(user);
         navLog("auth", `event=${event}`, { hasUser: !!user });
         if (user) {

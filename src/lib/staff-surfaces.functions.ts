@@ -558,9 +558,14 @@ export const cancelStaffSession = createServerFn({ method: "POST" })
     await assertPermission(supabase, userId, "canCancelSession");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Explicit projection: sessions.qr_token is column-revoked and a star
+    // projection fails the whole read with permission denied. The audit trail
+    // needs identity + lifecycle, never the check-in credential.
+    const SESSION_AUDIT_COLUMNS =
+      "id, host_id, title, status, capacity, start_at, end_at";
     const { data: before } = await supabaseAdmin
       .from("sessions")
-      .select("*")
+      .select(SESSION_AUDIT_COLUMNS)
       .eq("id", data.sessionId)
       .maybeSingle();
     if (!before) throw new Error("Session not found");
@@ -594,7 +599,7 @@ export const cancelStaffSession = createServerFn({ method: "POST" })
 
     const { data: after } = await supabaseAdmin
       .from("sessions")
-      .select("*")
+      .select(SESSION_AUDIT_COLUMNS)
       .eq("id", data.sessionId)
       .maybeSingle();
 

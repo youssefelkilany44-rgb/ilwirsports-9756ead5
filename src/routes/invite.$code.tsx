@@ -81,7 +81,7 @@ type Phase =
 function InviteReader() {
   const { code: raw } = Route.useParams();
   const navigate = useNavigate();
-  const { user, loading: authLoading } = useAuth();
+  const { user, authConfirmed } = useAuth();
   const parsed = useMemo(() => parseInviteToken(raw), [raw]);
   // Long base64url session_invites tokens (`/invite/<longToken>`) don't fit
   // the CODE-SIG shape. We accept them here so every premium invite share
@@ -152,11 +152,28 @@ function InviteReader() {
     });
   }, [parsed, previewQuery.isLoading, previewQuery.error, previewQuery.data]);
 
-  // Stage 3: gated redeem on auth + ready
+  // Stage 3: gated redeem on auth + ready. Gated on authConfirmed (the auth
+  // client actually answered), never on !authLoading: the boot/watchdog
+  // timeouts manufacture "not loading" out of "still unknown", and redeeming
+  // — or walling — from unknown strands signed-in players on slow restores.
   useEffect(() => {
+    if (state.phase === "needs-auth") {
+      if (!authConfirmed || !user) return;
+      // Late restore: the wall was rendered while the answer was unknown and
+      // the session has now arrived — re-enter ready so redeem proceeds
+      // instead of stranding the player at needs-auth forever.
+      const res = previewQuery.data;
+      setState({
+        phase: "ready",
+        sessionTitle: res?.status === "ok" ? (res.session?.title ?? null) : null,
+        venue: res?.status === "ok" ? (res.session?.venueName ?? null) : null,
+        startAt: res?.status === "ok" ? (res.session?.startAt ?? null) : null,
+      });
+      return;
+    }
     if (state.phase !== "ready") return;
     if (!parsed && !isLongToken) return;
-    if (authLoading) return;
+    if (!authConfirmed) return;
     if (!user) {
       // Park intent (belt + suspenders alongside the explicit ?redirect= param).
       stashDeepLink({
@@ -193,14 +210,16 @@ function InviteReader() {
         track("invite.error", { code: parsed?.code ?? "long-token", message: msg });
         setState({ phase: "error", message: msg });
       });
-  }, [state.phase, parsed, isLongToken, raw, user, authLoading, redeem, redeemLong]);
+  }, [state.phase, parsed, isLongToken, raw, user, authConfirmed, previewQuery.data, redeem, redeemLong]);
 
   if (state.phase === "redeemed") {
     return <Navigate to="/sessions/$sessionId" params={{ sessionId: state.sessionId }} />;
   }
 
-  // Cinematic preview when ready-but-unauthed: full session card + CTA.
-  if (state.phase === "needs-auth" || (state.phase === "ready" && !authLoading && !user)) {
+  // Cinematic preview when explicitly unauthed: full session card + CTA.
+  // Gated on authConfirmed — rendering this from unknown is the slow-auth
+  // wall flash (a signed-in player told to sign in).
+  if (state.phase === "needs-auth" || (state.phase === "ready" && authConfirmed && !user)) {
     const title = previewQuery.data?.status === "ok" ? previewQuery.data.session?.title : null;
     const venue = previewQuery.data?.status === "ok" ? previewQuery.data.session?.venueName : null;
     const startAt = previewQuery.data?.status === "ok" ? previewQuery.data.session?.startAt : null;

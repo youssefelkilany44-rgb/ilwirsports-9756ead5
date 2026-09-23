@@ -1,4 +1,687 @@
+## 2026-09-23 - P1 release-blocker closure: 4 confirmed P1s + 7 risks fixed, proved, gates green (local, not pushed)
 
+- DID P1-1 (forged notes → competition entitlement): webhook no longer parses `orders.notes` (customer-controlled).
+  New forward-only `20260923090000` creates immutable server-owned `order_entitlements` (UNIQUE order_id, write-once
+  guard trigger, RLS no-client-policies, `fulfil_order_entitlement` CAS RPC); `startEntryCheckout` + flex checkout
+  insert the binding at order creation; webhook consumes ONLY the binding with payer+amount+currency match checks and
+  idempotent effects. `parseEntryTag` retained display-only; types.ts extended.
+- DID P1-2 (club zero-row activation → roster): return-page verifier uses `{ count: "exact" }` — non-1 activation
+  throws before the roster write; roster failure rolls back to pending_payment or throws reconciliation-required.
+  Webhook club branch: zero-row miss is an audited durable 200 with NO roster write; roster failure rolls back + 500
+  + dedupe release for retry convergence (RISK-B closed by the same patch).
+- DID P1-3 (self-minted QR forgery, 4 findings): forward-only `20260923091000` re-issues mint (refuses non-joined,
+  enforces check-in window, table-qualified columns fixing the `expires_at is ambiguous` mint-killer), consume
+  (explicit NULL-mode refusal, unlock gate before early-return, window-start recheck, active co-hosts admitted),
+  get_session_qr_token (shared co-host rule); scan page gate widened host→scanner (RPC stays trust anchor). Self mode
+  retained: 256-bit 60s single-use nonce + unlock + window is the independent authority. Supersedes the toy QR test.
+- DID P1-4 (cross-tier recurring duplicate): forward-only `20260923092000` (production bodies untouched):
+  `provider_outcome_proven_absent` marker + CAS-guarded service_role-only `mark_intent_provider_absent`; claim
+  re-issued (stale OTHER-lane release gated on proven absence; sibling loop refuses instead of auto-demoting);
+  `recoverByReference` records proven-absence on zero live matches (best-effort, lease-token threaded).
+- DID RISK-A (competition retry): idempotent effects + unmatched-target parking + already_fulfilled convergence path
+  re-running the same helper; claim failure non-fatal, effect failure 500+release+retry.
+- DID RISK-C (claim-before-effects): disproved as live defect; pinned by `hitpay-webhook-crash-recovery.test.ts` (7).
+  Every post-claim money failure releases the claim or parks via acknowledgeReconciliation (always releases).
+- DID RISK-D (restock snapshot): confirmed both directions on engine; forward-only `20260923093000` re-issues
+  `restock_order_items` snapshot-first (legacy NULL-quote fallback + latch + grants preserved).
+- DID RISK-E (emission auth): confirmed; `claimPurchaseEmission` now proves order visibility (owner RLS client or
+  guest_token) BEFORE the service_role RPC, fails CLOSED on refusal/RPC error; client honors refusal + forwards
+  guest proof.
+- DID RISK-F/G (packet accuracy): withdrew "nothing destructive" (#5 deletes bounded telemetry, now stated +
+  rollback-noted); withdrew "`db push` autocommits per statement" (current CLI: one txn/file); split procedure
+  RETAINED on reproduced `unsafe use of new value "support"` (ONE_TXN_FIRE fails, SPLIT_TXN_FIRE ok; DDL-time casts
+  confirmed inert). Packet extended with repairs #6–#9, verify lines, rollback notes.
+- DID migration chain: #0–#9 ordered in packet; no cross-file object collisions; #6–#9 carry no txn-control/enum
+  statements (safe under one-txn-per-file); each new file applied clean on a real engine (PGlite transcripts).
+- DID tests: 10 new files + entry-checkout ratchet + visibility-step update (flex/entry steps → binding steps,
+  competition_entitlement pinned as the intentional fatal-retry step). Focused 82/82; regression lanes 108 passed;
+  FULL suite **7476 passed / 1 failed / 217 skipped** — the 1 failure is pre-existing environmental T208
+  (proven failing on clean base via stash). Docker-gated suites skip loudly (daemon down); their semantics are
+  covered LOCAL_RUNTIME by PGlite transcripts recorded in-file.
+- DID living spec: appended T-014-316…T-014-326 to tasks.md. No spec-kit skills installed in this environment
+  (`/spec-analyze`, `/spec-implement`, `/spec-converge` unavailable) — convergence verified manually: every new
+  task has its fix + test + evidence entry, zero unchecked source-executable blockers, blocked items name OG gates.
+- VERIFIED at HEAD: tsc 0; `git diff --check` clean; production build exit 0 (NODE_OPTIONS=8192).
+- NOT PROVEN: production migration apply (OG-205, now 10 files #0–#9), deployed SHA/behaviour, CLS/LCP/axe re-measure
+  (OG-204), sandbox creds (OG-202), device push (OG-208), email (OG-207), prod counts. Docker-dependent suites
+  (23505 idempotency, paid-order money, lease POST-counts, privilege grants) re-prove in CI.
+- NEXT: commit + push branch + update PR #12 (no merge, no publish, no prod SQL); owner applies #0–#9 per packet
+  (file #1 split; #5 retention accepted); then OG-204 re-measure; then OG-203 merge.
+
+## 2026-09-23 - Spec 014 Phase 8: final red-team closure before merge
+
+- DID: reconciled the independent red-team findings (RT-01..RT-08 + the QA-lead
+  P2 list) against implementation head `9168802aa`, classified every item before
+  touching code (ALREADY_FIXED / STILL_PRESENT / SUPERSEDED / ENV_ONLY /
+  LIVE_ONLY / FALSE_POSITIVE), and implemented only the STILL_PRESENT ones. No
+  production SQL, no merge, no publish.
+- DID RT-01 (prod diagnostics gate): `BackendErrorsOverlay` could be switched on
+  in production via `localStorage.ilwir.debug.backend` or `?debug=backend`. New
+  pure `shouldEnableDiagnostics({isDev})` is DEV-only; every client-controlled
+  activation path removed. 3 tests incl. a negative control that greps the
+  source for localStorage / location.search / URLSearchParams.
+- DID RT-02 (PDP video gallery): ALREADY_FIXED at head — verified the
+  `heroOverride` slot plays the video inside the shell with rail/counter/viewer
+  intact and Escape exiting. No change; 10 tests (gallery + geometry) confirm.
+- DID RT-03 (contract + raw internals): `FriendRequestsCard` coerces a non-array
+  payload via `Array.isArray`; raw error text (401/Postgres) on compete /
+  country / dm / walkthrough + `TabErrorFallback` is now DEV-only with generic
+  prod copy. `RouteErrorFallback` verified already-safe. 4 tests.
+- DID RT-04 (profile during AUTH_LOADING): `/profile` no longer paints Rookie /
+  LV1 / 0 XP while auth is resolving. Pure `resolveProfileIdentityState`
+  (pending/signed-out/ready); route shows a neutral skeleton until ready and a
+  sign-in prompt when signed-out; 4 strings across all 7 locales. 6 tests +
+  session-auth-wall lane 15/15.
+- DID RT-05 (PDP CLS): loading skeleton was `aspect-[4/5]` against a `1 / 1`
+  hero. Skeleton is now `aspect-square`; video default `1 / 1`. 4 tests.
+- DID RT-06 (429 KB LCP icon): `IntroSplash` painted `/icon-512.png` (429,453 B).
+  Generated `icon-192.display.webp` (9,722 B) + `.png` (81,073 B) via sharp;
+  splash uses the webp with a PNG onError fallback; arena uses the display PNG.
+  3 tests.
+- DID RT-07 (home feed waterfall): `getHomeFeed` ran five serial phases. The
+  product-image / participant-count / host-profile reads now chain onto their own
+  input query and overlap the rest of the 10-query batch — same queries, same
+  RLS, one request each, same fallbacks. The 7 s client cap was deliberately NOT
+  touched. 5 tests + home lanes 21 pass.
+- DID RT-08 (a11y criticals): root cause was `role="tab"` with no
+  `role="tablist"` parent on the sign-in method switcher, plus sub-44px reward
+  dots. Added `role="tablist" aria-label`; dots are 24px buttons with an inner
+  visual span. Repo-wide scan test asserts no orphan `role="tab"`. 4 tests.
+- DID P2 STILL_PRESENT (3): shared `STORE_OFFERS_KEY` ends the duplicate
+  `getStoreOffersPublic` fetch (2 tests); `capContextForTransport` stops
+  oversized guest error reports being rejected (5 tests); mobile-only 16px guard
+  removes the iOS focus-zoom reflow on `.input`/`.premium-input` (3 tests).
+- DID P2 FALSE_POSITIVE (1): the "MY locale default" finding — registry order
+  puts MY before SG, so `ms` resolves to `ms-MY` and `en-MY` is unchanged. No
+  change; 7 tests pin the correct behaviour.
+- DID P2 DEFERRED (1): the Google Fonts stylesheet is render-blocking but
+  already carries `display=swap` + both preconnects, so text paints with
+  fallbacks. Moving it off the critical path needs an onload-swap or
+  self-hosting change; deferred past this release. 3 tests pin the mitigations.
+- DID Lovable-7 regression: re-ran defects A (club HitPay activation), B/D
+  (oversell + view chain), C (scanner grants), E (auth wall race), F (card
+  realtime), G (PDP video) plus load/viewport guards — 12 files / 100 tests, all
+  green at the Phase-8 head.
+- DID owner migration packet: `deliverables/PHASE8_MIGRATION_ORDER.md`. Ordered
+  forward list from the branch diff, and the `20260921090000` enum boundary:
+  `ALTER TYPE notification_category ADD VALUE 'support'` is consumed later in the
+  same file, and the file has no explicit BEGIN/COMMIT, so it MUST NOT be wrapped
+  in a single-transaction runner — split into commit-then-use steps.
+- DID living spec: appended 15 Phase 8 entries to
+  `specs/014-final-public-release-closure/tasks.md`; `/spec-analyze` found
+  0 critical/high (2 low path nits, fixed); `/spec-implement` verified all 15
+  tasks realized; `/spec-converge` reported **converged** with 0 gaps across 16
+  source-level checks.
+- VERIFIED at `HEAD` (13 Phase-8 commits over `9168802aa`): tsc 0;
+  `git diff --check` clean; the 14 Phase-8 test files 55/55; the shared-boundary
+  regression lanes 60 passed/1 skipped; the FULL suite **7450 passed / 1 failed
+  / 165 skipped** (+49 vs the pre-Phase-8 7401). The single failure is the
+  pre-existing T208 `specs-location-gate` "no specs under Android root"
+  assertion, which is environmental on Windows (`androidRoot` null) — its own
+  negative control passes. Production build green (client + server + prerender);
+  the first attempt OOM'd the default V8 heap and passed with
+  `NODE_OPTIONS=--max-old-space-size=8192`, which is a machine-memory condition,
+  not a code defect.
+- NOT PROVEN: deployed SHA/behaviour, production migration apply (OG-205 incl.
+  the enum boundary), CLS/LCP/axe re-measure on the deployed build (OG-204),
+  sandbox creds (OG-202), device push (OG-208), email delivery (OG-207), prod
+  counts. Browser-only findings remain UNVERIFIED until the owner publishes.
+- NEXT: owner applies migrations in the documented order (file 1 split at the
+  enum boundary), publishes, then re-measures CLS/LCP/axe and walks the
+  seven-tab journey at the deployed SHA; then OG-203/OG-204 for PR #12.
+
+
+## 2026-09-23 - Final release execution: main reconciled, 7 Lovable defects fixed, gates green (pushed)
+
+- DID: fetched remote truth (main advanced fe319cb6d→14cc53caf: only the
+  @lovable.dev/vite-tanstack-config 2.13.1→2.23.1 bump + generated
+  version.json/bun.lock). Merged origin/main (BEHIND=0, no force, no Phase-B
+  loss), npm installed 2.23.1, and pushed the branch through fb2a2fde8→ab3e5074a.
+- DID defect A (club HitPay auto-activation): webhook had no club branch —
+  club refs (bare UUIDs) fell into the store path, missed, 500-retried while
+  memberships sat pending_payment. New branch looks club_memberships up
+  first, binds provider ref + amount, activates via the same
+  pending_payment→active CAS as the return page; DuitNow never auto-activates.
+  UUID-gated so free-form store refs skip the query (caught a 500 regression
+  in the docker money suites with the gate). 11 contract tests.
+- DID defects B+D (available oversell + view chain): 20260914114939 recreated
+  the public variant view WITHOUT `available`, so final applied state lost the
+  sellable number. Forward-only repair 20260922090000 restores it from base
+  tables. Proven on disposable PG16: absent after 14114939, exact after
+  restore (10−4=6, 1−1=0, 5−0=5), idempotent. No committed migration ever
+  self-referenced (historical draft already repaired). 6 chain tests + 36
+  availability/boundary tests.
+- DID defect C (scanner permission-denied class): found 4 live select("*") on
+  sessions (admin/play counts, 2× staff cancel audit) that expand to revoked
+  qr_token and fail whole reads; replaced with explicit projections. Scan path
+  itself verified clean (narrow service-role reads + consume_attendance_challenge,
+  0 token projections repo-wide). 5 grant-boundary tests (the select(*) ban
+  caught all 4 live sites pre-fix).
+- CORRECTED (Astra P1, 2026-09-23): migration 20260922091000 originally shipped
+  `GRANT SELECT ON sessions TO anon, authenticated` + column `REVOKE (qr_token)`
+  and claimed "no privilege widened / qr_token stays revoked". That claim was
+  FALSE — PostgreSQL treats table and column privileges as independent ACL
+  entries, so a column REVOKE cannot subtract from a table GRANT; qr_token
+  stayed readable (live-reproduced on PG16). File was UNAPPLIED anywhere and is
+  not on main, so it was corrected in place (EDIT_UNAPPLIED) to: revoke table
+  SELECT, grant a column allowlist EXCLUDING qr_token (information_schema-
+  generated), re-assert the column REVOKE. No table-wide grant remains.
+  Proven with real Postgres privilege evaluation, not source parsing:
+  `sessions-effective-privilege-postgres.test.ts` (7, incl. fail-closed control
+  on the old body) + `sessions-authorized-qr-path-postgres.test.ts` (5: host
+  accessor works, participant/anon denied, direct read denied). The old
+  `session-grant-boundary.test.ts` table-GRANT contract and the matching clause
+  in `session4-attendance-trust-boundary.test.ts` were removed/repaired.
+- DID defect E (auth wall race): route walled on !authLoading && !authUser but
+  loading clears on the 900ms boot / 1200ms watchdog timeouts — unknown read as
+  anonymous. authBoot gains authConfirmed (set only on real answers), pure
+  shouldShowAuthWall() owns the predicate, route + invite.$code (which also had
+  a stuck needs-auth) use it. 9 tests incl. behavioral timeout/late-event proofs.
+- DID defect F (card realtime death): realtime-js channel(topic) returns the
+  dying channel while listed + removeChannel teardowns async — reconnect built
+  onto the corpse. Hub rewritten (serialized teardown, generation counter,
+  stable listener sets, thenable-aware); card refresh does one reconstruction.
+  5 hub tests; negative control (2 refresh tests FAIL on old hub); full suite
+  caught + fixed a sync-mock regression (10/10 both hub suites).
+- DID defect G (PDP video ate stills, release-critical): gallery unmounted on
+  video select. Gallery gains heroOverride slot — video plays inside the shell,
+  rail/counter/viewer stay, Escape exits, still heroes by default. 6 tests;
+  contract test FAILS on old ProductDetail.
+- DID step 4 (load): trophy polls already 300s+gated (added missing 42501 stop
+  to tournament host); chats-unread N+1 fan-out trailing-debounced + hidden-tab
+  deferred; retention migration prunes session_views >180d only (function +
+  one-shot + guarded cron + index; proven on disposable PG16 4→3 rows).
+  Absolute counts UNVERIFIED (no prod DB). 14 load-guard tests.
+- DID step 5 (narrow viewport): product grids 1-col below 360px, compact prices
+  wrap tighter (digits never truncated), PDP nudge wraps, sticky bar pinned.
+  Browser proof UNVERIFIED. 5 viewport tests.
+- VERIFIED at ab3e5074a: tsc 0, build 0, git diff --check clean, FULL suite
+  **7401 passed / 1 failed** — the single failure is T208 specs-location-gate
+  (androidRoot null on Windows, environmental, pre-existing). tasks.md: 0 unchecked.
+- NOT PROVEN: deployed SHA/behavior, prod migration apply (incl. 2 OG-205 files
+  + 3 new repair/retention/grant migrations), CLS re-measure, sandbox creds,
+  browser passes, prod counts.
+- NEXT: owner applies migrations in order, publishes, re-measures CLS +
+  viewports on device, then OG-203/OG-204 for PR #12.
+
+## 2026-09-22 - Store Bundles admin-journey repair (local, not pushed)
+
+- DID: `/admin/store/bundles` is now generated beneath `AdminStoreRoute`, not
+  the generic authenticated route. It inherits the Store admin shell and route
+  gate. Bundle server functions use the central Store permission policy and
+  writes record best-effort before/after audit entries.
+- VERIFIED: focused Store contracts passed **42/42**; direct TypeScript,
+  `git diff --check`, and a fresh Vite build passed. The generated-route
+  contract checks all **22** Store shell destinations inherit `AdminStoreRoute`.
+- NOT PROVEN: no authenticated staff mutation, audit-row readback, deployed
+  Store shell, RLS verification, or TestSprite candidate-build run occurred.
+
+## 2026-09-22 - Store PDP audit false-green repair (local, not pushed)
+
+- DID: `/admin/store/pdp-check` now requires the loaded PDP, authoritative
+  price, primary purchase action, reviews, FAQ, trust region, and no measured
+  page/region overflow before showing `Pass`. Missing regions are failures,
+  not silent skips.
+- DID: stable PDP test identifiers and a pure inspection helper make this
+  browser-admin tool testable. The Store shell source trace confirms `Preview`
+  navigates to the preview route; `Deploy live` reaches the authenticated,
+  permission-gated deployment server function and RPC; homepage mutations use
+  their list/upsert/delete server functions.
+- VERIFIED: PDP, Store-admin five-state, and Store-flow tests passed **58/58**;
+  TypeScript and `git diff --check` passed.
+- NOT PROVEN: no admin session, product fixture, deployment, payment, RLS, or
+  candidate-deployment browser proof was run.
+
+## 2026-09-22 - Browser-runtime and client-budget repair (local, not pushed)
+
+- DID: scope `scripts/check-bundle-size.mjs` to browser assets, excluding the
+  Worker/SSR runtime. It now truthfully reports **732** client assets against
+  the 400 limit and a **2.14 MiB** main asset against the 2 MiB limit; thresholds
+  remain unchanged.
+- DID: remove obsolete synthetic server-function IDs from the public runtime
+  endpoint. Its inventory is explicitly unprobed; `e2e/serverfn-smoke.spec.ts`
+  reads the built server manifest and rejects lookup/method failures even when
+  the soft fallback uses HTTP 200.
+- DID: make `npm run preview` run the generated Cloudflare Worker locally, then
+  strengthen the visual harness to fail on real overflow, target, keyboard,
+  H1, and thin-state regressions. System Chrome passed the six non-Home public
+  routes across 375px LTR/RTL and desktop (**18/18**). Loopback Home is excluded
+  because the Capacitor asset shell shadows the Worker root route.
+- VERIFIED: targeted bundle/debug contracts **3/3**, TypeScript, and a fresh
+  Worker build passed. Gradient/translucent contrast is still diagnostic rather
+  than a false green.
+- NOT PROVEN: no candidate deploy, TestSprite run, live credentials, mutation,
+  payment, RLS, or production migration action occurred.
+
+## 2026-09-22 - Shared-shell and fallback-heading follow-up (local, not pushed)
+
+- DID: extracted generic timezone helpers from the JAKIM-backed prayer
+  reference module and redirected client-reachable helper imports. Final
+  browser source-map evidence confirms that neither JAKIM geometry nor the
+  prayer resolver is in `main`; the resolver remains a lazy asset.
+- DID: compacted base translation dictionaries while preserving lookup
+  contracts. Browser QA then found and fixed missing route headings in Chats
+  and Deen fallback states.
+- VERIFIED: targeted timezone/JAKIM/i18n/bundle tests passed **48/48**;
+  TypeScript and the Worker build passed. Browser `main` is **1,995.2 KiB** and
+  total browser JS is **10.98 MiB**, within unchanged 2 MiB/12 MiB thresholds.
+  Focused local Chrome artifacts record one H1, zero overflow, zero undersized
+  controls, and no keyboard dead end for Chats and Deen at 375px LTR/RTL and
+  desktop.
+- NOT GREEN: browser chunk count is **733** against the unchanged 400 limit.
+  A route-family manual-chunk experiment created circular dependencies and a
+  2.43 MiB admin chunk, so it was removed. Playwright completed the focused
+  rows but leaked instead of exiting; keep the saved rows as evidence, not as
+  a terminal suite pass.
+- NOT PROVEN: no deployment, remote TestSprite run, real auth/data, mutation,
+  payment, RLS, or production SQL occurred.
+
+## 2026-09-22 - Route UI-state asset coalescing (local, not pushed)
+
+- DID: set TanStack Router's supported global split behavior to group each
+  route's component, pending, error, and not-found UI states in one lazy asset.
+  Loaders remain in the critical route configuration; this is not the rejected
+  manual Vite route-family chunk strategy.
+- VERIFIED: production Worker build, direct TypeScript, and the targeted
+  timezone/JAKIM/i18n/bundle packet (**48/48**) passed. Browser assets reduced
+  **733 -> 703**; total browser JS is **10.97 MiB**, `main` is **1,996.4 KiB**,
+  and the source map still excludes JAKIM geometry and `prayer-reference` from
+  the shared shell.
+- NOT GREEN: the 400-asset gate remains red at **703**. Direct local `/chats`
+  and `/deen` requests returned 200 with no page errors or overflow, but only
+  reached the intentional sign-in fallback because backend environment values
+  are absent. No authenticated/deployed proof is claimed.
+
+## 2026-09-22 - Catalogue migration-chain continuity (local, not pushed)
+
+- DID: replaced the self-referential `CREATE OR REPLACE VIEW` in historical
+  migration `20260914114611_9e70aca5-1d6f-4274-b922-90d69f016948.sql` with the
+  intended `ALTER VIEW` options. PostgreSQL accepted the former but any query
+  against the view then failed with infinite recursion until its successor.
+- VERIFIED: the PGlite catalogue verifier now applies the repaired migration,
+  reads the public view, and applies `20260914114939` afterward; a source
+  contract rejects the bad self-reference.
+- NOT PROVEN: no production migration history was queried or changed. Existing
+  databases at the historical intermediate state still need the already-present
+  `20260914114939` successor; the edit makes fresh replays safe.
+
+## 2026-09-22 - Join-session evidence reconciliation (local, not pushed)
+
+- DID: replaced the wrapper's stale `20260909` migration reference with the
+  current guarded join repair. The historical draft stays explicitly excluded.
+- VERIFIED: current-schema join and waitlist integrity coverage passed
+  **32/32**; source reads `sessions.gender` and rejects kicked reactivation.
+- NOT PROVEN: older records disagree about the current live function. Treat
+  join live state as **UNVERIFIED** until the read-only probe added to
+  `docs/ai/RELEASE_POINTER.md` returns all expected booleans. Do not reapply a
+  migration based on historical filenames or prose.
+
+## 2026-09-22 - Full local regression gate (not deployed)
+
+- VERIFIED: `npm.cmd test` completed **836 passed / 20 skipped** test files and
+  **7,313 passed / 185 skipped** tests in 157.52 seconds. TypeScript, focused
+  Profile (**24/24**), and Store-admin/article (**29/29**) contracts are green.
+- SKIPPED, NOT PASSED: Docker is unavailable for HitPay paid-webhook and
+  membership RLS/lease proofs; other skipped suites need their own integration
+  setup. This is not payment, RLS, concurrency, or provider evidence.
+- NOT PROVEN: branch remains local and un-deployed. Real admin mutations,
+  checkout/HitPay, live RLS, and TestSprite candidate-build validation remain
+  open.
+
+## 2026-09-22 - TestSprite evidence inventory (local only; no remote run)
+
+- DID: confirmed TestSprite CLI 0.6.0, authenticated access, and the ILWIR
+  Sports frontend project; inspected saved tests only.
+- FINDING: saved Store/cart/checkout/membership/admin coverage exists, but it
+  includes stale or non-green cases: the retired Home Kit guest funnel failed,
+  and payment toggle, fixed promo, physical fulfilment, several admin-order
+  mutations, and performance are failed or blocked. Stored results predate
+  this local branch.
+- NOT PROVEN: v3 frontend routing ignores `--target-url` and uses the configured
+  project environment. This unpushed branch is absent there, so no TestSprite
+  run was sent against an older build. Fresh candidate-deployment evidence is
+  required before a TestSprite pass has release value.
+
+## 2026-09-22 - Profile mobile-target repair and Store-admin source audit (local, not pushed)
+
+- DID: retained up to 100 mobile-target findings in the UX audit, then repaired
+  all measured Profile controls at 375px. Row actions use a real 44px minimum;
+  isolated inline actions use the established `tap-44` hit area. The fix
+  covers header controls, profile actions, XP chips, reminder controls, and
+  legal acceptance.
+- VERIFIED: Profile light and dark local rows now have **0** target offenders,
+  overflow, missing focus rings, dishonest states, and inert controls. Focused
+  Profile tests passed **24/24**; TypeScript passed. Read-only Store-admin
+  facts found **28/28** declared surfaces and no missing one. All but the
+  deliberate `admin.store.pdp-check.tsx` preview checklist trace to data/RPC
+  helpers within the two-hop source inspection. Focused Store-admin/article
+  contracts passed **29/29**, including five state behavior, access handling,
+  article publish positive/negative controls, and Playbook suppression on
+  admin routes.
+- NOT PROVEN: source facts and unit contracts are not authenticated runtime
+  evidence. The existing 25-route Store-admin sweep is blocked behind the
+  owner-provisioned QA auth plus a candidate deployment and was not run. No
+  credentials, deployment, production SQL, or mutation occurred.
+
+## 2026-09-22 - Public focus and gold-token accessibility checkpoint (local, not pushed)
+
+- DID: added a visible keyboard-focus baseline for raw text-like fields,
+  deduplicated native date/time field focus samples in `scripts/ux-audit.mjs`,
+  and lifted the shared gold gradient's darkest stop from `oklch(0.55 0.12 82)`
+  to `oklch(0.58 0.12 82)`. This removes the active Store `All` filter's
+  black-on-gold contrast failure at the token's darkest sampled point.
+- VERIFIED: local 375px `/sessions`, `/clubs`, `/store`, and `/profile` rows
+  in both themes report zero missing focus rings; Sessions, Clubs, and Store
+  have no measured small targets, dishonest error states, or inert controls.
+  Store-only rerun no longer flags its active category filter. The UX-audit
+  negative fixture fired all six detectors; Home tap-target unit test passed
+  **5/5**; admin-login axe gate passed **3/3**, including the 4.12.1 engine
+  pin and its negative control.
+- NOT PROVEN: no deployed, authenticated, checkout, admin-operation, or
+  provider proof follows. The subsequent Profile repair resolved the measured
+  375px target offenders; do not add a global overlapping hit-area patch.
+  Contrast
+  sampling cannot establish final paint for sibling gradient layers or
+  translucent panels. `scripts/ux-audit.mjs` retains pre-existing repository
+  Prettier debt; use its passing executable self-test rather than calling a
+  repo-wide lint result green.
+
+## 2026-09-22 - Seven-tab public local sweep checkpoint (local, not pushed)
+
+- DID: removed the malformed deep-link tests' arbitrary 2.5-second sample.
+  They now wait up to 15 seconds for the real visible empty state, then still
+  require zero fatal console patterns. This distinguishes a temporarily slow
+  data path from an absent graceful-error surface.
+- VERIFIED: stable Chrome local-source sweep **24/24 PASS**: seven cold loads,
+  seven signed-out paths, seven 375px overflow checks, two malformed deep
+  links, and a forged-session control. The local command used `--trace=off`
+  because this host's Chrome trace lifecycle is unstable; CI's retained trace
+  configuration was not changed.
+- NOT PROVEN: local source does not identify or validate a deployed candidate.
+  Authenticated, slow/offline settled-data, mutating, checkout, admin,
+  provider, and TestSprite proof remain pending deployment plus QA data.
+
+## 2026-09-22 - Seven-tab keyboard journey checkpoint (local, not pushed)
+
+- DID: added an anonymous browser journey that keyboard-focuses and activates
+  every direct bottom-nav item. Every hop must reach its exact route, set
+  `aria-current="page"`, and preserve `#main-content` at 360px.
+- VERIFIED: stable Chrome local E2E **1/1** across all seven sequential
+  keyboard transitions; TypeScript, scoped ESLint, and `git diff --check`
+  passed.
+- NOT PROVEN: no authenticated, mutating, checkout, or deployed proof follows
+  from this navigation-only run.
+
+## 2026-09-22 - Seven-tab false-green sweep checkpoint (local, not pushed)
+
+- DID: `e2e/seven-tab-sweep.spec.ts` now rejects a permanent busy state and
+  fatal console patterns under slow network, rejects browser-generated offline
+  pages, and requires the actual `Club not found` / `Piece unavailable`
+  surfaces for malformed routes. The forged-session row also fails on fatal
+  errors rather than merely logging them.
+- VERIFIED: the two exact malformed-route rows passed **2/2** in stable Chrome
+  on local source. Negative controls behaved correctly: Home offline failed on
+  a Chrome network page, and Home slow-network failed with `busy=2`, so neither
+  can become a body-length-only pass again.
+- NOT PROVEN: these strict rows need a deployed candidate and owner-provisioned
+  QA account/data to produce release evidence. Local has no service-role
+  backend, so no full seven-tab green claim is valid.
+
+## 2026-09-22 - Browser-contract reliability checkpoint (local, not pushed)
+
+- DID: fixed the interaction matrix's two false-green paths: its slow-network
+  assertion now requires a visible loading affordance, and its double-tap
+  measurement uses only toast changes caused by the clicks. The probe no
+  longer crashes when a throttled navigation has no body yet, and its throttle
+  is calibrated to deliver the SSR shell before judging the app. The primary
+  navigation E2E now matches the current owner-approved implementation: seven
+  direct tabs, no empty More drawer, 44px targets, real gaps, and a 360px
+  supported floor.
+- VERIFIED: local interaction matrix **4 PASS / 2 not-exercised / 0 FAIL**;
+  negative control passed. Stable Chrome E2E **4/4 PASS** across 360px, 390px,
+  desktop hard-refreshes, and three Ask ILWIR-to-Connect paths. TypeScript,
+  scoped ESLint, and `git diff --check` passed.
+- TEST HOST NOTE: the bundled Playwright headless shell exits before page
+  creation with its Windows ICU file-descriptor error. `PLAYWRIGHT_BROWSER_CHANNEL=chrome`
+  is explicitly opt-in and preserves the default CI browser.
+- NOT PROVEN: offline app shell, mutating double-tap idempotency,
+  authenticated/admin/store/checkout paths, provider delivery, and deployed
+  browser proof remain separate runtime gates. No deployment, production SQL,
+  or credentials were touched.
+
+## 2026-09-22 - Purchase-emission authority hardening (local, not pushed)
+
+- DID: the old public `claimPurchaseEmission(order_id)` server boundary gave a
+  service-role RPC an unverified order UUID. It is now two receipt-authorized
+  boundaries: signed-in order owner and unexpired guest receipt token. The
+  browser can no longer use a known UUID to consume another order's analytics
+  claim, and raw RPC errors no longer cross the browser boundary.
+- DID: `20260921093000_purchase_emission_claim.sql` now replaces the broad
+  public analytics INSERT policy with one that permits ordinary telemetry but
+  rejects the reserved `purchase_emitted` event. The migration halts on
+  duplicate historical purchase claims instead of deleting or merging data.
+- VERIFIED: focused four-file packet **24/24 PASS**; TypeScript passed; scoped
+  ESLint passed. `node scripts/verify-purchase-emission-claim.mjs` passed four
+  disposable PGlite cases. Support outbox disposable proof remains **7/7
+  PASS**.
+- OWNER PRECHECK: before applying `20260921093000_purchase_emission_claim.sql`,
+  inspect duplicate `analytics_events` rows where `name = 'purchase_emitted'`
+  and `props->>'transaction_id'` is present, plus every existing INSERT/ALL
+  RLS policy on that table. If duplicates or an unknown broad policy exist,
+  stop and preserve evidence for review; do not delete telemetry to make the
+  migration run.
+- NOT PROVEN: production RLS/grants, deployed guest and signed-in receipts,
+  GA4 DebugView, provider settlement, and multi-session Postgres concurrency.
+  No production SQL or deployment occurred.
+
+## 2026-09-22 - Support notification preference checkpoint (local, not pushed)
+
+- LOCAL COMMIT: `7cece7dab` on `codex/release-accelerator-0922`.
+- DID: `20260921100000_support_notification_preference.sql` adds a default-on
+  `notif_support` field and maps the `support` enum to it in the existing
+  security-definer category gate. The customer settings row, reset path, schema
+  types, and both TypeScript preference readers match it.
+- VERIFIED: focused **52/52**; disposable PGlite migration probe passed
+  `false -> denied`, `true -> allowed`, and `minimal -> denied`; full unit
+  **825 files / 7,279 passed / 185 skipped / 0 failed**.
+- OWNER SQL ORDER: `20260921090000_support_notification_fanout_repair.sql` ->
+  `20260921093000_purchase_emission_claim.sql` ->
+  `20260921100000_support_notification_preference.sql`; commit each migration
+  before corresponding app traffic. No SQL was run here.
+- NOT PROVEN: FCM and email provider delivery. The database enqueue proves the
+  in-app preference ladder only; it cannot invoke TypeScript provider dispatch
+  by itself. Keep this as a deployed/provider acceptance item.
+
+## 2026-09-22 - Local release-test integrity checkpoint (not pushed)
+
+- LOCAL COMMIT: `f8aed5160` on `codex/release-accelerator-0922`; no remote ref,
+  main ref, Lovable deployment, credential, or SQL mutation was touched.
+- DID: hardened six release tests against silent source-file absence and stale
+  assumptions; an opted-in live RLS check now reports an unreachable database as a
+  failure rather than a passing return.
+- VERIFIED: feed-focused **32/32**, admin/invite-focused **51/51** plus one
+  intentionally environment-gated live probe, and full unit **7,276 passed /
+  185 skipped / 0 failed** across **824** passing files. TypeScript and
+  `git diff --check` passed.
+- DEPLOYMENT NOTE: candidate source excludes the membership Playbook pill on all
+  `/admin` paths. The previously captured live-admin pill is therefore a deployed
+  version verification gap; it does not justify reverting the source guard.
+- NOT DONE: push approval for this new branch/ref, production migrations,
+  deployment, TestSprite, authenticated browser acceptance, HitPay, email, and
+  physical-device FCM remain owner/runtime gates.
+
+## 2026-09-22 - Release accelerator feature push
+
+- `implement/014-final-public-release-closure` was fast-forwarded from
+  `5075d12acd483caf82c195d81bf86b8b9f44f510` to
+  `61de8e6dc30c704b8a74daa662007c04b308cc01`.
+- Direct `git ls-remote` returned the same SHA for the remote feature ref.
+- Only the ESM-safe Vitest config and evidence documentation commits were pushed;
+  generated QA reports remain local and unstaged.
+- No main merge/push, Lovable publish, production SQL, or credentials were touched.
+- NOT DONE: deployed TestSprite, HitPay settlement, authenticated browser acceptance,
+  email-provider delivery, and physical-device FCM proof.
+
+## 2026-09-22 - SPEC 014: ASTRA lossless-convergence reconciled; candidate FINAL_PR_SAFE
+
+Branch `implement/014-final-public-release-closure`. Candidate **`b7f3f6fd6`** (pushed,
+remote == local). origin/main `fe319cb6d` unchanged; branch **0 behind / 44 ahead**.
+PR #12 open, DRAFT, DO NOT MERGE. PR #10 NOT merged (planning only).
+
+ASTRA's four pre-release findings, all resolved by measurement (full write-up:
+`specs/014-final-public-release-closure/evidence/astra-reconciliation.md`):
+
+1. **`9cfa0939` LOW_STOCK_THRESHOLD — ACTUALLY_REQUIRED, patched.** `git cherry` said
+   `+`; `ProductDetail.tsx:1307` reads the symbol from the mocked `store-badges`, and
+   `pdp-restock-notify.test.tsx` mocked it without the key, so the low-stock branch ran
+   against `undefined` instead of `10`. Smallest correct patch applied to that file and
+   `store-quick-add.test.tsx` (value `10`, matching `store-badges.ts:15`). Not a
+   cherry-pick — the commit's other 5 files already had it, and its
+   `commerce-events.test.ts` hunk is a consent seed already present.
+2. **`ba9abce7` attendance — DOCUMENTATION STALE, description only.** The registry
+   still called the retired direct PostgREST `attended_at` write canonical. Live path is
+   `consume_attendance_challenge` (`attendance.functions.ts:348`) stamping inside the
+   SECURITY DEFINER RPC (migration `20260918090000`). Updated that one entry's
+   `auditDestination` + `notes` text. No RPC/source/test behaviour touched.
+3. **Worktree audit — 8/8 classified, `UNKNOWN_NEW=0`.** notifications-0915 (6 files)
+   and refunds-0915 (3 files) dirty code is **byte-identical** to files already in this
+   branch. release-final-2026-09-20's staged 11-file diff *reduces* 675 lines and reverts
+   T-014-023/T-014-030; all 22 of its staged deletions still exist in this branch.
+   convergence-0917 = QA output; hitpay-cas-patch = build stamp. The 4 dirty files in
+   `impl-014-closure` are GENERATED_DISPOSABLE (version.json `build` == HEAD exactly;
+   the sport-hub-qa pair are byte-identical mirrors; the history file is a bounded
+   90-entry rolling window where every dropped entry predates every added one).
+   **Nothing was cleaned, reset, stashed or deleted.**
+4. **`LOST_PATCHES=none`, `DIRTY_UNACCOUNTED_WORKTREES=none` → FINAL_PR_SAFE=YES.**
+
+PRE-MERGE VERIFICATION (all 10 checks, on `b7f3f6fd6`):
+`fetch --all --prune` run · origin/main **not advanced** · **0 behind** ·
+`git diff --check` clean (range-check flags only vendored `agent-context/` docs +
+captured evidence `.txt`; **0 source/migration/script files**) · typecheck **EXIT=0** ·
+build **EXIT=0** · focused suites **23 files / 232 tests pass** · the two production
+migrations byte-identical to the tested files (`a284e0c05` / `c556fdac7`) ·
+no dirty tracked worktree holds release work · PR #10 contributes no missing patch.
+
+ALSO THIS PASS: PR #10's only non-deletion asset — its 22-row §9 gallery acceptance
+matrix + 9.23 external-practice grounding + 9.24 limits — adopted into
+`.claude/skills/ilwir-product-media-standard/SKILL.md`, while **keeping** this branch's
+measured intrinsic-dimensions gate (720×1280 film, NULL aspect columns) and the
+evidence-discipline rule that PR #10's older base never had.
+
+READY_FOR_OWNER_MIGRATIONS=YES · READY_FOR_PR12_MERGE=YES. Merge/publish still
+owner-gated (OG-203/OG-204) — not performed.
+
+---
+
+## 2026-09-22 - SPEC 014: Phase 7 gaps closed (T-208/209/211/212); final source close
+
+Branch `implement/014-final-public-release-closure`. Head **`74ca8960e`** (pushed).
+origin/main `fe319cb6d` unchanged; branch 0 behind / 39 ahead. PR #10 NOT merged (planning only).
+
+TASK CENSUS: **0 queued**, 14 blocked (each naming its gate), 32 source-done, 11 runtime-proven.
+Phase 7 is now fully closed except T-014-210, the only task genuinely gated on OG-204.
+
+CLOSED THIS PASS:
+- **T-014-208** (P0 CRITICAL, Constitution XIV): 13 sub-44px controls fixed across 9 components.
+  Two strategies, chosen per surface so density is preserved: `tap-44` (hit-area only, via
+  pseudo-element) inside dense rows; `min-h-[44px]`/`h-11` where the control has room.
+  `TopBar` motion wrapper was a focusable 36px phantom tab stop -> `tabIndex={-1}`.
+  store-matrix **42/42 rows**, ux-audit **0/72 target offenders**, RTL **30/30**.
+- **T-014-209**: NO product defect. `/login` is deliberately nav-free (`__root.tsx:667`);
+  measured **15 same-origin exits**. The harness was judging a correct design wrong: it now
+  judges nav-free routes on exits, not on a tab bar that was never meant to be there.
+- **T-014-211**: RTL **is** in scope (LOCALES `ar`+`ur` `dir:'rtl'`; `$locale.tsx` sets
+  `documentElement.dir`; codes are `{lang}-{country}` -> `/ar-ae`, `/ur-pk`). New
+  `scripts/rtl-matrix.mjs`: 30 rows, 5 RTL surfaces x 6 widths, 0 failures, negative control
+  PASSED, `rtlPagesMeasured: 30` proving it really rendered RTL. One real defect fixed
+  (`Back home` link 140x40). Deployed half BLOCKED(OG-204).
+- **T-014-212**: new `scripts/interaction-matrix.mjs`, 6 checks -> **4 PASS, 2 honestly
+  `not-exercised`**, 0 FAIL, negative control PASSED. Deployed half BLOCKED(OG-204).
+
+EVIDENCE-INTEGRITY FIX (self-reported): `wrangler dev` serves the built `public/index.html`
+(2,027-byte native-app shell) at `/`, which runs `window.location.replace("https://ilwirsports.app/?source=native")`.
+Every earlier `/` measurement in BOTH harnesses was silently measuring **PRODUCTION** while the
+report said LOCAL. Both harnesses now hard-fail a row that lands off-origin; a control proves the
+guard fires on `https://ilwirsports.app/?source=native`. `/` was removed from the default surface
+lists. This invalidated the previously reported "20 target findings on `/`" and the
+`HomeIntro.tsx:77-80` claim as *measured* evidence (the code fix stands on its own merits).
+
+TWO FALSE PASS VERDICTS IN MY OWN NEW HARNESS, caught by reading raw measurements not verdicts:
+- offline check had scored PASS on **Chrome's own offline error page** ("Checking the network
+  cables") - the app never rendered. Now `not-exercised`.
+- double-click check had scored PASS on **0 navigations** - the click never fired. Zero effects
+  proves nothing. Now `not-exercised`; a real proof needs a mutating action on live data.
+
+FOUR HARNESS DEFECTS FIXED (each had been producing wrong numbers): cross-origin measurement,
+sub-pixel rounding (`min-height:44px` measuring 43.9999 rejected correct controls), gradient
+backgrounds (`backgroundColor` is transparent under `background-image`; the contrast walker now
+scores against every declared gradient stop), `querySelector("nav")` picking a static footer list.
+
+ORPHAN-BRANCH AUDIT (patch-equivalence, not commit counts): 6 branches classified,
+**ACTUALLY_MISSING: none**. `hotfix/membership-ledger-*` = all 4 commits already upstream
+(`git cherry` all `-`); `program/membership-issue5` = `+` by SHA but its content is in HEAD via
+`d025b8def` (`merge-base --is-ancestor` confirms, all files present); `release/final-store-hitpay`
+and `implement/spec-kit-phase-b` = `ahead=0`; PR #10 = PLANNING_ONLY (its raw diff shows
+`-26,087` which is its OLDER BASE missing this branch's work, not work of its own).
+No branch or worktree deleted, per directive.
+
+GATES: typecheck **EXIT=0**; build **EXIT=0**; focused **46/46**; full suite **7295 passed /
+1 failed / 165 skipped** - the single failure is the pre-existing environmental T208
+(`androidRoot` null on Windows, `specs-location-gate.test.ts:94`); real-Postgres membership
+**22/22**; migration gates **33/33**; 3 DB suites skipped because `psql` is not on PATH (they
+skip loudly by design - never fake-passed).
+
+BLOCKED, unchanged: OG-201 (CI runners dead), OG-202 (HitPay sandbox creds), OG-204 (publish
+owner-gated - **GIT != LIVE**), OG-207 (email provider), OG-208 (FCM device).
+
+OWNER ACTIONS OUTSTANDING: (1) apply + COMMIT `20260921090000_support_notification_fanout_repair.sql`
+before any support message is processed; (2) apply `20260921093000_purchase_emission_claim.sql`;
+(3) ROTATE the credential exposed in `skills-external.zip` (path reported only, value never printed);
+(4) restore CI runners; (5) publish a candidate, then run the deployed acceptance lane.
+
+NEXT SAFE ACTION: publish `74ca8960e`. T-014-210 is the only task left, and it is blocked on
+exactly that.
+
+
+## 2026-09-21 - SPEC 014 FINAL PUBLIC RELEASE CLOSURE: executable backlog at zero, converge run
+
+Branch `implement/014-final-public-release-closure`. Head **`f93807471`** (pushed).
+origin/main `fe319cb6d` unchanged. PR #11 fast-forwarded at `80bd2c622`; PR #10 NOT merged (planning only).
+
+TASK CENSUS after this pass: **0 queued**, 13 blocked (each naming its gate), 28 source-done, 11 runtime-proven.
+Closed this pass: T-014-002, T-014-076, T-014-091, T-014-092, T-014-095.
+Converge appended Phase 7 with five uncovered gaps: T-014-208 (CRITICAL, Constitution XIV sub-44px
+tap targets), T-014-209 (signed-out /profile drops the tab bar), T-014-210 (mailstats guard runtime
+re-proof), T-014-211 (RTL never run), T-014-212 (offline/retry, slow response, double-click, deep-link).
+
+VERIFIED (commands + outputs in `specs/014-final-public-release-closure/evidence/completion-report.md`):
+- T-014-002: five named membership files **60/60** at code byte-identical to PR #9 head `910e13a2`
+  (42/42 bar exceeded, not missed); all ten membership suites 132/132; typecheck 0; build 0.
+- T-014-091: `scripts/store-matrix.mjs` 49 rows (7 widths x 7 surfaces), 0 unreachable; overflow 0,
+  one-main 0, raw-error 0; negative control fires on a planted-broken page.
+- T-014-092: `scripts/trust-sweep.mjs` grep 1,578 files / 59 raw hits / **REVIEW 0**; DOM 7 surfaces
+  0 findings; negative control catches every planted class.
+- T-014-076: `scripts/notification-truth-split.mjs` 9 lanes **1 green / 5 red / 3 not-proven**;
+  live reads: fcm_tokens 9/5 users, push_dispatch_attempts **0**, email 62 sent / 45 failed.
+- T-014-095: honest completion report with VERIFIED / FAILED / BLOCKED / NOT DONE / NEXT SAFE ACTION.
+- Real Postgres: both Wave-4 migrations apply clean on a disposable postgres:16-alpine; purchase-claim
+  post-apply checks all pass; membership lease/RLA suites provision their own container.
+
+SEVEN HARNESS BUGS were caught by the harnesses' own negative controls and fixed: unreachable-target
+false pass (exit 5 now), arg parsing, alpha compositing, `:focus` pseudo returning empty strings in
+Chrome 153, oklab/oklch/lab not normalized, `querySelector("nav")` picking a footer list, and
+skeleton-at-1.5s scored as "indefinite".
+
+BLOCKED, unchanged: OG-201 (CI runners dead, 100/100 fail in ~1s), OG-202 (HitPay sandbox creds),
+OG-204 (publish owner-gated - deployed `fe319cb6d` predates all Wave 2-5 work, **GIT != LIVE**),
+OG-207 (email provider), OG-208 (FCM device).
+
+OWNER ACTIONS OUTSTANDING: (1) apply + COMMIT `20260921090000_support_notification_fanout_repair.sql`
+before any support message is processed; (2) apply `20260921093000_purchase_emission_claim.sql`;
+(3) ROTATE the credential exposed in `skills-external.zip` (path reported only, value never printed);
+(4) restore CI runners; (5) publish a candidate, then run the deployed acceptance lane.
+
+NEXT SAFE ACTION: publish `f93807471`. Every remaining P0 is blocked on the same thing.
 ## 2026-09-20 - FINAL RELEASE CONVERGENCE: one releasable branch from origin/main 161e4c812
 
 Branch `release/final-store-hitpay-2026-09-20` (base origin/main 161e4c812). All executable release work done in source; stopped at owner/provider/device gates per §15.
@@ -3458,3 +4141,285 @@ PROOF (real ephemeral Postgres + real migration + counted POSTs):
 TESTING NOTE (do not re-litigate): same-JS-loop Promise.all does not model production concurrency and trips a vitest dynamic-import mock quirk (the 2nd+ concurrent call resolves the real client.server). The money race is raced at the DB with genuinely parallel psql connections - that is where the advisory lock contends and where production actually races.
 
 OWNER-GATED NEXT (NOT done, deliberately): review PR #6, then apply migration 20260919120000 to prod, then run ops/owner-gated/issue-5-membership-reconciliation-report.sql. No HitPay live enablement. Single writer, no force-push.
+## 2026-09-21 - SPEC 014 RECONCILE + WAVES 2/3 (implement/014-final-public-release-closure @ 01cc589b7)
+
+RECONCILE (done first, per directive). c09c42e9c lived only on the merged PR #9
+hotfix branch, so the directive's preferred "merge main into c09's branch" path did
+NOT apply - it would reopen a closed concern and misname Spec-014 work as a
+membership hotfix. Used the fallback: fresh branch from origin/main, cherry-picked
+the coherent commits in order. Result 0 behind / 5 ahead, ZERO conflicts (the 10
+newer main commits touch only EtaAccuracyChart.tsx, RewardsIntelligencePanel.tsx,
+types.ts - disjoint from my files). Both workstreams verified present. No force
+push, no reset --hard. origin/main still fe319cb6d; nothing published.
+
+T-014-030 GATE CLOSED - AND IT WAS NOT GREEN. The prior handoff recorded the
+combined rerun as "expected green but UNVERIFIED"; the directive refused to inherit
+that, correctly. Measured: 8 FAILED / 28 passed. The defect was in the TEST, which
+predated the decision that legacy rows OMIT the `refused` key so they stay
+byte-identical to the pre-014 resolver (the repo's own rule: a present `refused:
+false` breaks every toEqual and is indistinguishable from a real behaviour change).
+Now 36/36. Recorded as a failure first, not quietly corrected.
+
+T-014-024 delivery ladder: 32 files (4 images x 320/480/640/960 x webp+avif).
+1280/1600/2048 REFUSED in code because the sources are 1254x1254 and those rungs
+would upscale. Source bytes proven untouched by size. Hero now emits AVIF -> WebP
+-> PNG with truthful srcset; top descriptor is the REAL 1254w sibling. Non-ladder
+media emits zero sources. 17/17 new, gallery regression 38/38.
+
+T-014-025 CLS/zoom harness: real Playwright, 7 viewports, CLS from the browser's
+own PerformanceObserver + shift attribution. First run FAILED (bundled
+chromium_headless_shell-1228 aborts on ICU data) and the script refused to fake it;
+real Chrome 153 works, launch chain records which browser won. MEASURED DEPLOYED
+BASELINE: CLS 0.21 at 375/390/430, 0.147 at 768 - every common phone width fails,
+double the 0.1 threshold. Attribution: buy-box jumps 267px in the same frame as the
+"Tap to unmute" overlay, and the measured hero is home-kit-poster.webp 720x1280 -
+the PORTRAIT VIDEO POSTER. Production confirms T-014-020 with numbers.
+
+WAVE 3 support chat-first (T-014-040/041/042/045): PDP CTA reversed from
+<a href="/contact"> to the ILWIR SupportChat. Signed in -> inline chat with
+product/order context; signed out -> /login with the PDP as return route. /contact
+survives for legal/safety/partnership/fallback. 29/29 across 3 files, typecheck 0.
+
+  DEFECT ALMOST SHIPPED (recorded): first version called
+  open_or_reuse_support_thread for the user path. Wrong signature AND it RAISEs
+  42501 for non-admin/moderator (migration 20260702212750) - it would have broken
+  support for EVERY customer. The task text itself said to reuse that RPC; reading
+  the migration caught it. Reverted to the RLS-gated read-or-insert, hardened so a
+  lost UNIQUE(user_id) race re-reads the winner instead of erroring.
+  Also: my first redaction negative control was itself broken ('return true && X'
+  is just X, so the detector was never disabled and the control proved nothing).
+  Redone properly - it now FAILS as designed when mutated.
+
+GATES: focused 29/29 + 38/38 + 36/36; full unit 7146 passed / 1 environmental
+failure (specs-location-gate T208 walks 5 levels for a Gradle marker that exists
+above the sibling worktree but not this one's D:/d/ path - same file md5, passes
+4/4 elsewhere, my diff touches nothing Android); typecheck EXIT=0; build not yet
+re-run post-Wave-3.
+
+NOT DONE: T-014-043 admin fan-out, T-014-044 (BLOCKED OG-208), T-014-046 quick
+actions, Waves 1/4/5/6. All runtime halves BLOCKED(publish) or BLOCKED(OG-201/202/
+208). CI still RUNNER_DEAD - every gate above is local or live-DB, never CI-green.
+HITPAY STAYS SANDBOX. No publish, no Lovable AI chat, no production SQL.
+
+====================================================================
+WAVE 5 CONTINUATION — 2026-09-21 (OpenCode)
+====================================================================
+
+BRANCH: implement/014-final-public-release-closure
+SHA:    30674fd99 (local == remote) · origin/main UNCHANGED fe319cb6d
+STATE:  0 behind / 15 ahead. Nothing published. HitPay stays sandbox.
+
+--- T-014-070 / T-014-071 (analytics) ---
+DEFECT 1: GA4 'purchase' was deduped by an in-memory Set + sessionStorage key
+ilwir.commerce.purchase.<id>. A BROWSER claim on a MONEY event - clearing storage,
+a second tab/browser/device re-emitted the same order and GA4 counted the revenue
+twice. Now: client guard kept as a cheap first line; claim_purchase_emission(order_id)
+is the authority, only the winner dispatches. Migration adds a partial unique index
+on analytics_events(name, props->>'transaction_id') WHERE name='purchase_emitted',
+refuses an unpaid order, and is service_role ONLY (anon/authenticated revoked) -
+a browser must never suppress a real purchase or claim an unpaid one.
+DELIBERATE: the server fn fails OPEN when the RPC is missing, because the migration
+is not applied yet and fail-closed would silently drop EVERY purchase from
+measurement the moment this shipped.
+
+DEFECT 2: every event was gated on getAdsConsent()==='granted' - one switch for
+both 'may we personalise ads?' and 'may we record a sale?'. Refusing ad consent
+deleted revenue from measurement. Consent Mode v2 exists for exactly this: the tag
+still sends a cookieless ping. Separation kept NARROW - only purchase measures
+without consent; browsing events stay gated and Meta (personalised) stays gated
+even for purchase.
+commerce-events.test.ts pinned the OLD contract for purchase-under-denied-consent;
+split into two tests, the purchase half renamed 'T-014-071 SUPERSEDES THE OLD
+CONTRACT' rather than silently flipped. 9/9 new, 16/16 combined.
+
+--- T-014-046 (support) ---
+Nine guided quick actions as chips above the composer, shown only while the thread
+is empty. They SEED the composer rather than auto-sending - auto-sending would put
+words in the customer's mouth in a conversation that may become a dispute record.
+Labels translated in all 7 locales, asserted per-locale with the DEV marker absent.
+THE AI TRUTH BOUNDARY: an AI may triage and suggest, never state payment/refund/
+order/delivery/membership state. authoritativeStateFrom() has exactly two outcomes
+- the real value, or 'could not load'. No third outcome. loaded:true with a null
+value is ALSO unavailable, because 'loaded but empty' is not 'the answer is no'.
+Negative control is a REAL repo defect (004 S-Z28: failed getMyStreak read became
+the literal 'free'). PROVEN by mutation - returning 'free' on a failed read fails
+exactly that test (1F/10P), then restored, 11/11. 11/11.
+
+--- T-014-050 (admin matrix) ---
+28 of 28 named paths exist, 0 missing. All numbers from
+scripts/admin-surface-facts.mjs (read-only, reproducible). The script caught two of
+its OWN bugs: 15 false 'reads nothing' verdicts (admin routes go useServerFn ->
+@/lib/x.functions -> .from(), so a route-file-only grep finds nothing), and then
+one hop was still not enough. DIRECT vs HELPER counts kept apart because a merged
+count made thin surfaces look like they read 14 tables.
+Zero Class D surfaces - no demo/mock marker exists in any of the 28. Three surfaces
+genuinely read no tables, each confirmed by opening the file.
+
+--- REGRESSION I CAUSED AND FIXED ---
+Adding useUserId to ProductDetail for the T-014-040 CTA broke
+lane-e-p2-mobile-fixes.test.tsx, whose vi.mock of @/hooks/use-user-id exported only
+useAuthReady (vitest fails the module, it does not fall through to the real one).
+Checked all 8 mocks of that module - the other 7 already export useUserId, so this
+was the only one. 35/35 after the fix.
+
+GATES (all local; CI is RUNNER_DEAD, never CI-green):
+  typecheck EXIT=0
+  full unit 7229 passed / 1 failed / 164 skipped (837 files)
+  the 1 failure is the pre-existing environmental T208 (specs-location-gate walks
+  5 levels for a Gradle marker that exists above the sibling worktree but not this
+  one's D:/d/ path; identical md5, passes 4/4 from a shallower path)
+  task checkboxes synced to reality with the directive's own legend; legend added
+  to tasks.md so '[x]' cannot read as 'done'
+
+NOT DONE: T-014-051..058 (admin store), T-014-072/073 (GA4 funnel/refund),
+Waves 1/4/6. T-014-070's GA4 DebugView PROVIDER_VERIFIED and T-014-050's
+DEPLOYED_BROWSER half are both blocked on the same gate: the deployed build
+predates this work (GIT != LIVE).
+OWNER: apply 20260921090000 (support fan-out) and COMMIT it before any support
+message is processed; apply 20260921093000 (purchase claim); restore CI; publish.
+
+====================================================================
+WAVE 5 — T-014-050/051/052 ADMIN STORE (OpenCode, 2026-09-21)
+====================================================================
+BRANCH implement/014-final-public-release-closure @ e2c86e86f (local == remote)
+origin/main UNCHANGED fe319cb6d · 0 behind / 20 ahead · nothing published
+
+T-014-050 SURFACE MATRIX (30674fd99): 28/28 named paths exist, 0 missing. All
+numbers from scripts/admin-surface-facts.mjs (read-only, reproducible). The script
+caught TWO OF ITS OWN BUGS: 15 false 'reads nothing' verdicts (admin routes go
+useServerFn -> @/lib/x.functions -> .from(), so a route-file-only grep finds
+nothing), then one hop was still not enough. DIRECT vs HELPER counts split because
+a merged count made thin surfaces look like they read 14 tables. Zero Class D
+surfaces. Three surfaces genuinely read no tables, each confirmed by opening it.
+NOT DONE: the DEPLOYED_BROWSER half; 'what its controls do' stays partial.
+
+T-014-051 FIELD MATRIX (b263b388d): 15 EXISTS / 2 MISSING of the 17 groups FR-241
+actually lists (the task says 18 - flagged, not guessed).
+TWO MORE SELF-CORRECTIONS: I searched for shadcn components but the dialog uses RAW
+<input>/<select>/<textarea>/<label>; and 'compare' is a false friend - all 11 hits
+are the version-snapshot diff. Group 9 shipping/digital was FIRST marked EXISTS on
+9 hits that are all incidental prose ('Digital: no shipping', probeVideoDimensions);
+no weight/dimension column exists -> corrected to PARTIAL.
+THE FINDING: compare_at_price_cents, preorder and unlock_level are all ACTIVELY
+READ by the storefront (ProductDetail.tsx:636 branches its purchase flow on
+preorder; Storefront.tsx:478 renders a ladder keyed on unlock_level; store-badges
+computes a 'sale' badge from compare price) with NO admin path that could set them.
+Live columns with no writer.
+
+T-014-052 BUILT THE TWO (e2c86e86f): the trap was that upsertProduct validates with
+productSchema.parse(d) and ZOD STRIPS UNKNOWN KEYS - form-only fields would have
+looked like they worked, reported success, and silently written nothing. Declared in
+the schema; first test asserts it. Visibility now driven by resolveProductCapabilities
+via new product-field-visibility.ts, not the inline product_kind switch. A logic bug
+my own test caught: gating preorder on needsStockGate (= physical && !preorder)
+would hide the control from an already-preorder product, making it impossible to
+turn back off; gate is now needsStockGate || needsShipping.
+19/19. Shipping negative control PROVEN to fire by mutation (1F/18P), restored.
+
+GATES: typecheck EXIT=0 · full unit 7248 passed / 1 environmental (T208) / 164
+skipped (838 files) · CI still RUNNER_DEAD, never CI-green.
+
+NOT DONE: T-014-053..058, T-014-072/073, Waves 1/4/6. Every admin task's
+DEPLOYED_BROWSER half is blocked on the same gate: the deployed build predates this
+work (GIT != LIVE). No real save round trip for the three new fields; not verified
+at 375px.
+
+====================================================================
+T-014-057 DENIED-SIDE — LIVE PROOF (OpenCode, 2026-09-21)
+====================================================================
+BRANCH implement/014-final-public-release-closure @ a3e109aa4 (local == remote)
+origin/main UNCHANGED fe319cb6d · 0 behind / 21 ahead · nothing published
+
+MEASURED, not inferred. scripts/probe-admin-denied-side.mjs probes production
+PostgREST with the PUBLISHABLE key as a real non-admin principal:
+  probed=24  refused=24 (HTTP 401 + 42501)  ACCEPTED=0
+Covers every admin store/order mutation: products I/U/D, product_variants,
+product_images, product_packages, product_seo_drafts, product_ai_drafts,
+store_versions, store_audit_log, store_collections, store_homepage_sections,
+store_deployment, shipping_rates, orders U/D, order_items, order_notes,
+payments, webhook_events, hitpay_webhook_events, admin_audit_log, user_roles,
+profiles_private.
+
+THE FLIP CONTROL IS PROVEN: a disposable postgres:16-alpine reproduces the
+production RLS shape; the IDENTICAL insert is refused for the member ('new row
+violates row-level security policy') and ACCEPTED for the admin, exactly 1 row
+landing. 'CONTROL PASSED - the probe refuses a member and ACCEPTS an admin.' The
+task's literal version is impossible here: no ephemeral Supabase branch is
+reachable, and the same task forbids granting a real admin role in production.
+Container destroyed; production containers untouched.
+Second anchor on every run: GET /products -> 200 (if the key were dead this would
+also refuse and the script exits non-zero, so it cannot report refusals while
+measuring nothing).
+
+THREE PROBE BUGS FOUND AND FIXED, each would have produced a false result:
+6 payloads used wrong column names -> 400 PGRST204 'column not found', which LOOKS
+like a refusal and is not; store_deployment.id is a boolean not a uuid -> 400 22P02.
+Only caught because the script prints SQLSTATE + message instead of pass/fail.
+
+KNOWN STALE TEST (recorded, not rewritten): src/test/admin-91-tabs-denied-side.test.ts
+asserts expect(adminShell).toContain("requireAdminSession") - a SOURCE assertion,
+exactly what the task forbids - and its network test silently returns (passes) when
+offline. Left untouched; the finding is in the evidence file.
+
+GATES: full unit 7248 passed / 1 environmental (T208) / 164 skipped (838 files).
+typecheck EXIT=0 (last run, before this packet which adds no src/ changes).
+CI still RUNNER_DEAD - never CI-green.
+
+NOT DONE: only `anon` is probed; the `authenticated` (signed-in member) principal
+is NOT, and that is the more important role for a member-facing surface. Only
+store/order tables probed - the 91-tab matrix's other 25 inferred rows stay
+inferred. No server-function round trip. S-Z30 closable for the store/order
+surface only. T-014-053..058 (except 057), 072/073, Waves 1/4/6 remain.
+## 2026-09-22 - Release accelerator checkpoint (Codex)
+
+This bounded checkpoint is based on candidate `5075d12acd483caf82c195d81bf86b8b9f44f510`
+in isolated worktree `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`.
+
+- Fixed the ESM test-config defect in commit `b119d97f9`: `vitest.config.ts` now derives
+  the `@` alias from `import.meta.url`, so the runner loader does not depend on Node's
+  undefined `__dirname` global.
+- Focused commerce/boundary tests: **5 files / 64 passed** without a preload shim.
+- Full unit project: **823 files / 7,267 passed / 194 skipped / 0 failed**.
+- Disposable commerce precheck: **35 behavior cases passed**. Public-view repair chain
+  applied and replayed in disposable PGlite; no production database was contacted.
+- No production SQL, Lovable Publish, main merge/push, HitPay settlement, deployed
+  TestSprite, email-provider delivery, or physical-device FCM proof was performed.
+- Ruflo executable is not installed/discoverable; `ilwir-codebase-workflow` is absent
+  from the local skill index. Neither is claimed as executed.
+
+## 2026-09-22 - SPEC 014: ASTRA lossless-convergence reconciled; candidate FINAL_PR_SAFE
+## 2026-09-22 - Article super-admin authorization + Terra reconciliation (pushed)
+
+- DID: `assertAdmin` in `require-admin.server.ts` now routes through the single
+  pure `hasAdminAuthority(roles)` predicate over `ADMIN_AUTHORITY_ROLES =
+  ["admin", "super_admin"]`. The five Article admin server modules and the
+  bearer-token `generate-hero` route import the shared truth instead of
+  re-deriving it. `super_admin` no longer gets a false denial; `moderator`,
+  `store_manager`, `tournament_manager`, `user`, and anonymous still do.
+- VERIFIED: `article-admin-authority` 33/33, plus the four dependent suites
+  (security-four-findings, admin-article-list-transition,
+  admin-article-publish-gate, admin-routes-role-access) 36/36; TypeScript
+  EXIT=0; `git diff --check` clean. Committed `2796d44bb`.
+- DID: reconciled all six Terra accelerator commits onto the canonical branch
+  by cherry-pick in chronological order: `a9514b3d9` (slim client shell),
+  `5135cdf64` (coalesce UI chunks), `df5db3f2a` (catalogue migration
+  continuity), `65c5bd37f` (join release evidence), `cb15bd86b` (fail-closed
+  PDP preview audit), `3beb04faa` (restore bundles admin journey). The two
+  doc conflicts resolved by taking the newer accelerator version.
+- BLOCKED-CATCH: `a9514b3d9` had silently deleted six of the seven locale
+  dictionaries from `i18n.tsx` and mojibaked the Arabic/Turkish/Urdu store
+  copy, failing 13 locale-contract tests. Confirmed the same failures exist on
+  the Terra branch itself (pre-existing, not introduced by the pick).
+  Reverted only `i18n.tsx` to the pre-patch state. Committed `275822200`.
+- VERIFIED: after the i18n revert, 73/73 across the seven affected locale and
+  route suites; TypeScript EXIT=0; production build EXIT=0 (built in 1m16s);
+  all 32 spec-014 tasks remain `[x]`.
+- NOT PROVEN: A2-5 deployed CLS (0.2104 at 375px vs 0.1 budget) needs a
+  deployed re-measure after publish - the still-hero + eager/fetchPriority
+  mitigation is in the source, expected not proven. The Postgres-backed
+  suites (hitpay, membership-lease) pass in isolation but fail intermittently
+  under full parallel load (connection contention), counts vary 3-14 by run.
+  T208 remains the one stable failure (androidRoot null on Windows).
+- PUSHED: `6ac65149..275822200` to origin; PR #12 head confirmed
+  `275822200`. Still DRAFT, still DO NOT MERGE / DO NOT PUBLISH.
+

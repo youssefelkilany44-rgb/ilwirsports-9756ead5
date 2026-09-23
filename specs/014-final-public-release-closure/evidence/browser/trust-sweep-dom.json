@@ -1,0 +1,43 @@
+{
+  "task": "T-014-092",
+  "generatedAt": "2026-09-21T14:40:43.856Z",
+  "mode": "dom",
+  "surfaces": [
+    {
+      "surface": "/",
+      "chars": 716,
+      "findings": 0
+    },
+    {
+      "surface": "/store",
+      "chars": 960,
+      "findings": 0
+    },
+    {
+      "surface": "/profile",
+      "chars": 510,
+      "findings": 0
+    },
+    {
+      "surface": "/orders",
+      "chars": 336,
+      "findings": 0
+    },
+    {
+      "surface": "/cart",
+      "chars": 350,
+      "findings": 0
+    },
+    {
+      "surface": "/checkout",
+      "chars": 420,
+      "findings": 0
+    },
+    {
+      "surface": "/admin",
+      "chars": 405,
+      "findings": 0
+    }
+  ],
+  "findings": []
+}

@@ -8,13 +8,14 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { hasAdminAuthority } from "@/lib/require-admin.server";
 
 async function isAdmin(token: string | null): Promise<boolean> {
   if (!token) return false;
   const { data: u } = await supabaseAdmin.auth.getUser(token);
   if (!u?.user) return false;
   const { data } = await supabaseAdmin.from("user_roles").select("role").eq("user_id", u.user.id);
-  return (data ?? []).some((r: any) => r.role === "admin");
+  return hasAdminAuthority((data ?? []).map((r: { role: string }) => r.role));
 }
 
 async function runHeroJob(opts: {

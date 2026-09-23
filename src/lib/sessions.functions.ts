@@ -581,9 +581,10 @@ export const joinSession = createServerFn({ method: "POST" })
 
     // Kicked means kicked (Astra blocker 3): a host-moderated removal must
     // not be reversible by re-calling join_session. The DB RPC gets the same
-    // guard via 20260909_join_session_no_kicked_reactivation_NOT_APPLIED.sql
-    // (owner-applied); the wrapper also refuses here so the deployed build is
-    // safe before that migration lands.
+    // guard via 20260915100000_join_session_current_gender_and_kicked_guard.sql.
+    // The older 20260909 draft is superseded and must not be replayed. The
+    // wrapper also refuses here so callers fail closed before the DB repair is
+    // verified on an owner-controlled environment.
     {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data: myExisting, error: myExistingError } = await supabaseAdmin

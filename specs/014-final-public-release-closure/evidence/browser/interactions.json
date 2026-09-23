@@ -1,0 +1,71 @@
+{
+  "task": "T-014-212",
+  "generatedAt": "2026-09-21T19:40:00.225Z",
+  "targetKind": "LOCAL",
+  "base": "http://127.0.0.1:4319",
+  "checks": {
+    "offline": {
+      "rawErrorsShown": [],
+      "offersRetry": false,
+      "renderedSomething": true,
+      "isBrowserErrorPage": true,
+      "sample": "Press space to play Try: Checking the network cables, modem, and router Reconnecting to Wi-Fi Running Windows Network Diagnostics ERR_INTERN",
+      "verdict": "not-exercised",
+      "note": "The browser served its own offline page, so the APP never rendered. This cannot be scored as an app behaviour — it needs a service-worker/offline shell that the local build does not have. Deployed half remains for OG-204."
+    },
+    "slowResponse": {
+      "elapsedMs": 18574,
+      "skeletonOrBusyDuringLoad": 1,
+      "rawErrorsDuringLoad": [],
+      "renderedSomething": true,
+      "verdict": "PASS",
+      "note": "Asserts honesty under load, not a specific spinner implementation."
+    },
+    "doubleClick": {
+      "clicksIssued": 2,
+      "navigationsCaused": 0,
+      "toastsRaised": 0,
+      "target": "Sign in",
+      "verdict": "not-exercised",
+      "note": "Two clicks produced no observable effect at all, so idempotency is NOT proven. A real double-click proof needs a mutating action against live data (OG-204)."
+    },
+    "deepLink": {
+      "landedOn": "/store",
+      "mainIntact": true,
+      "rawErrors": [],
+      "verdict": "PASS"
+    },
+    "back": {
+      "exercised": true,
+      "wentTo": "/notifications",
+      "backLanded": "/store",
+      "returnedToOrigin": true,
+      "mainIntact": true,
+      "verdict": "PASS"
+    },
+    "refresh": {
+      "pathAfterRefresh": "/cart",
+      "mainIntact": true,
+      "rawErrors": [],
+      "pageErrors": [],
+      "verdict": "PASS"
+    },
+    "negativeControl": {
+      "fixtureRawErrorsCaught": 3,
+      "fixtureOffersRetry": false,
+      "verdict": "PASSED",
+      "note": "The offline/slow checks assert rawErrors.length === 0; this proves that assertion can fail."
+    }
+  },
+  "summary": {
+    "checks": 6,
+    "passed": 4,
+    "notExercised": 2,
+    "failed": 0,
+    "failedChecks": []
+  },
+  "limitations": [
+    "LOCAL build: the worker has no Supabase env vars, so data-driven side effects cannot be observed. Deployed half is blocked by OG-204.",
+    "The double-click proxy counts navigations; a network-mutating action (add-to-cart, purchase) cannot be exercised without real data."
+  ]
+}

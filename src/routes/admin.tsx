@@ -107,7 +107,7 @@ export const Route = createFileRoute("/admin")({
           ) : (
             <p className="text-sm text-muted-foreground">{error.message}</p>
           )}
-          <Link to={"/admin/login" as any} className="inline-block text-emerald-300 underline">
+          <Link to={"/admin/login" as any} className="tap-44 inline-block text-emerald-300 underline">
             Go to admin sign-in
           </Link>
         </div>

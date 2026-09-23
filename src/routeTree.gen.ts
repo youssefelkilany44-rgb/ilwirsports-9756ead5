@@ -310,6 +310,7 @@ import { Route as AdminStoreHomepageRouteImport } from './routes/admin.store.hom
 import { Route as AdminStoreHealthRouteImport } from './routes/admin.store.health'
 import { Route as AdminStoreFeedDiffRouteImport } from './routes/admin.store.feed-diff'
 import { Route as AdminStoreCollectionsRouteImport } from './routes/admin.store.collections'
+import { Route as AdminStoreBundlesRouteImport } from './routes/admin.store.bundles'
 import { Route as AdminStoreBrainRouteImport } from './routes/admin.store.brain'
 import { Route as AdminStoreBoostsRouteImport } from './routes/admin.store.boosts'
 import { Route as AdminStoreAutomationRouteImport } from './routes/admin.store.automation'
@@ -387,7 +388,6 @@ import { Route as AdminNotificationsCampaignsStatusRouteImport } from './routes/
 import { Route as AdminNotificationsCampaignsCampaignIdRouteImport } from './routes/admin.notifications.campaigns.$campaignId'
 import { Route as TabsProductSlugReviewsRouteImport } from './routes/_tabs.product.$slug.reviews'
 import { Route as AuthenticatedMeOrganizingPayoutsRouteImport } from './routes/_authenticated/me.organizing.payouts'
-import { Route as AuthenticatedAdminStoreBundlesRouteImport } from './routes/_authenticated/admin.store.bundles'
 import { Route as AuthenticatedAdminNotificationsHitpaySimulatorRouteImport } from './routes/_authenticated/admin.notifications.hitpay-simulator'
 import { Route as ApiPublicOgUserHandleRouteImport } from './routes/api.public.og.user.$handle'
 import { Route as ApiPublicOgSessionSessionIdRouteImport } from './routes/api.public.og.session.$sessionId'
@@ -1941,6 +1941,11 @@ const AdminStoreCollectionsRoute = AdminStoreCollectionsRouteImport.update({
   path: '/collections',
   getParentRoute: () => AdminStoreRoute,
 } as any)
+const AdminStoreBundlesRoute = AdminStoreBundlesRouteImport.update({
+  id: '/bundles',
+  path: '/bundles',
+  getParentRoute: () => AdminStoreRoute,
+} as any)
 const AdminStoreBrainRoute = AdminStoreBrainRouteImport.update({
   id: '/brain',
   path: '/brain',
@@ -2374,12 +2379,6 @@ const AuthenticatedMeOrganizingPayoutsRoute =
     path: '/payouts',
     getParentRoute: () => AuthenticatedMeOrganizingRoute,
   } as any)
-const AuthenticatedAdminStoreBundlesRoute =
-  AuthenticatedAdminStoreBundlesRouteImport.update({
-    id: '/admin/store/bundles',
-    path: '/admin/store/bundles',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedAdminNotificationsHitpaySimulatorRoute =
   AuthenticatedAdminNotificationsHitpaySimulatorRouteImport.update({
     id: '/admin/notifications/hitpay-simulator',
@@ -2701,6 +2700,7 @@ export interface FileRoutesByFullPath {
   '/admin/store/automation': typeof AdminStoreAutomationRoute
   '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
+  '/admin/store/bundles': typeof AdminStoreBundlesRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/feed-diff': typeof AdminStoreFeedDiffRoute
   '/admin/store/health': typeof AdminStoreHealthRoute
@@ -2768,7 +2768,6 @@ export interface FileRoutesByFullPath {
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
-  '/admin/store/bundles': typeof AuthenticatedAdminStoreBundlesRoute
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
@@ -3087,6 +3086,7 @@ export interface FileRoutesByTo {
   '/admin/store/automation': typeof AdminStoreAutomationRoute
   '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
+  '/admin/store/bundles': typeof AdminStoreBundlesRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/feed-diff': typeof AdminStoreFeedDiffRoute
   '/admin/store/health': typeof AdminStoreHealthRoute
@@ -3153,7 +3153,6 @@ export interface FileRoutesByTo {
   '/tournaments/$tournamentId/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues': typeof AdminLeaguesIndexRoute
   '/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
-  '/admin/store/bundles': typeof AuthenticatedAdminStoreBundlesRoute
   '/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
@@ -3478,6 +3477,7 @@ export interface FileRoutesById {
   '/admin/store/automation': typeof AdminStoreAutomationRoute
   '/admin/store/boosts': typeof AdminStoreBoostsRoute
   '/admin/store/brain': typeof AdminStoreBrainRoute
+  '/admin/store/bundles': typeof AdminStoreBundlesRoute
   '/admin/store/collections': typeof AdminStoreCollectionsRoute
   '/admin/store/feed-diff': typeof AdminStoreFeedDiffRoute
   '/admin/store/health': typeof AdminStoreHealthRoute
@@ -3545,7 +3545,6 @@ export interface FileRoutesById {
   '/tournaments/$tournamentId_/register': typeof TournamentsTournamentIdRegisterRoute
   '/admin/leagues/': typeof AdminLeaguesIndexRoute
   '/_authenticated/admin/notifications/hitpay-simulator': typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
-  '/_authenticated/admin/store/bundles': typeof AuthenticatedAdminStoreBundlesRoute
   '/_authenticated/me/organizing/payouts': typeof AuthenticatedMeOrganizingPayoutsRoute
   '/_tabs/product/$slug/reviews': typeof TabsProductSlugReviewsRoute
   '/admin/notifications/campaigns/$campaignId': typeof AdminNotificationsCampaignsCampaignIdRoute
@@ -3869,6 +3868,7 @@ export interface FileRouteTypes {
     | '/admin/store/automation'
     | '/admin/store/boosts'
     | '/admin/store/brain'
+    | '/admin/store/bundles'
     | '/admin/store/collections'
     | '/admin/store/feed-diff'
     | '/admin/store/health'
@@ -3936,7 +3936,6 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId/register'
     | '/admin/leagues/'
     | '/admin/notifications/hitpay-simulator'
-    | '/admin/store/bundles'
     | '/me/organizing/payouts'
     | '/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
@@ -4255,6 +4254,7 @@ export interface FileRouteTypes {
     | '/admin/store/automation'
     | '/admin/store/boosts'
     | '/admin/store/brain'
+    | '/admin/store/bundles'
     | '/admin/store/collections'
     | '/admin/store/feed-diff'
     | '/admin/store/health'
@@ -4321,7 +4321,6 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId/register'
     | '/admin/leagues'
     | '/admin/notifications/hitpay-simulator'
-    | '/admin/store/bundles'
     | '/me/organizing/payouts'
     | '/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
@@ -4645,6 +4644,7 @@ export interface FileRouteTypes {
     | '/admin/store/automation'
     | '/admin/store/boosts'
     | '/admin/store/brain'
+    | '/admin/store/bundles'
     | '/admin/store/collections'
     | '/admin/store/feed-diff'
     | '/admin/store/health'
@@ -4712,7 +4712,6 @@ export interface FileRouteTypes {
     | '/tournaments/$tournamentId_/register'
     | '/admin/leagues/'
     | '/_authenticated/admin/notifications/hitpay-simulator'
-    | '/_authenticated/admin/store/bundles'
     | '/_authenticated/me/organizing/payouts'
     | '/_tabs/product/$slug/reviews'
     | '/admin/notifications/campaigns/$campaignId'
@@ -7082,6 +7081,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStoreCollectionsRouteImport
       parentRoute: typeof AdminStoreRoute
     }
+    '/admin/store/bundles': {
+      id: '/admin/store/bundles'
+      path: '/bundles'
+      fullPath: '/admin/store/bundles'
+      preLoaderRoute: typeof AdminStoreBundlesRouteImport
+      parentRoute: typeof AdminStoreRoute
+    }
     '/admin/store/brain': {
       id: '/admin/store/brain'
       path: '/brain'
@@ -7621,13 +7627,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMeOrganizingPayoutsRouteImport
       parentRoute: typeof AuthenticatedMeOrganizingRoute
     }
-    '/_authenticated/admin/store/bundles': {
-      id: '/_authenticated/admin/store/bundles'
-      path: '/admin/store/bundles'
-      fullPath: '/admin/store/bundles'
-      preLoaderRoute: typeof AuthenticatedAdminStoreBundlesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/admin/notifications/hitpay-simulator': {
       id: '/_authenticated/admin/notifications/hitpay-simulator'
       path: '/admin/notifications/hitpay-simulator'
@@ -7726,7 +7725,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminUkSeoRoute: typeof AuthenticatedAdminUkSeoRoute
   AuthenticatedMeOrganizingRoute: typeof AuthenticatedMeOrganizingRouteWithChildren
   AuthenticatedAdminNotificationsHitpaySimulatorRoute: typeof AuthenticatedAdminNotificationsHitpaySimulatorRoute
-  AuthenticatedAdminStoreBundlesRoute: typeof AuthenticatedAdminStoreBundlesRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -7740,7 +7738,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMeOrganizingRoute: AuthenticatedMeOrganizingRouteWithChildren,
   AuthenticatedAdminNotificationsHitpaySimulatorRoute:
     AuthenticatedAdminNotificationsHitpaySimulatorRoute,
-  AuthenticatedAdminStoreBundlesRoute: AuthenticatedAdminStoreBundlesRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -7918,6 +7915,7 @@ interface AdminStoreRouteChildren {
   AdminStoreAutomationRoute: typeof AdminStoreAutomationRoute
   AdminStoreBoostsRoute: typeof AdminStoreBoostsRoute
   AdminStoreBrainRoute: typeof AdminStoreBrainRoute
+  AdminStoreBundlesRoute: typeof AdminStoreBundlesRoute
   AdminStoreCollectionsRoute: typeof AdminStoreCollectionsRoute
   AdminStoreFeedDiffRoute: typeof AdminStoreFeedDiffRoute
   AdminStoreHealthRoute: typeof AdminStoreHealthRoute
@@ -7943,6 +7941,7 @@ const AdminStoreRouteChildren: AdminStoreRouteChildren = {
   AdminStoreAutomationRoute: AdminStoreAutomationRoute,
   AdminStoreBoostsRoute: AdminStoreBoostsRoute,
   AdminStoreBrainRoute: AdminStoreBrainRoute,
+  AdminStoreBundlesRoute: AdminStoreBundlesRoute,
   AdminStoreCollectionsRoute: AdminStoreCollectionsRoute,
   AdminStoreFeedDiffRoute: AdminStoreFeedDiffRoute,
   AdminStoreHealthRoute: AdminStoreHealthRoute,

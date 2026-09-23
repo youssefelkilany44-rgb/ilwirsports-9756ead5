@@ -180,7 +180,7 @@ function ClubsPage() {
                   setCity(null);
                 }}
                 className={
-                  "flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] transition-colors " +
+                  "flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] transition-colors " +
                   (active ? "bg-pearl text-onyx" : "text-mist hover:text-pearl")
                 }
               >
@@ -218,7 +218,7 @@ function ClubsPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("clubs.search")}
-              className="flex-1 bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
+              className="h-11 flex-1 bg-transparent text-sm text-pearl placeholder:text-mist focus:outline-none"
             />
           </div>
           {sports.length > 0 || sportId ? (
@@ -261,7 +261,7 @@ function ClubsPage() {
               setFiltersOpen((v) => !v);
             }}
             aria-expanded={filtersOpen}
-            className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-gold/20 bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist"
+            className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-gold/20 bg-card px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-mist"
           >
             {city ? city : t("clubs.filters.more")}
           </button>

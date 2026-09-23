@@ -56,18 +56,22 @@ describe("§6 product capabilities — legacy parity", () => {
 
 describe("§6 product capabilities — future columns win when present", () => {
   it("digital download: no stock gate, no shipping", () => {
-    expect(
-      resolveProductCapabilities({
-        product_kind: "digital",
-        fulfillment_type: "digital",
-        inventory_policy: "unlimited",
-        delivery_method: "download",
-      }),
-    ).toEqual({
+    const caps = resolveProductCapabilities({
+      product_kind: "digital",
+      fulfillment_type: "digital",
+      inventory_policy: "unlimited",
+      delivery_method: "download",
+    });
+    // Declared rows additionally expose their atoms (FR-221) and a `refused`
+    // flag; the four load-bearing capability answers are unchanged.
+    expect(caps).toMatchObject({
       supported: true,
       needsStockGate: false,
       needsShipping: false,
       catalogBypass: false,
+      refused: false,
+      fulfillmentType: "digital",
+      deliveryMethod: "download",
     });
   });
 
@@ -78,11 +82,12 @@ describe("§6 product capabilities — future columns win when present", () => {
       inventory_policy: "finite",
       delivery_method: "event_access",
     });
-    expect(caps).toEqual({
+    expect(caps).toMatchObject({
       supported: true,
       needsStockGate: true,
       needsShipping: false,
       catalogBypass: true,
+      refused: false,
     });
   });
 

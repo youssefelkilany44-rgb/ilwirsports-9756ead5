@@ -15,6 +15,12 @@ export function TabErrorFallback({
   reset: () => void;
   label: string;
 }) {
+  // RT-03: error.message on these tabs can carry PostgREST/RLS/serverFn
+  // internals (anonymous 401s proved this on /clubs + /notifications +
+  // /tournaments). Raw detail renders in DEV builds only; production shows
+  // the generic recovery copy. Full detail still reaches operators through
+  // the root errorComponent reporting path.
+  const showDetail = !!import.meta.env?.DEV;
   return (
     <section
       role="alert"
@@ -26,7 +32,9 @@ export function TabErrorFallback({
         The screen hit an unexpected error. Your other tabs are still working — try again, or jump
         home.
       </p>
-      <pre className="max-w-full overflow-hidden text-[10px] text-mist">{error.message}</pre>
+      {showDetail && (
+        <pre className="max-w-full overflow-hidden text-[10px] text-mist">{error.message}</pre>
+      )}
       <div className="flex gap-2">
         <button
           type="button"

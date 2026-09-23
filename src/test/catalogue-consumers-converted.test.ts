@@ -307,8 +307,8 @@ describe("the converted surfaces kept their scoping", () => {
   it("the admin bundle picker is authorised on the server, not by a table grant", () => {
     expect(bundles).toContain("export const listBundleProductOptions");
     const picker = bundles.slice(bundles.indexOf("export const listBundleProductOptions"));
-    expect(picker.slice(0, 700)).toContain("await assertAdmin(supabase, userId)");
-    const page = readFileSync("src/routes/_authenticated/admin.store.bundles.tsx", "utf8");
+    expect(picker.slice(0, 700)).toContain('await assertStorePermission(supabase, userId, "view")');
+    const page = readFileSync("src/routes/admin.store.bundles.tsx", "utf8");
     expect(page).toContain("listBundleProductOptions");
     expect(page).not.toContain('from("products")');
   });

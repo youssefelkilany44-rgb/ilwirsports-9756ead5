@@ -11,7 +11,7 @@
  * Bucketing by KL-local hour (via hourInTz) fixes both. Kept pure so it can be
  * unit-tested without Supabase.
  */
-import { hourInTz } from "@/lib/prayer-reference";
+import { hourInTz } from "@/lib/time-zone";
 
 export const VENUE_STATS_TZ = "Asia/Kuala_Lumpur";
 const MIN_SESSIONS_FOR_PEAK = 3;

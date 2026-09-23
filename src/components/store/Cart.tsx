@@ -47,6 +47,7 @@ import { computeGwpState, computeVolumeDiscount, formatMoney } from "@/lib/store
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
 import { CommerceQuoteSummary } from "./CommerceQuoteSummary";
 import { trackRemoveFromCart, trackViewCart } from "@/lib/commerce-events";
+import { STORE_OFFERS_KEY } from "@/lib/store-offers-key";
 
 import { useI18n } from "@/lib/i18n";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
@@ -262,9 +263,12 @@ export function Cart({ source, mode }: CartProps) {
 
   // STORE PASS H — GWP + volume tier offers, evaluated purely from the
   // current cart. The order-creation server fn re-computes authoritatively.
+  // STORE_OFFERS_KEY is shared with PromoBanner: one key, one request — two
+  // keys for the identical fetch used to double the round-trip on every
+  // store view.
   const fetchOffers = useServerFn(getStoreOffersPublic);
   const offers = useQuery({
-    queryKey: ["store-offers"],
+    queryKey: STORE_OFFERS_KEY,
     queryFn: () => fetchOffers(),
     staleTime: 60_000,
   });

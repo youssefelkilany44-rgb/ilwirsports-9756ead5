@@ -371,7 +371,11 @@ function InsightsCard({ insights, reduced }: { insights: string[]; reduced: bool
         <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-mist">
           <Quote className="h-3 w-3 text-emerald-glow" /> Discipline insight
         </p>
-        <div className="flex gap-1" role="tablist" aria-label="Insight">
+        {/* Insight dots: the visible pill stays 6px tall but the BUTTON is a
+            24px hit area (WCAG 2.2 SC 2.5.8 minimum) with padding doing the
+            work; -my pulls the row back so header layout is unchanged. Same
+            technique as the /compete season-step dots. */}
+        <div className="-my-[9px] flex gap-1" role="tablist" aria-label="Insight">
           {list.map((_, i) => (
             <button
               key={i}
@@ -382,11 +386,16 @@ function InsightsCard({ insights, reduced }: { insights: string[]; reduced: bool
                 setIdx(i);
                 haptic(6);
               }}
-              className={cn(
-                "h-1.5 w-4 rounded-full transition",
-                i === idx ? "bg-emerald-glow" : "bg-border",
-              )}
-            />
+              className="flex h-6 items-center px-1.5"
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "block h-1.5 w-4 rounded-full transition",
+                  i === idx ? "bg-emerald-glow" : "bg-border",
+                )}
+              />
+            </button>
           ))}
         </div>
       </div>

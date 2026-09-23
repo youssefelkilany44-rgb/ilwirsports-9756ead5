@@ -65,6 +65,32 @@ export type SessionDetailState =
   | { kind: "RETRYABLE_ERROR"; errorId: string }
   | { kind: "TERMINAL_ERROR"; errorId: string };
 
+/**
+ * The sign-in wall predicate (task T084 hardened).
+ *
+ * AUTH_LOADING != ANONYMOUS. The wall renders ONLY on an explicitly resolved
+ * anonymous answer: the auth client answered (getSession resolved or an auth
+ * event arrived — `authConfirmed`) AND there is no user. While the answer is
+ * still unknown the route must hold a stable skeleton, never the wall — a
+ * signed-in player on slow auth (expired-token refresh, cold restore past
+ * the boot/watchdog timeouts) otherwise reads "Sign in to open this
+ * session" for a session that was still resolving.
+ *
+ * Proven cases:
+ *  - slow auth (unconfirmed, no user yet) -> false (skeleton holds)
+ *  - expired session (confirmed null user) -> true (sign in restores it)
+ *  - real anonymous (confirmed null user) -> true
+ *  - signed-in (user present, either flag) -> false
+ *  - deep link / refresh / return-from-login -> decided by the same two
+ *    inputs once boot answers; nothing else feeds this predicate.
+ */
+export function shouldShowAuthWall(input: {
+  authConfirmed: boolean;
+  authUser: unknown;
+}): boolean {
+  return input.authConfirmed === true && !input.authUser;
+}
+
 export interface SessionDetailPayload {
   session: unknown | null;
   error?: string;

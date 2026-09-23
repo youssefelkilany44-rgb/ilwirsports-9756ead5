@@ -16,6 +16,13 @@ import {
 } from "@/lib/store-product-truth";
 import { productSchema } from "@/lib/store-product-schema";
 import {
+  archivePatch,
+  refuseHardDeleteIfOrdered,
+  refuseKindChangeIfOrdered,
+  restorePatch,
+  slugForDuplicate,
+} from "@/lib/product-lifecycle";
+import {
   attachCustomerTier,
   distinctOrderUserIds,
   type OrderCustomerProfile,
@@ -60,6 +67,22 @@ async function getRoles(_supabase: any, userId: string): Promise<string[]> {
     .eq("user_id", userId);
   if (error) throw new Error(error.message);
   return (data ?? []).map((r: any) => r.role);
+}
+
+async function countOrderLinesForProduct(productId: string): Promise<number> {
+  const { data: variants, error: vErr } = await supabaseAdmin
+    .from("product_variants")
+    .select("id")
+    .eq("product_id", productId);
+  if (vErr) throw new Error(vErr.message);
+  const ids = (variants ?? []).map((v: { id: string }) => v.id);
+  if (ids.length === 0) return 0;
+  const { count, error } = await supabaseAdmin
+    .from("order_items")
+    .select("id", { count: "exact", head: true })
+    .in("variant_id", ids);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
 }
 
 async function assertStaff(
@@ -1138,6 +1161,16 @@ export const upsertProduct = createServerFn({ method: "POST" })
         )
       : null;
 
+    if (beforeId && before) {
+      const orderLineCount = await countOrderLinesForProduct(beforeId);
+      const kindGate = refuseKindChangeIfOrdered({
+        beforeKind: before.product_kind,
+        nextKind: payload.product_kind,
+        orderLineCount,
+      });
+      if (!kindGate.ok) throw new Error(kindGate.message);
+    }
+
     // ── Poster guard + server-side fallback ────────────────────────────────
     // When publishing a product whose cover is a video, the OG/Twitter share
     // preview needs a poster image or the social card renders empty. If the
@@ -1651,7 +1684,42 @@ export const deleteProduct = createServerFn({ method: "POST" })
       .select("*")
       .eq("id", data.id)
       .maybeSingle();
+    if (!before) throw new Error("Product not found");
+    const orderLineCount = await countOrderLinesForProduct(data.id);
+    const gate = refuseHardDeleteIfOrdered(orderLineCount);
+    if (!gate.ok) throw new Error(gate.message);
     const { error } = await supabaseAdmin.from("products").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.product_delete",
+      targetTable: "products",
+      targetId: data.id,
+      before,
+      after: null,
+    });
+    return { ok: true };
+  });
+
+export const archiveProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: before } = await supabaseAdmin
+      .from("products")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!before) throw new Error("Product not found");
+    const patch = archivePatch(new Date().toISOString());
+    const { data: row, error } = await supabaseAdmin
+      .from("products")
+      .update(patch)
+      .eq("id", data.id)
+      .select()
+      .single();
     if (error) throw new Error(error.message);
     await auditSafe({
       actorUserId: userId,
@@ -1659,9 +1727,88 @@ export const deleteProduct = createServerFn({ method: "POST" })
       targetTable: "products",
       targetId: data.id,
       before,
-      after: null,
+      after: row,
     });
-    return { ok: true };
+    return row;
+  });
+
+export const restoreProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: before } = await supabaseAdmin
+      .from("products")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!before) throw new Error("Product not found");
+    const patch = restorePatch();
+    const { data: row, error } = await supabaseAdmin
+      .from("products")
+      .update(patch)
+      .eq("id", data.id)
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.product_restore",
+      targetTable: "products",
+      targetId: data.id,
+      before,
+      after: row,
+    });
+    return row;
+  });
+
+export const duplicateProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    const { data: source, error: srcErr } = await supabaseAdmin
+      .from("products")
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (srcErr) throw new Error(srcErr.message);
+    if (!source) throw new Error("Product not found");
+    const { data: slugs, error: slugErr } = await supabaseAdmin.from("products").select("slug");
+    if (slugErr) throw new Error(slugErr.message);
+    const taken = new Set((slugs ?? []).map((r: { slug: string }) => r.slug));
+    const slug = slugForDuplicate(source.slug, taken);
+    const {
+      id: _id,
+      created_at: _c,
+      updated_at: _u,
+      version_id: _v,
+      draft_of: _d,
+      ...rest
+    } = source as any;
+    const insert = {
+      ...rest,
+      slug,
+      title: `${source.title} (copy)`,
+      is_active: false,
+      status: "draft",
+      archived_at: null,
+      catalog_visible: false,
+      publish_at: null,
+    };
+    const { data: row, error } = await supabaseAdmin.from("products").insert(insert).select().single();
+    if (error) throw new Error(error.message);
+    await auditSafe({
+      actorUserId: userId,
+      action: "store.product_duplicate",
+      targetTable: "products",
+      targetId: row.id,
+      before: { source_id: source.id, source_slug: source.slug },
+      after: { id: row.id, slug: row.slug },
+    });
+    return row;
   });
 
 const variantSchema = z.object({
@@ -2439,7 +2586,10 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
         timed("sessions_7d", () =>
           supabaseAdmin
             .from("sessions")
-            .select("*", { count: "exact", head: true })
+            // Never select("*"): sessions.qr_token is column-revoked and a
+            // star projection fails the whole query with permission denied.
+            // A count needs only one column.
+            .select("id", { count: "exact", head: true })
             .gte("created_at", since7),
         ),
         timed("total_tournaments", () =>

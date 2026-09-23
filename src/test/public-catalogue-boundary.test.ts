@@ -33,6 +33,10 @@ const reconciliationMigration = readFileSync(
   "supabase/migrations/20260912100000_public_catalogue_boundary_reconcile.sql",
   "utf8",
 );
+const variantRepairMigration = readFileSync(
+  "supabase/migrations/20260914114611_9e70aca5-1d6f-4274-b922-90d69f016948.sql",
+  "utf8",
+);
 /**
  * Statements only. The header comment explains why security_invoker is wrong
  * and why subtraction is wrong, so an assertion against the whole file matches
@@ -257,6 +261,22 @@ describe("the final reconciliation keeps one explicit public boundary", () => {
     );
     expect(reconciliationMigration).toContain(
       "revoke all on function public.store_public_product_metadata_by_id(uuid)\n  from public, anon, authenticated;",
+    );
+  });
+});
+
+describe("the later variant repair preserves a queryable public parent view", () => {
+  it("changes view options instead of recreating store_public_products from itself", () => {
+    const statements = variantRepairMigration
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("--"))
+      .join("\n");
+
+    expect(statements).toMatch(
+      /alter view public\.store_public_products\s+set \(security_barrier = true, security_invoker = false\)/i,
+    );
+    expect(statements).not.toMatch(
+      /create or replace view public\.store_public_products[\s\S]*select \* from public\.store_public_products/i,
     );
   });
 });

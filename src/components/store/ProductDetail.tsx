@@ -25,6 +25,8 @@ import { DevPdpDebugPanel, useDevNow } from "./DevPdpTools";
 import { WishlistButton } from "./WishlistButton";
 import { MemberPrice } from "@/components/membership/MemberPrice";
 import { useCommerceQuote } from "@/hooks/useCommerceQuote";
+import { SupportChat } from "@/components/support/SupportChat";
+import { useUserId } from "@/hooks/use-user-id";
 import { dominantBenefit, dominantBenefitLabelKey } from "@/lib/commerce-benefit-label";
 import { formatPriceCents } from "@/lib/store-pricing";
 import { EarlyAccessGate } from "@/components/membership/EarlyAccessGate";
@@ -295,6 +297,37 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   }, []);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [autoApplied, setAutoApplied] = useState(false);
+
+  // T-014-040/041/042 — support chat-first entry.
+  // `supportOpen` mounts the inline chat; `supportContext` is what we hand it.
+  // A guest is sent to /login with THIS PDP as the return route (plus the order
+  // hint if one is in the URL), so the context survives the auth boundary —
+  // the single most common way a support entry point becomes decorative.
+  const supportUserId = useUserId();
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [supportContext, setSupportContext] = useState<{
+    slug: string | null;
+    orderId: string | null;
+  }>({ slug: null, orderId: null });
+
+  const openSupport = () => {
+    // The order hint is whatever the shopper already had in their URL. It is a
+    // HINT for the thread body, never proof of ownership — the server re-checks.
+    const orderHint =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("order")
+        : null;
+
+    if (supportUserId === undefined) return; // auth still hydrating
+
+    if (!supportUserId) {
+      const returnTo = `/product/${slug}${orderHint ? `?order=${encodeURIComponent(orderHint)}` : ""}`;
+      navigate({ to: "/login", search: { redirect: returnTo } as never });
+      return;
+    }
+    setSupportContext({ slug, orderId: orderHint });
+    setSupportOpen(true);
+  };
   const [upsell, setUpsell] = useState<{
     id: string;
     title: string;
@@ -479,15 +512,18 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   useEffect(() => {
     if (mediaFocus === "video" && !hasProductVideo) {
       setMediaFocus(null);
-    } else if (mediaFocus === null && hasProductVideo && productPrimaryMedia === "video") {
-      // Video is the admin-declared cover — hero it by default.
-      setMediaFocus("video");
     }
+    // T-014-020: deliberately NO auto-focus of the video here. The previous
+    // `else if (mediaFocus === null && hasProductVideo && primary_media === 'video')`
+    // branch set mediaFocus='video' on mount, which is the "video locks the
+    // hero" defect FD-2 names: the first painted frame became a video player and
+    // the four stills sat behind it. `primary_media` is now expressed by the
+    // video thumb's presence, and the still heroes by default.
     if (activeImage && !productImageUrls.includes(activeImage)) {
       setActiveImage(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasProductVideo, activeImage, productImageUrls, productPrimaryMedia]);
+  }, [hasProductVideo, activeImage, productImageUrls]);
 
   // Commerce funnel — directional product_view (once per product per mount).
   useEffect(() => {
@@ -518,7 +554,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
         className="mx-auto max-w-6xl px-5 py-12 motion-reduce:animate-none"
       >
         <div className="grid gap-8 md:grid-cols-2">
-          <div className="aspect-[4/5] animate-pulse rounded-3xl border border-border/40 bg-card/40 motion-reduce:animate-none" />
+          {/* Loading skeleton reserves the exact gallery hero geometry
+              (aspect-square, rounded-3xl): the loaded gallery must not move
+              layout. See pdp-media-geometry contract test. */}
+          <div className="aspect-square animate-pulse rounded-3xl border border-border/40 bg-card/40 motion-reduce:animate-none" />
           <div className="space-y-4">
             <div className="h-6 w-1/3 animate-pulse rounded-lg bg-card/60 motion-reduce:animate-none" />
             <div className="h-10 w-3/4 animate-pulse rounded-lg bg-card/60 motion-reduce:animate-none" />
@@ -828,7 +867,14 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
   const videoUrl = withVer((product as any).video_url as string | null | undefined);
   const videoPoster = withVer((product as any).video_poster_url as string | null | undefined);
   const hasVideo = typeof videoUrl === "string" && videoUrl.length > 0;
-  const showVideoHero = hasVideo && mediaFocus === "video";
+  // T-014-020 (FD-2): a high-quality STILL is the discoverable hero, and video
+  // must never LOCK it. Two rules:
+  //   1. The hero is a still unless the user explicitly chooses the video.
+  //   2. A video-ONLY product still heroes the video, so the frame is never an
+  //      empty box (the task's explicit negative control).
+  // The admin's `primary_media = 'video'` intent is honoured by the video thumb
+  // being present and first in the rail, not by pre-empting the merchandise.
+  const showVideoHero = hasVideo && (mediaFocus === "video" || images.length === 0);
 
   // === Admin-authored metadata (benefits / limited / seo) — fail silently ===
   const meta: any = product.metadata ?? {};
@@ -888,14 +934,12 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       {/* === Hero: viewer + gallery + buy box === */}
       <section className="relative grid gap-10 px-4 pb-12 pt-8 lg:grid-cols-[1.1fr_1fr] lg:px-10 lg:pt-12">
         <div>
-          {showVideoHero ? (
-            <ProductVideo
-              src={videoUrl!}
-              poster={videoPoster ?? images[0]?.url ?? null}
-              title={product.title}
-              aspectRatio={(product as any).video_aspect ?? null}
-            />
-          ) : hasSpin ? (
+          {/* Gallery shell stays mounted across media selection: choosing the
+              video swaps the ACTIVE hero frame only (heroOverride) and must
+              never unmount the still collection — otherwise the shopper loses
+              every image thumbnail with no way back. hasSpin stays a separate
+              media mode with its own viewer. */}
+          {hasSpin ? (
             <ProductSpinViewer frames={product.spin_frames!} alt={product.title} />
           ) : (
             <ProductGallery
@@ -905,6 +949,18 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               }))}
               title={displayTitle ?? product.title}
               webpSiblingOf={webpSiblingOf}
+              heroOverride={
+                showVideoHero ? (
+                  <ProductVideo
+                    src={videoUrl!}
+                    poster={videoPoster ?? images[0]?.url ?? null}
+                    title={product.title}
+                    aspectRatio={(product as any).video_aspect ?? null}
+                  />
+                ) : null
+              }
+              heroOverrideLabel={showVideoHero ? t("store.product.playVideo") : null}
+              onExitOverride={showVideoHero ? () => setMediaFocus(null) : undefined}
               videoThumb={
                 hasVideo
                   ? {
@@ -1013,7 +1069,9 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                   </p>
                 </div>
               ) : (
-                <MemberPrice priceCents={price} currency={product.currency} />
+                <div data-testid="pdp-price">
+                  <MemberPrice priceCents={price} currency={product.currency} />
+                </div>
               )
             ) : (
               <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-amber-200">
@@ -1269,7 +1327,10 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                       data-variant-id={selected.id}
                       data-stock={displayStock}
                       aria-live="polite"
-                      className={`mt-3 inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200 ${isRefetching ? "opacity-70" : ""}`}
+                      // Narrow-viewport safe: long size/color labels wrap
+                      // inside the line instead of overflowing the buy box
+                      // (inline-flex never wraps — the 320px clip).
+                      className={`mt-3 inline-flex max-w-full flex-wrap items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200 [overflow-wrap:anywhere] ${isRefetching ? "opacity-70" : ""}`}
                     >
                       <Flame className="h-3 w-3" />
                       {t("store.pdp.lowStock", { count: displayStock, size: sizeLabel })}
@@ -1358,6 +1419,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
               )}
               <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
+                  data-testid="pdp-primary-cta"
                   data-psych={psych.effect}
                   onClick={(e) => addSelected(e.currentTarget)}
                   disabled={!priceReady || !isPurchasable || addFlow.isPending}
@@ -1599,7 +1661,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       </motion.section>
 
       {/* === Reviews (read-only list) === */}
-      <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
+      <motion.section {...reveal} data-testid="pdp-reviews" className="relative mx-4 mt-10 md:mx-10">
         <div className="flex items-baseline justify-between">
           <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
             {t("product.reviews")}
@@ -1656,7 +1718,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
       </motion.section>
 
       {/* === FAQ === */}
-      <motion.section {...reveal} className="relative mx-4 mt-10 md:mx-10">
+      <motion.section {...reveal} data-testid="pdp-faq" className="relative mx-4 mt-10 md:mx-10">
         <h2 className="font-display text-2xl font-bold text-pearl md:text-3xl">
           {t("product.faq")}
         </h2>
@@ -1692,20 +1754,34 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             });
           })()}
         </div>
-        {/* DEF-04: anonymous pre-purchase support surface. Buyers without an
-            account cannot reach authenticated Chats; route sizing / shipping /
-            order questions to the public /contact page instead. Plain anchor:
-            /contact is declared `as never` in the route tree so a typed Link
-            cannot infer search params; a full navigation is correct here. */}
+        {/* T-014-040: FD-6 — STORE SUPPORT IS THE ILWIR SUPPORT CHAT.
+            This is a REVERSAL of DEF-04, which routed shoppers to the public
+            email-only /contact page. That page survives for legal, safety,
+            partnership and fallback, but it is no longer the shopper path.
+
+            Signed in  -> open the chat inline (no navigation, no context loss).
+            Signed out -> go to /login with the PDP as the return route, so the
+            shopper lands back here and the chat opens with product context. */}
         <p className="mt-4 text-center text-sm text-pearl/70">
           {t("store.pdp.support.prompt")}{" "}
-          <a
-            href="/contact"
+          <button
+            type="button"
+            onClick={openSupport}
             className="font-semibold text-amber-300 underline underline-offset-2 hover:text-amber-200"
           >
             {t("store.pdp.support.cta")}
-          </a>
+          </button>
         </p>
+
+        {supportOpen && (
+          <div className="mt-4">
+            <SupportChat
+              asRole="user"
+              contextProductSlug={supportContext.slug}
+              contextOrderId={supportContext.orderId}
+            />
+          </div>
+        )}
       </motion.section>
 
       {/* === Purchase clarity === */}
@@ -1853,6 +1929,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
             </div>
           )}
           <button
+            data-testid="pdp-primary-cta"
             data-psych={psych.effect}
             onClick={(e) => addSelected(e.currentTarget)}
             disabled={!priceReady || !isPurchasable || addFlow.isPending}
@@ -2216,7 +2293,7 @@ function TopPhotoReview({ reviews }: { reviews: StorefrontReview[] }) {
 function TrustCluster() {
   const { t } = useI18n();
   return (
-    <div className="mt-4 rounded-2xl border border-border bg-card/60 p-3">
+    <div data-testid="pdp-trust" className="mt-4 rounded-2xl border border-border bg-card/60 p-3">
       <div className="flex items-center gap-2 text-xs font-semibold text-pearl">
         <ListChecks className="h-3.5 w-3.5 text-emerald-300" />
          {t("store.product.packageConfirmed")}

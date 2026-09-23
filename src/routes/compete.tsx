@@ -51,11 +51,17 @@ export const Route = createFileRoute("/compete")({
     ],
     links: [{ rel: "canonical", href: "https://ilwirsports.app/compete" }],
   }),
-  errorComponent: ({ error }) => (
-    <div className="p-6 text-center text-sm text-muted-foreground">
-      Couldn't load Compete — {(error as Error).message}
-    </div>
-  ),
+    errorComponent: ({ error }) => (
+      <div className="p-6 text-center text-sm text-muted-foreground">
+        Couldn&apos;t load Compete — please try again.
+        {/* RT-03: raw loader messages can carry backend internals; DEV only. */}
+        {import.meta.env?.DEV && (
+          <pre className="mx-auto mt-2 max-w-full overflow-hidden text-[10px]">
+            {(error as Error).message}
+          </pre>
+        )}
+      </div>
+    ),
   notFoundComponent: () => <div className="p-6 text-sm text-muted-foreground">Not found.</div>,
   component: CompetePage,
 });

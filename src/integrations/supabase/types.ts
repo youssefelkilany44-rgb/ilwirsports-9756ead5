@@ -4840,6 +4840,56 @@ export type Database = {
         }
         Relationships: []
       }
+      order_entitlements: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          currency: string
+          division_code: string | null
+          fulfilled_at: string | null
+          id: string
+          kind: string
+          order_id: string
+          state: string
+          target_id: string
+          user_id: string
+        }
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          currency: string
+          division_code?: string | null
+          fulfilled_at?: string | null
+          id?: string
+          kind: string
+          order_id: string
+          state?: string
+          target_id: string
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          currency?: string
+          division_code?: string | null
+          fulfilled_at?: string | null
+          id?: string
+          kind?: string
+          order_id?: string
+          state?: string
+          target_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_entitlements_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_items: {
         Row: {
           id: string
@@ -12506,6 +12556,10 @@ export type Database = {
         Returns: boolean
       }
       _wishlist_alerts_notify: { Args: never; Returns: undefined }
+      fulfil_order_entitlement: {
+        Args: { _order_id: string }
+        Returns: Json
+      }
       activate_xp_boosts_for_order: {
         Args: { _order_id: string }
         Returns: undefined

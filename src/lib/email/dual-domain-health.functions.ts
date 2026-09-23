@@ -17,6 +17,24 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { MAIL_DOMAIN } from "@/lib/email/router";
 
+/**
+ * Spec 014 T-014-059 — this module reads `email_send_log` and
+ * `suppressed_emails` through supabaseAdmin (service role, RLS bypassed), so it
+ * must assert the admin role itself. It previously carried only
+ * `requireSupabaseAuth`, which let ANY signed-in ordinary member call it and
+ * receive delivery statistics and the suppression-list count. Proven live: a
+ * non-admin member received total=10, suppressionCount=5.
+ */
+async function assertAdmin(userId: string) {
+  const { data } = await supabaseAdmin
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .in("role", ["admin"])
+    .maybeSingle();
+  if (!data) throw new Error("Admin access required");
+}
+
 export type MailStats = {
   windowHours: number;
   total: number;
@@ -38,7 +56,9 @@ export const getMailDomainStats = createServerFn({ method: "GET" })
   .inputValidator((input: { windowHours?: number }) => ({
     windowHours: Math.max(1, Math.min(720, input?.windowHours ?? 168)),
   }))
-  .handler(async ({ data }): Promise<MailStats> => {
+  .handler(async ({ data, context }): Promise<MailStats> => {
+    const { userId } = context as { userId: string };
+    await assertAdmin(userId);
     const sinceIso = new Date(Date.now() - data.windowHours * 3600 * 1000).toISOString();
 
     const { data: rows } = await supabaseAdmin

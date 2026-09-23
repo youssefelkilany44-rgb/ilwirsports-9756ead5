@@ -1,0 +1,38 @@
+BEGIN
+INSERT 0 1
+COMMIT
+### DEDUPE-1: first dispatch with key support_msg:<id>
+BEGIN
+                                first_call                                 
+---------------------------------------------------------------------------
+ {"sent": true, "notification_id": "f98913a0-2b9f-47fa-b5cf-8e222c2a4805"}
+(1 row)
+
+COMMIT
+### DEDUPE-2: REPLAY the identical dispatch (same key)
+BEGIN
+              replay_call               
+----------------------------------------
+ {"sent": false, "reason": "duplicate"}
+(1 row)
+
+COMMIT
+### DEDUPE-3: delivered exactly ONCE despite two dispatches?
+ notification_rows | delivery_rows 
+-------------------+---------------
+                 1 |             1
+(1 row)
+
+### DEDUPE-4: NEGATIVE CONTROL — a DIFFERENT key DOES deliver (not a dead switch)
+BEGIN
+                          second_distinct_message                          
+---------------------------------------------------------------------------
+ {"sent": true, "notification_id": "1cef6813-aaf8-4ba6-8aa4-45270d12834c"}
+(1 row)
+
+COMMIT
+ notification_rows | delivery_rows 
+-------------------+---------------
+                 2 |             2
+(1 row)
+

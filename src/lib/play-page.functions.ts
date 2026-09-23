@@ -32,7 +32,9 @@ export const getPlayPageStats = createServerFn({ method: "GET" }).handler(
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const [players, sessions] = await Promise.all([
         supabaseAdmin.from("profiles").select("*", { count: "exact", head: true }),
-        supabaseAdmin.from("sessions").select("*", { count: "exact", head: true }),
+        // Never select("*") on sessions: qr_token is column-revoked and a
+        // star projection fails the whole query with permission denied.
+        supabaseAdmin.from("sessions").select("id", { count: "exact", head: true }),
       ]);
 
       const playerErr = players.error;

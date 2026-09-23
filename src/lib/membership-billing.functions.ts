@@ -243,11 +243,20 @@ async function listHitPayRecurringByReference(reference: string): Promise<Provid
  * uncertain POST outcome. Returns adopt (exactly 1 live match, validated) or
  * post (0 live matches — the winner may attempt creation) or throws
  * reconciliation (>1 matches, or validation failure).
+ *
+ * P1-4: the zero-match arm additionally records proven-absence provenance
+ * (mark_intent_provider_absent, CAS-guarded to the lease token) so a LATER
+ * claim may release the lane. Without the mark, an uncertain stale lease
+ * holds its lane forever — fail closed, never double-POST. The mark call is
+ * best-effort: if it fails (migration not yet applied / lease moved on),
+ * recovery still returns post for THIS holder, but the lane-hold persists
+ * for the next claimant until provenance lands.
  */
 async function recoverByReference(
   supabaseAdmin: any,
   intent: { id: string; user_id: string; tier: string; amount_cents: number; currency: string },
   userEmail: string,
+  leaseToken?: string | null,
 ): Promise<
   | { action: "post" }
   | { action: "adopted"; recurring_id: string; checkout_url: string | null }
@@ -258,7 +267,24 @@ async function recoverByReference(
     const st = String(s.status ?? "").toLowerCase();
     return st !== "cancelled" && st !== "canceled" && st !== "deleted";
   });
-  if (live.length === 0) return { action: "post" };
+  if (live.length === 0) {
+    // P1-4 provenance: zero live matches for the stable reference means the
+    // uncertain POST provably created nothing. Record it so the lane can
+    // release on the next claim; without this mark the lane holds.
+    if (leaseToken) {
+      try {
+        await supabaseAdmin.rpc("mark_intent_provider_absent", {
+          _intent_id: intent.id,
+          _lease_token: leaseToken,
+        });
+      } catch {
+        // Best-effort provenance: the current holder still proceeds below,
+        // but the next claimant holds until provenance lands. Never fail a
+        // legitimate checkout because the marker write hiccuped.
+      }
+    }
+    return { action: "post" };
+  }
   if (live.length > 1) {
     // DO NOT select randomly. The intent stays leased; every later claim
     // returns recover → recovery → this same refusal until support retires
@@ -566,7 +592,7 @@ export const startMembershipCheckout = createServerFn({ method: "POST" })
         tier: intentRow.tier,
         amount_cents: Number(intentRow.amount_cents),
         currency: String(intentRow.currency ?? "MYR"),
-      }, email);
+      }, email, token);
       if (rec.action === "post") {
         // Re-lease the stale lease (CAS: only a stale lease re-leases, and
         // only the stale holder's token matches). Fresh token, then POST.

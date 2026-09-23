@@ -104,6 +104,27 @@ export async function startEntryCheckout(
     .single();
   if (oErr || !order) throw new Error(oErr?.message ?? "order_create_failed");
 
+  // P1-1: server-owned fulfilment binding. The webhook consumes ONLY this
+  // row — never orders.notes. The tag stays in `notes` as display text for
+  // operators and receipts, but it is not authority anymore.
+  // The tag shape is server-vouched: `<kind>:<entity_id>`, colon-delimited,
+  // free of user input (see notesTag doc above). A malformed tag here means
+  // the caller passed garbage — fail before the payment page, not after.
+  const parsedTag = parseEntryTag(input.notesTag);
+  if (!parsedTag) throw new Error("entry_tag_invalid");
+  const { error: bindErr } = await supabaseAdmin
+    .from("order_entitlements")
+    .insert({
+      order_id: order.id as string,
+      kind: parsedTag.kind,
+      target_id: parsedTag.entityId,
+      user_id: input.userId,
+      amount_cents: amount,
+      currency,
+      state: "pending",
+    });
+  if (bindErr) throw new Error(bindErr?.message ?? "entitlement_binding_failed");
+
   // Record which payment environment this entry was created in. The store
   // checkouts have done this since 20260828120000; competition entry never
   // did, so it fell through to the column default of 'sandbox'. Once live keys
@@ -184,8 +205,11 @@ export function entryTag(kind: string, entityId: string): string {
 
 /**
  * Parse an `orders.notes` value back into its entry kind and id.
- * Returns null for anything that is not a recognised entry tag, so an ordinary
- * store order is never mistaken for a competition entry.
+ *
+ * DISPLAY-ONLY. Since P1-1 this is NOT fulfilment authority — the webhook
+ * consumes `order_entitlements` (server-owned, immutable). This stays for
+ * admin display / audit copy and for the pre-P1-1 test ratchet. It must never
+ * be re-wired into a fulfilment path.
  */
 export function parseEntryTag(
   notes: string | null | undefined,

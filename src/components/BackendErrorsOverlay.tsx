@@ -10,10 +10,12 @@ import { reportClientError } from "@/lib/error-reporter";
  * the route path the call originated on. Helps diagnose per-tab breakage
  * (RLS, 403, 401, 5xx) without needing devtools open.
  *
- * Activation:
- *   - Always mounted in `import.meta.env.DEV`
- *   - In any env when `localStorage.ilwir.debug.backend === "1"` or the URL
- *     contains `?debug=backend`
+ * Activation: `import.meta.env.DEV` ONLY. Client-controlled signals
+ * (localStorage flags, `?debug=` query strings) MUST NOT enable this panel:
+ * it renders table names, policy/grant rules, PostgREST codes and hints, and
+ * any visitor who could flip it on in production would read backend
+ * internals. Operator signal is preserved server-side — database-access
+ * failures are still reported via `reportClientError` telemetry.
  */
 
 type Failure = {
@@ -49,16 +51,18 @@ function tabFromPath(p: string) {
   return seg ? `/${seg}` : "/";
 }
 
+/**
+ * Pure activation predicate — DEV builds only. Exported for the production
+ * negative test: no combination of query strings, localStorage values, or
+ * caller-supplied flags may enable backend-internals rendering outside DEV.
+ */
+export function shouldEnableDiagnostics(env: { isDev: boolean }): boolean {
+  return env.isDev === true;
+}
+
 function isEnabled() {
   if (typeof window === "undefined") return false;
-  if (import.meta.env?.DEV) return true;
-  try {
-    if (localStorage.getItem("ilwir.debug.backend") === "1") return true;
-    if (new URLSearchParams(location.search).get("debug") === "backend") return true;
-  } catch {
-    // ignore
-  }
-  return false;
+  return shouldEnableDiagnostics({ isDev: !!import.meta.env?.DEV });
 }
 
 export function BackendErrorsOverlay() {

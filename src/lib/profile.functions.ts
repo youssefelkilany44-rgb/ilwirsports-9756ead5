@@ -8,7 +8,7 @@ import { z } from "zod";
 import { levelFromXp } from "@/lib/xp-utils";
 import { REWARDS_CATALOG } from "@/lib/rewards-catalog";
 import { grantEligibleRewards } from "@/lib/reward-unlocks";
-import { localDateInTz } from "@/lib/prayer-reference";
+import { localDateInTz } from "@/lib/time-zone";
 import { currentDayStreak } from "@/lib/day-streak";
 import { logXpAwardFailure } from "@/lib/xp-logger.server";
 import { withServerFnLogging } from "@/lib/serverfn-logger";

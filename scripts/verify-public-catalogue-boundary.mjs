@@ -18,6 +18,14 @@ const reconciliation = await readFile(
   new URL("supabase/migrations/20260912100000_public_catalogue_boundary_reconcile.sql", root),
   "utf8",
 );
+const variantRepair = await readFile(
+  new URL("supabase/migrations/20260914114611_9e70aca5-1d6f-4274-b922-90d69f016948.sql", root),
+  "utf8",
+);
+const finalBoundary = await readFile(
+  new URL("supabase/migrations/20260914114939_22f2e8ff-759f-4aab-84d4-1906077d83ad.sql", root),
+  "utf8",
+);
 
 async function role(name) {
   await db.exec(`RESET ROLE; SET ROLE ${name}`);
@@ -40,6 +48,13 @@ await db.exec(`
   AS $$ SELECT '{}'::jsonb $$;
 `);
 await db.exec(reconciliation);
+
+// This later repair follows the reconciliation in a fresh migration replay.
+// It must preserve a queryable parent view; recreating the view from itself
+// appears to apply but leaves PostgreSQL with an infinitely recursive rule.
+await db.exec(variantRepair);
+await db.query("SELECT id FROM public.store_public_products LIMIT 1");
+await db.exec(finalBoundary);
 
 await db.exec(`
   SET ROLE service_role;

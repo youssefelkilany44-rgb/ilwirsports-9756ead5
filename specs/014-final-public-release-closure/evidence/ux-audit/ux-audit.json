@@ -1,0 +1,5229 @@
+{
+  "task": "T-014-140",
+  "generatedAt": "2026-09-21T19:34:08.279Z",
+  "base": "http://127.0.0.1:4319",
+  "targetKind": "LOCAL",
+  "browser": "chrome 153.0.8010.48",
+  "mode": "PLAYWRIGHT",
+  "widths": [
+    320,
+    360,
+    375,
+    390,
+    430,
+    768
+  ],
+  "checks": [
+    "overflow",
+    "targets",
+    "contrast",
+    "focus",
+    "states",
+    "deadControls"
+  ],
+  "surfaces": [
+    {
+      "surface": "/sessions",
+      "width": 320,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "ok": true
+        },
+        "targets": {
+          "checked": 58,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Nearby Sessions",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(18, 18, 18)",
+              "ratio": 1.12,
+              "need": 4.5,
+              "fontSize": 10,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": false
+            },
+            {
+              "tag": "h2",
+              "text": "Golden Week",
+              "color": "lab(74.6138 10.1836 51.567)",
+              "background": "rgb(37, 24, 0)",
+              "ratio": 4.33,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            },
+            {
+              "tag": "button",
+              "text": "Try again",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 25,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/sessions",
+      "width": 320,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "ok": true
+        },
+        "targets": {
+          "checked": 58,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Nearby Sessions",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(18, 18, 18)",
+              "ratio": 1.12,
+              "need": 4.5,
+              "fontSize": 10,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": false
+            },
+            {
+              "tag": "h2",
+              "text": "Golden Week",
+              "color": "lab(74.6138 10.1836 51.567)",
+              "background": "rgb(37, 24, 0)",
+              "ratio": 4.33,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            },
+            {
+              "tag": "button",
+              "text": "Try again",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 25,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/sessions",
+      "width": 360,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "ok": true
+        },
+        "targets": {
+          "checked": 58,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Nearby Sessions",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(18, 18, 18)",
+              "ratio": 1.12,
+              "need": 4.5,
+              "fontSize": 10,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": false
+            },
+            {
+              "tag": "h2",
+              "text": "Golden Week",
+              "color": "lab(74.6138 10.1836 51.567)",
+              "background": "rgb(37, 24, 0)",
+              "ratio": 4.33,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            },
+            {
+              "tag": "button",
+              "text": "Try again",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 25,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/sessions",
+      "width": 360,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "ok": true
+        },
+        "targets": {
+          "checked": 58,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Nearby Sessions",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(18, 18, 18)",
+              "ratio": 1.12,
+              "need": 4.5,
+              "fontSize": 10,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": false
+            },
+            {
+              "tag": "h2",
+              "text": "Golden Week",
+              "color": "lab(74.6138 10.1836 51.567)",
+              "background": "rgb(37, 24, 0)",
+              "ratio": 4.33,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            },
+            {
+              "tag": "button",
+              "text": "Try again",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 25,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/sessions",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 58,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Nearby Sessions",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(18, 18, 18)",
+              "ratio": 1.12,
+              "need": 4.5,
+              "fontSize": 10,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": false
+            },
+            {
+              "tag": "h2",
+              "text": "Golden Week",
+              "color": "lab(74.6138 10.1836 51.567)",
+              "background": "rgb(37, 24, 0)",
+              "ratio": 4.33,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            },
+            {
+              "tag": "button",
+              "text": "Try again",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 25,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/sessions",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 58,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Nearby Sessions",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(18, 18, 18)",
+              "ratio": 1.12,
+              "need": 4.5,
+              "fontSize": 10,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": false
+            },
+            {
+              "tag": "h2",
+              "text": "Golden Week",
+              "color": "lab(74.6138 10.1836 51.567)",
+              "background": "rgb(37, 24, 0)",
+              "ratio": 4.33,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            },
+            {
+              "tag": "button",
+              "text": "Try again",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 25,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/sessions",
+      "width": 390,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "ok": true
+        },
+        "targets": {
+          "checked": 58,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Nearby Sessions",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(18, 18, 18)",
+              "ratio": 1.12,
+              "need": 4.5,
+              "fontSize": 10,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": false
+            },
+            {
+              "tag": "h2",
+              "text": "Golden Week",
+              "color": "lab(74.6138 10.1836 51.567)",
+              "background": "rgb(37, 24, 0)",
+              "ratio": 4.33,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            },
+            {
+              "tag": "button",
+              "text": "Try again",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 25,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/sessions",
+      "width": 390,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "ok": true
+        },
+        "targets": {
+          "checked": 58,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Nearby Sessions",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(18, 18, 18)",
+              "ratio": 1.12,
+              "need": 4.5,
+              "fontSize": 10,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": false
+            },
+            {
+              "tag": "h2",
+              "text": "Golden Week",
+              "color": "lab(74.6138 10.1836 51.567)",
+              "background": "rgb(37, 24, 0)",
+              "ratio": 4.33,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            },
+            {
+              "tag": "button",
+              "text": "Try again",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 25,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/sessions",
+      "width": 430,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "ok": true
+        },
+        "targets": {
+          "checked": 58,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Nearby Sessions",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(18, 18, 18)",
+              "ratio": 1.12,
+              "need": 4.5,
+              "fontSize": 10,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": false
+            },
+            {
+              "tag": "h2",
+              "text": "Golden Week",
+              "color": "lab(74.6138 10.1836 51.567)",
+              "background": "rgb(37, 24, 0)",
+              "ratio": 4.33,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            },
+            {
+              "tag": "button",
+              "text": "Try again",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 25,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/sessions",
+      "width": 430,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "ok": true
+        },
+        "targets": {
+          "checked": 58,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Nearby Sessions",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(18, 18, 18)",
+              "ratio": 1.12,
+              "need": 4.5,
+              "fontSize": 10,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": false
+            },
+            {
+              "tag": "h2",
+              "text": "Golden Week",
+              "color": "lab(74.6138 10.1836 51.567)",
+              "background": "rgb(37, 24, 0)",
+              "ratio": 4.33,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            },
+            {
+              "tag": "button",
+              "text": "Try again",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 25,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/sessions",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 58,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 57,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Nearby Sessions",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(18, 18, 18)",
+              "ratio": 1.12,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": false
+            },
+            {
+              "tag": "h2",
+              "text": "Golden Week",
+              "color": "lab(74.6138 10.1836 51.567)",
+              "background": "rgb(37, 24, 0)",
+              "ratio": 4.33,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            },
+            {
+              "tag": "button",
+              "text": "Try again",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 25,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/sessions",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 58,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 57,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Nearby Sessions",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(18, 18, 18)",
+              "ratio": 1.12,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "All",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 0, 0)",
+              "ratio": 1,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": false
+            },
+            {
+              "tag": "h2",
+              "text": "Golden Week",
+              "color": "lab(74.6138 10.1836 51.567)",
+              "background": "rgb(37, 24, 0)",
+              "ratio": 4.33,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            },
+            {
+              "tag": "button",
+              "text": "Try again",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 5,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 25,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/chats",
+      "width": 320,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "ok": true
+        },
+        "targets": {
+          "checked": 25,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 25,
+          "withVisibleRing": 25,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/chats",
+      "width": 320,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "ok": true
+        },
+        "targets": {
+          "checked": 25,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 25,
+          "withVisibleRing": 25,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/chats",
+      "width": 360,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "ok": true
+        },
+        "targets": {
+          "checked": 25,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 25,
+          "withVisibleRing": 25,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/chats",
+      "width": 360,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "ok": true
+        },
+        "targets": {
+          "checked": 25,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 25,
+          "withVisibleRing": 25,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/chats",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 25,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 25,
+          "withVisibleRing": 25,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/chats",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 25,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 25,
+          "withVisibleRing": 25,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/chats",
+      "width": 390,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "ok": true
+        },
+        "targets": {
+          "checked": 25,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 25,
+          "withVisibleRing": 25,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/chats",
+      "width": 390,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "ok": true
+        },
+        "targets": {
+          "checked": 25,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 25,
+          "withVisibleRing": 25,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/chats",
+      "width": 430,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "ok": true
+        },
+        "targets": {
+          "checked": 25,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 25,
+          "withVisibleRing": 25,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/chats",
+      "width": 430,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "ok": true
+        },
+        "targets": {
+          "checked": 25,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 25,
+          "withVisibleRing": 25,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/chats",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 25,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 25,
+          "withVisibleRing": 25,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/chats",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 25,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 25,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 25,
+          "withVisibleRing": 25,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/clubs",
+      "width": 320,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "ok": true
+        },
+        "targets": {
+          "checked": 39,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 35,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Found",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 5,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/clubs",
+      "width": 320,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "ok": true
+        },
+        "targets": {
+          "checked": 39,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 35,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Found",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 5,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/clubs",
+      "width": 360,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "ok": true
+        },
+        "targets": {
+          "checked": 39,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 35,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Found",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 5,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/clubs",
+      "width": 360,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "ok": true
+        },
+        "targets": {
+          "checked": 39,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 35,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Found",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 5,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/clubs",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 39,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 35,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Found",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 5,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/clubs",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 39,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 35,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Found",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 5,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/clubs",
+      "width": 390,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "ok": true
+        },
+        "targets": {
+          "checked": 39,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 35,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Found",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 5,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/clubs",
+      "width": 390,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "ok": true
+        },
+        "targets": {
+          "checked": 39,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 35,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Found",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 5,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/clubs",
+      "width": 430,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "ok": true
+        },
+        "targets": {
+          "checked": 39,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 35,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Found",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 5,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/clubs",
+      "width": 430,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "ok": true
+        },
+        "targets": {
+          "checked": 39,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 35,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Found",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 5,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/clubs",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 39,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 37,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Found",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 5,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/clubs",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 39,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 37,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "span",
+              "text": "Found",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 13,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 28,
+          "withVisibleRing": 28,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 5,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/deen",
+      "width": 320,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "ok": true
+        },
+        "targets": {
+          "checked": 24,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 24,
+          "withVisibleRing": 24,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/deen",
+      "width": 320,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "ok": true
+        },
+        "targets": {
+          "checked": 24,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 24,
+          "withVisibleRing": 24,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/deen",
+      "width": 360,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "ok": true
+        },
+        "targets": {
+          "checked": 24,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 24,
+          "withVisibleRing": 24,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/deen",
+      "width": 360,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "ok": true
+        },
+        "targets": {
+          "checked": 24,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 24,
+          "withVisibleRing": 24,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/deen",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 24,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 24,
+          "withVisibleRing": 24,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/deen",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 24,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 24,
+          "withVisibleRing": 24,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/deen",
+      "width": 390,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "ok": true
+        },
+        "targets": {
+          "checked": 24,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 24,
+          "withVisibleRing": 24,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/deen",
+      "width": 390,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "ok": true
+        },
+        "targets": {
+          "checked": 24,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 24,
+          "withVisibleRing": 24,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/deen",
+      "width": 430,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "ok": true
+        },
+        "targets": {
+          "checked": 24,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 24,
+          "withVisibleRing": 24,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/deen",
+      "width": 430,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "ok": true
+        },
+        "targets": {
+          "checked": 24,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 24,
+          "withVisibleRing": 24,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/deen",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 24,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 24,
+          "withVisibleRing": 24,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/deen",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 24,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 24,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 24,
+          "withVisibleRing": 24,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": true,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 320,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "ok": true
+        },
+        "targets": {
+          "checked": 43,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 52,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "p",
+              "text": "Reach Host Level 5 to unlock the early-access wi",
+              "color": "lab(67.5459 -0.00938773 1.90922)",
+              "background": "rgb(0, 96, 53)",
+              "ratio": 2.64,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 320,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "ok": true
+        },
+        "targets": {
+          "checked": 43,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 52,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "p",
+              "text": "Reach Host Level 5 to unlock the early-access wi",
+              "color": "lab(67.5459 -0.00938773 1.90922)",
+              "background": "rgb(0, 96, 53)",
+              "ratio": 2.64,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 360,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "ok": true
+        },
+        "targets": {
+          "checked": 43,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 52,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "p",
+              "text": "Reach Host Level 5 to unlock the early-access wi",
+              "color": "lab(67.5459 -0.00938773 1.90922)",
+              "background": "rgb(0, 96, 53)",
+              "ratio": 2.64,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 360,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "ok": true
+        },
+        "targets": {
+          "checked": 43,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 52,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "p",
+              "text": "Reach Host Level 5 to unlock the early-access wi",
+              "color": "lab(67.5459 -0.00938773 1.90922)",
+              "background": "rgb(0, 96, 53)",
+              "ratio": 2.64,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 43,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 52,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "p",
+              "text": "Reach Host Level 5 to unlock the early-access wi",
+              "color": "lab(67.5459 -0.00938773 1.90922)",
+              "background": "rgb(0, 96, 53)",
+              "ratio": 2.64,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 43,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 52,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "p",
+              "text": "Reach Host Level 5 to unlock the early-access wi",
+              "color": "lab(67.5459 -0.00938773 1.90922)",
+              "background": "rgb(0, 96, 53)",
+              "ratio": 2.64,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 390,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "ok": true
+        },
+        "targets": {
+          "checked": 43,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 52,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "p",
+              "text": "Reach Host Level 5 to unlock the early-access wi",
+              "color": "lab(67.5459 -0.00938773 1.90922)",
+              "background": "rgb(0, 96, 53)",
+              "ratio": 2.64,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 390,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "ok": true
+        },
+        "targets": {
+          "checked": 43,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 52,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "p",
+              "text": "Reach Host Level 5 to unlock the early-access wi",
+              "color": "lab(67.5459 -0.00938773 1.90922)",
+              "background": "rgb(0, 96, 53)",
+              "ratio": 2.64,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 430,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "ok": true
+        },
+        "targets": {
+          "checked": 43,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 52,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "p",
+              "text": "Reach Host Level 5 to unlock the early-access wi",
+              "color": "lab(67.5459 -0.00938773 1.90922)",
+              "background": "rgb(0, 96, 53)",
+              "ratio": 2.64,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 430,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "ok": true
+        },
+        "targets": {
+          "checked": 43,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 52,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "p",
+              "text": "Reach Host Level 5 to unlock the early-access wi",
+              "color": "lab(67.5459 -0.00938773 1.90922)",
+              "background": "rgb(0, 96, 53)",
+              "ratio": 2.64,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 44,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "p",
+              "text": "Reach Host Level 5 to unlock the early-access wi",
+              "color": "lab(67.5459 -0.00938773 1.90922)",
+              "background": "rgb(0, 96, 53)",
+              "ratio": 2.64,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/store",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 44,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 55,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "I",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            },
+            {
+              "tag": "p",
+              "text": "Reach Host Level 5 to unlock the early-access wi",
+              "color": "lab(67.5459 -0.00938773 1.90922)",
+              "background": "rgb(0, 96, 53)",
+              "ratio": 2.64,
+              "need": 4.5,
+              "fontSize": 12,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 40,
+          "withVisibleRing": 39,
+          "missingRing": [
+            {
+              "tag": "input",
+              "text": "",
+              "outline": "none 1px",
+              "boxShadow": "none"
+            }
+          ],
+          "missingCount": 1,
+          "ok": false
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": false,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 8,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 320,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 320,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 320,
+          "viewportWidth": 320,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 360,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 360,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 360,
+          "viewportWidth": 360,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 375,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 375,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 375,
+          "viewportWidth": 375,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 390,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 390,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 390,
+          "viewportWidth": 390,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 430,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 430,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 430,
+          "viewportWidth": 430,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 768,
+      "theme": "light",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    },
+    {
+      "surface": "/profile",
+      "width": 768,
+      "theme": "dark",
+      "results": {
+        "overflow": {
+          "bodyScrollWidth": 768,
+          "viewportWidth": 768,
+          "ok": true
+        },
+        "targets": {
+          "checked": 23,
+          "minPx": 44,
+          "offenders": [],
+          "offenderCount": 0,
+          "ok": true
+        },
+        "contrast": {
+          "checked": 23,
+          "offenders": [
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(7, 7, 7)",
+              "ratio": 1.04,
+              "need": 4.5,
+              "fontSize": 11,
+              "gradientSampled": false
+            },
+            {
+              "tag": "span",
+              "text": "Sign in",
+              "color": "lab(1.98454 0 0)",
+              "background": "rgb(0, 99, 0)",
+              "ratio": 2.77,
+              "need": 4.5,
+              "fontSize": 14,
+              "gradientSampled": true
+            }
+          ],
+          "offenderCount": 2,
+          "ok": false
+        },
+        "focus": {
+          "checked": 23,
+          "withVisibleRing": 23,
+          "missingRing": [],
+          "missingCount": 0,
+          "ok": true
+        },
+        "states": {
+          "dishonestCopy": [],
+          "admitsFailure": false,
+          "hasRecoveryControl": true,
+          "ok": true
+        },
+        "deadControls": {
+          "checked": 6,
+          "deadControls": [],
+          "deadCount": 0,
+          "ok": true
+        }
+      },
+      "consoleErrors": []
+    }
+  ],
+  "summary": {
+    "surfacesMeasured": 72,
+    "surfacesAttempted": 72,
+    "surfacesUnreachable": 0,
+    "surfacesWithFindings": 72,
+    "totalFindings": 84
+  }
+}

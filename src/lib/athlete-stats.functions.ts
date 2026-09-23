@@ -12,7 +12,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { computeCanonicalReputation } from "@/lib/reputation-compute.server";
 import { ovrTier } from "@/lib/stat-meta";
-import { hourInTz, weekdayInTz } from "@/lib/prayer-reference";
+import { hourInTz, weekdayInTz } from "@/lib/time-zone";
 
 export type StatKey = "ATT" | "PAC" | "STA" | "ENG" | "DIS" | "IMM";
 

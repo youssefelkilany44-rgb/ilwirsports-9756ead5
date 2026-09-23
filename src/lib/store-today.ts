@@ -14,7 +14,7 @@
  * order-fulfilment-sla helper, not a second opinion about lateness.
  */
 import { fulfilmentUrgency, AWAITING_DISPATCH } from "@/lib/order-fulfilment-sla";
-import { localDateInTz } from "@/lib/prayer-reference";
+import { localDateInTz } from "@/lib/time-zone";
 
 /** The shop is in Malaysia. "Today" is Kuala Lumpur's today, not the server's. */
 export const STORE_TZ = "Asia/Kuala_Lumpur";

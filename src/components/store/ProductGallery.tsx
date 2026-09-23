@@ -10,7 +10,7 @@
 // Media source of truth stays the product payload (url + position). Alt text
 // derives from product metadata (title + index); hi-res zoom reuses the same
 // source URL (the catalog serves full-resolution files).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
@@ -24,6 +24,12 @@ export interface GalleryMedia {
 export interface ProductGalleryProps {
   images: GalleryMedia[];
   title: string;
+  /**
+   * @deprecated T-014-024 replaced this single-sibling lookup with the generated
+   * width ladder (`ladderSrcSet`). The prop is retained so existing callers and
+   * tests keep compiling; the gallery no longer reads it. Remove only alongside
+   * its call site in `ProductDetail.tsx`.
+   */
   webpSiblingOf: (url: string) => string | null;
   videoThumb?: {
     poster: string | null;
@@ -34,11 +40,60 @@ export interface ProductGalleryProps {
   activeExternalUrl: string | null;
   onSelectImage: (url: string) => void;
   heroEager?: boolean;
+  /**
+   * Video hero override. When set, the hero frame renders this node (the
+   * product video player) INSTEAD of the still carousel — but the gallery
+   * shell (thumbnail rail, counter, viewer) stays mounted. Selecting the
+   * video must change the active media ONLY; it must never replace or
+   * filter the media collection, or the shopper cannot return to stills.
+   */
+  heroOverride?: ReactNode | null;
+  /** Label shown in the counter slot while the override hero is active. */
+  heroOverrideLabel?: string | null;
+  /** Escape/back while the override hero is active returns to stills. */
+  onExitOverride?: () => void;
 }
 
 function clamp(n: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, n));
 }
+
+/**
+ * T-014-024 — delivery ladder resolution.
+ *
+ * The generated rungs are predictable siblings: `<name>-<w>.webp` / `.avif`.
+ * Sources are 1254x1254, so only 320/480/640/960 exist; 1280/1600/2048 were
+ * deliberately NOT generated because they would upscale (never upscale).
+ *
+ * The full-size `<name>.webp` (1254 wide) is the top rung — it already existed
+ * and is what `webpSiblingOf` resolves to, so the widest descriptor stays
+ * truthful without inventing resolution.
+ *
+ * Returns null for any url that is not a ladder-managed PNG, so non-flagship
+ * media keeps the plain `<picture>` path unchanged.
+ */
+const LADDER_WIDTHS = [320, 480, 640, 960] as const;
+
+function ladderSiblingOf(url: string | null | undefined, width: number, fmt: "webp" | "avif"): string | null {
+  if (!url) return null;
+  if (!/\.png(\?|#|$)/i.test(url)) return null;
+  return url.replace(/\.png(\?|#|$)/i, `-${width}.${fmt}$1`);
+}
+
+function ladderSrcSet(url: string | null | undefined, fmt: "webp" | "avif"): string | null {
+  if (!url || !/\.png(\?|#|$)/i.test(url)) return null;
+  const parts = LADDER_WIDTHS.map((w) => {
+    const s = ladderSiblingOf(url, w, fmt);
+    return s ? `${s} ${w}w` : null;
+  }).filter(Boolean) as string[];
+  // Top rung: the full-size sibling (1254px for the flagship sources).
+  const full = url.replace(/\.png(\?|#|$)/i, `.${fmt}$1`);
+  parts.push(`${full} 1254w`);
+  return parts.join(", ");
+}
+
+/** Honest `sizes`: the hero is full-bleed on mobile, half-width from md up. */
+const GALLERY_SIZES = "(max-width: 767px) 100vw, 50vw";
 
 export function ProductGallery({
   images,
@@ -48,6 +103,9 @@ export function ProductGallery({
   activeExternalUrl,
   onSelectImage,
   heroEager = true,
+  heroOverride = null,
+  heroOverrideLabel = null,
+  onExitOverride,
 }: ProductGalleryProps) {
   const { t } = useI18n();
   const reduced = useMotionPreference();
@@ -67,18 +125,26 @@ export function ProductGallery({
   const panRef = useRef({ x: 0, y: 0, sx: 0, sy: 0, active: false });
 
   // The parent owns the canonical selected image (variant/media relationship).
-  // Resolve it to an index; fall back to 0.
-  const selected = useMemo(() => {
-    if (images.length === 0) return 0;
+  // Resolve it to an index.
+  //
+  // T-014-023: a package with NO distinct media resolves to `null` (or to a url
+  // outside the set). Both mean "keep the current frame". The previous
+  // `return 0` fallback was a silent reset-to-first-image, which is the exact
+  // 013 T122 negative control.
+  const matchedIndex = useMemo(() => {
+    if (images.length === 0 || !activeExternalUrl) return null;
     const i = images.findIndex((m) => m.url === activeExternalUrl);
-    return i >= 0 ? i : 0;
+    return i >= 0 ? i : null;
   }, [images, activeExternalUrl]);
-  useEffect(() => setIndex(selected), [selected]);
 
   useEffect(() => {
-    if (!embla) return;
-    embla.scrollTo(selected, true);
-  }, [embla, selected]);
+    if (matchedIndex !== null) setIndex(matchedIndex);
+  }, [matchedIndex]);
+
+  useEffect(() => {
+    if (!embla || matchedIndex === null) return;
+    embla.scrollTo(matchedIndex, true);
+  }, [embla, matchedIndex]);
 
   useEffect(() => {
     if (!embla) return;
@@ -152,6 +218,20 @@ export function ProductGallery({
       window.removeEventListener("popstate", onPop);
     };
   }, [viewerOpen, goTo, index, zoom]);
+
+  // Override hero (product video): Escape returns to stills. The viewer owns
+  // Escape while open, so this listener yields to it.
+  useEffect(() => {
+    if (!heroOverride || viewerOpen || !onExitOverride) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onExitOverride();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [heroOverride, viewerOpen, onExitOverride]);
 
   const resetZoom = useCallback(() => {
     setZoom(1);
@@ -243,17 +323,45 @@ export function ProductGallery({
 
   const current = images[index] ?? images[0] ?? null;
   const showArrows = images.length > 1;
+  // T-014-022: clamp, do not go inert. `index === 0 && images.length <= 1` was
+  // unreachable whenever the arrows render (showArrows requires length > 1), so
+  // neither arrow ever disabled — a silently inert control.
+  const atStart = index <= 0;
+  const atEnd = index >= images.length - 1;
   const labelled = (i: number) =>
     t("store.product.galleryImageLabel", { title, current: i + 1, total: images.length });
 
+  // T-014-021: a rail that clips must signpost the overflow. Five items on a
+  // 320px viewport is exactly the clipping range, and Baymard's finding is that
+  // truncating thumbnails without an indicator makes users miss visuals.
+  const thumbsRef = useRef<HTMLDivElement>(null);
+  const [thumbsOverflow, setThumbsOverflow] = useState(false);
+  const measureThumbs = useCallback(() => {
+    const el = thumbsRef.current;
+    if (!el) return;
+    setThumbsOverflow(el.scrollWidth - el.clientWidth > 2);
+  }, []);
+  useEffect(() => {
+    measureThumbs();
+    const el = thumbsRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measureThumbs);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [measureThumbs, images.length, videoThumb]);
+
   return (
     <div data-testid="pdp-gallery">
-      {/* Hero carousel: native-feeling swipe, deterministic snap, no CLS. */}
+      {/* Hero: override (video) or still carousel. The collection behind the
+          hero never changes with the selection — only the active frame does. */}
       <div
         ref={heroWrapRef}
         className="aspect-square w-full overflow-hidden rounded-3xl bg-gradient-to-br from-graphite to-card ring-1 ring-border"
+        data-testid={heroOverride ? "pdp-gallery-hero-video" : "pdp-gallery-hero-stills"}
       >
-        {images.length === 0 ? (
+        {heroOverride ? (
+          heroOverride
+        ) : images.length === 0 ? (
           <div className="grid h-full place-items-center" role="img" aria-label={title}>
             <span className="text-mist" aria-hidden="true">◆</span>
           </div>
@@ -276,8 +384,22 @@ export function ProductGallery({
                     className="block h-full w-full cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                   >
                     <picture className="pointer-events-none block h-full w-full">
-                      {webpSiblingOf(m.url) && (
-                        <source srcSet={webpSiblingOf(m.url)!} type="image/webp" />
+                      {/* T-014-024: AVIF → WebP → PNG. Each source carries the
+                          truthful width ladder; a browser that supports none
+                          falls back to the PNG `src` below. */}
+                      {ladderSrcSet(m.url, "avif") && (
+                        <source
+                          srcSet={ladderSrcSet(m.url, "avif")!}
+                          sizes={GALLERY_SIZES}
+                          type="image/avif"
+                        />
+                      )}
+                      {ladderSrcSet(m.url, "webp") && (
+                        <source
+                          srcSet={ladderSrcSet(m.url, "webp")!}
+                          sizes={GALLERY_SIZES}
+                          type="image/webp"
+                        />
                       )}
                       <img
                         src={m.url}
@@ -297,8 +419,9 @@ export function ProductGallery({
         )}
       </div>
 
-      {/* Counter + arrows + zoom affordance. */}
-      {images.length > 0 && (
+      {/* Counter + arrows + zoom affordance. In override mode the slot names
+          the active media instead of counting stills. */}
+      {(images.length > 0 || heroOverride) && (
         <div className="mt-2 flex items-center justify-between gap-2">
           <p
             className="text-xs tabular-nums text-mist"
@@ -306,34 +429,41 @@ export function ProductGallery({
             aria-live="polite"
             data-testid="pdp-gallery-counter"
           >
-            {t("store.product.galleryCounter", { current: index + 1, total: images.length })}
+            {heroOverride
+              ? (heroOverrideLabel ?? videoThumb?.playLabel ?? title)
+              : t("store.product.galleryCounter", { current: index + 1, total: images.length })}
           </p>
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => openViewer(index)}
-              aria-label={t("store.product.openViewer")}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400"
-            >
-              <ZoomIn className="h-4 w-4" aria-hidden="true" />
-            </button>
+            {/* No still-viewer affordance while the video heroes: opening a
+                still viewer over a playing video strands its audio behind an
+                overlay. Stills are one thumb tap away. */}
+            {!heroOverride && (
+              <button
+                type="button"
+                onClick={() => openViewer(index)}
+                aria-label={t("store.product.openViewer")}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
+                <ZoomIn className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
             {showArrows && (
               <>
                 <button
                   type="button"
                   onClick={() => goTo(index - 1)}
-                  disabled={index === 0 && images.length <= 1}
+                  disabled={atStart}
                   aria-label={t("store.product.prevImage")}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40"
+                  className="hidden h-11 w-11 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40 md:inline-flex"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={() => goTo(index + 1)}
-                  disabled={index === images.length - 1 && images.length <= 1}
+                  disabled={atEnd}
                   aria-label={t("store.product.nextImage")}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40"
+                  className="hidden h-11 w-11 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-40 md:inline-flex"
                 >
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -346,6 +476,8 @@ export function ProductGallery({
       {/* Thumbnail rail: real buttons with selected state exposed to SR. */}
       {(videoThumb || images.length > 1) && (
         <div
+          ref={thumbsRef}
+          onScroll={measureThumbs}
           className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]"
           role="group"
           aria-label={t("store.product.thumbnailsLabel")}
@@ -398,8 +530,13 @@ export function ProductGallery({
                 }`}
               >
                 <picture className="block h-full w-full">
-                  {webpSiblingOf(m.url) && (
-                    <source srcSet={webpSiblingOf(m.url)!} type="image/webp" />
+                  {/* Thumbnails render at 64px — the 320w rung is already
+                      generous, so pin it rather than shipping a 1254px file. */}
+                  {ladderSiblingOf(m.url, 320, "avif") && (
+                    <source srcSet={ladderSiblingOf(m.url, 320, "avif")!} type="image/avif" />
+                  )}
+                  {ladderSiblingOf(m.url, 320, "webp") && (
+                    <source srcSet={ladderSiblingOf(m.url, 320, "webp")!} type="image/webp" />
                   )}
                   <img
                     src={m.url}
@@ -413,6 +550,17 @@ export function ProductGallery({
             );
           })}
         </div>
+      )}
+      {thumbsOverflow && (videoThumb || images.length > 1) && (
+        <p
+          data-testid="pdp-thumb-overflow"
+          className="mt-1 text-[11px] tabular-nums text-mist"
+          aria-hidden="true"
+        >
+          {t("store.product.moreThumbs", {
+            count: (videoThumb ? images.length + 1 : images.length) - (videoThumb ? 5 : 4),
+          })}
+        </p>
       )}
 
       {/* Immersive viewer. */}

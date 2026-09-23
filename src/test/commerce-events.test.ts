@@ -66,15 +66,31 @@ describe("commerce analytics dispatch", () => {
     }
   });
 
-  it("does not dispatch when consent is denied", () => {
+  it("does not dispatch BROWSING events when consent is denied", () => {
     window.localStorage.setItem("ilwir.ads_consent", "denied");
 
     trackViewItem(item);
     trackAddToCart(item);
     trackBeginCheckout({ items: [item], value: 259.8, currency: "MYR" });
-    trackPurchase({ transaction_id: "order-denied", items: [item], value: 259.8, currency: "MYR" });
 
     expect(gtag).not.toHaveBeenCalled();
+    expect(fbq).not.toHaveBeenCalled();
+  });
+
+  it("T-014-071 SUPERSEDES THE OLD CONTRACT: a PURCHASE is still measured without ad consent", () => {
+    // This assertion was `expect(gtag).not.toHaveBeenCalled()` for purchase too.
+    // Spec 014 T-014-071 deliberately reverses it: consent and conversion
+    // measurement are two switches, not one. Refusing ad consent used to delete
+    // revenue from measurement, which is not what Consent Mode v2 is for — the
+    // tag still sends a cookieless ping, so the conversion is counted without
+    // personalising anyone. The personalised channel (Meta) stays gated, and
+    // that is asserted here as the negative control.
+    window.localStorage.setItem("ilwir.ads_consent", "denied");
+
+    trackPurchase({ transaction_id: "order-denied", items: [item], value: 259.8, currency: "MYR" });
+
+    expect(gtag).toHaveBeenCalledTimes(1);
+    expect(gtag.mock.calls[0][1]).toBe("purchase");
     expect(fbq).not.toHaveBeenCalled();
   });
 

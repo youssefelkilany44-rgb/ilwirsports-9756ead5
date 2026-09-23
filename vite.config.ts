@@ -44,6 +44,15 @@ function clientOnlyPlugins(plugins: PluginOption): PluginOption {
 const createConfig = defineConfig({
   tanstackStart: {
     server: { entry: "server" },
+    router: {
+      codeSplittingOptions: {
+        // Keep each route's UI states together. The default can lazily emit
+        // separate component, pending, error, and not-found assets for one
+        // route. Loaders stay in the critical route configuration, so data
+        // fetching does not gain another network boundary.
+        defaultBehavior: [["component", "pendingComponent", "errorComponent", "notFoundComponent"]],
+      },
+    },
   },
   vite: {
     optimizeDeps: {

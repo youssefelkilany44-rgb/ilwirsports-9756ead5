@@ -1,0 +1,248 @@
+{
+  "generatedAt": "2026-09-20T20:00:42.470Z",
+  "dryRun": false,
+  "namedLadder": [
+    320,
+    480,
+    640,
+    960,
+    1280,
+    1600,
+    2048
+  ],
+  "neverUpscale": true,
+  "report": [
+    {
+      "name": "signal-jersey",
+      "trueWidth": 1254,
+      "trueHeight": 1254,
+      "eligible": [
+        320,
+        480,
+        640,
+        960
+      ],
+      "skipped": [
+        1280,
+        1600,
+        2048
+      ],
+      "made": [
+        {
+          "w": 320,
+          "fmt": "webp",
+          "bytes": 26332
+        },
+        {
+          "w": 320,
+          "fmt": "avif",
+          "bytes": 21245
+        },
+        {
+          "w": 480,
+          "fmt": "webp",
+          "bytes": 53222
+        },
+        {
+          "w": 480,
+          "fmt": "avif",
+          "bytes": 42704
+        },
+        {
+          "w": 640,
+          "fmt": "webp",
+          "bytes": 89508
+        },
+        {
+          "w": 640,
+          "fmt": "avif",
+          "bytes": 70235
+        },
+        {
+          "w": 960,
+          "fmt": "webp",
+          "bytes": 180996
+        },
+        {
+          "w": 960,
+          "fmt": "avif",
+          "bytes": 134301
+        }
+      ]
+    },
+    {
+      "name": "match-kit",
+      "trueWidth": 1254,
+      "trueHeight": 1254,
+      "eligible": [
+        320,
+        480,
+        640,
+        960
+      ],
+      "skipped": [
+        1280,
+        1600,
+        2048
+      ],
+      "made": [
+        {
+          "w": 320,
+          "fmt": "webp",
+          "bytes": 25652
+        },
+        {
+          "w": 320,
+          "fmt": "avif",
+          "bytes": 20525
+        },
+        {
+          "w": 480,
+          "fmt": "webp",
+          "bytes": 52784
+        },
+        {
+          "w": 480,
+          "fmt": "avif",
+          "bytes": 41834
+        },
+        {
+          "w": 640,
+          "fmt": "webp",
+          "bytes": 90422
+        },
+        {
+          "w": 640,
+          "fmt": "avif",
+          "bytes": 69474
+        },
+        {
+          "w": 960,
+          "fmt": "webp",
+          "bytes": 184606
+        },
+        {
+          "w": 960,
+          "fmt": "avif",
+          "bytes": 139858
+        }
+      ]
+    },
+    {
+      "name": "complete-player-system",
+      "trueWidth": 1254,
+      "trueHeight": 1254,
+      "eligible": [
+        320,
+        480,
+        640,
+        960
+      ],
+      "skipped": [
+        1280,
+        1600,
+        2048
+      ],
+      "made": [
+        {
+          "w": 320,
+          "fmt": "webp",
+          "bytes": 24768
+        },
+        {
+          "w": 320,
+          "fmt": "avif",
+          "bytes": 19051
+        },
+        {
+          "w": 480,
+          "fmt": "webp",
+          "bytes": 47438
+        },
+        {
+          "w": 480,
+          "fmt": "avif",
+          "bytes": 36480
+        },
+        {
+          "w": 640,
+          "fmt": "webp",
+          "bytes": 76994
+        },
+        {
+          "w": 640,
+          "fmt": "avif",
+          "bytes": 58043
+        },
+        {
+          "w": 960,
+          "fmt": "webp",
+          "bytes": 146530
+        },
+        {
+          "w": 960,
+          "fmt": "avif",
+          "bytes": 106432
+        }
+      ]
+    },
+    {
+      "name": "system-accessories",
+      "trueWidth": 1254,
+      "trueHeight": 1254,
+      "eligible": [
+        320,
+        480,
+        640,
+        960
+      ],
+      "skipped": [
+        1280,
+        1600,
+        2048
+      ],
+      "made": [
+        {
+          "w": 320,
+          "fmt": "webp",
+          "bytes": 10950
+        },
+        {
+          "w": 320,
+          "fmt": "avif",
+          "bytes": 8054
+        },
+        {
+          "w": 480,
+          "fmt": "webp",
+          "bytes": 20424
+        },
+        {
+          "w": 480,
+          "fmt": "avif",
+          "bytes": 14723
+        },
+        {
+          "w": 640,
+          "fmt": "webp",
+          "bytes": 31976
+        },
+        {
+          "w": 640,
+          "fmt": "avif",
+          "bytes": 22371
+        },
+        {
+          "w": 960,
+          "fmt": "webp",
+          "bytes": 66266
+        },
+        {
+          "w": 960,
+          "fmt": "avif",
+          "bytes": 41613
+        }
+      ]
+    }
+  ]
+}

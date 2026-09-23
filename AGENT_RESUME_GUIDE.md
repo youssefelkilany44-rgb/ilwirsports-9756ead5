@@ -1,5 +1,549 @@
 ﻿# FINAL MAIN CONVERGENCE POINTER - 2026-09-12
 
+## 2026-09-22 - Store Bundles admin-journey repair (local, not pushed)
+
+- DID: moved `/admin/store/bundles` from the generic authenticated route tree
+  into the Store admin subtree. The generated router now makes it a child of
+  `AdminStoreRoute`, so it inherits the Store shell and the admin route gate.
+- DID: aligned Bundle reads and mutations with the central Store role policy:
+  `admin`/`super_admin` have full access, `store_manager` can read and edit,
+  and `moderator` can read only. Successful create, update, and delete actions
+  now record best-effort before/after admin-audit entries. Read-only staff see
+  existing bundles without unusable create, save, or delete controls.
+- VERIFIED: focused Store contracts passed **42/42**. Direct TypeScript,
+  `git diff --check`, and a fresh Vite build passed. The generated-route guard
+  checks all **22** Store-shell destinations and confirms every one inherits
+  `AdminStoreRoute`.
+- NOT PROVEN: no authenticated staff session, Bundle mutation, audit row,
+  deployed Store shell, database RLS policy, or TestSprite candidate-build run
+  occurred. This is a local source and generated-router checkpoint only.
+
+## 2026-09-22 - Store PDP audit false-green repair (local, not pushed)
+
+- DID: tightened `/admin/store/pdp-check` so a phone-frame preview can pass
+  only after it finds the loaded PDP, an authoritative price, a primary purchase
+  control, reviews, FAQ, and trust regions, with no page or region overflow.
+  Missing evidence now reports a failure instead of silently passing.
+- DID: added stable PDP test identifiers and a pure DOM-inspection contract with
+  positive, missing-primary-CTA, overflow, and wiring coverage. A source trace
+  also confirms the Store shell's `Preview` is a route link and `Deploy live`
+  calls the authenticated, permission-gated deployment server function/RPC;
+  homepage save, reorder, and delete controls call their respective server
+  functions.
+- VERIFIED: focused PDP, Store-admin five-state, and Store-flow tests passed
+  **58/58**; direct TypeScript and `git diff --check` passed.
+- NOT PROVEN: no authenticated Store-admin mutation, rendered product fixture,
+  real deployment, payment, RLS, or candidate-deployment browser run occurred.
+
+## 2026-09-22 - Browser-runtime and client-budget repair (local, not pushed)
+
+- DID: corrected the release bundle gate to inspect browser assets only. TanStack
+  Start emits browser code in `.output/public/assets` and Worker/SSR code in
+  `.output/server`; counting both made the client budget structurally false.
+  The corrected gate exposes two real debts: **732** client assets (limit 400)
+  and the initial main asset at **2.14 MiB** (limit 2 MiB). Limits were not raised.
+- DID: replaced the public debug endpoint's obsolete synthetic server-function
+  probes. Current IDs are build-generated hashes, so it now reports only
+  version/preflight state and an honest unprobed inventory. The post-build E2E
+  resolves emitted IDs from the Worker manifest and rejects lookup/method-crash
+  bodies hidden behind a soft HTTP-200 fallback.
+- DID: changed `npm run preview` from Vite's incompatible static preview to the
+  emitted Cloudflare Worker config. Local Chrome proof covered six public routes
+  at 375px LTR/RTL and desktop: zero measured overflow, small visible controls,
+  keyboard dead ends, thin states, or incorrect content-H1 counts. The Home
+  route is deliberately excluded on loopback because the local asset binding
+  serves the Capacitor shell before the Worker; it must be tested on a candidate
+  deployment.
+- VERIFIED: targeted bundle/debug tests passed **3/3**, TypeScript passed, a
+  fresh Worker build passed, and the strengthened visual harness passed **18/18**
+  via system Chrome. Contrast findings remain diagnostic because gradient and
+  translucent final-paint sampling needs pixel-aware/deployed evidence.
+- NOT PROVEN: no candidate deployment, TestSprite run, authenticated admin flow,
+  live checkout/HitPay, or production RLS/migration action occurred.
+
+## 2026-09-22 - Shared-shell and fallback-heading follow-up (local, not pushed)
+
+- DID: moved generic timezone formatting into `src/lib/time-zone.ts`, leaving
+  the JAKIM geometry and resolver in the Deen-only reference module. Client-
+  reachable server-function helpers now import the small timezone module. A
+  source-map check on the final browser build found neither the geometry data
+  nor `prayer-reference` in `main`; the resolver remains a separate lazy chunk.
+- DID: compacted the six translated base dictionaries without changing their
+  public lookup shape, then repaired two browser-found page-heading defects.
+  Chats now has one route heading, and Deen preserves its `Deen` heading while
+  loading, signed-out/auth-lapsed, or showing a data error.
+- VERIFIED: the targeted timezone, JAKIM, i18n, and bundle contracts passed
+  **48/48**; TypeScript and a fresh Worker build passed. The browser asset
+  report is **10.98 MiB** total and `main` is **1,995.2 KiB**, both below their
+  unchanged 12 MiB and 2 MiB limits. Focused Chrome artifact rows for Chats and
+  Deen at 375px LTR/RTL and desktop each record one H1, zero overflow, zero
+  undersized controls, and no keyboard dead end.
+- NOT GREEN: `scripts/check-bundle-size.mjs` still fails the unchanged
+  **400-chunk** limit at **733** chunks. A route-family manual-chunk trial was
+  rejected and removed because it introduced circular chunk dependencies and a
+  2.43 MiB admin chunk. The local Playwright process also failed to exit after
+  all focused rows completed, so the per-row browser evidence is valid but is
+  not a terminal full-suite pass.
+- NOT PROVEN: the local Worker fell back to sign-in due absent backend auth, so
+  this validates route fallback semantics only. No candidate deployment,
+  TestSprite execution, real user data, admin mutation, HitPay, RLS, or
+  production migration action occurred.
+
+## 2026-09-22 - Route UI-state asset coalescing (local, not pushed)
+
+- DID: configured TanStack Router's supported `defaultBehavior` so a route's
+  component, pending, error, and not-found UI states share one lazy asset. This
+  preserves loader placement and avoids the unsafe route-family manual chunking
+  experiment that created circular dependencies.
+- VERIFIED: fresh Worker build and TypeScript passed; the focused
+  timezone/JAKIM/i18n/bundle packet remains **48/48**. Browser assets reduced
+  **733 -> 703** with total JS **10.97 MiB** and `main` **1,996.4 KiB**; source
+  maps still exclude JAKIM geometry and `prayer-reference` from `main`.
+- NOT GREEN: the unchanged 400-asset gate still fails at **703**. Local direct
+  requests to `/chats` and `/deen` returned 200 with no client page errors or
+  horizontal overflow, but they entered the expected sign-in fallback because
+  the local Worker lacks Supabase variables. This is not authenticated journey
+  or production proof.
+
+## 2026-09-22 - Catalogue migration-chain continuity (local, not pushed)
+
+- DID: repaired the historical source for
+  `20260914114611_9e70aca5-1d6f-4274-b922-90d69f016948.sql`. Its self-referential
+  `CREATE OR REPLACE VIEW ... SELECT * FROM same_view` applied but produced an
+  infinitely recursive PostgreSQL rule until the subsequent migration replaced
+  it. The migration now changes only the intended view options.
+- VERIFIED: the disposable PGlite precheck completes the exact repaired step,
+  reads the parent public view, then applies its successor. The source contract
+  rejects the self-referential form. No production migration was replayed.
+- NOT PROVEN: live migration-history state remains owner/database evidence. A
+  database already recorded at the bad intermediate step still needs the
+  existing `20260914114939` successor; this source correction affects fresh
+  migration replays only.
+
+## 2026-09-22 - Join-session evidence reconciliation (local, not pushed)
+
+- DID: corrected the server wrapper's stale migration reference. Kicked-user
+  protection belongs to `20260915100000_join_session_current_gender_and_kicked_guard.sql`;
+  the older 20260909 draft is superseded and must not be replayed.
+- VERIFIED: focused join/current-schema and waitlist integrity coverage passed
+  **32/32**. The source repair reads `sessions.gender`, rejects a kicked row,
+  and leaves left-to-rejoin authorization to the guarded successor migration.
+- NOT PROVEN: historical release notes conflict on the current live routine.
+  `docs/ai/RELEASE_POINTER.md` now contains the required read-only owner probe;
+  until it runs, live join status is **UNVERIFIED**, not fixed or broken by
+  inference.
+
+## 2026-09-22 - Full local regression gate (Codex, not deployed)
+
+- VERIFIED: `npm.cmd test` completed with **836 passed / 20 skipped** test
+  files and **7,313 passed / 185 skipped** tests in 157.52 seconds. The local
+  TypeScript gate, focused Profile contracts (**24/24**), and focused
+  Store-admin/article contracts (**29/29**) remain green.
+- SKIPPED, NOT PASSED: the 20 skipped suites are explicitly environment-gated.
+  Docker is unavailable for HitPay paid-webhook and membership-RLS/lease proof;
+  other skips require their own integration setup. They must not be represented
+  as payment, RLS, concurrency, or provider evidence.
+- NOT PROVEN: this is a local source gate. The branch is neither pushed nor
+  deployed; authenticated admin mutations, real checkout/HitPay, live RLS, and
+  TestSprite candidate-build evidence remain open.
+
+## 2026-09-22 - TestSprite evidence inventory (Codex, no remote run)
+
+- DID: verified the installed TestSprite CLI (0.6.0), authenticated project
+  access, and the ILWIR Sports frontend project. Inspected its saved test
+  inventory without creating, rerunning, or changing a remote test.
+- EVIDENCE: existing coverage includes Store/cart, checkout, membership,
+  promotions, order-admin, Store-admin-tab, and keyboard/axe scenarios. The
+  inventory also contains stale or non-green evidence: its old Home Kit guest
+  funnel failed after the product was renamed, and checkout payment toggle,
+  fixed-amount promo, physical fulfilment, several admin order mutations, and
+  performance have failed or remain blocked. Stored test statuses date from
+  early September and do not cover these local commits.
+- NOT PROVEN: TestSprite v3 routing reports that a frontend `--target-url` is
+  ignored in favor of the configured project environment. This branch is not
+  deployed there, so running now would test an older build and manufacture a
+  misleading verdict. Do not call TestSprite green until a candidate deployment
+  contains the intended commit and a fresh run records its actual build.
+
+## 2026-09-22 - Profile mobile-target repair and Store-admin source audit (Codex, local only)
+
+- DID: expanded the UX audit's retained target evidence from 20 to 100 rows,
+  then repaired every measured Profile 375px target in light and dark themes.
+  Row-owned actions now use a real 44px minimum height; isolated inline
+  actions use the existing `tap-44` hit area rather than a global overlay.
+  This covers the Profile header, honours/rank actions, failure recovery,
+  upgrade and session CTAs, XP controls, companion controls, and legal
+  acceptance. Separately, ran the read-only Store-admin source facts extractor:
+  it found **28/28** declared Store-admin surfaces, no missing surface, and
+  one deliberate no-data preview checklist (`admin.store.pdp-check.tsx`);
+  the other 27 trace to table/RPC helpers within the extractor's two-hop limit.
+- EVIDENCE: fresh local 375px Profile runs report **0** target offenders,
+  overflow, missing focus rings, dishonest error states, and inert controls in
+  each theme. The six remaining per-theme contrast warnings are explicitly
+  limited to the sampler's inability to resolve final sibling-gradient and
+  translucent-layer paint, plus brand treatment; they are not touch failures.
+  Focused Profile contracts passed **24/24** and TypeScript passed. Focused
+  Store-admin and article contracts passed **29/29**, including five state
+  surfaces, permission boundaries, publish-gate positive/negative controls,
+  article transitions, and admin suppression of the customer Playbook pill.
+- NOT PROVEN: source reachability and static contracts do not prove a real
+  admin control mutates or reads live data. The existing 25-route Store-admin
+  runtime sweep requires owner-provisioned QA authentication and a candidate
+  deployment; it was not run, and no credentials, deployment, production SQL,
+  or write action occurred. Do not call the Store admin end-to-end ready from
+  this checkpoint. The local Profile route is also not an authenticated user
+  journey proof.
+
+## 2026-09-22 - Public focus and gold-token accessibility checkpoint (Codex, local only)
+
+- DID: restored a visible `:focus-visible` baseline for raw text-like inputs,
+  selects, and textareas that sit outside the shared field component. The UX
+  audit now assesses native date/time inputs once at their first focus instead
+  of treating Chrome's internal segment tabs as separate controls. Raised the
+  darkest shared gold-gradient stop from `oklch(0.55 0.12 82)` to
+  `oklch(0.58 0.12 82)`, so black labels on that token clear the 4.5:1
+  minimum at its darkest sampled stop rather than only farther along the
+  gradient.
+- EVIDENCE: the local 375px audit covered `/sessions`, `/clubs`, `/store`, and
+  `/profile` in light and dark themes: all eight rows report zero missing focus
+  rings; Sessions, Clubs, and Store have no undersized targets, honest states,
+  and no detected inert controls. A Store-only rerun no longer reports the
+  active `All` filter as a contrast offender. The UX-audit negative fixture
+  fired all six detectors (overflow, targets, contrast, focus, states, and
+  dead controls). The scoped Home tap-target test passed **5/5**. The local
+  `/admin/login` axe gate passed **3/3**, including its pinned 4.12.1 engine
+  and intentional negative control.
+- NOT PROVEN: this is local-source evidence only, not a candidate deployment,
+  authenticated/admin workflow, data mutation, checkout, or provider proof.
+  The subsequent Profile mobile-target pass resolved the previously reported
+  undersized targets at 375px; do not add a global hit-area overlay because
+  adjacent controls could become ambiguous. The contrast sampler still cannot resolve
+  sibling paint layers (the Sessions/Clubs active tab) or translucent backdrops
+  (the Store member panel); the ILWIR logo mark is also a brand-treatment
+  review rather than an automatic color replacement. `scripts/ux-audit.mjs`
+  has pre-existing repository-wide Prettier violations, so its executable
+  self-test and focused output are the validation for this narrow script edit.
+
+## 2026-09-22 - Seven-tab public local sweep checkpoint (Codex, local only)
+
+- DID: replaced the malformed deep-link tests' fixed 2.5-second observation
+  with a bounded wait for the actual, visible `Club not found` or `Piece
+  unavailable` outcome. A temporarily slow query can no longer be misreported
+  as either a graceful error or a product failure merely because the test
+  sampled too early.
+- EVIDENCE: stable Chrome local source run passed **24/24** across seven
+  cold-load rows, seven signed-out rows, seven 375px overflow rows, both
+  malformed deep links, and the forged-session control. The command used
+  `--trace=off` only because this Windows host's Chrome trace lifecycle is
+  unstable; normal CI trace retention remains unchanged.
+- NOT PROVEN: this is a public local-source browser contract, not a deployed
+  build identity or backend proof. Signed-in, slow-network, offline,
+  mutation, checkout, admin, provider, and TestSprite evidence still require
+  a candidate deployment and owner-provisioned QA data.
+
+## 2026-09-22 - Seven-tab keyboard journey checkpoint (Codex, local only)
+
+- DID: added a browser journey that starts away from Home and activates every
+  direct bottom-nav destination with keyboard focus and Enter. Each transition
+  must land on its exact route, expose the active `aria-current="page"` state,
+  and retain a visible main landmark at the owner-approved 360px floor.
+- EVIDENCE: stable Chrome local E2E passed **1/1** for all seven sequential
+  keyboard transitions. TypeScript, scoped ESLint, and `git diff --check`
+  passed.
+- NOT PROVEN: this is an anonymous navigation proof only. Signed-in data,
+  mutation, checkout, and deployed browser outcomes remain separate gates.
+
+## 2026-09-22 - Seven-tab false-green sweep checkpoint (Codex, local only)
+
+- DID: hardened `e2e/seven-tab-sweep.spec.ts` so its slow rows reject a
+  persistent loading state and fatal client errors, its offline rows reject
+  browser-generated network pages, and its malformed club/product routes
+  require their real `Club not found` and `Piece unavailable` outcomes. A
+  forged-session row now also rejects fatal errors rather than recording them
+  only as metadata.
+- EVIDENCE: stable-Chrome local runs of the two malformed-route rows passed
+  **2/2** with their exact expected text and zero fatal patterns. The Home
+  offline negative control failed on Chrome's own network page, and the Home
+  slow-network negative control failed with `busy=2`; both outcomes prove the
+  prior body-length-only assertions can no longer pass without app behavior.
+- NOT PROVEN: the sweep intentionally targets a deployed candidate. Local
+  source has no Supabase service-role environment, so those strict offline and
+  settled-data rows are not deploy verdicts. Do not mark the seven-tab matrix
+  green until its signed-in, slow, offline, and break rows run on a candidate
+  deployment with owner-provisioned QA identities.
+
+## 2026-09-22 - Browser-contract reliability checkpoint (Codex, local only)
+
+- DID: repaired the local interaction matrix so it fails when a throttled
+  route lacks a loading affordance, measures only the toast change caused by a
+  double-tap, and tolerates a transient missing `document.body` during
+  navigation. It now uses a throttled profile that delivers the SSR shell,
+  rather than treating an initial-document timeout as an app loading result.
+  The primary-nav E2E had retained an obsolete five-tabs-plus-More contract;
+  it now checks the owner-approved seven direct destinations, 44px targets,
+  and measured inter-target gaps at the supported 360px floor.
+- EVIDENCE: `node scripts/interaction-matrix.mjs --base=http://127.0.0.1:4319`
+  recorded **4 PASS / 2 honestly not-exercised / 0 FAIL** with its negative
+  control passed. The not-exercised rows are offline initial navigation and a
+  real mutating double-click, neither of which local unauthenticated data can
+  prove. `PLAYWRIGHT_BASE_URL=http://127.0.0.1:4319`
+  `PLAYWRIGHT_BROWSER_CHANNEL=chrome npx playwright test
+  e2e/main-nav-seven-tabs.spec.ts --project=chromium --workers=1` passed
+  **4/4**. The optional browser-channel switch leaves CI on Playwright's
+  default browser; it lets this Windows host avoid its observed bundled-shell
+  ICU startup failure. TypeScript, scoped ESLint, and `git diff --check`
+  passed.
+- NOT PROVEN: the local server has no live Supabase service-role environment,
+  so this is not an authenticated seven-tab, cart mutation, checkout, admin,
+  provider, or deployed acceptance result. No deploy, production SQL, or
+  production credential action occurred.
+- NEXT: run the signed-in and deployed rows only with owner-provisioned QA
+  accounts and a candidate deployment, preserving the same 360px touch-target
+  contract and negative controls.
+
+## 2026-09-22 - Purchase-emission authority hardening (Codex, local only)
+
+- DID: closed two browser-to-service-role gaps in the GA4 purchase claim. A
+  signed-in receipt now verifies `orders.user_id`; a guest receipt verifies its
+  existing opaque, unexpired `guest_token`; neither raw order UUIDs nor a
+  direct public server-function request can consume a claim. The un-applied
+  purchase-emission migration now reserves `purchase_emitted` at RLS level, so
+  public analytics inserts keep working but cannot pre-claim an order. It also
+  stops before index creation if duplicate historical claims need owner review.
+  The client receives only a generic `rpc_unavailable` result, not raw
+  service-role/PostgREST errors. Separately, error reporting no longer imports
+  the `auth-boot` dependent `current-user` module while auth boot is reporting
+  its own failure.
+- EVIDENCE: focused commerce and error packet: **4 files / 24 tests PASS**;
+  TypeScript passed; scoped ESLint on the new/changed contract files passed.
+  `node scripts/verify-purchase-emission-claim.mjs` passed **4** disposable
+  PGlite cases: migration replay, ordinary-public versus reserved-event RLS,
+  service-role exactly-once paid/unpaid outcomes, and duplicate-history
+  rejection. `node scripts/verify-support-provider-delivery.mjs` passed **7**
+  support outbox cases.
+- NOT PROVEN: no production migration, real RLS/grant state, deployed checkout,
+  GA4 DebugView, HitPay settlement, or multi-session Postgres race ran. The
+  PGlite proofs never connect to Supabase and do not model independent cron
+  workers.
+- NEXT: before owner applies `20260921093000_purchase_emission_claim.sql`, run
+  its duplicate-history and INSERT/ALL policy preflights against the target
+  database. Keep the documented owner migration order unchanged and only
+  measure purchase events after the candidate is deployed.
+
+## 2026-09-22 - Player identity quick-sheet deferral checkpoint (Codex, local only)
+
+- DID: kept the global player-identity context synchronous but deferred mounting
+  and loading `PlayerQuickSheet` until a user selects a player. The provider's
+  `useOpenPlayer` contract and close behavior are unchanged; idle customers no
+  longer load the quick-profile sheet, profile-card export, or artwork.
+- EVIDENCE: focused identity packet: **4 files / 36 tests PASS**; final full
+  unit suite: **834 files / 7,306 passed / 185 skipped / 0 failed**. TypeScript
+  passed; touched ESLint had **0 errors** (the provider retains its pre-existing
+  Fast Refresh advisory because it exports both a component and the shared
+  `useOpenPlayer` hook). A production sourcemap build completed with
+  `main-tOmd3LtH.js` at **2,240,688 bytes / 680,848 gzip bytes**, down from
+  the immediately preceding 2,350,620 bytes / 713,525 gzip bytes. The main
+  map contains only `PlayerIdentityProvider`; `PlayerQuickSheet`,
+  `ProfileCardExport`, `PlayerCardExportSheet`, and `PlayerCardArtwork` are in
+  on-demand assets.
+- NOT PROVEN: no deployed avatar-tap-to-profile journey or cold-chunk latency
+  measurement exists from this local checkpoint. This changes neither profile
+  authorization nor the quick-profile server reads.
+- NEXT: commit the scoped source, test, and handoff update. Push only with
+  fresh owner authorization.
+
+## 2026-09-22 - Admin route search-contract split checkpoint (Codex, local only)
+
+- DID: extracted the Player Command Center URL search validation contract from
+  the 153 kB `admin-operations-registry` into
+  `src/lib/admin-player-command-search.ts`. The `/admin/users` route now
+  imports only its tab, sheet, and UUID validators at route-validation time;
+  the registry re-exports that contract so existing resolver consumers retain
+  their behavior. This keeps the registry in the lazy `AdminSurfaceGuide`
+  chunk instead of the shared customer entry.
+- EVIDENCE: focused route/registry packet: **3 files / 26 tests PASS**;
+  final full unit suite: **833 files / 7,305 passed / 185 skipped / 0 failed**.
+  TypeScript, touched-file ESLint, and `git diff --check` passed. A production
+  sourcemap build completed with
+  `main-CNo_F730.js` at **2,350,620 bytes / 713,525 gzip bytes**, versus the
+  immediately preceding 2,465,511 bytes / 743.34 kB gzip entry. Source-map
+  inspection found only `admin-player-command-search.ts` (60 mapped segments)
+  in main and found `admin-operations-registry.ts` in the on-demand
+  `AdminSurfaceGuide` asset.
+- NOT PROVEN: no deployed `/admin/users` browser journey, real admin session,
+  or Core Web Vitals result is available from this local source checkpoint.
+  This does not change authentication, authorization, database, or admin
+  business logic.
+- NEXT: commit the scoped source and test changes. Push only with fresh owner
+  authorization.
+
+## 2026-09-22 - Root operational tooling deferral checkpoint (Codex, local only)
+
+- DID: moved the staff lens and all operational diagnostics behind explicit
+  client-side activation gates. Ordinary customers no longer load the staff
+  status/RPC/realtime path unless they have already opted into the staff lens,
+  and production customers no longer load analytics, SEO, performance, or
+  backend diagnostic overlays unless their existing debug contract enables one.
+  The existing storage keys, URLs, custom events, staff authorization checks,
+  and admin analytics toggle semantics are preserved.
+- EVIDENCE: focused root packet: **6 files / 51 tests PASS**; the final full
+  unit suite completed **832 files / 7,303 passed / 185 skipped / 0 failed**.
+  TypeScript, touched-file ESLint, and `git diff --check` passed. A production
+  sourcemap build completed with an initial main asset of **2,465,511 bytes /
+  743.34 kB gzip**, down from **2,496,006 bytes / 753.46 kB gzip** before these
+  two deferrals. The initial source map contains only the small
+  `DeferredStaffLensBanner` gate; it excludes `StaffLensBanner`,
+  `use-staff-lens`, its server function, and all four diagnostic overlays, each
+  of which is emitted as an on-demand chunk.
+- NOT PROVEN: no deployed Core Web Vitals measurement, authenticated staff
+  browser journey, or live debug-toggle click path was available from this
+  local source checkpoint. TestSprite CLI `0.6.0` is authenticated, but its V3
+  frontend runner targets the project environment rather than this unpushed
+  branch. The build delta is not a claim about production LCP.
+- NEXT: push/review only with explicit owner authorization, then measure
+  customer and staff routes on the deployed candidate.
+
+## 2026-09-22 - Home feed dependent-query concurrency checkpoint (Codex, local only)
+
+- DID: removed the source-level three-query waterfall after the home feed's
+  primary parallel read. Product artwork, visible-session capacity hints, and
+  host presentation now begin together through `loadHomeFeedFollowups`; an
+  individual enrichment failure preserves the rest of the feed and is reported
+  through the server error path without raw row data. The same realtime event
+  now refreshes both the hero's `home-feed` data and the discovery rails, rather
+  than leaving the hero stale behind a discovery-only invalidation.
+- EVIDENCE: the behavioral concurrency test proves all three PostgREST queries
+  start before any response settles, preserves mapped imagery/counts/host data,
+  skips empty `IN` queries, and exercises an error response. A dedicated cache
+  contract proves a realtime event invalidates both query families. Home packet:
+  **5 files / 34 tests PASS**. New files are lint-clean; direct TypeScript
+  completed without diagnostics. Final unit suite: **828 files / 7,291 passed /
+  185 skipped / 0 failed**.
+- NOT PROVEN: no deployed latency trace, live Supabase query timing, or browser
+  Core Web Vitals measurement was possible from this local source checkpoint.
+  The change removes source-proven sequential dependency latency; it does not
+  claim a particular production LCP or endpoint duration.
+- NEXT: push/review this branch only when explicitly authorized, then measure
+  the deployed authenticated home route before declaring the feed-performance
+  user journey complete.
+
+## 2026-09-22 - Support provider outbox checkpoint (Codex, local only)
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`; branch
+  `codex/release-accelerator-0922`. Local commit `e466c9e84` is not pushed. No
+  production mutation occurred.
+- DID: extended the existing `notification_deliveries` ledger with a
+  service-role-only, lease-based provider outbox. The support trigger now marks
+  a delivery ready only after `enqueue_notification` accepts its in-app row.
+  The existing authenticated minute hook calls the central `notify.server.ts`
+  entry point, which drains FCM and internal-admin email work with per-channel
+  state, bounded retry, and a stable email idempotency key. It never reads
+  `support_messages`, and its metadata contains audience only.
+- EVIDENCE: `node scripts/verify-support-provider-delivery.mjs` passed 7
+  disposable PGlite cases: redaction, accepted-job creation, claim exclusion,
+  retry, terminal non-replay, muted-recipient suppression, and migration replay.
+  Focused support packet: **31/31 PASS**. `tsc --noEmit` and `git diff --check`
+  passed. The harness is single-session and never connects to production.
+- OWNER SQL ORDER: apply and commit
+  `20260921090000_support_notification_fanout_repair.sql`, then
+  `20260921093000_purchase_emission_claim.sql`, then
+  `20260921100000_support_notification_preference.sql`, then
+  `20260921110000_support_provider_delivery_outbox.sql`. Do not execute these
+  from an agent worktree. The first migration's enum addition must commit before
+  any support message is processed.
+- NOT PROVEN: production grants/RLS, live cron invocation, provider email,
+  physical-device FCM, and inter-process crash recovery. FCM is at-least-once
+  across a crash after provider acceptance but before durable attempt recording;
+  ordinary retries exclude already-recorded successful token tails. Do not call
+  the provider legs live until those owner/deployment checks pass.
+
+## 2026-09-22 - Support notification preference checkpoint (Codex, local only)
+
+- LOCAL COMMIT: `7cece7dab` on `codex/release-accelerator-0922`; this commit is
+  **not pushed** and no production mutation occurred.
+- DID: added the owner-gated, append-only
+  `20260921100000_support_notification_preference.sql`. It adds default-on
+  `profiles_private.notif_support` and maps the `support` enum through the
+  existing `SECURITY DEFINER` preference gate. The setting, reset-defaults,
+  generated types, direct dispatcher, and campaign dispatcher now carry the
+  same field.
+- EVIDENCE: focused preference/migration packet **52/52 PASS**; disposable
+  PGlite migration execution passed the three required outcomes
+  `false -> denied`, `true -> allowed`, `minimal mode -> denied`; full unit
+  project **825 files / 7,279 passed / 185 skipped / 0 failed**. TypeScript and
+  `git diff --check` passed before the final full suite.
+- OWNER SQL ORDER: apply and commit
+  `20260921090000_support_notification_fanout_repair.sql`, then
+  `20260921093000_purchase_emission_claim.sql`, then
+  `20260921100000_support_notification_preference.sql`. Do not run any here;
+  this is source-only ordering for the owner package.
+- NOT PROVEN: a database trigger cannot itself execute TypeScript provider code.
+  In-app support notification + preference behavior is locally exercised; FCM
+  and email provider attempts remain a separate deployed/provider proof and
+  must not be inferred from the enqueue row.
+
+## 2026-09-22 - Release-test integrity checkpoint (Codex, local only)
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`
+- BRANCH: `codex/release-accelerator-0922`, commit `f8aed5160`, based on the
+  release candidate; this commit is **not pushed**.
+- DID: made required admin route and invite-surface guards fail when their source
+  file disappears; re-enabled the stale `normalizeHomeFeed` unit coverage against
+  its current `{ sessions, mvps, clubs }` contract; restored the real home-skeleton
+  assertion; and made the RLS network proof opt-in and fail loudly once requested
+  instead of swallowing a transport failure.
+- EVIDENCE: focused feed packet **5 files / 32 tests PASS**; focused admin/invite
+  packet **4 files / 51 passed / 1 intentionally skipped live probe**; full unit
+  project **824 files / 7,276 passed / 185 skipped / 0 failed**; direct TypeScript
+  completed without diagnostics; `git diff --check` passed.
+- RUNTIME BOUNDARY: the deployed admin screenshot showing `PLAYBOOK 1/4` is not
+  reproduced by this candidate source: `__root.tsx` excludes `pathname.startsWith("/admin")`,
+  and the guard passed. Treat that as a stale-deploy/owner verification item, not
+  proof that the source fix regressed.
+- NOT DONE: no production SQL, Lovable Publish, main merge/push, deployed
+  TestSprite, authenticated browser acceptance, HitPay settlement, email delivery,
+  or physical-device FCM proof. Generated sport-hub reports and local Ruflo runtime
+  artifacts remain deliberately unstaged.
+- NEXT: obtain owner authorization before pushing `f8aed5160` to the release
+  branch, then verify the remote SHA; deployment/runtime gates remain separate.
+
+## 2026-09-22 - Release accelerator checkpoint (Codex)
+
+- WORKTREE: `D:/app/ilwirsports2/_codex_work/release-accelerator-0922`
+- BRANCH: `codex/release-accelerator-0922`, based on candidate
+  `implement/014-final-public-release-closure` at `5075d12acd483caf82c195d81bf86b8b9f44f510`.
+- DID: fixed `vitest.config.ts` to derive its alias root from `import.meta.url`; the
+  ESM-safe loader no longer depends on the undefined Node `__dirname` global.
+- EVIDENCE: focused commerce/boundary suite **5 files / 64 tests PASS** with
+  `node node_modules/vitest/vitest.mjs run --configLoader runner --project unit ...`
+  and no preload shim; direct `node node_modules/typescript/bin/tsc --noEmit` completed
+  without diagnostics; `git diff --check` passed. The full unit project on the parent
+  candidate completed **823 files / 7,267 passed / 194 skipped / 0 failed**. The
+  disposable commerce precheck completed **35 behavior cases PASS**, and the public
+  view repair chain applied and replayed successfully in the disposable PGlite database.
+- TOOLING LIMIT: the local Ruflo skill is present, but no `ruflo` executable is installed
+  or discoverable; `ilwir-codebase-workflow` is absent from the local skill index. Neither
+  capability is claimed as executed.
+- NOT DONE: no production SQL, Lovable Publish, main merge/push, HitPay sandbox settlement,
+  deployed TestSprite run, authenticated browser acceptance, email-provider delivery, or
+  physical-device FCM proof. Those remain owner/deployment gates, not source-green claims.
+- NEXT: review commit `b119d97f9`, then push only the feature branch if authorized; owner
+  applies the two Spec 014 migrations and publishes the candidate before deployed proofs.
+
+## 2026-09-22 - Feature-only push verification (Codex)
+
+- PUSHED: `implement/014-final-public-release-closure` fast-forwarded from
+  `5075d12acd483caf82c195d81bf86b8b9f44f510` to
+  `61de8e6dc30c704b8a74daa662007c04b308cc01`.
+- EVIDENCE: direct `git ls-remote` verification returned the same
+  `61de8e6dc30c704b8a74daa662007c04b308cc01` for the remote feature ref. No main
+  ref, Lovable publish, production SQL, or credentials were touched.
+- LOCAL_ONLY: the three generated sport-hub QA reports remain unstaged in the
+  isolated worktree and were intentionally excluded from the push.
+- NOT DONE: owner/deployed gates remain unchanged: production migrations, deployed
+  TestSprite, HitPay settlement, authenticated browser acceptance, email delivery,
+  and physical-device FCM proof.
+
 ## 2026-09-15 - current read-only convergence checkpoint
 
 - WORKTREE: `D:/app/ilwirsports2/_codex_work/ilwir-final-0915`

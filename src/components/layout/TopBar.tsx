@@ -204,7 +204,11 @@ export function TopBar() {
             <span className="hidden sm:inline">Barakah</span>
           </motion.button>
         </div>
-        <motion.div whileTap={tap} transition={transitions.spring}>
+        {/* tabIndex={-1}: the wrapper exists only for the press animation, and
+            the inner <Link> is already focusable with its own tap-44 hit area.
+            Without this, framer-motion makes the wrapper a focusable 36px box —
+            a duplicate tab stop that is itself under the 44px minimum. */}
+        <motion.div tabIndex={-1} whileTap={tap} transition={transitions.spring}>
           <Link
             to="/notifications"
             aria-label={hasUnread ? `Notifications, ${unreadCount} unread` : "Notifications"}

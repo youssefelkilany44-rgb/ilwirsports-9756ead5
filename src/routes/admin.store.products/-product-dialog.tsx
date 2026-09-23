@@ -52,6 +52,7 @@ import { SeoPreviewPanel } from "./-seo-preview-panel";
 import type { SingleImportPreview } from "./-import-sources-panel";
 import { inputCls } from "./-constants";
 import { saveProductWithContent } from "@/lib/store-product-save";
+import { visibleProductFields, type ProductFieldId } from "@/lib/product-field-visibility";
 
 export function ProductDialog({
   editing,
@@ -143,6 +144,16 @@ export function ProductDialog({
     slug: editing.slug || "",
     description: editing.description || "",
     price_cents: editing.price_cents ?? 0,
+    // T-014-052 — the two MISSING FR-241 groups. Kept as strings in the form so
+    // an empty box means "unset", not 0: a compare price of 0 would render a
+    // struck-through "RM 0.00" and a sale badge, which is a lie.
+    compare_at_price_text:
+      (editing as any).compare_at_price_cents != null
+        ? String((editing as any).compare_at_price_cents / 100)
+        : "",
+    preorder: (editing as any).preorder === true,
+    unlock_level_text:
+      (editing as any).unlock_level != null ? String((editing as any).unlock_level) : "",
     currency: editing.currency || "MYR",
     is_active: editing.is_active ?? true,
     product_kind: (editing.product_kind as string) || "physical",
@@ -183,6 +194,20 @@ export function ProductDialog({
     video_poster_url: (editing.video_poster_url as string | null) ?? null,
     showSpinAdvanced: false,
   });
+
+  // T-014-052 — field visibility comes from the shared capability resolver, not a
+  // hand-written `product_kind === "power_up"` switch. Adding a kind is a data
+  // change in product-capabilities.ts, not an edit here.
+  const fieldVisibility = visibleProductFields({
+    product_kind: v.product_kind,
+    preorder: v.preorder,
+  });
+  const showField = (id: ProductFieldId) => fieldVisibility.fields.includes(id);
+  // Live preview of the compare-at price in cents, so the false-discount warning
+  // appears as the admin types rather than only at publish.
+  const compareAtPreview = v.compare_at_price_text.trim()
+    ? Math.round(Number(v.compare_at_price_text) * 100)
+    : null;
 
   // Sync draft into the editor once it arrives (RLS-guarded, admin only).
   useEffect(() => {
@@ -528,6 +553,70 @@ export function ProductDialog({
               className={inputCls}
             />
           </label>
+
+          {/* T-014-052 — group 7 "compare price". The column existed and the
+              storefront already rendered it; there was simply no way to set it
+              from admin, so a sale price could only be written by hand in SQL. */}
+          <label className="block">
+            <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
+              Compare-at price ({v.currency})
+            </span>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={v.compare_at_price_text}
+              onChange={(e) => setV({ ...v, compare_at_price_text: e.target.value })}
+              className={inputCls}
+              placeholder="Leave blank for no sale"
+            />
+            {compareAtPreview != null && compareAtPreview <= v.price_cents && (
+              <span className="mt-1 block text-[11px] text-rose-300">
+                Must be higher than the price — a lower “was” price is a false discount.
+              </span>
+            )}
+          </label>
+
+          {/* T-014-052 — group 8 "inventory/preorder/unlimited". Both fields are
+              already consumed by the storefront: ProductDetail branches its
+              purchase flow on `preorder`, and Storefront renders an unlock ladder
+              keyed on `unlock_level`. Neither could be set from admin.
+              Visibility comes from the shared capability resolver, not a
+              hand-written `product_kind === ...` switch. */}
+          {showField("preorder") && (
+            <label className="flex items-center gap-2 rounded-xl border border-border/60 bg-card/60 p-3">
+              <input
+                type="checkbox"
+                checked={v.preorder}
+                onChange={(e) => setV({ ...v, preorder: e.target.checked })}
+                className="h-4 w-4"
+              />
+              <span className="text-sm">
+                Preorder
+                <span className="block text-[11px] text-muted-foreground">
+                  Sells before stock arrives — skips the stock gate but still ships.
+                </span>
+              </span>
+            </label>
+          )}
+          {showField("unlock_level") && (
+            <label className="block">
+              <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
+                Unlock level
+              </span>
+              <input
+                type="number"
+                min="0"
+                value={v.unlock_level_text}
+                onChange={(e) => setV({ ...v, unlock_level_text: e.target.value })}
+                className={inputCls}
+                placeholder="Leave blank for always visible"
+              />
+              <span className="mt-1 block text-[11px] text-muted-foreground">
+                Reward-ladder rung. Blank means no gating.
+              </span>
+            </label>
+          )}
           <label className="block sm:col-span-2">
             <span className="mb-1 block text-[11px] uppercase tracking-widest text-muted-foreground">
               Description
@@ -1222,8 +1311,21 @@ export function ProductDialog({
                   source_brand,
                   pu_multiplier,
                   pu_duration_hours,
+                  // T-014-052 — the three new fields are converted explicitly
+                  // rather than riding through `...rest` into the payload as
+                  // strings. `compare_at_price_text`/`unlock_level_text` must
+                  // never reach the server; the schema would reject them and the
+                  // DB would get a string where it wants an integer.
+                  compare_at_price_text,
+                  unlock_level_text,
                   ...rest
                 } = v;
+                const compareAtPriceCents = compare_at_price_text.trim()
+                  ? Math.round(Number(compare_at_price_text) * 100)
+                  : null;
+                const unlockLevel = unlock_level_text.trim()
+                  ? Math.max(0, Math.round(Number(unlock_level_text)))
+                  : null;
                 const keywords = seo_keywords_text
                   .split(",")
                   .map((s: string) => s.trim())
@@ -1274,6 +1376,10 @@ export function ProductDialog({
                   collection_id: collection_id || null,
                   spin_frames: frames.length > 0 ? frames : null,
                   metadata,
+                  // T-014-052 — the two MISSING groups now reach the server.
+                  compare_at_price_cents: compareAtPriceCents,
+                  preorder: rest.preorder === true,
+                  unlock_level: unlockLevel,
                   validation_intent: mode === "publish" ? "publish" : "edit",
                 };
                 if (mode === "publish") {
@@ -1327,6 +1433,15 @@ export function ProductDialog({
                     );
                   if (!(v.price_cents > 0))
                     errors.push("Feed rule: price must be greater than 0 for paid channels.");
+                  // T-014-052 — store-badges.ts marks a product "sale" when
+                  // compare_at_price_cents > price_cents. A compare price BELOW
+                  // the price therefore renders a struck-through price lower than
+                  // what you pay, which is a false discount claim. Block it here
+                  // rather than letting the badge contradict the price.
+                  if (compareAtPriceCents != null && compareAtPriceCents <= v.price_cents)
+                    errors.push(
+                      "Compare-at price must be higher than the price — a lower 'was' price is a false discount.",
+                    );
                   if (!v.description || v.description.trim().length < 40)
                     errors.push("Feed rule: description must be at least 40 characters.");
                   if (v.gtin && !/^\d{8,14}$/.test(v.gtin))

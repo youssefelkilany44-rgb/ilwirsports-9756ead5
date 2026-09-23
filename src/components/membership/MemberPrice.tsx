@@ -36,7 +36,9 @@ export function MemberPrice({ priceCents, currency = "MYR", compact, className }
   if (!isResolved || !tier) {
     return (
       <div className={className}>
-        <span className="font-display text-[13px] font-bold uppercase tracking-[0.18em] text-gold">
+        <span
+          className={`font-display font-bold uppercase text-gold ${compact ? "text-[12px] tracking-[0.1em]" : "text-[13px] tracking-[0.18em]"}`}
+        >
           {formatPriceCents(priceCents, currency)}
         </span>
       </div>
@@ -49,8 +51,14 @@ export function MemberPrice({ priceCents, currency = "MYR", compact, className }
   if (pct > 0) {
     return (
       <div className={className}>
-        <div className="flex items-baseline gap-2">
-          <span className="font-display text-[13px] font-bold uppercase tracking-[0.18em] text-gold">
+        {/* Compact = product-card context (~54–80px text zone beside the
+            quick-add button at 320–375px). Wrap-safe and tighter tracking so
+            the price never slides under the button or clips at the card
+            edge; digits are never truncated. */}
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span
+            className={`font-display font-bold uppercase text-gold ${compact ? "text-[12px] tracking-[0.1em]" : "text-[13px] tracking-[0.18em]"}`}
+          >
             {formatPriceCents(memberCents, currency)}
           </span>
           <span className="text-[11px] text-mist line-through">
@@ -71,7 +79,9 @@ export function MemberPrice({ priceCents, currency = "MYR", compact, className }
   const teaseCents = applyMemberPrice(priceCents, teaseTier);
   return (
     <div className={className}>
-      <span className="font-display text-[13px] font-bold uppercase tracking-[0.18em] text-gold">
+      <span
+        className={`font-display font-bold uppercase text-gold ${compact ? "text-[12px] tracking-[0.1em]" : "text-[13px] tracking-[0.18em]"}`}
+      >
         {formatPriceCents(priceCents, currency)}
       </span>
       {!compact && (

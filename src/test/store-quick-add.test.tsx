@@ -48,6 +48,7 @@ vi.mock("@/components/ui/ilwir/DiamondIcon", () => ({ DiamondIcon: () => null })
 vi.mock("@/lib/store-badges", () => ({
   BADGE_CLASS: {},
   BADGE_LABEL: {},
+  LOW_STOCK_THRESHOLD: 10,
   topBadge: () => null,
 }));
 vi.mock("@/lib/store-badge-settings", () => ({

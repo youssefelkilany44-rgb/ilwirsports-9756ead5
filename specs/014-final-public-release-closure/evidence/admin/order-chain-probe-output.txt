@@ -1,0 +1,83 @@
+CREATE EXTENSION
+DO
+DO
+CREATE TABLE
+CREATE SCHEMA
+CREATE FUNCTION
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE FUNCTION
+psql:/tmp/probe.sql:122: NOTICE:  trigger "support_messages_enforce_identity_trg" for relation "public.support_messages" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+CREATE FUNCTION
+psql:/tmp/probe.sql:200: NOTICE:  trigger "trg_orders_post_status_support" for relation "public.orders" does not exist, skipping
+DROP TRIGGER
+CREATE TRIGGER
+=== SETUP: one member order + one guest order ===
+INSERT 0 1
+INSERT 0 1
+
+=== Q1: does the member chain walk paid -> packed -> shipped -> delivered? ===
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+UPDATE 1
+INSERT 0 1
+                         ?column?                         
+----------------------------------------------------------
+ member order final status = delivered | tracking = TRK-9
+(1 row)
+
+           ?column?           
+------------------------------
+ audit rows for the chain = 3
+(1 row)
+
+           ?column?            
+-------------------------------
+ support messages written  = 3
+(1 row)
+
+
+=== Q2: GUEST order status write — the hazard T-014-055 names ===
+(before 20260906030000 this died with 23502/42501 and took the order with it)
+UPDATE 1
+               ?column?                
+---------------------------------------
+ guest order survived, status = packed
+(1 row)
+
+                ?column?                
+----------------------------------------
+ guest support messages (must be 0) = 0
+(1 row)
+
+
+=== Q3: NEGATIVE CONTROL — the OLD trigger body (no null guard, no EXCEPTION) ===
+Expect: a guest status write DIES. If it does not, this proof is meaningless.
+CREATE FUNCTION
+CREATE FUNCTION
+DROP TRIGGER
+CREATE TRIGGER
+INSERT 0 1
+psql:/tmp/probe.sql:305: NOTICE:  CONTROL OK: the old trigger REFUSED the guest write -> SQLSTATE 23502 (null value in column "user_id" of relation "support_threads" violates not-null constraint)
+DO
+                                   ?column?                                    
+-------------------------------------------------------------------------------
+ guest order after the OLD trigger (still paid = write was rolled back) = paid
+(1 row)
+
+DROP TRIGGER
+CREATE TRIGGER
+
+=== SUMMARY ===
+                                    ?column?                                    
+--------------------------------------------------------------------------------
+ chain_audit_rows=3 member_status=delivered guest_status=packed guest_threads=0
+(1 row)
+

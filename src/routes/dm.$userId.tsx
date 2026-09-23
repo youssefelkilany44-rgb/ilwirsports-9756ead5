@@ -71,7 +71,12 @@ export function DmChatErrorFallback({ error, reset }: { error: Error; reset: () 
     <div className="fixed inset-0 grid place-items-center bg-onyx px-6 text-center text-pearl">
       <div className="max-w-sm space-y-3">
         <p className="font-semibold">Chat didn’t load safely.</p>
-        <p className="text-sm text-mist">{error.message}</p>
+        {/* RT-03: raw messages can carry backend internals; DEV only. */}
+        {import.meta.env?.DEV ? (
+          <p className="text-sm text-mist">{error.message}</p>
+        ) : (
+          <p className="text-sm text-mist">Please try again.</p>
+        )}
         <button
           onClick={reset}
           className="rounded-full border border-gold/20 bg-card px-4 py-2 text-sm text-pearl"
