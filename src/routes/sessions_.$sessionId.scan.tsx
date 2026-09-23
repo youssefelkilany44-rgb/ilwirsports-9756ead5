@@ -27,13 +27,29 @@ export const Route = createFileRoute("/sessions_/$sessionId/scan")({
     await requireAuthClient();
     const uid = getClientUserId();
     if (!uid) throw redirect({ to: "/login" });
+    // P1-3(c): the scanner is a host-or-active-co-host surface, matching the
+    // consume RPC's host_scan authority and the app's isAuthorizedScanner
+    // (host OR active session_co_hosts row with check_in). The RPC re-checks
+    // authority under row locks, so this gate is UX routing, not trust.
     const { data: session } = await supabase
       .from("sessions")
       .select("host_id")
       .eq("id", params.sessionId)
       .maybeSingle();
-    if (!session || session.host_id !== uid) {
+    if (!session) {
       throw redirect({ to: "/sessions/$sessionId", params: { sessionId: params.sessionId } });
+    }
+    if (session.host_id !== uid) {
+      const { data: cohost } = await supabase
+        .from("session_co_hosts")
+        .select("user_id")
+        .eq("session_id", params.sessionId)
+        .eq("user_id", uid)
+        .is("revoked_at", null)
+        .maybeSingle();
+      if (!cohost) {
+        throw redirect({ to: "/sessions/$sessionId", params: { sessionId: params.sessionId } });
+      }
     }
   },
   head: () => ({ meta: [{ title: "Attendance Scanner — ILWIR" }] }),
