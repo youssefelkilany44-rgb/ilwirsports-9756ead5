@@ -42,10 +42,63 @@ describe("getSessionDetail explicit safe projection", () => {
       "end_at",
       "status",
       "capacity",
-      "price_cents",
+      "fee_cents",
       "currency",
     ]) {
       expect(handlerBody, `missing field: ${field}`).toContain(field);
+    }
+  });
+
+  it("PROD-TRUTH LOCK: money column is fee_cents, never price_cents", () => {
+    // Live-verified 2026-09-24: sessions.price_cents DOES NOT EXIST in
+    // production (PostgREST 42703) — selecting it fails the whole detail
+    // query for every session. fee_cents is the production money column.
+    const sessionSelect =
+      handlerBody.match(/\.from\(\s*"sessions"\s*\)\s*\.select\(\s*"([^"]+)"/)?.[1] ?? "";
+    expect(sessionSelect).toContain("fee_cents");
+    expect(sessionSelect).not.toContain("price_cents");
+  });
+
+  it("includes venue + access + format fields consumed by detail surfaces", () => {
+    for (const field of [
+      "venue_name",
+      "venue_address",
+      "visibility",
+      "access",
+      "club_id",
+      "joins_locked",
+      "venue_type",
+      "play_format",
+      "min_skill",
+      "gender",
+      "photographer",
+    ]) {
+      expect(handlerBody, `missing field: ${field}`).toContain(field);
+    }
+  });
+
+  it("includes payment + golden + host-setting fields consumed by detail surfaces", () => {
+    for (const field of [
+      "payment_qr_url",
+      "is_golden",
+      "golden_source",
+      "min_confirmed",
+      "auto_release_unconfirmed",
+      "ai_calls_enabled",
+    ]) {
+      expect(handlerBody, `missing field: ${field}`).toContain(field);
+    }
+  });
+
+  it("PROD-TRUTH LOCK: never selects columns missing in production", () => {
+    // skill_level, tags, venue_slug, venue_radius_expanded are absent in
+    // production — selecting any of them 400s the whole detail query.
+    // Consumers read them only through nullish fallbacks (SessionChips
+    // toSessionChipInput ?? null; venue trust-line conditional).
+    const sessionSelect =
+      handlerBody.match(/\.from\(\s*"sessions"\s*\)\s*\.select\(\s*"([^"]+)"/)?.[1] ?? "";
+    for (const missing of ["skill_level", "tags", "venue_slug", "venue_radius_expanded"]) {
+      expect(sessionSelect.split(",").map((c) => c.trim())).not.toContain(missing);
     }
   });
 
@@ -88,6 +141,27 @@ describe("session detail surfaces — fields consumed", () => {
   it("recap route consumes title, start_at, end_at, venue_name", () => {
     const src = readFileSync("src/routes/sessions_.$sessionId.recap.tsx", "utf8");
     expect(src).toContain("getSessionDetail");
+  });
+});
+
+describe("detail + deep-link route wiring (render contracts C/D)", () => {
+  it("session detail route fetches via getSessionDetail with the session query key", () => {
+    const src = readFileSync("src/routes/sessions.$sessionId.tsx", "utf8");
+    expect(src).toContain("getSessionDetail");
+    expect(src).toContain('["session", sessionId]');
+  });
+
+  it("recap route renders from getSessionDetail", () => {
+    const src = readFileSync("src/routes/sessions_.$sessionId.recap.tsx", "utf8");
+    expect(src).toContain("getSessionDetail");
+  });
+
+  it("deep-link routes resolve via previewSessionBySlug, never getSessionDetail", () => {
+    for (const f of ["src/routes/session.$slug.tsx", "src/routes/$locale.session.$slug.tsx"]) {
+      const src = readFileSync(f, "utf8");
+      expect(src).toContain("previewSessionBySlug");
+      expect(src, `${f} must not depend on the detail payload`).not.toContain("getSessionDetail");
+    }
   });
 });
 

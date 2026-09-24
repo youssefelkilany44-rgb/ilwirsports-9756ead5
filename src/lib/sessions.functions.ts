@@ -1411,10 +1411,19 @@ export const getSessionDetail = createServerFn({ method: "POST" })
       // column-revoked for anon/authenticated, and a star projection either
       // fails the whole query (permission denied) or silently leaks the
       // static secret. Same discipline as admin.functions.ts:2592.
+      //
+      // PROD-TRUTH LOCK (2026-09-24, live-verified): every column below was
+      // probed against production PostgREST as anon. sessions.price_cents
+      // DOES NOT EXIST in production (42703) — the money column is
+      // fee_cents; skill_level, tags, venue_slug, venue_radius_expanded are
+      // also absent and MUST NOT be added without a landed migration.
+      // payment_qr_url is player-facing by design (payment UI shows the
+      // host's receiving QR to payers); qr_token stays excluded — the only
+      // QR secret, consumed solely via getMyAttendancePass / check-in RPCs.
       const { data: session, error } = await supabase
         .from("sessions")
         .select(
-          "id, title, description, sport_id, venue_id, host_id, start_at, end_at, status, capacity, price_cents, currency, slug, lat, lng, home_club_id, away_club_id, flex_match_id, parent_session_id, recurrence_rule, sport_settings, created_at, updated_at, sports(name,slug), venues(city)",
+          "id, title, description, sport_id, venue_id, host_id, start_at, end_at, status, capacity, fee_cents, currency, slug, lat, lng, venue_name, venue_address, visibility, access, club_id, joins_locked, venue_type, play_format, min_skill, gender, payment_qr_url, is_golden, golden_source, min_confirmed, auto_release_unconfirmed, ai_calls_enabled, photographer, home_club_id, away_club_id, flex_match_id, parent_session_id, recurrence_rule, sport_settings, created_at, updated_at, sports(name,slug), venues(city)",
         )
         .eq("id", data.id)
         .maybeSingle();
