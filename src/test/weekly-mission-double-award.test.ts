@@ -62,7 +62,17 @@ describe("concurrent completeMission — no double XP award", () => {
     const fnIdx = serverSrc.indexOf("export const completeMission");
     const fnBlock = serverSrc.slice(fnIdx, fnIdx + 6000);
     expect(fnBlock).toMatch(/let\s+xpAwarded\s*=\s*0/);
-    expect(fnBlock).toMatch(/xpAwarded\s*=\s*data\.xp/);
+    // Server-authoritative amount: the award draws from the stored plan
+    // (missionXp), never from the client-supplied data.xp.
+    expect(fnBlock).toMatch(/_amount:\s*missionXp/);
+    expect(fnBlock).not.toMatch(/_amount:\s*data\.xp/);
+  });
+
+  it("unknown missions fail closed with zero XP (no client-minted award)", () => {
+    const fnIdx = serverSrc.indexOf("export const completeMission");
+    const fnBlock = serverSrc.slice(fnIdx, fnIdx + 6000);
+    expect(fnBlock).toMatch(/missionXp == null/);
+    expect(fnBlock).toMatch(/Mission not found in this week's plan/);
   });
 });
 
