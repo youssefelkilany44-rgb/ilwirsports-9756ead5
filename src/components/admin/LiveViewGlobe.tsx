@@ -1,4 +1,14 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Component,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getAdminUsersGeo } from "@/lib/admin-users-geo.functions";
@@ -56,6 +66,30 @@ function AnimatedNumber({ value }: { value: number }) {
   return <>{display.toLocaleString()}</>;
 }
 
+export function detectWebGL2(): boolean {
+  if (typeof document === "undefined") return false;
+  try {
+    return !!document.createElement("canvas").getContext("webgl2");
+  } catch {
+    return false;
+  }
+}
+
+class GlobeErrorBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
 export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => void }) {
   const geoFn = useServerFn(getAdminUsersGeo);
   const feedFn = useServerFn(getLiveGlobeEvents);
@@ -76,7 +110,12 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
   });
 
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const [globeCapability, setGlobeCapability] = useState<boolean | null>(null);
+  const [globeAttempt, setGlobeAttempt] = useState(0);
+  useEffect(() => {
+    setMounted(true);
+    setGlobeCapability(detectWebGL2());
+  }, []);
 
   const globeRef = useRef<any>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -225,6 +264,48 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
   const totals = geoQ.data?.totals;
   const summary = feedQ.data?.summary;
   const eventsPerMin = feedQ.data?.eventsPerMinute ?? 0;
+  const retryGlobe = () => {
+    setGlobeAttempt((attempt) => attempt + 1);
+    setGlobeCapability(detectWebGL2());
+  };
+  const globeFallback = (
+    <div className="flex h-[460px] flex-col items-center justify-center p-6 text-center">
+      <Globe2 className="mb-3 h-8 w-8 text-amber-300" />
+      <p className="text-sm font-semibold text-amber-100">3D globe unavailable</p>
+      <p className="mt-1 text-xs text-amber-100/70">
+        City aggregates remain available without WebGL2.
+      </p>
+      <div className="mt-4 max-w-lg overflow-x-auto rounded-lg border border-emerald-900/40">
+        <table className="min-w-max text-left text-xs">
+          <thead className="text-emerald-200/60">
+            <tr>
+              <th className="px-3 py-2">City</th>
+              <th className="px-3 py-2">Players</th>
+              <th className="px-3 py-2">Active 7d</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cities.map((city) => (
+              <tr key={`${city.city}:${city.country}`} className="border-t border-emerald-900/30">
+                <td className="px-3 py-2">
+                  {city.city}, {city.country}
+                </td>
+                <td className="px-3 py-2">{city.count}</td>
+                <td className="px-3 py-2">{city.active7d}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button
+        type="button"
+        onClick={retryGlobe}
+        className="mt-4 min-h-11 rounded-lg border border-amber-400/30 px-3 text-xs"
+      >
+        Try 3D again
+      </button>
+    </div>
+  );
 
   return (
     <div className="space-y-3">
@@ -265,13 +346,16 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
               : "Polling mode · 20s"}
           </div>
 
-          {geoQ.isLoading || !mounted ? (
+          {geoQ.isLoading || !mounted || globeCapability === null ? (
             <div className="flex h-[460px] items-center justify-center text-sm text-emerald-200/60">
               Loading live view…
             </div>
+          ) : globeCapability === false ? (
+            globeFallback
           ) : (
-            <Suspense fallback={<div className="h-[460px]" />}>
-              <Globe
+            <GlobeErrorBoundary key={globeAttempt} fallback={globeFallback}>
+              <Suspense fallback={<div className="h-[460px]" />}>
+                <Globe
                 ref={globeRef as any}
                 width={size.w}
                 height={size.h}
@@ -313,8 +397,9 @@ export function LiveViewGlobe({ onOpenCity }: { onOpenCity?: (city: string) => v
                 arcAltitudeAutoScale={0.45}
                 arcStroke={0.35}
                 arcsTransitionDuration={1200}
-              />
-            </Suspense>
+                />
+              </Suspense>
+            </GlobeErrorBoundary>
           )}
 
           {/* A globe with no points looks broken rather than empty. Say which

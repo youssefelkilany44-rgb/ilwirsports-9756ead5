@@ -687,8 +687,14 @@ function AdminAnalyticsPage() {
             <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-muted-foreground">
               Drop-off by Sport Selection
             </h2>
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
-              <table className="w-full text-sm">
+            <div
+              data-admin-scroll-region
+              role="region"
+              aria-label="Drop-off by sport selection table"
+              tabIndex={0}
+              className="w-full overflow-x-auto rounded-xl border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
+              <table className="min-w-max text-sm">
                 <thead className="bg-card text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 text-left font-medium">Sport</th>
@@ -1602,8 +1608,14 @@ function PerStepDropoffSection({ summary }: { summary: CohortSummary | null }) {
       <h2 className="mb-3 text-xs uppercase tracking-[0.2em] text-muted-foreground">
         Per-step unique-user drop-off
       </h2>
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
-        <table className="w-full text-sm">
+      <div
+        data-admin-scroll-region
+        role="region"
+        aria-label="Per-step drop-off table"
+        tabIndex={0}
+        className="w-full overflow-x-auto rounded-xl border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+      >
+        <table className="min-w-max text-sm">
           <thead className="bg-card text-muted-foreground">
             <tr>
               <th className="px-3 py-2 text-left font-medium">Step</th>

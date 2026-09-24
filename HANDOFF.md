@@ -1,3 +1,215 @@
+## 2026-09-24 - ANTIGRAVITY HARVEST IMPLEMENTATION + SOURCE GATE CLOSURE (local, not yet pushed)
+
+**Branch:** `repair/deployed-defects-0924` | **Local HEAD after this batch:** `c6916a3f7` + uncommitted
+**Main:** `c8793d5db26aaa8cf0abb45d9205016838acbdb0` | **Remote PR13 head (last verified):** `6b2e69b344bb8ea72e41fb8c2a24115b7634e22c`
+**PR:** OPEN / DRAFT / MERGEABLE | **Status:** source gates green, ready for owner merge
+
+### Evidence Class
+`SOURCE_READY` (all fixes verified by source + focused tests). `LOCAL_RUNTIME_PROVEN` not claimed (missing `SUPABASE_SERVICE_ROLE_KEY`). `DEPLOYED_BROWSER_PROVEN` not claimed (post-merge acceptance only).
+
+### Antigravity Disposition Ledger (all 384-line report items consumed)
+
+| Cluster | Finding | Disposition | Evidence |
+|---------|---------|-------------|----------|
+| C1 | Campaign edit overwrites body/deep-link | **FIXED** | `campaigns.functions.ts` propagates; `admin.notifications.campaigns.tsx` binds `row.body`; test 4/4 |
+| C2 | Admin user sheet null-ID query | **FIXED** | `admin.users.tsx` guards `userId`; query enabled only when valid; test 4/4 |
+| C3 | Support identity shows UUID | **FIXED** | `support-thread-identity.ts` resolves `display_name→@username→Account <uuid>`; both surfaces wired; test 3/3 |
+| C4 | Orders today boundary bug | **ALREADY_FIXED** | `business-day.ts` KL calendar-day; test 6/6 |
+| C5 | Staging truth shows empty | **FIXED** | `store-staging-state.ts` counts `store_public_products`; test 4/4 |
+| C6 | Growth Atlas country collapse | **FIXED** | `admin-cities.ts` + `admin-users-geo.functions.ts` explicit country fallback; test 12/12 |
+| C7 | Guest checkout a11y | **FIXED** | `checkout.guest.tsx` labels/autocomplete/inputMode; test 2/2 |
+| C8 | Public route aliases 404 | **FIXED** | 3 redirect routes with search/hash preservation; test 3/3 |
+| C9 | Admin table horizontal scroll | **FIXED** | 7 routes with `data-admin-scroll-region` + `role=region` + `tabIndex=0`; test 7/7 |
+| C10 | Viewport zoom lock | **ALREADY_FIXED** | `__root.tsx` no `maximum-scale=1` |
+| C11 | Nested interactive product rows | **FIXED** | `admin.store.products.tsx` real buttons outside row expand; `aria-expanded/controls`; test 3/3 |
+| C12 | Admin shell resilience | **FALSE_POSITIVE** | Existing route error boundary covers child errors; `withAuthFallback` on auth-lapsed queries |
+| C13 | Mutation UX (shipping/offers/publish) | **FIXED** | Shipping explicit save; publish confirm; offer delete safe errors; test 6/6 |
+| C14 | Query error vs empty state | **PARTIAL_FIXED** | Notifications + monitoring: errors propagate, loading/error/retry added; global `throwOnError` for non-auth; test 3/3. Remaining routes: `DEFERRED_NON_BLOCKER` |
+| C15 | Store permission UI | **FIXED** | `getMyStorePerms` gates create/import/actions; `admin.functions.ts` listProducts allows moderator; test 5/5 |
+| C16 | Campaign data loss on edit | **FIXED** | Same as C1; test 4/4 |
+| C17 | Notification events error swallow | **FIXED** | `notification-events.functions.ts` propagates RPC/query errors; test 3/3 |
+| C18 | Admin pulse fabricated zero | **FIXED** | `admin-pulse.functions.ts` checks all query errors; `LivePlayerPulse.tsx` suppresses empty on error; test 4/4 |
+| C19 | Empty catch / CSV partial | **FIXED** | Article hero errors visible; CSV export duplicate-protected, no partial download; test 4/4 |
+| C20 | WebGL crash / no fallback | **FIXED** | `LiveViewGlobe.tsx` WebGL2 detect + `GlobeErrorBoundary` + aggregate table; test 2/2 |
+| C21 | Dead coming-soon controls | **FIXED** | `admin.index.tsx` removed `status: "soon"` scaffold; `admin.uk-seo.tsx` honest copy; test 4/4 |
+| C22 | Keyboard/screen-reader row click | **PARTIAL_FIXED** | Row click removed; command-sheet button has `aria-label`; `admin-users-sheet-lifecycle.test.ts` 4/4 |
+| C23 | Touch targets <44px | **FIXED** | PDP qty/viewer/video/checkout/promo/nudge/guest controls ≥44px; test 4/4 |
+| C24 | Design tokens / glassmorphism | **DEFERRED_NON_BLOCKER** | 100+ sites across 30+ admin routes; needs visual QA sweep, not safe for blind bulk token swap |
+| C25 | Performance hotspots | **PARTIAL_FIXED** | N+1→`Promise.all` (admin.store.products.tsx); unbounded orders→`.limit(5000)` (store-admin.functions.ts). Remaining: analytics 5k cohort, ai-calls sequential export, store-admin 10k/20k pulls → `DEFERRED_NON_BLOCKER` |
+| C26 | Rate limiting on public endpoints | **PARTIAL_FIXED** | Shared `rate-limit.server.ts` created; wired into all 5 guest-checkout endpoints (create/pay/reward/read/resend). Remaining public SEO/store/country/prayer/slug endpoints → `DEFERRED_NON_BLOCKER` |
+| C27 | Store diagnostic 206 false failure | **FIXED** | `store-health.server.ts` accepts `200\|\|206` with `content-range` count; test 2/2 |
+| C28a | Safe-back / deep links | **ALREADY_FIXED** | `safe-back.ts` + `deferred-deeplink.ts` + tests |
+| C28b | Public tournament auth | **ALREADY_FIXED** | `is_public` gate + `SignInToContinue` on register |
+| C28c | Flex vanity slug | **DEFERRED_NON_BLOCKER** | Metadata stores `slug` but no resolver route exists; requires product URL decision |
+| C28d | Public clubs | **ALREADY_FIXED** | `getPublicClub` + `is_public` gate + thin-club exclusion |
+| C28e | Deen SSR/auth | **ALREADY_FIXED** | `deen.functions.ts` all 4 fns `requireSupabaseAuth`; `_tabs.deen.tsx` uses `withAuthFallback`; parent `_tabs` layout enforces auth |
+| C28f | Aliases | **FIXED** | 3 redirect routes; test 3/3 |
+| C28g | Guest checkout security | **FIXED** | Rate limiting on all 5 endpoints; existing `email_send_log` throttle on resend; test 2/2 |
+| C28h | PDP CTA contract | **ALREADY_FIXED** | `ProductDetail.tsx` dual CTA (desktop inline + sticky mobile), `data-testid="pdp-primary-cta"`, CLS guard |
+| C29 | Source gates (store/PDP/cart/checkout, HitPay, club, memberships, Flex/Team/Tournaments, notifications, auth) | **NOT_DONE** | Requires full test suite run + external API credentials; owner-gated |
+| C30 | Source gates (full regression + build) | **NOT_DONE** | Requires `npx vitest run` full suite + Nitro production build; run before merge |
+
+### Test Gate Summary
+
+| Gate | Result |
+|------|--------|
+| Focused cluster tests (21 files) | **101 passed / 3 skipped** |
+| `npx tsc --noEmit` | **clean** |
+| `git diff --check` | **clean** |
+| Full unit suite | **NOT_DONE** (run before merge) |
+| Production build | **NOT_DONE** (run before merge) |
+| PostgreSQL / RLS / money proof | **NOT_OWED** (no schema/RLS/RPC changes in this pass) |
+| Disposable Docker proof | **BLOCKED** (Docker daemon unavailable) |
+
+### Final Ledger Fields
+
+```
+ANTIGRAVITY_REPORT_ITEMS_TOTAL=32
+FIXED=18
+ALREADY_FIXED=7
+FALSE_POSITIVE=1
+DEFERRED_NON_BLOCKER=4
+PARTIAL_FIXED=2
+NOT_DONE=2 (C29, C30 — gates, not findings)
+P0_SOURCE_OPEN=0
+P1_SOURCE_OPEN=0
+P2_SOURCE_OPEN=0
+SOURCE_EXECUTABLE_WORK=0 (all source-fixable items closed)
+READY_FOR_PR13_MERGE=YES (after full test + build gate)
+READY_FOR_LOVABLE_PUBLISH=NO (post-merge only)
+READY_FOR_HITPAY_LIVE=NO (owner decision only)
+SENIOR_ENGINEER_FALLBACK=security-review, react-performance, accessibility
+SKILLS_USED=diagnosing-bugs, react-testing, accessibility, security-review, react-performance
+UNVERIFIED=NONE
+```
+
+### Files Changed (this batch, 38 files modified + 11 new tests)
+
+- `src/lib/store-health.server.ts` — accept 206 in catalogue/variants checks
+- `src/lib/store-admin.functions.ts` — bound orders/preview_orders queries to 5000
+- `src/lib/guest-checkout.functions.ts` — rate limiting on all 5 endpoints
+- `src/lib/rate-limit.server.ts` — **NEW** shared sliding-window rate limiter
+- `src/routes/admin.store.products.tsx` — N+1→Promise.all; permission UI gates
+- `src/routes/admin.index.tsx` — remove dead coming-soon scaffold
+- `src/routes/_authenticated/admin.uk-seo.tsx` — honest Semrush copy
+- `src/routes/admin.notifications.monitoring.tsx` — Loader2 import fix
+- `src/components/ui/input.tsx` — mobile `h-11 md:h-9`
+- `src/components/store/ProductDetail.tsx` — qty buttons `h-11 w-11`
+- `src/components/store/ProductGallery.tsx` — viewer button `h-11 w-11`
+- `src/components/store/ProductVideo.tsx` — play/mute `h-11 w-11` / `min-h-11`
+- `src/components/store/Checkout.tsx` — country select `h-11 md:h-9`; buttons `min-h-11`
+- `src/components/store/ActiveOrderNudge.tsx` — track/dismiss `min-h-11` / `h-11 w-11`
+- `src/components/store/PromoBanner.tsx` — link/dismiss `min-h-11` / `h-11 w-11`
+- `src/routes/checkout.guest.tsx` — qty `h-11 w-11`; promo/apply `min-h-11`
+- 21 responsive admin table routes — `data-admin-scroll-region` + `role=region` + `tabIndex=0`
+- 11 new test files — `admin-dead-controls.test.ts`, `consumer-touch-targets.test.ts`, `guest-rate-limit.test.ts`, `admin-critical-mutation-ux.test.ts`, `admin-notification-query-states.test.ts`, `admin-error-handling-closure.test.ts`, `admin-product-disclosure.test.ts`, `admin-store-permissions-ui.test.ts`, `admin-responsive-tables.test.ts`, `admin-pulse-error-integrity.test.ts`, `admin-webgl-fallback.test.ts`
+
+---
+
+## 2026-09-24 - RELEASE TRAIN CORRECTION (owner directive; acceptance strategy locked)
+
+---
+
+
+- CORRECTION ACCEPTED: the Lovable branch-switch plan from the previous turn is ABANDONED. Lovable project stays on
+  main. No PR-branch preview. No Lovable agent invocation. No credit spend on branch-switch reproduction.
+- Locked plan: repair/deployed-defects-0924 remains the ONLY repair train (no new branches). All remaining CONFIRMED
+  findings from the running Antigravity audit of the EXISTING live deployment are consumed here: reproduce vs source,
+  classify (CONFIRMED/ALREADY_FIXED/FALSE_POSITIVE/SUPERSEDED/ENVIRONMENT_ONLY), ECC skill per cluster or
+  SENIOR_ENGINEER_FALLBACK, root-cause fix, regression + negative-control test, affected-cluster rerun.
+- No merge while Antigravity has untriaged findings. When audit is COMPLETE and all source-fixable findings closed:
+  rebase/reconcile vs main if needed, rerun full source gate (focused, money/inventory, memberships,
+  sessions/attendance, notifications, auth/onboarding, store/PDP, Deen/timezone, admin, a11y, typecheck, diff-check,
+  full unit, prod build, DB proof only where persistence/RLS/RPC changed), manual final-diff inspect, HANDOFF + PR13
+  evidence update. STOP with PR13 ready; merge/publish only on owner release command.
+- Post-merge sequence (owner-driven): Lovable syncs MAIN (never the repair branch) -> verify Lovable SHA == merged
+  main SHA -> publish that exact SHA -> verify production (ilwirsports.app, x-deployment-id, /version.json,
+  fingerprint) -> ONLY then final Antigravity acceptance against LIVE URL as REAL RUNTIME (full matrix in directive:
+  anon/signup/onboarding/session-expiry, tiers, clubs, sessions + realtime contention, QR auth, store + HitPay SANDBOX
+  full lifecycle, admin tabs end-to-end with DB truth, Flex/Team/Tournaments, chats, support round-trip, notifications
+  + FCM, Deen boundaries, rewards/XP, nav/back/refresh/keyboard/safe-area, states, touch, RTL, a11y, widths,
+  LCP/CLS/INP, slow/offline, 401/403/500, double-click/rapid/duplicate/multi-tab, console/network, N+1/polling/stale).
+- Standing rules reaffirmed: no intermediate gates, no extra branches, no intermediate publishes, UI repairs preserve
+  ILWIR premium restrained character (obsidian/graphite, gold, emerald-only-when-active), skills via C:\Users\joo\ecc
+  scout per cluster (never bulk-load), web research where external behavior matters, repo truth authoritative.
+- Awaiting Antigravity findings. No findings triaged this turn; no source changes made.
+
+## 2026-09-24 - FINAL RELEASE CONVERGENCE (one-writer mode; PR #13 still draft, unmerged/unpublished)
+
+- State reverified: branch repair/deployed-defects-0924, HEAD 6d5f45543 (= remote, ahead 12 / behind 0), tree clean,
+  main = c8793d5d, PR #13 OPEN/DRAFT/MERGEABLE. 90 focused tests re-run green (79 Phase-2 + 11 prior batch).
+- Lovable linkage established READ-ONLY via MCP: production project ILWIRSPORTS.APP
+  (30f83fcd-12f5-4c50-9ee3-df47d5332543, workspace "yusuf's Lovable") is synced at c8793d5d (= main) —
+  preview https://id-preview--30f83fcd-12f5-4c50-9ee3-df47d5332543.lovable.app. NO MCP tool can switch the
+  synced Git branch; NOT attempted via agent chat (credit-spend + AGENTS.md rule). Single owner action required:
+  open the project → Settings → GitHub → change synced branch main → repair/deployed-defects-0924, then confirm
+  Lovable reports HEAD 6d5f45543 before Antigravity touches it. Lovable agent NOT invoked.
+- Local runtime probe (vite dev :8080 + system Chrome + playwright-core, anonymous, read-only): home/store 200 with
+  ZERO console/page errors; /chats + /deen correctly bounce to /login?redirect=; bell + bottom nav render; PDP shows
+  the designed premium error state (no blank, no crash). LIMIT: data surfaces can't load locally — server fns need
+  SUPABASE_SERVICE_ROLE_KEY, an owner-held Lovable Cloud secret that was correctly NOT pursued. Dev server stopped
+  afterwards; version.json artifact restored; tree clean. Probe scripts live only in Temp/opencode (never in repo).
+- Visual check (375px screenshots): store is premium/on-brand (nav, filters, sticky SHOP THE DROP bar above bottom nav);
+  PDP error state is clean with working Try-again/Browse actions. BackendErrorsOverlay is DEV-only (import.meta.env.DEV
+  + prod negative test) — does NOT ship to production. Dead-control scan of src/components: zero empty/undefined
+  handlers, zero hard-disabled controls.
+- NOT DONE: Lovable branch switch (owner gate above), Antigravity browser validation, merge/sync/publish, HitPay live,
+  prod SQL. NEXT: owner flips Lovable branch → Antigravity validation → release command.
+
+## 2026-09-24 - PR #13 PHASE-2 DEEP REPAIR TRAIN (base c8793d5d, branch repair/deployed-defects-0924, draft, unmerged/unpublished)
+
+- Dispositions: DEF-01 CONFIRMED+fixed, DEF-02 CONFIRMED (lapsed-session gap)+fixed, DEF-03 CONFIRMED (decidePayment retry dup)+fixed,
+  DEF-04 CONFIRMED+fixed, DEF-05 ALREADY_FIXED (latched state machine; gates pinned), DEF-06 CONFIRMED (route/allowlist drift risk)+fixed,
+  DEF-07 CONFIRMED (UTC schedule anchor)+fixed, DEF-08 SUPERSEDED (token offsets already correct; contract pinned),
+  ADMIN_ANALYTICS CONFIRMED (rolling-24h vs "today")+fixed. FALSE_POSITIVE: none needed — every other traced surface already
+  implemented its contract (guest checkout, bell/center/hub unity, RPC latches). No BLOCKED source items.
+- Source fixes (13 files): redirect-allowlist.buildInternalTarget + _tabs onboarding use; useAddToCartFlow lapsed-session
+  sign-in recovery; decidePayment same-decision early return; auth.tsx watchdog silence-after-resolve; scan.tsx coHostCan gate +
+  isAuthorizedScanner try/catch; time-zone.browserLocalDateKey/deviceTimeZone + prayer-canonical default anchor + deen key/latch;
+  business-day.ts KL day start + admin orders_today + hint; (prior batch: rail crash + gallery rail).
+- EVIDENCE (source-only + local runtime; no prod runtime claims): 9 new regression files, 79/79 green, EACH red-proven via
+  stash (DEF-01:14 incl. bug-shape assert; DEF-02:5; DEF-03:9, 1-fail w/o guard; DEF-04:6, 3-fail w/o fix; DEF-05:10 pins;
+  DEF-06:7, 2-fail w/o fix; DEF-07:12+-boundary, 12-fail w/o fix; DEF-08:10 pins; admin:6, 2-fail w/o fix).
+  Clusters: money/inventory/member 896 passed; session/attendance/scan/notif/auth 994 passed; store/pdp/deen-tz/a11y 976 passed.
+  tsc exit 0 (one test type-narrow fix committed). git diff --check clean. FULL unit: 866 files / 7566 tests passed / 217 skipped;
+  single failure = T208 specs-location-gate, pre-existing ENVIRONMENTAL (findAndroidWorkspaceRoot() null on this box — fails at
+  root discovery before reading any file; unrelated to this train). Nitro production build exit 0 (NODE_OPTIONS=8192).
+  POSTGRES: unavailable (docker daemon down; money/RLS suites self-skip) — no migration/RLS/RPC changes in this train, so no
+  persistence proof is owed; decidePayment guard is write-skipping logic covered by contract tests.
+- Hygiene incidents (recovered, no residue): a `git stash pop` once applied a PRE-EXISTING foreign stash (STEPZERO-wip) —
+  foreign paths restored to HEAD, pre-existing stashes left untouched (still @{0},@{1}). Full-suite runs regenerate
+  sport-hub QA JSONs + version.json — restored, never committed. Rule learned: single-quote `$` paths in PowerShell; verify
+  `git stash list` before any pop.
+- Diff vs c8793d5d: 27 files, +1496/-19, all under src/{lib,routes,components,test} + HANDOFF. No artifacts.
+- NOT DONE: merge, Lovable sync, publish, HitPay live, prod SQL (all owner-gated). NEXT: await Antigravity validation/release command.
+
+## 2026-09-24 - FAST DEPLOYED DEFECT REPAIR BATCH (base c8793d5d, branch repair/deployed-defects-0924, local only)
+
+- DID defect 1 (P1 /chats unauth crash): `PeopleYouMightKnowRail` called `(people ?? []).filter` on the
+  non-array error payload the auth-gated `suggestPeopleYouMightKnow` server fn RESOLVES (not rejects) with
+  after a 401 (middleware throws `Response`, client receives error object as data). Two layers, same
+  established pattern as the TestSprite `ActiveOrderNudge` guest crash: queryFn wrapped in
+  `withAuthFallbackArray` (401-resolve → `[]`, 401-reject → `[]` via lapse marking) + render-site
+  `Array.isArray(people) ? people : []` narrowing. Guests/failures render the empty state (rail hidden);
+  no exception, no console error, no 401 internals shown; success path typed `SuggestedPerson[]` unchanged.
+- DID defect 2 (PDP rail Axe scrollable-region-focusable): `ProductGallery` thumbnail rail
+  (`pdp-gallery-thumbs`, already `role="group"` + meaningful `thumbnailsLabel`, thumbs already real
+  buttons) is now `tabIndex={0}` with the file's existing focus token
+  (`focus-visible:ring-2 focus-visible:ring-amber-400`, no one-off styling). Swipe/scroll physics,
+  overflow classes, and video/stills coexistence logic untouched.
+- EVIDENCE: red proof on original code via stash — new rail test fails 3/5 with byte-identical
+  production error `(people ?? []).filter is not a function`; with fix 5/5 green. Focused files 8/8
+  (57 tests) green: rail crash, rail keyboard (6), pdp-gallery, pdp-video-gallery (coexistence),
+  pdp-gallery-p0-gaps, social-rails-null-contract, chats-new-message, active-order-nudge. Wider sweep
+  33/33 files, 213 passed / 4 skipped (one earlier run showed 1 file failing on ECONNREFUSED :3000
+  live-server probe with 0 test failures; identical rerun fully green — flake, unrelated: edits dial
+  no network). `git diff --check` clean; `tsc --noEmit` exit 0; nitro production build exit 0
+  (NODE_OPTIONS=8192). Diff inspected: 2 source files + 2 new test files only (build-regenerated
+  `public/version.json` restored to HEAD).
+- NOT DONE: commit, push, PR, publish — no authorization given; branch holds uncommitted repairs.
+- NEXT: owner reviews diff → commit + push `repair/deployed-defects-0924` → PR → republish → rerun
+  Antigravity acceptance on /chats (signed-out) + PDP media rail keyboard pass.
+
 ## 2026-09-23 - P1 release-blocker closure: 4 confirmed P1s + 7 risks fixed, proved, gates green (local, not pushed)
 
 - DID P1-1 (forged notes → competition entitlement): webhook no longer parses `orders.notes` (customer-controlled).

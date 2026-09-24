@@ -264,7 +264,11 @@ function ClientErrorsPage() {
       <section
         ref={tableRef as any}
         id="client-errors-table"
-        className="overflow-hidden rounded-lg border border-emerald-300/10 bg-background"
+        data-admin-scroll-region
+        role="region"
+        aria-label="Client errors table"
+        tabIndex={0}
+        className="w-full overflow-x-auto rounded-lg border border-emerald-300/10 bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
       >
         {isLoading ? (
           <div className="grid place-items-center py-16 text-muted-foreground">
@@ -275,7 +279,7 @@ function ClientErrorsPage() {
             No errors match those filters.
           </p>
         ) : (
-          <table className="w-full text-left text-[12px]">
+          <table className="min-w-max text-left text-[12px]">
             <thead className="bg-background text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Last seen</th>

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { checkOrderTransition } from "@/lib/order-transitions";
 import { notifyCustomerBestEffort } from "@/lib/notify-best-effort";
 import { restockOrderItemsOrThrow } from "@/lib/restock-reconciliation.server";
+import { businessDayStartIso } from "@/lib/business-day";
 import { stampOrderShipment } from "@/lib/shipping-carriers";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -1132,7 +1133,7 @@ export const listProducts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    await assertStaff(supabase, userId, ["admin", "store_manager", "moderator"]);
     const { data, error } = await supabaseAdmin
       .from("products")
       .select("*, product_variants(*), product_images(*)")
@@ -2549,7 +2550,9 @@ export const getAdminAnalytics = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     await assertStaff(supabase, userId);
     const since7 = new Date(Date.now() - 7 * 86400000).toISOString();
-    const today = new Date(Date.now() - 86400000).toISOString();
+    // orders_today is the KL business calendar day, not a rolling 24h window
+    // (which at 00:05 MYT still counted yesterday as "today").
+    const today = businessDayStartIso(new Date());
 
     async function timed(
       key: string,
@@ -3422,7 +3425,9 @@ export const listAdmins = createServerFn({ method: "GET" })
         try {
           const { data: u } = await supabaseAdmin.auth.admin.getUserById(r.user_id);
           email = u?.user?.email ?? null;
-        } catch {}
+        } catch {
+          email = null;
+        }
         return { ...r, profile: pMap.get(r.user_id) ?? null, email };
       }),
     );

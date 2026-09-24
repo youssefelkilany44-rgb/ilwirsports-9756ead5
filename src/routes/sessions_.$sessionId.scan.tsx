@@ -17,6 +17,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { requireAuthClient, getClientUserId } from "@/lib/require-auth-client";
+import { coHostCan } from "@/lib/sessions/co-host-authority";
 import { scanAttendance, lookupParticipantForScan } from "@/lib/attendance.functions";
 import { XpCelebration } from "@/components/sessions/XpCelebration";
 import { BackButton } from "@/components/navigation/BackButton";
@@ -40,6 +41,14 @@ export const Route = createFileRoute("/sessions_/$sessionId/scan")({
       throw redirect({ to: "/sessions/$sessionId", params: { sessionId: params.sessionId } });
     }
     if (session.host_id !== uid) {
+      // DEF-06 route/server parity: the server authority (isAuthorizedScanner
+      // + consume RPC) admits an active co-host only while the co-host
+      // allowlist still permits `check_in`. The page gate must apply the same
+      // rule — otherwise a future allowlist change would admit co-hosts to a
+      // scanner UI whose scans the server then refuses.
+      if (!coHostCan("check_in")) {
+        throw redirect({ to: "/sessions/$sessionId", params: { sessionId: params.sessionId } });
+      }
       const { data: cohost } = await supabase
         .from("session_co_hosts")
         .select("user_id")

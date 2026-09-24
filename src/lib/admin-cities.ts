@@ -4,6 +4,7 @@
  * Keys are normalized (lowercase, trimmed).
  */
 export type CityCoord = { lat: number; lng: number; country: string };
+export type ResolvedCity = CityCoord & { key: string };
 
 const RAW: Record<string, CityCoord> = {
   "kuala lumpur": { lat: 3.139, lng: 101.6869, country: "Malaysia" },
@@ -153,6 +154,7 @@ const ALIASES: Record<string, string> = {
   malacca: "melaka",
   "melaka city": "melaka",
   usj: "subang jaya",
+  subang: "subang jaya",
   sunway: "subang jaya",
   "bandar sunway": "subang jaya",
   nyc: "new york",
@@ -202,24 +204,37 @@ export function normalizeCity(raw: string): string {
  * Anything still unresolved returns null and is counted as "unmapped", which
  * the admin sees as a real number rather than a silent omission.
  */
-export function lookupCity(name: string | null | undefined): CityCoord | null {
+export function resolveCity(name: string | null | undefined): ResolvedCity | null {
   if (!name) return null;
 
-  const exact = RAW[name.trim().toLowerCase()];
-  if (exact) return exact;
+  const exactKey = name.trim().toLowerCase();
+  const exact = RAW[exactKey];
+  if (exact) return { ...exact, key: exactKey };
 
   const norm = normalizeCity(name);
   if (!norm) return null;
-  if (RAW[norm]) return RAW[norm];
+  if (RAW[norm]) return { ...RAW[norm], key: norm };
   const aliased = ALIASES[norm];
-  if (aliased && RAW[aliased]) return RAW[aliased];
+  if (aliased && RAW[aliased]) return { ...RAW[aliased], key: aliased };
 
-  // "Bangsar, Kuala Lumpur" — the first segment is the most specific.
   for (const seg of name.split(",").map(normalizeCity).filter(Boolean)) {
-    if (RAW[seg]) return RAW[seg];
-    const a = ALIASES[seg];
-    if (a && RAW[a]) return RAW[a];
+    if (RAW[seg]) return { ...RAW[seg], key: seg };
+    const alias = ALIASES[seg];
+    if (alias && RAW[alias]) return { ...RAW[alias], key: alias };
   }
+  return null;
+}
+
+export function lookupCity(name: string | null | undefined): CityCoord | null {
+  const resolved = resolveCity(name);
+  if (!resolved) return null;
+  return { lat: resolved.lat, lng: resolved.lng, country: resolved.country };
+}
+
+export function normalizeCountryName(raw: string | null | undefined): string | null {
+  const value = raw?.trim().toLowerCase();
+  if (!value) return null;
+  if (value === "my" || value === "mys" || value === "malaysia") return "Malaysia";
   return null;
 }
 

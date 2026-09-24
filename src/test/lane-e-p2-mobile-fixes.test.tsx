@@ -105,7 +105,7 @@ describe("Lane E P2: touch targets reach ~44px on touched surfaces", () => {
     expect(PDP).toContain("inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border px-4 py-1.5");
     expect(PDP).not.toMatch(/grid h-9 w-9 place-items-center/);
     expect(PDP).not.toMatch(/grid h-10 w-9 place-items-center/);
-    expect(PDP).toContain("grid h-11 w-9 place-items-center");
+    expect(PDP).not.toMatch(/grid h-11 w-9 place-items-center/);
     expect(PDP).toContain("grid h-11 w-11 place-items-center");
   });
 
@@ -142,7 +142,7 @@ describe("Lane E P2: touch targets reach ~44px on touched surfaces", () => {
 /* 4. Viewport arithmetic spot-check (static model, measured numbers)  */
 /* ------------------------------------------------------------------ */
 const OUTER_PAD = (vw: number) => (vw < 360 ? 24 : 32); // px-3 vs px-4
-const STEPPER = 112; // border + 2x w-9 + qty + gaps
+const STEPPER = 128; // border + 2x w-11 + qty + gaps
 const CART = 44; // h-11 w-11
 const ROW_GAPS = 16; // gap-2 x2
 const CTA_CONTENT = 229; // icon 16 + gap 8 + label ~75 + gap 8 + price ~90 + px-6 48
@@ -354,7 +354,7 @@ describe("Lane E P2: render checks at 320px viewport", () => {
     expect(cta.hasAttribute("disabled")).toBe(false);
     // Stepper + cart companions share line 1 (desktop twins also in DOM).
     const steppers = screen.getAllByRole("button", { name: "store.cart.decreaseQuantity" });
-    expect(steppers.some((b) => b.className.includes("h-11 w-9"))).toBe(true);
+    expect(steppers.some((b) => b.className.includes("h-11 w-11"))).toBe(true);
     const carts = screen.getAllByRole("button", { name: "store.pdp.viewCart" });
     expect(carts.some((b) => b.className.includes("h-11 w-11"))).toBe(true);
   });

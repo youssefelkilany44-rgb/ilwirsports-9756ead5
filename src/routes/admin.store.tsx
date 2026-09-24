@@ -45,6 +45,7 @@ import { toast } from "sonner";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { StoreTodayStrip } from "@/components/admin/StoreTodayStrip";
 import { PublicCatalogueHealthCard } from "@/components/admin/PublicCatalogueHealthCard";
+import { storeStagingLabel } from "@/lib/store-staging-state";
 
 export const Route = createFileRoute("/admin/store")({ component: StoreShell });
 
@@ -244,7 +245,8 @@ function StagingBar() {
   const publishNow = useServerFn(publishScheduledNow);
   const qc = useQueryClient();
 
-  const { data } = useQuery({ queryKey: ["staging-state"], queryFn: () => fetchState() });
+  const stagingQ = useQuery({ queryKey: ["staging-state"], queryFn: () => fetchState() });
+  const { data } = stagingQ;
   const { data: permsData } = useQuery({ queryKey: ["store-perms"], queryFn: () => fetchPerms() });
   const { data: schedule } = useQuery({
     queryKey: ["store-schedule"],
@@ -329,6 +331,10 @@ function StagingBar() {
   const previousVersion = (data?.versions ?? []).find((v: any) => v.id !== active?.id);
   const next = schedule?.next;
   const dueCount = schedule?.due ?? 0;
+  const stagingLabel = storeStagingLabel({
+    activeLabel: active?.label ?? null,
+    publicProductCount: data?.counts?.publicProductCount ?? 0,
+  });
 
   return (
     <>
@@ -343,15 +349,25 @@ function StagingBar() {
         </div>
 
         <div className="hidden items-center gap-3 text-[11px] text-muted-foreground sm:flex">
-          {active ? (
-            <span>
-              Active: <span className="text-foreground">{active.label}</span> ·{" "}
-              {new Date(active.created_at).toLocaleDateString()}
-            </span>
+          {stagingQ.isLoading ? (
+            <span>Loading store state…</span>
+          ) : stagingQ.isError ? (
+            <button
+              type="button"
+              onClick={() => void stagingQ.refetch()}
+              className="min-h-11 text-left text-rose-200"
+            >
+              Store state unavailable · Try again
+            </button>
           ) : (
-            <span>No version deployed yet</span>
+            <>
+              <span>
+                {stagingLabel}
+                {active ? ` · ${new Date(active.created_at).toLocaleDateString()}` : ""}
+              </span>
+              <span>· {draftCount} draft product(s)</span>
+            </>
           )}
-          <span>· {draftCount} draft product(s)</span>
         </div>
 
         {next && (
@@ -381,7 +397,16 @@ function StagingBar() {
           </Link>
           {perms.deploy && (schedule?.total ?? 0) > 0 && (
             <button
-              onClick={() => publishNowMut.mutate()}
+              onClick={() => {
+                const count = dueCount > 0 ? dueCount : (schedule?.total ?? 0);
+                if (
+                  window.confirm(
+                    `Publish ${count} scheduled release${count === 1 ? "" : "s"} now? This changes the live catalogue.`,
+                  )
+                ) {
+                  publishNowMut.mutate();
+                }
+              }}
               disabled={publishNowMut.isPending}
               className="inline-flex items-center gap-1.5 rounded-full border border-teal-900/40 bg-teal-500/10 px-3 py-1.5 text-xs text-teal-100 hover:bg-teal-500/20 disabled:opacity-50"
               title="Promote any scheduled drafts whose time has passed (or run all due) immediately"

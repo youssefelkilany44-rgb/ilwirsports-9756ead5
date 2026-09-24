@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Inbox, Loader2, ShieldAlert } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { safeSubscribe, safeRemoveChannel } from "@/integrations/supabase/safe-channel";
+import { useAdminSupportThreads } from "@/hooks/useAdminSupportThreads";
+import { supportThreadLabel } from "@/lib/support-thread-identity";
 import { useIsAdmin } from "@/lib/use-is-admin";
 import { SupportChat } from "@/components/support/SupportChat";
 import { requireAdminSession } from "@/lib/admin-guard";
@@ -18,47 +18,17 @@ export const Route = createFileRoute("/admin/support")({
   component: AdminSupportPage,
 });
 
-type ThreadRow = {
-  id: string;
-  user_id: string;
-  last_message_at: string;
-  admin_unread_count: number;
-  status: string;
-};
-
 function AdminSupportPage() {
   const isAdmin = useIsAdmin();
   const navigate = useNavigate();
-  const [threads, setThreads] = useState<ThreadRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { threads, loading, error, retry } = useAdminSupportThreads(isAdmin === true);
   const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
     if (isAdmin === false) navigate({ to: "/" });
   }, [isAdmin, navigate]);
 
-  useEffect(() => {
-    if (!isAdmin) return;
-    let cancel = false;
-    const load = async () => {
-      const { data } = await supabase
-        .from("support_threads")
-        .select("id,user_id,last_message_at,admin_unread_count,status")
-        .order("last_message_at", { ascending: false });
-      if (cancel) return;
-      setThreads((data ?? []) as ThreadRow[]);
-      setLoading(false);
-    };
-    load();
-    const ch = supabase
-      .channel("admin-support-list")
-      .on("postgres_changes", { event: "*", schema: "public", table: "support_threads" }, load);
-    safeSubscribe(ch);
-    return () => {
-      cancel = true;
-      safeRemoveChannel(ch);
-    };
-  }, [isAdmin]);
+  const selectedThread = threads.find((thread) => thread.id === selected);
 
   if (isAdmin === null) {
     return (
@@ -102,6 +72,17 @@ function AdminSupportPage() {
             <div className="grid place-items-center py-8">
               <Loader2 className="h-4 w-4 animate-spin text-emerald-glow" />
             </div>
+          ) : error ? (
+            <div className="space-y-3 px-3 py-6 text-sm">
+              <p className="text-rose-200">{error}</p>
+              <button
+                type="button"
+                onClick={retry}
+                className="min-h-11 rounded-lg border border-border px-3 text-xs text-pearl"
+              >
+                Try again
+              </button>
+            </div>
           ) : threads.length === 0 ? (
             <p className="px-3 py-6 text-sm text-mist">No support threads yet.</p>
           ) : (
@@ -117,7 +98,7 @@ function AdminSupportPage() {
                     }`}
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-medium">User {t.user_id.slice(0, 8)}</p>
+                      <p className="truncate font-medium">{supportThreadLabel(t)}</p>
                       <p className="text-[11px] text-mist">
                         {new Date(t.last_message_at).toLocaleString()}
                       </p>
@@ -134,8 +115,12 @@ function AdminSupportPage() {
           )}
         </aside>
         <section>
-          {selected ? (
-            <SupportChat threadId={selected} asRole="admin" />
+          {selectedThread ? (
+            <SupportChat
+              threadId={selectedThread.id}
+              asRole="admin"
+              subjectLabel={supportThreadLabel(selectedThread)}
+            />
           ) : (
             <div className="grid h-[70dvh] place-items-center rounded-2xl border border-border/60 bg-card/40 text-mist">
               Select a thread to reply.

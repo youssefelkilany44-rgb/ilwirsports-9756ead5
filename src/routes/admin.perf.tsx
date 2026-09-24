@@ -359,8 +359,14 @@ function BarTable({ rows, columns, empty }: { rows: any[]; columns: Column[]; em
     );
   }
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <table className="w-full text-sm">
+    <div
+      data-admin-scroll-region
+      role="region"
+      aria-label="Performance data table"
+      tabIndex={0}
+      className="w-full overflow-x-auto rounded-xl border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+    >
+      <table className="min-w-max text-sm">
         <thead className="bg-card text-muted-foreground">
           <tr>
             {columns.map((c) => (

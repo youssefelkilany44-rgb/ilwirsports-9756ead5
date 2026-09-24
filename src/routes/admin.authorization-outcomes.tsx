@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, Download, Shield, ExternalLink } from "lucide-react";
 import { listAuthorizationOutcomes } from "@/lib/authorization-outcomes.functions";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/admin/authorization-outcomes")({
   head: () => ({ meta: [{ title: "Authorization Outcomes · ILWIR Admin" }] }),
@@ -89,6 +90,7 @@ function Page() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(0);
+  const [exporting, setExporting] = useState(false);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["authz-outcomes", category, userId, from, to, page],
@@ -114,32 +116,40 @@ function Page() {
   }, [counts]);
 
   async function exportCsv() {
-    // pull up to 2000 across the current filters (4 pages of 500)
-    const all: Row[] = [];
-    for (let i = 0; i < 4; i++) {
-      const res = await fetchFn({
-        data: {
-          limit: 500,
-          offset: i * 500,
-          category: category || undefined,
-          userId: userId || undefined,
-          from: from ? new Date(from).toISOString() : undefined,
-          to: to ? new Date(to).toISOString() : undefined,
-        },
-      });
-      all.push(...((res?.rows ?? []) as Row[]));
-      if ((res?.rows?.length ?? 0) < 500) break;
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const all: Row[] = [];
+      for (let i = 0; i < 4; i++) {
+        const res = await fetchFn({
+          data: {
+            limit: 500,
+            offset: i * 500,
+            category: category || undefined,
+            userId: userId || undefined,
+            from: from ? new Date(from).toISOString() : undefined,
+            to: to ? new Date(to).toISOString() : undefined,
+          },
+        });
+        all.push(...((res?.rows ?? []) as Row[]));
+        if ((res?.rows?.length ?? 0) < 500) break;
+      }
+      const csv = toCsv(all);
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `authorization-outcomes-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${all.length} authorization outcomes.`);
+    } catch {
+      toast.error("Export failed. No CSV was downloaded. Retry when the source is available.");
+    } finally {
+      setExporting(false);
     }
-    const csv = toCsv(all);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `authorization-outcomes-${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
   }
 
   return (
@@ -212,10 +222,12 @@ function Page() {
           </button>
           <button
             onClick={exportCsv}
-            className="inline-flex h-9 items-center gap-1 rounded-md border px-3 text-sm font-medium"
+            disabled={exporting}
+            aria-busy={exporting}
+            className="inline-flex h-9 items-center gap-1 rounded-md border px-3 text-sm font-medium disabled:opacity-50"
             data-testid="authz-export-csv"
           >
-            <Download className="h-4 w-4" /> CSV
+            <Download className="h-4 w-4" /> {exporting ? "Exporting…" : "CSV"}
           </button>
         </div>
 
@@ -224,7 +236,7 @@ function Page() {
             className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive"
             data-testid="authz-error"
           >
-            {(error as Error).message}
+            Authorization outcomes could not be loaded. No records were changed. Retry the query.
           </div>
         )}
 

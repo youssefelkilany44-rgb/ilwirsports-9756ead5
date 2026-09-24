@@ -39,6 +39,7 @@ import { AuditModal } from "./admin.store.products/-audit-modal";
 import { PublishDiffModal } from "./admin.store.products/-publish-diff-modal";
 import { ReadyChecklist } from "./admin.store.products/-ready-checklist";
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
+import { getMyStorePerms } from "@/lib/store-admin.functions";
 
 export const Route = createFileRoute("/admin/store/products")({ component: ProductsPage });
 /**
@@ -63,13 +64,13 @@ function GenerateArticleButton({ productId }: { productId: string }) {
     onError: (err: any) => toast.error(err?.message ?? "Article generation failed"),
   });
   return (
-    <span
-      onClick={(e) => {
-        e.stopPropagation();
+    <button
+      type="button"
+      onClick={() => {
         if (!run.isPending) run.mutate();
       }}
-      className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25 aria-disabled:opacity-60"
-      aria-disabled={run.isPending}
+      disabled={run.isPending}
+      className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25 disabled:opacity-60"
       title="Draft a 1,000-word SEO marketing article for this product"
     >
       {run.isPending ? (
@@ -78,7 +79,7 @@ function GenerateArticleButton({ productId }: { productId: string }) {
         <Sparkles className="h-3.5 w-3.5" />
       )}
       SEO Article
-    </span>
+    </button>
   );
 }
 
@@ -93,6 +94,7 @@ function ProductsPage() {
   const listDrafts = useServerFn(listPendingDraftProductIds);
   const auditFn = useServerFn(auditProductSeo);
   const getDraft = useServerFn(getProductDraftContent);
+  const getPerms = useServerFn(getMyStorePerms);
   const qc = useQueryClient();
 
   const { data, isLoading, error, refetch } = useQuery({
@@ -108,6 +110,8 @@ function ProductsPage() {
     queryKey: ["admin-product-draft-ids"],
     queryFn: () => listDrafts(),
   });
+  const permsQ = useQuery({ queryKey: ["store-perms"], queryFn: () => getPerms() });
+  const canEdit = permsQ.data?.perms.edit === true;
   const draftSet = new Set(draftIds ?? []);
   const [editing, setEditing] = useState<any | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -184,40 +188,33 @@ function ProductsPage() {
     }
     setExporting(true);
     try {
-      const rows: Array<{
-        product_id: string;
-        title: string;
-        slug: string;
-        ok: boolean;
-        errors: number;
-        warnings: number;
-        issues: Array<{ field: string; severity: string; message: string }>;
-      }> = [];
-      for (const id of selected) {
-        const p = rawProducts.find((x) => x.id === id);
-        try {
-          const r: any = await auditFn({ data: { id } });
-          rows.push({
-            product_id: id,
-            title: p?.title ?? "",
-            slug: p?.slug ?? "",
-            ok: r.ok,
-            errors: r.counts.errors,
-            warnings: r.counts.warnings,
-            issues: r.issues,
-          });
-        } catch (e: any) {
-          rows.push({
-            product_id: id,
-            title: p?.title ?? "",
-            slug: p?.slug ?? "",
-            ok: false,
-            errors: 1,
-            warnings: 0,
-            issues: [{ field: "audit", severity: "error", message: e?.message ?? "Audit failed" }],
-          });
-        }
-      }
+      const rows = await Promise.all(
+        Array.from(selected).map(async (id: string) => {
+          const p = rawProducts.find((x) => x.id === id);
+          try {
+            const r: any = await auditFn({ data: { id } });
+            return {
+              product_id: id,
+              title: p?.title ?? "",
+              slug: p?.slug ?? "",
+              ok: r.ok,
+              errors: r.counts.errors,
+              warnings: r.counts.warnings,
+              issues: r.issues ?? [],
+            };
+          } catch (e: any) {
+            return {
+              product_id: id,
+              title: p?.title ?? "",
+              slug: p?.slug ?? "",
+              ok: false,
+              errors: 1,
+              warnings: 0,
+              issues: [{ field: "audit", severity: "error", message: e?.message ?? "Audit failed" }],
+            };
+          }
+        }),
+      );
       let blob: Blob;
       let filename: string;
       if (format === "json") {
@@ -288,26 +285,31 @@ function ProductsPage() {
             Drafts stay private until you deploy live.
           </p>
         </div>
-        <button
-          onClick={() =>
-            setEditing({
-              title: "",
-              slug: "",
-              description: "",
-              price_cents: 0,
-              currency: "MYR",
-              is_active: false,
-            })
-          }
-          className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
-        >
-          <Plus className="h-4 w-4" /> New product
-        </button>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() =>
+              setEditing({
+                title: "",
+                slug: "",
+                description: "",
+                price_cents: 0,
+                currency: "MYR",
+                is_active: false,
+              })
+            }
+            className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+          >
+            <Plus className="h-4 w-4" /> New product
+          </button>
+        )}
       </div>
 
-      <ImportSourcesPanel
-        onCreated={() => qc.invalidateQueries({ queryKey: ["admin-products"] })}
-      />
+      {canEdit && (
+        <ImportSourcesPanel
+          onCreated={() => qc.invalidateQueries({ queryKey: ["admin-products"] })}
+        />
+      )}
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {(["all", "pending"] as const).map((f) => (
@@ -385,23 +387,25 @@ function ProductsPage() {
                       type="checkbox"
                       checked={selected.has(p.id)}
                       onChange={() => toggleSelected(p.id)}
-                      onClick={(e) => e.stopPropagation()}
                       className="mt-1.5 accent-sky-500"
                       title="Select for audit export"
                     />
-                    <button
-                      onClick={() => setExpanded(expanded === p.id ? null : p.id)}
-                      className="flex flex-1 items-center justify-between gap-3 text-left"
-                    >
-                      <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2">
+                      <button
+                        type="button"
+                        aria-expanded={expanded === p.id}
+                        aria-controls={`product-details-${p.id}`}
+                        onClick={() => setExpanded(expanded === p.id ? null : p.id)}
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                      >
                         {expanded === p.id ? (
                           <ChevronDown className="h-4 w-4" />
                         ) : (
                           <ChevronRight className="h-4 w-4" />
                         )}
-                        <div>
-                          <p className="font-display text-base text-foreground">{p.title}</p>
-                          <p className="text-xs text-muted-foreground">
+                        <span>
+                          <span className="block font-display text-base text-foreground">{p.title}</span>
+                          <span className="block text-xs text-muted-foreground">
                             {p.currency} {(p.price_cents / 100).toFixed(2)} ·{" "}
                             {p.product_variants?.length ?? 0} variants ·{" "}
                             <span
@@ -415,109 +419,109 @@ function ProductsPage() {
                             >
                               {p.status ?? (p.is_active ? "active" : "inactive")}
                             </span>
-                          </p>
+                          </span>
                           {(() => {
                             const missingImage = (p.product_images?.length ?? 0) === 0;
                             const hasDraft = draftSet.has(p.id);
                             if (!missingImage && !hasDraft) return null;
                             return (
-                              <p className="mt-0.5 text-[10px] text-amber-300/90">
-                                {missingImage && "⚠ No image (share preview will use site logo). "}
-                                {hasDraft && "• Draft FAQ/pillars pending publish."}
-                              </p>
+                              <span className="mt-0.5 block text-[10px] text-amber-300/90">
+                                {missingImage && "No image (share preview will use site logo). "}
+                                {hasDraft && "Draft FAQ/pillars pending publish."}
+                              </span>
                             );
                           })()}
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <span
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setAuditFor({ id: p.id, title: p.title });
-                          }}
-                          className="cursor-pointer rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
-                          title="Audit SEO fields, FAQ, pillars, images"
-                        >
-                          Audit SEO
                         </span>
-                        {draftSet.has(p.id) && (
-                          <span
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDiffFor({ id: p.id, title: p.title });
-                            }}
-                            className="cursor-pointer rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
-                            title="Review draft vs live before publishing"
+                      </button>
+                      {canEdit && (
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setAuditFor({ id: p.id, title: p.title })}
+                            className="rounded-full bg-sky-500/15 px-3 py-1.5 text-xs text-sky-100 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
+                            title="Audit SEO fields, FAQ, pillars, images"
                           >
-                            Review & publish
-                          </span>
-                        )}
-                        <span
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditing(p);
-                          }}
-                          className="cursor-pointer rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
-                        >
-                          Edit
-                        </span>
-                        <GenerateArticleButton productId={p.id} />
-                        <span
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (p.archived_at || p.status === "archived" || !p.is_active) {
-                              if (confirm(`Restore ${p.title} as a draft? It will not go live until you publish.`)) {
-                                restoreMut.mutate(p.id);
-                              }
-                            } else if (confirm(`Archive ${p.title}? Shoppers will no longer see it.`)) {
-                              archiveMut.mutate(p.id);
-                            }
-                          }}
-                          className={`cursor-pointer rounded-full p-1.5 ring-1 ${
-                            p.is_active
-                              ? "bg-amber-500/15 text-amber-200 ring-amber-400/30 hover:bg-amber-500/25"
-                              : "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30 hover:bg-emerald-500/25"
-                          }`}
-                          title={p.is_active ? `Archive ${p.title}` : `Restore ${p.title} as draft`}
-                        >
-                          {p.is_active ? (
-                            <Archive className="h-4 w-4" />
-                          ) : (
-                            <ArchiveRestore className="h-4 w-4" />
+                            Audit SEO
+                          </button>
+                          {draftSet.has(p.id) && (
+                            <button
+                              type="button"
+                              onClick={() => setDiffFor({ id: p.id, title: p.title })}
+                              className="rounded-full bg-amber-500/15 px-3 py-1.5 text-xs text-amber-100 ring-1 ring-amber-400/30 hover:bg-amber-500/25"
+                              title="Review draft vs live before publishing"
+                            >
+                              Review &amp; publish
+                            </button>
                           )}
-                        </span>
-                        <span
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (confirm(`Duplicate ${p.title}? The copy is unpublished and gets a new slug.`)) {
-                              duplicateMut.mutate(p.id);
-                            }
-                          }}
-                          className="cursor-pointer rounded-full bg-sky-500/15 p-1.5 text-sky-200 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
-                          title={`Duplicate ${p.title}`}
-                        >
-                          <Copy className="h-4 w-4" />
-                        </span>
-                        <span
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (
-                              confirm(
-                                `Delete ${p.title}? Products with orders cannot be deleted — they must be archived.`,
-                              )
-                            ) {
-                              remove.mutate(p.id);
-                            }
-                          }}
-                          className="cursor-pointer rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
-                          title={`Delete ${p.title} (refused if it has orders)`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </span>
-                      </div>
-                    </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditing(p)}
+                            className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
+                          >
+                            Edit
+                          </button>
+                          <GenerateArticleButton productId={p.id} />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (p.archived_at || p.status === "archived" || !p.is_active) {
+                                if (confirm(`Restore ${p.title} as a draft? It will not go live until you publish.`)) {
+                                  restoreMut.mutate(p.id);
+                                }
+                              } else if (confirm(`Archive ${p.title}? Shoppers will no longer see it.`)) {
+                                archiveMut.mutate(p.id);
+                              }
+                            }}
+                            className={`rounded-full p-1.5 ring-1 ${
+                              p.is_active
+                                ? "bg-amber-500/15 text-amber-200 ring-amber-400/30 hover:bg-amber-500/25"
+                                : "bg-emerald-500/15 text-emerald-200 ring-emerald-400/30 hover:bg-emerald-500/25"
+                            }`}
+                            title={p.is_active ? `Archive ${p.title}` : `Restore ${p.title} as draft`}
+                          >
+                            {p.is_active ? (
+                              <Archive className="h-4 w-4" />
+                            ) : (
+                              <ArchiveRestore className="h-4 w-4" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (confirm(`Duplicate ${p.title}? The copy is unpublished and gets a new slug.`)) {
+                                duplicateMut.mutate(p.id);
+                              }
+                            }}
+                            className="rounded-full bg-sky-500/15 p-1.5 text-sky-200 ring-1 ring-sky-400/30 hover:bg-sky-500/25"
+                            title={`Duplicate ${p.title}`}
+                          >
+                            <Copy className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (
+                                confirm(
+                                  `Delete ${p.title}? Products with orders cannot be deleted — they must be archived.`,
+                                )
+                              ) {
+                                remove.mutate(p.id);
+                              }
+                            }}
+                            className="rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30 hover:bg-rose-500/25"
+                            title={`Delete ${p.title} (refused if it has orders)`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  {expanded === p.id && <ProductDetails product={p} />}
+                  {expanded === p.id && (
+                    <div id={`product-details-${p.id}`}>
+                      <ProductDetails product={p} />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

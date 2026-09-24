@@ -39,6 +39,7 @@ interface Props {
    */
   contextProductSlug?: string | null;
   contextOrderId?: string | null;
+  subjectLabel?: string | null;
 }
 
 /**
@@ -94,6 +95,7 @@ export function SupportChat({
   asRole,
   contextProductSlug,
   contextOrderId,
+  subjectLabel,
 }: Props) {
   const uidMaybe = useUserId();
   const meId = uidMaybe ?? null;
@@ -362,7 +364,7 @@ export function SupportChat({
             ) : asRole === "user" ? (
               "We usually reply within a few hours"
             ) : (
-              `Thread #${thread!.id.slice(0, 8)}`
+              subjectLabel || `Thread #${thread!.id.slice(0, 8)}`
             )}
           </p>
         </div>

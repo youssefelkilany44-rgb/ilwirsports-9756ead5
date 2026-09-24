@@ -1912,7 +1912,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 aria-label={t("store.cart.decreaseQuantity", { item: product.title })}
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
                 disabled={qty <= 1}
-                className="grid h-11 w-9 place-items-center rounded-full text-mist transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-40"
+                className="grid h-11 w-11 place-items-center rounded-full text-mist transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-40"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
@@ -1922,7 +1922,7 @@ export function ProductDetail({ slug, source, mode }: ProductDetailProps) {
                 aria-label={t("store.cart.increaseQuantity", { item: product.title })}
                 onClick={() => setQty((q) => Math.min(20, q + 1))}
                 disabled={qty >= 20}
-                className="grid h-11 w-9 place-items-center rounded-full text-mist transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-40"
+                className="grid h-11 w-11 place-items-center rounded-full text-mist transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>

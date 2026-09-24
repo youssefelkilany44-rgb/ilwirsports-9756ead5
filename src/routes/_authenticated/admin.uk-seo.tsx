@@ -203,12 +203,12 @@ function CompetitorPanel() {
             <Activity className="h-4 w-4" /> UK Competitor Monitoring
           </h3>
           <p className="text-sm text-muted-foreground mt-1">
-            Tracks ranking deltas vs the UK sports-booking landscape. Connect Semrush to enable
-            daily rank tracking + alerts on major position changes.
+            Manual watchlist for the UK sports-booking landscape. Open a competitor directly for
+            review; no Semrush ranking feed is connected.
           </p>
         </div>
         <Badge variant="outline" className="shrink-0">
-          Awaiting Semrush
+          Manual watchlist
         </Badge>
       </div>
       <div className="grid sm:grid-cols-2 gap-2">
@@ -233,9 +233,8 @@ function CompetitorPanel() {
         ))}
       </div>
       <div className="text-xs text-muted-foreground border-t border-border/40 pt-3">
-        Once the Semrush connector is linked, this panel will surface daily Position Tracking deltas
-        (visibility, position changes ≥ 3, new keyword wins/losses) for ILWIR vs the four
-        competitors above, scoped to <code>uk</code> database.
+        This release does not claim automated rank tracking. The links above are a manual review
+        list only.
       </div>
     </Card>
   );

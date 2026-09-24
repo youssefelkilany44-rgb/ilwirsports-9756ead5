@@ -13,6 +13,7 @@ import { generateArticleDraft } from "@/lib/admin-articles-ai.functions";
 import { previewArticleJsonLd } from "@/lib/admin-articles-preview.functions";
 import { requireAdminSession } from "@/lib/admin-guard";
 import { SPORTS, COUNTRIES, citySlug } from "@/lib/seo-taxonomy";
+import { reportClientError } from "@/lib/error-reporter";
 
 export const Route = createFileRoute("/admin/articles/$id")({
   beforeLoad: async ({ location }) => requireAdminSession("admin-article-edit", location.pathname),
@@ -296,14 +297,34 @@ function ArticleEditor() {
         const s = await fetch(`/api/admin/generate-hero?id=${form.id}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        if (!s.ok || cancelled) return;
+        if (cancelled) return;
+        if (!s.ok) {
+          setHeroJob({
+            status: "unavailable",
+            error: "Hero job status could not be loaded.",
+            started_at: null,
+          });
+          return;
+        }
         const row = await s.json();
         setHeroJob({
           status: row?.hero_job_status ?? null,
           error: row?.hero_job_error ?? null,
           started_at: row?.hero_job_started_at ?? null,
         });
-      } catch {}
+      } catch {
+        if (!cancelled) {
+          setHeroJob({
+            status: "unavailable",
+            error: "Hero job status could not be loaded.",
+            started_at: null,
+          });
+        }
+        void reportClientError({
+          source: "admin-article-hero-status",
+          message: "Hero job status could not be loaded.",
+        });
+      }
     })();
     return () => {
       cancelled = true;
@@ -352,7 +373,12 @@ function ArticleEditor() {
       try {
         const r = await linksFn({ data: readinessPayload() });
         setLinkReport(r);
-      } catch {}
+      } catch {
+        void reportClientError({
+          source: "admin-article-link-readiness",
+          message: "Article link readiness could not be checked after a failed save.",
+        });
+      }
     }
   }
 

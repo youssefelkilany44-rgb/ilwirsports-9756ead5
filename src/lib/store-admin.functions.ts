@@ -319,7 +319,13 @@ export const getStagingState = createServerFn({ method: "GET" })
     const { supabase, userId } = context as any;
     await assertAdmin(supabase, userId);
 
-    const [deploymentRes, versionsRes, draftCountsRes, publishedCountsRes] = await Promise.all([
+    const [
+      deploymentRes,
+      versionsRes,
+      draftCountsRes,
+      publishedCountsRes,
+      publicProductsRes,
+    ] = await Promise.all([
       supabaseAdmin
         .from("store_deployment")
         .select("*, active_version:store_versions!store_deployment_active_version_id_fkey(*)")
@@ -338,11 +344,15 @@ export const getStagingState = createServerFn({ method: "GET" })
         .from("products")
         .select("id", { count: "exact", head: true })
         .eq("status", "published"),
+      supabaseAdmin
+        .from("store_public_products")
+        .select("id", { count: "exact", head: true }),
     ]);
     throwIfStoreReadFailed(deploymentRes, "Store deployment read failed");
     throwIfStoreReadFailed(versionsRes, "Store versions read failed");
     throwIfStoreReadFailed(draftCountsRes, "Store draft count read failed");
     throwIfStoreReadFailed(publishedCountsRes, "Store published count read failed");
+    throwIfStoreReadFailed(publicProductsRes, "Public catalog count read failed");
 
     return {
       deployment: deploymentRes.data ?? null,
@@ -350,6 +360,7 @@ export const getStagingState = createServerFn({ method: "GET" })
       counts: {
         draft: draftCountsRes.count ?? 0,
         published: publishedCountsRes.count ?? 0,
+        publicProductCount: publicProductsRes.count ?? 0,
       },
     };
   });
@@ -779,11 +790,13 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       supabaseAdmin
         .from("orders")
         .select("status, total_cents, created_at")
-        .gte("created_at", since),
+        .gte("created_at", since)
+        .limit(5000),
       supabaseAdmin
         .from("preview_orders")
         .select("status, total_cents, payment_outcome, created_at")
-        .gte("created_at", since),
+        .gte("created_at", since)
+        .limit(5000),
       supabaseAdmin
         .from("store_versions")
         .select("id, label, created_at")

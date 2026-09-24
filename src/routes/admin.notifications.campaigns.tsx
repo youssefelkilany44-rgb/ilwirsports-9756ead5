@@ -421,6 +421,31 @@ function CampaignCenter() {
     }
   }
 
+  if (drafts.isLoading) {
+    return (
+      <div className="grid min-h-[50dvh] place-items-center text-sm text-muted-foreground">
+        <span className="inline-flex items-center gap-2">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading campaigns…
+        </span>
+      </div>
+    );
+  }
+
+  if (drafts.isError) {
+    return (
+      <div role="alert" className="mx-auto max-w-xl space-y-3 p-8 text-center">
+        <p className="text-sm text-rose-200">Campaigns could not be loaded. Nothing was changed.</p>
+        <button
+          type="button"
+          onClick={() => void drafts.refetch()}
+          className="min-h-11 rounded-lg border border-rose-400/40 px-4 text-xs"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
   const draftRows = (drafts.data?.campaigns ?? []).filter((c) =>
     ["draft", "scheduled", "cancelled"].includes((c as { status: string }).status),
   );
@@ -696,6 +721,10 @@ function CampaignCenter() {
             const row = c as unknown as {
               id: string;
               title: string;
+              // Persisted message copy: must be bound into the editor —
+              // updateCampaign overwrites the row, so dropping this field
+              // here would wipe the body on the next unrelated edit.
+              body?: string | null;
               status: string;
               scheduled_at: string | null;
               audience: AudienceInput;
@@ -720,7 +749,9 @@ function CampaignCenter() {
                       loadForEdit({
                         id: row.id,
                         title: row.title,
-                        body: "",
+                        // Bind persisted copy: a hardcoded "" here would
+                        // overwrite the message body on save (C1 data loss).
+                        body: row.body ?? "",
                         category: (CATEGORIES.includes(row.category as (typeof CATEGORIES)[number])
                           ? row.category
                           : "general") as (typeof CATEGORIES)[number],

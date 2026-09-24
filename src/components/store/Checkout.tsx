@@ -469,7 +469,7 @@ export function Checkout({ source, mode }: { source: CheckoutSource; mode: Check
         <button
           type="button"
           onClick={() => cartQuery.refetch()}
-          className="mt-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-gold hover:bg-gold/20"
+          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-gold hover:bg-gold/20"
         >
           <RefreshCw className="mr-2 h-4 w-4" />
           {t("common.tryAgain")}
@@ -1468,13 +1468,13 @@ function HitPayTerminal({
           <div className="mt-5 grid grid-cols-2 gap-2">
             <button
               onClick={onApprove}
-              className="rounded-full bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400"
+              className="min-h-11 rounded-full bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400"
             >
               {t("checkout.simulateSuccess")}
             </button>
             <button
               onClick={onDecline}
-              className="rounded-full border border-rose-400/30 bg-rose-500/15 px-4 py-2.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/25"
+              className="min-h-11 rounded-full border border-rose-400/30 bg-rose-500/15 px-4 py-2.5 text-sm font-semibold text-rose-100 hover:bg-rose-500/25"
             >
               {t("checkout.simulateFailure")}
             </button>
@@ -1483,7 +1483,7 @@ function HitPayTerminal({
         {state === "failed" && (
           <button
             onClick={onClose}
-            className="mt-4 w-full rounded-full border border-emerald-900/40 px-4 py-2 text-sm text-emerald-100 hover:bg-emerald-500/10"
+            className="mt-4 min-h-11 w-full rounded-full border border-emerald-900/40 px-4 py-2 text-sm text-emerald-100 hover:bg-emerald-500/10"
           >
             {t("checkout.differentPayment")}
           </button>
@@ -1559,7 +1559,7 @@ function CountrySelect({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         className={
-          "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm " +
+          "flex h-11 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:h-9 md:text-sm " +
           (error ? "border-red-500/70 focus-visible:ring-red-500/40" : "")
         }
       >

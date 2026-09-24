@@ -2,7 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { listCollections, upsertCollection, deleteCollection } from "@/lib/store-admin.functions";
+import {
+  getMyStorePerms,
+  listCollections,
+  upsertCollection,
+  deleteCollection,
+} from "@/lib/store-admin.functions";
 import { getStoreAssetUploadUrl } from "@/lib/admin.functions";
 import { Plus, Trash2, X, LayoutGrid } from "lucide-react";
 import { StoreImageDrop } from "@/components/admin/StoreImageDrop";
@@ -25,9 +30,12 @@ function CollectionsPage() {
   const list = useServerFn(listCollections);
   const upsert = useServerFn(upsertCollection);
   const del = useServerFn(deleteCollection);
+  const getPerms = useServerFn(getMyStorePerms);
   const qc = useQueryClient();
 
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ["admin-collections"], queryFn: () => list() });
+  const permsQ = useQuery({ queryKey: ["store-perms"], queryFn: () => getPerms() });
+  const canEdit = permsQ.data?.perms.edit === true;
   const [editing, setEditing] = useState<any | null>(null);
 
   const save = useMutation({
@@ -60,21 +68,24 @@ function CollectionsPage() {
           <h1 className="font-display text-2xl font-bold text-foreground">Collections</h1>
           <p className="text-xs text-muted-foreground">Group drops, capsules, and themes.</p>
         </div>
-        <button
-          onClick={() =>
-            setEditing({
-              slug: "",
-              title: "",
-              subtitle: "",
-              hero_url: "",
-              sort: 0,
-              status: "draft",
-            })
-          }
-          className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
-        >
-          <Plus className="h-4 w-4" /> New collection
-        </button>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() =>
+              setEditing({
+                slug: "",
+                title: "",
+                subtitle: "",
+                hero_url: "",
+                sort: 0,
+                status: "draft",
+              })
+            }
+            className="flex items-center gap-2 rounded-full bg-emerald-500/20 px-4 py-2 text-sm text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+          >
+            <Plus className="h-4 w-4" /> New collection
+          </button>
+        )}
       </div>
 
       <div className="mt-8">
@@ -118,20 +129,24 @@ function CollectionsPage() {
                   {c.subtitle && (
                     <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{c.subtitle}</p>
                   )}
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      onClick={() => setEditing(c)}
-                      className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => confirm(`Delete ${c.title}?`) && remove.mutate(c.id)}
-                      className="rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  {canEdit && (
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditing(c)}
+                        className="rounded-full bg-emerald-500/15 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30 hover:bg-emerald-500/25"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => confirm(`Delete ${c.title}?`) && remove.mutate(c.id)}
+                        className="rounded-full bg-rose-500/15 p-1.5 text-rose-200 ring-1 ring-rose-400/30"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

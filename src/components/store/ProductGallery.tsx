@@ -442,7 +442,7 @@ export function ProductGallery({
                 type="button"
                 onClick={() => openViewer(index)}
                 aria-label={t("store.product.openViewer")}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400"
               >
                 <ZoomIn className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -478,7 +478,11 @@ export function ProductGallery({
         <div
           ref={thumbsRef}
           onScroll={measureThumbs}
-          className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]"
+          // Axe scrollable-region-focusable: a scrollable rail must be
+          // keyboard-focusable so keyboard users can scroll it with arrows.
+          // Focus token matches the gallery's existing amber-400 ring.
+          tabIndex={0}
+          className="mt-3 flex gap-2 overflow-x-auto rounded-lg pb-1 [scrollbar-width:thin] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
           role="group"
           aria-label={t("store.product.thumbnailsLabel")}
           data-testid="pdp-gallery-thumbs"

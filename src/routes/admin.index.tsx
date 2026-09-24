@@ -52,7 +52,6 @@ type Tile = {
   title: string;
   desc: string;
   icon: typeof Trophy;
-  status: "live" | "soon";
 };
 
 const TILES: Tile[] = [
@@ -61,70 +60,60 @@ const TILES: Tile[] = [
     title: "Leagues",
     desc: "Create leagues, manage seasons, set entry fees.",
     icon: Trophy,
-    status: "live",
   },
   {
     to: "/admin/orders",
     title: "Store",
     desc: "Products, orders, fulfilment.",
     icon: ShoppingBag,
-    status: "live",
   },
   {
     to: "/admin/memberships",
     title: "Memberships",
     desc: "Tiers, subscribers, expiries.",
     icon: CreditCard,
-    status: "live",
   },
   {
     to: "/admin/payments",
     title: "Payments",
     desc: "HitPay events, refunds, reconciliation.",
     icon: Receipt,
-    status: "live",
   },
   {
     to: "/admin/users",
     title: "Users",
     desc: "Roles, suspensions, profile audit.",
     icon: Users,
-    status: "live",
   },
   {
     to: "/admin/organizers",
     title: "Organizers",
     desc: "Review applications, approve verified hosts.",
     icon: BadgeCheck,
-    status: "live",
   },
   {
     to: "/admin/competitions-queue",
     title: "Review queue",
     desc: "Approve community-organized leagues & tournaments.",
     icon: Gavel,
-    status: "live",
   },
   {
     to: "/admin/announcements",
     title: "Announcements",
     desc: "Broadcast updates to the app.",
     icon: Megaphone,
-    status: "live",
   },
   {
     to: "/admin/notifications/campaigns",
     title: "Notifications",
     desc: "Push campaigns and segments.",
     icon: Bell,
-    status: "live",
   },
   {
     to: "/admin/audit-log",
     title: "Audit Log",
     desc: "Every admin mutation with before/after snapshots.",
     icon: ScrollText,
-    status: "live",
   },
 ];
 
@@ -199,7 +188,7 @@ function KpiCards() {
           label: "Orders today",
           value: fmt(data.orders_today),
           icon: ShoppingBag,
-          hint: "Past 24h",
+          hint: "Today (MYT)",
         },
         {
           key: "gmv_7d_cents",
@@ -307,8 +296,6 @@ function KpiCards() {
 }
 
 function AdminMissionControl() {
-  const live = TILES.filter((t) => t.status === "live");
-  const soon = TILES.filter((t) => t.status === "soon");
   return (
     <div className="mx-auto max-w-6xl space-y-8 p-6 pb-24">
       <header>
@@ -333,24 +320,11 @@ function AdminMissionControl() {
           Live surfaces
         </h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {live.map((t) => (
+          {TILES.map((t) => (
             <HubTile key={t.to} tile={t} />
           ))}
         </div>
       </section>
-
-      {soon.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            Coming soon
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {soon.map((t) => (
-              <HubTile key={t.to} tile={t} />
-            ))}
-          </div>
-        </section>
-      )}
 
       <StaffLensKillSwitchCard />
       <div className="mt-3">
@@ -375,13 +349,6 @@ function HubTile({ tile }: { tile: Tile }) {
   );
   const cls =
     "block rounded-2xl border border-emerald-500/15 bg-gradient-to-br from-card to-background p-5 transition-colors";
-  if (tile.status === "soon") {
-    return (
-      <div className={`${cls} opacity-70`} data-tile={tile.title}>
-        {Body}
-      </div>
-    );
-  }
   return (
     <Link
       to={tile.to as any}
