@@ -1768,7 +1768,9 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
       throw new Error(JSON.stringify({ code: "rate_limited", retry_after_seconds: retryAfter }));
     }
 
-    const { data: m, error } = await supabase
+    // qr_token is not client-readable; read it server-side with the admin client.
+    const { supabaseAdmin: flexAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: m, error }: { data: any; error: any } = await (flexAdmin as any)
       .from("flex_matches")
       .select(
         "id, status, qr_token, qr_token_expires_at, side_a_scanned_at, side_b_scanned_at, season_id, " +

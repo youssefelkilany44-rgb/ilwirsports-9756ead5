@@ -50,6 +50,13 @@ function profileName(p: ExportableInvite["creator"], fallback = "") {
   return p?.display_name ?? p?.username ?? fallback;
 }
 
+function escHtml(v: unknown): string {
+  return String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
+}
+
 export function buildInvitesCsv(
   invites: ExportableInvite[],
   ctx: { sessionTitle?: string | null } = {},
@@ -121,19 +128,19 @@ export function openInvitesPdf(
       const status = inviteStatusFor(i);
       return `<tr>
         <td>${i.token ? "Link" : "User"}</td>
-        <td><code>${(i.token ?? i.id).slice(0, 14)}…</code></td>
-        <td>${profileName(i.profiles, "—")}</td>
-        <td><span class="b b-${status}">${status}</span></td>
+        <td><code>${escHtml((i.token ?? i.id).slice(0, 14))}…</code></td>
+        <td>${escHtml(profileName(i.profiles, "—"))}</td>
+        <td><span class="b b-${escHtml(status)}">${escHtml(status)}</span></td>
         <td style="text-align:right">${i.used_count ?? 0}</td>
         <td>${fmt(i.created_at)}</td>
         <td>${fmt(i.last_used_at)}</td>
         <td>${fmt(i.expires_at)}</td>
-        <td>${profileName(i.creator, "—")}</td>
+        <td>${escHtml(profileName(i.creator, "—"))}</td>
       </tr>`;
     })
     .join("");
   const html = `<!doctype html><html><head><meta charset="utf-8"/>
-<title>${title}</title>
+<title>${escHtml(title)}</title>
 <style>
   body { font: 12px -apple-system, system-ui, sans-serif; color: #111; padding: 24px; }
   h1 { font-size: 18px; margin: 0 0 4px; }
@@ -148,7 +155,7 @@ export function openInvitesPdf(
   .b-revoked { background:#fee2e2; color:#991b1b; }
   @media print { @page { margin: 16mm; } button { display:none; } }
 </style></head><body>
-<h1>${title}</h1>
+<h1>${escHtml(title)}</h1>
 <p class="muted">Generated ${new Date().toLocaleString()} · ${invites.length} invite${invites.length === 1 ? "" : "s"}</p>
 <button onclick="window.print()" style="margin-bottom:12px;padding:6px 12px;">Print / Save as PDF</button>
 <table>

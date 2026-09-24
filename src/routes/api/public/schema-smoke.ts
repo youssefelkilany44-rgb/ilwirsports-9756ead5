@@ -217,7 +217,12 @@ export const Route = createFileRoute("/api/public/schema-smoke")({
       GET: async () => {
         const checks = await runChecks();
         const ok = checks.every((c) => c.ok);
-        return new Response(JSON.stringify({ ok, checks }, null, 2), {
+        for (const c of checks) {
+          if (!c.ok) console.error("[schema-smoke]", c.name, c.error);
+        }
+        // Public response: pass/fail only — no raw database errors or schema hints.
+        const publicChecks = checks.map((c) => ({ name: c.name, ok: c.ok }));
+        return new Response(JSON.stringify({ ok, checks: publicChecks }, null, 2), {
           status: ok ? 200 : 500,
           headers: { "content-type": "application/json" },
         });

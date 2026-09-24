@@ -76,11 +76,12 @@ function FlexMatchDetail() {
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["flex-match-detail", matchId],
     queryFn: async () => {
-      const [{ data: match }, { data: result }, { data: attendance }] = await Promise.all([
+      const [{ data: matchRow }, { data: result }, { data: attendance }, { data: qrToken }] =
+        await Promise.all([
         supabase
           .from("flex_matches")
           .select(
-            "id, status, scheduled_at, deuce_format, session_id, season_id, division_id, qr_token, qr_token_expires_at, side_a_scanned_at, side_b_scanned_at, " +
+            "id, status, scheduled_at, deuce_format, session_id, season_id, division_id, qr_token_expires_at, side_a_scanned_at, side_b_scanned_at, " +
               "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id, rating, clubs:clubs(id, name)), " +
               "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id, rating, clubs:clubs(id, name)), " +
               "partner_a:flex_players!flex_matches_partner_a_id_fkey(user_id, rating, clubs:clubs(id, name)), " +
@@ -99,8 +100,10 @@ function FlexMatchDetail() {
           .from("flex_match_attendance")
           .select("user_id, attended_at")
           .eq("match_id", matchId),
+        supabase.rpc("get_flex_match_qr_token" as never, { _match_id: matchId } as never),
       ]);
-      if (!match) return null;
+      if (!matchRow) return null;
+      const match: any = { ...(matchRow as any), qr_token: (qrToken as unknown as string) ?? null };
       const m: any = match;
 
       const sides: Array<{ rec: any; side: Side; isPartner: boolean }> = [

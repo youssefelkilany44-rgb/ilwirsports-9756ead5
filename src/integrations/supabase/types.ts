@@ -12787,6 +12787,7 @@ export type Database = {
         }
       }
       close_session_poll: { Args: { _poll_id: string }; Returns: undefined }
+      club_allows_direct_join: { Args: { _club_id: string }; Returns: boolean }
       complete_store_payment_attempt: {
         Args: {
           _attempt_token: string
@@ -13033,6 +13034,7 @@ export type Database = {
       }
       get_card_referral_count: { Args: { _user_id: string }; Returns: number }
       get_cron_secret: { Args: never; Returns: string }
+      get_flex_match_qr_token: { Args: { _match_id: string }; Returns: string }
       get_my_payout_fields: {
         Args: never
         Returns: {
