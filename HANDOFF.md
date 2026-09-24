@@ -1,3 +1,8 @@
+## 2026-09-24 - PR #14 FINAL MERGE TRAIN: post-final-commit gates GREEN (branch repair/post-antigravity-0924)
+
+- Footnote removed: full deterministic suite rerun AFTER the privilege-baseline review entry — 903 files passed / 17 skipped, 7821 tests passed / 165 skipped, 0 failed (`--maxWorkers=4`). Typecheck EXIT=0. `git diff --check` clean. No source change since that run except this HANDOFF entry (no test reads HANDOFF.md — verified by grep). Tree clean apart from 3 test-run-generated artifacts, restored unstaged.
+- Merge train proceeds: mark ready → merge commit → capture SHAs → DB migration train → prod RLS acceptance → Lovable sync/publish → identity gate. HitPay stays SANDBOX throughout.
+
 ## 2026-09-24 - PR #14 FINAL RLS CLOSURE (branch repair/post-antigravity-0924, draft, unmerged/unpublished)
 
 - Base `166e34dc9` (= origin/main); prior pushed head `a89f008de`. This pass is a fourth commit on the SAME branch/PR #14. No new PR. No merge, no Lovable publish, no production SQL, HitPay stays SANDBOX.
