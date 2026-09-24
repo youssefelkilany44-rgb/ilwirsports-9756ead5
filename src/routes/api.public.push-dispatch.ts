@@ -3,8 +3,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireCronAuth } from "@/lib/cron-auth.server";
 import {
   resolveAudienceUserIds,
-  isExplicitAllAudience,
   isTopicAudience,
+  AudienceSchema,
   type AudienceInput,
 } from "@/lib/campaigns.functions";
 type FcmModule = typeof import("@/lib/fcm.server");
@@ -79,7 +79,19 @@ async function handler() {
     if (claim.error || !claim.data) continue;
 
     const category = (campaign as { category?: string | null }).category ?? null;
-    const audience = campaign.audience as AudienceInput | null;
+    const rawAudience = campaign.audience as unknown;
+
+    // Canonical runtime parser: the DB JSON is untrusted. A missing, null,
+    // malformed, or unknown audience shape MUST send to ZERO users. Only an
+    // explicitly persisted + validated { type: "all" } or { type: "members" }
+    // produces the all-users sentinel. The previous `audience ?? { type: "all" }`
+    // converted a missing audience into a broadcast — the exact fail-open this
+    // gate exists to prevent.
+    let audience: AudienceInput | null = null;
+    if (rawAudience != null) {
+      const parsed = AudienceSchema.safeParse(rawAudience);
+      audience = parsed.success ? parsed.data : null;
+    }
 
     // === Topic broadcast — one FCM call, no per-user filtering possible ===
     if (audience && isTopicAudience(audience)) {
@@ -110,16 +122,20 @@ async function handler() {
 
     // === Token-based audience ===
     // Uses the CANONICAL resolver from campaigns.functions.ts — the same one
-    // that campaign creation, audience preview, and dispatch-now use. This
-    // eliminates the contract drift where the dispatcher's local resolver
-    // silently returned `null` (= all 20k tokens) for `tokens`, `countries`,
-    // `cities`, and `tournament_participants` audiences.
+    // that campaign creation, audience preview, and dispatch-now use.
+    // FAIL CLOSED: a null/malformed/unknown audience sends to ZERO users.
+    // Only explicit type=all / type=members produce the null (= all tokens)
+    // sentinel inside resolveAudienceUserIds.
     let userIds: string[] | null;
-    try {
-      userIds = await resolveAudienceUserIds(audience ?? { type: "all" });
-    } catch {
-      // FAIL CLOSED: an unresolvable audience sends to nobody, never broadcasts.
+    if (!audience) {
       userIds = [];
+    } else {
+      try {
+        userIds = await resolveAudienceUserIds(audience);
+      } catch {
+        // FAIL CLOSED: an unresolvable audience sends to nobody, never broadcasts.
+        userIds = [];
+      }
     }
 
     // Load per-user prefs and tokens.

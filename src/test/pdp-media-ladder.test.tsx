@@ -109,15 +109,25 @@ describe("T-014-024 component facts — truthful srcset", () => {
     expect(avif).toBeTruthy();
     expect(webp).toBeTruthy();
 
-    for (const src of [avif!, webp!]) {
-      const srcset = src.getAttribute("srcset") ?? "";
-      for (const w of ELIGIBLE) expect(srcset).toContain(`${w}w`);
-      // The top rung is the real full-size sibling, never a fabricated width.
-      expect(srcset).toContain("1254w");
-      expect(srcset).not.toContain("1280w");
-      expect(srcset).not.toContain("1600w");
-      expect(srcset).not.toContain("2048w");
-    }
+    // AVIF: 320/480/640/960 rungs. Top rung is 960w — the ladder script
+    // never emits a full-size AVIF (the source is 1254×1254 and a 1254 AVIF
+    // sibling was never generated).
+    const avifSrcset = avif!.getAttribute("srcset") ?? "";
+    for (const w of ELIGIBLE) expect(avifSrcset).toContain(`${w}w`);
+    expect(avifSrcset).toContain("960w");
+    expect(avifSrcset).not.toContain("1254w");
+    expect(avifSrcset).not.toContain("1280w");
+    expect(avifSrcset).not.toContain("1600w");
+    expect(avifSrcset).not.toContain("2048w");
+
+    // WebP: 320/480/640/960 rungs + full-size 1254w top rung (the real
+    // full-size sibling that already existed).
+    const webpSrcset = webp!.getAttribute("srcset") ?? "";
+    for (const w of ELIGIBLE) expect(webpSrcset).toContain(`${w}w`);
+    expect(webpSrcset).toContain("1254w");
+    expect(webpSrcset).not.toContain("1280w");
+    expect(webpSrcset).not.toContain("1600w");
+    expect(webpSrcset).not.toContain("2048w");
   });
 
   it("carries an honest sizes attribute", () => {

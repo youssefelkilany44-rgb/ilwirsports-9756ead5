@@ -321,13 +321,17 @@ export const joinClub = createServerFn({ method: "POST" })
       .eq("active", true)
       .limit(1);
     if (activePlans && activePlans.length > 0) {
-      // Paid club: the user must have an active or pending_payment membership.
+      // Paid club: ONLY an ACTIVE membership satisfies the entitlement gate.
+      // `pending_payment` means payment has NOT been confirmed — allowing it
+      // here is a payment bypass. The HitPay webhook moves
+      // pending_payment → active after payment success and writes/upserts
+      // roster access, so there is ONE entitlement truth and no double-write.
       const { data: membership } = await (supabase as any)
         .from("club_memberships")
         .select("id, status")
         .eq("club_id", data.clubId)
         .eq("user_id", userId)
-        .in("status", ["active", "pending_payment"])
+        .eq("status", "active")
         .maybeSingle();
       if (!membership) {
         throw new Error(

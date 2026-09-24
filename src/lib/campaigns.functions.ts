@@ -10,7 +10,7 @@ import { recordAdminAudit } from "./admin-audit.server";
  * require an admin role and emit an admin_audit_log entry for mutations.
  */
 
-const AudienceSchema = z.discriminatedUnion("type", [
+export const AudienceSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("all") }),
   z.object({ type: z.literal("admins") }),
   z.object({ type: z.literal("members") }),

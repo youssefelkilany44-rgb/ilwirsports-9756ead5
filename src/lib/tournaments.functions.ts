@@ -640,8 +640,10 @@ export const updateMatchScore = createServerFn({ method: "POST" })
     if (matchErr || !currentMatch) throw new Error("Match not found");
 
     // Authorization: only the tournament creator, a club admin/owner (if the
-    // tournament is club-affiliated), or a platform admin/referee may enter
-    // scores. Previously any signed-in user could call this.
+    // tournament is club-affiliated), or a platform competition role may enter
+    // scores. The canonical competition role set is COMPETITION_ROLES =
+    // ["admin", "super_admin", "tournament_manager"] (src/lib/mcp/tools/_staff.ts).
+    // tournament_manager -> tournaments.write is the canonical staff contract.
     const tournament = (currentMatch as any).tournaments;
     const isCreator = tournament?.created_by === userId;
     let isAuthorized = isCreator;
@@ -656,14 +658,22 @@ export const updateMatchScore = createServerFn({ method: "POST" })
       isAuthorized = !!clubRole;
     }
     if (!isAuthorized) {
-      const { data: hasAdminRole } = await supabase.rpc("has_role", {
-        _user_id: userId,
-        _role: "admin",
-      });
-      isAuthorized = !!hasAdminRole;
+      // Canonical competition roles: admin, super_admin, tournament_manager.
+      // Do NOT invent role semantics here — the set is defined in COMPETITION_ROLES.
+      const COMPETITION_ROLES = ["admin", "super_admin", "tournament_manager"] as const;
+      for (const role of COMPETITION_ROLES) {
+        const { data: hasRole } = await supabase.rpc("has_role", {
+          _user_id: userId,
+          _role: role,
+        });
+        if (hasRole) {
+          isAuthorized = true;
+          break;
+        }
+      }
     }
     if (!isAuthorized) {
-      throw new Error("Only the tournament organizer, club admin, or platform admin can update match scores.");
+      throw new Error("Only the tournament organizer, club admin, or competition staff can update match scores.");
     }
 
     const tFormat = (currentMatch as any).tournaments?.format;

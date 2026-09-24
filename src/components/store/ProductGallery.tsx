@@ -75,8 +75,9 @@ function clamp(n: number, lo: number, hi: number) {
 const LADDER_WIDTHS = [320, 480, 640, 960] as const;
 
 // Only bundled flagship media under /store/ has generated ladder siblings.
-// Uploaded (e.g. storage-hosted) PNGs have none, so they keep the plain <img>.
-const LADDER_MANAGED = /^\/store\/[^?#]+\.png(\?|#|$)/i;
+// Uploaded (e.g. storage-hosted) PNGs have none, so they keep the plain image.
+// Matches both relative (/store/x.png) and absolute (https://…/store/x.png) URLs.
+const LADDER_MANAGED = /(?:^|\/)store\/[^?#]+\.png(\?|#|$)/i;
 
 function ladderSiblingOf(url: string | null | undefined, width: number, fmt: "webp" | "avif"): string | null {
   if (!url || !LADDER_MANAGED.test(url)) return null;
