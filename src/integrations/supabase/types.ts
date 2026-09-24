@@ -13034,6 +13034,7 @@ export type Database = {
       }
       get_card_referral_count: { Args: { _user_id: string }; Returns: number }
       get_cron_secret: { Args: never; Returns: string }
+      get_flex_match_qr_token: { Args: { _match_id: string }; Returns: string }
       get_my_payout_fields: {
         Args: never
         Returns: {

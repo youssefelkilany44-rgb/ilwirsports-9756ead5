@@ -66,12 +66,14 @@ export const Route = createFileRoute("/api/public/og/rank/$userId")({
                 .maybeSingle(),
             ]);
 
-            const visible = profile?.is_public ?? true;
+            const visible = profile?.is_public === true;
             const player = visible
               ? (profile?.display_name ?? profile?.username ?? "ILWIR Athlete")
               : "ILWIR Athlete";
-            const rank = entry?.rank ?? null;
-            const score = entry?.score ? Number(entry.score) : null;
+            // Only public profiles disclose rank/score on the shareable card.
+            const isPublic = profile?.is_public === true;
+            const rank = isPublic ? (entry?.rank ?? null) : null;
+            const score = isPublic && entry?.score ? Number(entry.score) : null;
             const boardLabel = BOARD_LABEL[board] ?? "Leaderboard";
             const periodLabel = PERIOD_LABEL[period] ?? "All-Time";
             const accent =

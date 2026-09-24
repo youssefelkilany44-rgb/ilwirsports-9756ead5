@@ -155,6 +155,7 @@ export function ConnectPage() {
       /* older browsers: skip */
     }
     const onMsg = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return;
       if ((ev?.data as { type?: string } | null)?.type === "ilwir:mcp:approved") void loadStatus();
     };
     document.addEventListener("visibilitychange", onVisible);

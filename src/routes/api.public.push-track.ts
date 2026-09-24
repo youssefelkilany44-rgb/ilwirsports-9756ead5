@@ -57,14 +57,36 @@ export const Route = createFileRoute("/api/public/push-track")({
         if (notificationId) {
           const stamp = new Date().toISOString();
           let patch: Record<string, unknown> | null = null;
-          if (type === "clicked") patch = { clicked_at: stamp, opened_at: stamp };
-          else if (type === "opened") patch = { opened_at: stamp };
-          else if (type === "delivered") patch = { delivered_at: stamp, status: "delivered" };
-          if (patch) {
+          let stampCol: string | null = null;
+          if (type === "clicked") {
+            patch = { clicked_at: stamp };
+            stampCol = "clicked_at";
+          } else if (type === "opened") {
+            patch = { opened_at: stamp };
+            stampCol = "opened_at";
+          } else if (type === "delivered") {
+            patch = { delivered_at: stamp, status: "delivered" };
+            stampCol = "delivered_at";
+          }
+          if (patch && stampCol) {
+            // Write-once, recent-only: the notification UUID is a capability held
+            // by the recipient's device; stamps can't be overwritten or replayed
+            // against old rows.
+            const since = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
             await supabaseAdmin
               .from("notification_history")
               .update(patch as never)
-              .eq("id", notificationId);
+              .eq("id", notificationId)
+              .is(stampCol, null)
+              .gte("created_at", since);
+            if (type === "clicked") {
+              await supabaseAdmin
+                .from("notification_history")
+                .update({ opened_at: stamp } as never)
+                .eq("id", notificationId)
+                .is("opened_at", null)
+                .gte("created_at", since);
+            }
           }
         }
 
