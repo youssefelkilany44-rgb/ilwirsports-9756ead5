@@ -361,7 +361,7 @@ function FlexMatchDetail() {
         />
       )}
 
-      {match.status === "accepted" && qrExpired && mySide === "b" && (
+      {match.status === "accepted" && mySide === "b" && (!match.qr_token || qrExpired) && (
         <div className="px-4 mt-3">
           <ReissueQrButton matchId={match.id} onDone={refresh} />
         </div>

@@ -20,6 +20,16 @@ describe("flex attendance integrity (release 20260925)", () => {
     expect(fns).toMatch(/attendanceWriteError/);
   });
 
+  it("recordMatchAttendance never flips to attended by row count alone", () => {
+    expect(fns).not.toMatch(/requiredCount/);
+    expect(fns).toMatch(/Only the QR scan ceremony/);
+  });
+
+  it("rotateFlexMatchQR reads the revoked token column server-side", () => {
+    expect(fns).toMatch(/rotateAdmin/);
+    expect(fns).toMatch(/qr_token_still_valid/);
+  });
+
   it("scanFlexMatchQR admits doubles partners onto their own side", () => {
     expect(fns).toMatch(/partner_a:flex_players!flex_matches_partner_a_id_fkey/);
     expect(fns).toMatch(/userId === paUser/);

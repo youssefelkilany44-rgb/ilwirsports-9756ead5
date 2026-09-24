@@ -913,7 +913,10 @@ export const rotateFlexMatchQR = createServerFn({ method: "POST" })
     // Token issuance belongs to the opponent side (mirrors acceptFlexMatch).
     if (!isOpponent) throw new Error("not_opponent");
     if (match.status !== "accepted") throw new Error("match_not_accepted");
-    const { data: tokenState, error: tokenStateError } = await supabase
+    // qr_token is column-revoked for clients — read it server-side exactly
+    // like scanFlexMatchQR does, or this recovery path 404s on every call.
+    const { supabaseAdmin: rotateAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: tokenState, error: tokenStateError } = await (rotateAdmin as any)
       .from("flex_matches")
       .select("qr_token, qr_token_expires_at")
       .eq("id", data.match_id)
@@ -1052,22 +1055,24 @@ export const recordMatchAttendance = createServerFn({ method: "POST" })
       );
     if (attendanceWriteError) throw new Error(attendanceWriteError.message);
 
-    // Check completeness
+    // Attendance rows are self-attested (or organizer-attested) presence claims —
+    // they must NEVER flip the match to "attended" by count alone, because
+    // reportFlexResult's server-side scan gate would then strand the match:
+    // scans only collect while status is "accepted", and no result (hence no
+    // resolve path) can exist without a report. Only the QR scan ceremony
+    // flips to "attended" (see scanFlexMatchQR). Staff recovery for legacy
+    // scan-less "attended" rows is voidFlexMatch + re-propose.
     const { data: m } = await supabase
       .from("flex_matches")
-      .select("status, partner_a_id, partner_b_id")
+      .select("status, side_a_scanned_at, side_b_scanned_at")
       .eq("id", data.match_id)
       .maybeSingle();
     if (!m) return { ok: true };
-    const requiredCount = m.partner_a_id || m.partner_b_id ? 4 : 2;
-    const { count } = await supabase
-      .from("flex_match_attendance")
-      .select("*", { count: "exact", head: true })
-      .eq("match_id", data.match_id);
-    if ((count ?? 0) >= requiredCount && m.status !== "attended") {
+    const bothScanned = !!(m as any).side_a_scanned_at && !!(m as any).side_b_scanned_at;
+    if (bothScanned && (m as any).status === "accepted") {
       await supabase.from("flex_matches").update({ status: "attended" }).eq("id", data.match_id);
     }
-    return { ok: true, attended: (count ?? 0) >= requiredCount };
+    return { ok: true, attended: bothScanned };
   });
 
 // ═══════════════════════════════════════════════════════════════════════════
