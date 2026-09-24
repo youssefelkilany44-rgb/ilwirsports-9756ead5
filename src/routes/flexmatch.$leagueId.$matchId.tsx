@@ -100,8 +100,10 @@ function FlexMatchDetail() {
           .from("flex_match_attendance")
           .select("user_id, attended_at")
           .eq("match_id", matchId),
+        supabase.rpc("get_flex_match_qr_token" as never, { _match_id: matchId } as never),
       ]);
-      if (!match) return null;
+      if (!matchRow) return null;
+      const match: any = { ...(matchRow as any), qr_token: (qrToken as unknown as string) ?? null };
       const m: any = match;
 
       const sides: Array<{ rec: any; side: Side; isPartner: boolean }> = [
