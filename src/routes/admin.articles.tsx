@@ -388,8 +388,14 @@ function ArticlesList() {
           )}
         </div>
       ) : (
-        <div className="mt-6 overflow-hidden rounded-xl border border-border">
-          <table className="w-full text-sm">
+        <div
+          data-admin-scroll-region
+          role="region"
+          aria-label="Articles table"
+          tabIndex={0}
+          className="mt-6 w-full overflow-x-auto rounded-xl border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+        >
+          <table className="min-w-max text-sm">
             <thead className="bg-card/40 text-left text-xs uppercase text-muted-foreground">
               <tr>
                 <th className="p-3">Title</th>

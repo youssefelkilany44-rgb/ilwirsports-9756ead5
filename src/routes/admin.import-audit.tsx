@@ -538,8 +538,14 @@ function ImportAuditPage() {
         </section>
       )}
 
-      <section className="overflow-hidden rounded-xl border border-border bg-card">
-        <table className="w-full text-xs">
+      <section
+        data-admin-scroll-region
+        role="region"
+        aria-label="Import audit table"
+        tabIndex={0}
+        className="w-full overflow-x-auto rounded-xl border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+      >
+        <table className="min-w-max text-xs">
           <thead className="bg-card text-muted-foreground">
             <tr>
               <th className="w-6"></th>

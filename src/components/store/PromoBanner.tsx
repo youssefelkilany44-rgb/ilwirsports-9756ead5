@@ -117,7 +117,7 @@ export function PromoBanner() {
                 /* noop */
               }
             }}
-            className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
+            className="inline-flex min-h-11 items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold hover:bg-gold/20"
           >
              {banner.link_label ?? t("store.promo.seeMore")}
             <ArrowRight className="h-3 w-3" />
@@ -127,7 +127,7 @@ export function PromoBanner() {
           <button
             onClick={dismiss}
              aria-label={t("store.promo.dismiss")}
-            className="rounded-full p-1 text-mist hover:bg-white/5 hover:text-pearl"
+            className="grid h-11 w-11 place-items-center rounded-full text-mist hover:bg-white/5 hover:text-pearl"
           >
             <X className="h-3.5 w-3.5" />
           </button>

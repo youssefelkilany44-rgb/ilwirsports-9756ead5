@@ -215,7 +215,7 @@ export function ProductVideo({
               else el.pause();
             }}
             aria-label={playing ? t("store.product.pauseVideo") : t("store.product.playVideo")}
-            className="pointer-events-auto rounded-full bg-black/50 p-2 text-pearl backdrop-blur-sm ring-1 ring-white/10 hover:bg-black/70"
+            className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full bg-black/50 text-pearl backdrop-blur-sm ring-1 ring-white/10 hover:bg-black/70"
           >
             {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
           </button>
@@ -234,7 +234,7 @@ export function ProductVideo({
               }
             }}
             aria-label={muted ? t("store.product.unmuteVideo") : t("store.product.muteVideo")}
-            className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-[11px] font-medium text-pearl backdrop-blur-sm ring-1 ring-white/20 hover:bg-black/80"
+            className="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-[11px] font-medium text-pearl backdrop-blur-sm ring-1 ring-white/20 hover:bg-black/80"
           >
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             <span className="hidden sm:inline">{muted ? t("store.product.tapToUnmute") : t("store.product.mute")}</span>

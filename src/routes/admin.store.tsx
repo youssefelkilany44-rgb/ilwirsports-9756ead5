@@ -397,7 +397,16 @@ function StagingBar() {
           </Link>
           {perms.deploy && (schedule?.total ?? 0) > 0 && (
             <button
-              onClick={() => publishNowMut.mutate()}
+              onClick={() => {
+                const count = dueCount > 0 ? dueCount : (schedule?.total ?? 0);
+                if (
+                  window.confirm(
+                    `Publish ${count} scheduled release${count === 1 ? "" : "s"} now? This changes the live catalogue.`,
+                  )
+                ) {
+                  publishNowMut.mutate();
+                }
+              }}
               disabled={publishNowMut.isPending}
               className="inline-flex items-center gap-1.5 rounded-full border border-teal-900/40 bg-teal-500/10 px-3 py-1.5 text-xs text-teal-100 hover:bg-teal-500/20 disabled:opacity-50"
               title="Promote any scheduled drafts whose time has passed (or run all due) immediately"

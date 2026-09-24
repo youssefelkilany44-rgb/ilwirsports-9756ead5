@@ -67,7 +67,7 @@ export function ActiveOrderNudge() {
       </div>
       <Link
         to="/orders"
-        className="inline-flex flex-shrink-0 items-center gap-1 rounded-full bg-gradient-gold px-3 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.15em] text-onyx"
+        className="inline-flex min-h-11 flex-shrink-0 items-center gap-1 rounded-full bg-gradient-gold px-3 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.15em] text-onyx"
       >
         Track order
         <ArrowRight className="h-3 w-3" />
@@ -83,7 +83,7 @@ export function ActiveOrderNudge() {
           }
           setDismissed(active.id);
         }}
-        className="flex-shrink-0 rounded-full p-1 text-mist transition hover:text-pearl"
+        className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-full text-mist transition hover:text-pearl"
       >
         <X className="h-4 w-4" />
       </button>

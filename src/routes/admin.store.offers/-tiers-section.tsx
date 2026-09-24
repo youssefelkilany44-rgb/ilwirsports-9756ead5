@@ -41,7 +41,11 @@ export function TiersSection({ tiers, onChanged }: { tiers: any[]; onChanged: ()
 
   const delMut = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
-    onSuccess: () => onChanged(),
+    onSuccess: () => {
+      toast.success("Tier removed");
+      onChanged();
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Delete failed. The tier was not changed."),
   });
 
   return (

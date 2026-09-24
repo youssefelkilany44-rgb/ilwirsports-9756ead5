@@ -43,7 +43,11 @@ export function BannerSection({ banners, onChanged }: { banners: any[]; onChange
 
   const delMut = useMutation({
     mutationFn: (id: string) => del({ data: { id } }),
-    onSuccess: () => onChanged(),
+    onSuccess: () => {
+      toast.success("Banner removed");
+      onChanged();
+    },
+    onError: (e: any) => toast.error(e?.message ?? "Delete failed. The banner was not changed."),
   });
 
   const preview = useMemo(() => {

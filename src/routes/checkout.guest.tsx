@@ -407,7 +407,7 @@ function GuestCheckoutPage() {
                   onClick={() => updateQty(l.variant_id, -1)}
                   disabled={!!orderAttempt}
                   aria-label={`Decrease ${l.title ?? "item"} quantity`}
-                  className="h-7 w-7 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
+                  className="h-11 w-11 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
                 >
                   −
                 </button>
@@ -417,7 +417,7 @@ function GuestCheckoutPage() {
                   onClick={() => updateQty(l.variant_id, +1)}
                   disabled={!!orderAttempt}
                   aria-label={`Increase ${l.title ?? "item"} quantity`}
-                  className="h-7 w-7 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
+                  className="h-11 w-11 rounded-full border border-white/10 text-pearl/70 hover:bg-white/5"
                 >
                   +
                 </button>
@@ -607,7 +607,7 @@ function GuestCheckoutPage() {
                     setRewardInput("");
                     setRewardError(null);
                   }}
-                  className="shrink-0 rounded-xl border border-white/15 px-4 py-2 text-sm text-pearl/80"
+                  className="min-h-11 shrink-0 rounded-xl border border-white/15 px-4 py-2 text-sm text-pearl/80"
                 >
                   Remove
                 </button>
@@ -617,7 +617,7 @@ function GuestCheckoutPage() {
                   disabled={!rewardInput.trim() || applyReward.isPending || !!orderAttempt}
                   aria-busy={applyReward.isPending}
                   onClick={() => applyReward.mutate(rewardInput.trim())}
-                  className="shrink-0 rounded-xl border border-amber-400/40 px-4 py-2 text-sm text-amber-300 disabled:opacity-50"
+                  className="min-h-11 shrink-0 rounded-xl border border-amber-400/40 px-4 py-2 text-sm text-amber-300 disabled:opacity-50"
                 >
                   {applyReward.isPending ? "Applying…" : "Apply"}
                 </button>

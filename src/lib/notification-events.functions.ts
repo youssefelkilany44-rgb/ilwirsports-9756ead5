@@ -17,10 +17,11 @@ export const listNotificationEvents = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    const { data: isAdmin } = await supabase.rpc("has_role", {
+    const { data: isAdmin, error: roleError } = await supabase.rpc("has_role", {
       _user_id: userId,
       _role: "admin",
     });
+    if (roleError) throw new Error("Admin role check failed.");
     if (!isAdmin) throw new Error("Forbidden");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -30,7 +31,7 @@ export const listNotificationEvents = createServerFn({ method: "GET" })
     for (const ev of NOTIFICATION_EVENTS) {
       const prefix = `${ev.dedupePrefix}:`;
       // latest
-      const { data: latest } = await supabaseAdmin
+      const { data: latest, error: latestError } = await supabaseAdmin
         .from("notification_history")
         .select("created_at")
         .like("dedupe_key", `${prefix}%`)
@@ -38,11 +39,13 @@ export const listNotificationEvents = createServerFn({ method: "GET" })
         .limit(1)
         .maybeSingle();
       // 24h count
-      const { count } = await supabaseAdmin
+      const { count, error: countError } = await supabaseAdmin
         .from("notification_history")
         .select("id", { count: "exact", head: true })
         .like("dedupe_key", `${prefix}%`)
         .gte("created_at", oneDayAgo);
+      if (latestError) throw new Error("Notification event history could not be loaded.");
+      if (countError) throw new Error("Notification event count could not be loaded.");
       rows.push({
         ...ev,
         lastFiredAt: (latest as { created_at: string } | null)?.created_at ?? null,
@@ -65,13 +68,17 @@ export const listEventNotifications = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
-    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
+    const { data: isAdmin, error: roleError } = await supabase.rpc("has_role", {
+      _user_id: userId,
+      _role: "admin",
+    });
+    if (roleError) throw new Error("Admin role check failed.");
     if (!isAdmin) throw new Error("Forbidden");
     const def = getEventByName(data.event);
     if (!def) return { event: data.event, rows: [] as any[] };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const prefix = `${def.dedupePrefix}:`;
-    const { data: hist } = await supabaseAdmin
+    const { data: hist, error: historyError } = await supabaseAdmin
       .from("notification_history")
       .select(
         "id,user_id,title,body,url,category,status,dedupe_key,created_at,delivered_at,opened_at,clicked_at",
@@ -79,5 +86,6 @@ export const listEventNotifications = createServerFn({ method: "POST" })
       .like("dedupe_key", `${prefix}%`)
       .order("created_at", { ascending: false })
       .limit(data.limit ?? 50);
+    if (historyError) throw new Error("Notification deliveries could not be loaded.");
     return { event: data.event, registry: def, rows: hist ?? [] };
   });

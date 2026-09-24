@@ -90,6 +90,10 @@ const GuestRewardSchema = z.object({
 export const validateGuestRewardCode = createServerFn({ method: "POST" })
   .inputValidator((d: z.infer<typeof GuestRewardSchema>) => GuestRewardSchema.parse(d))
   .handler(async ({ data }) => {
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const rl = checkRateLimit(`guest-reward:${data.code}`, { limit: 10, windowMs: 60_000 });
+    if (!rl.ok) throw new Error("Too many reward code attempts. Please wait and try again.");
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { resolveDiscountCode } = await import("@/lib/orders.functions");
 
@@ -128,6 +132,10 @@ export const validateGuestRewardCode = createServerFn({ method: "POST" })
 export const createGuestOrder = createServerFn({ method: "POST" })
   .inputValidator((d: z.infer<typeof GuestOrderSchema>) => GuestOrderSchema.parse(d))
   .handler(async ({ data }) => {
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const rl = checkRateLimit(`guest-create:${data.email}`, { limit: 5, windowMs: 300_000 });
+    if (!rl.ok) throw new Error("Too many orders from this address. Please wait and try again.");
+
     const { createQuotedOrder } = await import("@/lib/commerce-order.server");
     const order = await createQuotedOrder(data, null, data.email);
     return {
@@ -142,6 +150,10 @@ export const startHitpayGuestCheckout = createServerFn({ method: "POST" })
     z.object({ order_id: z.string().uuid(), guest_token: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const rl = checkRateLimit(`guest-pay:${data.order_id}`, { limit: 5, windowMs: 120_000 });
+    if (!rl.ok) throw new Error("Too many payment attempts. Please wait and try again.");
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: order, error } = await supabaseAdmin.from("orders").select("*")
       .eq("id", data.order_id).eq("guest_token", data.guest_token).is("user_id", null).maybeSingle();
@@ -158,6 +170,10 @@ export const getOrderByToken = createServerFn({ method: "GET" })
     z.object({ order_id: z.string().uuid(), token: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const rl = checkRateLimit(`guest-read:${data.order_id}`, { limit: 20, windowMs: 60_000 });
+    if (!rl.ok) throw new Error("Too many requests. Please wait and try again.");
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: order, error } = await supabaseAdmin
       .from("orders")
@@ -190,6 +206,10 @@ export const resendGuestSignInLink = createServerFn({ method: "POST" })
     z.object({ order_id: z.string().uuid(), token: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data }) => {
+    const { checkRateLimit } = await import("@/lib/rate-limit.server");
+    const rl = checkRateLimit(`guest-resend:${data.order_id}`, { limit: 3, windowMs: 120_000 });
+    if (!rl.ok) throw new Error("Please wait before requesting another email.");
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: order } = await supabaseAdmin
       .from("orders")

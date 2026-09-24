@@ -27,7 +27,7 @@ function ShippingPage() {
   const del = useServerFn(deleteShippingRate);
   const qc = useQueryClient();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-shipping"],
     queryFn: () => list({}),
   });
@@ -126,7 +126,19 @@ function ShippingPage() {
 
       <div className="mt-6 space-y-2">
         {isLoading && <p className="text-muted-foreground">Loading…</p>}
-        {(data ?? []).map((r: any) => (
+        {isError && (
+          <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm">
+            <p>Shipping rates could not be loaded. No rate data was changed.</p>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="mt-3 min-h-11 rounded-lg border border-rose-400/40 px-3 text-xs"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+        {!isLoading && !isError && (data ?? []).map((r: any) => (
           <div
             key={r.id}
             className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"
@@ -142,18 +154,9 @@ function ShippingPage() {
             </div>
             <div className="flex items-center gap-2">
               <button
+                type="button"
+                title="Edit"
                 onClick={() =>
-                  save.mutate({
-                    id: r.id,
-                    region: r.region,
-                    rate_cents: r.rate_cents,
-                    free_above_cents: r.free_above_cents,
-                    currency: r.currency,
-                    label: r.label ?? null,
-                  })
-                }
-                className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30"
-                onDoubleClick={() =>
                   setDraft({
                     id: r.id,
                     region: r.region,
@@ -163,6 +166,7 @@ function ShippingPage() {
                     label: r.label ?? "",
                   })
                 }
+                className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-xs text-foreground ring-1 ring-emerald-400/30"
               >
                 Edit
               </button>
@@ -176,7 +180,9 @@ function ShippingPage() {
             </div>
           </div>
         ))}
-        {data?.length === 0 && <p className="text-muted-foreground">No shipping rates yet.</p>}
+        {!isLoading && !isError && data?.length === 0 && (
+          <p className="text-muted-foreground">No shipping rates yet.</p>
+        )}
       </div>
     </div>
   );

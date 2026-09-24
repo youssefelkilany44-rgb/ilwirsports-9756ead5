@@ -111,7 +111,7 @@ export async function probePublicCatalogue(
         catalogue.status === 200
           ? `HTTP 200, ${catalogue.count ?? "unknown"} product${catalogue.count === 1 ? "" : "s"}`
           : `HTTP ${catalogue.status}${catalogue.error ? ` (${catalogue.error})` : ""}`,
-      pass: catalogue.status === 200 && (catalogue.count ?? 0) > 0,
+      pass: (catalogue.status === 200 || catalogue.status === 206) && (catalogue.count ?? 0) > 0,
     },
     {
       name: "Guests can read variants and prices",
@@ -120,7 +120,7 @@ export async function probePublicCatalogue(
         variants.status === 200
           ? `HTTP 200, ${variants.count ?? "unknown"} variant${variants.count === 1 ? "" : "s"}`
           : `HTTP ${variants.status}${variants.error ? ` (${variants.error})` : ""}`,
-      pass: variants.status === 200 && (variants.count ?? 0) > 0,
+      pass: (variants.status === 200 || variants.status === 206) && (variants.count ?? 0) > 0,
     },
     {
       // The control. Without it, "healthy" could mean the boundary is open.
@@ -141,7 +141,7 @@ export async function probePublicCatalogue(
   ];
 
   const failed = checks.filter((check) => !check.pass);
-  const catalogueEmpty = catalogue.status === 200 && (catalogue.count ?? 0) === 0;
+  const catalogueEmpty = (catalogue.status === 200 || catalogue.status === 206) && (catalogue.count ?? 0) === 0;
 
   return {
     ok: failed.length === 0,

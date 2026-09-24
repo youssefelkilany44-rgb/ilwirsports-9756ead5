@@ -81,6 +81,7 @@ export function GwpSection({
       toast.success("Offer removed");
       onChanged();
     },
+    onError: (e: any) => toast.error(e?.message ?? "Delete failed. The offer was not changed."),
   });
 
   return (

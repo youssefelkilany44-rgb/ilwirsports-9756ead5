@@ -40,6 +40,8 @@ import {
 } from "@/components/ui/command";
 import { LayoutDashboard, Flag, Users, Megaphone, Star, ShoppingBag, Receipt, CreditCard, Building2, QrCode, Truck, LineChart, ShieldCheck, ToggleRight, LogOut, Menu, Search, Bell, Command as CommandIcon, Plus, Activity, TrendingDown, Image as ImageIcon, Smartphone, BarChart3, Pin, PinOff, ChevronDown, ScrollText } from "lucide-react";
 import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
+import { toast } from "sonner";
+import { reportClientError } from "@/lib/error-reporter";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -303,7 +305,10 @@ export function usePinnedTabs() {
         writeLocalPins(remote);
       })
       .catch(() => {
-        /* offline / unauth — keep localStorage value */
+        void reportClientError({
+          source: "admin-nav-preferences",
+          message: "Pinned navigation preferences could not be loaded; local preferences remain active.",
+        });
       });
     return () => {
       cancelled = true;
@@ -314,7 +319,11 @@ export function usePinnedTabs() {
     setPinned(next);
     writeLocalPins(next);
     setPinsFn({ data: { pinned: next } }).catch(() => {
-      /* swallow: local cache + next reload retries */
+      toast.error("Saved on this device. Preference sync failed; retry later.");
+      void reportClientError({
+        source: "admin-nav-preferences",
+        message: "Pinned navigation preferences could not be synced.",
+      });
     });
   };
 
@@ -343,7 +352,12 @@ export function useDiagnosticsCollapsed() {
         setCollapsed(remote);
         writeLocalDiagCollapsed(remote);
       })
-      .catch(() => {});
+      .catch(() => {
+        void reportClientError({
+          source: "admin-diagnostics-preference",
+          message: "Diagnostics display preference could not be loaded; the device setting remains active.",
+        });
+      });
     return () => {
       cancelled = true;
     };
@@ -352,7 +366,13 @@ export function useDiagnosticsCollapsed() {
   const set = (next: boolean) => {
     setCollapsed(next);
     writeLocalDiagCollapsed(next);
-    setCollapsedFn({ data: { collapsed: next } }).catch(() => {});
+    setCollapsedFn({ data: { collapsed: next } }).catch(() => {
+      toast.error("Saved on this device. Preference sync failed; retry later.");
+      void reportClientError({
+        source: "admin-diagnostics-preference",
+        message: "Diagnostics display preference could not be synced.",
+      });
+    });
   };
 
   return { collapsed, set, toggle: () => set(!collapsed) };

@@ -117,8 +117,14 @@ function InstallAnalyticsPage() {
 
           <section>
             <h2 className="mb-3 font-display text-lg font-bold text-foreground">Recent events</h2>
-            <div className="overflow-hidden rounded-2xl border border-emerald-500/15">
-              <table className="w-full text-left text-sm">
+            <div
+              data-admin-scroll-region
+              role="region"
+              aria-label="Install events table"
+              tabIndex={0}
+              className="w-full overflow-x-auto rounded-2xl border border-emerald-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            >
+              <table className="min-w-max text-left text-sm">
                 <thead className="bg-emerald-500/5 text-xs uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2">When</th>

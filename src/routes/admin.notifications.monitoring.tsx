@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Activity, AlertTriangle, ChevronLeft, Download, ArrowUpDown } from "lucide-react";
+import { Activity, AlertTriangle, ChevronLeft, Download, ArrowUpDown, Loader2 } from "lucide-react";
 import {
   listMonitoring,
   listRecentFailures,
@@ -256,19 +256,19 @@ function MonitoringPage() {
   } | null>(null);
   const [sendingTest, setSendingTest] = useState(false);
 
-  const { data, refetch } = useQuery({
+  const monQ = useQuery({
     queryKey: ["mon-list"],
     queryFn: () => monFn({ data: { limit: 200 } }),
     refetchInterval: 15_000,
   });
-  const { data: failures } = useQuery({
+  const failuresQ = useQuery({
     queryKey: ["mon-failures"],
     queryFn: () => failsFn({ data: { limit: 30 } }),
     refetchInterval: 30_000,
   });
 
-  const allRows = (data?.campaigns ?? []) as Row[];
-  const trend = data?.trend24h ?? [];
+  const allRows = (monQ.data?.campaigns ?? []) as Row[];
+  const trend = monQ.data?.trend24h ?? [];
   const maxBucket = Math.max(1, ...trend);
 
   // Filters
@@ -356,6 +356,33 @@ function MonitoringPage() {
         {label}
         <ArrowUpDown className={`h-3 w-3 ${active ? "opacity-100" : "opacity-30"}`} />
       </button>
+    );
+  }
+
+  if (monQ.isLoading) {
+    return (
+      <div className="grid min-h-[50dvh] place-items-center text-sm text-muted-foreground">
+        <span className="inline-flex items-center gap-2">
+          <Loader2 className="h-4 w-4 animate-spin" /> Loading delivery monitoring…
+        </span>
+      </div>
+    );
+  }
+
+  if (monQ.isError) {
+    return (
+      <div role="alert" className="mx-auto max-w-xl space-y-3 p-8 text-center">
+        <p className="text-sm text-rose-200">
+          Delivery monitoring could not be loaded. No campaign data was changed.
+        </p>
+        <button
+          type="button"
+          onClick={() => void monQ.refetch()}
+          className="min-h-11 rounded-lg border border-rose-400/40 px-4 text-xs"
+        >
+          Try again
+        </button>
+      </div>
     );
   }
 
@@ -615,7 +642,7 @@ function MonitoringPage() {
                         try {
                           await cancelFn({ data: { id: c.id } });
                           toast.success("Cancelled");
-                          refetch();
+                          void monQ.refetch();
                         } catch (e) {
                           toast.error((e as Error).message);
                         }
@@ -644,7 +671,20 @@ function MonitoringPage() {
           <AlertTriangle className="h-4 w-4 text-rose-300" /> Recent delivery failures
         </div>
         <ul className="mt-3 space-y-1 text-xs text-rose-100/70">
-          {(failures?.rows ?? []).map((f) => {
+          {failuresQ.isLoading && <li>Loading recent failures…</li>}
+          {failuresQ.isError && (
+            <li className="text-rose-200">
+              Recent failures could not be loaded.{" "}
+              <button
+                type="button"
+                onClick={() => void failuresQ.refetch()}
+                className="underline"
+              >
+                Try again
+              </button>
+            </li>
+          )}
+          {(failuresQ.data?.rows ?? []).map((f) => {
             const row = f as {
               id: string;
               title: string | null;
@@ -657,7 +697,7 @@ function MonitoringPage() {
               </li>
             );
           })}
-          {(!failures || failures.rows.length === 0) && (
+          {!failuresQ.isLoading && !failuresQ.isError && (failuresQ.data?.rows.length ?? 0) === 0 && (
             <li className="text-rose-200/40">No failures in the last batch.</li>
           )}
         </ul>
@@ -671,12 +711,12 @@ function MonitoringPage() {
 function NotificationEventsDoc() {
   const fetchEvents = useServerFn(listNotificationEvents);
   const fetchEventRows = useServerFn(listEventNotifications);
-  const { data, isLoading } = useQuery({
+  const eventsQ = useQuery({
     queryKey: ["admin", "notification-events"],
     queryFn: () => fetchEvents(),
     staleTime: 60_000,
   });
-  const rows = data?.events ?? [];
+  const rows = eventsQ.data?.events ?? [];
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -688,12 +728,14 @@ function NotificationEventsDoc() {
       (statusFilter === "all" || r.status === statusFilter),
   );
 
-  const { data: drill, isFetching: drillLoading } = useQuery({
+  const drillQ = useQuery({
     queryKey: ["admin", "notification-event-rows", expanded],
     queryFn: () => fetchEventRows({ data: { event: expanded!, limit: 50 } }),
     enabled: !!expanded,
     staleTime: 30_000,
   });
+  const drill = drillQ.data;
+  const drillLoading = drillQ.isFetching;
 
   return (
     <section className="rounded-2xl border border-emerald-500/15 bg-card p-6">
@@ -735,9 +777,19 @@ function NotificationEventsDoc() {
             <option value="wired">Wired</option>
             <option value="pending">Pending</option>
           </select>
-          {isLoading && <span className="text-muted-foreground">Loading…</span>}
+          {eventsQ.isLoading && <span className="text-muted-foreground">Loading…</span>}
+          {eventsQ.isError && (
+            <button
+              type="button"
+              onClick={() => void eventsQ.refetch()}
+              className="text-rose-200 underline"
+            >
+              Retry event registry
+            </button>
+          )}
         </div>
       </div>
+      {!eventsQ.isError && (
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -787,7 +839,19 @@ function NotificationEventsDoc() {
                   <tr key={`${r.event}-drill`} className="bg-card">
                     <td colSpan={8} className="px-3 py-3">
                       {drillLoading && <p className="text-muted-foreground">Loading deliveries…</p>}
-                      {!drillLoading && (
+                      {drillQ.isError && (
+                        <div className="space-y-2 text-rose-200">
+                          <p>Deliveries could not be loaded. No data was changed.</p>
+                          <button
+                            type="button"
+                            onClick={() => void drillQ.refetch()}
+                            className="underline"
+                          >
+                            Try again
+                          </button>
+                        </div>
+                      )}
+                      {!drillLoading && !drillQ.isError && (
                         <div className="space-y-2">
                           <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
                             Recent {drill?.rows?.length ?? 0} deliveries (dedupe prefix:
@@ -856,7 +920,7 @@ function NotificationEventsDoc() {
                 )}
               </Fragment>
             ))}
-            {!isLoading && filtered.length === 0 && (
+            {!eventsQ.isLoading && !eventsQ.isError && filtered.length === 0 && (
               <tr>
                 <td colSpan={8} className="px-4 py-6 text-center text-muted-foreground">
                   No events match current filters.
@@ -866,6 +930,7 @@ function NotificationEventsDoc() {
           </tbody>
         </table>
       </div>
+      )}
     </section>
   );
 }

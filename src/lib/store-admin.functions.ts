@@ -790,11 +790,13 @@ export const getStoreAnalytics = createServerFn({ method: "POST" })
       supabaseAdmin
         .from("orders")
         .select("status, total_cents, created_at")
-        .gte("created_at", since),
+        .gte("created_at", since)
+        .limit(5000),
       supabaseAdmin
         .from("preview_orders")
         .select("status, total_cents, payment_outcome, created_at")
-        .gte("created_at", since),
+        .gte("created_at", since)
+        .limit(5000),
       supabaseAdmin
         .from("store_versions")
         .select("id, label, created_at")

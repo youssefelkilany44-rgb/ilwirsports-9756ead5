@@ -23,6 +23,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
+function throwOnQueryError(result: { error: unknown }, label: string): void {
+  if (result.error) throw new Error(`${label} could not be loaded.`);
+}
+
 type StaffRole = "admin" | "moderator" | "store_manager" | "tournament_manager";
 const STAFF_ALL: readonly StaffRole[] = [
   "admin",
@@ -37,7 +41,8 @@ async function assertStaffRole(
   allowed: readonly StaffRole[] = STAFF_ALL,
 ): Promise<StaffRole> {
   for (const role of allowed) {
-    const { data } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
+    const { data, error } = await supabase.rpc("has_role", { _user_id: userId, _role: role });
+    if (error) throw new Error("Role check failed.");
     if (data) return role;
   }
   throw new Error("Forbidden");
@@ -164,6 +169,16 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
           .limit(limit),
       ]);
 
+    throwOnQueryError(classRes, "classifications");
+    throwOnQueryError(presRes, "presence");
+    throwOnQueryError(newRes, "new profiles");
+    throwOnQueryError(ondoneRes, "onboarding");
+    throwOnQueryError(joinsRes, "joins");
+    throwOnQueryError(attRes, "attendance");
+    throwOnQueryError(threadsRes, "support threads");
+    throwOnQueryError(supMsgRes, "support messages");
+    throwOnQueryError(susRes, "suspensions");
+
     const kindByUser = new Map<string, string>(
       ((classRes as any).data ?? []).map((r: any) => [r.user_id, r.account_kind]),
     );
@@ -211,11 +226,12 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
     const firstJoinByUser = new Map<string, string>();
     const firstAttByUser = new Map<string, string>();
     if (joinUserIds.length > 0) {
-      const { data: firsts } = await supabaseAdmin
+      const { data: firsts, error: firstsError } = await supabaseAdmin
         .from("session_participants")
         .select("user_id, joined_at")
         .in("user_id", joinUserIds)
         .order("joined_at", { ascending: true });
+      throwOnQueryError({ error: firstsError }, "first joins");
       for (const r of (firsts ?? []) as any[]) {
         if (!firstJoinByUser.has(r.user_id) && r.joined_at) {
           firstJoinByUser.set(r.user_id, r.joined_at);
@@ -223,12 +239,13 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       }
     }
     if (attUserIds.length > 0) {
-      const { data: firsts } = await supabaseAdmin
+      const { data: firsts, error: firstsError } = await supabaseAdmin
         .from("session_participants")
         .select("user_id, attended_at")
         .in("user_id", attUserIds)
         .not("attended_at", "is", null)
         .order("attended_at", { ascending: true });
+      throwOnQueryError({ error: firstsError }, "first attendance");
       for (const r of (firsts ?? []) as any[]) {
         if (!firstAttByUser.has(r.user_id) && r.attended_at) {
           firstAttByUser.set(r.user_id, r.attended_at);
@@ -242,10 +259,11 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       { display_name: string | null; username: string | null; city: string | null }
     >();
     if (idsArr.length > 0) {
-      const { data: profs } = await supabaseAdmin
+      const { data: profs, error: profsError } = await supabaseAdmin
         .from("profiles")
         .select("id, display_name, username, city")
         .in("id", idsArr);
+      throwOnQueryError({ error: profsError }, "profile enrichment");
       for (const p of (profs ?? []) as any[]) {
         profileMap.set(p.id, { display_name: p.display_name, username: p.username, city: p.city });
       }
@@ -262,6 +280,7 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
         .gte("created_at", windowStart)
         .order("created_at", { ascending: false })
         .limit(limit);
+      throwOnQueryError(reportsRes, "reports");
       const extraIds: string[] = [];
       for (const r of (reportsRes.data ?? []) as any[]) {
         if (
@@ -274,10 +293,11 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
         }
       }
       if (extraIds.length > 0) {
-        const { data: extra } = await supabaseAdmin
+        const { data: extra, error: extraError } = await supabaseAdmin
           .from("profiles")
           .select("id, display_name, username, city")
           .in("id", extraIds);
+        throwOnQueryError({ error: extraError }, "report profile enrichment");
         for (const p of (extra ?? []) as any[])
           profileMap.set(p.id, {
             display_name: p.display_name,
@@ -293,7 +313,10 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
     let paymentAudits: any[] = [];
     let pendingPaymentsAggregate = 0;
     if (canSeePayments) {
-      const [{ data: audits }, { count: pendingCount }] = await Promise.all([
+      const [
+        { data: audits, error: auditsError },
+        { count: pendingCount, error: pendingCountError },
+      ] = await Promise.all([
         supabaseAdmin
           .from("payment_audit_logs")
           .select(
@@ -307,6 +330,8 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
           .select("id", { count: "exact", head: true })
           .eq("status", "pending"),
       ]);
+      throwOnQueryError({ error: auditsError }, "payment audits");
+      throwOnQueryError({ error: pendingCountError }, "pending payment count");
       paymentAudits = audits ?? [];
       pendingPaymentsAggregate = pendingCount ?? 0;
 
@@ -315,10 +340,11 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       );
       const paymentOwnerById = new Map<string, { user_id: string; session_id: string | null }>();
       if (paymentIds.length > 0) {
-        const { data: pays } = await supabaseAdmin
+        const { data: pays, error: paysError } = await supabaseAdmin
           .from("participant_payments")
           .select("id, user_id, session_id")
           .in("id", paymentIds);
+        throwOnQueryError({ error: paysError }, "payment owners");
         for (const p of (pays ?? []) as any[]) {
           paymentOwnerById.set(p.id, { user_id: p.user_id, session_id: p.session_id });
         }
@@ -333,10 +359,11 @@ export const getLivePlayerPulse = createServerFn({ method: "POST" })
       }
       const missing = idsArr.filter((x) => !profileMap.has(x));
       if (missing.length > 0) {
-        const { data: extra } = await supabaseAdmin
+        const { data: extra, error: extraError } = await supabaseAdmin
           .from("profiles")
           .select("id, display_name, username, city")
           .in("id", missing);
+        throwOnQueryError({ error: extraError }, "payment profile enrichment");
         for (const p of (extra ?? []) as any[])
           profileMap.set(p.id, {
             display_name: p.display_name,

@@ -1133,7 +1133,7 @@ export const listProducts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabase, userId } = context;
-    await assertStaff(supabase, userId, ["admin", "store_manager"]);
+    await assertStaff(supabase, userId, ["admin", "store_manager", "moderator"]);
     const { data, error } = await supabaseAdmin
       .from("products")
       .select("*, product_variants(*), product_images(*)")
@@ -3425,7 +3425,9 @@ export const listAdmins = createServerFn({ method: "GET" })
         try {
           const { data: u } = await supabaseAdmin.auth.admin.getUserById(r.user_id);
           email = u?.user?.email ?? null;
-        } catch {}
+        } catch {
+          email = null;
+        }
         return { ...r, profile: pMap.get(r.user_id) ?? null, email };
       }),
     );

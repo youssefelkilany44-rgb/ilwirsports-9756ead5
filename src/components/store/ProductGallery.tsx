@@ -442,7 +442,7 @@ export function ProductGallery({
                 type="button"
                 onClick={() => openViewer(index)}
                 aria-label={t("store.product.openViewer")}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-mist ring-1 ring-border transition hover:text-pearl hover:ring-gold/40 focus-visible:ring-2 focus-visible:ring-amber-400"
               >
                 <ZoomIn className="h-4 w-4" aria-hidden="true" />
               </button>

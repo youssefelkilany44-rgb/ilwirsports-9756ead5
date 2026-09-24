@@ -122,7 +122,7 @@ export function LivePlayerPulse({
         </div>
       </div>
 
-      <SummaryStrip summary={summary} loading={q.isLoading} />
+      <SummaryStrip summary={summary} loading={q.isLoading || q.isError} />
 
       <div className="rounded-xl border border-emerald-900/40 bg-emerald-950/20">
         <div className="border-b border-emerald-900/40 px-4 py-2 text-xs uppercase tracking-wider text-emerald-200/60">
@@ -137,7 +137,19 @@ export function LivePlayerPulse({
         {q.isLoading && (
           <div className="px-4 py-6 text-sm text-emerald-200/50">Loading real events…</div>
         )}
-        {!q.isLoading && events.length === 0 && (
+        {q.isError && !q.data && (
+          <div role="alert" className="space-y-2 px-4 py-6 text-sm text-rose-100">
+            <p>Live player metrics could not be loaded. No zero-activity claim is being made.</p>
+            <button
+              type="button"
+              onClick={() => void q.refetch()}
+              className="min-h-11 rounded-lg border border-rose-400/40 px-3 text-xs"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+        {!q.isLoading && !q.isError && events.length === 0 && (
           <div className="px-4 py-8 text-center text-sm text-emerald-200/60">
             No eligible real-player movement has been recorded in this period.
             <div className="mt-1 text-[11px] text-emerald-200/40">

@@ -487,7 +487,7 @@ export const listMonitoring = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase as never, context.userId);
-    const { data: campaigns } = await supabaseAdmin
+    const { data: campaigns, error: campaignError } = await supabaseAdmin
       .from("push_campaigns")
       .select(
         // body/url/deep_link_target must travel with the row: the campaign
@@ -500,11 +500,14 @@ export const listMonitoring = createServerFn({ method: "POST" })
 
     // 24h trend
     const since = new Date(Date.now() - 24 * 3600_000).toISOString();
-    const { data: trend } = await supabaseAdmin
+    const { data: trend, error: trendError } = await supabaseAdmin
       .from("notification_history")
       .select("delivered_at")
       .gte("delivered_at", since)
       .limit(20000);
+
+    if (campaignError) throw new Error("Campaign list could not be loaded.");
+    if (trendError) throw new Error("Campaign delivery trend could not be loaded.");
 
     const buckets = new Array(24).fill(0) as number[];
     const now = Date.now();
@@ -536,7 +539,8 @@ export const listRecentFailures = createServerFn({ method: "POST" })
       .order("delivered_at", { ascending: false })
       .limit(data.limit);
     if (data.campaignId) q = q.eq("campaign_id", data.campaignId);
-    const { data: rows } = await q;
+    const { data: rows, error: failuresError } = await q;
+    if (failuresError) throw new Error("Recent delivery failures could not be loaded.");
     return { rows: rows ?? [] };
   });
 
