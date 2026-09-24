@@ -12787,6 +12787,7 @@ export type Database = {
         }
       }
       close_session_poll: { Args: { _poll_id: string }; Returns: undefined }
+      club_allows_direct_join: { Args: { _club_id: string }; Returns: boolean }
       complete_store_payment_attempt: {
         Args: {
           _attempt_token: string
