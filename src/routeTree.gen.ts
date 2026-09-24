@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as SupportRouteImport } from './routes/support'
 import { Route as SportsMalaysiaRouteImport } from './routes/sports-malaysia'
 import { Route as SportsAppMalaysiaRouteImport } from './routes/sports-app-malaysia'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -39,6 +40,7 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as MyReportsRouteImport } from './routes/my-reports'
 import { Route as MuslimSportsAppRouteImport } from './routes/muslim-sports-app'
+import { Route as MembershipsRouteImport } from './routes/memberships'
 import { Route as MembershipRouteImport } from './routes/membership'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as MarketsRouteImport } from './routes/markets'
@@ -55,6 +57,7 @@ import { Route as FootballMalaysiaRouteImport } from './routes/football-malaysia
 import { Route as FootballKualaLumpurRouteImport } from './routes/football-kuala-lumpur'
 import { Route as FootballJohorRouteImport } from './routes/football-johor'
 import { Route as FindSportsPartnerMalaysiaRouteImport } from './routes/find-sports-partner-malaysia'
+import { Route as FaqRouteImport } from './routes/faq'
 import { Route as EliteRouteImport } from './routes/elite'
 import { Route as DiscoverRouteImport } from './routes/discover'
 import { Route as ContactRouteImport } from './routes/contact'
@@ -404,6 +407,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SupportRoute = SupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SportsMalaysiaRoute = SportsMalaysiaRouteImport.update({
   id: '/sports-malaysia',
   path: '/sports-malaysia',
@@ -549,6 +557,11 @@ const MuslimSportsAppRoute = MuslimSportsAppRouteImport.update({
   path: '/muslim-sports-app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MembershipsRoute = MembershipsRouteImport.update({
+  id: '/memberships',
+  path: '/memberships',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MembershipRoute = MembershipRouteImport.update({
   id: '/membership',
   path: '/membership',
@@ -630,6 +643,11 @@ const FindSportsPartnerMalaysiaRoute =
     path: '/find-sports-partner-malaysia',
     getParentRoute: () => rootRouteImport,
   } as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EliteRoute = EliteRouteImport.update({
   id: '/elite',
   path: '/elite',
@@ -2452,6 +2470,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
+  '/faq': typeof FaqRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
   '/football-johor': typeof FootballJohorRoute
   '/football-kuala-lumpur': typeof FootballKualaLumpurRoute
@@ -2468,6 +2487,7 @@ export interface FileRoutesByFullPath {
   '/markets': typeof MarketsRoute
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRouteWithChildren
+  '/memberships': typeof MembershipsRoute
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
@@ -2497,6 +2517,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
+  '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -2839,6 +2860,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
+  '/faq': typeof FaqRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
   '/football-johor': typeof FootballJohorRoute
   '/football-kuala-lumpur': typeof FootballKualaLumpurRoute
@@ -2855,6 +2877,7 @@ export interface FileRoutesByTo {
   '/markets': typeof MarketsRoute
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRouteWithChildren
+  '/memberships': typeof MembershipsRoute
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
@@ -2884,6 +2907,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
+  '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -3228,6 +3252,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/discover': typeof DiscoverRoute
   '/elite': typeof EliteRoute
+  '/faq': typeof FaqRoute
   '/find-sports-partner-malaysia': typeof FindSportsPartnerMalaysiaRoute
   '/football-johor': typeof FootballJohorRoute
   '/football-kuala-lumpur': typeof FootballKualaLumpurRoute
@@ -3244,6 +3269,7 @@ export interface FileRoutesById {
   '/markets': typeof MarketsRoute
   '/mcp': typeof McpRoute
   '/membership': typeof MembershipRouteWithChildren
+  '/memberships': typeof MembershipsRoute
   '/muslim-sports-app': typeof MuslimSportsAppRoute
   '/my-reports': typeof MyReportsRoute
   '/notifications': typeof NotificationsRoute
@@ -3273,6 +3299,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sports-app-malaysia': typeof SportsAppMalaysiaRoute
   '/sports-malaysia': typeof SportsMalaysiaRoute
+  '/support': typeof SupportRoute
   '/terms': typeof TermsRoute
   '/$locale/$sportCity': typeof LocaleSportCityRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
@@ -3620,6 +3647,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/discover'
     | '/elite'
+    | '/faq'
     | '/find-sports-partner-malaysia'
     | '/football-johor'
     | '/football-kuala-lumpur'
@@ -3636,6 +3664,7 @@ export interface FileRouteTypes {
     | '/markets'
     | '/mcp'
     | '/membership'
+    | '/memberships'
     | '/muslim-sports-app'
     | '/my-reports'
     | '/notifications'
@@ -3665,6 +3694,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
+    | '/support'
     | '/terms'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
@@ -4007,6 +4037,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/discover'
     | '/elite'
+    | '/faq'
     | '/find-sports-partner-malaysia'
     | '/football-johor'
     | '/football-kuala-lumpur'
@@ -4023,6 +4054,7 @@ export interface FileRouteTypes {
     | '/markets'
     | '/mcp'
     | '/membership'
+    | '/memberships'
     | '/muslim-sports-app'
     | '/my-reports'
     | '/notifications'
@@ -4052,6 +4084,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
+    | '/support'
     | '/terms'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
@@ -4395,6 +4428,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/discover'
     | '/elite'
+    | '/faq'
     | '/find-sports-partner-malaysia'
     | '/football-johor'
     | '/football-kuala-lumpur'
@@ -4411,6 +4445,7 @@ export interface FileRouteTypes {
     | '/markets'
     | '/mcp'
     | '/membership'
+    | '/memberships'
     | '/muslim-sports-app'
     | '/my-reports'
     | '/notifications'
@@ -4440,6 +4475,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/sports-app-malaysia'
     | '/sports-malaysia'
+    | '/support'
     | '/terms'
     | '/$locale/$sportCity'
     | '/.mcp/list-tools'
@@ -4787,6 +4823,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   DiscoverRoute: typeof DiscoverRoute
   EliteRoute: typeof EliteRoute
+  FaqRoute: typeof FaqRoute
   FindSportsPartnerMalaysiaRoute: typeof FindSportsPartnerMalaysiaRoute
   FootballJohorRoute: typeof FootballJohorRoute
   FootballKualaLumpurRoute: typeof FootballKualaLumpurRoute
@@ -4803,6 +4840,7 @@ export interface RootRouteChildren {
   MarketsRoute: typeof MarketsRoute
   McpRoute: typeof McpRoute
   MembershipRoute: typeof MembershipRouteWithChildren
+  MembershipsRoute: typeof MembershipsRoute
   MuslimSportsAppRoute: typeof MuslimSportsAppRoute
   MyReportsRoute: typeof MyReportsRoute
   NotificationsRoute: typeof NotificationsRoute
@@ -4832,6 +4870,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   SportsAppMalaysiaRoute: typeof SportsAppMalaysiaRoute
   SportsMalaysiaRoute: typeof SportsMalaysiaRoute
+  SupportRoute: typeof SupportRoute
   TermsRoute: typeof TermsRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
@@ -4979,6 +5018,13 @@ declare module '@tanstack/react-router' {
       path: '/terms'
       fullPath: '/terms'
       preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support': {
+      id: '/support'
+      path: '/support'
+      fullPath: '/support'
+      preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sports-malaysia': {
@@ -5184,6 +5230,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MuslimSportsAppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/memberships': {
+      id: '/memberships'
+      path: '/memberships'
+      fullPath: '/memberships'
+      preLoaderRoute: typeof MembershipsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/membership': {
       id: '/membership'
       path: '/membership'
@@ -5294,6 +5347,13 @@ declare module '@tanstack/react-router' {
       path: '/find-sports-partner-malaysia'
       fullPath: '/find-sports-partner-malaysia'
       preLoaderRoute: typeof FindSportsPartnerMalaysiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/elite': {
@@ -8387,6 +8447,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   DiscoverRoute: DiscoverRoute,
   EliteRoute: EliteRoute,
+  FaqRoute: FaqRoute,
   FindSportsPartnerMalaysiaRoute: FindSportsPartnerMalaysiaRoute,
   FootballJohorRoute: FootballJohorRoute,
   FootballKualaLumpurRoute: FootballKualaLumpurRoute,
@@ -8403,6 +8464,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketsRoute: MarketsRoute,
   McpRoute: McpRoute,
   MembershipRoute: MembershipRouteWithChildren,
+  MembershipsRoute: MembershipsRoute,
   MuslimSportsAppRoute: MuslimSportsAppRoute,
   MyReportsRoute: MyReportsRoute,
   NotificationsRoute: NotificationsRoute,
@@ -8432,6 +8494,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   SportsAppMalaysiaRoute: SportsAppMalaysiaRoute,
   SportsMalaysiaRoute: SportsMalaysiaRoute,
+  SupportRoute: SupportRoute,
   TermsRoute: TermsRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
