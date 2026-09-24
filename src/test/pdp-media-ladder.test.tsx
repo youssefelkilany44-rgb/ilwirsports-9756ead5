@@ -89,7 +89,7 @@ describe("T-014-024 file facts — the ladder on disk", () => {
 });
 
 describe("T-014-024 component facts — truthful srcset", () => {
-  const PNG = { url: "https://cdn.test/store/signal-jersey.png", alt: "Jersey" };
+  const PNG = { url: "/store/ilwir-home-kit/signal-jersey.png", alt: "Jersey" };
 
   const base = {
     images: [PNG],
@@ -109,15 +109,25 @@ describe("T-014-024 component facts — truthful srcset", () => {
     expect(avif).toBeTruthy();
     expect(webp).toBeTruthy();
 
-    for (const src of [avif!, webp!]) {
-      const srcset = src.getAttribute("srcset") ?? "";
-      for (const w of ELIGIBLE) expect(srcset).toContain(`${w}w`);
-      // The top rung is the real full-size sibling, never a fabricated width.
-      expect(srcset).toContain("1254w");
-      expect(srcset).not.toContain("1280w");
-      expect(srcset).not.toContain("1600w");
-      expect(srcset).not.toContain("2048w");
-    }
+    // AVIF: 320/480/640/960 rungs. Top rung is 960w — the ladder script
+    // never emits a full-size AVIF (the source is 1254×1254 and a 1254 AVIF
+    // sibling was never generated).
+    const avifSrcset = avif!.getAttribute("srcset") ?? "";
+    for (const w of ELIGIBLE) expect(avifSrcset).toContain(`${w}w`);
+    expect(avifSrcset).toContain("960w");
+    expect(avifSrcset).not.toContain("1254w");
+    expect(avifSrcset).not.toContain("1280w");
+    expect(avifSrcset).not.toContain("1600w");
+    expect(avifSrcset).not.toContain("2048w");
+
+    // WebP: 320/480/640/960 rungs + full-size 1254w top rung (the real
+    // full-size sibling that already existed).
+    const webpSrcset = webp!.getAttribute("srcset") ?? "";
+    for (const w of ELIGIBLE) expect(webpSrcset).toContain(`${w}w`);
+    expect(webpSrcset).toContain("1254w");
+    expect(webpSrcset).not.toContain("1280w");
+    expect(webpSrcset).not.toContain("1600w");
+    expect(webpSrcset).not.toContain("2048w");
   });
 
   it("carries an honest sizes attribute", () => {
@@ -139,5 +149,27 @@ describe("T-014-024 component facts — truthful srcset", () => {
     );
     expect(container.querySelectorAll("source")).toHaveLength(0);
     expect(container.querySelector("picture img")?.getAttribute("src")).toBe(jpg.url);
+  });
+
+  it.each([
+    "https://x.supabase.co/storage/v1/object/public/store/signal-jersey.png",
+    "https://x.supabase.co/storage/v1/render/image/public/store/signal-jersey.png",
+    "https://x.supabase.co/storage/v1/object/public/store-assets/signal-jersey.png",
+    "https://cdn.example/store/ilwir-home-kit/signal-jersey.png",
+    "/store/ilwir-home-kit/admin-upload.png",
+  ])("does not invent derivatives for uploaded/foreign media: %s", (url) => {
+    const { container } = render(
+      <ProductGallery {...base} images={[{ url, alt: "Uploaded" }]} activeExternalUrl={url} />,
+    );
+    expect(container.querySelectorAll("source")).toHaveLength(0);
+    expect(container.querySelector("picture img")?.getAttribute("src")).toBe(url);
+  });
+
+  it("accepts the same bundled image on the canonical app origin", () => {
+    const url = "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey.png";
+    const { container } = render(
+      <ProductGallery {...base} images={[{ url, alt: "Jersey" }]} activeExternalUrl={url} />,
+    );
+    expect(container.querySelector("source")?.getAttribute("srcset")).toContain("signal-jersey-320.avif");
   });
 });

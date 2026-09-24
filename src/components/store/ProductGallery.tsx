@@ -15,6 +15,7 @@ import useEmblaCarousel from "embla-carousel-react";
 import { ChevronLeft, ChevronRight, X, ZoomIn } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useMotionPreference } from "@/hooks/use-motion-preference";
+import { isBundledStoreLadderImage } from "@/lib/store-media-ladder";
 
 export interface GalleryMedia {
   url: string;
@@ -74,24 +75,20 @@ function clamp(n: number, lo: number, hi: number) {
  */
 const LADDER_WIDTHS = [320, 480, 640, 960] as const;
 
-// Only bundled flagship media under /store/ has generated ladder siblings.
-// Uploaded (e.g. storage-hosted) PNGs have none, so they keep the plain <img>.
-const LADDER_MANAGED = /^\/store\/[^?#]+\.png(\?|#|$)/i;
-
 function ladderSiblingOf(url: string | null | undefined, width: number, fmt: "webp" | "avif"): string | null {
-  if (!url || !LADDER_MANAGED.test(url)) return null;
-  return url.replace(/\.png(\?|#|$)/i, `-${width}.${fmt}$1`);
+  if (!isBundledStoreLadderImage(url)) return null;
+  return url!.replace(/\.png(\?|#|$)/i, `-${width}.${fmt}$1`);
 }
 
 function ladderSrcSet(url: string | null | undefined, fmt: "webp" | "avif"): string | null {
-  if (!url || !LADDER_MANAGED.test(url)) return null;
+  if (!isBundledStoreLadderImage(url)) return null;
   const parts = LADDER_WIDTHS.map((w) => {
     const s = ladderSiblingOf(url, w, fmt);
     return s ? `${s} ${w}w` : null;
   }).filter(Boolean) as string[];
   // Top rung: only the full-size WebP exists (the ladder script never emits a
   // full-size AVIF), so AVIF tops out at 960w.
-  if (fmt === "webp") parts.push(`${url.replace(/\.png(\?|#|$)/i, ".webp$1")} 1254w`);
+  if (fmt === "webp") parts.push(`${url!.replace(/\.png(\?|#|$)/i, ".webp$1")} 1254w`);
   return parts.join(", ");
 }
 

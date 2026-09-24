@@ -16,6 +16,7 @@
 
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import { supabaseForUser } from "./_admin";
+export { COMPETITION_ROLES } from "@/lib/competition-roles";
 
 export type StaffGuard =
   | { ok: true; userId: string; role: string }
@@ -31,7 +32,6 @@ export const STAFF_ROLES = [
 ] as const;
 
 export const STORE_ROLES = ["admin", "super_admin", "store_manager"] as const;
-export const COMPETITION_ROLES = ["admin", "super_admin", "tournament_manager"] as const;
 
 export async function requireStaff(
   ctx: ToolContext,

@@ -23,9 +23,10 @@ describe("joinClub — a closed door stays closed even if the derived flag desyn
     const start = CLUBS_SRC.indexOf("export const joinClub = createServerFn");
     expect(start).toBeGreaterThan(-1);
     const body = CLUBS_SRC.slice(start, CLUBS_SRC.indexOf("export const leaveClub"));
-    expect(body).toContain('join_policy');
-    expect(body).toContain('"closed"');
-    expect(body).toContain("CLUB_NOT_RECRUITING_MESSAGE");
+    expect(body).toContain("await assertClubOpenForJoin(supabase, data.clubId)");
+    const guard = CLUBS_SRC.slice(CLUBS_SRC.indexOf("export async function assertClubOpenForJoin"), start);
+    expect(guard).toContain('join_policy === "closed"');
+    expect(guard).toContain("CLUB_NOT_RECRUITING_MESSAGE");
   });
 });
 

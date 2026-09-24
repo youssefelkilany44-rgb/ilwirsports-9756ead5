@@ -75,8 +75,14 @@ function query(sql: string): string {
     .trim();
 }
 
-function psqlFile(path: string): string {
-  const sql = readFileSync(path, "utf8");
+function psqlFile(path: string, legacyControl = false): string {
+  const source = readFileSync(path, "utf8");
+  // The legacy function also has an unrelated ambiguous output-column name
+  // (expires_at). Qualify only that DELETE in this disposable control, so the
+  // old attendance authorization behavior can actually execute and be falsified.
+  const sql = legacyControl
+    ? source.replace("WHERE expires_at < now() - interval '1 hour'", "WHERE attendance_qr_challenges.expires_at < now() - interval '1 hour'")
+    : source;
   return execFileSync(
     "docker",
     ["exec", "-i", CONTAINER, "psql", "-U", PG_USER, "-d", "postgres", "-v", "ON_ERROR_STOP=1"],
@@ -91,11 +97,16 @@ const SES = "11111111-1111-1111-1111-111111111111";
 
 function seedSurface(): void {
   psql(`CREATE SCHEMA IF NOT EXISTS auth;`);
+  psql(`CREATE SCHEMA IF NOT EXISTS extensions;`);
+  psql(`DO $$ BEGIN CREATE ROLE anon; EXCEPTION WHEN duplicate_object THEN NULL; END $$;`);
+  psql(`DO $$ BEGIN CREATE ROLE authenticated; EXCEPTION WHEN duplicate_object THEN NULL; END $$;`);
+  // The previous control migration adds FKs to auth.users; drop dependent
+  // disposable tables before recreating the auth fixture for the repair pass.
+  psql(`DROP TABLE IF EXISTS public.attendance_qr_challenges; DROP TABLE IF EXISTS public.attendance_audit_log; DROP TABLE IF EXISTS public.session_participants; DROP TABLE IF EXISTS public.session_co_hosts; DROP TABLE IF EXISTS public.participant_payments; DROP TABLE IF EXISTS public.sessions;`);
   psql(`DROP TABLE IF EXISTS auth.users; CREATE TABLE auth.users (id uuid PRIMARY KEY);`);
   psql(`INSERT INTO auth.users (id) VALUES ('${HOST}'),('${P1U}'),('${COU}');`);
   psql(`CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULLIF(current_setting('ilwir.test_uid', true), '')::uuid $$;`);
   psql(`CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT 'authenticated' $$;`);
-  psql(`DROP TABLE IF EXISTS public.attendance_qr_challenges; DROP TABLE IF EXISTS public.attendance_audit_log; DROP TABLE IF EXISTS public.session_participants; DROP TABLE IF EXISTS public.session_co_hosts; DROP TABLE IF EXISTS public.participant_payments; DROP TABLE IF EXISTS public.sessions;`);
   psql(`DO $$ BEGIN CREATE TYPE public.app_role AS ENUM ('admin'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`);
   psql(`DO $$ BEGIN CREATE TYPE public.participant_status AS ENUM ('joined','waitlist','left','kicked','attended'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`);
   psql(`CREATE TABLE public.sessions (id uuid PRIMARY KEY, host_id uuid, title text, start_at timestamptz, end_at timestamptz, fee_cents integer NOT NULL DEFAULT 0, status text NOT NULL DEFAULT 'scheduled', qr_token text);`);
@@ -131,7 +142,8 @@ function asUser(uid: string, sql: string): { ok: boolean; out: string } {
         `SELECT set_config('ilwir.test_uid', '${uid}', false); ${sql}`],
       { stdio: "pipe" },
     ).toString("utf8");
-    return { ok: true, out };
+    // set_config emits its own row before the actual query result.
+    return { ok: true, out: out.trim().split(/\r?\n/).at(-1) ?? "" };
   } catch (e: any) {
     return { ok: false, out: [e.stderr, e.stdout, e.message].filter(Boolean).map(String).join("\n") };
   }
@@ -176,12 +188,16 @@ describe.skipIf(!DOCKER_OK)("P1-3 production migrations — disposable postgres:
   describe("control — the OLD migration body is genuinely unsafe", () => {
     beforeAll(() => {
       seedSurface();
-      psqlFile(OLD_MIG);
+      psqlFile(OLD_MIG, true);
+      // Isolate the deliberately unsafe old mint implementation: its newer
+      // attended_at guard is a separate protection, not part of this control.
+      psql("DROP TRIGGER IF EXISTS trg_guard_participant_attended_at ON public.session_participants;");
     });
     it("attended rows can mint (defect a)", () => {
       liveSession();
       psql(`UPDATE public.session_participants SET status='attended', attended_at=now() WHERE user_id='${P1U}';`);
-      expect(mint(P1U).ok).toBe(true);
+      const result = mint(P1U);
+      expect(result.ok, result.out).toBe(true);
     });
     it("future sessions mint (defect b)", () => {
       liveSession();
@@ -193,7 +209,7 @@ describe.skipIf(!DOCKER_OK)("P1-3 production migrations — disposable postgres:
   describe("repair — the committed repair body closes the paths", () => {
     beforeAll(() => {
       seedSurface();
-      psqlFile(OLD_MIG);
+      psqlFile(OLD_MIG, true);
       psqlFile(REPAIR_MIG);
       psql("DROP TRIGGER IF EXISTS trg_guard_participant_attended_at ON public.session_participants;");
     });

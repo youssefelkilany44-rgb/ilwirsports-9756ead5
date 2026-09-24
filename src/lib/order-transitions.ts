@@ -49,18 +49,28 @@ export function isOrderStatus(value: unknown): value is OrderStatus {
  * terminal because the payment has physically gone back to the customer — a
  * second order is the honest way to sell them the goods again. `cancelled` may
  * still become `refunded` (captured, then cancelled), but nothing else.
+ *
+ * `refunded` is NOT directly reachable from the generic fulfillment mutation
+ * (`updateOrderStatusCore`). Refunds must go through the dedicated payment
+ * refund workflow (`updatePaymentStatus` with `status: "refunded"`), which
+ * validates payment state, performs the provider/manual refund, writes
+ * payment + order state, calls `create_order_refund_reversal` for commission,
+ * handles inventory/restock, and audits — none of which the fulfillment path
+ * does. The fulfillment path only advances fulfillment (pending → paid →
+ * packed → shipped → delivered) and handles cancellation.
  */
 const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   // Awaiting the customer's payment. The HitPay webhook drives it forward.
   pending: ["paid", "pending_review", "cancelled", "failed", "abandoned"],
   // A DuitNow transfer whose receipt an admin has to eyeball.
   pending_review: ["paid", "cancelled", "failed"],
-  paid: ["packed", "cancelled", "refund_requested", "refunded"],
-  packed: ["shipped", "cancelled", "refund_requested", "refunded"],
+  paid: ["packed", "cancelled", "refund_requested"],
+  packed: ["shipped", "cancelled", "refund_requested"],
   // Once it is with the courier it cannot be cancelled, only refunded.
-  shipped: ["delivered", "refund_requested", "refunded"],
-  delivered: ["refund_requested", "refunded"],
+  shipped: ["delivered", "refund_requested"],
+  delivered: ["refund_requested"],
   // Resolving a request either refunds it or puts the order back where it was.
+  // The actual `refunded` transition happens via the payment refund workflow.
   refund_requested: ["refunded", "paid", "packed", "shipped", "delivered", "cancelled"],
   cancelled: ["refunded"],
   refunded: [],
@@ -102,6 +112,9 @@ function explain(from: OrderStatus, to: OrderStatus): string {
   }
   if (from === "cancelled" && to !== "refunded") {
     return ". A cancelled order can only be refunded, never reopened.";
+  }
+  if (to === "refunded" && from !== "cancelled" && from !== "refund_requested") {
+    return ". Refunds go through the payment refund workflow (Payments tab), which handles commission reversal and restocking. Mark refund_requested first.";
   }
   if (to === "delivered" && (from === "pending" || from === "pending_review")) {
     return ". The order has not been paid for yet.";

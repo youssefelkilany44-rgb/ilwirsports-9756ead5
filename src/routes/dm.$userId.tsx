@@ -239,12 +239,16 @@ function DmPage() {
             "id, thread_id, sender_id, body, media_url, media_mime, media_duration_ms, media_width, media_height, kind, created_at, deleted_at, reply_to_id",
           )
           .eq("thread_id", tIdStr)
-          .order("created_at", { ascending: true })
-          .limit(200),
+          .order("created_at", { ascending: false })
+          .limit(50),
         supabase.from("dm_message_reactions").select("id, message_id, user_id, emoji"),
       ]);
       if (!active) return;
+      // Reverse to chronological order for display — we fetched newest-first
+      // so the 50 most recent messages are always visible (the old ascending
+      // query truncated the newest messages once a thread hit 200).
       const loaded = (msgsRes.data ?? []) as Msg[];
+      loaded.reverse();
       setMessages(loaded);
       const msgIds = new Set(loaded.map((m) => m.id));
       setReactions(((reactRes.data ?? []) as Reaction[]).filter((r) => msgIds.has(r.message_id)));

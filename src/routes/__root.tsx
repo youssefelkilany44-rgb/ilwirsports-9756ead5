@@ -672,6 +672,10 @@ function RootComponent() {
     pathname === "/play" ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/admin") ||
+    // PDP owns its chrome: the sticky buy bar is the only bottom action
+    // surface on /product/*, and the global tab bar would overlap and steal
+    // taps from it. ProductDetail re-scopes --action-bar-offset accordingly.
+    pathname.startsWith("/product") ||
     // Full-screen messaging surfaces — composer sits at the bottom edge,
     // so the global tab bar would overlap and hide the input.
     /^\/sessions\/[^/]+\/chat$/.test(pathname) ||

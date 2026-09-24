@@ -1407,9 +1407,15 @@ export const getSessionDetail = createServerFn({ method: "POST" })
         auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
       });
 
+      // Explicit safe projection — NEVER select("*"): sessions.qr_token is
+      // column-revoked for anon/authenticated, and a star projection either
+      // fails the whole query (permission denied) or silently leaks the
+      // static secret. Same discipline as admin.functions.ts:2592.
       const { data: session, error } = await supabase
         .from("sessions")
-        .select("*, sports(name,slug), venues(city)")
+        .select(
+          "id, title, description, sport_id, venue_id, host_id, start_at, end_at, status, capacity, price_cents, currency, slug, lat, lng, home_club_id, away_club_id, flex_match_id, parent_session_id, recurrence_rule, sport_settings, created_at, updated_at, sports(name,slug), venues(city)",
+        )
         .eq("id", data.id)
         .maybeSingle();
       if (error) {
