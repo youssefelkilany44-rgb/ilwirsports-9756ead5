@@ -278,6 +278,22 @@ export const CLUB_NOT_RECRUITING_MESSAGE =
 export const CLUB_REQUEST_REQUIRED_MESSAGE =
   "This club approves new members. Send a request instead.";
 
+/** Admission is controlled by join_policy; paid plans sell optional perks. */
+export async function assertClubOpenForJoin(supabase: any, clubId: string): Promise<void> {
+  const { data: gate, error } = await supabase
+    .from("clubs")
+    .select("is_recruiting, join_policy")
+    .eq("id", clubId)
+    .maybeSingle();
+  if (error) throw new Error(`Club admission could not be checked: ${error.message}`);
+  if (!gate) throw new Error("Club not found");
+  if (gate.is_recruiting === false || gate.join_policy === "closed") {
+    throw new Error(CLUB_NOT_RECRUITING_MESSAGE);
+  }
+  if (gate.join_policy === "request") throw new Error(CLUB_REQUEST_REQUIRED_MESSAGE);
+  if (gate.join_policy !== "open") throw new Error("Club admission policy is unavailable");
+}
+
 export const joinClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ clubId: z.string().uuid() }).parse(d))
@@ -287,63 +303,13 @@ export const joinClub = createServerFn({ method: "POST" })
     // Checked server-side, not just hidden in the UI — the button is not the
     // boundary, and `club_members self join` lets any signed-in user insert
     // their own row.
-    const { data: gate } = await (supabase as any)
-      .from("clubs")
-      .select("is_recruiting, join_policy")
-      .eq("id", data.clubId)
-      .maybeSingle();
-    if (gate && (gate as any).is_recruiting === false) {
-      throw new Error(CLUB_NOT_RECRUITING_MESSAGE);
-    }
-    // Defense in depth: `is_recruiting` is DERIVED from `join_policy` by the
-    // `clubs_sync_recruiting` trigger (20260831090000), which only fires ON
-    // UPDATE OF join_policy — a direct write to `is_recruiting` can desync
-    // the two. A closed door must stay closed even then, so check the policy
-    // itself, not just its shadow. Verified: no such desync exists in code
-    // paths today; this is the backstop.
-    if (gate && (gate as any).join_policy === "closed") {
-      throw new Error(CLUB_NOT_RECRUITING_MESSAGE);
-    }
-    // A request-only club has a queue, and this is the door that would walk
-    // straight past it — the button is not the boundary.
-    if (gate && (gate as any).join_policy === "request") {
-      throw new Error(CLUB_REQUEST_REQUIRED_MESSAGE);
-    }
-
-    // Fee gate: if the club has active paid plans, joining requires an
-    // approved membership record. The free `club_members` insert is the
-    // roster, not the payment path — without this check any signed-in user
-    // could bypass club fees by calling this server function directly.
-    const { data: activePlans } = await (supabase as any)
-      .from("club_membership_plans")
-      .select("id")
-      .eq("club_id", data.clubId)
-      .eq("active", true)
-      .limit(1);
-    if (activePlans && activePlans.length > 0) {
-      // Paid club: ONLY an ACTIVE membership satisfies the entitlement gate.
-      // `pending_payment` means payment has NOT been confirmed — allowing it
-      // here is a payment bypass. The HitPay webhook moves
-      // pending_payment → active after payment success and writes/upserts
-      // roster access, so there is ONE entitlement truth and no double-write.
-      const { data: membership } = await (supabase as any)
-        .from("club_memberships")
-        .select("id, status")
-        .eq("club_id", data.clubId)
-        .eq("user_id", userId)
-        .eq("status", "active")
-        .maybeSingle();
-      if (!membership) {
-        throw new Error(
-          "This club requires a paid membership. Choose a plan and complete payment to join.",
-        );
-      }
-    }
+    await assertClubOpenForJoin(supabase, data.clubId);
 
     const { error } = await supabase
       .from("club_members")
       .insert({ club_id: data.clubId, user_id: userId, role: "member" });
-    if (error && !error.message.includes("duplicate")) throw new Error(error.message);
+    if (error && error.code !== "23505") throw new Error(error.message);
+    if (error?.code === "23505") return { ok: true };
 
     // Notify owner + admins of the new member (push + email fallback).
     try {

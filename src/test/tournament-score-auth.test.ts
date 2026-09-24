@@ -12,6 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { COMPETITION_ROLES } from "@/lib/mcp/tools/_staff";
+import { hasCompetitionRole } from "@/lib/competition-roles";
 
 describe("COMPETITION_ROLES — canonical role set", () => {
   it("includes admin", () => {
@@ -49,8 +50,7 @@ describe("updateMatchScore authorization", () => {
 
   it("checks platform competition roles (not just admin)", () => {
     // Must include tournament_manager in the role check.
-    expect(handlerBody).toContain("tournament_manager");
-    expect(handlerBody).toContain("COMPETITION_ROLES");
+    expect(handlerBody).toContain("hasCompetitionRole(async (role)");
   });
 
   it("NEGATIVE: does NOT authorize normal authenticated users", () => {
@@ -61,13 +61,23 @@ describe("updateMatchScore authorization", () => {
   it("NEGATIVE: does NOT use only has_role('admin') without tournament_manager", () => {
     // The old code only checked has_role("admin"). The new code must check
     // all COMPETITION_ROLES.
-    expect(handlerBody).toMatch(/for\s*\(const\s+role\s+of\s+COMPETITION_ROLES\)/);
+    expect(handlerBody).toContain("hasCompetitionRole(async (role)");
   });
 
-  it("loops through all COMPETITION_ROLES", () => {
-    expect(handlerBody).toMatch(/for\s*\(const\s+role\s+of\s+COMPETITION_ROLES\)/);
-    expect(handlerBody).toContain('has_role');
-    expect(handlerBody).toContain('_role: role');
+  it.each(COMPETITION_ROLES)("admits canonical %s role", async (role) => {
+    const check = async (candidate: string) => ({ data: candidate === role, error: null });
+    await expect(hasCompetitionRole(check)).resolves.toBe(true);
+  });
+});
+
+describe("competition staff fail closed", () => {
+  it("denies unrelated roles", async () => {
+    const check = async () => ({ data: false, error: null });
+    await expect(hasCompetitionRole(check)).resolves.toBe(false);
+  });
+  it("rejects a failed role read rather than treating it as no role", async () => {
+    const check = async () => ({ data: null, error: { message: "not reachable" } });
+    await expect(hasCompetitionRole(check)).rejects.toThrow("not reachable");
   });
 });
 

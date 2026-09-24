@@ -101,6 +101,10 @@ function psqlFile(path: string): string {
  * drives BOTH the refusal and the allowed path through the REAL trigger.
  */
 function seed(): void {
+  // Model the Supabase client roles in disposable Postgres so the migration's
+  // IF-guarded grants and the negative privilege probe both execute for real.
+  psql(`DO $$ BEGIN CREATE ROLE anon; EXCEPTION WHEN duplicate_object THEN NULL; END $$;`);
+  psql(`DO $$ BEGIN CREATE ROLE authenticated; EXCEPTION WHEN duplicate_object THEN NULL; END $$;`);
   // auth.role() stub — the migration calls auth.role() in the guard.
   psql(`DROP SCHEMA IF EXISTS auth CASCADE;`);
   psql(`CREATE SCHEMA auth;`);
@@ -195,7 +199,7 @@ describe.skipIf(!DOCKER_OK)("P1-1 order_entitlements — real PostgreSQL", () =>
       const first = query(
         `SELECT public.fulfil_order_entitlement('66666666-6666-6666-6666-666666666666');`,
       );
-      expect(first).toContain('"ok" : true');
+      expect(JSON.parse(first)).toMatchObject({ ok: true, kind: "league_entry" });
       expect(first).toContain("league_entry");
       expect(first).toContain("77777777-7777-7777-7777-777777777777");
       expect(first).toContain("88888888-8888-8888-8888-888888888888");
@@ -203,7 +207,7 @@ describe.skipIf(!DOCKER_OK)("P1-1 order_entitlements — real PostgreSQL", () =>
         `SELECT public.fulfil_order_entitlement('66666666-6666-6666-6666-666666666666');`,
       );
       expect(second).toContain("already_fulfilled");
-      expect(second).not.toContain('"ok" : true');
+      expect(JSON.parse(second).ok).not.toBe(true);
     });
   });
 
@@ -268,8 +272,9 @@ describe.skipIf(!DOCKER_OK)("P1-1 order_entitlements — real PostgreSQL", () =>
       expect(query(`SELECT relrowsecurity::text FROM pg_class WHERE relname = 'order_entitlements';`)).toBe("true");
       expect(query(`SELECT count(*) FROM pg_policies WHERE tablename = 'order_entitlements';`)).toBe("0");
       expect(
-        query(`SELECT has_function_privilege('PUBLIC', 'public.fulfil_order_entitlement(uuid)', 'EXECUTE');`),
+        query(`SELECT has_function_privilege('anon', 'public.fulfil_order_entitlement(uuid)', 'EXECUTE');`),
       ).toBe("f");
+      expect(query(`SELECT has_function_privilege('authenticated', 'public.fulfil_order_entitlement(uuid)', 'EXECUTE');`)).toBe("f");
     });
   });
 });

@@ -15,6 +15,15 @@
  * The caller (route handler) MUST call this AFTER HMAC verification but
  * BEFORE any DB writes (orders/payments/flex_players/audit).
  */
+import { parseMajorUnitsToCents } from "@/lib/provider-amount-check";
+
+/** Same charge, different cumulative refunds must have different durable claims. */
+export function hitpayDedupeEventType(status: string | null, refundedAmount: string | undefined): string | null {
+  if (status !== "refunded" && status !== "partially_refunded") return status;
+  const cents = parseMajorUnitsToCents(refundedAmount);
+  return cents === null ? status : `refund:${status}:${cents}`;
+}
+
 export interface HitpayAdminLike {
   from: (table: string) => {
     insert: (

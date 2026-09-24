@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertCanOrganize } from "@/lib/organizer-capability";
 import { knockoutWinner, nextSeed, seededRoundOneSlots } from "@/lib/tournament-bracket";
+import { hasCompetitionRole } from "@/lib/competition-roles";
 
 export const createTournament = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -658,19 +659,8 @@ export const updateMatchScore = createServerFn({ method: "POST" })
       isAuthorized = !!clubRole;
     }
     if (!isAuthorized) {
-      // Canonical competition roles: admin, super_admin, tournament_manager.
-      // Do NOT invent role semantics here — the set is defined in COMPETITION_ROLES.
-      const COMPETITION_ROLES = ["admin", "super_admin", "tournament_manager"] as const;
-      for (const role of COMPETITION_ROLES) {
-        const { data: hasRole } = await supabase.rpc("has_role", {
-          _user_id: userId,
-          _role: role,
-        });
-        if (hasRole) {
-          isAuthorized = true;
-          break;
-        }
-      }
+      isAuthorized = await hasCompetitionRole(async (role) =>
+        await supabase.rpc("has_role", { _user_id: userId, _role: role }));
     }
     if (!isAuthorized) {
       throw new Error("Only the tournament organizer, club admin, or competition staff can update match scores.");

@@ -40,9 +40,10 @@ describe("the column this rests on", () => {
 
 describe("joinClub", () => {
   const body = fnBody(clubs, "joinClub");
+  const guard = clubs.slice(clubs.indexOf("export async function assertClubOpenForJoin"), clubs.indexOf("export const joinClub"));
 
   it("reads is_recruiting before inserting the membership", () => {
-    const gate = body.indexOf("is_recruiting");
+    const gate = body.indexOf("await assertClubOpenForJoin");
     const insert = body.indexOf('.insert({ club_id: data.clubId');
     expect(gate).toBeGreaterThan(-1);
     expect(insert).toBeGreaterThan(-1);
@@ -50,12 +51,12 @@ describe("joinClub", () => {
   });
 
   it("refuses a closed club with a message that says what to do instead", () => {
-    expect(body).toContain("CLUB_NOT_RECRUITING_MESSAGE");
+    expect(guard).toContain("CLUB_NOT_RECRUITING_MESSAGE");
     expect(clubs).toContain("Ask an organiser for an invite");
   });
 
   it("treats only an explicit false as closed, so legacy nulls stay open", () => {
-    expect(body).toContain("(gate as any).is_recruiting === false");
+    expect(guard).toContain("gate.is_recruiting === false");
   });
 });
 

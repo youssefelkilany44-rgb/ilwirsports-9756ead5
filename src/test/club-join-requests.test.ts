@@ -108,19 +108,21 @@ describe("the queue", () => {
 
 describe("joinClub still guards the direct door", () => {
   const body = fnBody(clubs, "joinClub");
+  const guard = clubs.slice(clubs.indexOf("export async function assertClubOpenForJoin"), clubs.indexOf("export const joinClub"));
 
   it("refuses a closed club", () => {
-    expect(body).toContain("CLUB_NOT_RECRUITING_MESSAGE");
+    expect(body).toContain("await assertClubOpenForJoin(supabase, data.clubId)");
+    expect(guard).toContain("CLUB_NOT_RECRUITING_MESSAGE");
   });
 
   it("refuses to walk past the queue of a request-only club", () => {
-    expect(body).toContain('(gate as any).join_policy === "request"');
-    expect(body).toContain("CLUB_REQUEST_REQUIRED_MESSAGE");
+    expect(guard).toContain('gate.join_policy === "request"');
+    expect(guard).toContain("CLUB_REQUEST_REQUIRED_MESSAGE");
     expect(clubs).toContain("This club approves new members. Send a request instead.");
   });
 
   it("reads the policy in the same query as the flag", () => {
-    expect(body).toContain('.select("is_recruiting, join_policy")');
+    expect(guard).toContain('.select("is_recruiting, join_policy")');
   });
 });
 

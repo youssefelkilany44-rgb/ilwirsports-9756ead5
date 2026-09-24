@@ -1,141 +1,119 @@
-/**
- * HitPay partial vs full refund accounting regression tests.
- *
- * PARTIAL CUMULATIVE REFUND:
- *   - preserve remaining captured balance
- *   - DO NOT mark whole order fully refunded
- *   - DO NOT perform a full commission reversal
- *   - DO NOT auto-restock full order
- *   - write exact amount/provider evidence/audit
- *
- * FULL CUMULATIVE REFUND:
- *   - only when cumulative refunded >= captured amount
- *   - then perform authoritative full-refund settlement
- *   - idempotent commission reversal
- *   - applicable restock policy
- *
- * Tests assert NEGATIVE controls: partial refund must NOT trigger full reversal.
- */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { advanceHitpayRefundSnapshot } from "@/lib/refund/hitpay-snapshot.server";
+import { hitpayDedupeEventType, recordHitpayWebhookEvent } from "@/lib/hitpay-idempotency.server";
 
-describe("HitPay webhook refund accounting", () => {
-  const src = readFileSync("src/routes/api.public.webhooks.hitpay.ts", "utf8");
-  const refundHandler = src.slice(src.indexOf('} else if (newPaymentStatus === "refunded")'));
-  const handlerBody = refundHandler.slice(0, refundHandler.indexOf("await logEvent"));
+function refundHarness() {
+  const ledger: number[] = [];
+  const snapshots = new Set<number>();
+  let orderStatus = "paid";
+  let paymentStatus = "succeeded";
+  let reversals = 0;
+  let restocks = 0;
+  const io = {
+    readSettledCents: async () => ledger.reduce((sum, n) => sum + n, 0),
+    appendDelta: async (delta: number, cumulative: number) => {
+      if (snapshots.has(cumulative)) return "duplicate" as const;
+      snapshots.add(cumulative);
+      ledger.push(delta);
+      return "inserted" as const;
+    },
+    settleFull: async () => {
+      orderStatus = "refunded";
+      paymentStatus = "refunded";
+      // The production reversal RPC has an idempotent order key.
+      reversals = 1;
+    },
+  };
+  const deliver = (status: string, refundedAmount?: string, currency = "MYR", amount = "100.00") =>
+    advanceHitpayRefundSnapshot({ status, refundedAmount, amount, currency,
+      capturedCents: 10000, capturedCurrency: "MYR" }, io);
+  return { deliver, get ledger() { return ledger; },
+    get orderStatus() { return orderStatus; }, get paymentStatus() { return paymentStatus; },
+    get reversals() { return reversals; }, get restocks() { return restocks; } };
+}
 
-  it("parses refund amount evidence from payload", () => {
-    expect(handlerBody).toContain("refunded_amount");
-    expect(handlerBody).toContain("refundEvidenceCents");
+describe("HitPay cumulative charge.updated snapshots", () => {
+  it("applies only the new delta: 20, replay 20, 50, then 100", async () => {
+    const state = refundHarness();
+    expect(await state.deliver("partially_refunded", "20.00")).toMatchObject({ kind: "partial", deltaCents: 2000 });
+    expect(state.ledger).toEqual([2000]);
+    expect(await state.deliver("partially_refunded", "20.00")).toEqual({ kind: "duplicate" });
+    expect(await state.deliver("partially_refunded", "50.00")).toMatchObject({ kind: "partial", deltaCents: 3000 });
+    expect(state.ledger).toEqual([2000, 3000]);
+    expect(state.orderStatus).toBe("paid");
+    expect(state.paymentStatus).toBe("succeeded"); // DB enum has no partially_refunded
+    expect(state.reversals).toBe(0);
+    expect(state.restocks).toBe(0);
+    expect(await state.deliver("refunded", "100.00")).toMatchObject({ kind: "full", deltaCents: 5000 });
+    expect(state.ledger).toEqual([2000, 3000, 5000]);
+    expect(state.orderStatus).toBe("refunded");
+    expect(state.paymentStatus).toBe("refunded");
+    expect(state.reversals).toBe(1);
+    expect(await state.deliver("refunded", "100.00")).toEqual({ kind: "duplicate" });
+    expect(state.ledger).toEqual([2000, 3000, 5000]);
+    expect(state.reversals).toBe(1);
   });
 
-  it("parses original amount from payload", () => {
-    expect(handlerBody).toContain("originalEvidenceCents");
+  it("parks stale and invalid evidence without mutation", async () => {
+    const state = refundHarness();
+    await state.deliver("partially_refunded", "50.00");
+    expect(await state.deliver("partially_refunded", "20.00")).toEqual({ kind: "stale" });
+    for (const decision of [
+      await state.deliver("refunded"),
+      await state.deliver("refunded", "101.00"),
+      await state.deliver("refunded", "100.00", "SGD"),
+      await state.deliver("refunded", "100.00", ""),
+      await state.deliver("refunded", "100.00", "MYR", "99.00"),
+      await state.deliver("refunded", "50.00"),
+    ]) expect(decision.kind).toBe("reconcile");
+    expect(state.ledger).toEqual([5000]);
+    expect(state.orderStatus).toBe("paid");
+    expect(state.reversals).toBe(0);
   });
 
-  it("computes cumulative refund total from refund_requests ledger", () => {
-    expect(handlerBody).toContain("refund_requests");
-    expect(handlerBody).toContain("cumulativeRefunded");
+  it("does not report settlement when the ledger write fails", async () => {
+    const state = refundHarness();
+    const io = {
+      readSettledCents: async () => 0,
+      appendDelta: async () => { throw new Error("ledger unavailable"); },
+      settleFull: async () => { throw new Error("must not settle"); },
+    };
+    await expect(advanceHitpayRefundSnapshot({ status: "refunded", amount: "100.00",
+      refundedAmount: "100.00", currency: "MYR", capturedCents: 10000,
+      capturedCurrency: "MYR" }, io as any)).rejects.toThrow("ledger unavailable");
+    expect(state.reversals).toBe(0);
   });
 
-  it("determines full vs partial by cumulative >= captured", () => {
-    expect(handlerBody).toContain("isFullCumulativeRefund");
-    expect(handlerBody).toMatch(/cumulativeRefunded\s*\+\s*thisRefundCents\s*>=\s*capturedCents/);
-  });
-
-  it("writes durable refund evidence to refund_requests ledger", () => {
-    expect(handlerBody).toContain('from("refund_requests")');
-    expect(handlerBody).toContain("idempotency_key");
-    expect(handlerBody).toContain("provider_ref");
-  });
-
-  it("FULL refund: flips order status to refunded", () => {
-    expect(handlerBody).toContain('status: "refunded"');
-  });
-
-  it("FULL refund: calls create_order_refund_reversal", () => {
-    expect(handlerBody).toContain("create_order_refund_reversal");
-  });
-
-  it("FULL refund: records payment_refund store event", () => {
-    expect(handlerBody).toContain('event: "payment_refund"');
-  });
-
-  it("NEGATIVE: partial refund does NOT flip order to refunded", () => {
-    // The partial branch must NOT contain the order status flip.
-    const partialBranch = handlerBody.slice(handlerBody.indexOf("} else {"));
-    expect(partialBranch).not.toContain('status: "refunded"');
-    expect(partialBranch).not.toContain("create_order_refund_reversal");
-  });
-
-  it("NEGATIVE: partial refund does NOT call create_order_refund_reversal", () => {
-    const partialBranch = handlerBody.slice(handlerBody.indexOf("} else {"));
-    expect(partialBranch).not.toContain("create_order_refund_reversal");
-  });
-
-  it("NEGATIVE: partial refund does NOT restock", () => {
-    const partialBranch = handlerBody.slice(handlerBody.indexOf("} else {"));
-    // Check for actual restock function calls, not the word "restock" in comments.
-    const codeOnly = partialBranch.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(codeOnly).not.toContain("restockOrderItems");
-    expect(codeOnly).not.toContain("restock_order_items");
-    expect(codeOnly).not.toMatch(/\.restock\b/);
-  });
-
-  it("partial refund writes audit evidence", () => {
-    const partialBranch = handlerBody.slice(handlerBody.indexOf("} else {"));
-    expect(partialBranch).toContain("webhook_partial_refund");
-    expect(partialBranch).toContain("logPaymentAudit");
-  });
-});
-
-describe("event type mapping — partial vs full distinction", () => {
-  const src = readFileSync("src/routes/api.public.webhooks.hitpay.ts", "utf8");
-
-  it("maps partially_refunded to a distinct payment status", () => {
-    expect(src).toContain("partially_refunded");
-    expect(src).toContain("paymentStatusToSet");
-  });
-
-  it("isPartialRefund is true for eventType partially_refunded", () => {
-    expect(src).toContain('eventType === "partially_refunded"');
-  });
-
-  it("isPartialRefund is true when refunded_amount < original amount", () => {
-    expect(src).toMatch(/refundEvidenceCents\s*<\s*originalEvidenceCents/);
-  });
-
-  it("stale-event guard allows partially_refunded as forward transition", () => {
-    expect(src).toContain('eventType !== "partially_refunded"');
-  });
-
-  it("NEGATIVE: does NOT map both refunded and partially_refunded to the same status", () => {
-    // The old code had: eventType === "refunded" || eventType === "partially_refunded" ? "refunded"
-    // This must not reappear as the ONLY mapping — partial must be distinguished.
-    const mapping = src.slice(src.indexOf("const newPaymentStatus"));
-    // The mapping may still use "refunded" as the base category for the stale-event
-    // guard, but the paymentStatusToSet must distinguish partial.
-    expect(src).toContain("paymentStatusToSet");
-    expect(src).toContain("isPartialRefund");
+  it("retries full settlement after ledger commit if side effects failed", async () => {
+    let settled = 0;
+    const input = { status: "refunded", amount: "100.00", refundedAmount: "100.00",
+      currency: "MYR", capturedCents: 10000, capturedCurrency: "MYR" };
+    const io = { readSettledCents: async () => 10000,
+      appendDelta: async () => { throw new Error("duplicate should not insert"); },
+      settleFull: async () => { settled++; } };
+    expect(await advanceHitpayRefundSnapshot(input, io as any)).toEqual({ kind: "duplicate" });
+    expect(settled).toBe(1);
   });
 });
 
-describe("refund-order.ts — existing partial/full model (unchanged)", () => {
-  const src = readFileSync("src/lib/refund/refund-order.ts", "utf8");
-
-  it("partial refunds do NOT flip payment status", () => {
-    // In executeRefundOrder, partial refunds log audit but don't call updatePaymentStatus.
-    const settlement = src.slice(src.indexOf("if (finalStatus === \"refunded\")"));
-    const partialBranch = settlement.slice(settlement.indexOf("} else {"));
-    expect(partialBranch).not.toContain("updatePaymentStatus");
-  });
-
-  it("full refunds call updatePaymentStatus", () => {
-    expect(src).toContain("updatePaymentStatus");
-  });
-
-  it("cumulative refund cap prevents overdraft", () => {
-    expect(src).toContain("EXCEEDS_CAPTURED_AMOUNT");
-    expect(src).toContain("totalRefundedSoFar");
+describe("durable webhook delivery identity", () => {
+  it("distinguishes sequential snapshots and preserves completed-payment dedupe", async () => {
+    const keys = new Set<string>();
+    const admin = { from: () => ({ insert: async (row: Record<string, unknown>) => {
+      const key = `${row.payment_request_id}:${row.event_type}`;
+      if (keys.has(key)) return { error: { code: "23505" } };
+      keys.add(key);
+      return { error: null };
+    } }) };
+    const claim = async (status: string, cumulative?: string) =>
+      recordHitpayWebhookEvent(admin, { paymentRequestId: "same-charge",
+        eventType: hitpayDedupeEventType(status, cumulative)!, payload: {} });
+    expect((await claim("partially_refunded", "20.00")).duplicate).toBe(false);
+    expect((await claim("partially_refunded", "20.00")).duplicate).toBe(true);
+    expect((await claim("partially_refunded", "50.00")).duplicate).toBe(false);
+    expect((await claim("refunded", "100.00")).duplicate).toBe(false);
+    expect((await claim("refunded", "100.00")).duplicate).toBe(true);
+    expect((await claim("completed")).duplicate).toBe(false);
+    expect((await claim("completed")).duplicate).toBe(true);
   });
 });

@@ -6,9 +6,11 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
   recordHitpayWebhookEvent,
   releaseHitpayWebhookEvent,
+  hitpayDedupeEventType,
 } from "@/lib/hitpay-idempotency.server";
 import { resolveHitpayMode, resolveWebhookSalts, webhookDeliveryMode } from "@/lib/hitpay-mode";
 import { orderPaymentMode } from "@/lib/payment-mode";
+import { advanceHitpayRefundSnapshot } from "@/lib/refund/hitpay-snapshot.server";
 import {
   paidTransitionStatusPredicate,
   resolvePaidOrderCasMiss,
@@ -439,13 +441,17 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // same flex_players row + double-insert payment_audit_logs. Insert
         // into hitpay_webhook_events (UNIQUE on payment_request_id+event_type)
         // BEFORE any downstream writes; if duplicate, short-circuit 200 OK.
+        const refundDelivery = eventType === "refunded" || eventType === "partially_refunded";
+        // Retain completed-payment dedupe; refund snapshots need distinct
+        // identities for successive cumulative amounts on the same charge.
+        const dedupeEventType = hitpayDedupeEventType(eventType, payload.refunded_amount);
         const dedupeKey = providerRef ?? orderId ?? recurringBillingId;
-        if (dedupeKey && eventType) {
+        if (dedupeKey && dedupeEventType) {
           let duplicate = false;
           try {
             ({ duplicate } = await recordHitpayWebhookEvent(supabaseAdmin as any, {
               paymentRequestId: dedupeKey,
-              eventType,
+              eventType: dedupeEventType,
               payload,
             }));
           } catch (e) {
@@ -1044,7 +1050,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // Map HitPay event types to ILWIR payment status per the official
         // HitPay webhook contract:
         //   charge.created / payment_request.completed / succeeded → succeeded
-        //   charge.updated (refund) → refunded or partially_refunded
+        //   charge.updated with refund charge status → validated snapshot path below
         //   failed / payment_request.failed → failed
         //   cancelled / expired → failed (terminal non-success)
         // Unknown types stay "pending" and are caught by the unknown-topic
@@ -1056,35 +1062,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // A partial refund MUST NOT become a full refund: the order is not
         // flipped to "refunded", commission is not fully reversed, and stock
         // is not fully restocked. Only a cumulative full refund (refunded
-        // amount >= captured amount) triggers the terminal refund settlement.
-        const payloadRecord = payload as Record<string, any>;
-        const isRefundEvent =
-          eventType === "refunded" || eventType === "partially_refunded";
-        // HitPay sends amounts in decimal (e.g. 12.50); convert to cents.
-        const refundEvidenceDecimal = Number(
-          payloadRecord.refunded_amount ?? payloadRecord.refund?.amount ?? 0,
-        );
-        const originalEvidenceDecimal = Number(payloadRecord.amount ?? 0);
-        const refundEvidenceCents = Math.round(refundEvidenceDecimal * 100);
-        const originalEvidenceCents = Math.round(originalEvidenceDecimal * 100);
-
-        // Determine partial vs full from the event type AND amount evidence.
-        // An explicit "partially_refunded" event is always partial. A
-        // "refunded" event with amount evidence showing refunded < original
-        // is also partial (the provider may report the cumulative state).
-        let isPartialRefund = false;
-        if (isRefundEvent) {
-          if (eventType === "partially_refunded") {
-            isPartialRefund = true;
-          } else if (
-            refundEvidenceCents > 0 &&
-            originalEvidenceCents > 0 &&
-            refundEvidenceCents < originalEvidenceCents
-          ) {
-            isPartialRefund = true;
-          }
-        }
-
+        // amount == captured amount) triggers the terminal refund settlement.
         const newPaymentStatus =
           eventType === "completed" || eventType === "succeeded"
             ? "succeeded"
@@ -1095,12 +1073,6 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
                 : eventType === "cancelled" || eventType === "canceled" || eventType === "expired"
                   ? "failed"
                   : "pending";
-
-        // For partial refunds the payment status is "partially_refunded",
-        // not "refunded". The stale-event guard below uses newPaymentStatus
-        // (the event category) to decide if this is a legitimate forward
-        // transition; the payment row gets the more precise status.
-        const paymentStatusToSet = isPartialRefund ? "partially_refunded" : newPaymentStatus;
 
         // A completed callback may only touch the payment ledger after the
         // order lookup and provider evidence have both succeeded. A valid HMAC
@@ -1264,9 +1236,135 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             error: `payment_ledger_unavailable: ${paymentLookupError?.message ?? "payment row missing"}`,
           });
           if (dedupeKey && eventType) {
-            await releaseDedupeClaim(dedupeKey, eventType, orderId, payload);
+            await releaseDedupeClaim(dedupeKey, dedupeEventType!, orderId, payload);
           }
           return new Response("Payment ledger unavailable", { status: 500 });
+        }
+
+        if (refundDelivery) {
+          if (!providerRef) {
+            return acknowledgeReconciliation({ event_type: eventType, order_id: orderId,
+              signature_valid: true, http_status: 200, payload, error: "refund_reference_missing" },
+            "Refund reference missing — reconciliation required", dedupeKey, dedupeEventType);
+          }
+          // The durable snapshot claim above protects exact replays. A short-lived
+          // per-charge claim serializes different snapshots so they cannot both
+          // calculate a delta against the same ledger total. A crashed claim
+          // blocks auto-processing until an operator reconciles it.
+          let locked: boolean;
+          try {
+            ({ duplicate: locked } = await recordHitpayWebhookEvent(supabaseAdmin as any, {
+              paymentRequestId: providerRef, eventType: "refund.processing", payload,
+            }));
+          } catch (error) {
+            await releaseDedupeClaim(dedupeKey!, dedupeEventType!, orderId, payload);
+            await logEvent({ event_type: eventType, order_id: orderId, signature_valid: true,
+              http_status: 500, payload, error: `refund_lock_unavailable:${String(error)}` });
+            return new Response("Refund claim unavailable", { status: 500 });
+          }
+          if (locked) {
+            await releaseDedupeClaim(dedupeKey!, dedupeEventType!, orderId, payload);
+            return new Response("Refund processing; retry later", { status: 503 });
+          }
+          try {
+            const { data: order, error: orderErr } = await supabaseAdmin
+              .from("orders").select("status,total_cents,currency,payment_mode,user_id")
+              .eq("id", orderId).maybeSingle();
+            if (orderErr) throw new Error(orderErr.message);
+            const capturedCents = Number(priorPayment.amount_cents);
+            const orderMode = orderPaymentMode(order as { payment_mode?: string | null } | null);
+            const deliveryMode = deliveryModeFromSalt(verifiedWith);
+            const bound = !!order &&
+              String(priorPayment.provider_ref ?? "") === providerRef &&
+              Number(order.total_cents) === capturedCents &&
+              String(order.currency ?? "").toUpperCase() === String(priorPayment.currency ?? "").toUpperCase() &&
+              (orderMode === "unknown" || deliveryMode === "unknown" || orderMode === deliveryMode);
+            if (!bound || !["succeeded", "refunded"].includes(priorPayment.status)) {
+              return acknowledgeReconciliation({ event_type: eventType, order_id: orderId,
+                signature_valid: true, http_status: 200, payload, error: "refund_binding_mismatch" },
+              "Refund binding mismatch — reconciliation required", dedupeKey, dedupeEventType);
+            }
+            const decision = await advanceHitpayRefundSnapshot({
+              status: eventType!, amount: payload.amount,
+              refundedAmount: payload.refunded_amount, currency: payload.currency,
+              capturedCents, capturedCurrency: String(priorPayment.currency ?? ""),
+            }, {
+              readSettledCents: async () => {
+                const { data, error } = await supabaseAdmin.from("refund_requests")
+                  .select("amount_cents").eq("order_id", orderId).eq("status", "refunded");
+                if (error) throw new Error(error.message);
+                return (data ?? []).reduce((total, row) => total + Number(row.amount_cents), 0);
+              },
+              appendDelta: async (deltaCents, cumulativeCents) => {
+                const { error } = await supabaseAdmin.from("refund_requests").insert({
+                  order_id: orderId,
+                  idempotency_key: `hitpay:snapshot:${providerRef}:${cumulativeCents}`,
+                  rail_id: "hitpay-online", amount_cents: deltaCents, status: "refunded",
+                  provider_ref: providerRef,
+                  reason: `HitPay charge.updated ${eventType} cumulative ${cumulativeCents}`,
+                  response_payload: { provider_refunded_cumulative_cents: cumulativeCents, source: "hitpay_webhook" },
+                } as any);
+                if (error?.code === "23505") return "duplicate";
+                if (error) throw new Error(error.message);
+                return "inserted";
+              },
+              settleFull: async () => {
+                if (order!.status !== "refunded") {
+                  const { data, error } = await supabaseAdmin.from("orders")
+                    .update({ status: "refunded" }).eq("id", orderId)
+                    .in("status", ["paid", "packed", "shipped", "delivered", "cancelled", "refund_requested"])
+                    .select("id").maybeSingle();
+                  if (error || !data) throw new Error(error?.message ?? "Order refund CAS failed");
+                }
+                if (priorPayment.status !== "refunded") {
+                  const { data, error } = await supabaseAdmin.from("payments")
+                    .update({ status: "refunded" }).eq("id", priorPayment.id)
+                    .eq("status", priorPayment.status).select("id").maybeSingle();
+                  if (error || !data) throw new Error(error?.message ?? "Payment refund CAS failed");
+                }
+                const { error } = await supabaseAdmin.rpc("create_order_refund_reversal" as any, { _order_id: orderId });
+                if (error) throw new Error(error.message);
+                try {
+                  const { recordStoreEvent } = await import("@/lib/store-events.server");
+                  await recordStoreEvent({
+                    event: "payment_refund",
+                    order_id: orderId,
+                    user_id: (order as any)?.user_id ?? null,
+                    amount_cents: capturedCents,
+                    currency: String(priorPayment.currency ?? ""),
+                    mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
+                    event_id: orderId,
+                  });
+                } catch {
+                  /* store funnel event is best-effort; ledger + reversal already committed */
+                }
+                await logAudit({
+                  payment_id: priorPayment.id,
+                  action: "webhook_refund_settled",
+                  previous_status: priorPayment.status,
+                  new_status: "refunded",
+                  reason: `order ${orderId}: cumulative provider refund reached captured ${capturedCents}c ref=${providerRef ?? ""}`,
+                });
+              },
+            });
+            if (decision.kind === "reconcile") {
+              return acknowledgeReconciliation({ event_type: eventType, order_id: orderId,
+                payment_id: priorPayment.id, signature_valid: true, http_status: 200, payload,
+                error: `refund_reconciliation_required:${decision.reason}` },
+              "Refund evidence requires reconciliation", dedupeKey, dedupeEventType);
+            }
+            await logEvent({ event_type: eventType, order_id: orderId,
+              payment_id: priorPayment.id, signature_valid: true, http_status: 200, payload,
+              error: decision.kind === "stale" ? "stale_refund_snapshot_ignored" : null });
+            return new Response("ok");
+          } catch (error) {
+            await logEvent({ event_type: eventType, order_id: orderId, signature_valid: true,
+              http_status: 500, payload, error: `refund_processing_failed:${String(error)}` });
+            await releaseDedupeClaim(dedupeKey!, dedupeEventType!, orderId, payload);
+            return new Response("Refund processing failed", { status: 500 });
+          } finally {
+            await releaseDedupeClaim(providerRef, "refund.processing", orderId, payload);
+          }
         }
 
         if (newPaymentStatus === "succeeded") {
@@ -1384,7 +1482,7 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         }
         const { data: updatedPayment, error: paymentUpdateError } = await supabaseAdmin
           .from("payments")
-          .update({ status: paymentStatusToSet as any })
+          .update({ status: newPaymentStatus })
           .eq("id", priorPayment.id)
           // The prior read is only a snapshot. Requiring that snapshot's
           // status here makes the transition compare-and-set: a late failure
@@ -1412,13 +1510,13 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           return new Response("Payment ledger update failed", { status: 500 });
         }
 
-        if (priorPayment && priorPayment.status !== paymentStatusToSet) {
+        if (priorPayment && priorPayment.status !== newPaymentStatus) {
           await logAudit({
             payment_id: priorPayment.id,
             action: "webhook_status_change",
             previous_status: priorPayment.status,
-            new_status: paymentStatusToSet,
-            reason: `hitpay webhook ref=${providerRef ?? ""}${isPartialRefund ? " (partial refund)" : ""}`,
+            new_status: newPaymentStatus,
+            reason: `hitpay webhook ref=${providerRef ?? ""}`,
           });
         }
 
@@ -1941,143 +2039,6 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             });
           } catch (e) {
             await reportNonFatal("store_events_failed", orderId, e, eventType);
-          }
-        } else if (newPaymentStatus === "refunded") {
-          // HitPay charge.updated carrying a refund. The financial treatment
-          // follows the SAME model as executeRefundOrder (src/lib/refund/refund-order.ts):
-          //
-          // PARTIAL CUMULATIVE REFUND (refunded_amount < captured amount):
-          //   - preserve remaining captured balance
-          //   - DO NOT mark whole order fully refunded
-          //   - DO NOT perform a full commission reversal
-          //   - DO NOT auto-restock full order
-          //   - write exact amount / provider evidence / audit to refund_requests
-          //   - payment carries partially_refunded
-          //
-          // FULL CUMULATIVE REFUND (refunded_amount >= captured amount):
-          //   - authoritative full-refund settlement
-          //   - idempotent commission reversal
-          //   - applicable restock policy
-          //   - notifications / audit
-          //
-          // Durable amount evidence: the refund_requests ledger row carries
-          // the exact refunded amount so reconciliation (src/lib/refund/reconcile.ts)
-          // can understand provider-dashboard initiated refunds.
-
-          // Look up the captured payment to get the authoritative amount.
-          const { data: refundPayment } = await supabaseAdmin
-            .from("payments")
-            .select("id, amount_cents, currency, order_id")
-            .eq("order_id", orderId)
-            .in("status", ["paid", "succeeded", "partially_refunded", "refunded"] as any)
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle();
-
-          const capturedCents = (refundPayment as any)?.amount_cents ?? originalEvidenceCents ?? 0;
-          const thisRefundCents = refundEvidenceCents > 0 ? refundEvidenceCents : capturedCents;
-
-          // Cumulative refund ledger: sum all settled refund_requests for this order.
-          const { data: pastRefunds } = await supabaseAdmin
-            .from("refund_requests")
-            .select("amount_cents, status")
-            .eq("order_id", orderId)
-            .eq("status", "refunded");
-          const cumulativeRefunded = ((pastRefunds ?? []) as Array<{ amount_cents: number | null }>)
-            .reduce((sum, r) => sum + (r.amount_cents ?? 0), 0);
-
-          // Determine if this event completes a full refund (cumulative).
-          const isFullCumulativeRefund =
-            capturedCents > 0 && cumulativeRefunded + thisRefundCents >= capturedCents;
-
-          // Write durable refund evidence to the refund_requests ledger.
-          // Idempotency key: provider reference + amount (provider-dashboard
-          // initiated refunds don't carry a client idempotency key).
-          const ledgerIdempotencyKey = `webhook:${providerRef ?? orderId}:${thisRefundCents}`;
-          try {
-            await supabaseAdmin.from("refund_requests").upsert(
-              {
-                order_id: orderId,
-                idempotency_key: ledgerIdempotencyKey,
-                rail_id: "hitpay-online",
-                amount_cents: thisRefundCents,
-                reason: `HitPay webhook ${eventType} ref=${providerRef ?? ""}`,
-                status: "refunded",
-                provider_ref: providerRef ?? null,
-                created_at: new Date().toISOString(),
-              } as any,
-              { onConflict: "idempotency_key", ignoreDuplicates: true },
-            );
-          } catch (e) {
-            await reportNonFatal("refund_ledger_write", orderId, e, eventType);
-          }
-
-          if (isFullCumulativeRefund) {
-            // FULL refund settlement: flip order status, commission reversal, store event.
-            const { data: refundedOrder } = await supabaseAdmin
-              .from("orders")
-              .update({ status: "refunded" as any })
-              .eq("id", orderId)
-              // Only paid/packed/shipped/delivered/cancelled may become refunded.
-              .in("status", ["paid", "packed", "shipped", "delivered", "cancelled"])
-              .select("user_id, total_cents, currency")
-              .maybeSingle();
-            if (refundedOrder) {
-              // Commission reversal: insert idempotent negative reversal row so
-              // organizer_earnings + next payout batch reflect the refund.
-              try {
-                await supabaseAdmin.rpc("create_order_refund_reversal" as any, {
-                  _order_id: orderId,
-                });
-              } catch (e) {
-                await reportNonFatal("refund_reversal", orderId, e, eventType);
-              }
-              try {
-                const { recordStoreEvent } = await import("@/lib/store-events.server");
-                await recordStoreEvent({
-                  event: "payment_refund",
-                  order_id: orderId,
-                  user_id: (refundedOrder?.user_id as string) ?? null,
-                  amount_cents: (refundedOrder as any)?.total_cents ?? null,
-                  currency: (refundedOrder as any)?.currency ?? null,
-                  mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
-                  event_id: orderId,
-                });
-              } catch (e) {
-                await reportNonFatal("store_events_refund", orderId, e, eventType);
-              }
-            }
-          } else {
-            // PARTIAL refund: preserve remaining balance. Do NOT flip order
-            // status, do NOT full-reverse commission, do NOT restock.
-            // The refund_requests ledger row above is the durable evidence.
-            try {
-              const { logPaymentAudit } = await import("@/lib/payment-audit.server");
-              await logPaymentAudit({
-                payment_id: (refundPayment as any)?.id ?? "",
-                actor_id: null,
-                action: "webhook_partial_refund",
-                previous_status: ((priorPayment as any)?.status ?? "succeeded") as any,
-                new_status: "partially_refunded" as any,
-                reason: `Partial refund of ${thisRefundCents} cents (cumulative: ${cumulativeRefunded + thisRefundCents}/${capturedCents}). Provider ref: ${providerRef ?? ""}`,
-              });
-            } catch (e) {
-              await reportNonFatal("refund_audit", orderId, e, eventType);
-            }
-            try {
-              const { recordStoreEvent } = await import("@/lib/store-events.server");
-              await recordStoreEvent({
-                event: "payment_refund",
-                order_id: orderId,
-                user_id: null,
-                amount_cents: thisRefundCents,
-                currency: (refundPayment as any)?.currency ?? null,
-                mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
-                event_id: `${orderId}:partial:${thisRefundCents}`,
-              });
-            } catch (e) {
-              await reportNonFatal("store_events_refund", orderId, e, eventType);
-            }
           }
         }
 

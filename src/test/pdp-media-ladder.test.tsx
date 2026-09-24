@@ -89,7 +89,7 @@ describe("T-014-024 file facts — the ladder on disk", () => {
 });
 
 describe("T-014-024 component facts — truthful srcset", () => {
-  const PNG = { url: "https://cdn.test/store/signal-jersey.png", alt: "Jersey" };
+  const PNG = { url: "/store/ilwir-home-kit/signal-jersey.png", alt: "Jersey" };
 
   const base = {
     images: [PNG],
@@ -149,5 +149,27 @@ describe("T-014-024 component facts — truthful srcset", () => {
     );
     expect(container.querySelectorAll("source")).toHaveLength(0);
     expect(container.querySelector("picture img")?.getAttribute("src")).toBe(jpg.url);
+  });
+
+  it.each([
+    "https://x.supabase.co/storage/v1/object/public/store/signal-jersey.png",
+    "https://x.supabase.co/storage/v1/render/image/public/store/signal-jersey.png",
+    "https://x.supabase.co/storage/v1/object/public/store-assets/signal-jersey.png",
+    "https://cdn.example/store/ilwir-home-kit/signal-jersey.png",
+    "/store/ilwir-home-kit/admin-upload.png",
+  ])("does not invent derivatives for uploaded/foreign media: %s", (url) => {
+    const { container } = render(
+      <ProductGallery {...base} images={[{ url, alt: "Uploaded" }]} activeExternalUrl={url} />,
+    );
+    expect(container.querySelectorAll("source")).toHaveLength(0);
+    expect(container.querySelector("picture img")?.getAttribute("src")).toBe(url);
+  });
+
+  it("accepts the same bundled image on the canonical app origin", () => {
+    const url = "https://ilwirsports.app/store/ilwir-home-kit/signal-jersey.png";
+    const { container } = render(
+      <ProductGallery {...base} images={[{ url, alt: "Jersey" }]} activeExternalUrl={url} />,
+    );
+    expect(container.querySelector("source")?.getAttribute("srcset")).toContain("signal-jersey-320.avif");
   });
 });
