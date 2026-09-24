@@ -301,8 +301,9 @@ export const joinClub = createServerFn({ method: "POST" })
     const { supabase, userId } = context;
 
     // Checked server-side, not just hidden in the UI — the button is not the
-    // boundary, and `club_members self join` lets any signed-in user insert
-    // their own row.
+    // boundary. RLS enforces the same invariant (migration
+    // 20260924120000: direct self-insert is open+recruiting member rows
+    // only), so this gate and the database cannot drift apart.
     await assertClubOpenForJoin(supabase, data.clubId);
 
     const { error } = await supabase

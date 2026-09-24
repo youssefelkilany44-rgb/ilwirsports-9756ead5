@@ -138,6 +138,13 @@
       ],
       "reviewed": false
     },
+    "club_allows_direct_join": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "why": "PR #14 RLS closure (20260924120000): called from the club_members self-join INSERT policy WITH CHECK, so the policy executes as the invoking authenticated role. PUBLIC and anon are explicitly revoked in the same migration. Read-only EXISTS predicate over clubs(join_policy, is_recruiting) — no writes, no privilege grant, mirrors is_club_admin/has_role."
+    },
     "confirm_flex_match_result": {
       "roles": [
         "authenticated"
