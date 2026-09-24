@@ -96,6 +96,15 @@ const RECOGNIZED_STORE_TOPICS = new Set([
   "payment.failed",
   "charge.succeeded",
   "charge.failed",
+  // HitPay charge.updated carries refund notifications; the body's status
+  // field distinguishes full vs partial refund. Also recognise terminal
+  // non-success states so they are processed (mapped to failed/refunded)
+  // rather than silently ignored as unknown topics.
+  "refunded",
+  "partially_refunded",
+  "cancelled",
+  "canceled",
+  "expired",
 ]);
 
 const RECOGNIZED_MEMBERSHIP_TOPICS = new Set([
@@ -107,6 +116,7 @@ const RECOGNIZED_MEMBERSHIP_TOPICS = new Set([
   "past_due",
   "cancelled",
   "canceled",
+  "expired",
 ]);
 
 /** Club-membership rows carry UUID primary keys, and submitClubMembershipPayment
@@ -1031,12 +1041,24 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
           return new Response("ok");
         }
 
+        // Map HitPay event types to ILWIR payment status per the official
+        // HitPay webhook contract:
+        //   charge.created / payment_request.completed / succeeded → succeeded
+        //   charge.updated (refund) → refunded (full or partial)
+        //   failed / payment_request.failed → failed
+        //   cancelled / expired → failed (terminal non-success)
+        // Unknown types stay "pending" and are caught by the unknown-topic
+        // gate above — they never silently downgrade settled money.
         const newPaymentStatus =
           eventType === "completed" || eventType === "succeeded"
             ? "succeeded"
             : eventType === "failed"
               ? "failed"
-              : "pending";
+              : eventType === "refunded" || eventType === "partially_refunded"
+                ? "refunded"
+                : eventType === "cancelled" || eventType === "canceled" || eventType === "expired"
+                  ? "failed"
+                  : "pending";
 
         // A completed callback may only touch the payment ledger after the
         // order lookup and provider evidence have both succeeded. A valid HMAC
@@ -1251,7 +1273,16 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
         // arriving after success describes an older event, not a refund — acting
         // on it would un-pay a paid order. Same redelivery shape as a mismatch:
         // acknowledge durably so the provider stops retrying a settled event.
-        if (priorPayment && (priorPayment as any).status === "succeeded" && newPaymentStatus !== "succeeded") {
+        //
+        // EXCEPTION: `refunded` is a legitimate FORWARD transition from
+        // `succeeded` (charge.updated carrying a refund). It must not be
+        // blocked by this stale-event guard.
+        if (
+          priorPayment &&
+          (priorPayment as any).status === "succeeded" &&
+          newPaymentStatus !== "succeeded" &&
+          newPaymentStatus !== "refunded"
+        ) {
           await logAudit({
             payment_id: providerRef,
             action: "webhook_stale_event_ignored",
@@ -1867,6 +1898,43 @@ export const Route = createFileRoute("/api/public/webhooks/hitpay")({
             });
           } catch (e) {
             await reportNonFatal("store_events_failed", orderId, e, eventType);
+          }
+        } else if (newPaymentStatus === "refunded") {
+          // HitPay charge.updated carrying a refund (full or partial).
+          // Update the order status and run the commission reversal — the
+          // same financial treatment as the admin refund path.
+          const { data: refundedOrder } = await supabaseAdmin
+            .from("orders")
+            .update({ status: "refunded" as any })
+            .eq("id", orderId)
+            // Only paid/packed/shipped/delivered/cancelled may become refunded.
+            .in("status", ["paid", "packed", "shipped", "delivered", "cancelled"])
+            .select("user_id, total_cents, currency")
+            .maybeSingle();
+          if (refundedOrder) {
+            // Commission reversal: insert idempotent negative reversal row so
+            // organizer_earnings + next payout batch reflect the refund.
+            try {
+              await supabaseAdmin.rpc("create_order_refund_reversal" as any, {
+                _order_id: orderId,
+              });
+            } catch (e) {
+              await reportNonFatal("refund_reversal", orderId, e, eventType);
+            }
+            try {
+              const { recordStoreEvent } = await import("@/lib/store-events.server");
+              await recordStoreEvent({
+                event: "payment_refund",
+                order_id: orderId,
+                user_id: (refundedOrder?.user_id as string) ?? null,
+                amount_cents: (refundedOrder as any)?.total_cents ?? null,
+                currency: (refundedOrder as any)?.currency ?? null,
+                mode: resolveHitpayMode() === "sandbox" ? "preview" : "live",
+                event_id: orderId,
+              });
+            } catch (e) {
+              await reportNonFatal("store_events_refund", orderId, e, eventType);
+            }
           }
         }
 

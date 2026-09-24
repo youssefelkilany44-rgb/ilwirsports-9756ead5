@@ -3538,6 +3538,16 @@ export const acceptAdminInvite = createServerFn({ method: "POST" })
       .update({ used_at: new Date().toISOString(), used_by: userId })
       .eq("id", invite!.id);
 
+    // Privilege escalation must leave a trail — sibling grantAdminByEmail and
+    // revokeAdminRole audit, but this handler never did.
+    await auditSafe({
+      actorUserId: userId,
+      action: "user.role_grant_via_invite",
+      targetTable: "user_roles",
+      targetId: userId,
+      metadata: { role: invite!.role, invite_id: invite!.id, email: invite!.email },
+    });
+
     return { ok: true, role: invite!.role };
   });
 

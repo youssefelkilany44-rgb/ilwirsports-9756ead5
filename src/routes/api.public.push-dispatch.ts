@@ -1,6 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { requireCronAuth } from "@/lib/cron-auth.server";
+import {
+  resolveAudienceUserIds,
+  isExplicitAllAudience,
+  isTopicAudience,
+  type AudienceInput,
+} from "@/lib/campaigns.functions";
 type FcmModule = typeof import("@/lib/fcm.server");
 let _fcm: FcmModule | null = null;
 async function fcm(): Promise<FcmModule> {
@@ -32,14 +38,11 @@ async function guarded({ request }: { request: Request }) {
   return handler();
 }
 
-type AudienceShape = {
-  type?: "all" | "role" | "city" | "club" | "session" | "admins" | "members" | "topic";
-  role?: string;
-  city?: string;
-  club_id?: string;
-  session_id?: string;
-  topic?: string;
-};
+// NOTE: The old local resolveAudienceUserIds + AudienceShape have been removed.
+// The canonical resolver lives in campaigns.functions.ts and is shared by
+// campaign creation, preview, dispatch-now, and this cron dispatcher.
+// Unknown/unsupported audience types now FAIL CLOSED (empty recipient list)
+// instead of falling through to `return null` which meant "send to everyone".
 
 // Categories that should still deliver in minimal-mode.
 const CRITICAL_CATEGORIES = new Set(["messages", "mentions", "sessions"]);
@@ -76,12 +79,13 @@ async function handler() {
     if (claim.error || !claim.data) continue;
 
     const category = (campaign as { category?: string | null }).category ?? null;
-    const audience = (campaign.audience as AudienceShape) ?? null;
+    const audience = campaign.audience as AudienceInput | null;
 
     // === Topic broadcast — one FCM call, no per-user filtering possible ===
-    if (audience?.type === "topic" && audience.topic) {
+    if (audience && isTopicAudience(audience)) {
+      const topicAud = audience as { type: "topic"; topic: string };
       const r = await sendFcmMessage({
-        topic: audience.topic,
+        topic: topicAud.topic,
         title: campaign.title,
         body: campaign.body,
         url: campaign.url,
@@ -105,7 +109,18 @@ async function handler() {
     }
 
     // === Token-based audience ===
-    const userIds = await resolveAudienceUserIds(audience);
+    // Uses the CANONICAL resolver from campaigns.functions.ts — the same one
+    // that campaign creation, audience preview, and dispatch-now use. This
+    // eliminates the contract drift where the dispatcher's local resolver
+    // silently returned `null` (= all 20k tokens) for `tokens`, `countries`,
+    // `cities`, and `tournament_participants` audiences.
+    let userIds: string[] | null;
+    try {
+      userIds = await resolveAudienceUserIds(audience ?? { type: "all" });
+    } catch {
+      // FAIL CLOSED: an unresolvable audience sends to nobody, never broadcasts.
+      userIds = [];
+    }
 
     // Load per-user prefs and tokens.
     const { tokens, prefsByUser } = await loadTokensAndPrefs(userIds);
@@ -260,39 +275,4 @@ async function loadTokensAndPrefs(userIds: string[] | null): Promise<{
   return { tokens: rows, prefsByUser };
 }
 
-async function resolveAudienceUserIds(audience: AudienceShape | null): Promise<string[] | null> {
-  const type = audience?.type ?? "all";
 
-  if (type === "all" || type === "members") return null;
-
-  if (type === "admins" || (type === "role" && audience?.role === "admin")) {
-    const { data } = await supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin");
-    return (data ?? []).map((r) => (r as { user_id: string }).user_id);
-  }
-  if (type === "role" && audience?.role) {
-    const { data } = await supabaseAdmin
-      .from("user_roles")
-      .select("user_id")
-      .eq("role", audience.role as never);
-    return (data ?? []).map((r) => (r as { user_id: string }).user_id);
-  }
-  if (type === "city" && audience?.city) {
-    const { data } = await supabaseAdmin.from("profiles").select("id").ilike("city", audience.city);
-    return (data ?? []).map((r) => (r as { id: string }).id);
-  }
-  if (type === "club" && audience?.club_id) {
-    const { data } = await supabaseAdmin
-      .from("club_members")
-      .select("user_id")
-      .eq("club_id", audience.club_id);
-    return (data ?? []).map((r) => (r as { user_id: string }).user_id);
-  }
-  if (type === "session" && audience?.session_id) {
-    const { data } = await supabaseAdmin
-      .from("session_participants")
-      .select("user_id")
-      .eq("session_id", audience.session_id);
-    return (data ?? []).map((r) => (r as { user_id: string }).user_id);
-  }
-  return null;
-}

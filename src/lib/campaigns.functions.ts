@@ -94,7 +94,25 @@ async function getActorEmail(userId: string): Promise<string | null> {
 
 export type AudienceInput = z.infer<typeof AudienceSchema>;
 
-/** Resolve an audience definition to the set of user_ids it targets. */
+/** True when the audience explicitly means "all users with tokens". */
+export function isExplicitAllAudience(audience: AudienceInput | null | undefined): boolean {
+  return audience?.type === "all" || audience?.type === "members";
+}
+
+/** True when the audience is an FCM topic broadcast (no per-user expansion). */
+export function isTopicAudience(audience: AudienceInput | null | undefined): boolean {
+  return audience?.type === "topic";
+}
+
+/**
+ * Resolve an audience definition to the set of user_ids it targets.
+ *
+ * Returns `null` ONLY for the explicit all-users sentinel (`type: "all"` or
+ * `type: "members"`) and for `type: "topic"` (handled via FCM topic, no
+ * per-user expansion). Every other type returns a concrete user_id array.
+ * Unknown/unsupported shapes throw — callers must FAIL CLOSED (empty list),
+ * never interpret unknown as all-users.
+ */
 export async function resolveAudienceUserIds(audience: AudienceInput): Promise<string[] | null> {
   switch (audience.type) {
     case "all":
@@ -145,6 +163,15 @@ export async function resolveAudienceUserIds(audience: AudienceInput): Promise<s
         .select("user_id")
         .eq("session_id", audience.session_id);
       return (data ?? []).map((r) => (r as { user_id: string }).user_id);
+    }
+    default: {
+      // FAIL CLOSED: an unrecognized audience shape must never expand to
+      // all-users. The discriminatedUnion makes this unreachable at type
+      // level, but a corrupted DB row or schema drift could reach it at
+      // runtime. Throwing forces the caller to treat it as "send to nobody".
+      throw new Error(
+        `UNKNOWN_AUDIENCE_TYPE: ${JSON.stringify(audience)} cannot be resolved. Refusing to broadcast.`,
+      );
     }
   }
 }

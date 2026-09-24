@@ -36,7 +36,12 @@ function CallbackPage() {
           });
         }
         // Strict shared allowlist — see src/lib/redirect-allowlist.ts.
-        next = safeRedirectOr(params.get("next"), "/");
+        // When NO explicit `next` param exists, pass null (not "/") so
+        // resolveNextStep can correctly prioritize onboarding for new users.
+        // safeRedirectOr only substitutes the fallback when `next` is present
+        // but invalid — a missing param must not masquerade as an explicit "/".
+        const rawNext = params.get("next");
+        next = rawNext !== null ? safeRedirectOr(rawNext, "/") : null;
         const code = params.get("code");
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);

@@ -506,6 +506,16 @@ export const approveClubMembership = createServerFn({ method: "POST" })
     if (!row) throw new Error("Membership not found");
     if (row.status === "active") return { ok: true, already: true };
 
+    // Only pending_payment memberships may be approved. Expired, cancelled,
+    // or rejected memberships must go through a new payment, not a free
+    // re-approval — otherwise an admin can silently grant unlimited free
+    // terms by re-approving expired rows.
+    if (row.status !== "pending_payment") {
+      throw new Error(
+        `Cannot approve a membership with status "${row.status}". Only pending_payment memberships can be approved after payment.`,
+      );
+    }
+
     const period = ((row as any).club_membership_plans?.period ?? "one_time") as z.infer<
       typeof Period
     >;
@@ -522,6 +532,7 @@ export const approveClubMembership = createServerFn({ method: "POST" })
         approved_at: startedAt.toISOString(),
       })
       .eq("id", row.id)
+      .eq("status", "pending_payment")
       .select("id")
       .maybeSingle();
     if (upErr) throw new Error(upErr.message);

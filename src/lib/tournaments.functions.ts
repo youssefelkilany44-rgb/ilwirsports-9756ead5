@@ -31,6 +31,22 @@ export const createTournament = createServerFn({ method: "POST" })
     // button on /tournaments was rendered for everyone.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await assertCanOrganize(supabase, supabaseAdmin, userId);
+
+    // If a club_id is provided, verify the caller is an admin/owner of that
+    // club. Without this, any organizer could attach a tournament to an
+    // arbitrary club and trigger club-wide notification blasts.
+    if (data.club_id) {
+      const { data: clubRole } = await supabaseAdmin
+        .from("club_members")
+        .select("role")
+        .eq("club_id", data.club_id)
+        .eq("user_id", userId)
+        .in("role", ["owner", "admin"])
+        .maybeSingle();
+      if (!clubRole) {
+        throw new Error("You must be a club owner or admin to create a tournament for this club.");
+      }
+    }
     const { data: t, error } = await supabase
       .from("tournaments")
       .insert({
@@ -612,16 +628,43 @@ export const updateMatchScore = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const { supabase } = context;
+    const { supabase, userId } = context;
 
     const { data: currentMatch, error: matchErr } = await supabase
       .from("tournament_matches")
       .select(
-        "id, tournament_id, round, bracket_slot, home_team_id, away_team_id, home_club, away_club, next_match_id, tournaments!inner(format)",
+        "id, tournament_id, round, bracket_slot, home_team_id, away_team_id, home_club, away_club, next_match_id, tournaments!inner(format, created_by, club_id)",
       )
       .eq("id", data.match_id)
       .maybeSingle();
     if (matchErr || !currentMatch) throw new Error("Match not found");
+
+    // Authorization: only the tournament creator, a club admin/owner (if the
+    // tournament is club-affiliated), or a platform admin/referee may enter
+    // scores. Previously any signed-in user could call this.
+    const tournament = (currentMatch as any).tournaments;
+    const isCreator = tournament?.created_by === userId;
+    let isAuthorized = isCreator;
+    if (!isAuthorized && tournament?.club_id) {
+      const { data: clubRole } = await supabase
+        .from("club_members")
+        .select("role")
+        .eq("club_id", tournament.club_id)
+        .eq("user_id", userId)
+        .in("role", ["owner", "admin"])
+        .maybeSingle();
+      isAuthorized = !!clubRole;
+    }
+    if (!isAuthorized) {
+      const { data: hasAdminRole } = await supabase.rpc("has_role", {
+        _user_id: userId,
+        _role: "admin",
+      });
+      isAuthorized = !!hasAdminRole;
+    }
+    if (!isAuthorized) {
+      throw new Error("Only the tournament organizer, club admin, or platform admin can update match scores.");
+    }
 
     const tFormat = (currentMatch as any).tournaments?.format;
     if (data.completed && tFormat === "single_elim" && data.home_score === data.away_score) {

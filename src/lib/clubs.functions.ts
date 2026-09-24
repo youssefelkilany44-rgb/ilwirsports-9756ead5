@@ -310,6 +310,32 @@ export const joinClub = createServerFn({ method: "POST" })
       throw new Error(CLUB_REQUEST_REQUIRED_MESSAGE);
     }
 
+    // Fee gate: if the club has active paid plans, joining requires an
+    // approved membership record. The free `club_members` insert is the
+    // roster, not the payment path — without this check any signed-in user
+    // could bypass club fees by calling this server function directly.
+    const { data: activePlans } = await (supabase as any)
+      .from("club_membership_plans")
+      .select("id")
+      .eq("club_id", data.clubId)
+      .eq("active", true)
+      .limit(1);
+    if (activePlans && activePlans.length > 0) {
+      // Paid club: the user must have an active or pending_payment membership.
+      const { data: membership } = await (supabase as any)
+        .from("club_memberships")
+        .select("id, status")
+        .eq("club_id", data.clubId)
+        .eq("user_id", userId)
+        .in("status", ["active", "pending_payment"])
+        .maybeSingle();
+      if (!membership) {
+        throw new Error(
+          "This club requires a paid membership. Choose a plan and complete payment to join.",
+        );
+      }
+    }
+
     const { error } = await supabase
       .from("club_members")
       .insert({ club_id: data.clubId, user_id: userId, role: "member" });

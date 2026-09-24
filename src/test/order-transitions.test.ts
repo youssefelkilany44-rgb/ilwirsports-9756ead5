@@ -64,7 +64,10 @@ describe("order transitions", () => {
     const r = checkOrderTransition("shipped", "cancelled");
     expect(r.ok).toBe(false);
     expect((r as { reason: string }).reason).toContain("courier");
-    expect(checkOrderTransition("shipped", "refunded").ok).toBe(true);
+    // Refunds from shipped go through refund_requested → the payment refund
+    // workflow, not a direct status write from the fulfillment path.
+    expect(checkOrderTransition("shipped", "refunded").ok).toBe(false);
+    expect(checkOrderTransition("shipped", "refund_requested").ok).toBe(true);
   });
 
   it("refuses to reopen a delivered order", () => {

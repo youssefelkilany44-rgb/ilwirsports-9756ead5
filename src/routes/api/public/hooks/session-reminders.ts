@@ -674,6 +674,9 @@ export async function runEmailReminders(args: RunEmailRemindersArgs) {
         templateName: args.templateName,
         recipientEmail: email,
         templateData: {
+          // `title` is what event-notification.tsx reads for the subject line.
+          // Without it the subject falls back to "An update from ILWIR".
+          title: args.sessionTitle,
           sessionTitle: args.sessionTitle,
           whenLine,
           startTime,

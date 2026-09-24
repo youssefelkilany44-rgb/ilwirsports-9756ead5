@@ -123,6 +123,9 @@ function TournamentDetail() {
 
   const { data: leaderboard } = useQuery({
     queryKey: ["t-leaderboard", tournamentId],
+    // getLeaderboard requires auth — skip the query for guests to avoid
+    // an unhandled 401 on the public tournament detail page.
+    enabled: !!uid,
     queryFn: async () => {
       const res = await fetchLeaderboard({ data: { tournament_id: tournamentId } });
       return res.mvps;
