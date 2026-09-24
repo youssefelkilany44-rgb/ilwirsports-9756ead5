@@ -607,6 +607,26 @@ export const getAiIdentityPlan = createServerFn({ method: "POST" }).handler(asyn
   });
 });
 
+// Resolve a mission's XP from the user's stored weekly plan — never from the client.
+async function resolveStoredMissionXp(
+  supabase: any,
+  userId: string,
+  ws: string,
+  category: string,
+  title: string,
+): Promise<number | null> {
+  const { data } = await supabase
+    .from("weekly_plans")
+    .select("plan")
+    .eq("user_id", userId)
+    .eq("week_start", ws)
+    .maybeSingle();
+  const list = (data?.plan as any)?.[category];
+  if (!Array.isArray(list)) return null;
+  const hit = list.find((m: any) => String(m?.title ?? "") === title);
+  return hit ? clampXp(hit.xp) : null;
+}
+
 // Locked-once mission completion. Awards XP exactly once via the existing
 // award_xp RPC (which has ON CONFLICT DO NOTHING via xp_events idempotency).
 // When all 6 missions done, awards the weekly milestone XP exactly once.
@@ -622,6 +642,16 @@ export const completeMission = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context as any;
     const ws = weekStartIso();
+    const missionXp = await resolveStoredMissionXp(supabase, userId, ws, data.category, data.title);
+    if (missionXp == null) {
+      return {
+        ok: false,
+        alreadyDone: false,
+        xpAwarded: 0,
+        milestoneUnlocked: false,
+        error: "Mission not found in this week's plan.",
+      };
+    }
 
     // Insert completion; if it already exists, do NOT re-award XP.
     const { data: inserted, error: insErr } = await supabase
@@ -650,7 +680,7 @@ export const completeMission = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error: xpErr } = await supabaseAdmin.rpc("award_xp", {
         _user_id: userId,
-        _amount: data.xp,
+        _amount: missionXp,
         _reason: "weekly_mission",
         _ref_type: "weekly_mission",
         _ref_id: undefined,
@@ -659,7 +689,7 @@ export const completeMission = createServerFn({ method: "POST" })
       if (xpErr) {
         await logXpAwardFailure(xpErr, {
           userId,
-          amount: data.xp,
+          amount: missionXp,
           reason: "weekly_mission",
           refType: "weekly_mission",
           metadata: { week_start: ws, category: data.category, title: data.title },
@@ -674,7 +704,7 @@ export const completeMission = createServerFn({ method: "POST" })
           error: `XP award failed: ${xpErr.message}`,
         };
       }
-      xpAwarded = data.xp;
+      xpAwarded = missionXp;
 
       // Check milestone: 6 distinct completions this week
       const { count } = await supabase
@@ -813,10 +843,11 @@ export const togglePlanItem = createServerFn({ method: "POST" })
       if (error) return { ok: false, error: error.message };
       return { ok: true, error: null };
     }
-    // Delegate to the new locked, XP-aware path.
-    const xp = data.xp ?? MISSION_XP_MIN;
+    // Delegate to the new locked, XP-aware path. XP comes from the stored plan only.
     const { supabase, userId } = context as any;
     const ws = weekStartIso();
+    const xp = await resolveStoredMissionXp(supabase, userId, ws, data.category, data.title);
+    if (xp == null) return { ok: false, error: "Mission not found in this week's plan." };
     const { data: inserted, error: insErr } = await supabase
       .from("plan_item_completions")
       .insert({ user_id: userId, week_start: ws, category: data.category, title: data.title })
