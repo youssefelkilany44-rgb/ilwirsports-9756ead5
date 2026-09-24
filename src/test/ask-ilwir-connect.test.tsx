@@ -190,9 +190,36 @@ describe("/ask-ilwir/connect — approval callback", () => {
       activeClients: [{ client_id: "c1", granted_at: null }],
     });
     await act(async () => {
-      window.dispatchEvent(new MessageEvent("message", { data: { type: "ilwir:mcp:approved" } }));
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { type: "ilwir:mcp:approved" },
+          origin: window.location.origin,
+        }),
+      );
     });
     await waitFor(() => expect(fetchStatusMock).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByText("Connected")).toBeInTheDocument());
+  });
+
+  it("ignores ilwir:mcp:approved from a cross-origin sender", async () => {
+    fetchStatusMock.mockResolvedValue({
+      connected: false,
+      consents: 0,
+      lastToolCallAt: null,
+      activeClients: [],
+    });
+    render(<ConnectPage />);
+    await waitFor(() => expect(fetchStatusMock).toHaveBeenCalled());
+    fetchStatusMock.mockClear();
+    await act(async () => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { type: "ilwir:mcp:approved" },
+          origin: "https://evil.example",
+        }),
+      );
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(fetchStatusMock).not.toHaveBeenCalled();
   });
 });

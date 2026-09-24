@@ -75,11 +75,13 @@ export const getMatchExceptionsHub = createServerFn({ method: "GET" })
       sb
         .from("flex_matches")
         .select(
-          "id, dispute_note, scheduled_at, " +
+          // dispute_note lives on flex_match_results, not flex_matches —
+          // selecting it from the parent row is a PostgREST 400.
+          "id, scheduled_at, " +
             "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id, profiles(display_name)), " +
             "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id, profiles(display_name)), " +
             "season:league_seasons(id, name, league:leagues(id, name)), " +
-            "result:flex_match_results(sets, reported_at, status)",
+            "result:flex_match_results(dispute_note, sets, reported_at, status)",
         )
         .eq("status", "disputed")
         .order("scheduled_at", { ascending: false, nullsFirst: false })

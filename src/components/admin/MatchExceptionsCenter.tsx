@@ -311,7 +311,7 @@ export function MatchExceptionsCenter() {
                       {(d.season as any)?.name ?? "Season"}
                     </span>
                     <span className="block truncate text-[11px] text-mist">
-                      {d.dispute_note ?? "No note attached."}
+                      {(d.result as any)?.[0]?.dispute_note ?? "No note attached."}
                     </span>
                   </span>
                   <ChevronRight className="size-4 shrink-0 text-mist" />
@@ -458,10 +458,10 @@ export function MatchExceptionsCenter() {
               </div>
             )}
 
-            {dispute?.dispute_note && (
+            {dispute?.result?.[0]?.dispute_note && (
               <div className="flex items-start gap-2 rounded-xl border border-gold/30 bg-gold/8 p-3 text-[12px] text-gold">
                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                <span>“{dispute.dispute_note}”</span>
+                <span>“{dispute.result[0].dispute_note}”</span>
               </div>
             )}
 

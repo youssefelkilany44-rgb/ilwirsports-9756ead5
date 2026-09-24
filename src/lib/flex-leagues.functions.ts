@@ -900,6 +900,43 @@ export const declineFlexMatch = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const rotateFlexMatchQR = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ match_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as { supabase: any; userId: string };
+    const { match, isOpponent } = await loadMatchAndAssertOpponent(
+      supabase,
+      data.match_id,
+      userId,
+    );
+    // Token issuance belongs to the opponent side (mirrors acceptFlexMatch).
+    if (!isOpponent) throw new Error("not_opponent");
+    if (match.status !== "accepted") throw new Error("match_not_accepted");
+    const { data: tokenState, error: tokenStateError } = await supabase
+      .from("flex_matches")
+      .select("qr_token, qr_token_expires_at")
+      .eq("id", data.match_id)
+      .maybeSingle();
+    if (tokenStateError || !tokenState) throw new Error("match_not_found");
+    const expiresMs = (tokenState as any).qr_token_expires_at
+      ? new Date((tokenState as any).qr_token_expires_at).getTime()
+      : null;
+    // Rotation is a recovery path for a missing/expired token, not a way to
+    // churn a live token mid-ceremony.
+    if ((tokenState as any).qr_token && (!expiresMs || expiresMs >= Date.now())) {
+      throw new Error("qr_token_still_valid");
+    }
+    const qrToken = crypto.randomUUID();
+    const qrExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const { error } = await supabase
+      .from("flex_matches")
+      .update({ qr_token: qrToken, qr_token_expires_at: qrExpiresAt })
+      .eq("id", data.match_id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 6) attachVenueSession
 // ═══════════════════════════════════════════════════════════════════════════
@@ -972,12 +1009,20 @@ export const recordMatchAttendance = createServerFn({ method: "POST" })
     if (matchState.status !== "accepted" && matchState.status !== "attended") {
       throw new Error("match_not_accepted");
     }
-    // Self only (or organizer): RLS already enforces.
+    // Self only (or organizer marking a real participant): RLS already enforces,
+    // but the server must not let an organizer mint attendance for outsiders —
+    // the flip decision below counts rows, so outsider rows would inflate it.
     if (data.user_id !== userId) {
       // Allow organizer fallback
       const { data: m } = await supabase
         .from("flex_matches")
-        .select("season_id")
+        .select(
+          "season_id, " +
+            "side_a:flex_players!flex_matches_side_a_player_id_fkey(user_id), " +
+            "side_b:flex_players!flex_matches_side_b_player_id_fkey(user_id), " +
+            "partner_a:flex_players!flex_matches_partner_a_id_fkey(user_id), " +
+            "partner_b:flex_players!flex_matches_partner_b_id_fkey(user_id)",
+        )
         .eq("id", data.match_id)
         .maybeSingle();
       if (!m) throw new Error("match_not_found");
@@ -987,14 +1032,25 @@ export const recordMatchAttendance = createServerFn({ method: "POST" })
         .eq("id", m.season_id)
         .maybeSingle();
       if (!org || (org as any).leagues?.organizer_id !== userId) throw new Error("not_authorized");
+      const roster = [
+        (m as any).side_a?.user_id,
+        (m as any).side_b?.user_id,
+        (m as any).partner_a?.user_id,
+        (m as any).partner_b?.user_id,
+      ].filter(Boolean) as string[];
+      if (!roster.includes(data.user_id)) throw new Error("not_authorized");
     }
-    // Idempotent insert
-    await supabase
+    // Idempotent insert: the table grants INSERT but no UPDATE, so a plain
+    // ON CONFLICT DO UPDATE on an existing row is denied by RLS. DO NOTHING
+    // keeps duplicate marks a safe no-op, and a real write error must surface
+    // instead of silently leaving the match 'attended' with no record.
+    const { error: attendanceWriteError } = await supabase
       .from("flex_match_attendance")
       .upsert(
         { match_id: data.match_id, user_id: data.user_id },
-        { onConflict: "match_id,user_id" },
+        { onConflict: "match_id,user_id", ignoreDuplicates: true },
       );
+    if (attendanceWriteError) throw new Error(attendanceWriteError.message);
 
     // Check completeness
     const { data: m } = await supabase
@@ -1039,6 +1095,18 @@ export const reportFlexResult = createServerFn({ method: "POST" })
     const participants = [aUser, bUser, paUser, pbUser].filter(Boolean) as string[];
     if (!participants.includes(userId)) throw new Error("not_participant");
     if (match.status !== "attended") throw new Error("attendance_required");
+    // Server-side scan gate: the UI promises "No scan — no score", so the
+    // server must hold it too. Self-attested attendance rows alone (or an
+    // organizer mark without any player scan) must not unlock scoring.
+    const { data: scanState, error: scanStateError } = await supabase
+      .from("flex_matches")
+      .select("side_a_scanned_at, side_b_scanned_at")
+      .eq("id", data.match_id)
+      .maybeSingle();
+    if (scanStateError || !scanState) throw new Error("match_not_found");
+    if (!(scanState as any).side_a_scanned_at || !(scanState as any).side_b_scanned_at) {
+      throw new Error("scan_required");
+    }
 
     // The declared winner must be the winner the sets produce. The client
     // already derives one from the other, so a mismatch means a hand-rolled
@@ -1775,7 +1843,9 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
       .select(
         "id, status, qr_token, qr_token_expires_at, side_a_scanned_at, side_b_scanned_at, season_id, " +
           "side_a:flex_players!flex_matches_side_a_player_id_fkey(id, user_id), " +
-          "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id)",
+          "side_b:flex_players!flex_matches_side_b_player_id_fkey(id, user_id), " +
+          "partner_a:flex_players!flex_matches_partner_a_id_fkey(id, user_id), " +
+          "partner_b:flex_players!flex_matches_partner_b_id_fkey(id, user_id)",
       )
       .eq("id", data.match_id)
       .maybeSingle();
@@ -1799,8 +1869,12 @@ export const scanFlexMatchQR = createServerFn({ method: "POST" })
 
     const aUser = (m.side_a as any)?.user_id as string | undefined;
     const bUser = (m.side_b as any)?.user_id as string | undefined;
-    const isA = userId === aUser;
-    const isB = userId === bUser;
+    const paUser = (m.partner_a as any)?.user_id as string | undefined;
+    const pbUser = (m.partner_b as any)?.user_id as string | undefined;
+    // Doubles partners are match participants per policy; each partner scans
+    // for their own side. One timestamp per side still binds the ceremony.
+    const isA = userId === aUser || userId === paUser;
+    const isB = userId === bUser || userId === pbUser;
     if (!isA && !isB) {
       await writeAudit("unknown", "not_participant");
       throw new Error("not_participant");

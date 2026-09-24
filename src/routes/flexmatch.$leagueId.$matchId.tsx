@@ -28,6 +28,7 @@ import {
   recordMatchAttendance,
   acceptFlexMatch,
   declineFlexMatch,
+  rotateFlexMatchQR,
   reportFlexResult,
   confirmFlexResult,
   disputeFlexResult,
@@ -189,6 +190,10 @@ function FlexMatchDetail() {
     match.status === "reported" ||
     match.status === "confirmed" ||
     match.status === "auto_confirmed";
+  const qrExpiresMs = match.qr_token_expires_at
+    ? new Date(match.qr_token_expires_at as string).getTime()
+    : null;
+  const qrExpired = !!(qrExpiresMs && qrExpiresMs < Date.now());
   const opponentMain = opponents.find((p) => !p.isPartner) ?? opponents[0];
 
   const refresh = () => {
@@ -356,6 +361,12 @@ function FlexMatchDetail() {
         />
       )}
 
+      {match.status === "accepted" && qrExpired && mySide === "b" && (
+        <div className="px-4 mt-3">
+          <ReissueQrButton matchId={match.id} onDone={refresh} />
+        </div>
+      )}
+
       {isParticipant && (
         <div className="px-1 -mt-2 text-right">
           <Link
@@ -512,6 +523,32 @@ function MarkAttendedButton({
     >
       {busy ? <Loader2 className="size-3 animate-spin" /> : <CheckCircle2 className="size-3" />} I'm
       here
+    </button>
+  );
+}
+
+function ReissueQrButton({ matchId, onDone }: { matchId: string; onDone: () => void }) {
+  const fn = useServerFn(rotateFlexMatchQR);
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await fn({ data: { match_id: matchId } });
+          toast.success("Fresh QR issued");
+          onDone();
+        } catch (e: any) {
+          toast.error("Couldn't re-issue the QR", { description: e?.message });
+        } finally {
+          setBusy(false);
+        }
+      }}
+      disabled={busy}
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-emerald-core/50 bg-emerald-core/15 px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-emerald-glow disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+    >
+      {busy ? <Loader2 className="size-3 animate-spin" /> : <ShieldCheck className="size-3" />}
+      Re-issue QR
     </button>
   );
 }
@@ -890,7 +927,7 @@ function QrTrustGate({
           </p>
           <p className="text-[11px] text-mist">
             {expired
-              ? "QR expired — re-accept the match to issue a new one"
+              ? "QR expired — the opponent side can re-issue a fresh one below"
               : hoursLeft !== null
                 ? `Both players must scan to unlock score reporting · expires in ~${hoursLeft}h`
                 : "Both players must scan to unlock score reporting"}
