@@ -7,6 +7,8 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import type { ConfigEnv, Plugin, PluginOption, UserConfig } from "vite";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 function createWindowsSafeMcpPlugin(): Plugin {
   const plugin = mcpPlugin();
@@ -85,7 +87,6 @@ const createConfig = defineConfig({
       // offline, re-add `clientOnlyPlugins(VitePWA({...}))` under a NON-ROOT
       // scope so it cannot evict the push worker.
     ],
-
   },
 });
 
@@ -105,6 +106,26 @@ function removeDuplicateSourceInjector(plugins: PluginOption[]): PluginOption[] 
 }
 
 export default async function ilwirConfig(env: ConfigEnv): Promise<UserConfig> {
+  if (env.command === "build") {
+    // Build hosts may call vite directly (bypassing npm's prebuild hook).
+    // Fail rather than publish a static /version.json with build=unknown.
+    execFileSync(process.execPath, ["scripts/bump-version.mjs"], { stdio: "pipe" });
+    const { build } = JSON.parse(readFileSync("public/version.json", "utf8"));
+    if (typeof build !== "string" || !/^[a-f0-9]{40}$/.test(build)) {
+      throw new Error(
+        "Missing build commit SHA; provide GITHUB_SHA (or a git checkout) before publishing",
+      );
+    }
+    let checkoutSha = "";
+    try {
+      checkoutSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    } catch {
+      // Some build hosts export GITHUB_SHA without git metadata.
+    }
+    if (checkoutSha && build !== checkoutSha) {
+      throw new Error("Build SHA does not match the checked-out source commit");
+    }
+  }
   const config = await createConfig(env);
 
   // Lovable and TanStack both inject development source locations. Keeping

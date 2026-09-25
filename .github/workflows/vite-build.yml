@@ -64,7 +64,7 @@ jobs:
           bunx vitest run src/test/fcm-service-account-validation.test.ts 2>&1 | tee fcm-validation.log
 
       - name: Upload dist.tar.gz to S3
-        if: steps.build.outcome == 'success' && vars.AWS_S3_BUCKET != ''
+        if: steps.build.outcome == 'success' && github.ref == 'refs/heads/main' && vars.AWS_S3_BUCKET != ''
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}

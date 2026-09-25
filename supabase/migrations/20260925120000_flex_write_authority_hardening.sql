@@ -52,17 +52,19 @@ BEGIN
     RAISE EXCEPTION 'flex_scan_unauthenticated' USING ERRCODE = '42501';
   END IF;
 
-  SELECT * INTO m FROM public.flex_matches WHERE id = _match_id;
+  -- Serialize with token rotation and other scans before validating the
+  -- token/status; a stale snapshot must never authorize a later write.
+  SELECT * INTO m FROM public.flex_matches WHERE id = _match_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'match_not_found' USING ERRCODE = 'P0001';
   END IF;
   IF m.status <> 'accepted' THEN
     RAISE EXCEPTION 'match_not_ready' USING ERRCODE = '42501';
   END IF;
-  IF m.qr_token IS NULL OR m.qr_token IS DISTINCT FROM _token THEN
+  IF m.qr_token IS NULL OR m.qr_token IS DISTINCT FROM _token::text THEN
     RAISE EXCEPTION 'invalid_qr_token' USING ERRCODE = '42501';
   END IF;
-  IF m.qr_token_expires_at IS NOT NULL AND m.qr_token_expires_at < now() THEN
+  IF m.qr_token_expires_at IS NOT NULL AND m.qr_token_expires_at <= clock_timestamp() THEN
     RAISE EXCEPTION 'qr_token_expired' USING ERRCODE = '42501';
   END IF;
 
@@ -231,8 +233,15 @@ BEGIN
       RAISE EXCEPTION 'flex_match_qr_update_forbidden' USING ERRCODE = '42501';
     END IF;
     IF OLD.qr_token IS NOT NULL
-       AND (OLD.qr_token_expires_at IS NULL OR OLD.qr_token_expires_at >= now()) THEN
+       AND (OLD.qr_token_expires_at IS NULL OR OLD.qr_token_expires_at >= clock_timestamp()) THEN
       RAISE EXCEPTION 'flex_match_qr_still_valid' USING ERRCODE = '42501';
+    END IF;
+    IF NEW.qr_token IS NULL
+       OR NEW.qr_token !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       OR NEW.qr_token_expires_at IS NULL
+       OR NEW.qr_token_expires_at <= clock_timestamp()
+       OR NEW.qr_token_expires_at > clock_timestamp() + interval '25 hours' THEN
+      RAISE EXCEPTION 'flex_match_qr_invalid_issuance' USING ERRCODE = '42501';
     END IF;
   END IF;
 
@@ -292,6 +301,14 @@ BEGIN
 END;
 $$;
 
+-- The target has no flex_matches UPDATE binding. Installing the function
+-- alone does not guard direct PostgREST writes. Do not touch the separate
+-- anti-grinding INSERT or result/standings/ranking trigger bindings.
+DROP TRIGGER IF EXISTS guard_flex_match_update ON public.flex_matches;
+CREATE TRIGGER guard_flex_match_update
+  BEFORE UPDATE ON public.flex_matches
+  FOR EACH ROW EXECUTE FUNCTION public.guard_flex_match_update();
+
 -- --------------------------------------------------------------------------
 -- 4) INSERT starts clean: proposed, no scans, no token, no session link.
 -- --------------------------------------------------------------------------
@@ -328,6 +345,10 @@ REVOKE ALL ON FUNCTION public.guard_flex_match_insert() FROM PUBLIC;
 -- 5) Platform-admin gates admit super_admin (flex scope only).
 --    Organizer checks, financial permissions and direct DELETE are untouched.
 -- --------------------------------------------------------------------------
+-- Target still carries the earlier self-or-organizer policy. Permissive
+-- policies compose with OR, so replacing only the newer name leaves a bypass.
+DROP POLICY IF EXISTS "flex_match_attendance self or organizer insert"
+  ON public.flex_match_attendance;
 DROP POLICY IF EXISTS "flex_match_attendance participant or organizer insert"
   ON public.flex_match_attendance;
 CREATE POLICY "flex_match_attendance participant or organizer insert"

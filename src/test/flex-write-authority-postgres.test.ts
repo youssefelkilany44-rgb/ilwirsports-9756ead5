@@ -7,7 +7,7 @@ import { promisify } from "node:util";
  * FLEX WRITE AUTHORITY — REAL PostgreSQL proof for migration
  * 20260925120000_flex_write_authority_hardening.sql (NOT yet applied to prod).
  *
- * Method: disposable postgres:16-alpine, schema-faithful tables, the NEW
+ * Method: disposable postgres:17-alpine, schema-faithful tables, the NEW
  * migration file applied VERBATIM from disk, then the matrix below runs as
  * ordinary `authenticated` role with per-user auth.uid() seam — direct
  * SQL/PostgREST-shape statements, never the service role and never only the
@@ -21,12 +21,10 @@ import { promisify } from "node:util";
  * - profiles/leagues/seasons/divisions/sessions/players are minimal shells
  *   with the keys/columns the flex policies join on.
  * - flex_matches / flex_match_attendance / flex_match_results DDL mirrors
- *   production columns 1:1 (cited migration 20260618020703).
+ *   the target columns (including the TEXT qr_token).
  * - Base table grants mirror production (flex_matches + results: all four;
- *   attendance: SELECT/INSERT/DELETE). Base RLS policies are the CURRENT
- *   production texts (20260901030000 update/insert set, 20260914163500
- *   attendance insert, 20260924205805 attendance select, 20260618020703
- *   flex SELECT readable) so the migration upgrades the true pre-state.
+ *   attendance: SELECT/INSERT/DELETE). Base RLS policies model the observed
+ *   target, including the older self-or-organizer INSERT policy still present.
  * - The anti-grinding BEFORE INSERT trigger is not installed: with <3
  *   matches per pair it is inert, and it is untouched by the migration.
  *
@@ -154,7 +152,7 @@ beforeAll(
     }
     execFileSync(
       "docker",
-      ["run", "-d", "--name", CONTAINER, "-e", `POSTGRES_PASSWORD=${PG_PASSWORD}`, "postgres:16-alpine"],
+       ["run", "-d", "--name", CONTAINER, "-e", `POSTGRES_PASSWORD=${PG_PASSWORD}`, "postgres:17-alpine"],
       { stdio: "pipe" },
     );
     const deadline = Date.now() + 90_000;
@@ -218,7 +216,7 @@ beforeAll(
       status text NOT NULL DEFAULT 'proposed',
       cross_division boolean NOT NULL DEFAULT false,
       created_at timestamptz NOT NULL DEFAULT now(),
-      qr_token uuid,
+       qr_token text,
       qr_token_expires_at timestamptz,
       side_a_scanned_at timestamptz,
       side_b_scanned_at timestamptz
@@ -272,27 +270,23 @@ beforeAll(
         OR EXISTS (SELECT 1 FROM public.flex_matches m JOIN public.league_seasons s ON s.id = m.season_id JOIN public.leagues l ON l.id = s.league_id WHERE m.id = flex_match_results.match_id AND (l.organizer_id = auth.uid() OR public.has_role(auth.uid(),'admin'::app_role))))
       WITH CHECK (EXISTS (SELECT 1 FROM public.flex_matches m JOIN public.flex_players p ON p.id = ANY (ARRAY[m.side_a_player_id, m.side_b_player_id, m.partner_a_id, m.partner_b_id]) WHERE m.id = flex_match_results.match_id AND p.user_id = auth.uid())
         OR EXISTS (SELECT 1 FROM public.flex_matches m JOIN public.league_seasons s ON s.id = m.season_id JOIN public.leagues l ON l.id = s.league_id WHERE m.id = flex_match_results.match_id AND (l.organizer_id = auth.uid() OR public.has_role(auth.uid(),'admin'::app_role))));`);
-    psql(`CREATE POLICY "flex_match_attendance participant or organizer insert" ON public.flex_match_attendance FOR INSERT TO authenticated
-      WITH CHECK ((user_id = auth.uid() AND EXISTS (SELECT 1 FROM public.flex_matches m WHERE m.id = flex_match_attendance.match_id AND (EXISTS (SELECT 1 FROM public.flex_players p WHERE p.id = m.side_a_player_id AND p.user_id = auth.uid()) OR EXISTS (SELECT 1 FROM public.flex_players p WHERE p.id = m.side_b_player_id AND p.user_id = auth.uid()) OR EXISTS (SELECT 1 FROM public.flex_players p WHERE p.id = m.partner_a_id AND p.user_id = auth.uid()) OR EXISTS (SELECT 1 FROM public.flex_players p WHERE p.id = m.partner_b_id AND p.user_id = auth.uid()))))
-        OR EXISTS (SELECT 1 FROM public.flex_matches m JOIN public.league_seasons s ON s.id = m.season_id JOIN public.leagues l ON l.id = s.league_id WHERE m.id = flex_match_attendance.match_id AND (l.organizer_id = auth.uid() OR public.has_role(auth.uid(),'admin'::app_role))));`);
+     psql(`CREATE POLICY "flex_match_attendance self or organizer insert" ON public.flex_match_attendance FOR INSERT TO authenticated
+       WITH CHECK (user_id = auth.uid() OR EXISTS (SELECT 1 FROM public.flex_matches m JOIN public.league_seasons s ON s.id = m.season_id JOIN public.leagues l ON l.id = s.league_id WHERE m.id = flex_match_attendance.match_id AND (l.organizer_id = auth.uid() OR public.has_role(auth.uid(),'admin'::app_role))));`);
     psql(`CREATE POLICY "flex_match_attendance readable by participants" ON public.flex_match_attendance FOR SELECT TO authenticated
       USING (user_id = auth.uid() OR public.has_role(auth.uid(),'admin'::app_role) OR EXISTS (SELECT 1 FROM public.flex_matches m JOIN public.league_seasons s ON s.id = m.season_id JOIN public.leagues l ON l.id = s.league_id WHERE m.id = flex_match_attendance.match_id AND (l.organizer_id = auth.uid() OR EXISTS (SELECT 1 FROM public.flex_players p WHERE p.user_id = auth.uid() AND p.id IN (m.side_a_player_id, m.side_b_player_id, m.partner_a_id, m.partner_b_id)))));`);
     // Pre-migration column grants (20260924211019 state): revoked table SELECT + 16-col list.
     psql(`REVOKE SELECT ON public.flex_matches FROM anon, authenticated;`);
-    psql(`GRANT SELECT (id,season_id,division_id,side_a_player_id,side_b_player_id,partner_a_id,partner_b_id,session_id,scheduled_at,deuce_format,status,cross_division,created_at,side_a_scanned_at,side_b_scanned_at,qr_token_expires_at) ON public.flex_matches TO anon, authenticated;`);
+     psql(`GRANT SELECT (id,season_id,division_id,side_a_player_id,side_b_player_id,partner_a_id,partner_b_id,session_id,scheduled_at,deuce_format,status,cross_division,created_at,side_a_scanned_at,side_b_scanned_at,qr_token_expires_at) ON public.flex_matches TO anon, authenticated;`);
 
-    // *** THE MIGRATION UNDER TEST — applied verbatim from the PR branch. ***
+     // Target already has two result guard bindings. Seed them BEFORE the
+     // candidate so a replacement does not silently drop or duplicate them.
+     const priorResultGuard = readFileSync("supabase/migrations/20260823150500_guard_flex_match_result_update.sql", "utf8");
+     execFileSync("docker", ["exec", "-i", CONTAINER, "psql", "-U", PG_USER, "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"], { input: priorResultGuard, stdio: ["pipe", "pipe", "pipe"] });
+     psql(`CREATE TRIGGER trg_guard_flex_match_result_update BEFORE UPDATE ON public.flex_match_results FOR EACH ROW EXECUTE FUNCTION public.guard_flex_match_result_update();`);
+
+     // *** THE MIGRATION UNDER TEST — applied verbatim from the PR branch. ***
     const mig = readFileSync(MIGRATION, "utf8");
     execFileSync("docker", ["exec", "-i", CONTAINER, "psql", "-U", PG_USER, "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q"], { input: mig, stdio: ["pipe", "pipe", "pipe"] });
-    // Trigger WIRING (production: 20260720170000 + 20260823150500): the
-    // migration replaces the trigger FUNCTIONS, but the TRIGGER objects that
-    // invoke them must exist — create the identical wiring here.
-    psql(`DROP TRIGGER IF EXISTS guard_flex_match_update ON public.flex_matches;
-      CREATE TRIGGER guard_flex_match_update BEFORE UPDATE ON public.flex_matches
-      FOR EACH ROW EXECUTE FUNCTION public.guard_flex_match_update();`);
-    psql(`DROP TRIGGER IF EXISTS guard_flex_match_result_update ON public.flex_match_results;
-      CREATE TRIGGER guard_flex_match_result_update BEFORE UPDATE ON public.flex_match_results
-      FOR EACH ROW EXECUTE FUNCTION public.guard_flex_match_result_update();`);
 
     // Seed actors.
     for (const u of [ALICE, BOB, CARLA, DAVE, OLGA, ADAM, SAM, MOD, MALLORY]) {
@@ -334,6 +328,15 @@ function row(matchId: string): string {
 }
 
 describe("CONTROL: seams resolve per caller", () => {
+  it("replay installs the match UPDATE guard without post-migration DDL and keeps result bindings", () => {
+    if (!DOCKER_OK) return;
+    expect(query(`SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='flex_matches' AND column_name='qr_token';`)).toBe("text");
+    expect(query(`SELECT tgname FROM pg_trigger WHERE tgrelid='public.flex_matches'::regclass AND NOT tgisinternal AND (tgtype & 16) = 16 AND tgenabled='O';`)).toBe("guard_flex_match_update");
+    expect(query(`SELECT string_agg(tgname, ',' ORDER BY tgname) FROM pg_trigger WHERE tgrelid='public.flex_match_results'::regclass AND NOT tgisinternal AND tgenabled='O';`)).toBe("guard_flex_match_result_update,trg_guard_flex_match_result_update");
+    expect(query(`SELECT count(*) FROM pg_policies WHERE tablename='flex_match_attendance' AND policyname='flex_match_attendance self or organizer insert';`)).toBe("0");
+    expect(query(`SELECT count(*) FROM pg_policies WHERE tablename='flex_match_attendance' AND policyname='flex_match_attendance participant or organizer insert';`)).toBe("1");
+    expect(query(`SELECT has_table_privilege('authenticated','public.flex_matches','UPDATE')::text || '|' || has_column_privilege('authenticated','public.flex_matches','side_a_scanned_at','UPDATE')::text || '|' || has_column_privilege('authenticated','public.flex_matches','qr_token','UPDATE')::text;`)).toBe("false|false|true");
+  });
   it("auth.uid() pins the caller, so denials below are policy — never fixture", () => {
     if (!DOCKER_OK) return;
     expect(asUser(ALICE, `SELECT auth.uid()::text;`).out).toBe(ALICE);
@@ -362,6 +365,19 @@ describe("scan timestamps are RPC-only (direct UPDATE denied)", () => {
 });
 
 describe("QR issuance/rotation is a trigger compare-and-swap", () => {
+  it("refuses unscannable, missing-expiry, and unbounded QR issuance", () => {
+    if (!DOCKER_OK) return;
+    const m = query(`INSERT INTO public.flex_matches (season_id, side_a_player_id, side_b_player_id, status)
+      SELECT season_id, side_a_player_id, side_b_player_id, 'accepted' FROM public.flex_matches WHERE id='${M1}' RETURNING id;`);
+    for (const [token, expiry] of [
+      ["'not-a-uuid'", "now()+interval '1 hour'"],
+      [`'${TOKEN_ROT_A}'`, "NULL"],
+      [`'${TOKEN_ROT_A}'`, "now()+interval '2 years'"],
+    ]) {
+      denies(asUser(BOB, `UPDATE public.flex_matches SET qr_token=${token}, qr_token_expires_at=${expiry} WHERE id='${m}';`), "flex_match_qr_invalid_issuance");
+    }
+    expect(row(m).split("|")[3]).toBe("-");
+  });
   it("side B cannot churn a LIVE token by direct SQL", () => {
     if (!DOCKER_OK) return;
     denies(
@@ -449,6 +465,56 @@ describe("attended requires verified scans (count alone never flips)", () => {
 });
 
 describe("record_flex_scan RPC: ceremony at the boundary", () => {
+  it("app-shaped proposed -> accepted -> token -> both scans -> reported -> confirmed", () => {
+    if (!DOCKER_OK) return;
+    const id = asUser(ALICE, `INSERT INTO public.flex_matches (season_id, side_a_player_id, side_b_player_id, status)
+      SELECT season_id, side_a_player_id, side_b_player_id, 'proposed' FROM public.flex_matches WHERE id='${M1}' RETURNING id;`);
+    expect(id.ok, id.out).toBe(true);
+    const m = id.out;
+    expect(asUser(BOB, `UPDATE public.flex_matches SET status='accepted' WHERE id='${m}';`).ok).toBe(true);
+    expect(asUser(BOB, `UPDATE public.flex_matches SET qr_token='${TOKEN_ROT_B}', qr_token_expires_at=now()+interval '1 hour' WHERE id='${m}';`).ok).toBe(true);
+    expect(row(m).split("|")[3]).toBe(TOKEN_ROT_B);
+    expect(rpcScan(ALICE, m, TOKEN_ROT_B).ok).toBe(true);
+    expect(rpcScan(BOB, m, TOKEN_ROT_B).ok).toBe(true);
+    expect(row(m).split("|")[0]).toBe("attended");
+    const result = asUser(ALICE, `INSERT INTO public.flex_match_results (match_id, winner_side, sets, reported_by)
+      VALUES ('${m}', 'a', '[{"a":6,"b":3}]'::jsonb, '${ALICE}') RETURNING id;`);
+    expect(result.ok, result.out).toBe(true);
+    expect(asUser(ALICE, `UPDATE public.flex_matches SET status='reported' WHERE id='${m}';`).ok).toBe(true);
+    const confirmed = asUser(BOB, `UPDATE public.flex_match_results SET status='confirmed', confirmed_by='${BOB}', confirmed_at=now() WHERE id='${result.out}';`);
+    expect(confirmed.ok, confirmed.out).toBe(true);
+    expect(asUser(BOB, `UPDATE public.flex_matches SET status='confirmed' WHERE id='${m}';`).ok).toBe(true);
+    expect(row(m).split("|")[0]).toBe("confirmed");
+    denies(rpcScan(ALICE, m, TOKEN_ROT_B), "match_not_ready");
+    denies(asUser(BOB, `UPDATE public.flex_match_results SET status='disputed' WHERE id='${result.out}';`), "flex_result_locked");
+  });
+
+  it("a scan waiting behind a rotation revalidates the new token", async () => {
+    if (!DOCKER_OK) return;
+    const m = query(`INSERT INTO public.flex_matches (season_id, side_a_player_id, side_b_player_id, status, qr_token, qr_token_expires_at)
+      SELECT season_id, side_a_player_id, side_b_player_id, 'accepted', '${TOKEN_M3_OLD}', now()-interval '1 hour' FROM public.flex_matches WHERE id='${M1}' RETURNING id;`);
+    const rotate = asUserAsync(BOB, `BEGIN; UPDATE public.flex_matches SET qr_token='${TOKEN_ROT_B}', qr_token_expires_at=now()+interval '1 hour' WHERE id='${m}'; SELECT pg_sleep(1); COMMIT;`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const scan = asUserAsync(ALICE, `SELECT public.record_flex_scan('${m}', '${TOKEN_M3_OLD}');`);
+    const [rotation, staleScan] = await Promise.all([rotate, scan]);
+    expect(rotation.ok, rotation.out).toBe(true);
+    denies(staleScan, "invalid_qr_token");
+    expect(row(m).split("|")[1]).toBe("-");
+    expect(rpcScan(ALICE, m, TOKEN_ROT_B).ok).toBe(true);
+  });
+
+  it("rejects a token that expires while the scan waits for a row lock", async () => {
+    if (!DOCKER_OK) return;
+    const m = query(`INSERT INTO public.flex_matches (season_id, side_a_player_id, side_b_player_id, status, qr_token, qr_token_expires_at)
+      SELECT season_id, side_a_player_id, side_b_player_id, 'accepted', '${TOKEN_ROT_A}', clock_timestamp()+interval '600 milliseconds' FROM public.flex_matches WHERE id='${M1}' RETURNING id;`);
+    const lock = asUserAsync(BOB, `BEGIN; SELECT id FROM public.flex_matches WHERE id='${m}' FOR UPDATE; SELECT pg_sleep(1.5); COMMIT;`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const scan = asUserAsync(ALICE, `SELECT public.record_flex_scan('${m}', '${TOKEN_ROT_A}');`);
+    const [held, timedOut] = await Promise.all([lock, scan]);
+    expect(held.ok, held.out).toBe(true);
+    denies(timedOut, "qr_token_expired");
+    expect(row(m).split("|")[1]).toBe("-");
+  });
   it("wrong token fails WITHOUT any write", () => {
     if (!DOCKER_OK) return;
     const before = row(M1);
