@@ -10,7 +10,7 @@ This is the existing Spec014 implementation delta, not a new phase/spec.
 - [x] Refund provider-success/local-failure recovery atomically settles payment/order/opt-in stock/reversal. Signed webhook snapshots share the boundary, no second provider refund; ambiguous legacy intent stays held for review.
 - [x] Home unavailable vs zero, optional promo error isolation, normalized/deduped toasts, Deen local recovery and storage guards, and actual leagues Hook-order violation repaired.
 - [x] Bounded independent source review; focused 30 files, 287 passing tests, 3 historical skips; 22/22 PostgreSQL and 9/9 support worker; targeted lint.
-- [ ] Final frozen candidate typecheck/build, branch commit/push and owner evidence packet.
+- [x] Frozen source `0a4a683c7c9e8e64c9264c43129c9fb1b2e8e698`: installed compiler typecheck and full Vite/Nitro build EXIT=0; artifact build matches. Owner packet in `evidence/pr15-incident-source-closure.md`; branch push recorded in PR15 checkpoint, not deployment proof.
 - [!] Live incident correlation: Data API HTTP503 requests captured; managed error tool returns oauth configuration error. Actual Deen exception and normal-login success remain unproven.
 - [!] CI cause verification: pre-runner empty-step failures; annotations checks=read and current billing plan=read denied. No blind retry or paid-budget change.
 - [!] Separate owner migration/maintenance, main merge, owner Publish, identity/SANDBOX then existing live acceptance gates remain unchanged.
