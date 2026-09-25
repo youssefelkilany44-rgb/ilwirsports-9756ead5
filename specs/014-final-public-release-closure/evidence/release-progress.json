@@ -1,9 +1,10 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-26T06:24:00+08:00",
+  "observedAt": "2026-09-26T06:33:00+08:00",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "scopeVersion": "census-pending",
-  "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed" },
+  "executionState": "BLOCKED_WAITING_OWNER_AND_BACKEND",
+  "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed", "R26-STORE-ACCEPTANCE": "stopped_without_final_mapping_no_edits" },
   "taskMarkerCensus": {
     "method": "Literal list markers for 001-012; ID-tagged level-two headings for 014. Not acceptance or current-runtime counts.",
     "columns": ["checked", "unchecked", "blocked", "partial"],
@@ -39,7 +40,8 @@
     { "id": "R26-METADATA", "class": "CONNECTOR_ERROR", "result": "UNKNOWN", "proves": "No schema metadata returned; does not establish object absence" },
     { "id": "R26-AUTH-DB", "class": "BROWSER_OBSERVED", "timeUTC": "2026-09-25T22:02:45Z", "requestId": "01a0da97-793c-7026-bf5d-b8a0718a7026", "httpStatus": 504, "result": "Auth refresh token lookup failed connecting to local PostgreSQL; IPv6 loopback port 5432 i/o timeout", "limitation": "Underlying resource or service cause and safe recovery action not established" },
     { "id": "R26-PG-TIMEOUT", "class": "BROWSER_OBSERVED", "logId": "1736bda3-7de2-42e6-ad66-6f3eb1599ba6", "timestampMicroseconds": 1790374083996000, "result": "canceling statement due to statement timeout", "limitation": "Displayed raw record contains no SQL text or query plan" },
-    { "id": "R26-FLEX-WRAPPER", "class": "SOURCE", "result": "Flex migration lacks outer transaction/lock_timeout found in four later files; rollout packet corrected, migration blobs unchanged" }
+    { "id": "R26-FLEX-WRAPPER", "class": "SOURCE", "result": "Flex migration lacks outer transaction/lock_timeout found in four later files; rollout packet corrected, migration blobs unchanged" },
+    { "id": "R26-READONLY-PREFLIGHT", "class": "LOCAL_TEST", "file": "supabase/verify/pr15-release-metadata-readonly.sql", "engine": "PGlite PostgreSQL 18.3", "selectQueries": 8, "missingRelationControls": 19, "missingFunctionControls": 3, "positiveFragmentControls": 3, "readOnlyTransactionPassed": true, "productionExecuted": false, "limitation": "Diagnostic syntax and control proof only; live target PostgreSQL17 metadata and migrations unverified" }
   ],
   "next": ["Correlate Cloud logs without paid or destructive actions", "Complete current-code scope and acceptance mapping", "Complete read-only migration target compatibility and recovery preflight", "Obtain exact coordinated release approval after prerequisites"],
   "notDone": ["backend health", "CI execution", "target schema preflight", "backup and cutover approval", "production migrations", "main integration", "PR15 publish", "candidate sandbox Store/support acceptance", "whole-app acceptance"]

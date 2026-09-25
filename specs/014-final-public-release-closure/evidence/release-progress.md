@@ -1,13 +1,18 @@
 # Release Progress
 
 Derived view of `release-progress.json`; Spec014 `tasks.md` remains canonical.
-Checkpoint: 2026-09-26 06:15 MYT. Source unchanged; release is NOT complete.
+Checkpoint: 2026-09-26 06:33 MYT. Product source unchanged; release is NOT complete.
+
+Execution: BLOCKED_WAITING_OWNER_AND_BACKEND. No production-change approval or
+support-submission approval has been received. Stop unproductive probes until
+actual recovery or an owner decision changes the next executable step.
 
 - [x] Correct repair checkout and HEAD reverified; previous uncommitted HANDOFF preserved.
 - [x] Four accepted source closures retained as LOCAL_TESTED, not deployed proof.
 - [x] Current GitHub startup annotation and billing limits read through authorized browser.
 - [x] Lovable workspace/project access established; Cloud disk-pressure warning inspected.
 - [x] Pending read-only SQL probe returned 1; no production writes.
+- [x] Candidate-scoped metadata SELECTs prepared and locally exercised with positive/negative controls; NOT executed on production.
 - [ ] Requirements/acceptance census and deduplicated denominators reconciled.
 - [ ] Auth, Data API and server-function health demonstrated; Cloud cause established.
 - [ ] CI permitted to execute and passing, or explicit protection-compatible owner alternative.
@@ -35,6 +40,34 @@ health probe timed out after 15009ms. These observations are compatible: SQL
 reachability is not Auth/Data API or application health.
 
 ## Next Boundary
+
+### Initial Metadata Preflight Prepared
+
+`supabase/verify/pr15-release-metadata-readonly.sql` contains eight SELECTs for
+identity/metadata surfaces, 19 expected relations, exact columns, function
+signatures/ACLs/fingerprints, required body fragments, triggers, constraints and
+policies. No application RPC is invoked. Use one query at a time only after
+recovery; stop on error rather than retrying a failing batch.
+
+Local verification used the already-installed PGlite in the existing Temp
+validation checkout, with a disposable in-memory database and no network:
+
+- Empty-schema negative control: eight result sets, 19 explicitly absent
+  relations, three absent function/fragment results represented by false/null.
+- Positive controls: one synthetic relation and two functions whose bodies throw
+  if invoked; all three required fragment checks true without invoking them.
+- The positive pass ran all eight SELECTs inside `BEGIN READ ONLY` and rolled back.
+- Both successful commands exited 0. A preceding inline PowerShell quoting attempt
+  failed before the positive test; corrected argument passing then passed.
+- Local engine reports PostgreSQL 18.3. This is diagnostic syntax/control proof,
+  NOT matching PostgreSQL17 target compatibility or a migration replay.
+
+Still required after recovery: actual migration version/name history (never
+assume only five pending), review of full prior function definitions in controlled
+storage, effective privileges/roles, relevant legacy-row invariants, cron schedule
+and secret-presence checks without dumping cron command text, and recoverable
+backup plus runner transaction/error semantics. The SELECTs do not complete these
+gates or authorize SQL/main integration.
 
 ### 06:24 MYT Diagnostic Delta
 
@@ -82,6 +115,10 @@ recounted 001-012 list markers and Spec014 ID-tagged headings; numbers are in th
 Spec014 has 84 tagged entries: 68 checked, 14 blocked, 2 partial. This is NOT 68
 current-build runtime passes. Spec013 uses task headings without checkboxes.
 Requirement-to-acceptance mapping remains incomplete.
+
+A later R26-STORE-ACCEPTANCE worker was stopped after bounded checkpoint requests
+and waits without a returned final mapping; it made no edits. Do not count that
+assignment as complete. No workers or validation commands remain active.
 
 Validation artifact identity was re-read: existing Temp checkout's output version
 is `0a4a683c7c9e8e64c9264c43129c9fb1b2e8e698`. Root independently matched
