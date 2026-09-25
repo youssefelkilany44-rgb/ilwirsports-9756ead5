@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-09-26T06:15:00+08:00",
+  "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
+  "scopeVersion": "census-pending",
+  "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed" },
+  "taskMarkerCensus": {
+    "method": "Literal list markers for 001-012; ID-tagged level-two headings for 014. Not acceptance or current-runtime counts.",
+    "columns": ["checked", "unchecked", "blocked", "partial"],
+    "001": [150, 6, 0, 0], "002": [17, 1, 0, 0],
+    "003": [35, 2, 0, 0], "004": [151, 55, 0, 0],
+    "005": [32, 3, 0, 0], "006": [85, 36, 0, 0],
+    "007": [46, 43, 0, 0], "008": [25, 1, 0, 0],
+    "009": [30, 10, 0, 0], "010": [18, 0, 0, 0],
+    "011": [34, 9, 0, 0], "012": [47, 19, 0, 0],
+    "013": null,
+    "013_note": "Tasks exist as non-checkbox headings; zero checkbox matches does not mean zero tasks.",
+    "014": [68, 0, 14, 2],
+    "014_note": "84 ID-tagged entries, excluding 10 duplicated summary markers. Checked mixes source and historical runtime evidence."
+  },
+  "sourceSha": "0a4a683c7c9e8e64c9264c43129c9fb1b2e8e698",
+  "checkpointHead": "3eed8c651223fbd368d2c5f4ecb9892f33296a66",
+  "lastMainRef": "1b62140d4d6c833aa6c9235e3d23ea4086264ec4",
+  "candidatePublished": false,
+  "rolloutReady": false,
+  "hitpayLiveAuthorized": false,
+  "coverage": {
+    "source": { "passed": null, "required": null, "percent": null },
+    "storeRuntime": { "passed": null, "required": null, "percent": null },
+    "appRuntime": { "passed": null, "required": null, "percent": null }
+  },
+  "coverageLimitation": "Requirements and current-build acceptance denominators are not reconciled. Historical checked boxes do not prove runtime coverage.",
+  "evidence": [
+    { "id": "R26-SOURCE", "class": "LOCAL_TEST", "result": "accepted_four_closures", "reference": "pr15-incident-source-closure.md", "rerunThisContinuation": false },
+    { "id": "R26-CI", "class": "BROWSER_OBSERVED", "result": "pre_runner_billing_limit", "jobUrl": "https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/actions/runs/36186700048/job/108241660785", "includedMinutesUsed": 2000, "includedMinutes": 2000, "storageUsedGB": 0.5, "storageIncludedGB": 0.5, "actionsBudgetUSD": 0, "stopUsage": true, "paymentFailureIndependentlyConfirmed": false },
+    { "id": "R26-CLOUD", "class": "BROWSER_OBSERVED", "result": "disk_pressure_warning", "projectId": "30f83fcd-12f5-4c50-9ee3-df47d5332543", "instance": "Tiny / Shared CPU / up to 0.5 GB RAM", "postgresVersion": "17.6.1.121", "region": "Asia Pacific (Sydney)", "diskPressureHoursDisplayed": ["18:00-19:00", "22:00-23:00", "02:00-03:00"], "displayTimezone": null, "cpuPressureDetected": false, "memoryPressureDetected": false, "storageUsage": null, "rootCauseEstablished": false },
+    { "id": "R26-SQL", "class": "REAL_DB", "query": "SELECT 1 AS readonly_connectivity_probe;", "result": 1, "proves": "connector SQL reachability only" },
+    { "id": "R26-AUTH", "class": "HTTP_PROBE", "result": "bounded_timeout_or_network_failure", "durationMs": 15009, "httpStatus": null }
+  ],
+  "next": ["Correlate Cloud logs without paid or destructive actions", "Complete current-code scope and acceptance mapping", "Complete read-only migration target compatibility and recovery preflight", "Obtain exact coordinated release approval after prerequisites"],
+  "notDone": ["backend health", "CI execution", "target schema preflight", "backup and cutover approval", "production migrations", "main integration", "PR15 publish", "candidate sandbox Store/support acceptance", "whole-app acceptance"]
+}
