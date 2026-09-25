@@ -3042,7 +3042,8 @@ async function finishManualPaymentApproval(payment: { order_id: string | null; u
   const orderId = payment.order_id;
   const updatePaidOrder = (values: { status: "paid"; paid_at?: string }) => supabaseAdmin
     .from("orders")
-    .update(values)
+    // paid_at exists only after the forward migration; generated types lag it.
+    .update(values as any)
     .eq("id", orderId)
     .eq("status", "pending_review")
     .select("id")
