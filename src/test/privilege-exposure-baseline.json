@@ -77,6 +77,13 @@
       "reviewed": true,
       "why": "Called from the league_mvp_votes SELECT policy USING clause (migration 20260915063516), so the policy executes as the invoking authenticated role. PUBLIC and anon are explicitly revoked in the same migration."
     },
+    "record_flex_scan": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "why": "Reviewed 2026-09-25 (PR15 closure). Sole client-reachable writer of flex scan timestamps after migration 20260925120000 revoked direct UPDATE of those columns. The function verifies accepted status, token equality, expiry and side membership (incl. partners) inside, returns timestamps/outcome only (never the token), and cannot enumerate matches. PUBLIC and anon are explicitly revoked in the same migration. Same shape as get_flex_match_qr_token."
+    },
     "get_flex_match_qr_token": {
       "roles": [
         "authenticated"
