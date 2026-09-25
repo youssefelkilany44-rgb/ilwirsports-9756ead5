@@ -3163,6 +3163,7 @@ export async function updatePaymentStatusCore(
     }
     if (data.status === "succeeded") {
       if (data.provider_ref !== undefined) throw new Error("Receipt reference cannot be replaced during approval");
+      if (!priorPayment.order_id) throw new Error("Receipt and payment/order amount must be verified before approval");
       const { data: order, error: orderError } = await supabaseAdmin
         .from("orders")
         .select("status, total_cents, currency")
