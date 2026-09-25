@@ -77,6 +77,13 @@
       "reviewed": true,
       "why": "Called from the league_mvp_votes SELECT policy USING clause (migration 20260915063516), so the policy executes as the invoking authenticated role. PUBLIC and anon are explicitly revoked in the same migration."
     },
+    "get_flex_match_qr_token": {
+      "roles": [
+        "authenticated"
+      ],
+      "reviewed": true,
+      "why": "Reviewed 2026-09-25 (reconciled release execution). Sole participant read path for flex_matches.qr_token after migration 20260924211019 revoked client SELECT on that column. The function gates internally to auth.uid() IS NOT NULL AND (has_role admin OR a side/partner player of that exact match) and returns only that match's token; it cannot enumerate tokens. PUBLIC and anon are explicitly revoked in the same migration. Same shape as can_read_league_mvp_vote."
+    },
     "can_read_tournament_mvp_vote": {
       "roles": [
         "authenticated"
