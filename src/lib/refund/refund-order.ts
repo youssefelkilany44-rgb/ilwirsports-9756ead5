@@ -153,6 +153,21 @@ export async function executeRefundOrder(
         "IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_PAYLOAD: The idempotency key has already been used with different order or amount parameters.",
       );
     }
+    if (existing.status === "refunded") {
+      const settledTotal = (pastRefunds ?? [])
+        .filter((r: any) => r.status === "refunded")
+        .reduce((sum: number, r: any) => sum + (r.amount_cents || 0), 0);
+      if (settledTotal >= totalCaptured) {
+        if (paymentRow.status !== "refunded") {
+          throw new Error("REFUND_SETTLEMENT_RECONCILIATION_REQUIRED: provider refund recorded but payment is not settled");
+        }
+        const { data: order, error: orderErr } = await (supabaseAdmin as any)
+          .from("orders").select("status").eq("id", input.orderId).maybeSingle();
+        if (orderErr || order?.status !== "refunded") {
+          throw new Error("REFUND_SETTLEMENT_RECONCILIATION_REQUIRED: provider refund recorded but order status needs review; verify stock separately");
+        }
+      }
+    }
     return {
       status: existing.status as any,
       providerRef: existing.provider_ref,

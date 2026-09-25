@@ -73,6 +73,12 @@ describe("flex attendance integrity (release 20260925)", () => {
     expect(fns).toMatch(/match_not_accepted/);
   });
 
+  it("only side B shows the credential and can verify on the same device", () => {
+    expect(route).toContain('match.status === "accepted" && mySide === "b" && match.qr_token');
+    expect(route).toContain("!expired && !bScannedAt");
+    expect(route).toContain("Verify my side on this device");
+  });
+
   it("expired-token copy no longer tells users to re-accept", () => {
     expect(route).not.toMatch(/re-accept the match to issue a new one/);
     expect(route).toMatch(/Re-issue QR/);

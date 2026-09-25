@@ -198,8 +198,30 @@ BEGIN
         OR public.has_role(actor, 'super_admin'::public.app_role))
   ) INTO is_manager;
 
+  -- Staff may finish an already-confirmed dispute, but cannot directly mint
+  -- QR credentials, forge scans or jump the match lifecycle. Audited emergency
+  -- overrides use the service-role recovery path above.
   IF is_manager THEN
-    RETURN NEW;
+    IF NEW.session_id IS DISTINCT FROM OLD.session_id
+       AND OLD.status NOT IN ('proposed', 'accepted') THEN
+      RAISE EXCEPTION 'flex_match_session_locked' USING ERRCODE = '42501';
+    END IF;
+    IF NEW.qr_token IS NOT DISTINCT FROM OLD.qr_token
+       AND NEW.qr_token_expires_at IS NOT DISTINCT FROM OLD.qr_token_expires_at
+       AND NEW.side_a_scanned_at IS NOT DISTINCT FROM OLD.side_a_scanned_at
+       AND NEW.side_b_scanned_at IS NOT DISTINCT FROM OLD.side_b_scanned_at THEN
+      IF NEW.status IS NOT DISTINCT FROM OLD.status THEN
+        RETURN NEW;
+      END IF;
+      IF OLD.status IN ('reported', 'disputed') AND NEW.status = 'confirmed'
+         AND EXISTS (
+           SELECT 1 FROM public.flex_match_results r
+           WHERE r.match_id = OLD.id AND r.status = 'confirmed'
+             AND r.confirmed_by = actor
+         ) THEN
+        RETURN NEW;
+      END IF;
+    END IF;
   END IF;
 
   SELECT
@@ -565,7 +587,7 @@ AS $$
       OR EXISTS (
         SELECT 1 FROM public.flex_players p
         WHERE p.user_id = auth.uid()
-          AND p.id IN (m.side_a_player_id, m.side_b_player_id, m.partner_a_id, m.partner_b_id)
+           AND p.id IN (m.side_b_player_id, m.partner_b_id)
       )
     )
 $$;

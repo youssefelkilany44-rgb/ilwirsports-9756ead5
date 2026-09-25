@@ -21,6 +21,7 @@ const st = vi.hoisted(() => ({
   adapterRefund: vi.fn(),
   updateHandler: vi.fn(),
   idSeq: 0,
+  orderStatus: "paid",
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => {
@@ -69,9 +70,10 @@ vi.mock("@/integrations/supabase/client.server", () => {
       );
     }
     async maybeSingle() {
+      if (this.table === "orders") return { data: { status: st.orderStatus }, error: null };
       if (this.table === "payments") {
         const orderEq = this.eqs.find(([c]) => c === "order_id");
-        const payment = orderEq ? st.paymentsByOrder[orderEq[1] as string] ?? null : null;
+        const payment = orderEq ? (st.paymentsByOrder[orderEq[1] as string] ?? null) : null;
         return { data: payment, error: null };
       }
       const found = st.ledger.filter((r: any) => this.matches(r))[0] ?? null;
@@ -156,6 +158,7 @@ beforeEach(() => {
   st.auditRows.length = 0;
   st.paymentsByOrder = {};
   st.idSeq = 0;
+  st.orderStatus = "paid";
   vi.clearAllMocks();
   seedPayment(ORDER_ID);
   seedPayment(ORDER_OTHER);
@@ -169,9 +172,12 @@ beforeEach(() => {
 it("refuses a manual bank refund without a completed transfer reference before claiming the ledger", async () => {
   delete st.paymentsByOrder[ORDER_ID].payment_ref;
   st.paymentsByOrder[ORDER_ID].provider_ref = "original-purchase-receipt";
-  await expect(executeRefundOrder(
-    { orderId: ORDER_ID, idempotencyKey: "manual-no-bank-transfer" }, adminContext(),
-  )).rejects.toThrow(/MANUAL_REFUND_REQUIRES_BANK_TRANSFER/);
+  await expect(
+    executeRefundOrder(
+      { orderId: ORDER_ID, idempotencyKey: "manual-no-bank-transfer" },
+      adminContext(),
+    ),
+  ).rejects.toThrow(/MANUAL_REFUND_REQUIRES_BANK_TRANSFER/);
   expect(st.ledger).toHaveLength(0);
   expect(st.adapterRefund).not.toHaveBeenCalled();
 });
@@ -383,6 +389,30 @@ describe("R0: idempotency key parameter binding", () => {
     expect(res.status).toBe("refunded");
     expect(res.amount).toBe(3000);
     expect(res.providerRef).toBe("prov-key-replay");
+    expect(st.adapterRefund).not.toHaveBeenCalled();
+  });
+
+  it("does not report full refund completion when the ledger settled but payment or order did not", async () => {
+    seedLedgerRow({
+      order_id: ORDER_ID,
+      idempotency_key: "full-incomplete",
+      amount_cents: TOTAL_CAPTURED,
+      status: "refunded",
+      provider_ref: "prov-ref",
+    });
+    const input = { orderId: ORDER_ID, idempotencyKey: "full-incomplete" };
+    await expect(executeRefundOrder(input, adminContext())).rejects.toThrow(
+      /REFUND_SETTLEMENT_RECONCILIATION_REQUIRED/,
+    );
+    st.paymentsByOrder[ORDER_ID].status = "refunded";
+    await expect(executeRefundOrder(input, adminContext())).rejects.toThrow(
+      /order status needs review/,
+    );
+    st.orderStatus = "refunded";
+    await expect(executeRefundOrder(input, adminContext())).resolves.toMatchObject({
+      status: "refunded",
+      alreadyApplied: true,
+    });
     expect(st.adapterRefund).not.toHaveBeenCalled();
   });
 });

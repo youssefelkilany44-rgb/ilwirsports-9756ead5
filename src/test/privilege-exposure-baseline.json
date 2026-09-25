@@ -89,7 +89,7 @@
         "authenticated"
       ],
       "reviewed": true,
-      "why": "Reviewed 2026-09-25 (reconciled release execution). Sole participant read path for flex_matches.qr_token after migration 20260924211019 revoked client SELECT on that column. The function gates internally to auth.uid() IS NOT NULL AND (has_role admin OR a side/partner player of that exact match) and returns only that match's token; it cannot enumerate tokens. PUBLIC and anon are explicitly revoked in the same migration. Same shape as can_read_league_mvp_vote."
+      "why": "Reviewed 2026-09-26 (PR15). Sole client read path for flex_matches.qr_token after column SELECT revocation. Only issuing side B (including partner B) or platform admin/super_admin can read a match token; scanning side A cannot obtain it through this RPC. Requires auth.uid(), returns only that match's token, and cannot enumerate matches. PUBLIC and anon are revoked in the forward Flex migration."
     },
     "can_read_tournament_mvp_vote": {
       "roles": [

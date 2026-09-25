@@ -3039,7 +3039,22 @@ export function assertManualPaymentApproval(
 
 async function finishManualPaymentApproval(payment: { order_id: string | null; user_id?: string | null; amount_cents?: number | null; currency?: string | null }) {
   if (!payment.order_id) throw new Error("Payment is not linked to an order");
-  await markOrderPaidWithFallback(payment.order_id);
+  const orderId = payment.order_id;
+  const updatePaidOrder = (values: { status: "paid"; paid_at?: string }) => supabaseAdmin
+    .from("orders")
+    .update(values)
+    .eq("id", orderId)
+    .eq("status", "pending_review")
+    .select("id")
+    .maybeSingle();
+  let { data: changed, error: paidError } = await updatePaidOrder({
+    status: "paid", paid_at: new Date().toISOString(),
+  });
+  if (paidError && ["42703", "PGRST204"].includes(paidError.code ?? "")) {
+    ({ data: changed, error: paidError } = await updatePaidOrder({ status: "paid" }));
+  }
+  if (paidError) throw new Error(`ORDER_PAYMENT_RECONCILIATION_REQUIRED: ${paidError.message}`);
+  if (!changed) throw new Error("ORDER_STATUS_CONFLICT: Payment succeeded but order changed; reconcile before fulfilment");
   try {
     const { recordStoreEvent } = await import("@/lib/store-events.server");
     await recordStoreEvent({
@@ -3161,6 +3176,9 @@ export async function updatePaymentStatusCore(
     if (previousStatus === "refunded" || (previousStatus === "succeeded" && data.status !== "refunded")) {
       throw new Error("Verified payment state cannot be changed by a staff status edit");
     }
+    if (data.provider_ref !== undefined && !(data.status === "refunded" && context.providerRefundVerified === true)) {
+      throw new Error("Receipt reference is immutable through payment status edits");
+    }
     if (data.status === "succeeded") {
       if (data.provider_ref !== undefined) throw new Error("Receipt reference cannot be replaced during approval");
       if (!priorPayment.order_id) throw new Error("Receipt and payment/order amount must be verified before approval");
@@ -3176,7 +3194,8 @@ export async function updatePaymentStatusCore(
       throw new Error("Refunds require the verified provider refund workflow");
     }
     const update: any = { status: data.status };
-    if (data.provider_ref !== undefined) update.provider_ref = data.provider_ref;
+    // provider_ref is the ORIGINAL purchase receipt/payment request. The
+    // refund reference lives in refund_requests, never overwrites this row.
     const { data: payment, error } = await supabaseAdmin
       .from("payments")
       .update(update)

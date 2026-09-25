@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 
 const state = vi.hoisted(() => ({
   payment: {
@@ -12,6 +13,8 @@ const state = vi.hoisted(() => ({
   writes: 0,
   orderStatus: "pending_review",
   orderWrites: 0,
+  statusPredicate: "",
+  cancelDuringApproval: false,
   recordEvent: vi.fn(),
   alertAdmins: vi.fn().mockResolvedValue({ delivered: true }),
   role: "admin",
@@ -48,10 +51,29 @@ vi.mock("@/integrations/supabase/client.server", () => ({
             }),
           }),
           update: () => ({
-            eq: async () => {
-              state.orderWrites++;
-              state.orderStatus = "paid";
-              return { error: null };
+            eq: (column: string, value: string) => {
+              if (column !== "id" || value !== "order-1") throw new Error("order id not bound");
+              return {
+                eq: (statusColumn: string, status: string) => {
+                  state.statusPredicate = `${statusColumn}:${status}`;
+                  return {
+                    select: () => ({
+                      maybeSingle: async () => {
+                        state.orderWrites++;
+                        if (
+                          state.cancelDuringApproval ||
+                          state.statusPredicate !== "status:pending_review"
+                        ) {
+                          state.orderStatus = "cancelled";
+                          return { data: null, error: null };
+                        }
+                        state.orderStatus = "paid";
+                        return { data: { id: "order-1" }, error: null };
+                      },
+                    }),
+                  };
+                },
+              };
             },
           }),
         };
@@ -67,6 +89,8 @@ describe("admin payment endpoint authority", () => {
     state.writes = 0;
     state.orderStatus = "pending_review";
     state.orderWrites = 0;
+    state.statusPredicate = "";
+    state.cancelDuringApproval = false;
     state.recordEvent.mockClear();
     state.alertAdmins.mockClear();
     state.role = "admin";
@@ -80,8 +104,11 @@ describe("admin payment endpoint authority", () => {
     };
   });
 
-  const call = (status: "succeeded" | "refunded" | "failed") =>
-    updatePaymentStatusCore({ id: "payment-1", status }, { userId: "staff-1", supabase: {} });
+  const call = (status: "succeeded" | "refunded" | "failed", provider_ref?: string) =>
+    updatePaymentStatusCore(
+      { id: "payment-1", status, provider_ref },
+      { userId: "staff-1", supabase: {} },
+    );
 
   it("does not promote a HitPay attempt from a staff status edit", async () => {
     await expect(call("succeeded")).rejects.toThrow(/Receipt and payment\/order/);
@@ -107,6 +134,25 @@ describe("admin payment endpoint authority", () => {
     expect(state.writes).toBe(0);
   });
 
+  it("cannot replace a submitted receipt through any generic payment-status edit", async () => {
+    state.role = "store_manager";
+    state.payment.provider = "duitnow";
+    await expect(call("failed", "other-user/receipt.png")).rejects.toThrow(
+      /Receipt reference is immutable/,
+    );
+    expect(state.writes).toBe(0);
+  });
+
+  it("never overwrites the purchase reference with a refund reference", () => {
+    const core = readFileSync("src/lib/admin.functions.ts", "utf8").split(
+      "export async function updatePaymentStatusCore(",
+    )[1];
+    expect(core).not.toContain("update.provider_ref =");
+    expect(readFileSync("src/lib/refund/refund-order.ts", "utf8")).toContain(
+      "provider_ref: adapterResult.providerRef || null",
+    );
+  });
+
   it("reconciles a receipt-bound succeeded payment whose order write failed", async () => {
     state.payment.status = "succeeded";
     state.payment.provider = "duitnow";
@@ -114,11 +160,23 @@ describe("admin payment endpoint authority", () => {
     await expect(call("succeeded")).resolves.toEqual({ ok: true });
     expect(state.writes).toBe(0);
     expect(state.orderWrites).toBe(1);
+    expect(state.statusPredicate).toBe("status:pending_review");
     expect(state.recordEvent).toHaveBeenCalledWith(
       expect.objectContaining({ event: "payment_success", order_id: "order-1" }),
     );
     expect(state.alertAdmins).toHaveBeenCalledWith(
       expect.objectContaining({ url: "/admin/orders/order-1", alsoEmail: true }),
     );
+  });
+
+  it("never resurrects a concurrently cancelled order after payment approval", async () => {
+    state.payment.status = "succeeded";
+    state.payment.provider = "duitnow";
+    state.payment.provider_ref = "receipts/owned.png";
+    state.cancelDuringApproval = true;
+    await expect(call("succeeded")).rejects.toThrow(/ORDER_STATUS_CONFLICT/);
+    expect(state.orderStatus).toBe("cancelled");
+    expect(state.statusPredicate).toBe("status:pending_review");
+    expect(state.recordEvent).not.toHaveBeenCalled();
   });
 });

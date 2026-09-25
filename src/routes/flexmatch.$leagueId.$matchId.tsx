@@ -343,7 +343,7 @@ function FlexMatchDetail() {
         )}
       </SectionCard>
 
-      {match.status === "accepted" && match.qr_token && (
+      {match.status === "accepted" && mySide === "b" && match.qr_token && (
         <QrTrustGate
           matchId={match.id}
           qrToken={match.qr_token}
@@ -976,9 +976,14 @@ function QrTrustGate({
           )}
         </div>
         <p className="text-center text-[11px] text-mist leading-relaxed">
-          Show this to your opponent. They scan. Then they show you theirs. Both verified = score
-          unlocked.
+          Show this QR to the other side in person. They scan it; then verify your side here. Both
+          verified = score unlocked.
         </p>
+        {!expired && !bScannedAt && (
+          <a href={url} className="min-h-11 inline-flex items-center rounded-full border border-emerald-core/50 px-4 text-xs font-bold text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow">
+            Verify my side on this device
+          </a>
+        )}
         <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-emerald-glow/70">
           No scan · No score · No exceptions
         </p>

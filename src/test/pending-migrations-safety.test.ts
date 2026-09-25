@@ -123,18 +123,21 @@ describe("pending migrations safety (Packet D0)", () => {
   });
 
   it("20260912120000 orders migration uses ADD COLUMN IF NOT EXISTS paid_at", () => {
-    const sql = readFileSync(
-      "supabase/migrations/20260912120000_orders_paid_at.sql",
-      "utf8",
-    );
+    const sql = readFileSync("supabase/migrations/20260912120000_orders_paid_at.sql", "utf8");
     expect(sql).toMatch(/ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+paid_at/i);
   });
 
-  it("admin.functions.ts routes both paid-order writes through markOrderPaidWithFallback", () => {
+  it("manual receipt approval uses a pending-review CAS and retains paid_at fallback", () => {
     const src = readFileSync("src/lib/admin.functions.ts", "utf8");
     expect(src).toMatch(/export\s+async\s+function\s+markOrderPaidWithFallback/);
-    expect(src).toContain("await markOrderPaidWithFallback(payment.order_id!)");
-    expect(src).toContain("await markOrderPaidWithFallback(payment.order_id)");
+    const approval = src.slice(
+      src.indexOf("async function finishManualPaymentApproval"),
+      src.indexOf("export const listOrderPayments"),
+    );
+    expect(approval).toContain('.eq("status", "pending_review")');
+    expect(approval).toContain('status: "paid", paid_at: new Date().toISOString()');
+    expect(approval).toContain('updatePaidOrder({ status: "paid" })');
+    expect(approval).toContain('if (!changed) throw new Error("ORDER_STATUS_CONFLICT');
   });
 });
 
@@ -159,10 +162,7 @@ describe("markOrderPaidWithFallback resilience", () => {
 
   it("falls back to status-only update when paid_at column is missing (42703)", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    mockState.nextErrors = [
-      { code: "42703", message: 'column "paid_at" does not exist' },
-      null,
-    ];
+    mockState.nextErrors = [{ code: "42703", message: 'column "paid_at" does not exist' }, null];
     await markOrderPaidWithFallback("order-2", "2026-09-12T12:00:00.000Z");
     expect(mockState.calls).toHaveLength(2);
     expect(mockState.calls[0].payload).toEqual({
