@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "observedAt": "2026-09-26T06:15:00+08:00",
+  "observedAt": "2026-09-26T06:24:00+08:00",
   "canonicalTasks": "specs/014-final-public-release-closure/tasks.md",
   "scopeVersion": "census-pending",
   "workers": { "R26-CENSUS": "completed_partial_and_closed", "R26-PREFLIGHT": "completed_partial_and_closed" },
@@ -35,7 +35,11 @@
     { "id": "R26-CI", "class": "BROWSER_OBSERVED", "result": "pre_runner_billing_limit", "jobUrl": "https://github.com/youssefelkilany44-rgb/ilwirsports-9756ead5/actions/runs/36186700048/job/108241660785", "includedMinutesUsed": 2000, "includedMinutes": 2000, "storageUsedGB": 0.5, "storageIncludedGB": 0.5, "actionsBudgetUSD": 0, "stopUsage": true, "paymentFailureIndependentlyConfirmed": false },
     { "id": "R26-CLOUD", "class": "BROWSER_OBSERVED", "result": "disk_pressure_warning", "projectId": "30f83fcd-12f5-4c50-9ee3-df47d5332543", "instance": "Tiny / Shared CPU / up to 0.5 GB RAM", "postgresVersion": "17.6.1.121", "region": "Asia Pacific (Sydney)", "diskPressureHoursDisplayed": ["18:00-19:00", "22:00-23:00", "02:00-03:00"], "displayTimezone": null, "cpuPressureDetected": false, "memoryPressureDetected": false, "storageUsage": null, "rootCauseEstablished": false },
     { "id": "R26-SQL", "class": "REAL_DB", "query": "SELECT 1 AS readonly_connectivity_probe;", "result": 1, "proves": "connector SQL reachability only" },
-    { "id": "R26-AUTH", "class": "HTTP_PROBE", "result": "bounded_timeout_or_network_failure", "durationMs": 15009, "httpStatus": null }
+    { "id": "R26-AUTH", "class": "HTTP_PROBE", "result": "bounded_timeout_or_network_failure", "durationMs": 15009, "httpStatus": null },
+    { "id": "R26-METADATA", "class": "CONNECTOR_ERROR", "result": "UNKNOWN", "proves": "No schema metadata returned; does not establish object absence" },
+    { "id": "R26-AUTH-DB", "class": "BROWSER_OBSERVED", "timeUTC": "2026-09-25T22:02:45Z", "requestId": "01a0da97-793c-7026-bf5d-b8a0718a7026", "httpStatus": 504, "result": "Auth refresh token lookup failed connecting to local PostgreSQL; IPv6 loopback port 5432 i/o timeout", "limitation": "Underlying resource or service cause and safe recovery action not established" },
+    { "id": "R26-PG-TIMEOUT", "class": "BROWSER_OBSERVED", "logId": "1736bda3-7de2-42e6-ad66-6f3eb1599ba6", "timestampMicroseconds": 1790374083996000, "result": "canceling statement due to statement timeout", "limitation": "Displayed raw record contains no SQL text or query plan" },
+    { "id": "R26-FLEX-WRAPPER", "class": "SOURCE", "result": "Flex migration lacks outer transaction/lock_timeout found in four later files; rollout packet corrected, migration blobs unchanged" }
   ],
   "next": ["Correlate Cloud logs without paid or destructive actions", "Complete current-code scope and acceptance mapping", "Complete read-only migration target compatibility and recovery preflight", "Obtain exact coordinated release approval after prerequisites"],
   "notDone": ["backend health", "CI execution", "target schema preflight", "backup and cutover approval", "production migrations", "main integration", "PR15 publish", "candidate sandbox Store/support acceptance", "whole-app acceptance"]

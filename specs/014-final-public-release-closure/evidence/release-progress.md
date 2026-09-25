@@ -36,6 +36,47 @@ reachability is not Auth/Data API or application health.
 
 ## Next Boundary
 
+### 06:24 MYT Diagnostic Delta
+
+The bounded catalog/identity SELECT returned connector `UNKNOWN`, not metadata.
+Do not infer missing objects or healthy schema access from the earlier SELECT 1.
+Cloud logs are accessible through the signed-in browser. PostgreSQL reports
+statement timeouts; record `1736bda3-7de2-42e6-ad66-6f3eb1599ba6` has timestamp
+1790374083996000 microseconds and no SQL text in the displayed raw data.
+
+Auth request `01a0da97-793c-7026-bf5d-b8a0718a7026` at
+2026-09-25T22:02:45Z returned 504 after refresh-token lookup could not connect to
+local PostgreSQL on IPv6 loopback port 5432 (i/o timeout). A later entry for that
+request at 22:03:11Z reports status 500 and a canceled connection attempt.
+This identifies Auth-to-database connection failure, not its underlying cause.
+No credentials or customer identity are retained in this diagnostic summary.
+
+Rollout packet corrected: the four September 26 migrations have explicit
+BEGIN/COMMIT and local lock timeout; the September 25 Flex file does not.
+Exact approval must cover runner transaction/error semantics or a reviewed
+wrapper. No accepted migration blob was edited and no migration was executed.
+
+### Diagnostic Support Draft (UNSENT)
+
+Destination: Lovable technical support, existing ILWIRSPORTS.APP project
+30f83fcd-12f5-4c50-9ee3-df47d5332543 / backend mvsmlwgemeyhdeaecimf.
+Please investigate intermittent Auth/database unavailability. Auth request
+01a0da97-793c-7026-bf5d-b8a0718a7026 at 2026-09-25T22:02:45Z returned 504 during
+refresh-token lookup because the Auth service could not connect to local
+PostgreSQL ([::1]:5432, i/o timeout); a later 22:03:11Z entry reports 500.
+PostgreSQL log 1736bda3-7de2-42e6-ad66-6f3eb1599ba6 reports statement timeout.
+Advanced Settings shows Tiny shared CPU/up to 0.5 GB RAM, PostgreSQL 17.6.1.121,
+Sydney; three disk-pressure hourly intervals in the displayed 24 hours, no
+CPU/memory pressure, storage usage unavailable. Connector SELECT 1 succeeded,
+but a subsequent catalog query returned UNKNOWN and Auth health timed out.
+Please correlate database availability, connections and disk metrics and propose
+a non-destructive recovery with any downtime/cost explicit. This request does
+not authorize restarting, resizing, changing billing, credentials, SQL or data.
+
+Owner has been asked for support-submission permission and the CI allowance
+decision. No ticket sent and no account settings changed. Paid increases and
+protection bypass are not authorized by diagnostic access.
+
 Both read-only workers returned partial results and were closed. Root independently
 recounted 001-012 list markers and Spec014 ID-tagged headings; numbers are in the JSON.
 Spec014 has 84 tagged entries: 68 checked, 14 blocked, 2 partial. This is NOT 68
