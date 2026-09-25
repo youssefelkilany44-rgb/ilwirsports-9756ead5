@@ -10,6 +10,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AuthBootGate } from "@/components/auth/AuthBootGate";
+import { FullPageLoader } from "@/components/ui/loading";
 import { supabase } from "@/integrations/supabase/client";
 import { getStaffRole } from "@/lib/admin.functions";
 import {
@@ -43,7 +44,11 @@ import { DiamondIcon } from "@/components/ui/ilwir/DiamondIcon";
 import { toast } from "sonner";
 import { reportClientError } from "@/lib/error-reporter";
 
+// Supabase persists browser sessions in localStorage. SSR has no session to
+// authorize, so let the browser run beforeLoad on initial navigation too.
 export const Route = createFileRoute("/admin")({
+  ssr: false,
+  pendingComponent: () => <FullPageLoader label="Loading admin" />,
   head: () => ({
     meta: [{ title: "Admin · ILWIR" }, { name: "robots", content: "noindex,nofollow" }],
   }),

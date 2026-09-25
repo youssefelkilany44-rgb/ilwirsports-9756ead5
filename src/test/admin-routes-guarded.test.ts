@@ -29,6 +29,13 @@ describe("admin SEO routes are protected by the /admin layout guard", () => {
     expect(layout).toMatch(/createFileRoute\(["']\/admin["']\)/);
   });
 
+  it("defers the localStorage-backed guard on a hard request until browser hydration", () => {
+    const layout = readFileSync(resolve("src/routes/admin.tsx"), "utf8");
+    expect(layout).toMatch(/createFileRoute\(["']\/admin["']\)\(\{\s*ssr:\s*false/);
+    expect(layout).toMatch(/await requireAdminSession\("admin.beforeLoad", location.pathname\)/);
+    expect(layout).toMatch(/await getStaffRole\(\)/);
+  });
+
   it.each(SEO_AND_CONTENT_ROUTES)("%s is a child of /admin", (file) => {
     const full = resolve("src/routes", file);
     if (!existsSync(full)) return; // optional route; skip silently

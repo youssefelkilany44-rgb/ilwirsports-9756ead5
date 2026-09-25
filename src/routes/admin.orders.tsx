@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
 import { TabGuide } from "@/components/admin/TabGuide";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +13,12 @@ import { Receipt, Mail, ExternalLink, Truck, X, ChevronRight, Search } from "luc
 import { StoreAdminSurfaceState } from "@/components/admin/StoreAdminSurfaceState";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/admin/orders")({ component: OrdersPage });
+export const Route = createFileRoute("/admin/orders")({ component: OrdersRoute });
+
+function OrdersRoute() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  return pathname === "/admin/orders" ? <OrdersPage /> : <Outlet />;
+}
 
 const ORDER_STATUSES = [
   "pending",
